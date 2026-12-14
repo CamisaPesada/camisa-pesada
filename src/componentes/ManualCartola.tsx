@@ -59,11 +59,11 @@ export function ManualCartola() {
         {secao === 'basico' && (
           <>
             <Topico titulo="O que é">
-              Gestão de futebol entre amigos com alma de RPG de mesa. Cada amigo comanda um clube; as vagas restantes da
-              Série A e da Série B (20 + 20) ficam com a IA.
+              Gestão de futebol entre amigos com alma de RPG de mesa. Cada amigo comanda um clube que começa na Série C e
+              sonha com a Série A. São 60 clubes (20 em cada série); as vagas sem amigos ficam com a IA.
             </Topico>
             <Topico titulo="Passo a passo">
-              1. Entre com apelido + PIN. 2. Crie uma liga ou entre com o código. 3. Assuma uma vaga no lobby. 4. Forje
+              1. Entre com apelido + PIN. 2. Crie uma liga ou entre com o código. 3. Assuma uma vaga da Série C no lobby. 4. Forje
               seu clube (escudo, uniforme, arquétipo). 5. Monte o elenco no Mercado Inicial. 6. Jogue as rodadas!
             </Topico>
             <Topico titulo="Botão guia">
@@ -104,7 +104,7 @@ export function ManualCartola() {
             </Topico>
             <Topico titulo="Salários">
               1,5% do preço base por rodada disputada, descontados após cada jogo. Bilheteria + cota da liga compensam (a
-              Série A recebe o dobro da cota da Série B).
+              Série A recebe o dobro da cota da B, que recebe o dobro da C).
             </Topico>
           </>
         )}
@@ -190,7 +190,7 @@ export function ManualCartola() {
               vice, 3º e 4º.
             </Topico>
             <Topico titulo="Acesso e rebaixamento">
-              Os 4 últimos da Série A caem; os 4 primeiros da Série B sobem.
+              Os 4 últimos da Série A caem para a B e os 4 primeiros da B sobem. Entre a B e a C vale a mesma regra.
             </Topico>
             <Topico titulo="Temporadas infinitas">
               Ao fim da Final: troféus, +1 ano de idade para todos, evolução dos jovens, aposentadoria aos 34+ e uma nova

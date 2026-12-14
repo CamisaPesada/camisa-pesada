@@ -62,9 +62,16 @@ select teste.esperar_erro($$select public.entrar_com_apelido('Outro', '12a4')$$,
 insert into public.ligas (codigo, nome, criador_id, seed)
 values ('ABC234', 'Liga Teste', '00000000-0000-0000-0000-00000000000a', 42);
 insert into public.clubes (liga_id, divisao, vaga, nome, sigla, estado, cidade, lat, lng, escudo, uniforme_titular, uniforme_reserva)
-select l.id, 'A', v, 'Clube ' || v, case v when 1 then 'AAA' when 2 then 'BBB' else 'CCC' end, 'SP', 'Campinas', -22.9, -47.06, '{}', '{}', '{}'
+select l.id, 'C', v, 'Clube ' || v, case v when 1 then 'AAA' when 2 then 'BBB' else 'CCC' end, 'SP', 'Campinas', -22.9, -47.06, '{}', '{}', '{}'
 from public.ligas l, generate_series(1, 3) v;
-select teste.afirmar((select count(*) from public.clubes) = 3, 'A deveria ver os 3 clubes da propria liga');
+-- um clube da Serie A (so da IA: humanos comecam na Serie C)
+insert into public.clubes (liga_id, divisao, vaga, nome, sigla, estado, cidade, lat, lng, escudo, uniforme_titular, uniforme_reserva)
+select l.id, 'A', 20, 'Gigante da Serie A', 'DDD', 'RJ', 'Rio de Janeiro', -22.9, -43.2, '{}', '{}', '{}' from public.ligas l;
+select teste.esperar_erro(
+  $$insert into public.clubes (liga_id, divisao, vaga, nome, sigla, estado, cidade, lat, lng, escudo, uniforme_titular, uniforme_reserva)
+    select id, 'D', 1, 'Serie D', 'EEE', 'SP', 'x', 0, 0, '{}', '{}', '{}' from public.ligas$$,
+  'clubes_divisao_valida');
+select teste.afirmar((select count(*) from public.clubes) = 4, 'A deveria ver os 4 clubes da propria liga');
 select teste.esperar_erro(
   $$insert into public.ligas (codigo, nome, criador_id, seed) values ('XYZ234', 'Falsa', '00000000-0000-0000-0000-00000000000b', 1)$$,
   'row-level security');
@@ -79,6 +86,9 @@ select teste.afirmar((select sigla from public.clubes where vaga = 2) = 'BIA', '
 select teste.afirmar((select count(*) from public.extrato_financeiro) = 1, 'Deve existir o lancamento do orcamento inicial no extrato');
 
 -- 4. Regras do assumir_vaga
+select teste.esperar_erro(
+  $$select public.assumir_vaga((select id from public.clubes where sigla = 'DDD'), 'Pulei a Fila', 'PUL', 'RJ', 'Rio', 0, 0, '{}', '{}', '{}')$$,
+  'Série C');
 select teste.esperar_erro(
   $$select public.assumir_vaga((select id from public.clubes where vaga = 1), 'Outro Clube', 'OUT', 'RJ', 'Rio', 0, 0, '{}', '{}', '{}')$$,
   'já comanda');

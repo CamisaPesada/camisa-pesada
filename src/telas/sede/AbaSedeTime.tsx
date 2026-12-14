@@ -95,7 +95,7 @@ function manchetesPreTemporada(clube: Clube, liga: LigaResumo, clubes: Clube[], 
   const craque = [...livres].sort((a, b) => b.overall - a.overall)[0]
   const lista = [
     `${clube.nome.toUpperCase()} APRESENTA NOVO COMANDANTE: ${(clube.donoApelido ?? 'o professor').toUpperCase()}!`,
-    `"${liga.nome}" reúne ${humanos.length} técnico${humanos.length === 1 ? '' : 's'} humano${humanos.length === 1 ? '' : 's'} e ${40 - humanos.length} clubes da IA.`,
+    `"${liga.nome}" reúne ${humanos.length} técnico${humanos.length === 1 ? '' : 's'} humano${humanos.length === 1 ? '' : 's'} e ${clubes.length - humanos.length} clubes da IA.`,
   ]
   if (craque) {
     lista.push(`Mercado ferve: ${craque.nome} (${craque.posicao}, OVR ${craque.overall}) é o nome mais cobiçado. Preço base: ${formatarDinheiro(craque.precoBase)}.`)

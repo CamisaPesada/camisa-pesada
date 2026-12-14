@@ -13,7 +13,7 @@ export type TelaDica =
 export const DICAS: Record<TelaDica, readonly [string, string]> = {
   entrada: ['Bem-vindo, professor! Escolha um apelido', 'e um PIN de 4 números para guardar seu clube.'],
   painel: ['Crie uma liga e mande o código aos amigos,', 'ou entre numa liga aberta logo abaixo.'],
-  lobby: ['Clique numa vaga [Clube IA] para assumir.', 'As vagas que sobrarem ficam com a IA.'],
+  lobby: ['Toda carreira começa na Série C: assuma uma vaga.', 'As vagas que sobrarem ficam com a IA.'],
   jogadores: ['Cole o CSV/JSON ou gere 120 atletas de teste.', 'Preço e salário saem direto do OVR.'],
   sede_time: ['Esta é a sua Sede. O botão amarelo piscando', 'sempre mostra o próximo passo.'],
   sede_mercado: ['Elenco mínimo: 18 atletas. O cadeado guarda', 'dinheiro para você nunca ficar sem time.'],

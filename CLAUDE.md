@@ -20,11 +20,12 @@
 
 ## 2. ESTRUTURA DA LIGA, ACESSO/REBAIXAMENTO E TEMPORADAS INFINITAS
 
-* Divisoes: 20 clubes na Serie A e 20 clubes na Serie B (40 clubes no total).
-* Preenchimento por IA: Todas as vagas nao ocupadas por jogadores humanos sao preenchidas automaticamente por clubes controlados por IA com nomes brasileiros coerentes, estados/coordenadas reais, escudos em pixel art, uniformes distintos e elencos balanceados.
+* Divisoes: 20 clubes na Serie A, 20 na Serie B e 20 na Serie C (60 clubes no total). (Decisao do dono em 2026-12-14.)
+* Trajetoria do Heroi: Os tecnicos humanos SEMPRE comecam na Serie C (so ha vagas humanas na Serie C) e sobem divisao a divisao ate a Serie A.
+* Preenchimento por IA: Todas as vagas nao ocupadas por jogadores humanos sao preenchidas automaticamente por clubes controlados por IA com estados/coordenadas reais, escudos em pixel art, uniformes distintos e elencos balanceados. Os clubes IA terao nomes de clubes reais importados por uma lista do dono (nome, sigla, estado, cidade, divisao e cores; escudo e camisa sempre gerados em pixel art pelo jogo); enquanto nao houver lista, o jogo gera nomes brasileiros ficticios coerentes.
 * Formato de Disputa: Pontos corridos (turno unico ou turno/returno configuravel na criacao da liga).
-* Mata-Mata do G4: Ao fim da fase de pontos corridos, os 4 primeiros de cada divisao disputam semifinais (1o x 4o e 2o x 3o), seguidas da Final, com premiacoes financeiras escalonadas para campeao, vice, 3o e 4o.
-* Acesso e Rebaixamento: Os 4 ultimos da Serie A caem para a Serie B; os 4 primeiros da Serie B sobem para a Serie A.
+* Mata-Mata do G4: Ao fim da fase de pontos corridos, os 4 primeiros de cada divisao (A, B e C) disputam semifinais (1o x 4o e 2o x 3o), seguidas da Final, com premiacoes financeiras escalonadas para campeao, vice, 3o e 4o. (Mantido por decisao do dono em 2026-12-14.)
+* Acesso e Rebaixamento: Os 4 ultimos da Serie A caem para a Serie B e os 4 primeiros da Serie B sobem para a Serie A; entre a Serie B e a Serie C vale a mesma regra (4 sobem, 4 caem).
 * Ciclo Infinito de Temporadas: Ao termino da Final, o sistema consolida trofeus na Sala de Trofeus, artilharia, envelhecimento (+1 ano em todos os atletas), evolucao de jovens conforme minutos jogados, aposentadoria de veteranos (34+) e inicia a proxima temporada infinitamente, mantendo estadios, financas, rivalidades e elencos.
 * Legado de Idolos: Quando um jogador que atuou 4 ou mais temporadas no clube se aposenta, o tecnico pode aposentar a camisa dele (exibida na Sala de Trofeus) ou converte-lo em Auxiliar Tecnico (concedendo bonus permanente aos jogadores daquela posicao).
 
@@ -46,8 +47,8 @@
 ## 4. BANCO DE JOGADORES (OVR PRE-DEFINIDO) E ECONOMIA BALANCEADA
 
 * Importacao de Jogadores Reais: Tela administrativa para colar CSV/Excel ou subir JSON contendo nome, posicao (GOL, ZAG, LAT, VOL, MEI, ATA) e overall (pre-definido pelo usuario, escala 50 a 95). Deve incluir um botao "Gerar Elenco Ficticio de Teste (120 Atletas)" para testes imediatos antes da importacao real.
-* Precificacao Automatica pelo OVR: Orcamento inicial igualitario de \$ 100.000.000 (100M) para cada clube humano. Preco base calculado automaticamente por curva exponencial a partir do OVR (ex.: OVR 55 = \$ 1,5M; OVR 70 = \$ 6M; OVR 80 = \$ 18M; OVR 88 = \$ 40M; OVR 92 = \$ 55M), impedindo super-times desequilibrados.
-* Salarios por Partida: Calculado em 1,5% do valor base do jogador por rodada disputada, descontado automaticamente apos cada jogo e compensado pela bilheteria + cota da liga (Serie A recebe o dobro da cota da Serie B).
+* Precificacao Automatica pelo OVR: Orcamento inicial igualitario para cada clube humano, CALCULADO a partir da lista real de jogadores do dono para caber um elenco competitivo de Serie C sem permitir super-times (valor provisorio ate a lista chegar: \$ 100.000.000). Preco base calculado automaticamente por curva exponencial a partir do OVR (ex.: OVR 55 = \$ 1,5M; OVR 70 = \$ 6M; OVR 80 = \$ 18M; OVR 88 = \$ 40M; OVR 92 = \$ 55M), impedindo super-times desequilibrados.
+* Salarios por Partida: Calculado em 1,5% do valor base do jogador por rodada disputada, descontado automaticamente apos cada jogo e compensado pela bilheteria + cota da liga (Serie A recebe o dobro da cota da Serie B, que recebe o dobro da cota da Serie C).
 * Tracos RPG Sorteados Automaticamente na Importacao:
   * Copero / Decisivo: +3 OVR em Mata-Mata e Classicos; -2 OVR contra times do Z4.
   * Lider de Vestiario: Protege o moral coletivo apos derrotas.
@@ -91,7 +92,7 @@
 ### 7.1. Tela 1: Entrada, Lobby da Liga & Importador de Jogadores
 
 * Entrada: Caixa RPG centralizada com campo para Apelido/Login, botao \[Criar Nova Liga\] (configurando turno unico ou turno/returno e orcamento inicial) e lista de ligas abertas para entrar via codigo.
-* Lobby da Liga: Duas colunas pixel art lado a lado (SERIE A - 20 Vagas e SERIE B - 20 Vagas) mostrando vagas ocupadas por amigos (com seus escudos pixelados) e vagas marcadas como \[Clube IA\] geradas automaticamente.
+* Lobby da Liga: Painel pixel art da SERIE C - 20 Vagas em destaque (onde os amigos assumem as vagas, com seus escudos pixelados) e, abaixo, SERIE A e SERIE B lado a lado (20 vagas cada) marcadas como \[Clube IA\].
 * Aba/Modal Admin de Jogadores: Caixa para colar texto CSV ou fazer upload de .csv/.json (nome, posicao, overall), tabela de pre-visualizacao mostrando o Preco Base e Salario calculados automaticamente pelo OVR, e botao em destaque \[Gerar Elenco Ficticio de Teste (120 Atletas)\].
 
 ### 7.2. Tela 2: Forja do Clube (Criacao de Personagem)
@@ -103,7 +104,7 @@
 
 ### 7.3. Tela 3: Sede Principal do Clube (HUD Global)
 
-* Barra Superior Fixa: Escudo do clube, Nome, Divisao (Serie A/B), Posicao na tabela, Saldo em Caixa (\$), Moral do Elenco (barra colorida), icone ? (Manual do Cartola) e icone de som (Mute/Unmute).
+* Barra Superior Fixa: Escudo do clube, Nome, Divisao (Serie A/B/C), Posicao na tabela, Saldo em Caixa (\$), Moral do Elenco (barra colorida), icone ? (Manual do Cartola) e icone de som (Mute/Unmute).
 * Menu de 4 Abas Limpas: \[1. Sede & Time\], \[2. Mercado\], \[3. Liga & Mapa\], \[4. Estadio & Caixa\].
 * Conteudo da Aba 1 (Sede & Time): Card do proximo adversario, acesso rapido a A Gazeta da Rodada (jornal pixel art), botao da Sala de Trofeus (estante visual em pixel art com tacas e camisas aposentadas) e resumo do elenco.
 * Botao Guia Pulsante (Canto Inferior Direito): Um unico botao grande que muda dinamicamente indicando a proxima acao obrigatoria ("Ir para o Mercado", "Escalar Time", "Escolher Viagem", "Jogar Rodada").
@@ -161,7 +162,7 @@ Quando o usuario entra na partida, a interface NUNCA deve ser apenas o campo vaz
 
 ### 7.7. Tela 7: Liga, Mata-Mata G4 & Estadio Evolutivo
 
-* Aba Liga & Mapa: Seletor \[Serie A\] / \[Serie B\] com tabela completa (faixa verde G4 destacada, faixa vermelha Z4 destacada), chaveamento visual do Mata-Mata (1o x 4o e 2o x 3o -> Final), historico de campeoes e o Mapa do Brasil com rivalidades marcadas.
+* Aba Liga & Mapa: Seletor \[Serie A\] / \[Serie B\] / \[Serie C\] com tabela completa (faixa verde G4 destacada, faixa vermelha Z4 destacada), chaveamento visual do Mata-Mata (1o x 4o e 2o x 3o -> Final), historico de campeoes e o Mapa do Brasil com rivalidades marcadas.
 * Aba Estadio & Caixa: Ilustracao interativa em pixel art do estadio do clube que muda visualmente conforme o usuario clica em evoluir cada um dos 4 setores (Arquibancadas, Gramado, CT & DM, Iluminacao - Niveis 1 a 5), acompanhada do extrato financeiro completo da temporada.
 
 ## 8. PROTOCOLO OBRIGATORIO DE APRENDIZADO E PREVENCAO DE ERROS

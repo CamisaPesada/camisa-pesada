@@ -1,7 +1,8 @@
-// Preenchimento automatico por IA: 40 clubes (20 Serie A + 20 Serie B) com nomes
+// Preenchimento automatico por IA: 60 clubes (20 nas Series A, B e C) com nomes
 // brasileiros coerentes, sedes reais, escudos pixel art e uniformes distintos.
 // 100% deterministico pela seed da liga (Regra R2).
-import type { Divisao, NovoClube } from '../tipos/dominio'
+import type { NovoClube } from '../tipos/dominio'
+import { CLUBES_POR_DIVISAO, DIVISOES, TOTAL_CLUBES } from './divisoes'
 import { CIDADES_SEDE, type Cidade } from './geografia'
 import { CORES_DETALHE_CLARAS, sortearEscudo } from './escudo'
 import { semAcentos } from './formatacao'
@@ -9,7 +10,6 @@ import { PALETA_RETRO } from './paleta'
 import { criarRng, hashSeed, type Rng } from './prng'
 import { sortearUniformeReserva, sortearUniformeTitular } from './uniforme'
 
-export const VAGAS_POR_DIVISAO = 20
 
 const PREFIXOS: readonly string[] = [
   'Esporte Clube', 'Sport Club', 'Clube Atlético', 'Associação Atlética', 'Grêmio Esportivo',
@@ -80,10 +80,10 @@ function gerarNomeClube(rng: Rng, cidade: Cidade, usados: Set<string>): string {
   return `${cidade.nome} ${usados.size}`
 }
 
-/** Gera os 40 clubes IA de uma liga a partir da seed. */
+/** Gera os 60 clubes IA de uma liga a partir da seed (ordem: Serie A, B e C). */
 export function gerarClubesIA(seedLiga: number): NovoClube[] {
   const rng = criarRng(hashSeed(seedLiga, 'clubes-ia'))
-  const cidades = rng.embaralhar(CIDADES_SEDE).slice(0, VAGAS_POR_DIVISAO * 2)
+  const cidades = rng.embaralhar(CIDADES_SEDE).slice(0, TOTAL_CLUBES)
   const combinacoesUsadas = new Set<string>()
   const siglasUsadas = new Set<string>()
   const nomesUsados = new Set<string>()
@@ -91,8 +91,8 @@ export function gerarClubesIA(seedLiga: number): NovoClube[] {
 
   cidades.forEach((cidade, i) => {
     const r = criarRng(hashSeed(seedLiga, 'clube', i, cidade.nome))
-    const divisao: Divisao = i < VAGAS_POR_DIVISAO ? 'A' : 'B'
-    const vaga = (i % VAGAS_POR_DIVISAO) + 1
+    const divisao = DIVISOES[Math.floor(i / CLUBES_POR_DIVISAO)]
+    const vaga = (i % CLUBES_POR_DIVISAO) + 1
     const nome = gerarNomeClube(r, cidade, nomesUsados)
     nomesUsados.add(nome)
     const sigla = gerarSigla(cidade.nome, siglasUsadas, r)
