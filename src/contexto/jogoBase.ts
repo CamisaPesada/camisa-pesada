@@ -2,6 +2,7 @@
 // funcionar (um arquivo .tsx so deve exportar componentes - regra only-export-components).
 import { createContext } from 'react'
 import type { Repositorio } from '../dados'
+import type { Tema } from '../lib/tema'
 import type { Perfil } from '../tipos/dominio'
 import type { TelaDica } from './dicas'
 
@@ -20,6 +21,8 @@ export interface ValorJogo {
   sair: () => Promise<void>
   mudo: boolean
   alternarMudo: () => void
+  tema: Tema
+  alternarTema: () => void
   dicasAtivas: boolean
   dicaJaVista: (tela: TelaDica) => boolean
   marcarDicaVista: (tela: TelaDica) => void

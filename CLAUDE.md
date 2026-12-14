@@ -7,12 +7,13 @@
 * Idioma: 100% Portugues do Brasil (interface, textos, narracao, jornais, eventos e comentarios no codigo).
 * Regra de Custo Zero (OBRIGATORIO): Utilizar EXCLUSIVAMENTE plataformas e bibliotecas 100% gratuitas, sem cartao de credito, sem APIs pagas e sem assets pagos:
   * Repositorio e Versionamento: Git + GitHub (conta gratuita).
-  * Frontend: React + TypeScript + Vite + Tailwind CSS + Lucide Icons + HTML5 Canvas API + Web Audio API + Google Fonts gratuitas (Press Start 2P e Silkscreen).
+  * Frontend: React + TypeScript + Vite + Tailwind CSS + Lucide Icons + HTML5 Canvas API + Web Audio API + Google Fonts gratuitas (Jersey 10 e Nunito).
   * Motor Grafico 2.5D: Three.js (@react-three/fiber e @react-three/drei).
   * Banco de Dados, Auth e Tempo Real: Supabase (Plano Gratuito / Free Tier - PostgreSQL + Supabase Auth + Supabase Realtime WebSockets). Nunca depender de Edge Functions pagas ou Storage pago (escudos e uniformes devem ser salvos como JSON leve direto nas tabelas do PostgreSQL).
   * Hospedagem e Deploy Continuo: Vercel (Plano Gratuito / Hobby) conectada diretamente ao repositorio GitHub, publicando automaticamente a cada git push.
 * Direcao de Arte Pixel Art / HD-2D (REGRA INVIOLAVEL):
-  * Toda a interface segue estetica retro 16-bit/32-bit com molduras pixeladas, caixas de dialogo estilo RPG e fontes bitmap legiveis (Press Start 2P para titulos/placares e Silkscreen para tabelas, listas e dialogos).
+  * Toda a interface segue estetica retro 16-bit/32-bit com molduras pixeladas e caixas de dialogo estilo RPG, priorizando a LEITURA sem cansaco (decisao do dono em 2026-12-14, Opcao C "Leitura Maxima"): titulos/placares em Jersey 10 (pixelada, a mesma do logo) e textos, botoes, tabelas, listas e dialogos em Nunito (arredondada, com minusculas).
+  * Cores: Modo Dia claro (fundo verde pastel bem clarinho com quadros de papel bege bem claro, ajuste do dono em 2026-12-14) como padrao e Modo Noite (azul-marinho suave) num botao discreto (lua/sol) na barra da Sede, no Lobby e na Entrada; a escolha fica salva no navegador. Todo texto respeita contraste minimo de leitura (WCAG AA 4,5:1) nos dois modos.
   * Proibido imagens borradas: Aplicar image-rendering: pixelated globalmente no CSS e THREE.NearestFilter em todas as texturas e sprites do Three.js.
   * Simulacao 2.5D: O estadio (arquibancadas, traves, refletores), a iluminacao (dia/noite/clima), as sombras e a fisica 3D da bola (altura em cruzamentos e chutes por cobertura) rodam em Three.js com camera isometrica. Os 22 jogadores e o arbitro sao sprites 2D em Pixel Art (billboards) correndo em campo, vestidos dinamicamente com as cores e padroes exatos do uniforme criado pelo usuario (Palette Swap via Canvas API).
   * Audio 16-bit Procedural: Efeitos sonoros gerados via Web Audio API nativa do navegador sem arquivos externos (apito do arbitro, bola na trave, explosao de gol, batida de martelo nos ultimos 3 segundos do leilao).

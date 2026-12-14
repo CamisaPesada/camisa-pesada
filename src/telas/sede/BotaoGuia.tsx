@@ -38,7 +38,7 @@ export function BotaoGuia(props: Props) {
   return (
     <button
       type="button"
-      className="botao-pixel grande pulso-pixel fixed bottom-4 right-4 z-30 !text-[8px] sm:!text-[16px]"
+      className="botao-pixel grande pulso-pixel fixed bottom-4 right-4 z-30 !text-[15px] sm:!text-[19px]"
       onClick={() => {
         som.confirmar()
         acao.executar()

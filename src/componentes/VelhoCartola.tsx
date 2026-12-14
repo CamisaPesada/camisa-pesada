@@ -230,15 +230,15 @@ export function VelhoCartola({ tela }: { tela: TelaDica }) {
     {/* Espacador no fluxo: o conteudo da tela sempre consegue rolar para cima do balao */}
     <div aria-hidden="true" className="h-56 sm:h-44" />
     <aside className="entrar-pixel fixed bottom-3 left-3 z-40 flex max-w-[calc(100vw-24px)] items-end gap-2" aria-label="Dica do Velho Cartola">
-      <div className="flutuar-pixel hidden border-4 border-sombra bg-celeste p-1 shadow-[4px_4px_0_#05060d] sm:block">
+      <div className="flutuar-pixel hidden border-4 border-sombra bg-celeste-vivo p-1 shadow-[4px_4px_0_var(--sombra)] sm:block">
         <RetratoCartola escala={2} />
       </div>
-      <div className="flutuar-pixel border-4 border-sombra bg-celeste p-1 shadow-[4px_4px_0_#05060d] sm:hidden">
+      <div className="flutuar-pixel border-4 border-sombra bg-celeste-vivo p-1 shadow-[4px_4px_0_var(--sombra)] sm:hidden">
         <RetratoCartola escala={1} />
       </div>
       <div className="caixa-papel relative mb-2 max-w-[620px] px-3 py-2 sm:px-4 sm:py-3">
-        <p className="titulo-pixel mb-2 !text-[8px] !text-perigo-escuro ![text-shadow:none]">VELHO CARTOLA</p>
-        <p className="font-pixel text-[14px] leading-snug">
+        <p className="titulo-pixel mb-2 !text-[20px] !text-perigo-escuro">VELHO CARTOLA</p>
+        <p className="font-texto text-[14px] leading-snug">
           {linha1}
           <br />
           {linha2}

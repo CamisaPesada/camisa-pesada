@@ -31,7 +31,7 @@ export function Modal({ aberto, titulo, aoFechar, children, largura = 'md' }: Pr
     >
       <div role="dialog" aria-modal="true" aria-label={titulo} className={`caixa-rpg entrar-pixel w-full ${LARGURAS[largura]}`}>
         <div className="mb-4 flex items-start justify-between gap-4">
-          <h2 className="titulo-pixel text-[16px] text-ouro">{titulo}</h2>
+          <h2 className="titulo-pixel text-[30px] text-ouro">{titulo}</h2>
           <button type="button" className="botao-pixel fantasma !px-2 !py-1" onClick={aoFechar} aria-label="Fechar">
             <X size={16} strokeWidth={3} />
           </button>

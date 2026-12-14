@@ -1,8 +1,9 @@
-// Estado global leve: repositorio, perfil logado, som, dicas do tutor, manual e avisos.
+// Estado global leve: repositorio, perfil logado, som, modo Dia/Noite, dicas do tutor, manual e avisos.
 // A fonte da verdade e o banco; aqui fica so o que e da sessao do navegador (Regra R3.1).
 import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
 import { criarRepositorio } from '../dados'
 import { definirMudo, estaMudo, som } from '../lib/som'
+import { aplicarTema, temaDoDocumento, temaOposto, type Tema } from '../lib/tema'
 import type { Perfil } from '../tipos/dominio'
 import type { TelaDica } from './dicas'
 import { JogoContexto, type Aviso, type TipoAviso, type ValorJogo } from './jogoBase'
@@ -23,6 +24,7 @@ export function JogoProvider({ children }: { children: ReactNode }) {
   const [perfil, setPerfil] = useState<Perfil | null>(null)
   const [carregandoSessao, setCarregandoSessao] = useState(true)
   const [mudo, setMudo] = useState(estaMudo())
+  const [tema, setTema] = useState<Tema>(temaDoDocumento)
   const [dicasAtivas, setDicasAtivas] = useState(() => localStorage.getItem(CHAVE_DICAS_OFF) !== '1')
   const [vistas, setVistas] = useState<TelaDica[]>(lerVistas)
   const [manualAberto, setManualAberto] = useState(false)
@@ -75,6 +77,12 @@ export function JogoProvider({ children }: { children: ReactNode }) {
     })
   }, [])
 
+  const alternarTema = useCallback(() => {
+    const novo = temaOposto(tema)
+    aplicarTema(novo)
+    setTema(novo)
+  }, [tema])
+
   const marcarDicaVista = useCallback((tela: TelaDica) => {
     setVistas((lista) => {
       if (lista.includes(tela)) return lista
@@ -104,6 +112,8 @@ export function JogoProvider({ children }: { children: ReactNode }) {
     sair,
     mudo,
     alternarMudo,
+    tema,
+    alternarTema,
     dicasAtivas,
     dicaJaVista: (tela) => vistas.includes(tela),
     marcarDicaVista,

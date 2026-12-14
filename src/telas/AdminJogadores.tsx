@@ -20,11 +20,12 @@ interface Props {
 
 type Ordem = 'ovr' | 'preco' | 'nome'
 
-function corOvr(ovr: number): string {
-  if (ovr >= 85) return '#f8d030'
-  if (ovr >= 75) return '#38b048'
-  if (ovr >= 65) return '#70b8f0'
-  return '#c8c8d0'
+/** Classe de cor do OVR (cores de texto do tema: legiveis no Dia e na Noite). */
+function classeOvr(ovr: number): string {
+  if (ovr >= 85) return 'text-ouro font-extrabold'
+  if (ovr >= 75) return 'text-gramado font-bold'
+  if (ovr >= 65) return 'text-celeste font-bold'
+  return 'text-apagado'
 }
 
 function ResumoPorPosicao({ lista }: { lista: Array<{ posicao: Posicao; overall: number }> }) {
@@ -36,7 +37,7 @@ function ResumoPorPosicao({ lista }: { lista: Array<{ posicao: Posicao; overall:
           {p} {lista.filter((j) => j.posicao === p).length}
         </span>
       ))}
-      <span className="selo-pixel !bg-ouro !text-sombra">OVR médio {media || '-'}</span>
+      <span className="selo-pixel !bg-ouro-vivo !text-sombra">OVR médio {media || '-'}</span>
     </div>
   )
 }
@@ -137,7 +138,7 @@ export function AdminJogadores({ liga, jogadores, souCriador, aoMudar }: Props) 
     <div className="space-y-6">
       {podeEditar ? (
         <section className="caixa-rpg">
-          <h2 className="titulo-pixel mb-4 text-[16px]">Importar Jogadores</h2>
+          <h2 className="titulo-pixel mb-4 text-[30px]">Importar Jogadores</h2>
           <div className="grid gap-5 lg:grid-cols-[1fr_300px]">
             <div>
               <label className="rotulo-pixel" htmlFor="csv">
@@ -145,7 +146,7 @@ export function AdminJogadores({ liga, jogadores, souCriador, aoMudar }: Props) 
               </label>
               <textarea
                 id="csv"
-                className="campo-pixel h-44 resize-y font-pixel text-[14px]"
+                className="campo-pixel h-44 resize-y font-texto text-[14px]"
                 placeholder={EXEMPLO_CSV}
                 value={texto}
                 onChange={(e) => {
@@ -154,7 +155,7 @@ export function AdminJogadores({ liga, jogadores, souCriador, aoMudar }: Props) 
                   setTexto(e.target.value)
                 }}
               />
-              <p className="mt-2 font-pixel text-[13px] text-apagado">
+              <p className="mt-2 font-texto text-[13px] text-apagado">
                 Aceita separador ; , ou TAB (copie direto do Excel/Google Planilhas). Posições: GOL, ZAG, LAT, VOL, MEI,
                 ATA. Overall de 50 a 95.
               </p>
@@ -164,11 +165,11 @@ export function AdminJogadores({ liga, jogadores, souCriador, aoMudar }: Props) 
               <button type="button" className="botao-pixel azul w-full" onClick={() => arquivoRef.current?.click()}>
                 <FileUp size={16} strokeWidth={3} /> Subir .csv ou .json
               </button>
-              {nomeArquivo && <p className="font-pixel text-[13px] text-celeste">Arquivo: {nomeArquivo}</p>}
-              <button type="button" className="botao-pixel grande pulso-pixel w-full !text-[8px]" onClick={gerarFicticio}>
+              {nomeArquivo && <p className="font-texto text-[13px] text-celeste">Arquivo: {nomeArquivo}</p>}
+              <button type="button" className="botao-pixel grande pulso-pixel w-full !text-[15px] sm:!text-[19px]" onClick={gerarFicticio}>
                 <Sparkles size={18} strokeWidth={3} /> Gerar Elenco Fictício de Teste (120 Atletas)
               </button>
-              <p className="font-pixel text-[13px] text-apagado">
+              <p className="font-texto text-[13px] text-apagado">
                 Traços RPG, idade e potencial oculto são sorteados na importação pela seed da liga.
               </p>
             </div>
@@ -177,16 +178,16 @@ export function AdminJogadores({ liga, jogadores, souCriador, aoMudar }: Props) 
           {(previa.validos.length > 0 || previa.erros.length > 0) && (
             <div className="mt-6">
               <div className="mb-3 flex flex-wrap items-center justify-between gap-3">
-                <h3 className="titulo-pixel text-[8px] text-ouro">
+                <h3 className="titulo-pixel text-[20px] text-ouro">
                   Prévia: {previa.validos.length} válidos{previa.erros.length > 0 ? ` • ${previa.erros.length} com problema` : ''}
                 </h3>
-                <span className="font-pixel text-[14px] text-apagado">Valor total: {formatarDinheiro(totalPrevia)}</span>
+                <span className="font-texto text-[14px] text-apagado">Valor total: {formatarDinheiro(totalPrevia)}</span>
               </div>
               <ResumoPorPosicao lista={previa.validos} />
               {previa.erros.length > 0 && (
                 <ul className="mt-3 max-h-32 space-y-1 overflow-y-auto border-4 border-perigo-escuro bg-sombra p-2">
                   {previa.erros.map((e, i) => (
-                    <li key={i} className="font-pixel text-[13px] text-perigo">
+                    <li key={i} className="font-texto text-[13px] text-perigo">
                       <AlertTriangle size={12} className="inline" /> Linha {e.linha}: {e.motivo} — <span className="text-apagado">{e.conteudo}</span>
                     </li>
                   ))}
@@ -214,7 +215,7 @@ export function AdminJogadores({ liga, jogadores, souCriador, aoMudar }: Props) 
                               <td className="text-apagado">{i + 1}</td>
                               <td>{j.nome}</td>
                               <td>{j.posicao}</td>
-                              <td style={{ color: corOvr(j.overall) }}>{j.overall}</td>
+                              <td className={classeOvr(j.overall)}>{j.overall}</td>
                               <td>{formatarDinheiro(preco)}</td>
                               <td>{formatarDinheiro(salarioPorRodada(preco))}</td>
                             </tr>
@@ -232,7 +233,7 @@ export function AdminJogadores({ liga, jogadores, souCriador, aoMudar }: Props) 
           )}
         </section>
       ) : (
-        <p className="caixa-rpg-escura font-pixel text-[15px] text-apagado">
+        <p className="caixa-rpg-escura font-texto text-[15px] text-apagado">
           {souCriador
             ? 'A liga já começou: o banco de jogadores está travado.'
             : `Somente o dono da liga (${liga.criadorApelido}) importa jogadores. Aqui você pode estudar o banco antes do Mercado Inicial.`}
@@ -241,7 +242,7 @@ export function AdminJogadores({ liga, jogadores, souCriador, aoMudar }: Props) 
 
       <section className="caixa-rpg">
         <div className="mb-3 flex flex-wrap items-center justify-between gap-3">
-          <h2 className="titulo-pixel text-[16px]">Banco da Liga ({jogadores.length})</h2>
+          <h2 className="titulo-pixel text-[30px]">Banco da Liga ({jogadores.length})</h2>
           {podeEditar && jogadores.length > 0 && (
             <button type="button" className="botao-pixel vermelho" onClick={limpar}>
               <Trash2 size={14} strokeWidth={3} /> Limpar livres
@@ -250,13 +251,13 @@ export function AdminJogadores({ liga, jogadores, souCriador, aoMudar }: Props) 
         </div>
         <ResumoPorPosicao lista={jogadores} />
         {liga.vagasHumanas > 0 && jogadores.length < humanosNecessarios && (
-          <p className="mt-3 font-pixel text-[14px] text-ouro">
+          <p className="mt-3 font-texto text-[14px] text-ouro">
             <AlertTriangle size={12} className="inline" /> {liga.vagasHumanas} técnico(s) precisam de pelo menos{' '}
             {humanosNecessarios} atletas para fechar elencos de {ELENCO_MINIMO}.
           </p>
         )}
         {jogadores.length === 0 ? (
-          <p className="mt-4 font-pixel text-[15px] text-apagado">Nenhum atleta ainda.</p>
+          <p className="mt-4 font-texto text-[15px] text-apagado">Nenhum atleta ainda.</p>
         ) : (
           <>
             <div className="mt-4 flex flex-wrap items-center gap-1">
@@ -289,7 +290,7 @@ export function AdminJogadores({ liga, jogadores, souCriador, aoMudar }: Props) 
                     <tr key={j.id}>
                       <td>{j.nome}</td>
                       <td>{j.posicao}</td>
-                      <td style={{ color: corOvr(j.overall) }}>{j.overall}</td>
+                      <td className={classeOvr(j.overall)}>{j.overall}</td>
                       <td>{j.idade}</td>
                       <td>{formatarDinheiro(j.precoBase)}</td>
                       <td>{formatarDinheiro(j.salario)}</td>

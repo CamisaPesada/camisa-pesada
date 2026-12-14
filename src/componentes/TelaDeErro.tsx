@@ -38,11 +38,11 @@ export class TelaDeErro extends Component<Props, Estado> {
     return (
       <main className="flex min-h-screen items-center justify-center p-4">
         <div className="caixa-rpg w-full max-w-md space-y-4 p-5" role="alert">
-          <h1 className="titulo-pixel text-[16px] text-ouro">Ops! Algo deu errado</h1>
-          <p className="font-pixel text-[14px] leading-relaxed">
+          <h1 className="titulo-pixel text-[30px] text-ouro">Ops! Algo deu errado</h1>
+          <p className="font-texto text-[14px] leading-relaxed">
             A tela travou, mas o seu clube está salvo. Recarregue a página para continuar de onde parou.
           </p>
-          <p className="font-pixel text-[12px] break-words text-apagado">Detalhe técnico: {erro.message}</p>
+          <p className="font-texto text-[12px] break-words text-apagado">Detalhe técnico: {erro.message}</p>
           <div className="flex flex-wrap gap-3">
             <button type="button" className="botao-pixel" onClick={this.recarregar}>
               Recarregar

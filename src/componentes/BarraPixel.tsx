@@ -23,7 +23,7 @@ export function BarraPixel({ valor, maximo = 100, segmentos = 10, cores = 'semaf
       aria-valuemax={maximo}
     >
       {Array.from({ length: segmentos }, (_, i) => (
-        <span key={i} className="h-3 flex-1" style={{ background: i < cheios ? cor : '#2a2f55' }} />
+        <span key={i} className="h-3 flex-1" style={{ background: i < cheios ? cor : 'var(--barra-vazia)' }} />
       ))}
     </span>
   )

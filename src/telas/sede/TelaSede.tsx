@@ -37,7 +37,7 @@ export function TelaSede({ ligaId, aba }: { ligaId: string; aba: AbaSede }) {
     return (
       <main className="flex min-h-screen items-center justify-center p-4">
         <div className="caixa-rpg max-w-md text-center">
-          <p className="mb-4 font-pixel text-[16px]">{erro ?? 'Você não comanda um clube nesta liga.'}</p>
+          <p className="mb-4 font-texto text-[16px]">{erro ?? 'Você não comanda um clube nesta liga.'}</p>
           <button type="button" className="botao-pixel" onClick={() => navegar({ tela: 'entrada' })}>
             Voltar
           </button>

@@ -19,11 +19,11 @@ function Indicador({ titulo, valor, dica, cor = 'text-texto', icone }: { titulo:
   return (
     <Dica texto={dica}>
       <span className="flex min-w-[150px] flex-col border-4 border-sombra bg-noite-2 px-3 py-2">
-        <span className="titulo-pixel flex items-center gap-1 text-[8px] text-apagado">
+        <span className="titulo-pixel flex items-center gap-1 text-[20px] text-apagado">
           {icone}
           {titulo}
         </span>
-        <span className={`font-pixel text-[18px] ${cor}`}>{valor}</span>
+        <span className={`font-texto text-[18px] ${cor}`}>{valor}</span>
       </span>
     </Dica>
   )
@@ -72,7 +72,7 @@ export function AbaMercado({ clube, liga, elenco, livres }: Props) {
             icone={<Lock size={10} />}
           />
         </div>
-        <p className="mt-4 font-pixel text-[15px] text-ouro">
+        <p className="mt-4 font-texto text-[15px] text-ouro">
           {mercadoAberto
             ? 'Mercado Inicial aberto!'
             : liga.status === 'lobby'
@@ -94,7 +94,7 @@ export function AbaMercado({ clube, liga, elenco, livres }: Props) {
           </select>
         </div>
         {vitrine.length === 0 ? (
-          <p className="font-pixel text-[15px] text-apagado">
+          <p className="font-texto text-[15px] text-apagado">
             Nenhum atleta livre {filtro !== 'TODOS' ? `na posição ${NOME_POSICAO[filtro]}` : 'ainda'}. O dono da liga importa a lista no lobby.
           </p>
         ) : (
@@ -111,16 +111,16 @@ export function AbaMercado({ clube, liga, elenco, livres }: Props) {
                   }
                 >
                   <article
-                    className={`relative w-full border-4 p-2 ${bloqueado ? 'border-apagado bg-[#2a2d44] opacity-70' : 'border-sombra bg-noite-2'}`}
+                    className={`relative w-full border-4 p-2 ${bloqueado ? 'border-apagado bg-bloqueado opacity-70' : 'border-sombra bg-noite-2'}`}
                   >
                     {bloqueado && <Lock size={14} className="absolute right-2 top-2 text-apagado" aria-label="Bloqueado" />}
-                    <p className="titulo-pixel text-[16px] text-ouro">{j.overall}</p>
-                    <p className="truncate font-pixel text-[15px]">{j.nome}</p>
-                    <p className="font-pixel text-[13px] text-apagado">
+                    <p className="titulo-pixel text-[30px] text-ouro">{j.overall}</p>
+                    <p className="truncate font-texto text-[15px]">{j.nome}</p>
+                    <p className="font-texto text-[13px] text-apagado">
                       {j.posicao} • {j.idade} anos
                     </p>
-                    <p className="font-pixel text-[14px] text-gramado">{formatarDinheiro(j.precoBase)}</p>
-                    <p className="font-pixel text-[12px] text-apagado">
+                    <p className="font-texto text-[14px] text-gramado">{formatarDinheiro(j.precoBase)}</p>
+                    <p className="font-texto text-[12px] text-apagado">
                       {verTracos
                         ? j.tracos.length > 0
                           ? j.tracos.map((t) => INFO_TRACOS[t].nome).join(', ')

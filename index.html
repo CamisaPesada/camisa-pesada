@@ -7,7 +7,14 @@
     <meta name="description" content="Camisa Pesada - gestão de futebol em pixel art, multiplayer entre amigos" />
     <link rel="preconnect" href="https://fonts.googleapis.com" />
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
-    <link href="https://fonts.googleapis.com/css2?family=Press+Start+2P&family=Silkscreen:wght@400;700&display=swap" rel="stylesheet" />
+    <link href="https://fonts.googleapis.com/css2?family=Jersey+10&family=Nunito:wght@400;600;700;800&display=swap" rel="stylesheet" />
+    <script>
+      // Aplica o Modo Noite salvo antes de desenhar a pagina (evita piscar claro).
+      // A chave precisa ser a mesma de CHAVE_TEMA em src/lib/tema.ts.
+      try {
+        if (localStorage.getItem('camisapesada_tema') === 'noite') document.documentElement.dataset.tema = 'noite'
+      } catch (e) {}
+    </script>
     <title>Camisa Pesada</title>
   </head>
   <body>

@@ -97,10 +97,24 @@ test('criar liga, importar jogadores, assumir vagas e navegar pela sede', async 
   await expect(page.getByText(/1,5M/).first()).toBeVisible()
   await page.keyboard.press('Escape')
 
-  // --- F5 mantem o jogador no mesmo lugar ---
+  // --- Modo Noite: liga, muda as cores e continua ligado depois do F5 ---
+  const html = page.locator('html')
+  const botaoNoite = page.getByRole('button', { name: 'Modo Noite' })
+  const fundoDia = await page.evaluate(() => getComputedStyle(document.body).backgroundColor)
+  await expect(html).not.toHaveAttribute('data-tema', 'noite')
+  await expect(botaoNoite).toHaveAttribute('aria-pressed', 'false')
+  await botaoNoite.click()
+  await expect(html).toHaveAttribute('data-tema', 'noite')
+  await expect(botaoNoite).toHaveAttribute('aria-pressed', 'true')
+  expect(await page.evaluate(() => getComputedStyle(document.body).backgroundColor)).not.toBe(fundoDia)
+
+  // --- F5 mantem o jogador no mesmo lugar (e no mesmo modo) ---
   await page.reload()
   await expect(page).toHaveURL(/\/estadio$/)
   await expect(page.getByRole('tab', { name: '4. Estádio & Caixa' })).toHaveAttribute('aria-selected', 'true')
+  await expect(html).toHaveAttribute('data-tema', 'noite')
+  await page.getByRole('button', { name: 'Modo Noite' }).click()
+  await expect(html).not.toHaveAttribute('data-tema', 'noite')
 
   expect([...erros, ...errosAmiga]).toEqual([])
 })
