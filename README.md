@@ -1,4 +1,4 @@
-# Brasfoot RPG Pixel Art
+# Camisa Pesada
 
 Gestão de futebol multiplayer entre amigos com alma de RPG de mesa e visual 16-bit.
 100% gratuito: GitHub + Supabase (Free Tier) + Vercel (Hobby).

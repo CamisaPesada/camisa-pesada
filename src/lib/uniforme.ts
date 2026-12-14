@@ -181,7 +181,7 @@ export function camisaParaRgba(uniforme: Uniforme): Uint8ClampedArray<ArrayBuffe
   pintar(12, 8, contraste)
 
   // Patrocinio: placa no peito com "letras" deterministicas pelo nome
-  const nome = uniforme.patrocinio || 'Brasfoot'
+  const nome = uniforme.patrocinio || 'Camisa Pesada'
   let h = 0
   for (let i = 0; i < nome.length; i++) h = (h * 31 + nome.charCodeAt(i)) >>> 0
   const corTexto = luminancia(contraste) > 0.5 ? PALETA_RETRO[16] : PALETA_RETRO[8]

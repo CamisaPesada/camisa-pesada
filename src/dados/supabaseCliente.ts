@@ -16,7 +16,7 @@ export function obterSupabase(): SupabaseClient {
   }
   if (!cliente) {
     cliente = createClient(url, chave, {
-      auth: { persistSession: true, autoRefreshToken: true, storageKey: 'brasfoot_auth' },
+      auth: { persistSession: true, autoRefreshToken: true, storageKey: 'camisapesada_auth' },
       realtime: { params: { eventsPerSecond: 10 } },
     })
   }

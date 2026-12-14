@@ -1,12 +1,11 @@
 // Tela 1 (parte 1): Entrada com apelido/PIN, Criar Nova Liga e lista de ligas abertas.
 import { DoorOpen, KeyRound, LogOut, Plus, RefreshCw, Trophy, Users } from 'lucide-react'
-import { useCallback, useEffect, useMemo, useState, type FormEvent } from 'react'
+import { useCallback, useEffect, useState, type FormEvent } from 'react'
 import { Carregando } from '../componentes/Carregando'
-import { EscudoPixel } from '../componentes/EscudoPixel'
+import { LogoCamisaPesada } from '../componentes/LogoCamisaPesada'
 import { Modal } from '../componentes/Modal'
 import { VelhoCartola } from '../componentes/VelhoCartola'
 import { useJogo } from '../contexto/JogoContexto'
-import { gerarClubesIA } from '../lib/clubesIA'
 import { ORCAMENTO_PADRAO } from '../lib/economia'
 import { formatarDinheiro } from '../lib/formatacao'
 import { navegar } from '../lib/rota'
@@ -22,19 +21,16 @@ const NOME_STATUS: Record<LigaResumo['status'], string> = {
 }
 
 function Logo() {
-  // Escudos decorativos fixos (seed fixa = sempre os mesmos)
-  const escudos = useMemo(() => gerarClubesIA(2026).slice(0, 5), [])
   return (
-    <header className="mb-8 text-center">
-      <div className="mb-4 flex items-end justify-center gap-3">
-        {escudos.map((c, i) => (
-          <div key={c.sigla} className={i === 2 ? 'flutuar-pixel' : ''}>
-            <EscudoPixel escudo={c.escudo} escala={i === 2 ? 3 : 2} titulo={c.nome} />
-          </div>
-        ))}
+    <header className="mb-8 flex flex-col items-center text-center">
+      <h1 className="sr-only">Camisa Pesada</h1>
+      <div className="flutuar-pixel hidden sm:block">
+        <LogoCamisaPesada escala={3} />
       </div>
-      <h1 className="titulo-pixel text-[24px] text-ouro sm:text-[32px]">BRASFOOT RPG</h1>
-      <p className="titulo-pixel mt-2 text-[8px] text-celeste sm:text-[16px]">PIXEL ART • ONLINE ENTRE AMIGOS</p>
+      <div className="flutuar-pixel sm:hidden">
+        <LogoCamisaPesada escala={2} />
+      </div>
+      <p className="titulo-pixel mt-4 text-[8px] text-celeste sm:text-[16px]">FUTEBOL • RPG • ONLINE ENTRE AMIGOS</p>
     </header>
   )
 }

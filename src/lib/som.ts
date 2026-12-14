@@ -1,7 +1,7 @@
 // Audio 16-bit procedural via Web Audio API (sem arquivos externos).
 // Marco 1: sons de interface. Apito, trave, gol e martelo do leilao entram nos proximos marcos.
 
-const CHAVE_MUDO = 'brasfoot_mudo'
+const CHAVE_MUDO = 'camisapesada_mudo'
 let contexto: AudioContext | null = null
 let mudo = typeof localStorage !== 'undefined' && localStorage.getItem(CHAVE_MUDO) === '1'
 

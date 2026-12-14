@@ -35,8 +35,8 @@ interface ValorJogo {
 
 const JogoContexto = createContext<ValorJogo | null>(null)
 
-const CHAVE_DICAS_OFF = 'brasfoot_dicas_off'
-const CHAVE_DICAS_VISTAS = 'brasfoot_dicas_vistas'
+const CHAVE_DICAS_OFF = 'camisapesada_dicas_off'
+const CHAVE_DICAS_VISTAS = 'camisapesada_dicas_vistas'
 
 function lerVistas(): TelaDica[] {
   try {

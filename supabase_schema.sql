@@ -1,5 +1,5 @@
 -- =====================================================================
--- BRASFOOT RPG PIXEL ART — SCHEMA COMPLETO DO SUPABASE (PLANO GRATUITO)
+-- CAMISA PESADA — SCHEMA COMPLETO DO SUPABASE (PLANO GRATUITO)
 -- =====================================================================
 -- Como usar: Supabase > SQL Editor > New query > cole TUDO > Run.
 -- Este arquivo e IDEMPOTENTE: pode ser rodado varias vezes sem erro

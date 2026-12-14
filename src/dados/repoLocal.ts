@@ -7,9 +7,9 @@ import { hashSeed, novaSeedAleatoria } from '../lib/prng'
 import type { Clube, Jogador, Liga, LigaResumo, NovaLiga, Perfil } from '../tipos/dominio'
 import { comDebounce, gerarCodigoLiga, gerarId, type Repositorio } from './repositorio'
 
-const CHAVE_BANCO = 'brasfoot_local_v1'
-const CHAVE_SESSAO = 'brasfoot_local_sessao'
-const CANAL = 'brasfoot_local'
+const CHAVE_BANCO = 'camisapesada_local_v1'
+const CHAVE_SESSAO = 'camisapesada_local_sessao'
+const CANAL = 'camisapesada_local'
 
 interface PerfilLocal extends Perfil {
   pinHash: number

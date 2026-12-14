@@ -1,4 +1,4 @@
-# APRENDIZADOS E BUGS — BRASFOOT RPG PIXEL ART
+# APRENDIZADOS E BUGS — CAMISA PESADA
 
 > Leia este arquivo INTEIRO antes de escrever qualquer codigo novo (Secao 8 do CLAUDE.md).
 > Todo erro novo de compilacao, estado React, sincronizacao Supabase ou visual Pixel Art/Three.js
@@ -25,6 +25,7 @@
 6. Fontes: Press Start 2P (titulos/placares) e Silkscreen (tabelas/listas/dialogos), carregadas do Google Fonts gratuito. Usar tamanhos multiplos de 8px para Press Start 2P (8, 16, 24) — tamanhos quebrados deixam o bitmap "tremido". `-webkit-font-smoothing: none` no CSS global.
 7. Escudos sao salvos como JSON leve: `{ "versao": 2, "pixels": "<1024 caracteres>" }` (32x32), onde `.` = transparente e `a`..`x` = indice 0..23 da PALETA_RETRO fixa (`src/lib/paleta.ts`). Nunca salvar imagem/PNG/base64 nem usar Supabase Storage. A `versao 1` (24x24, 576 caracteres) continua sendo lida por `decodificarEscudo()`, que amplia por vizinho mais proximo: nunca remova esse suporte.
 8. Resolucoes nativas do padrao "16-bit caprichado" (aprovado em 2026-12-14): escudo 32x32, camisa 32x32, retrato do Velho Cartola 48x48, estadio 320x180. Sombreado sempre por cores da paleta (`sombraDe`/`luzDe`) ou `ajustarCor`, com luz vindo do canto superior esquerdo e contorno escuro de 1px. Novos sprites devem seguir a mesma escala e a mesma direcao de luz.
+9. Logo "Camisa Pesada" (124x130) e gerado por codigo em `src/lib/logo.ts`, nunca por imagem pronta. As letras sao mascaras de pixels ja rasterizadas da fonte gratuita Jersey 10: o logo nao depende de carregar fonte. O arco do titulo desloca colunas inteiras de pixels (nunca gira o desenho). O icone da aba (`public/favicon.svg`) e a camisa do logo exportada por `desenharIconeCamisa()`: ao mudar a camisa do logo, gere o favicon de novo.
 
 ### R2. Simulacao deterministica por Seed PRNG
 

@@ -1,7 +1,8 @@
-# CONSTITUICAO COMPLETA DO PROJETO: BRASFOOT RPG PIXEL ART (100% ONLINE, MULTIPLAYER E GRATUITO)
+# CONSTITUICAO COMPLETA DO PROJETO: CAMISA PESADA (100% ONLINE, MULTIPLAYER E GRATUITO)
 
 ## 1. IDENTIDADE DO JOGO, DIRECAO DE ARTE E STACK 100% GRATUITA
 
+* Nome do Jogo: Camisa Pesada. Logo em pixel art gerado por codigo (`src/lib/logo.ts`): camisa retro de listras verticais vermelhas e brancas, suja de barro, com "CAMISA" em arco acima e "PESADA" em arco abaixo (fonte provisoria Jersey 10, gratuita).
 * Conceito: Jogo web multiplayer online entre amigos de gestao de futebol com estrutura de RPG de mesa, superior ao Brasfoot e ao Football Manager em ritmo social, identidade visual e imersao. Uso nao comercial entre amigos.
 * Idioma: 100% Portugues do Brasil (interface, textos, narracao, jornais, eventos e comentarios no codigo).
 * Regra de Custo Zero (OBRIGATORIO): Utilizar EXCLUSIVAMENTE plataformas e bibliotecas 100% gratuitas, sem cartao de credito, sem APIs pagas e sem assets pagos:
