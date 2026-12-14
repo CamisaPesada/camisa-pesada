@@ -23,11 +23,11 @@
 
 * Divisoes: 20 clubes na Serie A, 20 na Serie B e 20 na Serie C (60 clubes no total). (Decisao do dono em 2026-12-14.)
 * Trajetoria do Heroi: Os tecnicos humanos SEMPRE comecam na Serie C (so ha vagas humanas na Serie C) e sobem divisao a divisao ate a Serie A.
-* Preenchimento por IA: Todas as vagas nao ocupadas por jogadores humanos sao preenchidas automaticamente por clubes controlados por IA com estados/coordenadas reais, escudos em pixel art, uniformes distintos e elencos balanceados. Os clubes IA terao nomes de clubes reais importados por uma lista do dono (nome, sigla, estado, cidade, divisao e cores; escudo e camisa sempre gerados em pixel art pelo jogo); enquanto nao houver lista, o jogo gera nomes brasileiros ficticios coerentes.
+* Clubes Reais Geridos pela IA (decisao do dono em 2026-12-14, detalhes na Secao 9): APENAS os clubes dos usuarios sao ficticios. Todas as outras vagas sao clubes REAIS do futebol brasileiro, nas divisoes reais da temporada vigente, com jogadores reais e atributos pre-estabelecidos, escalados e geridos pela IA. Escudo e camisa dos clubes reais sao sempre desenhados em pixel art pelo proprio jogo (cores do clube), nunca copiados. Enquanto a base real nao estiver pronta, o jogo usa os clubes ficticios provisorios ja existentes.
 * Formato de Disputa: Pontos corridos (turno unico ou turno/returno configuravel na criacao da liga).
 * Mata-Mata do G4: Ao fim da fase de pontos corridos, os 4 primeiros de cada divisao (A, B e C) disputam semifinais (1o x 4o e 2o x 3o), seguidas da Final, com premiacoes financeiras escalonadas para campeao, vice, 3o e 4o. (Mantido por decisao do dono em 2026-12-14.)
 * Acesso e Rebaixamento: Os 4 ultimos da Serie A caem para a Serie B e os 4 primeiros da Serie B sobem para a Serie A; entre a Serie B e a Serie C vale a mesma regra (4 sobem, 4 caem).
-* Ciclo Infinito de Temporadas: Ao termino da Final, o sistema consolida trofeus na Sala de Trofeus, artilharia, envelhecimento (+1 ano em todos os atletas), evolucao de jovens conforme minutos jogados, aposentadoria de veteranos (34+) e inicia a proxima temporada infinitamente, mantendo estadios, financas, rivalidades e elencos.
+* Ciclo Infinito de Temporadas: Ao termino da Final, o sistema consolida trofeus na Sala de Trofeus, artilharia, envelhecimento (+1 ano em todos os atletas), evolucao de jovens conforme minutos jogados, aposentadoria de veteranos (34+; decidida pelo usuario no seu clube e pela IA nos clubes reais) e inicia a proxima temporada infinitamente, mantendo estadios, financas, rivalidades e elencos.
 * Legado de Idolos: Quando um jogador que atuou 4 ou mais temporadas no clube se aposenta, o tecnico pode aposentar a camisa dele (exibida na Sala de Trofeus) ou converte-lo em Auxiliar Tecnico (concedendo bonus permanente aos jogadores daquela posicao).
 
 ## 3. FORJA DO CLUBE (CRIACAO DE PERSONAGEM RPG)
@@ -47,8 +47,8 @@
 
 ## 4. BANCO DE JOGADORES (OVR PRE-DEFINIDO) E ECONOMIA BALANCEADA
 
-* Importacao de Jogadores Reais: Tela administrativa para colar CSV/Excel ou subir JSON contendo nome, posicao (GOL, ZAG, LAT, VOL, MEI, ATA) e overall (pre-definido pelo usuario, escala 50 a 95). Deve incluir um botao "Gerar Elenco Ficticio de Teste (120 Atletas)" para testes imediatos antes da importacao real.
-* Precificacao Automatica pelo OVR: Orcamento inicial igualitario para cada clube humano, CALCULADO a partir da lista real de jogadores do dono para caber um elenco competitivo de Serie C sem permitir super-times (valor provisorio ate a lista chegar: \$ 100.000.000). Preco base calculado automaticamente por curva exponencial a partir do OVR (ex.: OVR 55 = \$ 1,5M; OVR 70 = \$ 6M; OVR 80 = \$ 18M; OVR 88 = \$ 40M; OVR 92 = \$ 55M), impedindo super-times desequilibrados.
+* Base de Jogadores Reais (Secao 9): jogadores reais nos seus clubes atuais, com posicao (GOL, ZAG, LAT, VOL, MEI, ATA), pe preferido e ficha de 43 atributos pre-estabelecidos. Tela administrativa para conferir e editar jogadores e atributos e para importar CSV/JSON. O botao "Gerar Elenco Ficticio de Teste (120 Atletas)" continua existindo apenas para testes.
+* Precificacao Automatica pelo OVR (OVR = forca do jogador na sua funcao natural, calculada pelos atributos): Orcamento inicial igualitario para cada clube humano, CALCULADO a partir da lista real de jogadores do dono para caber um elenco competitivo de Serie C sem permitir super-times (valor provisorio ate a lista chegar: \$ 100.000.000). Preco base calculado automaticamente por curva exponencial a partir do OVR (ex.: OVR 55 = \$ 1,5M; OVR 70 = \$ 6M; OVR 80 = \$ 18M; OVR 88 = \$ 40M; OVR 92 = \$ 55M), impedindo super-times desequilibrados.
 * Salarios por Partida: Calculado em 1,5% do valor base do jogador por rodada disputada, descontado automaticamente apos cada jogo e compensado pela bilheteria + cota da liga (Serie A recebe o dobro da cota da Serie B, que recebe o dobro da cota da Serie C).
 * Tracos RPG Sorteados Automaticamente na Importacao:
   * Copero / Decisivo: +3 OVR em Mata-Mata e Classicos; -2 OVR contra times do Z4.
@@ -94,7 +94,7 @@
 
 * Entrada: Caixa RPG centralizada com campo para Apelido/Login, botao \[Criar Nova Liga\] (configurando turno unico ou turno/returno e orcamento inicial) e lista de ligas abertas para entrar via codigo.
 * Lobby da Liga: Painel pixel art da SERIE C - 20 Vagas em destaque (onde os amigos assumem as vagas, com seus escudos pixelados) e, abaixo, SERIE A e SERIE B lado a lado (20 vagas cada) marcadas como \[Clube IA\].
-* Aba/Modal Admin de Jogadores: Caixa para colar texto CSV ou fazer upload de .csv/.json (nome, posicao, overall), tabela de pre-visualizacao mostrando o Preco Base e Salario calculados automaticamente pelo OVR, e botao em destaque \[Gerar Elenco Ficticio de Teste (120 Atletas)\].
+* Aba/Modal Admin de Jogadores: Caixa para colar texto CSV ou fazer upload de .csv/.json (nome, posicao, atributos), tabela de pre-visualizacao mostrando o Preco Base e Salario calculados automaticamente pelo OVR, e botao em destaque \[Gerar Elenco Ficticio de Teste (120 Atletas)\].
 
 ### 7.2. Tela 2: Forja do Clube (Criacao de Personagem)
 
@@ -180,3 +180,23 @@ Quando o usuario entra na partida, a interface NUNCA deve ser apenas o campo vaz
      * Regra Preventiva: ...
 * Nunca repita um erro ja catalogado em APRENDIZADOS_E_BUGS.md.
 * Antes de todo envio ao GitHub, rodar `npm run verificar` e os testes automaticos (Regra R6 do APRENDIZADOS_E_BUGS.md) e seguir o Fluxo de Previa (Regra R7): nada chega a Producao sem Verificacao verde e teste do dono no link de Previa.
+
+## 9. RUMO DO PROJETO: FUTEBOL REAL (decisoes do dono em 2026-12-14)
+
+* Objetivo final: ligas prontas com times reais e jogadores reais para o usuario visualizar e interagir. So os clubes dos usuarios sao ficticios (criados na Forja do Clube).
+* Clubes das divisoes reais da temporada vigente (na realidade de 2027: Serie A com 20 clubes, Serie B com 20 e Serie C com 24). A quantidade de clubes por divisao e o formato de disputa (G4, acesso e rebaixamento) continuam os da Secao 2 ate o dono decidir adotar o formato real. Os usuarios SEMPRE comecam na Serie C, sobem para a B e para a A; na Serie A disputam vagas como na realidade (Libertadores e Sul-Americana, em fase posterior, com clubes estrangeiros).
+* Entrada dos usuarios: cada usuario ocupa a vaga de um clube real da Serie C (saem os de menor nivel). Os jogadores reais desses clubes vao para o Leilao inicial (Secao 5 continua valendo integralmente: selecao oculta, leilao ao vivo, trava anti-falencia, minimo de 18). Depois, o mercado tambem permite comprar jogadores dos clubes da IA.
+* Ficha do jogador (0 a 100): 43 atributos.
+  * Goleiro (8): Reflexos, Colocacao, Saida do Gol, Defesa de Penalti, Jogo Aereo, Encaixe, Reposicao com as Maos, Jogo com os Pes.
+  * Tecnicos (14): Passe Curto, Passe Longo, Cruzamento, Finalizacao, Chute de Longe, Cabeceio, Drible, Dominio, Tecnica, Desarme, Marcacao, Cobranca de Falta, Cobranca de Penalti, Escanteio.
+  * Fisicos (7): Velocidade, Aceleracao, Resistencia, Forca Fisica, Impulsao, Agilidade, Equilibrio.
+  * Mentais (10): Visao de Jogo, Posicionamento, Compostura, Decisao Tatica, Antecipacao, Concentracao, Agressividade, Trabalho em Equipe, Raca, Lideranca.
+  * Ocultos (4): Potencial, Regularidade, Jogos Grandes, Propensao a Lesao (ligados aos Tracos RPG; o arquetipo Olheiro revela).
+  * Pe preferido (direito, esquerdo ou ambos) e nota do pe ruim (1 a 5). As 14 caracteristicas no estilo Brasfoot viram os pontos fortes do jogador.
+* Funcoes por posicao, cada uma com pesos proprios de atributos: Goleiro (Tradicional, Goleiro-Libero), Lateral (Defensivo, Ala Ofensivo), Zagueiro (Classico, Construtor), Volante (Marcador, Construtor), Meia (Armador, Meia-Atacante, Meia de Ligacao), Atacante (Centroavante, Ponta, Falso 9).
+* Fora da posicao natural: familiaridade em 4 categorias (Natural 100%, Competente 95%, Improvisado 85%, Incompetente 70%), somada ao efeito dos proprios atributos; goleiro na linha ou jogador de linha no gol fica muito abaixo. Caracteristicas podem subir a categoria em posicoes vizinhas.
+* Atributos pre-estabelecidos: gerados UMA vez a partir de fatos reais (posicao, idade, nivel do clube, divisao, caracteristicas, estatisticas), congelados em arquivo de dados do projeto, iguais em todas as ligas e editaveis na tela de administracao. A forca e sempre calculada a partir deles (nunca gravada como dado fixo). Evolucao por rodada: evolui ate os 34 anos e declina a partir dos 35.
+* Desempenho: jogos IA x IA sao resolvidos por formula rapida (forcas de defesa, meio e ataque pre-calculadas + mando + seed da liga), sem travar o jogo; a partida 2.5D completa roda so quando ha usuario.
+* Elencos atualizados a cada janela de transferencias (janeiro e julho) a partir de fontes abertas, com credito da fonte.
+* Fase futura (clubes dinamicos): os clubes compram e vendem jogadores entre si, sobem jogadores da base e aposentam jogadores muito velhos. No clube do usuario, quem decide e o usuario; nos clubes reais geridos pela IA, quem decide e a IA.
+* Uso privado e gratuito entre amigos: sem fotos de jogadores, sem escudos ou uniformes copiados, sem venda.
