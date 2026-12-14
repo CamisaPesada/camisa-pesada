@@ -22,7 +22,9 @@
 3. Em qualquer `CanvasRenderingContext2D`, setar `ctx.imageSmoothingEnabled = false` antes de `drawImage`.
 4. Three.js: toda textura criada (CanvasTexture, DataTexture, TextureLoader) DEVE passar por `criarTexturaPixel()` (`src/lib/three/texturaPixel.ts`), que aplica `magFilter = THREE.NearestFilter`, `minFilter = THREE.NearestFilter`, `generateMipmaps = false` e `colorSpace = SRGBColorSpace`. Proibido usar LinearFilter ou mipmaps em sprites.
 5. Sprites/billboards: posicoes em pixels inteiros da textura; nunca rotacionar o sprite em angulos que nao sejam multiplos de 90 graus (rotacao livre borra).
-6. Fontes: Press Start 2P (titulos/placares) e Silkscreen (tabelas/listas/dialogos), carregadas do Google Fonts gratuito. Usar tamanhos multiplos de 8px para Press Start 2P (8, 16, 24) — tamanhos quebrados deixam o bitmap "tremido". `-webkit-font-smoothing: none` no CSS global.
+6. Fontes (desde 2026-12-14, Opcao C "Leitura Maxima"): Jersey 10 para titulos/placares (`titulo-pixel`, utilitario `font-titulo`, tamanhos 20, 30 ou 40px, multiplos de 10 para o pixel ficar nitido) e Nunito para todo o resto (`font-texto`, botoes, abas, selos, rotulos e tabelas em peso 800 nos destaques). Carregadas do Google Fonts gratuito no `index.html`. Proibido voltar a fontes so de MAIUSCULAS ou a textos de 8px: cansam a leitura. As letras da INTERFACE usam suavizacao normal; o `image-rendering: pixelated` vale para os desenhos.
+10. Cores por TEMA (Modo Dia padrao + Modo Noite): os valores ficam SO nos blocos `:root` e `:root[data-tema="noite"]` do `src/index.css`. Nas telas, usar as classes do tema: `text-ouro/celeste/gramado/perigo/rosa` para TEXTO (escuras no Dia, claras na Noite) e `bg-ouro-vivo/gramado-vivo/celeste-vivo/perigo-vivo` para PREENCHIMENTO (botoes, selos, faixas) com `text-sombra` (ou branco no perigo) por cima. Proibido cor fixa `#rrggbb` em classe ou `style` de tela (so nos desenhos de canvas). Cor nova de texto ou fundo entra no teste `src/lib/tema.test.ts`, que reprova contraste abaixo de 4,5:1 nos dois modos.
+11. O modo escolhido fica em `localStorage` (`camisapesada_tema`) e o `index.html` aplica `data-tema` ANTES do jogo desenhar (sem piscar claro). A chave e a mesma de `CHAVE_TEMA` em `src/lib/tema.ts` (o teste confere).
 7. Escudos sao salvos como JSON leve: `{ "versao": 2, "pixels": "<1024 caracteres>" }` (32x32), onde `.` = transparente e `a`..`x` = indice 0..23 da PALETA_RETRO fixa (`src/lib/paleta.ts`). Nunca salvar imagem/PNG/base64 nem usar Supabase Storage. A `versao 1` (24x24, 576 caracteres) continua sendo lida por `decodificarEscudo()`, que amplia por vizinho mais proximo: nunca remova esse suporte.
 8. Resolucoes nativas do padrao "16-bit caprichado" (aprovado em 2026-12-14): escudo 32x32, camisa 32x32, retrato do Velho Cartola 48x48, estadio 320x180. Sombreado sempre por cores da paleta (`sombraDe`/`luzDe`) ou `ajustarCor`, com luz vindo do canto superior esquerdo e contorno escuro de 1px. Novos sprites devem seguir a mesma escala e a mesma direcao de luz.
 9. Logo "Camisa Pesada" (124x130) e gerado por codigo em `src/lib/logo.ts`, nunca por imagem pronta. As letras sao mascaras de pixels ja rasterizadas da fonte gratuita Jersey 10: o logo nao depende de carregar fonte. O arco do titulo desloca colunas inteiras de pixels (nunca gira o desenho). O icone da aba (`public/favicon.svg`) e a camisa do logo exportada por `desenharIconeCamisa()`: ao mudar a camisa do logo, gere o favicon de novo.
@@ -101,6 +103,16 @@
 
 (Novos erros entram aqui, do mais recente para o mais antigo.)
 
+### [2026-12-14] - Visual cansativo: fundo quase preto, letras so maiusculas e textos de 8px
+* Sintoma: o dono relatou que o jogo cansava a vista. Todo texto aparecia em MAIUSCULAS (Silkscreen nao tem minusculas), botoes/abas/cabecalhos tinham 8px (Press Start 2P) e o fundo quase preto com xadrez, bordas brancas de 4px e amarelo forte fazia o contraste "vibrar".
+* Causa Raiz: a direcao de arte priorizou o visual retro sobre a leitura; nao havia regra de tamanho minimo de texto nem teste de contraste, e as cores de destaque serviam ao mesmo tempo de texto e de fundo (amarelo claro ilegivel em fundo claro).
+* Regra Preventiva: Regras R1.6, R1.10 e R1.11 (Jersey 10 + Nunito, cores por tema separando TEXTO de PREENCHIMENTO, teste automatico de contraste nos dois modos, Modo Noite salvo no navegador). Mudanca visual grande: primeiro mostrar opcoes lado a lado ao dono, so depois implementar.
+
+### [2026-12-14] - Vitest entregava o CSS vazio para o teste de contraste
+* Sintoma: `import css from '../index.css?raw'` dentro do teste voltava texto vazio e o teste dizia "Bloco :root nao encontrado no index.css".
+* Causa Raiz: por padrao o Vitest nao processa arquivos CSS e devolve conteudo vazio para eles, mesmo com `?raw`.
+* Regra Preventiva: o `vitest.config.ts` libera o `index.css` com `css: { include: [/index\.css/] }`. Todo teste que le arquivo do projeto deve primeiro conferir que o conteudo nao esta vazio (o teste de tema falha com mensagem clara se o bloco sumir).
+
 ### [2026-12-14] - CanvasTexture generica nao aceita uniao de tipos de canvas
 * Sintoma: `npm run build` falhou com TS2322 em `src/lib/three/texturaPixel.ts`: "CanvasTexture<HTMLCanvasElement | OffscreenCanvas> nao e atribuivel a CanvasTexture<HTMLCanvasElement>".
 * Causa Raiz: no three 0.187 a `CanvasTexture` e generica (`CanvasTexture<TImage>`) e o tipo de retorno padrao e `CanvasTexture<HTMLCanvasElement>`; passar uma uniao de canvas gera um tipo incompativel com o retorno declarado.
@@ -119,7 +131,7 @@
 ### [2026-12-14] - Press Start 2P quebra MAIUSCULAS acentuadas
 * Sintoma: rotulos e botoes mostravam "NúMEROS", "FICT¡CIO", "SéRIE" (letra acentuada menor ou glifo estranho no meio da palavra).
 * Causa Raiz: a fonte bitmap Press Start 2P desenha as maiusculas acentuadas (É, Í, Ú, Ê, Ç...) fora do grid 8x8; o `text-transform: uppercase` do CSS transformava textos corretos em maiusculas acentuadas.
-* Regra Preventiva: com Press Start 2P (`titulo-pixel`, `botao-pixel`, `rotulo-pixel`, `selo-pixel`, `aba-pixel`) NUNCA usar `uppercase` nem escrever maiusculas acentuadas: usar caixa mista ("Série A", "Pré-temporada"). Silkscreen (`font-pixel`) pode usar `uppercase` normalmente.
+* Regra Preventiva: com Press Start 2P (`titulo-pixel`, `botao-pixel`, `rotulo-pixel`, `selo-pixel`, `aba-pixel`) NUNCA usar `uppercase` nem escrever maiusculas acentuadas: usar caixa mista ("Série A", "Pré-temporada"). Silkscreen (`font-pixel`) pode usar `uppercase` normalmente. (Historico: desde 2026-12-14 o jogo usa Jersey 10 + Nunito, ver Regra R1.6; a regra vale se alguma fonte bitmap voltar.)
 
 ### [2026-12-14] - Balao do tutor cobria o botao de login no celular
 * Sintoma: no iPhone (390px) o balao fixo do Velho Cartola ficava por cima do botao "Entrar em Campo" e o toque nao chegava ao botao.

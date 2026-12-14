@@ -3,6 +3,7 @@
 import { ArrowLeft, Bot, Copy, Crown, Home, Users } from 'lucide-react'
 import { useState } from 'react'
 import { CamisaPixel } from '../componentes/CamisaPixel'
+import { BotaoTema } from '../componentes/BotaoTema'
 import { Carregando } from '../componentes/Carregando'
 import { Dica } from '../componentes/Dica'
 import { EscudoPixel } from '../componentes/EscudoPixel'
@@ -35,7 +36,7 @@ function ColunaDivisao({ divisao, clubes, meuId, podeAssumir, aoEscolher, destaq
   return (
     <section className={`caixa-rpg !p-3 sm:!p-4 ${destaque ? '' : 'h-fit'}`} aria-label={`Série ${divisao}`}>
       <header className="mb-3 flex flex-wrap items-center justify-between gap-2 border-b-4 border-painel-2 pb-3">
-        <h2 className={`titulo-pixel text-[16px] ${COR_TITULO_DIVISAO[divisao]}`}>Série {divisao}</h2>
+        <h2 className={`titulo-pixel text-[30px] ${COR_TITULO_DIVISAO[divisao]}`}>Série {divisao}</h2>
         <span className="selo-pixel">
           {lista.length} vagas • {aceitaHumanos ? `${humanos} amigo${humanos === 1 ? '' : 's'}` : 'só clubes da IA'}
         </span>
@@ -51,19 +52,19 @@ function ColunaDivisao({ divisao, clubes, meuId, podeAssumir, aoEscolher, destaq
                 souEu ? 'border-gramado bg-gramado-escuro/40' : humano ? 'border-ouro bg-painel-2' : 'border-sombra bg-noite-2'
               }`}
             >
-              <span className="titulo-pixel w-7 shrink-0 text-right text-[8px] text-apagado">{String(c.vaga).padStart(2, '0')}</span>
+              <span className="titulo-pixel w-7 shrink-0 text-right text-[20px] text-apagado">{String(c.vaga).padStart(2, '0')}</span>
               <EscudoPixel escudo={c.escudo} escala={2} titulo={`Escudo do ${c.nome}`} />
               <span className="hidden sm:block">
                 <CamisaPixel uniforme={c.uniformeTitular} escala={1} titulo="Uniforme titular" />
               </span>
               <span className="min-w-0 flex-1">
-                <span className="block truncate font-pixel text-[15px] text-texto">{c.nome}</span>
-                <span className="font-pixel text-[12px] text-apagado">
+                <span className="block truncate font-texto text-[15px] text-texto">{c.nome}</span>
+                <span className="font-texto text-[12px] text-apagado">
                   {c.sigla} • {c.cidade}/{c.estado}
                 </span>
               </span>
               {humano ? (
-                <span className={`selo-pixel flex items-center gap-1 ${souEu ? '!bg-gramado !text-sombra' : '!bg-ouro !text-sombra'}`}>
+                <span className={`selo-pixel flex items-center gap-1 ${souEu ? '!bg-gramado-vivo !text-sombra' : '!bg-ouro-vivo !text-sombra'}`}>
                   {souEu ? 'Você' : <><Users size={10} /> {c.donoApelido ?? 'Amigo'}</>}
                 </span>
               ) : podeAssumir && aceitaHumanos ? (
@@ -103,11 +104,14 @@ function Cabecalho({ liga, meuClube }: { liga: LigaResumo; meuClube: Clube | nul
   return (
     <header className="caixa-rpg mb-6 flex flex-wrap items-center justify-between gap-4">
       <div className="min-w-0">
-        <button type="button" className="botao-pixel fantasma mb-3 !px-2 !py-1" onClick={() => navegar({ tela: 'entrada' })}>
-          <ArrowLeft size={12} strokeWidth={3} /> Ligas
-        </button>
-        <h1 className="titulo-pixel truncate text-[16px] text-ouro sm:text-[24px]">{liga.nome}</h1>
-        <p className="font-pixel text-[14px] text-apagado">
+        <div className="mb-3 flex items-center gap-2">
+          <button type="button" className="botao-pixel fantasma !px-2 !py-1" onClick={() => navegar({ tela: 'entrada' })}>
+            <ArrowLeft size={12} strokeWidth={3} /> Ligas
+          </button>
+          <BotaoTema />
+        </div>
+        <h1 className="titulo-pixel truncate text-[30px] text-ouro sm:text-[40px]">{liga.nome}</h1>
+        <p className="font-texto text-[14px] text-apagado">
           <Crown size={12} className="inline" /> Dono: {liga.criadorApelido} •{' '}
           {liga.formato === 'turno_unico' ? 'Turno único (19 rodadas)' : 'Turno e returno (38 rodadas)'} • Orçamento{' '}
           {formatarDinheiro(liga.orcamentoInicial)} • {liga.totalJogadores} atletas no banco
@@ -115,8 +119,8 @@ function Cabecalho({ liga, meuClube }: { liga: LigaResumo; meuClube: Clube | nul
       </div>
       <div className="flex flex-wrap items-center gap-3">
         <Dica texto="Mande este código para os amigos entrarem na liga.">
-          <button type="button" onClick={copiar} className="flex items-center gap-2 border-4 border-sombra bg-ouro px-4 py-2 text-sombra">
-            <span className="titulo-pixel text-[16px] ![text-shadow:none]">{liga.codigo}</span>
+          <button type="button" onClick={copiar} className="flex items-center gap-2 border-4 border-sombra bg-ouro-vivo px-4 py-2 text-sombra">
+            <span className="titulo-pixel text-[30px]">{liga.codigo}</span>
             <Copy size={16} strokeWidth={3} />
           </button>
         </Dica>
@@ -144,7 +148,7 @@ export function TelaLobby({ ligaId, aba }: { ligaId: string; aba: 'vagas' | 'jog
     return (
       <main className="flex min-h-screen items-center justify-center p-4">
         <div className="caixa-rpg max-w-md text-center">
-          <p className="mb-4 font-pixel text-[16px]">{erro ?? 'Liga não encontrada.'}</p>
+          <p className="mb-4 font-texto text-[16px]">{erro ?? 'Liga não encontrada.'}</p>
           <button type="button" className="botao-pixel" onClick={() => navegar({ tela: 'entrada' })}>
             Voltar
           </button>
@@ -186,12 +190,12 @@ export function TelaLobby({ ligaId, aba }: { ligaId: string; aba: 'vagas' | 'jog
         {aba === 'vagas' ? (
           <>
             {podeAssumir && (
-              <p className="mb-4 font-pixel text-[15px] text-ouro">
+              <p className="mb-4 font-texto text-[15px] text-ouro">
                 Toda carreira começa na Série C: escolha uma vaga e clique em ASSUMIR. Suba até a Série A!
               </p>
             )}
             {!meuClube && liga.status !== 'lobby' && (
-              <p className="mb-4 font-pixel text-[15px] text-perigo">Esta liga já começou: as vagas estão fechadas.</p>
+              <p className="mb-4 font-texto text-[15px] text-perigo">Esta liga já começou: as vagas estão fechadas.</p>
             )}
             <div className="space-y-6">
               <ColunaDivisao

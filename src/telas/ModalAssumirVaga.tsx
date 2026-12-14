@@ -128,7 +128,7 @@ export function ModalAssumirVaga({ vaga, liga, clubes, aoFechar, aoAssumir }: Pr
               </select>
             </div>
           </div>
-          <p className="font-pixel text-[14px] text-apagado">
+          <p className="font-texto text-[14px] text-apagado">
             Visual provisório sorteado para o seu clube. Na Forja do Clube você vai redesenhar o escudo pixel a pixel,
             criar os uniformes e escolher seu arquétipo de técnico.
           </p>
@@ -136,15 +136,15 @@ export function ModalAssumirVaga({ vaga, liga, clubes, aoFechar, aoAssumir }: Pr
 
         <div className="caixa-rpg-escura flex flex-col items-center gap-3">
           <EscudoPixel escudo={identidade.escudo} escala={4} titulo="Escudo provisório" />
-          <p className="titulo-pixel text-center text-[8px] text-ouro">{sigla || '???'}</p>
+          <p className="titulo-pixel text-center text-[20px] text-ouro">{sigla || '???'}</p>
           <div className="flex gap-4">
             <div className="text-center">
               <CamisaPixel uniforme={identidade.uniformeTitular} escala={2} titulo="Uniforme titular" />
-              <p className="font-pixel text-[12px] text-apagado">Titular</p>
+              <p className="font-texto text-[12px] text-apagado">Titular</p>
             </div>
             <div className="text-center">
               <CamisaPixel uniforme={identidade.uniformeReserva} escala={2} titulo="Uniforme reserva" />
-              <p className="font-pixel text-[12px] text-apagado">Reserva</p>
+              <p className="font-texto text-[12px] text-apagado">Reserva</p>
             </div>
           </div>
           <button type="button" className="botao-pixel fantasma" onClick={() => setVariacao((v) => v + 1)}>

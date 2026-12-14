@@ -53,8 +53,8 @@ export function AbaEstadioCaixa({ clube, liga }: { clube: Clube; liga: LigaResum
   return (
     <div className="grid gap-6 xl:grid-cols-[1fr_380px]">
       <section className="caixa-rpg">
-        <h2 className="titulo-pixel mb-1 text-[16px] text-ouro">{clube.nomeEstadio}</h2>
-        <p className="mb-4 font-pixel text-[14px] text-apagado">
+        <h2 className="titulo-pixel mb-1 text-[30px] text-ouro">{clube.nomeEstadio}</h2>
+        <p className="mb-4 font-texto text-[14px] text-apagado">
           {NOME_NIVEL_ESTADIO[nivelGeral]} • {formatarNumero(CAPACIDADE_ARQUIBANCADA[clube.estadio.arquibancada])} lugares
         </p>
         <EstadioPixel niveis={clube.estadio} uniforme={clube.uniformeTitular} escala={2} />
@@ -64,25 +64,25 @@ export function AbaEstadioCaixa({ clube, liga }: { clube: Clube; liga: LigaResum
             return (
               <article key={s.chave} className="border-4 border-sombra bg-noite-2 p-3">
                 <div className="mb-2 flex items-center justify-between gap-2">
-                  <span className="titulo-pixel flex items-center gap-2 text-[8px]">
+                  <span className="titulo-pixel flex items-center gap-2 text-[20px]">
                     {s.icone} {s.nome}
                   </span>
                   <Dica texto={`Nível ${nivel} de 5`}>
                     <BarraPixel valor={nivel} maximo={5} segmentos={5} cores="ouro" largura={80} />
                   </Dica>
                 </div>
-                <p className="font-pixel text-[14px]">{s.efeito(nivel)}</p>
+                <p className="font-texto text-[14px]">{s.efeito(nivel)}</p>
               </article>
             )
           })}
         </div>
-        <p className="mt-4 font-pixel text-[13px] text-apagado">
+        <p className="mt-4 font-texto text-[13px] text-apagado">
           As obras de evolução são pagas com bilheteria e premiações conquistadas durante a temporada.
         </p>
       </section>
 
       <section className="caixa-rpg h-fit">
-        <h3 className="titulo-pixel mb-3 text-[8px] text-ouro">Extrato — Temporada {liga.temporadaAtual}</h3>
+        <h3 className="titulo-pixel mb-3 text-[20px] text-ouro">Extrato — Temporada {liga.temporadaAtual}</h3>
         <table className="tabela-pixel">
           <thead>
             <tr>
@@ -106,12 +106,12 @@ export function AbaEstadioCaixa({ clube, liga }: { clube: Clube; liga: LigaResum
           </tbody>
           <tfoot>
             <tr>
-              <td className="titulo-pixel !pt-3 text-[8px]">Saldo em caixa</td>
-              <td className="whitespace-nowrap !pt-3 text-right font-pixel text-[18px] text-ouro">{formatarDinheiro(clube.caixa)}</td>
+              <td className="titulo-pixel !pt-3 text-[20px]">Saldo em caixa</td>
+              <td className="whitespace-nowrap !pt-3 text-right font-texto text-[18px] text-ouro">{formatarDinheiro(clube.caixa)}</td>
             </tr>
           </tfoot>
         </table>
-        <p className="mt-3 font-pixel text-[13px] text-apagado">
+        <p className="mt-3 font-texto text-[13px] text-apagado">
           A cada rodada entram aqui bilheteria e cota de TV, e saem salários e viagens.
         </p>
       </section>

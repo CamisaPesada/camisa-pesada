@@ -1,6 +1,7 @@
 // Tela 1 (parte 1): Entrada com apelido/PIN, Criar Nova Liga e lista de ligas abertas.
 import { DoorOpen, KeyRound, LogOut, Plus, RefreshCw, Trophy, Users } from 'lucide-react'
 import { useCallback, useEffect, useState, type FormEvent } from 'react'
+import { BotaoTema } from '../componentes/BotaoTema'
 import { Carregando } from '../componentes/Carregando'
 import { LogoCamisaPesada } from '../componentes/LogoCamisaPesada'
 import { Modal } from '../componentes/Modal'
@@ -31,7 +32,7 @@ function Logo() {
       <div className="flutuar-pixel sm:hidden">
         <LogoCamisaPesada escala={2} />
       </div>
-      <p className="titulo-pixel mt-4 text-[8px] text-celeste sm:text-[16px]">FUTEBOL • RPG • ONLINE ENTRE AMIGOS</p>
+      <p className="titulo-pixel mt-4 text-[20px] text-celeste sm:text-[30px]">FUTEBOL • RPG • ONLINE ENTRE AMIGOS</p>
     </header>
   )
 }
@@ -59,7 +60,7 @@ function FormularioLogin() {
 
   return (
     <form onSubmit={enviar} className="caixa-rpg mx-auto w-full max-w-md">
-      <h2 className="titulo-pixel mb-5 text-[16px]">Login do Técnico</h2>
+      <h2 className="titulo-pixel mb-5 text-[30px]">Login do Técnico</h2>
       <label className="rotulo-pixel" htmlFor="apelido">
         Apelido
       </label>
@@ -86,7 +87,7 @@ function FormularioLogin() {
         placeholder="••••"
         onChange={(e) => setPin(e.target.value.replace(/\D/g, '').slice(0, 4))}
       />
-      <p className="mb-5 font-pixel text-[13px] text-apagado">
+      <p className="mb-5 font-texto text-[13px] text-apagado">
         Primeira vez? O apelido é criado agora. Já tem? Use o mesmo PIN para recuperar seus clubes em qualquer aparelho.
       </p>
       <button type="submit" className="botao-pixel grande w-full" disabled={enviando}>
@@ -142,8 +143,8 @@ function ModalCriarLiga({ aberto, aoFechar }: { aberto: boolean; aoFechar: () =>
             className={`border-4 p-3 text-left ${formato === valor ? 'border-ouro bg-painel-2' : 'border-sombra bg-noite-2'}`}
             aria-pressed={formato === valor}
           >
-            <span className="titulo-pixel block text-[8px]">{titulo}</span>
-            <span className="font-pixel text-[14px] text-apagado">{detalhe} + Mata-Mata G4</span>
+            <span className="titulo-pixel block text-[20px]">{titulo}</span>
+            <span className="font-texto text-[14px] text-apagado">{detalhe} + Mata-Mata G4</span>
           </button>
         ))}
       </div>
@@ -156,13 +157,13 @@ function ModalCriarLiga({ aberto, aoFechar }: { aberto: boolean; aoFechar: () =>
             type="button"
             onClick={() => setOrcamento(valor)}
             aria-pressed={orcamento === valor}
-            className={`border-4 px-2 py-3 font-pixel text-[15px] ${orcamento === valor ? 'border-ouro bg-painel-2 text-ouro' : 'border-sombra bg-noite-2'}`}
+            className={`border-4 px-2 py-3 font-texto text-[15px] ${orcamento === valor ? 'border-ouro bg-painel-2 text-ouro' : 'border-sombra bg-noite-2'}`}
           >
             {formatarDinheiro(valor)}
           </button>
         ))}
       </div>
-      <p className="mb-5 font-pixel text-[13px] text-apagado">
+      <p className="mb-5 font-texto text-[13px] text-apagado">
         {CLUBES_POR_DIVISAO} clubes em cada série (A, B e C). Os amigos começam na Série C; as vagas sem amigos viram
         clubes IA com nomes, escudos e uniformes próprios.
       </p>
@@ -185,18 +186,18 @@ function CartaoLiga({ liga, minha }: { liga: LigaResumo; minha: boolean }) {
       className="flex w-full items-center justify-between gap-3 border-4 border-sombra bg-noite-2 p-3 text-left hover:border-ouro"
     >
       <span className="min-w-0">
-        <span className="block truncate font-pixel text-[16px] text-texto">{liga.nome}</span>
-        <span className="font-pixel text-[13px] text-apagado">
+        <span className="block truncate font-texto text-[16px] text-texto">{liga.nome}</span>
+        <span className="font-texto text-[13px] text-apagado">
           por {liga.criadorApelido} • {liga.formato === 'turno_unico' ? 'Turno único' : 'Turno e returno'} •{' '}
           {formatarDinheiro(liga.orcamentoInicial)}
         </span>
       </span>
       <span className="flex shrink-0 flex-col items-end gap-1">
-        <span className="selo-pixel !bg-ouro !text-sombra">{liga.codigo}</span>
-        <span className="flex items-center gap-1 font-pixel text-[13px] text-celeste">
+        <span className="selo-pixel !bg-ouro-vivo !text-sombra">{liga.codigo}</span>
+        <span className="flex items-center gap-1 font-texto text-[13px] text-celeste">
           <Users size={12} /> {liga.vagasHumanas}/{VAGAS_HUMANAS} {minha ? '• minha' : ''}
         </span>
-        <span className="font-pixel text-[12px] text-apagado">{NOME_STATUS[liga.status]}</span>
+        <span className="font-texto text-[12px] text-apagado">{NOME_STATUS[liga.status]}</span>
       </span>
     </button>
   )
@@ -258,8 +259,8 @@ function PainelLigas() {
   return (
     <div className="mx-auto grid w-full max-w-5xl gap-8 lg:grid-cols-[minmax(0,380px)_minmax(0,1fr)]">
       <div className="caixa-rpg h-fit">
-        <p className="font-pixel text-[15px] text-apagado">Técnico logado</p>
-        <h2 className="titulo-pixel mb-5 truncate text-[16px] text-ouro">{perfil?.apelido}</h2>
+        <p className="font-texto text-[15px] text-apagado">Técnico logado</p>
+        <h2 className="titulo-pixel mb-5 truncate text-[30px] text-ouro">{perfil?.apelido}</h2>
         <button type="button" className="botao-pixel grande verde mb-5 w-full" onClick={() => setCriarAberto(true)}>
           <Plus size={18} strokeWidth={3} /> Criar Nova Liga
         </button>
@@ -289,7 +290,7 @@ function PainelLigas() {
       <div className="space-y-6">
         <section className="caixa-rpg">
           <div className="mb-3 flex items-center justify-between">
-            <h2 className="titulo-pixel text-[8px] sm:text-[16px]">Minhas Ligas</h2>
+            <h2 className="titulo-pixel text-[20px] sm:text-[30px]">Minhas Ligas</h2>
             <button type="button" className="botao-pixel fantasma !px-2" onClick={() => void carregar()} aria-label="Atualizar listas">
               <RefreshCw size={14} strokeWidth={3} />
             </button>
@@ -297,7 +298,7 @@ function PainelLigas() {
           {minhas === null ? (
             <Carregando />
           ) : minhas.length === 0 ? (
-            <p className="font-pixel text-[15px] text-apagado">Você ainda não está em nenhuma liga.</p>
+            <p className="font-texto text-[15px] text-apagado">Você ainda não está em nenhuma liga.</p>
           ) : (
             <div className="space-y-2">
               {minhas.map((l) => (
@@ -307,11 +308,11 @@ function PainelLigas() {
           )}
         </section>
         <section className="caixa-rpg">
-          <h2 className="titulo-pixel mb-3 text-[8px] sm:text-[16px]">Ligas Abertas</h2>
+          <h2 className="titulo-pixel mb-3 text-[20px] sm:text-[30px]">Ligas Abertas</h2>
           {abertas === null ? (
             <Carregando />
           ) : abertasDeOutros.length === 0 ? (
-            <p className="font-pixel text-[15px] text-apagado">Nenhuma liga aberta agora. Crie a sua e chame a galera!</p>
+            <p className="font-texto text-[15px] text-apagado">Nenhuma liga aberta agora. Crie a sua e chame a galera!</p>
           ) : (
             <div className="space-y-2">
               {abertasDeOutros.map((l) => (
@@ -329,7 +330,8 @@ function PainelLigas() {
 export function TelaEntrada() {
   const { perfil, carregandoSessao } = useJogo()
   return (
-    <main className="min-h-screen px-4 py-10">
+    <main className="relative min-h-screen px-4 py-10">
+      <BotaoTema className="absolute right-3 top-3" />
       <Logo />
       {carregandoSessao ? <Carregando texto="Conectando" /> : perfil ? <PainelLigas /> : <FormularioLogin />}
       {!carregandoSessao && <VelhoCartola tela={perfil ? 'painel' : 'entrada'} />}

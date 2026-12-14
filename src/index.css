@@ -1,34 +1,116 @@
 @import "tailwindcss";
 
 /* =====================================================================
-   TEMA PIXEL ART 16-BIT — CAMISA PESADA
-   Regra R1 (APRENDIZADOS_E_BUGS.md): nada de borrao, nunca.
+   TEMA VISUAL — CAMISA PESADA
+   Decisao do dono em 2026-12-14 (Opcao C "Leitura Maxima" + Modo Noite):
+   - Fundo claro de papel (modo Dia, padrao) e azul-marinho suave (Modo Noite).
+   - Titulos em Jersey 10 (pixelada, a mesma do logo); textos, botoes e tabelas
+     em Nunito (letra arredondada, com minusculas) para leitura sem cansaco.
+   - Desenhos (escudos, camisas, Cartola, estadio) continuam pixel art pura:
+     Regra R1 (APRENDIZADOS_E_BUGS.md), nada de borrao, nunca.
+   As cores de cada modo ficam SO nos dois blocos ":root" abaixo. O teste
+   src/lib/tema.test.ts le este arquivo e reprova contraste ruim (WCAG AA).
    ===================================================================== */
 
-@theme {
-  --font-titulo: "Press Start 2P", ui-monospace, monospace;
-  --font-pixel: "Silkscreen", ui-monospace, monospace;
-
-  --color-noite: #0d0f1e;
-  --color-noite-2: #161a33;
-  --color-painel: #20264a;
-  --color-painel-2: #2b3366;
-  --color-borda: #f4f4f4;
-  --color-sombra: #05060d;
-  --color-ouro: #f8d030;
-  --color-ouro-escuro: #c89028;
-  --color-gramado: #38b048;
-  --color-gramado-escuro: #186c30;
-  --color-perigo: #e83838;
-  --color-perigo-escuro: #8a1420;
-  --color-celeste: #70b8f0;
-  --color-papel: #f1e6c8;
-  --color-tinta: #2a2016;
-  --color-texto: #e8ecff;
-  --color-apagado: #8a93c4;
+/* Utilitarios do Tailwind (bg-painel, text-ouro...) apontam para as variaveis
+   do modo ativo. "inline" faz o utilitario usar var(--painel) direto. */
+@theme inline {
+  --color-noite: var(--noite);
+  --color-noite-2: var(--noite-2);
+  --color-painel: var(--painel);
+  --color-painel-2: var(--painel-2);
+  --color-borda: var(--borda);
+  --color-sombra: var(--sombra);
+  --color-texto: var(--texto);
+  --color-apagado: var(--apagado);
+  --color-bloqueado: var(--bloqueado);
+  /* Cores de TEXTO (escuras no Dia, claras na Noite) */
+  --color-ouro: var(--ouro);
+  --color-celeste: var(--celeste);
+  --color-gramado: var(--gramado);
+  --color-perigo: var(--perigo);
+  --color-rosa: var(--rosa);
+  /* Cores de PREENCHIMENTO (fundo de botao, selo, faixa): iguais nos dois modos,
+     sempre com texto escuro (text-sombra) ou branco por cima */
+  --color-ouro-vivo: var(--ouro-vivo);
+  --color-ouro-escuro: var(--ouro-escuro);
+  --color-celeste-vivo: var(--celeste-vivo);
+  --color-gramado-vivo: var(--gramado-vivo);
+  --color-gramado-escuro: var(--gramado-escuro);
+  --color-perigo-vivo: var(--perigo-vivo);
+  --color-perigo-escuro: var(--perigo-escuro);
+  --color-papel: var(--papel);
+  --color-tinta: var(--tinta);
 }
 
-/* --- Pixelado global (nearest-neighbor) --- */
+@theme {
+  --font-titulo: "Jersey 10", ui-sans-serif, system-ui, sans-serif;
+  --font-texto: "Nunito", ui-sans-serif, system-ui, sans-serif;
+}
+
+/* --- Modo Dia (padrao): papel de jornal antigo --- */
+:root {
+  color-scheme: light;
+  --noite: #e2d3ae;
+  --noite-2: #f3e9cf;
+  --painel: #fdf7e6;
+  --painel-2: #ecdcb6;
+  --borda: #6e4b2a;
+  --sombra: #2b1d12;
+  --texto: #2b2118;
+  --apagado: #6b5a45;
+  --bloqueado: #d9ceb8;
+  --ouro: #7a4f00;
+  --celeste: #1a5c94;
+  --gramado: #1b6a2f;
+  --perigo: #b3261e;
+  --rosa: #a3306e;
+  --campo: #fffdf6;
+  --campo-borda: #8a6a48;
+  --linha: #e6d7b3;
+  --linha-destaque: #f6ecd2;
+  --xadrez: #ddcca4;
+  --barra-vazia: #5a4632;
+  --sombra-caixa: rgba(59, 42, 26, 0.25);
+
+  --ouro-vivo: #f8d030;
+  --ouro-escuro: #c89028;
+  --celeste-vivo: #70b8f0;
+  --gramado-vivo: #3fb550;
+  --gramado-escuro: #186c30;
+  --perigo-vivo: #c62828;
+  --perigo-escuro: #8a1420;
+  --papel: #f1e6c8;
+  --tinta: #2a2016;
+}
+
+/* --- Modo Noite (botao discreto na barra/cabecalho): azul-marinho suave --- */
+:root[data-tema="noite"] {
+  color-scheme: dark;
+  --noite: #1c2140;
+  --noite-2: #232a50;
+  --painel: #2a3260;
+  --painel-2: #343e74;
+  --borda: #9aa3d4;
+  --sombra: #0f1228;
+  --texto: #eceffa;
+  --apagado: #b0b7dd;
+  --bloqueado: #3a3f5a;
+  --ouro: #f8d030;
+  --celeste: #82c4f5;
+  --gramado: #62cf72;
+  --perigo: #ff9494;
+  --rosa: #f5a0cc;
+  --campo: #141832;
+  --campo-borda: #4a55a0;
+  --linha: #313a6a;
+  --linha-destaque: #303970;
+  --xadrez: #1c2140;
+  --barra-vazia: #2a2f55;
+  --sombra-caixa: rgba(0, 0, 0, 0.4);
+}
+
+/* --- Pixelado global (nearest-neighbor) para desenhos --- */
 *,
 *::before,
 *::after {
@@ -55,28 +137,24 @@ body,
 
 body {
   margin: 0;
-  background-color: var(--color-noite);
-  /* Ladrilho xadrez de 8px que imita fundo de RPG 16-bit */
+  background-color: var(--noite);
+  /* Xadrez bem suave de 8px (no Modo Noite a cor do xadrez = fundo, ou seja, liso) */
   background-image:
-    linear-gradient(45deg, #11142a 25%, transparent 25%),
-    linear-gradient(-45deg, #11142a 25%, transparent 25%),
-    linear-gradient(45deg, transparent 75%, #11142a 75%),
-    linear-gradient(-45deg, transparent 75%, #11142a 75%);
+    linear-gradient(45deg, var(--xadrez) 25%, transparent 25%),
+    linear-gradient(-45deg, var(--xadrez) 25%, transparent 25%),
+    linear-gradient(45deg, transparent 75%, var(--xadrez) 75%),
+    linear-gradient(-45deg, transparent 75%, var(--xadrez) 75%);
   background-size: 16px 16px;
   background-position: 0 0, 0 8px, 8px -8px, -8px 0;
-  color: var(--color-texto);
-  font-family: var(--font-pixel);
+  color: var(--texto);
+  font-family: var(--font-texto);
   font-size: 16px;
-  line-height: 1.35;
-  -webkit-font-smoothing: none;
-  -moz-osx-font-smoothing: unset;
-  font-smooth: never;
-  text-rendering: optimizeSpeed;
+  line-height: 1.5;
 }
 
 ::selection {
-  background: var(--color-ouro);
-  color: var(--color-sombra);
+  background: var(--ouro-vivo);
+  color: var(--sombra);
 }
 
 /* --- Barra de rolagem pixelada --- */
@@ -85,45 +163,44 @@ body {
   height: 12px;
 }
 ::-webkit-scrollbar-track {
-  background: var(--color-noite-2);
+  background: var(--noite-2);
 }
 ::-webkit-scrollbar-thumb {
-  background: var(--color-painel-2);
-  border: 2px solid var(--color-sombra);
+  background: var(--painel-2);
+  border: 2px solid var(--sombra);
 }
 
 @layer components {
-  /* Caixa de dialogo RPG: borda branca de 4px + contorno escuro + sombra dura */
+  /* Caixa de dialogo RPG: borda de 4px + contorno escuro + sombra dura */
   .caixa-rpg {
     position: relative;
-    background: var(--color-painel);
-    border: 4px solid var(--color-borda);
+    background: var(--painel);
+    border: 4px solid var(--borda);
     box-shadow:
-      0 0 0 4px var(--color-sombra),
-      8px 8px 0 4px rgba(0, 0, 0, 0.55),
-      inset 0 0 0 4px var(--color-painel-2);
+      0 0 0 4px var(--sombra),
+      6px 6px 0 4px var(--sombra-caixa),
+      inset 0 0 0 4px var(--painel-2);
     padding: 20px;
   }
   .caixa-rpg-escura {
-    background: var(--color-noite-2);
-    border: 4px solid var(--color-painel-2);
-    box-shadow: 0 0 0 4px var(--color-sombra);
+    background: var(--noite-2);
+    border: 4px solid var(--painel-2);
+    box-shadow: 0 0 0 4px var(--sombra);
     padding: 12px;
   }
   .caixa-papel {
-    background: var(--color-papel);
-    color: var(--color-tinta);
-    border: 4px solid var(--color-tinta);
-    box-shadow: 0 0 0 4px var(--color-sombra), 6px 6px 0 4px rgba(0, 0, 0, 0.5);
+    background: var(--papel);
+    color: var(--tinta);
+    border: 4px solid var(--tinta);
+    box-shadow: 0 0 0 4px var(--sombra), 6px 6px 0 4px var(--sombra-caixa);
   }
 
-  /* Titulos em Press Start 2P (tamanhos multiplos de 8px) */
+  /* Titulos em Jersey 10 (fonte pixelada do logo): tamanhos 20, 30 e 40px */
   .titulo-pixel {
     font-family: var(--font-titulo);
-    letter-spacing: 0;
-    line-height: 1.5;
-    /* sombra proporcional: 1px em 8px, 2px em 16px, 3px em 24px */
-    text-shadow: 0.125em 0.125em 0 var(--color-sombra);
+    font-weight: 400;
+    letter-spacing: 0.02em;
+    line-height: 1.1;
   }
 
   /* Botao pixelado com afundamento ao clicar */
@@ -132,137 +209,151 @@ body {
     align-items: center;
     justify-content: center;
     gap: 8px;
-    font-family: var(--font-titulo);
-    font-size: 8px;
-    line-height: 1.6;
-    /* Sem text-transform: Press Start 2P nao tem MAIUSCULAS acentuadas (ver APRENDIZADOS) */
-    padding: 10px 14px;
-    color: var(--color-sombra);
-    background: var(--color-ouro);
-    border: 4px solid var(--color-sombra);
-    box-shadow: inset -4px -4px 0 var(--color-ouro-escuro), inset 4px 4px 0 #fff2a8, 0 4px 0 var(--color-sombra);
+    font-family: var(--font-texto);
+    font-size: 15px;
+    font-weight: 800;
+    line-height: 1.2;
+    padding: 9px 14px;
+    color: var(--sombra);
+    background: var(--ouro-vivo);
+    border: 4px solid var(--sombra);
+    box-shadow: inset -4px -4px 0 var(--ouro-escuro), inset 4px 4px 0 #fff2a8, 0 4px 0 var(--sombra);
     cursor: pointer;
     user-select: none;
     transition: transform 60ms steps(1);
   }
   .botao-pixel:hover:not(:disabled) {
-    filter: brightness(1.08);
+    filter: brightness(1.06);
+  }
+  .botao-pixel:focus-visible,
+  .aba-pixel:focus-visible {
+    outline: 3px solid var(--celeste);
+    outline-offset: 3px;
   }
   .botao-pixel:active:not(:disabled) {
     transform: translateY(4px);
-    box-shadow: inset 4px 4px 0 var(--color-ouro-escuro), 0 0 0 var(--color-sombra);
+    box-shadow: inset 4px 4px 0 var(--ouro-escuro), 0 0 0 var(--sombra);
   }
   .botao-pixel:disabled {
     cursor: not-allowed;
-    background: #5a5f80;
-    color: #2a2d44;
-    box-shadow: inset -4px -4px 0 #44485f, inset 4px 4px 0 #74799c;
+    background: #8f8a80;
+    color: #2a2622;
+    box-shadow: inset -4px -4px 0 #6f6a62, inset 4px 4px 0 #aca79c;
   }
   .botao-pixel.verde {
-    background: var(--color-gramado);
-    box-shadow: inset -4px -4px 0 var(--color-gramado-escuro), inset 4px 4px 0 #a8e070, 0 4px 0 var(--color-sombra);
+    background: var(--gramado-vivo);
+    box-shadow: inset -4px -4px 0 var(--gramado-escuro), inset 4px 4px 0 #a8e070, 0 4px 0 var(--sombra);
   }
   .botao-pixel.vermelho {
-    background: var(--color-perigo);
+    background: var(--perigo-vivo);
     color: #fff;
-    box-shadow: inset -4px -4px 0 var(--color-perigo-escuro), inset 4px 4px 0 #ff8a8a, 0 4px 0 var(--color-sombra);
+    box-shadow: inset -4px -4px 0 var(--perigo-escuro), inset 4px 4px 0 #f08080, 0 4px 0 var(--sombra);
   }
   .botao-pixel.azul {
-    background: var(--color-celeste);
-    box-shadow: inset -4px -4px 0 #3870e0, inset 4px 4px 0 #c8e8ff, 0 4px 0 var(--color-sombra);
+    background: var(--celeste-vivo);
+    box-shadow: inset -4px -4px 0 #3870e0, inset 4px 4px 0 #c8e8ff, 0 4px 0 var(--sombra);
   }
   .botao-pixel.fantasma {
-    background: var(--color-painel-2);
-    color: var(--color-texto);
-    box-shadow: inset -4px -4px 0 #1a1f40, inset 4px 4px 0 #4a55a0, 0 4px 0 var(--color-sombra);
+    background: var(--painel-2);
+    color: var(--texto);
+    box-shadow:
+      inset -4px -4px 0 color-mix(in srgb, var(--painel-2) 75%, #000),
+      inset 4px 4px 0 color-mix(in srgb, var(--painel-2) 70%, #fff),
+      0 4px 0 var(--sombra);
   }
   .botao-pixel.grande {
-    font-size: 16px;
-    padding: 14px 20px;
+    font-size: 19px;
+    padding: 12px 20px;
   }
 
   /* Campo de texto pixelado */
   .campo-pixel {
-    font-family: var(--font-pixel);
+    font-family: var(--font-texto);
     font-size: 16px;
-    color: var(--color-texto);
-    background: var(--color-sombra);
-    border: 4px solid var(--color-painel-2);
-    box-shadow: inset 4px 4px 0 #000;
+    color: var(--texto);
+    background: var(--campo);
+    border: 4px solid var(--campo-borda);
+    box-shadow: inset 3px 3px 0 color-mix(in srgb, var(--campo) 85%, #000);
     padding: 8px 10px;
     outline: none;
     width: 100%;
   }
   .campo-pixel:focus {
-    border-color: var(--color-ouro);
+    border-color: var(--ouro-escuro);
   }
   .campo-pixel::placeholder {
-    color: #4c5380;
+    color: var(--apagado);
+    opacity: 0.8;
   }
 
   .rotulo-pixel {
     display: block;
-    font-family: var(--font-titulo);
-    font-size: 8px;
-    color: var(--color-ouro);
-    margin-bottom: 8px;
+    font-family: var(--font-texto);
+    font-size: 14px;
+    font-weight: 800;
+    color: var(--ouro);
+    margin-bottom: 6px;
   }
 
   /* Etiqueta/selo pequeno */
   .selo-pixel {
     display: inline-block;
-    font-family: var(--font-titulo);
-    font-size: 8px;
-    line-height: 1;
-    padding: 4px 6px;
-    border: 2px solid var(--color-sombra);
-    background: var(--color-painel-2);
-    color: var(--color-texto);
+    font-family: var(--font-texto);
+    font-size: 13px;
+    font-weight: 800;
+    line-height: 1.1;
+    padding: 3px 7px;
+    border: 2px solid var(--sombra);
+    background: var(--painel-2);
+    color: var(--texto);
     white-space: nowrap;
   }
 
-  /* Tabelas em Silkscreen */
+  /* Tabelas: numeros alinhados (tabular-nums) para ler pontos e saldo */
   .tabela-pixel {
     width: 100%;
     border-collapse: collapse;
-    font-family: var(--font-pixel);
-    font-size: 14px;
+    font-family: var(--font-texto);
+    font-size: 15px;
+    font-variant-numeric: tabular-nums;
   }
   .tabela-pixel th {
-    font-family: var(--font-titulo);
-    font-size: 8px;
+    font-family: var(--font-texto);
+    font-size: 13px;
+    font-weight: 800;
     text-align: left;
-    color: var(--color-ouro);
+    color: var(--ouro);
     padding: 8px 6px;
-    border-bottom: 4px solid var(--color-painel-2);
+    border-bottom: 4px solid var(--painel-2);
     position: sticky;
     top: 0;
-    background: var(--color-noite-2);
+    background: var(--noite-2);
   }
   .tabela-pixel td {
     padding: 6px;
-    border-bottom: 2px solid #1b2040;
+    border-bottom: 2px solid var(--linha);
   }
   .tabela-pixel tr:hover td {
-    background: #1d2348;
+    background: var(--linha-destaque);
   }
 
   /* Abas do menu */
   .aba-pixel {
-    font-family: var(--font-titulo);
-    font-size: 8px;
-    padding: 12px 14px;
-    background: var(--color-noite-2);
-    color: var(--color-apagado);
-    border: 4px solid var(--color-sombra);
+    font-family: var(--font-texto);
+    font-size: 15px;
+    font-weight: 800;
+    padding: 10px 14px;
+    background: var(--noite-2);
+    color: var(--apagado);
+    border: 4px solid var(--sombra);
     border-bottom: none;
     cursor: pointer;
   }
   .aba-pixel[aria-selected="true"],
   .aba-pixel[aria-pressed="true"] {
-    background: var(--color-painel);
-    color: var(--color-ouro);
-    box-shadow: inset 0 4px 0 var(--color-ouro);
+    background: var(--painel);
+    color: var(--ouro);
+    box-shadow: inset 0 4px 0 var(--ouro-vivo);
   }
 }
 

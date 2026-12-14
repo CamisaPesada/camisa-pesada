@@ -35,8 +35,8 @@ const ARQUETIPOS: Array<[string, string]> = [
 function Topico({ titulo, children }: { titulo: string; children: ReactNode }) {
   return (
     <section className="mb-4">
-      <h3 className="titulo-pixel mb-2 text-[8px] text-ouro">{titulo}</h3>
-      <div className="font-pixel text-[15px] leading-snug text-texto">{children}</div>
+      <h3 className="titulo-pixel mb-2 text-[20px] text-ouro">{titulo}</h3>
+      <div className="font-texto text-[15px] leading-snug text-texto">{children}</div>
     </section>
   )
 }
@@ -141,7 +141,7 @@ export function ManualCartola() {
               <ul className="space-y-1">
                 {(Object.keys(INFO_TRACOS) as TracoRPG[]).map((t) => (
                   <li key={t}>
-                    <span style={{ color: INFO_TRACOS[t].cor }}>{INFO_TRACOS[t].nome}:</span> {INFO_TRACOS[t].efeito}
+                    <span className={`font-bold ${INFO_TRACOS[t].classeCor}`}>{INFO_TRACOS[t].nome}:</span> {INFO_TRACOS[t].efeito}
                   </li>
                 ))}
               </ul>

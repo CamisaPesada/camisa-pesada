@@ -29,22 +29,22 @@ function CardIdentidade({ clube }: { clube: Clube }) {
   return (
     <section className="caixa-rpg flex flex-col items-center gap-3 text-center">
       <EscudoPixel escudo={clube.escudo} escala={4} titulo={`Escudo do ${clube.nome}`} />
-      <h2 className="titulo-pixel text-[16px] text-ouro">{clube.nome}</h2>
-      <p className="font-pixel text-[14px] text-apagado">
+      <h2 className="titulo-pixel text-[30px] text-ouro">{clube.nome}</h2>
+      <p className="font-texto text-[14px] text-apagado">
         {clube.cidade} / {UF_POR_SIGLA[clube.estado]?.nome ?? clube.estado} • Fundado em {clube.fundacao}
       </p>
-      {clube.lema && <p className="font-pixel text-[15px] text-celeste">"{clube.lema}"</p>}
+      {clube.lema && <p className="font-texto text-[15px] text-celeste">"{clube.lema}"</p>}
       <div className="flex gap-4">
         <div>
           <CamisaPixel uniforme={clube.uniformeTitular} escala={2} titulo="Uniforme titular" />
-          <p className="font-pixel text-[12px] text-apagado">Titular</p>
+          <p className="font-texto text-[12px] text-apagado">Titular</p>
         </div>
         <div>
           <CamisaPixel uniforme={clube.uniformeReserva} escala={2} titulo="Uniforme reserva" />
-          <p className="font-pixel text-[12px] text-apagado">Reserva</p>
+          <p className="font-texto text-[12px] text-apagado">Reserva</p>
         </div>
       </div>
-      <div className="w-full space-y-1 text-left font-pixel text-[14px]">
+      <div className="w-full space-y-1 text-left font-texto text-[14px]">
         <p>
           <span className="text-apagado">Estádio:</span> {clube.nomeEstadio}
         </p>
@@ -65,26 +65,26 @@ function CardProximoAdversario({ clube, liga, clubes }: { clube: Clube; liga: Li
   const vizinhos = clubes.filter((c) => c.id !== clube.id && c.divisao === clube.divisao && c.estado === clube.estado)
   return (
     <section className="caixa-rpg">
-      <h3 className="titulo-pixel mb-3 flex items-center gap-2 text-[8px] text-ouro">
+      <h3 className="titulo-pixel mb-3 flex items-center gap-2 text-[20px] text-ouro">
         <CalendarDays size={14} /> Próximo Adversário
       </h3>
-      <p className="font-pixel text-[15px]">
+      <p className="font-texto text-[15px]">
         O calendário de {rodadas} rodadas da Série {clube.divisao} é sorteado assim que o Mercado Inicial terminar.
       </p>
       {vizinhos.length > 0 ? (
         <div className="mt-3">
-          <p className="mb-2 font-pixel text-[14px] text-apagado">Vizinhos de estado na sua série (cheiro de clássico):</p>
+          <p className="mb-2 font-texto text-[14px] text-apagado">Vizinhos de estado na sua série (cheiro de clássico):</p>
           <div className="flex flex-wrap gap-2">
             {vizinhos.map((c) => (
               <span key={c.id} className="flex items-center gap-2 border-4 border-sombra bg-noite-2 px-2 py-1">
                 <EscudoPixel escudo={c.escudo} escala={1} />
-                <span className="font-pixel text-[14px]">{c.nome}</span>
+                <span className="font-texto text-[14px]">{c.nome}</span>
               </span>
             ))}
           </div>
         </div>
       ) : (
-        <p className="mt-3 font-pixel text-[14px] text-apagado">Nenhum rival do seu estado na Série {clube.divisao}: toda viagem será longa!</p>
+        <p className="mt-3 font-texto text-[14px] text-apagado">Nenhum rival do seu estado na Série {clube.divisao}: toda viagem será longa!</p>
       )}
     </section>
   )
@@ -112,29 +112,29 @@ function CardGazeta(props: { clube: Clube; liga: LigaResumo; clubes: Clube[]; li
   return (
     <section className="caixa-papel p-4">
       <div className="mb-2 flex items-center justify-between border-b-4 border-tinta pb-2">
-        <h3 className="titulo-pixel !text-[8px] !text-tinta ![text-shadow:none] sm:!text-[16px]">A GAZETA DA RODADA</h3>
+        <h3 className="titulo-pixel !text-[20px] !text-tinta sm:!text-[30px]">A GAZETA DA RODADA</h3>
         <Newspaper size={18} />
       </div>
-      <p className="mb-1 font-pixel text-[12px] uppercase">Edição especial de pré-temporada</p>
-      <p className="font-pixel text-[16px] font-bold leading-snug">{manchetes[0]}</p>
+      <p className="mb-1 font-texto text-[12px] uppercase">Edição especial de pré-temporada</p>
+      <p className="font-texto text-[16px] font-bold leading-snug">{manchetes[0]}</p>
       <button type="button" className="botao-pixel mt-3" onClick={() => setAberta(true)}>
         Ler o jornal
       </button>
       <Modal aberto={aberta} titulo="A Gazeta da Rodada" aoFechar={() => setAberta(false)}>
         <article className="caixa-papel p-5">
-          <p className="titulo-pixel mb-1 text-center !text-[16px] !text-tinta ![text-shadow:none]">A GAZETA</p>
-          <p className="mb-4 border-y-4 border-tinta py-1 text-center font-pixel text-[12px] uppercase">
+          <p className="titulo-pixel mb-1 text-center !text-[30px] !text-tinta">A GAZETA</p>
+          <p className="mb-4 border-y-4 border-tinta py-1 text-center font-texto text-[12px] uppercase">
             {props.liga.nome} • Temporada {props.liga.temporadaAtual} • Pré-temporada
           </p>
-          <h4 className="mb-3 font-pixel text-[20px] font-bold leading-tight">{manchetes[0]}</h4>
+          <h4 className="mb-3 font-texto text-[20px] font-bold leading-tight">{manchetes[0]}</h4>
           <ul className="space-y-2">
             {manchetes.slice(1).map((m) => (
-              <li key={m} className="border-t-2 border-dashed border-tinta pt-2 font-pixel text-[15px]">
+              <li key={m} className="border-t-2 border-dashed border-tinta pt-2 font-texto text-[15px]">
                 {m}
               </li>
             ))}
           </ul>
-          <p className="mt-4 font-pixel text-[12px] italic">Nova edição após cada rodada: goleadas, zebras e contratações caras.</p>
+          <p className="mt-4 font-texto text-[12px] italic">Nova edição após cada rodada: goleadas, zebras e contratações caras.</p>
         </article>
       </Modal>
     </section>
@@ -154,11 +154,11 @@ function SalaDeTrofeus({ clube }: { clube: Clube }) {
             <div key={prateleira} className="mb-4 last:mb-0">
               <div className="flex h-20 items-end justify-center gap-6">
                 {prateleira === 1 ? (
-                  <p className="pb-2 text-center font-pixel text-[15px] text-papel">
+                  <p className="pb-2 text-center font-texto text-[15px] text-papel">
                     Estante vazia. A história do {clube.nome} começa agora.
                   </p>
                 ) : (
-                  <span className="pb-2 font-pixel text-[13px] text-[#a87850]">
+                  <span className="pb-2 font-texto text-[13px] text-[#a87850]">
                     {prateleira === 0 ? 'Taças de campeão' : 'Camisas aposentadas dos ídolos'}
                   </span>
                 )}
@@ -178,9 +178,9 @@ function ResumoElenco({ clube, elenco }: { clube: Clube; elenco: Jogador[] }) {
   return (
     <section className="caixa-rpg">
       <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
-        <h3 className="titulo-pixel text-[8px] text-ouro">Resumo do Elenco</h3>
+        <h3 className="titulo-pixel text-[20px] text-ouro">Resumo do Elenco</h3>
         <Dica texto={`Mínimo obrigatório: ${ELENCO_MINIMO} atletas para disputar o campeonato.`}>
-          <span className={`selo-pixel ${elenco.length >= ELENCO_MINIMO ? '!bg-gramado !text-sombra' : '!bg-perigo !text-white'}`}>
+          <span className={`selo-pixel ${elenco.length >= ELENCO_MINIMO ? '!bg-gramado-vivo !text-sombra' : '!bg-perigo-vivo !text-white'}`}>
             {elenco.length}/{ELENCO_MINIMO}
           </span>
         </Dica>
@@ -189,18 +189,18 @@ function ResumoElenco({ clube, elenco }: { clube: Clube; elenco: Jogador[] }) {
         {POSICOES.map((p) => (
           <Dica key={p} texto={`${NOME_POSICAO[p]}: ${elenco.filter((j) => j.posicao === p).length} no elenco`}>
             <span className="flex w-full flex-col items-center border-4 border-sombra bg-noite-2 py-2">
-              <span className="titulo-pixel text-[8px] text-apagado">{p}</span>
-              <span className="font-pixel text-[18px]">{elenco.filter((j) => j.posicao === p).length}</span>
+              <span className="titulo-pixel text-[20px] text-apagado">{p}</span>
+              <span className="font-texto text-[18px]">{elenco.filter((j) => j.posicao === p).length}</span>
             </span>
           </Dica>
         ))}
       </div>
       {elenco.length === 0 ? (
-        <p className="font-pixel text-[15px] text-apagado">
+        <p className="font-texto text-[15px] text-apagado">
           Vestiário vazio. Os primeiros reforços do {clube.sigla} chegam no Mercado Inicial.
         </p>
       ) : (
-        <p className="font-pixel text-[15px]">
+        <p className="font-texto text-[15px]">
           OVR médio {media} • Folha salarial {formatarDinheiro(folha)}/rodada
         </p>
       )}

@@ -5,29 +5,30 @@ import type { Rng } from './prng'
 export interface InfoTraco {
   nome: string
   efeito: string
-  cor: string
+  /** Classe Tailwind de cor de texto do tema (ex.: 'text-ouro'). */
+  classeCor: string
 }
 
 export const INFO_TRACOS: Record<TracoRPG, InfoTraco> = {
   copero: {
     nome: 'Copeiro / Decisivo',
     efeito: '+3 OVR em Mata-Mata e Clássicos; -2 OVR contra times do Z4.',
-    cor: '#f8d030',
+    classeCor: 'text-ouro',
   },
   lider: {
     nome: 'Líder de Vestiário',
     efeito: 'Protege o moral coletivo apos derrotas.',
-    cor: '#70b8f0',
+    classeCor: 'text-celeste',
   },
   irregular: {
     nome: 'Irregular / Boêmio',
     efeito: 'Alta oscilação de forma entre rodadas.',
-    cor: '#e070a8',
+    classeCor: 'text-rosa',
   },
   canela_vidro: {
     nome: 'Canela de Vidro',
     efeito: 'Risco dobrado de lesão em gramados Nível 1 ou 2.',
-    cor: '#e83838',
+    classeCor: 'text-perigo',
   },
 }
 

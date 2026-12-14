@@ -14,7 +14,7 @@ function FaixaModoLocal() {
   const { repo } = useJogo()
   if (repo.modo !== 'local') return null
   return (
-    <div className="border-b-4 border-sombra bg-ouro px-3 py-1 text-center font-pixel text-[13px] text-sombra">
+    <div className="border-b-4 border-sombra bg-ouro-vivo px-3 py-1 text-center font-texto text-[13px] text-sombra">
       MODO LOCAL DE TESTE (sem Supabase): dados só neste navegador. Cada aba = um amigo. Preencha o .env para jogar online.
     </div>
   )
