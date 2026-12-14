@@ -2,7 +2,7 @@
 // Aparece na PRIMEIRA abertura de cada tela com balao de no maximo 2 linhas.
 import { useEffect, useMemo, useState } from 'react'
 import { DICAS, type TelaDica } from '../contexto/dicas'
-import { useJogo } from '../contexto/JogoContexto'
+import { useJogo } from '../contexto/useJogo'
 import { hexParaRgb } from '../lib/paleta'
 import { som } from '../lib/som'
 import { CanvasPixel } from './CanvasPixel'

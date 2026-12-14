@@ -48,13 +48,16 @@
 8. Plano gratuito pausa o projeto apos ~7 dias sem uso: se o jogo parar de conectar, entrar no painel do Supabase e clicar em "Restore project".
 9. Limites do free tier: 500 MB de banco, inserts em lote de no maximo 500 linhas por chamada, JSON leve (escudo ~600 bytes, uniforme ~150 bytes).
 10. Sem chaves no `.env`, o jogo roda em MODO LOCAL (localStorage + BroadcastChannel entre abas) apenas para teste; o modo oficial para jogar com amigos e o Supabase.
+11. Carregamentos assincronos dentro de `useEffect` seguem o padrao "buscar sem mexer no estado + aplicar so se ainda vale": a funcao de busca RETORNA os dados, o efeito guarda `let ativo = true`, aplica o resultado no `.then` somente se `ativo` e o cleanup faz `ativo = false`. Assim uma resposta atrasada (troca de liga, evento realtime antigo) nunca sobrescreve uma mais nova, e o lint `set-state-in-effect` fica satisfeito.
+12. Privilegio minimo no banco: tabelas de jogo (`ligas`, `clubes`, `jogadores` e as demais) NAO tem policy de UPDATE para o navegador. Toda mudanca de estado do jogo (caixa, status, estadio, dono, rodada) passa por funcao RPC `security definer` que valida quem pede e o que pede. Policies de INSERT/DELETE existem so para a montagem da liga no lobby e travam os valores iniciais (`caixa = 0`, `status = 'lobby'`, `estadio_* = 1`, `clube_id is null`).
+13. Toda funcao nova no Postgres comeca com `revoke all on function ... from public, anon;` seguido de `grant execute ... to authenticated;`. No Supabase, o `anon` ganha EXECUTE por privilegio padrao: so tirar de `public` NAO basta.
 
 ### R4. Deploy continuo GitHub -> Vercel (100% gratuito)
 
 1. `.env` e `.env.local` estao no `.gitignore` e NUNCA sobem para o GitHub. Apenas `.env.example` (sem valores reais) e versionado.
 2. Na Vercel (plano Hobby), as variaveis `VITE_SUPABASE_URL` e `VITE_SUPABASE_ANON_KEY` sao cadastradas em Project Settings > Environment Variables; depois de mudar uma variavel e preciso fazer Redeploy.
-3. Antes de todo `git push`, rodar `npm run build` localmente: a Vercel executa o mesmo `tsc -b && vite build` e um erro de tipo derruba o deploy.
-4. Navegacao por hash (`#/...`) dispensa rewrites, mas o `vercel.json` de SPA sera adicionado no Marco 6 por seguranca.
+3. Antes de todo `git push`, rodar `npm run verificar` (lint + tipos + build + testes de unidade): a Vercel executa o mesmo `tsc -b && vite build` e um erro de tipo derruba o deploy.
+4. Navegacao por hash (`#/...`) dispensa rewrites. O `vercel.json` fixa o build (`npm ci`, `npm run build`, pasta `dist`) e os cabecalhos de seguranca (`X-Content-Type-Options`, `X-Frame-Options`, `Referrer-Policy`, `Permissions-Policy`) e de cache longo para `/assets` (arquivos com hash no nome).
 5. Nao usar recursos pagos da Vercel (Edge Config, KV, Blob, Analytics pagos). Build padrao: `npm run build`, pasta de saida `dist`.
 
 ### R5. TypeScript / React deste projeto
@@ -63,6 +66,25 @@
 2. `erasableSyntaxOnly` esta ligado: proibido `enum` e `namespace`; usar uniao de strings (`type Posicao = 'GOL' | 'ZAG' ...`) e objetos `as const`.
 3. Banco usa `snake_case`, TypeScript usa `camelCase`: a conversao fica SOMENTE em `src/dados/repoSupabase.ts` (funcoes `clubeDoBanco`, `ligaDoBanco`...).
 4. Nunca deixar `// TODO`, placeholders ou telas vazias: funcionalidades de marcos futuros aparecem como estado bloqueado explicado ao jogador (tutorial progressivo), nunca como texto de desenvolvedor.
+5. `strict` e `noImplicitOverride` ligados em todos os tsconfig (`app`, `node`, `testes`). O lint roda com `--deny-warnings`: aviso tambem reprova.
+6. Arquivo `.tsx` exporta SOMENTE componentes (React Fast Refresh). Hooks, contextos e tipos ficam em `.ts` separados (ex.: `contexto/jogoBase.ts`, `contexto/useJogo.ts`, `contexto/JogoContexto.tsx` so com o Provider).
+7. Botoes de filtro/alternancia usam `aria-pressed`; `aria-selected` e exclusivo de `role="tab"` (abas da Sede/Lobby). O CSS `.aba-pixel` estiliza os dois.
+8. `src/main.tsx` envolve o jogo em `<TelaDeErro>` (error boundary): se uma tela quebrar, o jogador ve uma caixa com [Recarregar] em vez de pagina branca. Nunca remover.
+
+### R6. Testes automaticos (obrigatorios antes de todo envio)
+
+1. Testes de unidade (Vitest) ficam ao lado do codigo: `src/**/*.test.ts`. Toda regra pura nova (economia, PRNG, importador, escudo, uniforme, rota, motor de partida, mercado) nasce com teste, incluindo valores redondos e de borda.
+2. Testes de tela (Playwright, `testes/e2e/`) sobem o build de producao em Modo Local e jogam como usuario real em computador (1400x900) e celular (iPhone 13). Todo fluxo novo ganha um passo no teste, e todo teste confere: sem erro no console, sem rolagem lateral no celular, canvas desenhado e F5 na mesma tela.
+3. Testes de banco (`testes/banco/`) aplicam o `supabase_schema.sql` DUAS vezes num PostgreSQL 16 (prova de idempotencia) com um imitador do Supabase (`stub_supabase.sql`: papeis anon/authenticated, `auth.uid()` e privilegios padrao) e tentam burlar as regras como amigo, como criador e como visitante anonimo. Toda tabela, policy ou RPC nova ganha teste de "pode" E de "nao pode".
+4. A Verificacao do GitHub (`.github/workflows/verificacao.yml`) roda os tres tipos a cada envio. X vermelho = nao fazer merge. Para investigar falha de tela, baixar o artefato `relatorio-testes-de-tela` da execucao.
+5. Versao do Node fixada em `.nvmrc` (22) e `engines` do `package.json`. `@playwright/test` fica com versao exata (sem `^`) para casar com o navegador instalado.
+
+### R7. Fluxo de Previa (nada chega aos amigos sem teste)
+
+1. `main` = Producao (endereco fixo dos amigos, banco Supabase `camisa-pesada`). Nunca enviar direto para a `main` depois do primeiro deploy.
+2. Cada marco/correcao vai para um ramo proprio (`marco-2`, `correcao-leilao`...). A Vercel gera um link de Previa por ramo, ligado ao banco Supabase `camisa-pesada-teste` (variaveis cadastradas so em "Preview").
+3. Ordem obrigatoria: Verificacao verde no GitHub -> teste do dono no link de Previa (computador e celular) -> Merge do Pull Request -> Producao.
+4. Mudancas no `supabase_schema.sql` sao aplicadas PRIMEIRO no banco de teste; no banco de producao so depois do merge aprovado.
 
 ---
 
@@ -99,3 +121,23 @@
 * Sintoma: no celular o lobby ficava "dando zoom out", com rolagem lateral, e o botao [Assumir] ficava fora da area tocavel.
 * Causa Raiz: itens de CSS Grid/Flex tem `min-width: auto` por padrao; um texto com `truncate` (white-space: nowrap) dentro deles impede a coluna de encolher e estica a pagina.
 * Regra Preventiva: o CSS global define `min-width: 0` para filhos de `.grid` e `.flex`. Em todo teste mobile, conferir `document.documentElement.scrollWidth === window.innerWidth`.
+
+### [2026-12-14] - Qualquer amigo da liga podia mudar o caixa dos outros clubes
+* Sintoma: no teste de banco, o amigo B (membro da liga) conseguiu renomear a liga do amigo A, mudar o `caixa` de qualquer clube e editar qualquer jogador direto pelo navegador (bastava abrir o console e chamar o Supabase).
+* Causa Raiz: as policies de UPDATE/ALL de `ligas`, `clubes`, `jogadores` e das tabelas genericas usavam `eh_membro_liga(...)`, que so pergunta "voce esta nesta liga?" e nao "este dado e seu e esta mudanca e permitida?".
+* Regra Preventiva: privilegio minimo (Regra R3.12). Sem policy de UPDATE para o navegador nas tabelas de jogo; mudancas de estado so por RPC `security definer` que valida tudo; INSERT/DELETE do lobby travam os valores iniciais. Toda policy nova ganha teste de "nao pode" em `testes/banco/teste_regras.sql`.
+
+### [2026-12-14] - Visitante sem login conseguia chamar funcoes do banco
+* Sintoma: o teste de banco mostrou que o papel `anon` (navegador sem sessao) tinha permissao de EXECUTE em `assumir_vaga`, `entrar_com_apelido` e nas funcoes auxiliares.
+* Causa Raiz: no Supabase, `alter default privileges` concede EXECUTE em toda funcao nova para `anon`, `authenticated` e `service_role`. O `revoke ... from public` usado antes nao remove essa concessao direta.
+* Regra Preventiva: toda funcao usa `revoke all on function ... from public, anon;` + `grant execute ... to authenticated;` (Regra R3.13). O `stub_supabase.sql` imita esses privilegios padrao para o teste pegar o erro.
+
+### [2026-12-14] - Botoes de filtro anunciados como abas para leitores de tela
+* Sintoma: filtros de posicao (Admin de Jogadores, Mercado, Liga & Mapa) usavam `aria-selected`, atributo que so vale para `role="tab"`; leitores de tela ignoravam o estado "ligado".
+* Causa Raiz: o atributo foi reaproveitado so para pegar o estilo de `.aba-pixel[aria-selected="true"]`.
+* Regra Preventiva: filtros e alternancias usam `aria-pressed`; o CSS estiliza `aria-selected` e `aria-pressed` juntos (Regra R5.7).
+
+### [2026-12-14] - Lint: contexto misturado com componente e setState direto no efeito
+* Sintoma: `oxlint` avisava `only-export-components` em `JogoContexto.tsx` e `set-state-in-effect` em `TelaEntrada.tsx` e `useDadosLiga.ts`. Com `--deny-warnings` a Verificacao reprova.
+* Causa Raiz: o hook `useJogo` era exportado no mesmo `.tsx` do Provider (quebra o Fast Refresh) e os efeitos chamavam funcoes que gravavam estado sem conferir se a resposta ainda valia (resposta atrasada podia sobrescrever outra mais nova).
+* Regra Preventiva: Regras R5.6 e R3.11 (buscar retorna dados; o efeito aplica so se `ativo`).

@@ -1,6 +1,6 @@
 // Manual do Cartola: regras do jogo com numeros exatos (botao "?" no topo).
 import { useState, type ReactNode } from 'react'
-import { useJogo } from '../contexto/JogoContexto'
+import { useJogo } from '../contexto/useJogo'
 import {
   CAPACIDADE_ARQUIBANCADA,
   ELENCO_MINIMO,

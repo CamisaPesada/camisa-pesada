@@ -5,7 +5,7 @@ import { Carregando } from '../componentes/Carregando'
 import { LogoCamisaPesada } from '../componentes/LogoCamisaPesada'
 import { Modal } from '../componentes/Modal'
 import { VelhoCartola } from '../componentes/VelhoCartola'
-import { useJogo } from '../contexto/JogoContexto'
+import { useJogo } from '../contexto/useJogo'
 import { ORCAMENTO_PADRAO } from '../lib/economia'
 import { formatarDinheiro } from '../lib/formatacao'
 import { navegar } from '../lib/rota'
@@ -208,22 +208,35 @@ function PainelLigas() {
   const [minhas, setMinhas] = useState<LigaResumo[] | null>(null)
   const [abertas, setAbertas] = useState<LigaResumo[] | null>(null)
 
-  const carregar = useCallback(async () => {
-    if (!perfil) return
+  // Busca sem mexer no estado; quem chama decide se a resposta ainda vale
+  // (evita resposta atrasada sobrescrever outra mais nova - Regra R3.11).
+  const buscarListas = useCallback(async (): Promise<[LigaResumo[], LigaResumo[]]> => {
+    if (!perfil) return [[], []]
     try {
-      const [m, a] = await Promise.all([repo.listarMinhasLigas(perfil.id), repo.listarLigasAbertas()])
-      setMinhas(m)
-      setAbertas(a)
+      return await Promise.all([repo.listarMinhasLigas(perfil.id), repo.listarLigasAbertas()])
     } catch (erro) {
       avisar(erro instanceof Error ? erro.message : 'Erro ao listar ligas.', 'erro')
-      setMinhas([])
-      setAbertas([])
+      return [[], []]
     }
   }, [repo, perfil, avisar])
 
   useEffect(() => {
-    void carregar()
-  }, [carregar])
+    let ativo = true
+    void buscarListas().then(([m, a]) => {
+      if (!ativo) return
+      setMinhas(m)
+      setAbertas(a)
+    })
+    return () => {
+      ativo = false
+    }
+  }, [buscarListas])
+
+  const carregar = async () => {
+    const [m, a] = await buscarListas()
+    setMinhas(m)
+    setAbertas(a)
+  }
 
   const entrarComCodigo = async (e: FormEvent) => {
     e.preventDefault()

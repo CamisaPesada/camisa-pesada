@@ -1,0 +1,79 @@
+# Verificacao automatica do GitHub (gratuita para repositorios publicos e com
+# 2.000 minutos/mes nos privados). Roda em todo envio (push) e em todo Pull Request.
+# Se algum passo falhar, aparece um X vermelho no GitHub e o problema NAO deve ir para a main.
+name: Verificacao
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: verificacao-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  codigo:
+    name: Codigo (lint, tipos, build e testes de unidade)
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version-file: .nvmrc
+          cache: npm
+      - run: npm ci
+      - run: npm run lint
+      - run: npm run build
+      - run: npm run test:unidade
+
+  telas:
+    name: Telas (jogo de verdade no navegador, computador e celular)
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version-file: .nvmrc
+          cache: npm
+      - run: npm ci
+      - run: npx playwright install --with-deps chromium
+      - run: npm run test:telas
+      - name: Guardar relatorio dos testes de tela (so quando falha)
+        if: failure()
+        uses: actions/upload-artifact@v7
+        with:
+          name: relatorio-testes-de-tela
+          path: playwright-report/
+          retention-days: 7
+
+  banco:
+    name: Banco (regras de seguranca do supabase_schema.sql)
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    services:
+      postgres:
+        image: postgres:16
+        env:
+          POSTGRES_PASSWORD: postgres
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd pg_isready
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 10
+    env:
+      PGHOST: localhost
+      PGPORT: '5432'
+      PGUSER: postgres
+      PGPASSWORD: postgres
+    steps:
+      - uses: actions/checkout@v7
+      - run: bash testes/banco/rodar.sh

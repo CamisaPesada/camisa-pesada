@@ -1,39 +1,11 @@
 // Estado global leve: repositorio, perfil logado, som, dicas do tutor, manual e avisos.
 // A fonte da verdade e o banco; aqui fica so o que e da sessao do navegador (Regra R3.1).
-import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
-import { criarRepositorio, type Repositorio } from '../dados'
+import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
+import { criarRepositorio } from '../dados'
 import { definirMudo, estaMudo, som } from '../lib/som'
 import type { Perfil } from '../tipos/dominio'
 import type { TelaDica } from './dicas'
-
-export type TipoAviso = 'sucesso' | 'erro' | 'info'
-export interface Aviso {
-  id: number
-  texto: string
-  tipo: TipoAviso
-}
-
-interface ValorJogo {
-  repo: Repositorio
-  perfil: Perfil | null
-  carregandoSessao: boolean
-  entrar: (apelido: string, pin: string) => Promise<void>
-  sair: () => Promise<void>
-  mudo: boolean
-  alternarMudo: () => void
-  dicasAtivas: boolean
-  dicaJaVista: (tela: TelaDica) => boolean
-  marcarDicaVista: (tela: TelaDica) => void
-  dispensarDicas: () => void
-  reativarDicas: () => void
-  manualAberto: boolean
-  abrirManual: () => void
-  fecharManual: () => void
-  avisos: Aviso[]
-  avisar: (texto: string, tipo?: TipoAviso) => void
-}
-
-const JogoContexto = createContext<ValorJogo | null>(null)
+import { JogoContexto, type Aviso, type TipoAviso, type ValorJogo } from './jogoBase'
 
 const CHAVE_DICAS_OFF = 'camisapesada_dicas_off'
 const CHAVE_DICAS_VISTAS = 'camisapesada_dicas_vistas'
@@ -145,10 +117,4 @@ export function JogoProvider({ children }: { children: ReactNode }) {
   }
 
   return <JogoContexto.Provider value={valor}>{children}</JogoContexto.Provider>
-}
-
-export function useJogo(): ValorJogo {
-  const valor = useContext(JogoContexto)
-  if (!valor) throw new Error('useJogo precisa estar dentro de <JogoProvider>')
-  return valor
 }

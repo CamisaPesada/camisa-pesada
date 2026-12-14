@@ -84,7 +84,7 @@ export function AbaMercado({ clube, liga, elenco, livres }: Props) {
       <section className="caixa-rpg">
         <div className="mb-3 flex flex-wrap items-center gap-1">
           {(['TODOS', ...POSICOES] as const).map((p) => (
-            <button key={p} type="button" className="aba-pixel !border-b-4" aria-selected={filtro === p} onClick={() => setFiltro(p)}>
+            <button key={p} type="button" className="aba-pixel !border-b-4" aria-pressed={filtro === p} onClick={() => setFiltro(p)}>
               {p}
             </button>
           ))}

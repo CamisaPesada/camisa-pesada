@@ -490,6 +490,20 @@ as $$
       or exists (select 1 from public.clubes c where c.liga_id = p_liga and c.dono_id = auth.uid());
 $$;
 
+-- true se quem chama e o criador da liga E a liga ainda esta no lobby
+create or replace function public.liga_em_lobby_do_criador(p_liga uuid)
+returns boolean
+language sql
+stable
+security definer
+set search_path = public
+as $$
+  select exists (
+    select 1 from public.ligas l
+    where l.id = p_liga and l.criador_id = auth.uid() and l.status = 'lobby'
+  );
+$$;
+
 -- ---------------------------------------------------------------------
 -- 10. RPC: ENTRAR COM APELIDO + PIN
 --  * Apelido novo: cria o perfil para a sessao anonima atual.
@@ -679,41 +693,45 @@ create policy perfis_edicao on public.perfis for update to authenticated
   using (id = auth.uid()) with check (id = auth.uid());
 -- perfis_segredos: nenhuma policy de proposito (somente funcoes security definer)
 
--- ligas
+-- PRINCIPIO DO MENOR PRIVILEGIO: o navegador NUNCA altera dinheiro, elenco, niveis
+-- ou status direto nas tabelas. Toda mudanca de estado do jogo passa por funcoes
+-- security definer (RPC) que validam as regras no servidor. Por isso nao existem
+-- policies de UPDATE em ligas, clubes e jogadores. (Bug catalogado em 2026-12-14.)
+
+-- ligas: qualquer logado le; o criador cria (sempre em lobby) e so apaga enquanto em lobby
 drop policy if exists ligas_leitura on public.ligas;
 create policy ligas_leitura on public.ligas for select to authenticated using (true);
 drop policy if exists ligas_criacao on public.ligas;
 create policy ligas_criacao on public.ligas for insert to authenticated
-  with check (criador_id = auth.uid());
+  with check (criador_id = auth.uid() and status = 'lobby' and temporada_atual = 1 and rodada_atual = 0);
 drop policy if exists ligas_edicao on public.ligas;
-create policy ligas_edicao on public.ligas for update to authenticated
-  using (public.eh_membro_liga(id)) with check (public.eh_membro_liga(id));
 drop policy if exists ligas_exclusao on public.ligas;
 create policy ligas_exclusao on public.ligas for delete to authenticated
-  using (criador_id = auth.uid());
+  using (criador_id = auth.uid() and status = 'lobby');
 
--- clubes: criador da liga gera os 40 clubes; membros atualizam
+-- clubes: o criador da liga gera os 40 clubes IA no lobby (sem dono, sem dinheiro, estadio nivel 1);
+-- assumir uma vaga e feito pela RPC assumir_vaga
 drop policy if exists clubes_leitura on public.clubes;
 create policy clubes_leitura on public.clubes for select to authenticated using (true);
 drop policy if exists clubes_criacao on public.clubes;
 create policy clubes_criacao on public.clubes for insert to authenticated
-  with check (public.eh_criador_liga(liga_id));
+  with check (
+    public.liga_em_lobby_do_criador(liga_id)
+    and dono_id is null and eh_ia and caixa = 0
+    and estadio_arquibancada = 1 and estadio_gramado = 1 and estadio_ct = 1 and estadio_iluminacao = 1
+  );
 drop policy if exists clubes_edicao on public.clubes;
-create policy clubes_edicao on public.clubes for update to authenticated
-  using (public.eh_membro_liga(liga_id)) with check (public.eh_membro_liga(liga_id));
 
--- jogadores: criador importa/apaga livres; membros atualizam
+-- jogadores: o criador importa e apaga atletas LIVRES enquanto a liga esta no lobby
 drop policy if exists jogadores_leitura on public.jogadores;
 create policy jogadores_leitura on public.jogadores for select to authenticated using (true);
 drop policy if exists jogadores_criacao on public.jogadores;
 create policy jogadores_criacao on public.jogadores for insert to authenticated
-  with check (public.eh_membro_liga(liga_id));
+  with check (public.liga_em_lobby_do_criador(liga_id) and clube_id is null);
 drop policy if exists jogadores_edicao on public.jogadores;
-create policy jogadores_edicao on public.jogadores for update to authenticated
-  using (public.eh_membro_liga(liga_id)) with check (public.eh_membro_liga(liga_id));
 drop policy if exists jogadores_exclusao on public.jogadores;
 create policy jogadores_exclusao on public.jogadores for delete to authenticated
-  using (public.eh_criador_liga(liga_id) and clube_id is null);
+  using (public.liga_em_lobby_do_criador(liga_id) and clube_id is null);
 
 -- mercado_interesses: SECRETO (cada clube so ve e mexe nos seus)
 drop policy if exists interesses_leitura on public.mercado_interesses;
@@ -726,7 +744,8 @@ drop policy if exists interesses_exclusao on public.mercado_interesses;
 create policy interesses_exclusao on public.mercado_interesses for delete to authenticated
   using (exists (select 1 from public.clubes c where c.id = clube_id and c.dono_id = auth.uid()));
 
--- Demais tabelas da liga: leitura para logados, escrita para membros
+-- Demais tabelas da liga: SOMENTE leitura para logados. A escrita sera feita pelas
+-- funcoes RPC de cada marco (mercado, leilao, partidas, temporadas), nunca direto.
 do $$
 declare
   t text;
@@ -739,9 +758,6 @@ begin
     execute format('drop policy if exists %I on public.%I', t || '_leitura', t);
     execute format('create policy %I on public.%I for select to authenticated using (true)', t || '_leitura', t);
     execute format('drop policy if exists %I on public.%I', t || '_escrita', t);
-    execute format(
-      'create policy %I on public.%I for all to authenticated using (public.eh_membro_liga(liga_id)) with check (public.eh_membro_liga(liga_id))',
-      t || '_escrita', t);
   end loop;
 end;
 $$;
@@ -749,12 +765,16 @@ $$;
 -- ---------------------------------------------------------------------
 -- 14. PERMISSOES DAS FUNCOES
 -- ---------------------------------------------------------------------
-revoke all on function public.entrar_com_apelido(text, text) from public;
+revoke all on function public.entrar_com_apelido(text, text) from public, anon;
 grant execute on function public.entrar_com_apelido(text, text) to authenticated;
-revoke all on function public.assumir_vaga(uuid, text, text, text, text, double precision, double precision, jsonb, jsonb, jsonb) from public;
+revoke all on function public.assumir_vaga(uuid, text, text, text, text, double precision, double precision, jsonb, jsonb, jsonb) from public, anon;
 grant execute on function public.assumir_vaga(uuid, text, text, text, text, double precision, double precision, jsonb, jsonb, jsonb) to authenticated;
+revoke all on function public.eh_membro_liga(uuid) from public, anon;
 grant execute on function public.eh_membro_liga(uuid) to authenticated;
+revoke all on function public.eh_criador_liga(uuid) from public, anon;
 grant execute on function public.eh_criador_liga(uuid) to authenticated;
+revoke all on function public.liga_em_lobby_do_criador(uuid) from public, anon;
+grant execute on function public.liga_em_lobby_do_criador(uuid) to authenticated;
 grant select on public.ligas_resumo to authenticated;
 
 -- ---------------------------------------------------------------------

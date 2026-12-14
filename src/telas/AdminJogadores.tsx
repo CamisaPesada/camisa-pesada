@@ -2,7 +2,7 @@
 // e Salario calculados pelo OVR e botao "Gerar Elenco Ficticio de Teste (120 Atletas)".
 import { AlertTriangle, FileUp, Sparkles, Trash2, Upload } from 'lucide-react'
 import { useMemo, useRef, useState, type ChangeEvent } from 'react'
-import { useJogo } from '../contexto/JogoContexto'
+import { useJogo } from '../contexto/useJogo'
 import { ELENCO_MINIMO, precoBasePorOvr, salarioPorRodada } from '../lib/economia'
 import { formatarDinheiro, semAcentos } from '../lib/formatacao'
 import { EXEMPLO_CSV, lerTextoJogadores, type ErroImportacao } from '../lib/importador'
@@ -261,7 +261,7 @@ export function AdminJogadores({ liga, jogadores, souCriador, aoMudar }: Props) 
           <>
             <div className="mt-4 flex flex-wrap items-center gap-1">
               {(['TODOS', ...POSICOES] as const).map((p) => (
-                <button key={p} type="button" className="aba-pixel !border-b-4" aria-selected={filtro === p} onClick={() => setFiltro(p)}>
+                <button key={p} type="button" className="aba-pixel !border-b-4" aria-pressed={filtro === p} onClick={() => setFiltro(p)}>
                   {p}
                 </button>
               ))}

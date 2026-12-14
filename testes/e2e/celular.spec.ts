@@ -1,0 +1,36 @@
+// Celular (iPhone 13): nada pode vazar para os lados e o tutor nao pode esconder botoes.
+import { expect, test } from '@playwright/test'
+import { dispensarDicas, entrar, semRolagemLateral, vigiarErros } from './ajudantes'
+
+test('jogo cabe na tela do celular do login ate a sede', async ({ page }) => {
+  const erros = vigiarErros(page)
+  await page.goto('/')
+  await semRolagemLateral(page)
+
+  // Com o Velho Cartola aberto, o botao de entrar ainda e alcancavel
+  await page.locator('#apelido').fill('Celular')
+  await page.locator('#pin').fill('1111')
+  const botao = page.getByRole('button', { name: /Entrar em Campo/ })
+  await botao.scrollIntoViewIfNeeded()
+  await botao.click({ trial: true })
+  await dispensarDicas(page)
+  await entrar(page, 'Celular', '1111')
+  await semRolagemLateral(page)
+
+  await page.getByRole('button', { name: /Criar Nova Liga/ }).click()
+  await page.getByRole('button', { name: /Criar Liga/ }).click()
+  await expect(page).toHaveURL(/#\/liga\//)
+  await semRolagemLateral(page)
+
+  await page.getByRole('button', { name: /Assumir/ }).first().click()
+  await semRolagemLateral(page)
+  await page.getByRole('button', { name: /Assumir o Comando/ }).click()
+  await page.getByRole('button', { name: /Ir para a Sede/ }).click()
+  await expect(page).toHaveURL(/#\/sede\//)
+  await semRolagemLateral(page)
+  for (const aba of ['2. Mercado', '3. Liga & Mapa', '4. Estádio & Caixa']) {
+    await page.getByRole('tab', { name: aba }).click()
+    await semRolagemLateral(page)
+  }
+  expect(erros).toEqual([])
+})

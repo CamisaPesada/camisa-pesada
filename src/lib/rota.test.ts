@@ -1,0 +1,28 @@
+import { describe, expect, it } from 'vitest'
+import { caminhoDaRota, lerRota, type Rota } from './rota'
+
+describe('Rotas por hash (sobrevivem ao F5)', () => {
+  it('le cada tela', () => {
+    expect(lerRota('')).toEqual({ tela: 'entrada' })
+    expect(lerRota('#/')).toEqual({ tela: 'entrada' })
+    expect(lerRota('#/liga/abc')).toEqual({ tela: 'lobby', ligaId: 'abc', aba: 'vagas' })
+    expect(lerRota('#/liga/abc/jogadores')).toEqual({ tela: 'lobby', ligaId: 'abc', aba: 'jogadores' })
+    expect(lerRota('#/sede/abc/mercado')).toEqual({ tela: 'sede', ligaId: 'abc', aba: 'mercado' })
+  })
+
+  it('endereco invalido cai num lugar seguro', () => {
+    expect(lerRota('#/qualquer/coisa')).toEqual({ tela: 'entrada' })
+    expect(lerRota('#/sede/abc/inexistente')).toEqual({ tela: 'sede', ligaId: 'abc', aba: 'time' })
+    expect(lerRota('#/liga')).toEqual({ tela: 'entrada' })
+  })
+
+  it('ida e volta: caminhoDaRota e lerRota sao inversos', () => {
+    const rotas: Rota[] = [
+      { tela: 'entrada' },
+      { tela: 'lobby', ligaId: 'x1', aba: 'vagas' },
+      { tela: 'lobby', ligaId: 'x1', aba: 'jogadores' },
+      { tela: 'sede', ligaId: 'x1', aba: 'estadio' },
+    ]
+    for (const r of rotas) expect(lerRota(caminhoDaRota(r))).toEqual(r)
+  })
+})

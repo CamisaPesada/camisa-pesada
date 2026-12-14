@@ -258,7 +258,8 @@ body {
     border-bottom: none;
     cursor: pointer;
   }
-  .aba-pixel[aria-selected="true"] {
+  .aba-pixel[aria-selected="true"],
+  .aba-pixel[aria-pressed="true"] {
     background: var(--color-painel);
     color: var(--color-ouro);
     box-shadow: inset 0 4px 0 var(--color-ouro);

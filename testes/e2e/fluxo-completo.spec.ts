@@ -1,0 +1,108 @@
+// Fluxo completo do Marco 1 no computador: dois amigos na mesma liga, em tempo real.
+import { expect, test } from '@playwright/test'
+import { canvasDesenhado, dispensarDicas, entrar, vigiarErros } from './ajudantes'
+
+test('criar liga, importar jogadores, assumir vagas e navegar pela sede', async ({ context, page }) => {
+  const erros = vigiarErros(page, 'Zeca')
+
+  // --- Entrada ---
+  await page.goto('/')
+  await expect(page).toHaveTitle('Camisa Pesada')
+  await expect(page.getByText(/MODO LOCAL DE TESTE/)).toBeVisible()
+  await canvasDesenhado(page, 'Camisa Pesada')
+  await expect(page.getByText('VELHO CARTOLA')).toBeVisible()
+  await dispensarDicas(page)
+
+  // PIN invalido e recusado com aviso
+  await page.locator('#apelido').fill('Zeca')
+  await page.locator('#pin').fill('12')
+  await page.getByRole('button', { name: /Entrar em Campo/ }).click()
+  await expect(page.getByText('O PIN precisa ter 4 números.')).toBeVisible()
+  await entrar(page, 'Zeca', '1234')
+
+  // --- Criar liga ---
+  await page.getByRole('button', { name: /Criar Nova Liga/ }).click()
+  await page.getByRole('button', { name: /Criar Liga/ }).click()
+  await expect(page).toHaveURL(/#\/liga\//)
+  const codigo = (await page.locator('header button span.titulo-pixel').first().textContent())?.trim() ?? ''
+  expect(codigo).toMatch(/^[A-Z0-9]{6}$/)
+  await expect(page.getByText('Clube IA').first()).toBeVisible()
+
+  // --- Importador: previa com erros por linha ---
+  await page.getByRole('tab', { name: /Banco de Jogadores/ }).click()
+  await page.locator('#csv').fill('nome;posicao;overall\nZé Tanque;ZAG;78\nPedrinho Raio;atacante;84\nRuim;XYZ;70\nFraco;MEI;30')
+  await expect(page.getByText(/Posição "XYZ" inválida/)).toBeVisible()
+  await expect(page.getByText(/Overall 30 fora da escala/)).toBeVisible()
+  await expect(page.getByRole('button', { name: 'Importar 2 atletas para a liga' })).toBeVisible()
+
+  // --- 120 atletas ficticios ---
+  await page.getByRole('button', { name: /Gerar Elenco Fictício de Teste/ }).click()
+  await page.getByRole('button', { name: 'Importar 120 atletas para a liga' }).click()
+  await expect(page.getByText(/120 atletas no banco/)).toBeVisible()
+
+  // --- Assumir a primeira vaga ---
+  await page.getByRole('tab', { name: /Vagas da Liga/ }).click()
+  await page.getByRole('button', { name: /Assumir/ }).first().click()
+  await canvasDesenhado(page, 'Escudo provisório')
+  await page.getByRole('button', { name: /Assumir o Comando/ }).click()
+  await expect(page.getByText('Você', { exact: true })).toBeVisible()
+
+  // --- Amigo em outra aba entra pelo codigo e assume outra vaga ---
+  const amiga = await context.newPage()
+  const errosAmiga = vigiarErros(amiga, 'Bia')
+  await amiga.goto('/')
+  await entrar(amiga, 'Bia', '9999')
+  await amiga.locator('#codigo').fill(codigo)
+  await amiga.getByRole('button', { name: 'Entrar na liga pelo código' }).click()
+  await expect(amiga).toHaveURL(/#\/liga\//)
+  await amiga.getByRole('button', { name: /Assumir/ }).nth(22).click()
+  await amiga.getByRole('button', { name: /Assumir o Comando/ }).click()
+  await expect(amiga.getByText('Você', { exact: true })).toBeVisible()
+
+  // A tela do Zeca atualiza sozinha com a vaga da Bia (tempo real)
+  await expect(page.getByText('Bia', { exact: true })).toBeVisible()
+
+  // --- Sede: 4 abas ---
+  await page.getByRole('button', { name: /Ir para a Sede/ }).click()
+  await expect(page).toHaveURL(/#\/sede\/.+\/time$/)
+  await canvasDesenhado(page, 'Uniforme titular')
+  for (const [aba, rota] of [
+    ['2. Mercado', 'mercado'],
+    ['3. Liga & Mapa', 'liga'],
+    ['4. Estádio & Caixa', 'estadio'],
+  ] as const) {
+    await page.getByRole('tab', { name: aba }).click()
+    await expect(page).toHaveURL(new RegExp(`/${rota}$`))
+    await expect(page.getByRole('tab', { name: aba })).toHaveAttribute('aria-selected', 'true')
+  }
+  await canvasDesenhado(page, 'Ilustração do estádio')
+
+  // --- Manual do Cartola ---
+  await page.getByRole('button', { name: 'Manual do Cartola' }).click()
+  await page.getByRole('tab', { name: 'Economia' }).click()
+  await expect(page.getByText(/1,5M/).first()).toBeVisible()
+  await page.keyboard.press('Escape')
+
+  // --- F5 mantem o jogador no mesmo lugar ---
+  await page.reload()
+  await expect(page).toHaveURL(/\/estadio$/)
+  await expect(page.getByRole('tab', { name: '4. Estádio & Caixa' })).toHaveAttribute('aria-selected', 'true')
+
+  expect([...erros, ...errosAmiga]).toEqual([])
+})
+
+test('sair e entrar de novo com o mesmo apelido recupera as ligas', async ({ page }) => {
+  const erros = vigiarErros(page)
+  await page.goto('/')
+  await dispensarDicas(page)
+  await entrar(page, 'Tião', '4321')
+  await page.getByRole('button', { name: /Criar Nova Liga/ }).click()
+  await page.locator('#nome-liga').fill('Liga do Tião')
+  await page.getByRole('button', { name: /Criar Liga/ }).click()
+  await expect(page).toHaveURL(/#\/liga\//)
+  await page.goto('/#/')
+  await page.getByRole('button', { name: /Sair/ }).click()
+  await entrar(page, 'tião', '4321')
+  await expect(page.getByText('Liga do Tião')).toBeVisible()
+  expect(erros).toEqual([])
+})

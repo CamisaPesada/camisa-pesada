@@ -1,4 +1,4 @@
-import { useJogo } from '../contexto/JogoContexto'
+import { useJogo } from '../contexto/useJogo'
 
 const CORES = {
   sucesso: 'bg-gramado text-sombra',

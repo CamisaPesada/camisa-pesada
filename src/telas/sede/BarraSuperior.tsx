@@ -3,7 +3,7 @@ import { HelpCircle, Volume2, VolumeX } from 'lucide-react'
 import { BarraPixel } from '../../componentes/BarraPixel'
 import { Dica } from '../../componentes/Dica'
 import { EscudoPixel } from '../../componentes/EscudoPixel'
-import { useJogo } from '../../contexto/JogoContexto'
+import { useJogo } from '../../contexto/useJogo'
 import { formatarDinheiro, formatarDinheiroCompleto } from '../../lib/formatacao'
 import type { Clube, LigaResumo } from '../../tipos/dominio'
 
