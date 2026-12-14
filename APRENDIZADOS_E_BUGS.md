@@ -108,7 +108,7 @@
 ### [2026-12-14] - Nomes de jogadores cortados na coleta da Wikipedia ("[[Agustin Rossi")
 * Sintoma: 231 jogadores de 20 clubes vieram com nome quebrado (`[[Agustín Rossi`, `{{Nowrap`) e sem o artigo de cada um.
 * Causa Raiz: a expressao que lia `|c1_j1_nome = [[Agustín Rossi|Rossi]]` parava no primeiro `|`; como esse caractere tambem separa o link do texto dentro de `[[...]]`, o valor era cortado no meio do link.
-* Regra Preventiva: ler campos de predefinicoes da Wikipedia com a expressao que trata `[[...]]` e `{{...}}` como blocos inteiros (`VALOR` em `dados/coleta/coletar_artigos.py`). O montador (`ferramentas/montarBaseReal.ts`) passa todo nome por `limparNome` e o teste da base reprova qualquer nome com `[`, `]`, `{`, `}` ou `|`.
+* Regra Preventiva: ler campos de predefinicoes da Wikipedia contando a profundidade de `[[...]]` e `{{...}}` (funcao `valor` em `dados/coleta/coletar_artigos.py`), nunca com expressao regular de um nivel so. O montador (`ferramentas/montarBaseReal.ts`) passa todo nome por `limparNome` e o teste da base reprova qualquer nome com `[`, `]`, `{`, `}` ou `|`.
 
 ### [2026-12-14] - Teste dos 60 clubes falhava as vezes por tempo (5s)
 * Sintoma: `npm run verificar` reprovou uma vez com "Test timed out in 5000ms" em `clubesIA.test.ts` (200 ligas); rodando de novo, passou.
@@ -189,3 +189,9 @@
 * Sintoma: depois da Serie C passar para 24 clubes no formato real, a criacao de liga e o lobby ainda diziam "19 rodadas / 38 rodadas + Mata-Mata G4", e a dica da aba Liga dizia "faixa verde = G4, faixa vermelha = Z4" para todas as series.
 * Causa Raiz: os numeros e as regras estavam escritos a mao dentro dos textos da interface, em vez de virem das funcoes de `src/lib/divisoes.ts`.
 * Regra Preventiva: nenhum texto da interface escreve quantidade de clubes, rodadas, classificados ou rebaixados de cabeca; tudo sai de `CLUBES_POR_DIVISAO`, `SERIE_C`, `rodadasPrimeiraFase`, `faixaVerde`/`faixaVermelha` e das legendas de `divisoes.ts`. Ao mudar uma regra de divisao, procurar no codigo por numeros e siglas antigos (ex.: `grep -rn "19 rodadas\|G4\|Z4" src`).
+
+### [2026-12-14] - Elencos da Wikipedia encolhidos ou vazios na base real (Paysandu com 3 jogadores)
+* Sintoma: na 1a montagem da base, Paysandu saiu com 3 jogadores (a pagina lista 36), Juventude com 9, Chapecoense com 10, Red Bull Bragantino com 17 (de 30) e Internacional com 20 (de 29); ninguem reclamou porque o montador aceitou nomes vazios e "20px" sem erro.
+* Causa Raiz: o leitor das paginas de elenco tratava `{{...}}` com um nivel so. Os nomes vinham como `{{Nowrap|{{Tooltip|Vinicinho|Vinicius Mendonca Pereira}}}}` (modelos aninhados), `{{BRAb}} {{Tooltip|Jean Drosny}}` (bandeira + dica) e `Candido [[Imagem:estrela.png|20px]]` (imagem com legenda); a leitura parava no meio, o nome ficava vazio ou virava "20px" e o jogador era descartado ou saia errado.
+* Regra Preventiva: os nomes passam por `alvo_e_texto`, que desmonta os modelos de dentro para fora (Tooltip vira nome + nome completo, bandeira vira nacionalidade, Nowrap vira o conteudo, imagens saem). Depois de toda coleta, comparar a quantidade de jogadores de cada clube com a anterior e com a pagina; o teste da base exige pelo menos 18 jogadores por clube brasileiro.
+

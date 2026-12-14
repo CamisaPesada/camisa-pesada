@@ -55,27 +55,36 @@ describe('posicaoDaSigla', () => {
 
 describe('posicoesDoTexto', () => {
   it('le fichas em portugues, com posicao natural primeiro', () => {
-    expect(posicoesDoTexto('[[goleiro]]')).toEqual(['GOL'])
-    expect(posicoesDoTexto('[[Lateral (futebol)|lateral-direito]] ou [[meio-campista]]')).toEqual(['LAT', 'MEI'])
-    expect(posicoesDoTexto('[[Volante (futebol)|volante]]')).toEqual(['VOL'])
-    expect(posicoesDoTexto('[[Meia (futebol)|meia-atacante]]')).toEqual(['MEI'])
-    expect(posicoesDoTexto('[[zagueiro]]')).toEqual(['ZAG'])
-    expect(posicoesDoTexto('[[Ponta (futebol)|ponta]] / [[centroavante]]')).toEqual(['ATA'])
+    expect(posicoesDoTexto('[[goleiro]]', 'pt')).toEqual(['GOL'])
+    expect(posicoesDoTexto('[[Volante (futebol)|volante]]', 'pt')).toEqual(['VOL'])
+    expect(posicoesDoTexto('[[Meia (futebol)|meia-atacante]]', 'pt')).toEqual(['MEI'])
+    expect(posicoesDoTexto('[[Meia (futebol)|meia]]', 'pt')).toEqual(['MEI'])
+    expect(posicoesDoTexto('[[zagueiro]]', 'pt')).toEqual(['ZAG'])
+    expect(posicoesDoTexto('[[Ponta (futebol)|ponta]] / [[centroavante]]', 'pt')).toEqual(['ATA'])
+  })
+
+  it('termos genericos dizem so o grupo (meio-campo ou defesa)', () => {
+    expect(posicoesDoTexto('[[Lateral (futebol)|lateral-direito]] ou [[meio-campista]]', 'pt')).toEqual(['LAT', 'MED'])
+    expect(posicoesDoTexto('[[Defesa (futebol)|defensor]]', 'pt')).toEqual(['DEF'])
+    expect(posicoesDoTexto('[[Centrocampista|Mediocampista]]', 'es')).toEqual(['MED'])
+    expect(posicoesDoTexto('[[Centrocampista|Volante]]', 'es')).toEqual(['MED'])
+    expect(posicoesDoTexto('[[Defensa (fútbol)|Defensa]]', 'es')).toEqual(['DEF'])
   })
 
   it('le fichas em espanhol', () => {
-    expect(posicoesDoTexto('[[Guardameta (fútbol)|Arquero]]')).toEqual(['GOL'])
-    expect(posicoesDoTexto('[[Delantero]]')).toEqual(['ATA'])
-    expect(posicoesDoTexto('[[Centrocampista|Mediocampista]]')).toEqual(['MEI'])
-    expect(posicoesDoTexto('[[Defensa (fútbol)|Defensa central]]')).toEqual(['ZAG'])
-    expect(posicoesDoTexto('Lateral derecho')).toEqual(['LAT'])
-    expect(posicoesDoTexto('Mediocentro defensivo y [[Defensa central]]')).toEqual(['VOL', 'ZAG'])
-    expect(posicoesDoTexto('[[Extremo (fútbol)|Extremo]] izquierdo')).toEqual(['ATA'])
-    expect(posicoesDoTexto('Mediapunta')).toEqual(['MEI'])
+    expect(posicoesDoTexto('[[Guardameta (fútbol)|Arquero]]', 'es')).toEqual(['GOL'])
+    expect(posicoesDoTexto('[[Delantero]]', 'es')).toEqual(['ATA'])
+    expect(posicoesDoTexto('[[Defensa (fútbol)|Defensa central]]', 'es')).toEqual(['ZAG'])
+    expect(posicoesDoTexto('Lateral derecho', 'es')).toEqual(['LAT'])
+    expect(posicoesDoTexto('Mediocentro defensivo y [[Defensa central]]', 'es')).toEqual(['VOL', 'ZAG'])
+    expect(posicoesDoTexto('Volante central', 'es')).toEqual(['VOL'])
+    expect(posicoesDoTexto('Volante ofensivo', 'es')).toEqual(['MEI'])
+    expect(posicoesDoTexto('[[Extremo (fútbol)|Extremo]] izquierdo', 'es')).toEqual(['ATA'])
+    expect(posicoesDoTexto('Mediapunta', 'es')).toEqual(['MEI'])
   })
 
   it('devolve lista vazia quando nao reconhece', () => {
-    expect(posicoesDoTexto('treinador')).toEqual([])
+    expect(posicoesDoTexto('treinador', 'pt')).toEqual([])
   })
 })
 
@@ -161,6 +170,8 @@ describe('campos das fichas', () => {
     expect(nascimentoDoTexto('{{fecha de nacimiento|2002|9|21}}')).toBe('2002-09-21')
     expect(nascimentoDoTexto('20 de dezembro de 1991')).toBe('1991-12-20')
     expect(nascimentoDoTexto('9 de marzo de 1995')).toBe('1995-03-09')
+    expect(nascimentoDoTexto('[[Belo Horizonte]], [[23 de julho]] de [[1999]]')).toBe('1999-07-23')
+    expect(nascimentoDoTexto('Rosario, 1.º de enero de 2001')).toBe('2001-01-01')
     expect(nascimentoDoTexto('sem data')).toBeNull()
     expect(nascimentoDoTexto('{{dni|31|13|1995}}')).toBeNull()
   })

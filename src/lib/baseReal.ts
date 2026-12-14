@@ -122,27 +122,51 @@ export function posicaoDaSigla(sigla: string): Posicao | GrupoPosicao | null {
   return mapa[s] ?? null
 }
 
-// Palavras das fichas da Wikipedia (pt e es), das mais especificas para as mais gerais.
-const PALAVRAS_POSICAO: ReadonlyArray<readonly [RegExp, Posicao]> = [
-  [/meia[- ]atacante|meia[- ]armador|mediapunta|enganche|media punta|volante (de )?creacion|volante ofensivo|volante mixto/, 'MEI'],
+// Palavras das fichas da Wikipedia, das mais especificas para as mais gerais. Termos genericos
+// ("meio-campista", "centrocampista", "defensa") so dizem o GRUPO: a posicao exata fica para o
+// equilibrio do elenco e e marcada como estimada. Em espanhol "volante" e qualquer meio-campista;
+// em portugues e o volante mesmo.
+type Termo = readonly [RegExp, Posicao | GrupoPosicao]
+const TERMOS_ESPECIFICOS: readonly Termo[] = [
+  [/meia[- ]atacante|meia[- ]armador|meia ofensivo|mediapunta|media punta|enganche|volante (de )?creacion|volante ofensivo|(centro|medio|medio ?)campista ofensivo|medio ofensivo|armador/, 'MEI'],
   [/lateral|carrilero|\bala\b|ala[- ](direito|esquerdo)|ala-/, 'LAT'],
-  [/mediocentro defensivo|centrocampista defensivo|mediocampista defensivo|medio defensivo|volante central|volante de (primera linea|marca|contencion)|pivote|volante/, 'VOL'],
+  [/mediocentro defensivo|centrocampista defensivo|mediocampista defensivo|medio defensivo|volante central|volante de (primera linea|marca|contencion)|pivote|cabeca de area|primeiro volante/, 'VOL'],
   [/goleiro|guarda-redes|guardameta|portero|arquero/, 'GOL'],
-  [/zagueiro|defensa central|defensor central|zaguero|central|libero|beque|marcador central|defensa|defensor|defesa/, 'ZAG'],
+  [/zagueiro|defensa central|defensor central|zaguero|\bcentral\b|libero|beque|marcador central|zaga/, 'ZAG'],
   [/ponta|extremo|centroavante|centro avante|atacante|avancado|delantero|puntero|ariete|falso 9|segundo atacante/, 'ATA'],
-  [/meio[- ]campista|meio-campo|\bmeia\b|armador|centrocampista|mediocampista|interior|\bmedio\b|medio campista/, 'MEI'],
+]
+const TERMOS_PT: readonly Termo[] = [
+  ...TERMOS_ESPECIFICOS,
+  [/volante/, 'VOL'],
+  [/\bmeia\b/, 'MEI'],
+  [/meio[- ]campista|meio-campo|medio/, 'MED'],
+  [/defensor|defesa|defensa/, 'DEF'],
+]
+const TERMOS_ES: readonly Termo[] = [
+  ...TERMOS_ESPECIFICOS,
+  [/volante|centrocampista|mediocampista|mediocentro|interior|\bmedio\b|medio campista|\bmeia\b|meio[- ]campista/, 'MED'],
+  [/defensor|defensa|defesa/, 'DEF'],
 ]
 
-/** Posicoes citadas na ficha do jogador, na ordem em que aparecem (a 1a e a natural). */
-export function posicoesDoTexto(texto: string): Posicao[] {
+/**
+ * Posicoes (ou grupos, quando o termo e generico) citadas na ficha do jogador, na ordem em
+ * que aparecem: a 1a e a natural.
+ */
+export function posicoesDoTexto(texto: string, idioma: 'pt' | 'es'): (Posicao | GrupoPosicao)[] {
   const limpo = semAcento(texto.replace(/\[\[(?:[^\]|]*\|)?([^\]]*)\]\]/g, '$1').replace(/<[^>]+>|\{\{[^{}]*\}\}/g, ' '))
   const partes = limpo.split(/\s+ou\s+|\s+o\s+|\s+y\s+|\s+e\s+|,|\/|;|\n/)
-  const achadas: Posicao[] = []
+  const termos = idioma === 'pt' ? TERMOS_PT : TERMOS_ES
+  const achadas: (Posicao | GrupoPosicao)[] = []
   for (const parte of partes) {
-    const achada = PALAVRAS_POSICAO.find(([re]) => re.test(parte))
+    const achada = termos.find(([re]) => re.test(parte))
     if (achada && !achadas.includes(achada[1])) achadas.push(achada[1])
   }
   return achadas
+}
+
+/** Separa a posicao exata de um grupo. */
+export function eGrupo(p: Posicao | GrupoPosicao): p is GrupoPosicao {
+  return p === 'DEF' || p === 'MED'
 }
 
 /** Posicoes compativeis com cada grupo das paginas em espanhol. */
@@ -222,12 +246,12 @@ function dataValida(ano: number, mes: number, dia: number): string | null {
 
 /** Data de nascimento das fichas: {{dni|D|M|A}}, {{fecha|D|M|A}}, {{data de nascimento e idade|A|M|D}}, texto corrido. */
 export function nascimentoDoTexto(texto: string): string | null {
-  const t = semAcento(texto)
+  const t = semAcento(texto.replace(/\[\[(?:[^\]|]*\|)?([^\]]*)\]\]/g, '$1'))
   let m = /\{\{\s*(?:data de nascimento e idade|dnei|birth date(?: and age)?|fecha de nacimiento)\s*\|\s*(\d{4})\s*\|\s*(\d{1,2})\s*\|\s*(\d{1,2})/.exec(t)
   if (m) return dataValida(Number(m[1]), Number(m[2]), Number(m[3]))
   m = /\{\{\s*(?:dni|dnibr|fecha|edad|nascimento)\s*\|\s*(\d{1,2})\s*\|\s*(\d{1,2})\s*\|\s*(\d{4})/.exec(t)
   if (m) return dataValida(Number(m[3]), Number(m[2]), Number(m[1]))
-  m = /(\d{1,2})\s+de\s+([a-z]+)\s+de\s+(\d{4})/.exec(t)
+  m = /(\d{1,2})(?:\.?[ºo°])?\s+de\s+([a-z]+)\s+(?:de|del)\s+(\d{4})/.exec(t)
   if (m && MESES[m[2]]) return dataValida(Number(m[3]), MESES[m[2]], Number(m[1]))
   m = /(\d{4})-(\d{2})-(\d{2})/.exec(t)
   if (m) return dataValida(Number(m[1]), Number(m[2]), Number(m[3]))
@@ -286,6 +310,11 @@ export function idadeEm(nascimento: string, referencia: string): number {
   const [ar, mr, dr] = referencia.split('-').map(Number)
   return ar - an - (mr < mn || (mr === mn && dr < dn) ? 1 : 0)
 }
+
+/** Codigos de paises que nao podem virar sigla de clube (confundiriam com selecoes). */
+export const SIGLAS_DE_PAISES: readonly string[] = [
+  'ARG', 'BOL', 'BRA', 'CHI', 'COL', 'ECU', 'PAR', 'PER', 'URU', 'VEN', 'POR', 'ESP', 'ITA', 'FRA', 'GER', 'MEX', 'USA',
+]
 
 const PALAVRAS_IGNORADAS_SIGLA = new Set(['club', 'clube', 'de', 'del', 'la', 'el', 'futbol', 'futebol', 'deportivo', 'cd', 'ca', 'fc', 'sc', 'ac', 'atletico', 'sport', 'sporting', 'y', 'e'])
 

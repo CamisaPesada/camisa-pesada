@@ -20,6 +20,8 @@ import {
   siglaAutomatica,
   slug,
   POSICOES_DO_GRUPO,
+  SIGLAS_DE_PAISES,
+  eGrupo,
   type BaseReal,
   type CampoEstimado,
   type CandidatoPosicao,
@@ -64,7 +66,9 @@ interface JogadorWiki {
   pos?: string
   nome: string
   artigo?: string | null
-  nac?: string
+  /** Nome completo dado pela propria pagina de elenco (modelo Tooltip). */
+  completo?: string | null
+  nac?: string | null
   nascimento?: string | null
 }
 interface ColetaBrasil {
@@ -141,25 +145,32 @@ function rascunhoWiki(j: JogadorWiki, wiki: 'pt' | 'es', fichas: Record<string, 
   const nome = limparNome(j.nome)
   if (nome.length < 2) return null
   const ficha = j.artigo ? fichas[j.artigo] : undefined
-  const daFicha = posicoesDoTexto(campoFicha(ficha, 'posição', 'posición'))
+  const daFicha = posicoesDoTexto(campoFicha(ficha, 'posição', 'posición'), wiki)
+  const exatasDaFicha = daFicha.filter((p): p is Posicao => !eGrupo(p))
   const daSigla = posicaoDaSigla(j.pos ?? '')
+  // A sigla da pagina de elenco vale mais que a ficha (e mais recente). Quando ela (ou a ficha)
+  // so diz o grupo, procura a posicao exata na ficha; sem ela, o equilibrio do elenco decide.
+  const indicacao = daSigla ?? daFicha[0] ?? null
   let posicao: Posicao | null = null
   let grupo: GrupoPosicao | null = null
-  if (daSigla === 'DEF' || daSigla === 'MED') {
-    const dentroDoGrupo = daFicha.find((p) => POSICOES_DO_GRUPO[daSigla].includes(p))
-    posicao = dentroDoGrupo ?? daFicha[0] ?? null
-    grupo = posicao ? null : daSigla
+  if (indicacao !== null && eGrupo(indicacao)) {
+    posicao = exatasDaFicha.find((p) => POSICOES_DO_GRUPO[indicacao].includes(p)) ?? (daSigla ? (exatasDaFicha[0] ?? null) : null)
+    grupo = posicao ? null : indicacao
   } else {
-    posicao = daSigla ?? daFicha[0] ?? null
+    posicao = indicacao
   }
-  const nascimento = j.nascimento ?? nascimentoDoTexto(campoFicha(ficha, 'data de nascimento', 'fecha nacimiento', 'fecha de nacimiento'))
-  const nacionalidade = (j.nac ? nacionalidadeDoTexto(j.nac) : null) ?? nacionalidadeDoTexto(campoFicha(ficha, 'nacionalidade', 'nacionalidad'))
-  const completo = limparNome(campoFicha(ficha, 'nome completo', 'nombre completo'))
+  const nascimento =
+    j.nascimento ??
+    nascimentoDoTexto(campoFicha(ficha, 'data de nascimento', 'fecha nacimiento')) ??
+    nascimentoDoTexto(campoFicha(ficha, 'abertura'))
+  const nacionalidade =
+    (j.nac ? nacionalidadeDoTexto(j.nac) : null) ?? nacionalidadeDoTexto(campoFicha(ficha, 'nacionalidade', 'nacionalidad'))
+  const completo = limparNome(campoFicha(ficha, 'nome completo', 'nombre completo') || (j.completo ?? ''))
   return {
     nome,
     nomeCompleto: completo.length >= 2 && completo !== nome ? completo : null,
     candidato: { posicao, grupo, numero: numero(j.num), golsPorJogo: null },
-    secundarias: daFicha,
+    secundarias: exatasDaFicha,
     nascimento,
     idadeSeFaltar: REGRAS_BASE_REAL.idadeEstimadaPadrao,
     nacionalidade,
@@ -260,7 +271,7 @@ for (const [lista, clubes] of Object.entries(participantes).sort(([a], [b]) => a
 
 const clubes: ClubeReal[] = []
 const jogadores: JogadorReal[] = []
-const siglas = new Set<string>()
+const siglas = new Set<string>(SIGLAS_DE_PAISES)
 
 for (const c of brasil) {
   const sigla = SIGLAS_BRASIL[c.clube]
