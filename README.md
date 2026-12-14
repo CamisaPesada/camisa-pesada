@@ -46,12 +46,16 @@ Mudanças futuras no `supabase_schema.sql` são rodadas PRIMEIRO no banco de tes
 
 ## 2. Publicar na Vercel com Produção e Prévia
 
-1. Em https://vercel.com (login com o GitHub, plano Hobby) → **Add New** → **Project** → importe o repositório `camisa-pesada`. As configurações de build já vêm do `vercel.json`.
-2. Em **Settings** → **Environment Variables** cadastre as duas variáveis DUAS vezes:
-   * marcando só **Production**: `VITE_SUPABASE_URL` e `VITE_SUPABASE_ANON_KEY` do projeto **camisa-pesada**;
-   * marcando só **Preview**: `VITE_SUPABASE_URL` e `VITE_SUPABASE_ANON_KEY` do projeto **camisa-pesada-teste**.
-3. **Deployments** → nos três pontinhos do último deploy → **Redeploy** (variável nova só vale depois de um deploy novo).
-4. Se a faixa amarela "MODO LOCAL DE TESTE" aparecer no site publicado, as variáveis não foram encontradas: confira o passo 2 e faça o Redeploy.
+A publicação é feita pela própria Verificação do GitHub (job "Publicar na Vercel"), só depois que os três testes passam:
+envio na `main` vai para a **Produção**; cada Pull Request ganha um **link de Prévia**, avisado num comentário do próprio Pull Request.
+
+1. Na Vercel: **Account Settings** → **Tokens** → **Create**. Nome `github-camisa-pesada`, escopo da sua conta/time, validade de 1 ano. Copie a chave (ela só aparece uma vez).
+2. No GitHub: repositório → **Settings** → **Secrets and variables** → **Actions** → **New repository secret**. Name `VERCEL_TOKEN`, cole a chave em Secret → **Add secret**. Nunca cole essa chave em chat, e-mail ou arquivo.
+3. Depois da primeira publicação, o projeto `camisa-pesada` aparece na Vercel. Em **Settings** → **Environment Variables**, cadastre as duas variáveis DUAS vezes:
+   * marcando só **Production**: `VITE_SUPABASE_URL` e `VITE_SUPABASE_ANON_KEY` do projeto Supabase **camisa-pesada**;
+   * marcando só **Preview**: `VITE_SUPABASE_URL` e `VITE_SUPABASE_ANON_KEY` do projeto Supabase **camisa-pesada-teste**.
+4. Sem as chaves de Produção, a publicação da `main` é recusada de propósito (os amigos nunca caem no Modo Local). Sem as de Prévia, o link de prévia abre em Modo Local de teste.
+5. Quando a chave da Vercel vencer (1 ano), a Verificação fica vermelha no job "Publicar na Vercel": crie outra chave e troque o segredo `VERCEL_TOKEN`.
 
 ## 3. Rodar no computador (opcional)
 
