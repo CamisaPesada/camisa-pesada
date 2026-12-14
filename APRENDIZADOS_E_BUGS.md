@@ -41,7 +41,7 @@
 4. A ordem das chamadas ao RNG faz parte do contrato: nunca iterar sobre `Object.keys` de objetos sem ordenar, nem sobre `Set`/`Map` montados de forma assincrona, antes de consumir o RNG.
 5. Codigos de convite e IDs tecnicos (nao sao logica de jogo) podem usar `crypto.getRandomValues`.
 6. Valores monetarios sao INTEIROS (reais/"$" inteiros, `bigint` no Postgres). Nunca acumular dinheiro em ponto flutuante; arredondar com `arredondarDinheiro()` (multiplos de $ 50.000).
-7. Sistema de Forca (`src/lib/forca.ts`, decisao do dono em 2026-12-14): a forca (0-100) NUNCA e dado fixo do jogador. E recalculada no inicio de cada novo jogo por `calcularForcaInicial` com `rngDaForca(liga.seed, jogador.id)` (sorteios na ordem: base, destaque, estrela). Acumuladores de evolucao sao INTEIROS em milesimos (`acumuladorMilesimos`, 1000 = 1 ponto): somar 0,1 dez vezes em ponto flutuante da 0,9999999 e o jogador evoluiria uma rodada depois. Todo numero de balanceamento fica em `BALANCEAMENTO_FORCA`; nunca escrever numero solto nas funcoes.
+7. Sistema de Forca (`src/lib/forca.ts`, decisao do dono em 2026-12-14): a forca (0-100) NUNCA e dado fixo do jogador. E recalculada no inicio de cada novo jogo por `calcularForcaInicial` com `rngDaForca(liga.seed, jogador.id)` (sorteios na ordem: base, destaque, estrela). Acumuladores de evolucao sao INTEIROS em milesimos (`acumuladorMilesimos`, 1000 = 1 ponto): somar 0,1 dez vezes em ponto flutuante da 0,9999999 e o jogador evoluiria uma rodada depois. Todo numero de balanceamento fica em `BALANCEAMENTO_FORCA`; nunca escrever numero solto nas funcoes. Jogadores evoluem ate os 34 anos e declinam a partir dos 35 (fator = idade - 34), decisao do dono em 2026-12-14.
 
 ### R3. Estado persistente no Supabase (Free Tier)
 

@@ -124,23 +124,30 @@ describe('Exemplo 3: veterano de 34 anos', () => {
     expect([...forcasPossiveis(veterano, clube2aDiv)].sort()).toEqual([30, 31, 32])
   })
 
-  it('com forca 60 perde 1 ponto a cada 17 rodadas (fator 3 x 1,0 / 50 = 0,06)', () => {
+  it('aos 34 ainda evolui: com forca 60, +1 a cada 17 rodadas jogadas (0,06 - 0,04 + 0,04 = 0,06)', () => {
     const inicio: EstadoForca = { forca: 60, potencial: 3, acumuladorMilesimos: 0 }
-    expect(declinioMilesimos(34, inicio, clube2aDiv)).toBe(60)
+    expect(chanceEvolucaoMilesimos(34, inicio, veterano, clube2aDiv, true)).toBe(60)
     expect(rodadas(16, inicio, veterano, clube2aDiv, true).forca).toBe(60)
-    expect(rodadas(17, inicio, veterano, clube2aDiv, true).forca).toBe(59)
-    const fim = rodadas(38, inicio, veterano, clube2aDiv, true)
-    expect(fim.forca).toBe(58)
-    expect(fim.acumuladorMilesimos).toBe(240)
+    expect(rodadas(17, inicio, veterano, clube2aDiv, true).forca).toBe(61)
+  })
+
+  it('aos 36 declina: com forca 60, -1 a cada 25 rodadas (fator 36 - 34 = 2; 2 x 1,0 / 50 = 0,04)', () => {
+    const aos36 = { ...veterano, idade: 36 }
+    const inicio: EstadoForca = { forca: 60, potencial: 3, acumuladorMilesimos: 0 }
+    expect(declinioMilesimos(36, inicio, clube2aDiv)).toBe(40)
+    expect(rodadas(24, inicio, aos36, clube2aDiv, true).forca).toBe(60)
+    const fim = rodadas(38, inicio, aos36, clube2aDiv, true)
+    expect(fim.forca).toBe(59)
+    expect(fim.acumuladorMilesimos).toBe(520)
   })
 
   it('nunca cai abaixo do piso da 2a divisao (25)', () => {
-    const fim = rodadas(200, { forca: 27, potencial: 3, acumuladorMilesimos: 0 }, veterano, clube2aDiv, true)
+    const fim = rodadas(400, { forca: 27, potencial: 3, acumuladorMilesimos: 0 }, { idade: 38, estrela: false }, clube2aDiv, true)
     expect(fim.forca).toBe(25)
   })
 
-  it('clube nivel 20 cuida melhor: fator 3 - 2 = 1', () => {
-    expect(declinioMilesimos(34, { forca: 60, potencial: 3, acumuladorMilesimos: 0 }, { nivel: 20 })).toBe(20)
+  it('clube nivel 20 cuida melhor: aos 37, fator 3 - 2 = 1', () => {
+    expect(declinioMilesimos(37, { forca: 60, potencial: 3, acumuladorMilesimos: 0 }, { nivel: 20 })).toBe(20)
   })
 })
 
@@ -212,7 +219,7 @@ describe('Evolucao passo a passo', () => {
   it('faixas etarias e linhas do nivel do clube', () => {
     const chance = (idade: number, nivel: number) =>
       chanceEvolucaoMilesimos(idade, { forca: 20, potencial: 0, acumuladorMilesimos: 0 }, { estrela: false }, { nivel }, false)
-    expect([20, 21, 25, 31].map((i) => chance(i, 19))).toEqual([160, 120, 100, 80])
+    expect([20, 21, 25, 29, 34].map((i) => chance(i, 19))).toEqual([160, 120, 100, 80, 80])
     expect([19, 15, 11, 10].map((n) => chance(20, n))).toEqual([160, 120, 100, 80])
   })
 
@@ -231,15 +238,21 @@ describe('Evolucao passo a passo', () => {
     expect(fim.forca).toBe(100)
   })
 
-  it('veterano: multiplicador pela forca (ate 50 / 51-70 / 71+) e idade 32 em clube nivel 20 nao declina', () => {
-    const declinio = (forca: number) => declinioMilesimos(36, { forca, potencial: 0, acumuladorMilesimos: 0 }, { nivel: 10 })
+  it('evolui ate os 34 e declina a partir dos 35', () => {
+    const estado: EstadoForca = { forca: 60, potencial: 0, acumuladorMilesimos: 990 }
+    expect(evoluirRodada(estado, { idade: 34, estrela: false }, { nivel: 10, divisao: 1 }, true).forca).toBe(61)
+    expect(evoluirRodada(estado, { idade: 35, estrela: false }, { nivel: 10, divisao: 1 }, true).forca).toBe(59)
+  })
+
+  it('veterano: multiplicador pela forca (ate 50 / 51-70 / 71+) e 35 anos em clube nivel 20 nao declina', () => {
+    const declinio = (forca: number) => declinioMilesimos(39, { forca, potencial: 0, acumuladorMilesimos: 0 }, { nivel: 10 })
     expect([50, 51, 70, 71].map(declinio)).toEqual([70, 100, 100, 120])
-    expect(declinioMilesimos(32, { forca: 60, potencial: 0, acumuladorMilesimos: 0 }, { nivel: 20 })).toBe(0)
+    expect(declinioMilesimos(35, { forca: 60, potencial: 0, acumuladorMilesimos: 0 }, { nivel: 20 })).toBe(0)
   })
 
   it('pisos do declinio: 35 (1a), 25 (2a), 10 (3a e outras)', () => {
     const fim = (divisao: 1 | 2 | 3 | 4 | null) =>
-      rodadas(400, { forca: 40, potencial: 0, acumuladorMilesimos: 0 }, { idade: 38, estrela: false }, { nivel: 10, divisao }, true).forca
+      rodadas(1000, { forca: 40, potencial: 0, acumuladorMilesimos: 0 }, { idade: 38, estrela: false }, { nivel: 10, divisao }, true).forca
     expect([fim(1), fim(2), fim(3), fim(4), fim(null)]).toEqual([35, 25, 10, 10, 10])
   })
 

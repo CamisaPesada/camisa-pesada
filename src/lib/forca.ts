@@ -11,6 +11,7 @@
 //   como 0,1 + 0,2 em ponto flutuante gera 0,30000000000000004 e um jogador
 //   poderia evoluir uma rodada antes ou depois em navegadores diferentes.
 // - Todos os numeros do balanceamento ficam em BALANCEAMENTO_FORCA: ajuste ali.
+// - Evolui ate os 34 anos; declina a partir dos 35 (decisao do dono em 2026-12-14).
 
 import { criarRng, hashSeed, type Rng } from './prng'
 
@@ -162,10 +163,11 @@ export const BALANCEAMENTO_FORCA: BalanceamentoForca = {
   potencialEstrelaAcimaDe: 8,
   potencialMaximo: 10,
   limiarAcumulador: 1000,
-  idadeDeclinio: 32,
+  // Decisao do dono em 2026-12-14: jogadores evoluem ate os 34 anos e declinam a partir dos 35
+  idadeDeclinio: 35,
   jovem: {
-    // Colunas: ate 20 anos | 21-24 | 25-28 | 29-31
-    faixasEtariasAte: [20, 24, 28, 31],
+    // Colunas: ate 20 anos | 21-24 | 25-28 | 29-34
+    faixasEtariasAte: [20, 24, 28, 34],
     linhasNivelClube: [
       { nivelMinimo: 19, chances: [0.16, 0.12, 0.1, 0.08] },
       { nivelMinimo: 15, chances: [0.12, 0.1, 0.08, 0.06] },
@@ -185,7 +187,8 @@ export const BALANCEAMENTO_FORCA: BalanceamentoForca = {
     chanceMinima: 0.01,
   },
   veterano: {
-    idadeBaseFator: 31,
+    // 35 anos = fator 1 (queda suave no primeiro ano de declinio)
+    idadeBaseFator: 34,
     nivelClubeCuidadoso: 20,
     descontoFatorClubeCuidadoso: 2,
     multiplicadorForcaAte50: 0.7,
