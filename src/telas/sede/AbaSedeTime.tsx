@@ -28,7 +28,7 @@ const NOME_ARQUETIPO = {
 function CardIdentidade({ clube }: { clube: Clube }) {
   return (
     <section className="caixa-rpg flex flex-col items-center gap-3 text-center">
-      <EscudoPixel escudo={clube.escudo} escala={5} titulo={`Escudo do ${clube.nome}`} />
+      <EscudoPixel escudo={clube.escudo} escala={4} titulo={`Escudo do ${clube.nome}`} />
       <h2 className="titulo-pixel text-[16px] text-ouro">{clube.nome}</h2>
       <p className="font-pixel text-[14px] text-apagado">
         {clube.cidade} / {UF_POR_SIGLA[clube.estado]?.nome ?? clube.estado} • Fundado em {clube.fundacao}
@@ -36,11 +36,11 @@ function CardIdentidade({ clube }: { clube: Clube }) {
       {clube.lema && <p className="font-pixel text-[15px] text-celeste">"{clube.lema}"</p>}
       <div className="flex gap-4">
         <div>
-          <CamisaPixel uniforme={clube.uniformeTitular} escala={3} titulo="Uniforme titular" />
+          <CamisaPixel uniforme={clube.uniformeTitular} escala={2} titulo="Uniforme titular" />
           <p className="font-pixel text-[12px] text-apagado">Titular</p>
         </div>
         <div>
-          <CamisaPixel uniforme={clube.uniformeReserva} escala={3} titulo="Uniforme reserva" />
+          <CamisaPixel uniforme={clube.uniformeReserva} escala={2} titulo="Uniforme reserva" />
           <p className="font-pixel text-[12px] text-apagado">Reserva</p>
         </div>
       </div>

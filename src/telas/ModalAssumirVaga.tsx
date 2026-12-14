@@ -135,15 +135,15 @@ export function ModalAssumirVaga({ vaga, liga, clubes, aoFechar, aoAssumir }: Pr
         </div>
 
         <div className="caixa-rpg-escura flex flex-col items-center gap-3">
-          <EscudoPixel escudo={identidade.escudo} escala={5} titulo="Escudo provisório" />
+          <EscudoPixel escudo={identidade.escudo} escala={4} titulo="Escudo provisório" />
           <p className="titulo-pixel text-center text-[8px] text-ouro">{sigla || '???'}</p>
           <div className="flex gap-4">
             <div className="text-center">
-              <CamisaPixel uniforme={identidade.uniformeTitular} escala={4} titulo="Uniforme titular" />
+              <CamisaPixel uniforme={identidade.uniformeTitular} escala={2} titulo="Uniforme titular" />
               <p className="font-pixel text-[12px] text-apagado">Titular</p>
             </div>
             <div className="text-center">
-              <CamisaPixel uniforme={identidade.uniformeReserva} escala={4} titulo="Uniforme reserva" />
+              <CamisaPixel uniforme={identidade.uniformeReserva} escala={2} titulo="Uniforme reserva" />
               <p className="font-pixel text-[12px] text-apagado">Reserva</p>
             </div>
           </div>

@@ -1,16 +1,18 @@
-// Escudos Pixel Art 24x24: codificacao JSON leve, molduras, simbolos e gerador.
+// Escudos Pixel Art 32x32 (padrao "16-bit caprichado"): codificacao JSON leve, molduras,
+// simbolos 15x15, fonte 5x7 para a sigla e gerador com bisel 3D usando so a PALETA_RETRO.
 // Base compartilhada com o Editor de Escudo da Forja (Marco 2).
 import type { Escudo } from '../tipos/dominio'
-import { COR_CONTORNO, PALETA_RETRO, hexParaRgb } from './paleta'
+import { COR_CONTORNO, PALETA_RETRO, hexParaRgb, luzDe, sombraDe } from './paleta'
 import type { Rng } from './prng'
 
-export const TAMANHO_ESCUDO = 24
+export const TAMANHO_ESCUDO = 32
 const TOTAL_PIXELS = TAMANHO_ESCUDO * TAMANHO_ESCUDO
+const TAMANHO_LEGADO = 24
 const TRANSPARENTE = -1
 const CARACTERES = 'abcdefghijklmnopqrstuvwx' // indices 0..23
 
 // ---------------------------------------------------------------------
-// Codificacao: matriz de indices <-> string de 576 caracteres
+// Codificacao: matriz de indices <-> string (1024 caracteres na versao 2)
 // ---------------------------------------------------------------------
 export function codificarEscudo(grade: readonly number[]): Escudo {
   let pixels = ''
@@ -18,20 +20,25 @@ export function codificarEscudo(grade: readonly number[]): Escudo {
     const v = grade[i] ?? TRANSPARENTE
     pixels += v >= 0 && v < CARACTERES.length ? CARACTERES[v] : '.'
   }
-  return { versao: 1, pixels }
+  return { versao: 2, pixels }
 }
 
+/** Le qualquer versao e devolve sempre a grade 32x32 (versao 1 = 24x24 e ampliada). */
 export function decodificarEscudo(escudo: Escudo | null | undefined): number[] {
-  const grade = new Array<number>(TOTAL_PIXELS).fill(TRANSPARENTE)
   const texto = escudo?.pixels ?? ''
-  for (let i = 0; i < Math.min(texto.length, TOTAL_PIXELS); i++) {
-    const idx = CARACTERES.indexOf(texto[i])
-    grade[i] = idx
+  const origem = escudo?.versao === 1 ? TAMANHO_LEGADO : TAMANHO_ESCUDO
+  const grade = new Array<number>(TOTAL_PIXELS).fill(TRANSPARENTE)
+  for (let y = 0; y < TAMANHO_ESCUDO; y++) {
+    for (let x = 0; x < TAMANHO_ESCUDO; x++) {
+      const ox = Math.floor((x * origem) / TAMANHO_ESCUDO)
+      const oy = Math.floor((y * origem) / TAMANHO_ESCUDO)
+      grade[y * TAMANHO_ESCUDO + x] = CARACTERES.indexOf(texto[oy * origem + ox] ?? '.')
+    }
   }
   return grade
 }
 
-/** Converte o escudo em RGBA (24x24) pronto para putImageData. */
+/** Converte o escudo em RGBA (32x32) pronto para putImageData. */
 export function escudoParaRgba(escudo: Escudo): Uint8ClampedArray<ArrayBuffer> {
   const grade = decodificarEscudo(escudo)
   const dados = new Uint8ClampedArray(new ArrayBuffer(TOTAL_PIXELS * 4))
@@ -48,175 +55,199 @@ export function escudoParaRgba(escudo: Escudo): Uint8ClampedArray<ArrayBuffer> {
 }
 
 // ---------------------------------------------------------------------
-// Molduras de brasao (mascaras 24x24)
+// Molduras de brasao (mascaras 32x32)
 // ---------------------------------------------------------------------
 export type MolduraId = 'classico' | 'redondo' | 'frances' | 'ogiva'
+const CX = 15.5
 
 export const MOLDURAS: Record<MolduraId, { nome: string; dentro: (x: number, y: number) => boolean }> = {
   classico: {
-    nome: 'Classico',
+    nome: 'Clássico',
     dentro: (x, y) => {
-      if (y < 1 || y > 23) return false
-      const meio = y <= 14 ? 10.5 : 10.5 * (1 - Math.pow((y - 14) / 9.5, 1.6))
-      return Math.abs(x - 11.5) <= meio
+      if (y < 1 || y > 31) return false
+      const meio = y <= 18 ? 14 : 14 * (1 - Math.pow((y - 18) / 13.5, 1.6))
+      return Math.abs(x - CX) <= meio
     },
   },
   redondo: {
     nome: 'Redondo',
-    dentro: (x, y) => (x - 11.5) ** 2 + (y - 11.5) ** 2 <= 11.6 ** 2,
+    dentro: (x, y) => (x - CX) ** 2 + (y - CX) ** 2 <= 15.4 ** 2,
   },
   frances: {
-    nome: 'Frances',
+    nome: 'Francês',
     dentro: (x, y) => {
-      if (y < 1 || y > 23) return false
-      if (y === 1 && Math.abs(x - 11.5) < 3) return false // entalhe no topo
-      const meio = y <= 15 ? 10.5 : Math.sqrt(Math.max(0, 10.5 ** 2 - ((y - 15) * 1.3) ** 2))
-      return Math.abs(x - 11.5) <= meio
+      if (y < 1 || y > 31) return false
+      if (y <= 2 && Math.abs(x - CX) < 4) return false // entalhe no topo
+      const meio = y <= 20 ? 14 : Math.sqrt(Math.max(0, 14 ** 2 - ((y - 20) * 1.3) ** 2))
+      return Math.abs(x - CX) <= meio
     },
   },
   ogiva: {
     nome: 'Ogiva',
-    dentro: (x, y) => {
-      const meio = Math.min(10.5, 2.5 + y * 1.8, 2.5 + (23 - y) * 1.15)
-      return Math.abs(x - 11.5) <= meio
-    },
+    dentro: (x, y) => Math.abs(x - CX) <= Math.min(14, 3 + y * 2.2, 3 + (31 - y) * 1.45),
   },
 }
 
 // ---------------------------------------------------------------------
-// Simbolos pixelados 11x11 ('#' = cor do simbolo, 'o' = contorno)
+// Simbolos pixelados 15x15 ('#' = cor do simbolo, 'o' = contorno)
+// A metade direita ganha sombra automatica (faceta 16-bit).
 // ---------------------------------------------------------------------
 export type SimboloId = 'estrela' | 'bola' | 'coroa' | 'ancora' | 'aguia' | 'lobo'
+export const TAMANHO_SIMBOLO = 15
 
 export const SIMBOLOS: Record<SimboloId, { nome: string; linhas: readonly string[] }> = {
   estrela: {
     nome: 'Estrela',
     linhas: [
-      '.....#.....',
-      '.....#.....',
-      '....###....',
-      '....###....',
-      '###########',
-      '.#########.',
-      '..#######..',
-      '...#####...',
-      '..###.###..',
-      '..##...##..',
-      '.#.......#.',
+      '.......#.......',
+      '.......#.......',
+      '......###......',
+      '......###......',
+      '.....#####.....',
+      '###############',
+      '.#############.',
+      '..###########..',
+      '...#########...',
+      '...#########...',
+      '..#####.#####..',
+      '..####...####..',
+      '.####.....####.',
+      '.###.......###.',
+      '.#...........#.',
     ],
   },
   bola: {
-    nome: 'Bola Classica',
+    nome: 'Bola Clássica',
     linhas: [
-      '...#####...',
-      '..##ooo##..',
-      '.###ooo###.',
-      '#o##ooo##o#',
-      '#oo#####oo#',
-      '#o#######o#',
-      '###########',
-      '##o#####o##',
-      '.#ooo#ooo#.',
-      '..#o###o#..',
-      '...#####...',
+      '.....#####.....',
+      '...#########...',
+      '..####ooo####..',
+      '.####ooooo####.',
+      '.o###ooooo###o.',
+      'ooo###ooo###ooo',
+      'oo###########oo',
+      'o#############o',
+      '###############',
+      '##ooo#####ooo##',
+      '.#oooo###oooo#.',
+      '.##ooo###ooo##.',
+      '..###########..',
+      '...####o####...',
+      '.....#ooo#.....',
     ],
   },
   coroa: {
     nome: 'Coroa',
     linhas: [
-      '.....#.....',
-      '#...###...#',
-      '##..###..##',
-      '###.###.###',
-      '###########',
-      '###########',
-      '#o##o#o##o#',
-      '###########',
-      '###########',
-      '...........',
-      '...........',
+      '...............',
+      '.#.....#.....#.',
+      '###...###...###',
+      '###...###...###',
+      '.##..#####..##.',
+      '.###.#####.###.',
+      '.#############.',
+      '.#############.',
+      '..###########..',
+      '..#o##o#o##o#..',
+      '..###########..',
+      '..###########..',
+      '.#############.',
+      '.#############.',
+      '...............',
     ],
   },
   ancora: {
-    nome: 'Ancora',
+    nome: 'Âncora',
     linhas: [
-      '....###....',
-      '....#o#....',
-      '....###....',
-      '.#########.',
-      '.....#.....',
-      '.....#.....',
-      '.....#.....',
-      '#....#....#',
-      '##...#...##',
-      '.##..#..##.',
-      '..#######..',
+      '......###......',
+      '.....#...#.....',
+      '......###......',
+      '..###########..',
+      '......###......',
+      '......###......',
+      '......###......',
+      '......###......',
+      '#.....###.....#',
+      '##....###....##',
+      '###...###...###',
+      '.##...###...##.',
+      '..##..###..##..',
+      '...#########...',
+      '.....#####.....',
     ],
   },
   aguia: {
-    nome: 'Aguia',
+    nome: 'Águia',
     linhas: [
-      '....###....',
-      '...##o##...',
-      '#...####..#',
-      '##...##..##',
-      '###.###.###',
-      '.#########.',
-      '..#######..',
-      '...#####...',
-      '....###....',
-      '...#.#.#...',
-      '..#..#..#..',
+      '......###......',
+      '.....##o##.....',
+      '......####.....',
+      '#.....###.....#',
+      '##....###....##',
+      '###..#####..###',
+      '####.#####.####',
+      '.#############.',
+      '..###########..',
+      '...#########...',
+      '.....#####.....',
+      '......###......',
+      '.....#.#.#.....',
+      '....#..#..#....',
+      '...............',
     ],
   },
   lobo: {
     nome: 'Lobo',
     linhas: [
-      '.#.......#.',
-      '.##.....##.',
-      '.###...###.',
-      '.#########.',
-      '##o#####o##',
-      '###########',
-      '.#########.',
-      '..###o###..',
-      '...#ooo#...',
-      '....###....',
-      '.....#.....',
+      '.##.........##.',
+      '.###.......###.',
+      '.####.....####.',
+      '.#####...#####.',
+      '.#############.',
+      '###############',
+      '##oo#######oo##',
+      '###o#######o###',
+      '###############',
+      '.#####ooo#####.',
+      '..#####o#####..',
+      '...####o####...',
+      '....#o###o#....',
+      '.....#####.....',
+      '......###......',
     ],
   },
 }
 
 // ---------------------------------------------------------------------
-// Fonte bitmap 3x5 para a sigla no escudo
+// Fonte bitmap 5x7 para a sigla no escudo
 // ---------------------------------------------------------------------
-const FONTE_3X5: Record<string, readonly string[]> = {
-  A: ['.#.', '#.#', '###', '#.#', '#.#'],
-  B: ['##.', '#.#', '##.', '#.#', '##.'],
-  C: ['.##', '#..', '#..', '#..', '.##'],
-  D: ['##.', '#.#', '#.#', '#.#', '##.'],
-  E: ['###', '#..', '##.', '#..', '###'],
-  F: ['###', '#..', '##.', '#..', '#..'],
-  G: ['.##', '#..', '#.#', '#.#', '.##'],
-  H: ['#.#', '#.#', '###', '#.#', '#.#'],
-  I: ['###', '.#.', '.#.', '.#.', '###'],
-  J: ['..#', '..#', '..#', '#.#', '.#.'],
-  K: ['#.#', '#.#', '##.', '#.#', '#.#'],
-  L: ['#..', '#..', '#..', '#..', '###'],
-  M: ['#.#', '###', '###', '#.#', '#.#'],
-  N: ['##.', '#.#', '#.#', '#.#', '#.#'],
-  O: ['.#.', '#.#', '#.#', '#.#', '.#.'],
-  P: ['##.', '#.#', '##.', '#..', '#..'],
-  Q: ['.#.', '#.#', '#.#', '##.', '.##'],
-  R: ['##.', '#.#', '##.', '#.#', '#.#'],
-  S: ['.##', '#..', '.#.', '..#', '##.'],
-  T: ['###', '.#.', '.#.', '.#.', '.#.'],
-  U: ['#.#', '#.#', '#.#', '#.#', '###'],
-  V: ['#.#', '#.#', '#.#', '#.#', '.#.'],
-  W: ['#.#', '#.#', '###', '###', '#.#'],
-  X: ['#.#', '#.#', '.#.', '#.#', '#.#'],
-  Y: ['#.#', '#.#', '.#.', '.#.', '.#.'],
-  Z: ['###', '..#', '.#.', '#..', '###'],
+const FONTE_5X7: Record<string, readonly string[]> = {
+  A: ['.###.', '#...#', '#...#', '#####', '#...#', '#...#', '#...#'],
+  B: ['####.', '#...#', '#...#', '####.', '#...#', '#...#', '####.'],
+  C: ['.###.', '#...#', '#....', '#....', '#....', '#...#', '.###.'],
+  D: ['####.', '#...#', '#...#', '#...#', '#...#', '#...#', '####.'],
+  E: ['#####', '#....', '#....', '####.', '#....', '#....', '#####'],
+  F: ['#####', '#....', '#....', '####.', '#....', '#....', '#....'],
+  G: ['.###.', '#...#', '#....', '#.###', '#...#', '#...#', '.####'],
+  H: ['#...#', '#...#', '#...#', '#####', '#...#', '#...#', '#...#'],
+  I: ['.###.', '..#..', '..#..', '..#..', '..#..', '..#..', '.###.'],
+  J: ['..###', '...#.', '...#.', '...#.', '...#.', '#..#.', '.##..'],
+  K: ['#...#', '#..#.', '#.#..', '##...', '#.#..', '#..#.', '#...#'],
+  L: ['#....', '#....', '#....', '#....', '#....', '#....', '#####'],
+  M: ['#...#', '##.##', '#.#.#', '#.#.#', '#...#', '#...#', '#...#'],
+  N: ['#...#', '#...#', '##..#', '#.#.#', '#..##', '#...#', '#...#'],
+  O: ['.###.', '#...#', '#...#', '#...#', '#...#', '#...#', '.###.'],
+  P: ['####.', '#...#', '#...#', '####.', '#....', '#....', '#....'],
+  Q: ['.###.', '#...#', '#...#', '#...#', '#.#.#', '#..#.', '.##.#'],
+  R: ['####.', '#...#', '#...#', '####.', '#.#..', '#..#.', '#...#'],
+  S: ['.####', '#....', '#....', '.###.', '....#', '....#', '####.'],
+  T: ['#####', '..#..', '..#..', '..#..', '..#..', '..#..', '..#..'],
+  U: ['#...#', '#...#', '#...#', '#...#', '#...#', '#...#', '.###.'],
+  V: ['#...#', '#...#', '#...#', '#...#', '#...#', '.#.#.', '..#..'],
+  W: ['#...#', '#...#', '#...#', '#.#.#', '#.#.#', '#.#.#', '.#.#.'],
+  X: ['#...#', '#...#', '.#.#.', '..#..', '.#.#.', '#...#', '#...#'],
+  Y: ['#...#', '#...#', '.#.#.', '..#..', '..#..', '..#..', '..#..'],
+  Z: ['#####', '....#', '...#.', '..#..', '.#...', '#....', '#####'],
 }
 
 // ---------------------------------------------------------------------
@@ -236,10 +267,10 @@ export interface OpcoesEscudo {
 }
 
 const LAYOUT: Record<MolduraId, { faixaY: number; simboloY: number }> = {
-  classico: { faixaY: 3, simboloY: 10 },
-  redondo: { faixaY: 3, simboloY: 10 },
-  frances: { faixaY: 3, simboloY: 10 },
-  ogiva: { faixaY: 5, simboloY: 12 },
+  classico: { faixaY: 4, simboloY: 14 },
+  redondo: { faixaY: 4, simboloY: 14 },
+  frances: { faixaY: 4, simboloY: 14 },
+  ogiva: { faixaY: 6, simboloY: 15 },
 }
 
 function corDoPadraoEscudo(padrao: PadraoEscudo, x: number, y: number, p: number, s: number): number {
@@ -247,15 +278,15 @@ function corDoPadraoEscudo(padrao: PadraoEscudo, x: number, y: number, p: number
     case 'liso':
       return p
     case 'listras':
-      return Math.floor((x - 1) / 3) % 2 === 0 ? p : s
+      return Math.floor((x - 2) / 4) % 2 === 0 ? p : s
     case 'metade':
-      return x < 12 ? p : s
+      return x < 16 ? p : s
     case 'diagonal':
-      return Math.abs(x - y) <= 2 ? s : p
+      return Math.abs(x - y) <= 3 ? s : p
     case 'faixa':
-      return y >= 15 && y <= 17 ? s : p
+      return y >= 20 && y <= 24 ? s : p
     case 'xadrez':
-      return (Math.floor(x / 4) + Math.floor(y / 4)) % 2 === 0 ? p : s
+      return (Math.floor(x / 5) + Math.floor(y / 5)) % 2 === 0 ? p : s
   }
 }
 
@@ -265,65 +296,81 @@ export function gerarEscudo(op: OpcoesEscudo): Escudo {
   const mascara = MOLDURAS[op.moldura].dentro
   const dentro = (x: number, y: number) => x >= 0 && y >= 0 && x < N && y < N && mascara(x, y)
 
-  // Distancia ate a borda (1 = contorno, 2 = anel, 3+ = interior)
+  // Distancia (em aneis) ate a borda: 1 contorno, 2-3 aro metalico, 4 bisel, 5+ campo
   const nivel = new Array<number>(N * N).fill(0)
-  for (let y = 0; y < N; y++) {
-    for (let x = 0; x < N; x++) {
-      if (!dentro(x, y)) continue
-      const bordaExterna = !dentro(x - 1, y) || !dentro(x + 1, y) || !dentro(x, y - 1) || !dentro(x, y + 1)
-      nivel[y * N + x] = bordaExterna ? 1 : 3
-    }
-  }
-  for (let y = 0; y < N; y++) {
-    for (let x = 0; x < N; x++) {
-      const i = y * N + x
-      if (nivel[i] !== 3) continue
-      const vizinhoContorno = [
-        [x - 1, y], [x + 1, y], [x, y - 1], [x, y + 1],
-      ].some(([vx, vy]) => vx >= 0 && vy >= 0 && vx < N && vy < N && nivel[vy * N + vx] === 1)
-      if (vizinhoContorno) nivel[i] = 2
-    }
-  }
-
-  // Preenchimento + padrao
-  for (let y = 0; y < N; y++) {
-    for (let x = 0; x < N; x++) {
-      const i = y * N + x
-      if (nivel[i] === 1) grade[i] = COR_CONTORNO
-      else if (nivel[i] === 2) grade[i] = op.anel
-      else if (nivel[i] === 3) grade[i] = corDoPadraoEscudo(op.padrao, x, y, op.primaria, op.secundaria)
-    }
-  }
-
-  const { faixaY, simboloY } = LAYOUT[op.moldura]
-  const pintar = (x: number, y: number, cor: number) => {
-    if (x < 0 || y < 0 || x >= N || y >= N) return
-    if (nivel[y * N + x] === 3) grade[y * N + x] = cor
-  }
-
-  // Faixa escura com a sigla em fonte 3x5
-  for (let y = faixaY; y < faixaY + 7; y++) for (let x = 0; x < N; x++) pintar(x, y, COR_CONTORNO)
-  const sigla = op.sigla.toUpperCase().slice(0, 3)
-  for (let l = 0; l < sigla.length; l++) {
-    const glifo = FONTE_3X5[sigla[l]]
-    if (!glifo) continue
-    for (let gy = 0; gy < 5; gy++) {
-      for (let gx = 0; gx < 3; gx++) {
-        if (glifo[gy][gx] === '#') pintar(6 + l * 4 + gx, faixaY + 1 + gy, op.detalhe)
+  for (let y = 0; y < N; y++) for (let x = 0; x < N; x++) if (dentro(x, y)) nivel[y * N + x] = 99
+  for (let anel = 1; anel <= 4; anel++) {
+    for (let y = 0; y < N; y++) {
+      for (let x = 0; x < N; x++) {
+        const i = y * N + x
+        if (nivel[i] !== 99) continue
+        const borda = [
+          [x - 1, y], [x + 1, y], [x, y - 1], [x, y + 1],
+        ].some(([vx, vy]) => {
+          if (vx < 0 || vy < 0 || vx >= N || vy >= N) return true
+          const v = nivel[vy * N + vx]
+          return v !== 99 && v < anel
+        })
+        if (borda) nivel[i] = anel
       }
     }
   }
 
-  // Simbolo com contorno automatico para leitura sobre qualquer padrao
+  // Luz vinda do canto superior esquerdo
+  const iluminado = (x: number, y: number) => x - CX + (y - 14) * 0.8 < 0
+
+  for (let y = 0; y < N; y++) {
+    for (let x = 0; x < N; x++) {
+      const i = y * N + x
+      const n = nivel[i]
+      if (n === 0) continue
+      if (n === 1) grade[i] = COR_CONTORNO
+      else if (n === 2) grade[i] = iluminado(x, y) ? luzDe(op.anel) : op.anel
+      else if (n === 3) grade[i] = sombraDe(op.anel)
+      else {
+        const base = corDoPadraoEscudo(op.padrao, x, y, op.primaria, op.secundaria)
+        grade[i] = n === 4 ? (iluminado(x, y) ? luzDe(base) : sombraDe(base)) : base
+      }
+    }
+  }
+
+  const { faixaY, simboloY } = LAYOUT[op.moldura]
+  const campo = (x: number, y: number) => x >= 0 && y >= 0 && x < N && y < N && nivel[y * N + x] >= 4
+  const pintar = (x: number, y: number, cor: number) => {
+    if (campo(x, y)) grade[y * N + x] = cor
+  }
+
+  // Faixa com a sigla: fita escura com bordas no tom do aro
+  for (let x = 0; x < N; x++) {
+    pintar(x, faixaY, op.anel)
+    for (let y = faixaY + 1; y < faixaY + 9; y++) pintar(x, y, COR_CONTORNO)
+    pintar(x, faixaY + 9, sombraDe(op.anel))
+  }
+  const sigla = op.sigla.toUpperCase().slice(0, 3)
+  const larguraTexto = sigla.length * 6 - 1
+  const xTexto = Math.round(CX - larguraTexto / 2 + 0.5)
+  for (let l = 0; l < sigla.length; l++) {
+    const glifo = FONTE_5X7[sigla[l]]
+    if (!glifo) continue
+    for (let gy = 0; gy < 7; gy++) {
+      for (let gx = 0; gx < 5; gx++) {
+        if (glifo[gy][gx] === '#') pintar(xTexto + l * 6 + gx, faixaY + 1 + gy, gy >= 5 ? sombraDe(op.detalhe) : op.detalhe)
+      }
+    }
+  }
+
+  // Simbolo com contorno automatico e faceta de sombra na metade direita
   const linhas = SIMBOLOS[op.simbolo].linhas
-  const ox = 6
+  const ox = Math.floor((N - TAMANHO_SIMBOLO) / 2)
+  const meio = Math.floor(TAMANHO_SIMBOLO / 2)
   const celula = (sx: number, sy: number) => linhas[sy]?.[sx] ?? '.'
-  for (let sy = -1; sy <= 11; sy++) {
-    for (let sx = -1; sx <= 11; sx++) {
+  for (let sy = -1; sy <= TAMANHO_SIMBOLO; sy++) {
+    for (let sx = -1; sx <= TAMANHO_SIMBOLO; sx++) {
       const c = celula(sx, sy)
       const x = ox + sx
       const y = simboloY + sy
-      if (c === '#') pintar(x, y, op.detalhe)
+      if (y <= faixaY + 9) continue
+      if (c === '#') pintar(x, y, sx > meio ? sombraDe(op.detalhe) : op.detalhe)
       else if (c === 'o') pintar(x, y, COR_CONTORNO)
       else {
         const vizinhoCheio = [
@@ -352,7 +399,7 @@ export function sortearEscudo(rng: Rng, primaria: number, secundaria: number, de
     primaria,
     secundaria,
     detalhe,
-    anel: rng.escolher([detalhe, secundaria, 9, 1]),
+    anel: rng.escolher([9, 9, 8, 1, 3]),
     simbolo: rng.escolher(LISTA_SIMBOLOS),
     sigla,
   })

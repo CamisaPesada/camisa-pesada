@@ -48,7 +48,7 @@ function ColunaDivisao({ divisao, clubes, meuId, podeAssumir, aoEscolher }: Prop
               <span className="titulo-pixel w-7 shrink-0 text-right text-[8px] text-apagado">{String(c.vaga).padStart(2, '0')}</span>
               <EscudoPixel escudo={c.escudo} escala={2} titulo={`Escudo do ${c.nome}`} />
               <span className="hidden sm:block">
-                <CamisaPixel uniforme={c.uniformeTitular} escala={2} titulo="Uniforme titular" />
+                <CamisaPixel uniforme={c.uniformeTitular} escala={1} titulo="Uniforme titular" />
               </span>
               <span className="min-w-0 flex-1">
                 <span className="block truncate font-pixel text-[15px] text-texto">{c.nome}</span>

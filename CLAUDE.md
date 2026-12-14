@@ -29,7 +29,7 @@
 
 ## 3. FORJA DO CLUBE (CRIACAO DE PERSONAGEM RPG)
 
-1. Editor Complexo de Escudo Pixel Art: Matriz 24x24 pixels com modo espelho automatico, ferramentas de desenho (pincel, balde de tinta, borracha), molduras de brasao prontas, simbolos pixelados (aguia, lobo, ancora, coroa, estrela, bola classica), campo para ano de fundacao, faixa com lema do clube e paleta retro. Deve gerar forte conexao emocional.
+1. Editor Complexo de Escudo Pixel Art: Matriz 32x32 pixels (padrao "16-bit caprichado") com modo espelho automatico, ferramentas de desenho (pincel, balde de tinta, borracha), molduras de brasao prontas, simbolos pixelados (aguia, lobo, ancora, coroa, estrela, bola classica), campo para ano de fundacao, faixa com lema do clube e paleta retro. Deve gerar forte conexao emocional.
 2. Estudio de Uniformes (Titular e Reserva): Seletor de golas, mangas, padroes (liso, listras verticais, faixa diagonal, listras horizontais, dividido, tricolor), 3 cores personalizaveis e patrocinio ficticio, com pre-visualizacao ao vivo do bonequinho pixelado recolorido em animacao de corrida.
 3. Arquetipos do Tecnico/Presidente (Bonus Passivos Reais):
    * O Estrategista: Taticas atingem entrosamento maximo 2x mais rapido.
@@ -96,7 +96,7 @@
 ### 7.2. Tela 2: Forja do Clube (Criacao de Personagem)
 
 * Dividida em 3 paineis pixel art simultaneos + pre-visualizacao ao vivo:
-  * Esquerda (Editor de Escudo 24x24): Grade ampliada de pixels clicaveis, botoes \[Espelhar X\], \[Pincel\], \[Balde\], \[Borracha\], seletor de molduras prontas, carimbos de mascotes pixelados, paleta de 24 cores retro, campo de Nome, Sigla (3 letras), Estado (UF) e Lema.
+  * Esquerda (Editor de Escudo 32x32): Grade ampliada de pixels clicaveis, botoes \[Espelhar X\], \[Pincel\], \[Balde\], \[Borracha\], seletor de molduras prontas, carimbos de mascotes pixelados, paleta de 24 cores retro, campo de Nome, Sigla (3 letras), Estado (UF) e Lema.
   * Centro (Estudio de Uniformes): Abas \[Titular\] e \[Reserva\], botoes de padrao de camisa, 3 seletores de cor (primaria, secundaria, detalhes), nome do patrocinador e preview animado do sprite 2D do jogador correndo com o uniforme vestido.
   * Direita (Arquetipo do Manager): 4 cartas RPG clicaveis (Estrategista, Negociador, Paizao, Olheiro) exibindo o retrato pixel art e o bonus numerico exato.
 
@@ -132,7 +132,7 @@ Quando o usuario entra na partida, a interface NUNCA deve ser apenas o campo vaz
 #### Fase A: Partida ao Vivo (5 Zonas Simultaneas)
 
 1. Barra Superior (Placar TV Retro):
-   * Escudos 24x24 pixel art + siglas de 3 letras + cores primarias dos clubes + placar.
+   * Escudos 32x32 pixel art + siglas de 3 letras + cores primarias dos clubes + placar.
    * Cronometro digital (00:00 a 90:00 + acrescimos) e indicador (1o TEMPO / 2o TEMPO).
    * Icone do clima ativo (Sol forte, Chuva pesada, Noite sob refletores, com tooltip do impacto fisico/tecnico), publico e renda da bilheteria.
    * Controles de velocidade (Pausar, 1x, 2x, 4x Turbo) e seletor de camera 2.5D (Transmissao TV, Visao Tatica, Foco na Bola).

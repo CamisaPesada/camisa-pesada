@@ -6,7 +6,7 @@
 -- (sempre que o jogo ganhar novidades, basta colar e rodar de novo).
 --
 -- Regras do projeto respeitadas aqui:
---  * Sem Storage: escudos (matriz 24x24) e uniformes sao JSON leve.
+--  * Sem Storage: escudos (matriz 32x32) e uniformes sao JSON leve.
 --  * Sem Edge Functions: operacoes atomicas sao funcoes RPC em SQL.
 --  * Dinheiro sempre em bigint (inteiros, sem centavos).
 --  * RLS ligado em todas as tabelas. Dados secretos (PIN e interesses
@@ -80,7 +80,7 @@ create table if not exists public.clubes (
   lema text not null default '',
   nome_estadio text not null default 'Campo Municipal',
   -- arte em JSON leve (sem Storage)
-  escudo jsonb not null,               -- {"versao":1,"pixels":"<576 chars>"}
+  escudo jsonb not null,               -- {"versao":2,"pixels":"<1024 chars>"}
   uniforme_titular jsonb not null,     -- {"padrao","cores":[3 hex],"gola","manga","patrocinio"}
   uniforme_reserva jsonb not null,
   arquetipo text,

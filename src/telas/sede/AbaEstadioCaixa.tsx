@@ -57,7 +57,7 @@ export function AbaEstadioCaixa({ clube, liga }: { clube: Clube; liga: LigaResum
         <p className="mb-4 font-pixel text-[14px] text-apagado">
           {NOME_NIVEL_ESTADIO[nivelGeral]} • {formatarNumero(CAPACIDADE_ARQUIBANCADA[clube.estadio.arquibancada])} lugares
         </p>
-        <EstadioPixel niveis={clube.estadio} uniforme={clube.uniformeTitular} escala={4} />
+        <EstadioPixel niveis={clube.estadio} uniforme={clube.uniformeTitular} escala={2} />
         <div className="mt-5 grid gap-3 sm:grid-cols-2">
           {SETORES.map((s) => {
             const nivel = clube.estadio[s.chave]

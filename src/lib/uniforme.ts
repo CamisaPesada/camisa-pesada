@@ -1,7 +1,7 @@
-// Uniformes: padroes de camisa, sorteio para clubes IA e desenho da camisa 16x16.
+// Uniformes: padroes de camisa, sorteio para clubes IA e desenho da camisa 32x32.
 // A funcao corDoPadrao() e a mesma usada no Palette Swap dos sprites (Marcos 2 e 5).
 import type { Gola, Manga, PadraoUniforme, Uniforme } from '../tipos/dominio'
-import { PALETA_RETRO, hexParaRgb } from './paleta'
+import { PALETA_RETRO, ajustarCor, hexParaRgb, luminancia } from './paleta'
 import type { Rng } from './prng'
 
 export const NOME_PADRAO: Record<PadraoUniforme, string> = {
@@ -26,75 +26,175 @@ export const PATROCINIOS_FICTICIOS: readonly string[] = [
   'Ferragens Prego Firme', 'Transportes Estradao', 'Pizzaria Forno a Lenha', 'Calçados Passo Certo',
 ]
 
+const mod = (n: number, m: number) => ((n % m) + m) % m
+
 /**
  * Cor de um pixel do tronco/mangas conforme o padrao.
- * (x, y) em coordenadas locais da peca; largura = largura da peca.
+ * (x, y) em coordenadas locais da peca; largura = largura da peca;
+ * passo = espessura das listras em pixels (2 nos sprites, 3 na camisa 32x32).
  */
-export function corDoPadrao(uniforme: Uniforme, x: number, y: number, largura: number): string {
+export function corDoPadrao(uniforme: Uniforme, x: number, y: number, largura: number, passo = 2): string {
   const [p, s, d] = uniforme.cores
   switch (uniforme.padrao) {
     case 'liso':
       return p
     case 'listras_verticais':
-      return Math.floor(x / 2) % 2 === 0 ? p : s
+      return mod(Math.floor(x / passo), 2) === 0 ? p : s
     case 'listras_horizontais':
-      return Math.floor(y / 2) % 2 === 0 ? p : s
+      return mod(Math.floor(y / passo), 2) === 0 ? p : s
     case 'faixa_diagonal': {
       const diag = x + y - Math.floor(largura * 0.75)
-      return diag >= -1 && diag <= 1 ? s : p
+      return Math.abs(diag) <= passo - 1 ? s : p
     }
     case 'dividido':
       return x < largura / 2 ? p : s
     case 'tricolor': {
-      const faixa = Math.floor(x / 2) % 3
+      const faixa = mod(Math.floor(x / passo), 3)
       return faixa === 0 ? p : faixa === 1 ? s : d
     }
   }
 }
 
-// Camisa 16x16: '#' tronco, 'm' manga, 'g' gola, 'l' manga longa (so se longa)
-const MOLDE_CAMISA: readonly string[] = [
-  '................',
-  '.....gg..gg.....',
-  '..mmm#gggg#mmm..',
-  '.mmmm######mmmm.',
-  '.mmmm######mmmm.',
-  '.mmmm######mmmm.',
-  '.lll.######.lll.',
-  '.lll.######.lll.',
-  '.....######.....',
-  '.....######.....',
-  '.....######.....',
-  '.....######.....',
-  '.....######.....',
-  '.....######.....',
-  '................',
-  '................',
-]
+// ---------------------------------------------------------------------
+// Camisa 32x32 desenhada por geometria (tronco, mangas anguladas, gola,
+// punhos, dobras de tecido, escudinho e patrocinio no peito).
+// ---------------------------------------------------------------------
+export const TAMANHO_CAMISA = 32
+type Ponto = readonly [number, number]
 
-/** Desenha a camisa 16x16 (com contorno) e retorna RGBA para putImageData. */
+function dentroPoligono(px: number, py: number, poligono: readonly Ponto[]): boolean {
+  let dentro = false
+  for (let i = 0, j = poligono.length - 1; i < poligono.length; j = i++) {
+    const [xi, yi] = poligono[i]
+    const [xj, yj] = poligono[j]
+    if (yi > py !== yj > py && px < ((xj - xi) * (py - yi)) / (yj - yi) + xi) dentro = !dentro
+  }
+  return dentro
+}
+
+function distanciaReta(px: number, py: number, [ax, ay]: Ponto, [bx, by]: Ponto): number {
+  return Math.abs((by - ay) * px - (bx - ax) * py + bx * ay - by * ax) / Math.hypot(bx - ax, by - ay)
+}
+
+// Manga esquerda (a direita e espelhada); coordenadas continuas do canvas
+const MANGA_CURTA: readonly Ponto[] = [[11, 3], [1, 10.5], [5, 15], [9, 11.5]]
+const MANGA_LONGA: readonly Ponto[] = [[1, 10.5], [5, 15], [5.2, 24], [1, 24]]
+const PUNHO_A: Ponto = [1, 10.5]
+const PUNHO_B: Ponto = [5, 15]
+const espelhar = (pts: readonly Ponto[]): Ponto[] => pts.map(([x, y]) => [TAMANHO_CAMISA - x, y] as const)
+
+// Regioes: 0 vazio, 1 tronco, 2 manga esq, 3 manga dir
+const LARGURA_TRONCO = (y: number) => (y < 3 ? -1 : y === 3 ? 6 : y === 4 ? 7 : y <= 28 ? 8 : -1)
+
+/** Desenha a camisa 32x32 (com contorno) e retorna RGBA para putImageData. */
 export function camisaParaRgba(uniforme: Uniforme): Uint8ClampedArray<ArrayBuffer> {
-  const N = 16
+  const N = TAMANHO_CAMISA
+  const [primaria, , detalhe] = uniforme.cores
+  const longa = uniforme.manga === 'longa'
   const cores: Array<string | null> = new Array(N * N).fill(null)
+  const regiao = new Array<number>(N * N).fill(0)
+  const mangaDir = espelhar(MANGA_CURTA)
+  const longaDir = espelhar(MANGA_LONGA)
+  const cx = N / 2
+
   for (let y = 0; y < N; y++) {
     for (let x = 0; x < N; x++) {
-      const c = MOLDE_CAMISA[y][x]
-      if (c === '#' || c === 'm' || (c === 'l' && uniforme.manga === 'longa')) {
-        cores[y * N + x] = corDoPadrao(uniforme, x - 1, y, 14)
-      } else if (c === 'g') {
-        cores[y * N + x] = uniforme.cores[2]
+      const px = x + 0.5
+      const py = y + 0.5
+      const meia = LARGURA_TRONCO(y)
+      if (meia > 0 && Math.abs(px - cx) <= meia) regiao[y * N + x] = 1
+      else if (dentroPoligono(px, py, MANGA_CURTA) || (longa && dentroPoligono(px, py, MANGA_LONGA))) regiao[y * N + x] = 2
+      else if (dentroPoligono(px, py, mangaDir) || (longa && dentroPoligono(px, py, longaDir))) regiao[y * N + x] = 3
+    }
+  }
+
+  // Cor base pelo padrao + sombreado de tecido (luz vinda da esquerda)
+  for (let y = 0; y < N; y++) {
+    for (let x = 0; x < N; x++) {
+      const r = regiao[y * N + x]
+      if (!r) continue
+      let cor = corDoPadrao(uniforme, x - 8, y - 3, 24, 3)
+      let luz = 0
+      if (r === 1) {
+        if (x >= 21) luz -= 0.2
+        else if (x === 8) luz -= 0.1
+        else if (x >= 10 && x <= 11 && y >= 5 && y <= 22) luz += 0.12
+        if (y >= 27) luz -= 0.18
+        // dobras: axilas e cintura
+        if ((y === 12 && (x === 9 || x === 22)) || (y === 13 && (x === 10 || x === 21))) luz -= 0.28
+        if ((y === 22 && x >= 13 && x <= 15) || (y === 23 && x >= 15 && x <= 17)) luz -= 0.14
+      } else {
+        const xs = r === 2 ? x : N - 1 - x
+        const ponta = longa && y >= 22
+        const punhoCurto = !longa && distanciaReta(xs + 0.5, y + 0.5, PUNHO_A, PUNHO_B) < 1.7
+        if (ponta || punhoCurto) cor = detalhe
+        if (r === 3) luz -= 0.16
+        // costura da manga com o tronco
+        const vizinhoTronco = [x - 1, x + 1].some((vx) => regiao[y * N + vx] === 1)
+        if (vizinhoTronco && y >= 8) luz -= 0.3
+        // parte de baixo da manga mais escura
+        if (distanciaReta(xs + 0.5, y + 0.5, [5, 15], [9, 11.5]) < 1.2) luz -= 0.15
+      }
+      cores[y * N + x] = luz === 0 ? cor : ajustarCor(cor, luz)
+    }
+  }
+
+  // Gola
+  const interior = ajustarCor(primaria, -0.5)
+  const pintar = (x: number, y: number, cor: string) => {
+    if (x >= 0 && y >= 0 && x < N && y < N) cores[y * N + x] = cor
+  }
+  for (let y = 0; y <= 10; y++) {
+    for (let x = 9; x <= 22; x++) {
+      const dx = x + 0.5 - cx
+      const dy = y + 0.5
+      if (uniforme.gola === 'v') {
+        const abertura = (8.5 - dy) * 0.55
+        if (dy >= 1 && Math.abs(dx) <= abertura) pintar(x, y, interior)
+        else if (dy >= 1 && Math.abs(dx) <= abertura + 1.4 && dy <= 9) pintar(x, y, detalhe)
+      } else {
+        const interno = (dx / 3.4) ** 2 + ((dy - 1.5) / 3) ** 2 <= 1
+        const externo = (dx / 4.9) ** 2 + ((dy - 1.5) / 4.3) ** 2 <= 1
+        if (interno && dy >= 1) pintar(x, y, interior)
+        else if (externo && dy >= 1) pintar(x, y, detalhe)
       }
     }
   }
-  // Gola em V: abre um "V" no peito; Polo: gola mais alta
-  if (uniforme.gola === 'v') {
-    cores[3 * N + 7] = uniforme.cores[2]
-    cores[3 * N + 8] = uniforme.cores[2]
-  } else if (uniforme.gola === 'polo') {
-    cores[6] = uniforme.cores[2]
-    cores[9] = uniforme.cores[2]
-    cores[3 * N + 7] = uniforme.cores[2]
+  if (uniforme.gola === 'polo') {
+    // abas da gola e carcela com botoes
+    for (const [x, y] of [[12, 3], [12, 4], [13, 4], [13, 5], [19, 3], [19, 4], [18, 4], [18, 5]] as const) pintar(x, y, detalhe)
+    for (let y = 5; y <= 9; y++) {
+      pintar(15, y, detalhe)
+      pintar(16, y, detalhe)
+    }
+    pintar(15, 6, interior)
+    pintar(16, 8, interior)
   }
+
+  // Escudinho no peito (lado esquerdo do atleta) e marca do fornecedor
+  const contraste = luminancia(primaria) > 0.55 ? PALETA_RETRO[0] : PALETA_RETRO[1]
+  pintar(19, 7, detalhe)
+  pintar(20, 7, detalhe)
+  pintar(19, 8, detalhe)
+  pintar(20, 8, ajustarCor(detalhe, -0.3))
+  pintar(11, 7, contraste)
+  pintar(12, 8, contraste)
+
+  // Patrocinio: placa no peito com "letras" deterministicas pelo nome
+  const nome = uniforme.patrocinio || 'Brasfoot'
+  let h = 0
+  for (let i = 0; i < nome.length; i++) h = (h * 31 + nome.charCodeAt(i)) >>> 0
+  const corTexto = luminancia(contraste) > 0.5 ? PALETA_RETRO[16] : PALETA_RETRO[8]
+  for (let y = 14; y <= 17; y++) {
+    for (let x = 10; x <= 21; x++) pintar(x, y, contraste)
+  }
+  for (let x = 11; x <= 20; x++) {
+    if ((x - 11) % 3 === 2) continue // espaco entre "letras"
+    const bits = (h >>> ((x - 11) * 3)) & 7
+    if (bits & 1 || x === 11) pintar(x, 15, corTexto)
+    if (bits & 2 || (x - 11) % 3 === 0) pintar(x, 16, corTexto)
+  }
+
   // Contorno escuro de 1px em volta de tudo
   const contorno = PALETA_RETRO[0]
   const final = [...cores]

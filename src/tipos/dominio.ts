@@ -28,9 +28,12 @@ export type PadraoUniforme =
 export type Gola = 'redonda' | 'v' | 'polo'
 export type Manga = 'curta' | 'longa'
 
-/** Escudo 24x24 em JSON leve: '.' = transparente, 'a'..'x' = indice 0..23 da PALETA_RETRO. */
+/**
+ * Escudo em JSON leve: '.' = transparente, 'a'..'x' = indice 0..23 da PALETA_RETRO.
+ * versao 2 = 32x32 (1024 caracteres, padrao atual); versao 1 = 24x24 (legado, convertido ao ler).
+ */
 export interface Escudo {
-  versao: 1
+  versao: 1 | 2
   pixels: string
 }
 

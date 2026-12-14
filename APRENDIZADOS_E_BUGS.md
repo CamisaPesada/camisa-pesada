@@ -18,12 +18,13 @@
 ### R1. Pixel Art sem borrao (nearest-neighbor SEMPRE)
 
 1. O CSS global (`src/index.css`) aplica `image-rendering: pixelated` em `*`, `img` e `canvas`. Nunca remova nem sobrescreva com `auto`/`smooth`.
-2. Todo `<canvas>` desenha na RESOLUCAO NATIVA do pixel art (ex.: escudo = 24x24, camisa = 16x16) e e ampliado SOMENTE via CSS (`width`/`height` em multiplos inteiros: 2x, 3x, 4x...). Escala fracionada (ex.: 1,5x) gera pixels de tamanhos desiguais.
+2. Todo `<canvas>` desenha na RESOLUCAO NATIVA do pixel art (ex.: escudo = 32x32, camisa = 32x32) e e ampliado SOMENTE via CSS (`width`/`height` em multiplos inteiros: 2x, 3x, 4x...). Escala fracionada (ex.: 1,5x) gera pixels de tamanhos desiguais. Unica excecao: ilustracoes largas (estadio 320x180) usam `CanvasPixel fluido`, que so encolhe proporcionalmente quando a tela do celular e mais estreita que a escala inteira.
 3. Em qualquer `CanvasRenderingContext2D`, setar `ctx.imageSmoothingEnabled = false` antes de `drawImage`.
 4. Three.js: toda textura criada (CanvasTexture, DataTexture, TextureLoader) DEVE passar por `criarTexturaPixel()` (`src/lib/three/texturaPixel.ts`), que aplica `magFilter = THREE.NearestFilter`, `minFilter = THREE.NearestFilter`, `generateMipmaps = false` e `colorSpace = SRGBColorSpace`. Proibido usar LinearFilter ou mipmaps em sprites.
 5. Sprites/billboards: posicoes em pixels inteiros da textura; nunca rotacionar o sprite em angulos que nao sejam multiplos de 90 graus (rotacao livre borra).
 6. Fontes: Press Start 2P (titulos/placares) e Silkscreen (tabelas/listas/dialogos), carregadas do Google Fonts gratuito. Usar tamanhos multiplos de 8px para Press Start 2P (8, 16, 24) — tamanhos quebrados deixam o bitmap "tremido". `-webkit-font-smoothing: none` no CSS global.
-7. Escudos sao salvos como JSON leve: `{ "versao": 1, "pixels": "<576 caracteres>" }`, onde `.` = transparente e `a`..`x` = indice 0..23 da PALETA_RETRO fixa (`src/lib/paleta.ts`). Nunca salvar imagem/PNG/base64 nem usar Supabase Storage.
+7. Escudos sao salvos como JSON leve: `{ "versao": 2, "pixels": "<1024 caracteres>" }` (32x32), onde `.` = transparente e `a`..`x` = indice 0..23 da PALETA_RETRO fixa (`src/lib/paleta.ts`). Nunca salvar imagem/PNG/base64 nem usar Supabase Storage. A `versao 1` (24x24, 576 caracteres) continua sendo lida por `decodificarEscudo()`, que amplia por vizinho mais proximo: nunca remova esse suporte.
+8. Resolucoes nativas do padrao "16-bit caprichado" (aprovado em 2026-12-14): escudo 32x32, camisa 32x32, retrato do Velho Cartola 48x48, estadio 320x180. Sombreado sempre por cores da paleta (`sombraDe`/`luzDe`) ou `ajustarCor`, com luz vindo do canto superior esquerdo e contorno escuro de 1px. Novos sprites devem seguir a mesma escala e a mesma direcao de luz.
 
 ### R2. Simulacao deterministica por Seed PRNG
 

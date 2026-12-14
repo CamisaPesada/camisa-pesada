@@ -9,9 +9,11 @@ interface Props {
   escala: number
   titulo?: string
   className?: string
+  /** Encolhe proporcionalmente se nao couber na largura disponivel (telas de celular). */
+  fluido?: boolean
 }
 
-export function CanvasPixel({ largura, altura, pixels, escala, titulo, className }: Props) {
+export function CanvasPixel({ largura, altura, pixels, escala, titulo, className, fluido = false }: Props) {
   const ref = useRef<HTMLCanvasElement>(null)
   const fator = Math.max(1, Math.round(escala))
 
@@ -33,7 +35,11 @@ export function CanvasPixel({ largura, altura, pixels, escala, titulo, className
       aria-label={titulo}
       title={titulo}
       className={className}
-      style={{ width: largura * fator, height: altura * fator, imageRendering: 'pixelated', flexShrink: 0 }}
+      style={
+        fluido
+          ? { width: largura * fator, maxWidth: '100%', height: 'auto', aspectRatio: `${largura} / ${altura}`, imageRendering: 'pixelated' }
+          : { width: largura * fator, height: altura * fator, imageRendering: 'pixelated', flexShrink: 0 }
+      }
     />
   )
 }

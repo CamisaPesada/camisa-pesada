@@ -56,3 +56,37 @@ export function luminancia(hex: string): number {
   const [r, g, b] = hexParaRgb(hex)
   return (0.299 * r + 0.587 * g + 0.114 * b) / 255
 }
+
+/**
+ * Sombreado 16-bit dentro da propria paleta: para cada indice, [sombra, luz].
+ * Usado no bisel 3D dos escudos (luz vinda do canto superior esquerdo).
+ */
+export const SOMBRA_LUZ: ReadonlyArray<readonly [number, number]> = [
+  [0, 16], // 0 preto
+  [3, 1], // 1 branco
+  [16, 3], // 2 cinza
+  [2, 1], // 3 cinza claro
+  [6, 5], // 4 vermelho
+  [4, 19], // 5 vermelho claro
+  [0, 4], // 6 grena
+  [4, 8], // 7 laranja
+  [9, 21], // 8 amarelo
+  [20, 8], // 9 dourado
+  [12, 11], // 10 verde
+  [10, 23], // 11 verde claro
+  [0, 10], // 12 verde escuro
+  [16, 14], // 13 azul
+  [13, 15], // 14 azul royal
+  [14, 1], // 15 celeste
+  [0, 13], // 16 azul marinho
+  [16, 18], // 17 roxo
+  [17, 1], // 18 lilas
+  [6, 1], // 19 rosa
+  [0, 9], // 20 marrom
+  [9, 1], // 21 bege
+  [16, 15], // 22 petroleo
+  [11, 1], // 23 verde limao
+]
+
+export const sombraDe = (indice: number): number => SOMBRA_LUZ[indice]?.[0] ?? indice
+export const luzDe = (indice: number): number => SOMBRA_LUZ[indice]?.[1] ?? indice
