@@ -176,8 +176,8 @@ function ModalCriarLiga({ aberto, aoFechar }: { aberto: boolean; aoFechar: () =>
         ))}
       </div>
       <p className="mb-5 font-texto text-[13px] text-apagado">
-        {CLUBES_POR_DIVISAO} clubes em cada série (A, B e C). Os amigos começam na Série C; as vagas sem amigos viram
-        clubes IA com nomes, escudos e uniformes próprios.
+        {CLUBES_POR_DIVISAO.A} clubes na Série A, {CLUBES_POR_DIVISAO.B} na B e {CLUBES_POR_DIVISAO.C} na C. Os amigos começam na Série C;
+        as vagas sem amigos viram clubes IA com nomes, escudos e uniformes próprios.
       </p>
       <button type="button" className="botao-pixel grande verde w-full" onClick={criar} disabled={criando}>
         <Trophy size={18} strokeWidth={3} />

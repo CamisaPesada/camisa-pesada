@@ -1,7 +1,7 @@
-// Preenchimento automatico por IA: 60 clubes (20 nas Series A, B e C) com nomes
+// Preenchimento automatico por IA: 64 clubes (20 na Serie A, 20 na B e 24 na C) com nomes
 // brasileiros coerentes, sedes reais, escudos pixel art e uniformes distintos.
 // 100% deterministico pela seed da liga (Regra R2).
-import type { NovoClube } from '../tipos/dominio'
+import type { Divisao, NovoClube } from '../tipos/dominio'
 import { CLUBES_POR_DIVISAO, DIVISOES, TOTAL_CLUBES } from './divisoes'
 import { CIDADES_SEDE, type Cidade } from './geografia'
 import { CORES_DETALHE_CLARAS, sortearEscudo } from './escudo'
@@ -80,7 +80,17 @@ function gerarNomeClube(rng: Rng, cidade: Cidade, usados: Set<string>): string {
   return `${cidade.nome} ${usados.size}`
 }
 
-/** Gera os 60 clubes IA de uma liga a partir da seed (ordem: Serie A, B e C). */
+/** Divisao e vaga do i-esimo clube na ordem Serie A, B e C (as series podem ter tamanhos diferentes). */
+export function divisaoEVagaDoIndice(indice: number): { divisao: Divisao; vaga: number } {
+  let resto = indice
+  for (const divisao of DIVISOES) {
+    if (resto < CLUBES_POR_DIVISAO[divisao]) return { divisao, vaga: resto + 1 }
+    resto -= CLUBES_POR_DIVISAO[divisao]
+  }
+  throw new Error(`Indice de clube fora da liga: ${indice}`)
+}
+
+/** Gera os clubes IA de uma liga a partir da seed (ordem: Serie A, B e C). */
 export function gerarClubesIA(seedLiga: number): NovoClube[] {
   const rng = criarRng(hashSeed(seedLiga, 'clubes-ia'))
   const cidades = rng.embaralhar(CIDADES_SEDE).slice(0, TOTAL_CLUBES)
@@ -91,8 +101,7 @@ export function gerarClubesIA(seedLiga: number): NovoClube[] {
 
   cidades.forEach((cidade, i) => {
     const r = criarRng(hashSeed(seedLiga, 'clube', i, cidade.nome))
-    const divisao = DIVISOES[Math.floor(i / CLUBES_POR_DIVISAO)]
-    const vaga = (i % CLUBES_POR_DIVISAO) + 1
+    const { divisao, vaga } = divisaoEVagaDoIndice(i)
     const nome = gerarNomeClube(r, cidade, nomesUsados)
     nomesUsados.add(nome)
     const sigla = gerarSigla(cidade.nome, siglasUsadas, r)

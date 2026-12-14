@@ -60,7 +60,7 @@ create index if not exists ligas_status_idx on public.ligas (status);
 create index if not exists ligas_criador_idx on public.ligas (criador_id);
 
 -- ---------------------------------------------------------------------
--- 3. CLUBES (60 por liga: 20 nas Series A, B e C; IA ou humano.
+-- 3. CLUBES (64 por liga: 20 na Serie A, 20 na B e 24 na C, formato real; IA ou humano.
 --    Os tecnicos humanos assumem vagas somente na Serie C)
 -- ---------------------------------------------------------------------
 create table if not exists public.clubes (
@@ -109,7 +109,7 @@ create table if not exists public.clubes (
   criado_em timestamptz not null default now(),
   atualizado_em timestamptz not null default now(),
   constraint clubes_divisao_valida check (divisao in ('A', 'B', 'C')),
-  constraint clubes_vaga_valida check (vaga between 1 and 20),
+  constraint clubes_vaga_valida check (vaga between 1 and 20 or (divisao = 'C' and vaga between 1 and 24)),
   constraint clubes_sigla_valida check (sigla ~ '^[A-Z]{3}$'),
   constraint clubes_estado_valido check (estado ~ '^[A-Z]{2}$'),
   constraint clubes_arquetipo_valido check (arquetipo is null or arquetipo in ('estrategista', 'negociador', 'paizao', 'olheiro')),
@@ -452,6 +452,9 @@ alter table public.partidas drop constraint if exists partidas_divisao_valida;
 alter table public.partidas add constraint partidas_divisao_valida check (divisao in ('A', 'B', 'C'));
 alter table public.classificacao drop constraint if exists classificacao_divisao_valida;
 alter table public.classificacao add constraint classificacao_divisao_valida check (divisao in ('A', 'B', 'C'));
+-- 2026-12-14: Serie C no formato real de 2027 (24 clubes; A e B continuam com 20)
+alter table public.clubes drop constraint if exists clubes_vaga_valida;
+alter table public.clubes add constraint clubes_vaga_valida check (vaga between 1 and 20 or (divisao = 'C' and vaga between 1 and 24));
 
 -- ---------------------------------------------------------------------
 -- 8. ATUALIZACAO AUTOMATICA DE atualizado_em
@@ -726,7 +729,7 @@ drop policy if exists ligas_exclusao on public.ligas;
 create policy ligas_exclusao on public.ligas for delete to authenticated
   using (criador_id = auth.uid() and status = 'lobby');
 
--- clubes: o criador da liga gera os 60 clubes IA no lobby (sem dono, sem dinheiro, estadio nivel 1);
+-- clubes: o criador da liga gera os 64 clubes IA no lobby (sem dono, sem dinheiro, estadio nivel 1);
 -- assumir uma vaga e feito pela RPC assumir_vaga
 drop policy if exists clubes_leitura on public.clubes;
 create policy clubes_leitura on public.clubes for select to authenticated using (true);

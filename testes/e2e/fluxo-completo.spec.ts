@@ -27,13 +27,13 @@ test('criar liga, importar jogadores, assumir vagas e navegar pela sede', async 
   const codigo = (await page.locator('header button span.titulo-pixel').first().textContent())?.trim() ?? ''
   expect(codigo).toMatch(/^[A-Z0-9]{6}$/)
   await expect(page.getByText('Clube IA').first()).toBeVisible()
-  // Series A, B e C com 20 vagas cada; so a Serie C aceita amigos
-  for (const serie of ['A', 'B', 'C']) {
-    await expect(page.getByRole('region', { name: `Série ${serie}` }).getByRole('listitem')).toHaveCount(20)
+  // Series A e B com 20 vagas e Serie C com 24 (formato real); so a Serie C aceita amigos
+  for (const [serie, vagas] of [['A', 20], ['B', 20], ['C', 24]] as const) {
+    await expect(page.getByRole('region', { name: `Série ${serie}` }).getByRole('listitem')).toHaveCount(vagas)
   }
   await expect(page.getByRole('region', { name: 'Série A' }).getByRole('button', { name: /Assumir/ })).toHaveCount(0)
   await expect(page.getByRole('region', { name: 'Série B' }).getByRole('button', { name: /Assumir/ })).toHaveCount(0)
-  await expect(page.getByRole('region', { name: 'Série C' }).getByRole('button', { name: /Assumir/ })).toHaveCount(20)
+  await expect(page.getByRole('region', { name: 'Série C' }).getByRole('button', { name: /Assumir/ })).toHaveCount(24)
 
   // --- Importador: previa com erros por linha ---
   await page.getByRole('tab', { name: /Banco de Jogadores/ }).click()
@@ -84,6 +84,9 @@ test('criar liga, importar jogadores, assumir vagas e navegar pela sede', async 
     if (rota === 'liga') {
       // A tabela abre na divisao do clube (Serie C) e mostra as 3 series
       await expect(page.getByRole('button', { name: 'Série C' })).toHaveAttribute('aria-pressed', 'true')
+      await expect(page.locator('table tbody tr')).toHaveCount(24)
+      await expect(page.getByText(/2ª fase em grupos/)).toBeVisible()
+      await expect(page.getByRole('heading', { name: '2ª Fase — Série C' })).toBeVisible()
       await page.getByRole('button', { name: 'Série A' }).click()
       await expect(page.getByText(/Mata-Mata do título/)).toBeVisible()
       await expect(page.locator('table tbody tr')).toHaveCount(20)

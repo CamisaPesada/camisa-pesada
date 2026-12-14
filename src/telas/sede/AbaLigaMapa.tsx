@@ -1,7 +1,18 @@
-// Aba 3 da Sede: classificacao Series A, B e C (G4 verde, Z4 vermelho) e chaveamento do Mata-Mata.
+// Aba 3 da Sede: classificacao Series A, B e C (faixas verde e vermelha) e chaveamento das fases finais.
+// A e B: Mata-Mata do G4. C: formato real (2a fase em 2 grupos de 4 e final entre os lideres).
 import { useState } from 'react'
 import { EscudoPixel } from '../../componentes/EscudoPixel'
-import { DIVISOES, legendaG4, legendaZ4, regraAcessoRebaixamento } from '../../lib/divisoes'
+import {
+  DIVISOES,
+  SERIE_C,
+  faixaVerde,
+  faixaVermelha,
+  formatoDivisao,
+  legendaFaixaVerde,
+  legendaFaixaVermelha,
+  regraAcessoRebaixamento,
+  rodadasPrimeiraFase,
+} from '../../lib/divisoes'
 import type { Clube, Divisao, LigaResumo } from '../../tipos/dominio'
 
 interface Props {
@@ -10,10 +21,42 @@ interface Props {
   clubes: Clube[]
 }
 
-function Chaveamento({ divisao }: { divisao: Divisao }) {
-  const caixa = (texto: string) => (
-    <span className="block border-4 border-sombra bg-noite-2 px-3 py-2 font-texto text-[14px]">{texto}</span>
+const caixa = (texto: string) => (
+  <span className="block border-4 border-sombra bg-noite-2 px-3 py-2 font-texto text-[14px]">{texto}</span>
+)
+
+/** Serie C real: 2a fase com 2 grupos de 4 (ida e volta) e final entre os lideres. */
+function SegundaFaseSerieC() {
+  return (
+    <section className="caixa-rpg">
+      <h3 className="titulo-pixel mb-4 text-[20px] text-ouro">2ª Fase — Série C</h3>
+      <div className="grid grid-cols-[1fr_auto_1fr] items-center gap-3">
+        <div className="space-y-4">
+          {SERIE_C.gruposSegundaFase.map((grupo, i) => (
+            <div key={grupo.join('-')}>
+              <p className="titulo-pixel mb-1 text-[20px] text-apagado">Grupo {i + 1}</p>
+              {grupo.map((pos) => (
+                <span key={pos}>{caixa(`${pos}º da 1ª fase`)}</span>
+              ))}
+            </div>
+          ))}
+        </div>
+        <span className="titulo-pixel text-[30px] text-apagado">→</span>
+        <div>
+          <p className="titulo-pixel mb-1 text-[20px] text-ouro">Final</p>
+          {caixa('Líder do Grupo 1')}
+          {caixa('Líder do Grupo 2')}
+          <p className="mt-2 font-texto text-[13px] text-apagado">
+            Jogos de ida e volta dentro de cada grupo. Os {SERIE_C.sobemPorGrupo} primeiros de cada grupo sobem para a Série B.
+          </p>
+        </div>
+      </div>
+    </section>
   )
+}
+
+function Chaveamento({ divisao }: { divisao: Divisao }) {
+  if (formatoDivisao(divisao) === 'serie_c_real') return <SegundaFaseSerieC />
   return (
     <section className="caixa-rpg">
       <h3 className="titulo-pixel mb-4 text-[20px] text-ouro">Mata-Mata do G4 — Série {divisao}</h3>
@@ -57,15 +100,16 @@ export function AbaLigaMapa({ clube, liga, clubes }: Props) {
             </button>
           ))}
           <span className="ml-auto font-texto text-[13px] text-apagado">
-            Temporada {liga.temporadaAtual} • {liga.formato === 'turno_unico' ? '19' : '38'} rodadas
+            Temporada {liga.temporadaAtual} • {rodadasPrimeiraFase(divisao, liga.formato)} rodadas
+            {formatoDivisao(divisao) === 'serie_c_real' ? ' na 1ª fase' : ''}
           </span>
         </div>
         <div className="mb-3 flex flex-wrap gap-3 font-texto text-[13px]">
           <span className="flex items-center gap-1">
-            <span className="inline-block h-3 w-3 bg-gramado-vivo" /> G4: {legendaG4(divisao)}
+            <span className="inline-block h-3 w-3 bg-gramado-vivo" /> {faixaVerde(divisao)} primeiros: {legendaFaixaVerde(divisao)}
           </span>
           <span className="flex items-center gap-1">
-            <span className="inline-block h-3 w-3 bg-perigo-vivo" /> Z4: {legendaZ4(divisao)}
+            <span className="inline-block h-3 w-3 bg-perigo-vivo" /> {faixaVermelha(divisao)} últimos: {legendaFaixaVermelha(divisao)}
           </span>
         </div>
         <div className="overflow-x-auto border-4 border-sombra">
@@ -87,7 +131,12 @@ export function AbaLigaMapa({ clube, liga, clubes }: Props) {
             <tbody>
               {tabela.map((c, i) => {
                 const pos = i + 1
-                const faixa = pos <= 4 ? 'border-l-gramado' : pos > tabela.length - 4 ? 'border-l-perigo' : 'border-l-transparent'
+                const faixa =
+                  pos <= faixaVerde(divisao)
+                    ? 'border-l-gramado'
+                    : pos > tabela.length - faixaVermelha(divisao)
+                      ? 'border-l-perigo'
+                      : 'border-l-transparent'
                 const meu = c.id === clube.id
                 return (
                   <tr key={c.id} className={meu ? 'bg-painel-2' : ''}>

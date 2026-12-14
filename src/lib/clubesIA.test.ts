@@ -1,19 +1,28 @@
 import { describe, expect, it } from 'vitest'
 import { UF_POR_SIGLA } from './geografia'
-import { gerarClubesIA, gerarIdentidadeProvisoria } from './clubesIA'
+import { divisaoEVagaDoIndice, gerarClubesIA, gerarIdentidadeProvisoria } from './clubesIA'
 import { CLUBES_POR_DIVISAO, DIVISOES, TOTAL_CLUBES } from './divisoes'
 import { TAMANHO_ESCUDO } from './escudo'
 
 describe('Clubes IA (Secao 2)', () => {
   const clubes = gerarClubesIA(123)
 
-  it('preenche 20 vagas em cada divisao (Series A, B e C = 60 clubes)', () => {
-    expect(TOTAL_CLUBES).toBe(60)
+  it('preenche 20 vagas na A, 20 na B e 24 na C (64 clubes)', () => {
+    expect(TOTAL_CLUBES).toBe(64)
     expect(clubes).toHaveLength(TOTAL_CLUBES)
     for (const divisao of DIVISOES) {
       const vagas = clubes.filter((c) => c.divisao === divisao).map((c) => c.vaga).sort((a, b) => a - b)
-      expect(vagas).toEqual(Array.from({ length: CLUBES_POR_DIVISAO }, (_, i) => i + 1))
+      expect(vagas).toEqual(Array.from({ length: CLUBES_POR_DIVISAO[divisao] }, (_, i) => i + 1))
     }
+  })
+
+  it('aumentar a Serie C nao muda os clubes das Series A e B de uma mesma seed', () => {
+    // As 40 primeiras posicoes (A e B) continuam na mesma ordem: a seed antiga gera os mesmos clubes
+    expect(divisaoEVagaDoIndice(0)).toEqual({ divisao: 'A', vaga: 1 })
+    expect(divisaoEVagaDoIndice(39)).toEqual({ divisao: 'B', vaga: 20 })
+    expect(divisaoEVagaDoIndice(40)).toEqual({ divisao: 'C', vaga: 1 })
+    expect(divisaoEVagaDoIndice(63)).toEqual({ divisao: 'C', vaga: 24 })
+    expect(() => divisaoEVagaDoIndice(64)).toThrow()
   })
 
   it('siglas e nomes unicos, siglas de 3 letras', () => {
@@ -50,7 +59,7 @@ describe('Clubes IA (Secao 2)', () => {
       expect(new Set(lista.map((c) => c.nome)).size).toBe(TOTAL_CLUBES)
       expect(new Set(lista.map((c) => `${c.uniformeTitular.padrao}|${c.uniformeTitular.cores.join()}`)).size).toBe(TOTAL_CLUBES)
     }
-    // 200 ligas x 60 clubes (com escudos) levam ~5s: prazo proprio para nao falhar por lentidao (ver APRENDIZADOS)
+    // 200 ligas x 64 clubes (com escudos) levam ~5s: prazo proprio para nao falhar por lentidao (ver APRENDIZADOS)
   }, 30_000)
 
   it('deterministico pela seed da liga', () => {

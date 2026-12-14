@@ -1,5 +1,5 @@
 // Barra Superior Fixa da Sede: escudo, nome, divisao, posicao, caixa, moral, ?, som e Modo Noite.
-import { COR_SELO_DIVISAO, SOBEM_E_CAEM, divisaoAcima } from '../../lib/divisoes'
+import { COR_SELO_DIVISAO, dicaDaDivisao } from '../../lib/divisoes'
 import { HelpCircle, Volume2, VolumeX } from 'lucide-react'
 import { BarraPixel } from '../../componentes/BarraPixel'
 import { BotaoTema } from '../../componentes/BotaoTema'
@@ -38,7 +38,7 @@ export function BarraSuperior({ clube, liga, posicao }: Props) {
         </div>
 
         <div className="flex flex-wrap items-center gap-3 sm:ml-auto">
-          <Dica texto={`Você disputa a Série ${clube.divisao}. ${divisaoAcima(clube.divisao) ? `Os ${SOBEM_E_CAEM} primeiros sobem para a Série ${divisaoAcima(clube.divisao)}.` : 'Elite do futebol: maior cota de TV.'}`}>
+          <Dica texto={dicaDaDivisao(clube.divisao)}>
             <span className={`selo-pixel ${COR_SELO_DIVISAO[clube.divisao]}`}>
               Série {clube.divisao}
             </span>

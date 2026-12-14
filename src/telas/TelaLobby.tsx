@@ -1,5 +1,5 @@
 // Tela 1 (parte 2): Lobby da Liga — Serie C em destaque (onde os amigos assumem as vagas)
-// e Series A e B lado a lado, so com clubes da IA (20 vagas cada).
+// (24 vagas, formato real) e Series A e B lado a lado, so com clubes da IA (20 vagas cada).
 import { ArrowLeft, Bot, Copy, Crown, Home, Users } from 'lucide-react'
 import { useState } from 'react'
 import { CamisaPixel } from '../componentes/CamisaPixel'
