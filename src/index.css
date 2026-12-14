@@ -3,7 +3,7 @@
 /* =====================================================================
    TEMA VISUAL — CAMISA PESADA
    Decisao do dono em 2026-12-14 (Opcao C "Leitura Maxima" + Modo Noite):
-   - Fundo claro de papel (modo Dia, padrao) e azul-marinho suave (Modo Noite).
+   - Fundo verde pastel com quadros de papel bem claro (modo Dia, padrao) e azul-marinho suave (Modo Noite).
    - Titulos em Jersey 10 (pixelada, a mesma do logo); textos, botoes e tabelas
      em Nunito (letra arredondada, com minusculas) para leitura sem cansaco.
    - Desenhos (escudos, camisas, Cartola, estadio) continuam pixel art pura:
@@ -48,13 +48,13 @@
   --font-texto: "Nunito", ui-sans-serif, system-ui, sans-serif;
 }
 
-/* --- Modo Dia (padrao): papel de jornal antigo --- */
+/* --- Modo Dia (padrao): fundo verde pastel (gramado clarinho) e quadros de papel bem claro --- */
 :root {
   color-scheme: light;
-  --noite: #e2d3ae;
-  --noite-2: #f3e9cf;
-  --painel: #fdf7e6;
-  --painel-2: #ecdcb6;
+  --noite: #e4efd8;
+  --noite-2: #faf4e4;
+  --painel: #fffcf3;
+  --painel-2: #f1e6cb;
   --borda: #6e4b2a;
   --sombra: #2b1d12;
   --texto: #2b2118;
@@ -67,11 +67,11 @@
   --rosa: #a3306e;
   --campo: #fffdf6;
   --campo-borda: #8a6a48;
-  --linha: #e6d7b3;
-  --linha-destaque: #f6ecd2;
-  --xadrez: #ddcca4;
+  --linha: #ece1c4;
+  --linha-destaque: #fbf5e6;
+  --xadrez: #dde9d0;
   --barra-vazia: #5a4632;
-  --sombra-caixa: rgba(59, 42, 26, 0.25);
+  --sombra-caixa: rgba(59, 42, 26, 0.18);
 
   --ouro-vivo: #f8d030;
   --ouro-escuro: #c89028;
