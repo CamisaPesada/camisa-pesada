@@ -10,7 +10,7 @@ import { EscudoPixel } from '../componentes/EscudoPixel'
 import { Tutor } from '../componentes/Tutor'
 import { useJogo } from '../contexto/useJogo'
 import { useDadosLiga } from '../contexto/useDadosLiga'
-import { COR_TITULO_DIVISAO, DIVISAO_DE_ENTRADA } from '../lib/divisoes'
+import { COR_TITULO_DIVISAO, DIVISAO_DE_ENTRADA, rodadasPrimeiraFase } from '../lib/divisoes'
 import { formatarDinheiro } from '../lib/formatacao'
 import { navegar } from '../lib/rota'
 import { som } from '../lib/som'
@@ -113,7 +113,8 @@ function Cabecalho({ liga, meuClube }: { liga: LigaResumo; meuClube: Clube | nul
         <h1 className="titulo-pixel truncate text-[30px] text-ouro sm:text-[40px]">{liga.nome}</h1>
         <p className="font-texto text-[14px] text-apagado">
           <Crown size={12} className="inline" /> Dono: {liga.criadorApelido} •{' '}
-          {liga.formato === 'turno_unico' ? 'Turno único (19 rodadas)' : 'Turno e returno (38 rodadas)'} • Orçamento{' '}
+          Séries A e B em {liga.formato === 'turno_unico' ? 'turno único' : 'turno e returno'} ({rodadasPrimeiraFase('A', liga.formato)} rodadas) • Série C no
+          formato real ({rodadasPrimeiraFase('C', liga.formato)} rodadas + 2ª fase) • Orçamento{' '}
           {formatarDinheiro(liga.orcamentoInicial)} • {liga.totalJogadores} atletas no banco
         </p>
       </div>

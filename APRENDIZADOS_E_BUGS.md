@@ -178,3 +178,8 @@
 * Sintoma: na tela de importacao da Vercel o repositorio `CamisaPesada/camisa-pesada` nunca aparecia, mesmo clicando em Install; colar o endereco abria o fluxo de "clone" (que criaria um segundo repositorio).
 * Causa Raiz: a conta Vercel do dono ja existia ligada a outro usuario do GitHub (o telefone so pode estar em uma conta Vercel), e a importacao so lista repositorios desse usuario.
 * Regra Preventiva: Regra R4.6. Publicar pelo GitHub Actions com a Vercel CLI e um token, sem depender de qual GitHub esta ligado a conta Vercel. Nunca aceitar o fluxo de clone por URL.
+
+### [2026-12-14] - Textos da tela ainda falavam em "19 rodadas" e "G4/Z4" para a Serie C
+* Sintoma: depois da Serie C passar para 24 clubes no formato real, a criacao de liga e o lobby ainda diziam "19 rodadas / 38 rodadas + Mata-Mata G4", e a dica da aba Liga dizia "faixa verde = G4, faixa vermelha = Z4" para todas as series.
+* Causa Raiz: os numeros e as regras estavam escritos a mao dentro dos textos da interface, em vez de virem das funcoes de `src/lib/divisoes.ts`.
+* Regra Preventiva: nenhum texto da interface escreve quantidade de clubes, rodadas, classificados ou rebaixados de cabeca; tudo sai de `CLUBES_POR_DIVISAO`, `SERIE_C`, `rodadasPrimeiraFase`, `faixaVerde`/`faixaVermelha` e das legendas de `divisoes.ts`. Ao mudar uma regra de divisao, procurar no codigo por numeros e siglas antigos (ex.: `grep -rn "19 rodadas\|G4\|Z4" src`).

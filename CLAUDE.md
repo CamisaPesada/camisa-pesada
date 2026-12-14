@@ -51,7 +51,7 @@
 * Precificacao Automatica pelo OVR (OVR = forca do jogador na sua funcao natural, calculada pelos atributos): Orcamento inicial igualitario para cada clube humano, CALCULADO a partir da lista real de jogadores do dono para caber um elenco competitivo de Serie C sem permitir super-times (valor provisorio ate a lista chegar: \$ 100.000.000). Preco base calculado automaticamente por curva exponencial a partir do OVR (ex.: OVR 55 = \$ 1,5M; OVR 70 = \$ 6M; OVR 80 = \$ 18M; OVR 88 = \$ 40M; OVR 92 = \$ 55M), impedindo super-times desequilibrados.
 * Salarios por Partida: Calculado em 1,5% do valor base do jogador por rodada disputada, descontado automaticamente apos cada jogo e compensado pela bilheteria + cota da liga (Serie A recebe o dobro da cota da Serie B, que recebe o dobro da cota da Serie C).
 * Tracos RPG Sorteados Automaticamente na Importacao:
-  * Copero / Decisivo: +3 OVR em Mata-Mata e Classicos; -2 OVR contra times do Z4.
+  * Copero / Decisivo: +3 OVR em Mata-Mata e Classicos; -2 OVR contra times da zona de rebaixamento (Z4 nas Series A e B; 2 ultimos na Serie C).
   * Lider de Vestiario: Protege o moral coletivo apos derrotas.
   * Irregular / Boemio: Alta oscilacao de forma entre rodadas.
   * Canela de Vidro: Risco dobrado de lesao em gramados Nivel 1 ou 2.

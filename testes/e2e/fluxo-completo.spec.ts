@@ -22,6 +22,9 @@ test('criar liga, importar jogadores, assumir vagas e navegar pela sede', async 
 
   // --- Criar liga ---
   await page.getByRole('button', { name: /Criar Nova Liga/ }).click()
+  await expect(page.getByText('19 rodadas + Mata-Mata G4')).toBeVisible()
+  await expect(page.getByText('38 rodadas + Mata-Mata G4')).toBeVisible()
+  await expect(page.getByText(/Série C sempre no formato real: 23 rodadas em turno único/)).toBeVisible()
   await page.getByRole('button', { name: /Criar Liga/ }).click()
   await expect(page).toHaveURL(/#\/liga\//)
   const codigo = (await page.locator('header button span.titulo-pixel').first().textContent())?.trim() ?? ''
@@ -34,6 +37,7 @@ test('criar liga, importar jogadores, assumir vagas e navegar pela sede', async 
   await expect(page.getByRole('region', { name: 'Série A' }).getByRole('button', { name: /Assumir/ })).toHaveCount(0)
   await expect(page.getByRole('region', { name: 'Série B' }).getByRole('button', { name: /Assumir/ })).toHaveCount(0)
   await expect(page.getByRole('region', { name: 'Série C' }).getByRole('button', { name: /Assumir/ })).toHaveCount(24)
+  await expect(page.getByText(/Série C no formato real \(23 rodadas \+ 2ª fase\)/)).toBeVisible()
 
   // --- Importador: previa com erros por linha ---
   await page.getByRole('tab', { name: /Banco de Jogadores/ }).click()

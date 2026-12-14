@@ -12,7 +12,7 @@ export interface InfoTraco {
 export const INFO_TRACOS: Record<TracoRPG, InfoTraco> = {
   copero: {
     nome: 'Copeiro / Decisivo',
-    efeito: '+3 OVR em Mata-Mata e Clássicos; -2 OVR contra times do Z4.',
+    efeito: '+3 OVR em Mata-Mata e Clássicos; -2 OVR contra times da zona de rebaixamento.',
     classeCor: 'text-ouro',
   },
   lider: {
