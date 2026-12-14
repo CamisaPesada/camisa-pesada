@@ -775,7 +775,31 @@ revoke all on function public.eh_criador_liga(uuid) from public, anon;
 grant execute on function public.eh_criador_liga(uuid) to authenticated;
 revoke all on function public.liga_em_lobby_do_criador(uuid) from public, anon;
 grant execute on function public.liga_em_lobby_do_criador(uuid) to authenticated;
-grant select on public.ligas_resumo to authenticated;
+
+-- ---------------------------------------------------------------------
+-- 14b. PERMISSOES DAS TABELAS (explicitas, menor privilegio)
+-- Nao dependem da opcao "Grant API access to new tables automatically" do
+-- Supabase: funcionam com ela ligada ou desligada (deixe DESLIGADA, e mais seguro).
+-- A RLS (secao 13) continua decidindo QUAIS linhas cada um ve ou altera.
+-- ---------------------------------------------------------------------
+revoke all on all tables in schema public from anon;
+revoke all on all tables in schema public from authenticated;
+grant all on all tables in schema public to service_role;
+
+-- Leitura para quem esta logado (a RLS filtra o que e secreto)
+grant select on
+  public.perfis, public.ligas, public.clubes, public.jogadores,
+  public.mercado_rodadas, public.mercado_interesses, public.mercado_confirmacoes,
+  public.leiloes, public.leilao_lances, public.propostas_troca, public.peneiras_base,
+  public.partidas, public.classificacao, public.extrato_financeiro, public.rivalidades,
+  public.gazeta_manchetes, public.trofeus, public.legado_idolos, public.temporadas_historico,
+  public.ligas_resumo
+to authenticated;
+
+-- Escrita direta somente onde existe policy de INSERT/DELETE (montagem do lobby
+-- e interesses secretos do mercado). Nenhum UPDATE direto: so por RPC.
+grant insert, delete on public.ligas, public.clubes, public.jogadores, public.mercado_interesses to authenticated;
+-- perfis_segredos: nenhuma permissao de proposito (somente funcoes security definer)
 
 -- ---------------------------------------------------------------------
 -- 15. REALTIME GRATUITO (WebSockets) — tabelas que emitem eventos

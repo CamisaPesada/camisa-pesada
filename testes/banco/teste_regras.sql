@@ -96,14 +96,15 @@ select teste.esperar_erro(
 
 -- 5. Seguranca (RLS): B nao mexe no que e de A
 select teste.como('00000000-0000-0000-0000-00000000000b');
-select teste.afirmar((select count(*) from public.perfis_segredos) = 0, 'Ninguem pode ler os PINs (perfis_segredos)');
+select teste.esperar_erro($$select count(*) from public.perfis_segredos$$, 'permission denied');
 select teste.esperar_erro(
   $$insert into public.clubes (liga_id, divisao, vaga, nome, sigla, estado, cidade, lat, lng, escudo, uniforme_titular, uniforme_reserva)
     select id, 'B', 1, 'Hack', 'HCK', 'SP', 'x', 0, 0, '{}', '{}', '{}' from public.ligas$$,
   'row-level security');
-update public.ligas set nome = 'Hackeada';
-update public.clubes set caixa = 999999999;
-update public.jogadores set overall = 95;
+select teste.esperar_erro($$update public.ligas set nome = 'Hackeada'$$, 'permission denied');
+select teste.esperar_erro($$update public.clubes set caixa = 999999999$$, 'permission denied');
+select teste.esperar_erro($$update public.jogadores set overall = 95$$, 'permission denied');
+select teste.esperar_erro($$update public.perfis set apelido = 'Hacker'$$, 'permission denied');
 select teste.esperar_erro(
   $$insert into public.jogadores (liga_id, nome, posicao, overall, potencial, idade, preco_base, salario, valor_mercado, origem)
     select id, 'Craque Falso', 'ATA', 95, 95, 25, 70000000, 1050000, 70000000, 'importado' from public.ligas$$,
@@ -111,8 +112,9 @@ select teste.esperar_erro(
 
 -- 5b. Nem o criador altera dinheiro/estado direto: so pelas funcoes do servidor
 select teste.como('00000000-0000-0000-0000-00000000000a');
-update public.ligas set status = 'temporada', orcamento_inicial = 1000000000;
-update public.clubes set caixa = 999999999, estadio_arquibancada = 5;
+select teste.esperar_erro($$update public.ligas set status = 'temporada', orcamento_inicial = 1000000000$$, 'permission denied');
+select teste.esperar_erro($$update public.clubes set caixa = 999999999, estadio_arquibancada = 5$$, 'permission denied');
+select teste.esperar_erro($$delete from public.extrato_financeiro$$, 'permission denied');
 select teste.esperar_erro(
   $$insert into public.clubes (liga_id, divisao, vaga, nome, sigla, estado, cidade, lat, lng, escudo, uniforme_titular, uniforme_reserva, caixa)
     select id, 'B', 1, 'Rico FC', 'RIC', 'SP', 'x', 0, 0, '{}', '{}', '{}', 999999999 from public.ligas$$,
@@ -140,9 +142,10 @@ reset role;
 set role anon;
 select teste.como(null);
 select teste.esperar_erro($$select public.entrar_com_apelido('Intruso', '1111')$$, 'permission denied');
-select teste.afirmar((select count(*) from public.ligas) = 0, 'Visitante sem login nao ve ligas');
-select teste.afirmar((select count(*) from public.ligas_resumo) = 0, 'Visitante sem login nao ve o resumo das ligas');
-select teste.afirmar((select count(*) from public.clubes) = 0, 'Visitante sem login nao ve clubes');
+select teste.esperar_erro($$select count(*) from public.ligas$$, 'permission denied');
+select teste.esperar_erro($$select count(*) from public.ligas_resumo$$, 'permission denied');
+select teste.esperar_erro($$select count(*) from public.clubes$$, 'permission denied');
+select teste.esperar_erro($$select count(*) from public.jogadores$$, 'permission denied');
 reset role;
 set role authenticated;
 

@@ -51,6 +51,7 @@
 11. Carregamentos assincronos dentro de `useEffect` seguem o padrao "buscar sem mexer no estado + aplicar so se ainda vale": a funcao de busca RETORNA os dados, o efeito guarda `let ativo = true`, aplica o resultado no `.then` somente se `ativo` e o cleanup faz `ativo = false`. Assim uma resposta atrasada (troca de liga, evento realtime antigo) nunca sobrescreve uma mais nova, e o lint `set-state-in-effect` fica satisfeito.
 12. Privilegio minimo no banco: tabelas de jogo (`ligas`, `clubes`, `jogadores` e as demais) NAO tem policy de UPDATE para o navegador. Toda mudanca de estado do jogo (caixa, status, estadio, dono, rodada) passa por funcao RPC `security definer` que valida quem pede e o que pede. Policies de INSERT/DELETE existem so para a montagem da liga no lobby e travam os valores iniciais (`caixa = 0`, `status = 'lobby'`, `estadio_* = 1`, `clube_id is null`).
 13. Toda funcao nova no Postgres comeca com `revoke all on function ... from public, anon;` seguido de `grant execute ... to authenticated;`. No Supabase, o `anon` ganha EXECUTE por privilegio padrao: so tirar de `public` NAO basta.
+14. Permissoes de TABELA sao explicitas no `supabase_schema.sql` (secao 14b): `revoke all` de `anon` e `authenticated`, depois `grant select` para `authenticated` e `insert/delete` so onde existe policy. Nunca depender da opcao "Grant API access to new tables automatically" do painel (deixar DESLIGADA). Toda tabela nova entra na lista de grants e o `testes/banco/rodar.sh` testa com a opcao ligada E desligada.
 
 ### R4. Deploy continuo GitHub -> Vercel (100% gratuito)
 
@@ -141,3 +142,8 @@
 * Sintoma: `oxlint` avisava `only-export-components` em `JogoContexto.tsx` e `set-state-in-effect` em `TelaEntrada.tsx` e `useDadosLiga.ts`. Com `--deny-warnings` a Verificacao reprova.
 * Causa Raiz: o hook `useJogo` era exportado no mesmo `.tsx` do Provider (quebra o Fast Refresh) e os efeitos chamavam funcoes que gravavam estado sem conferir se a resposta ainda valia (resposta atrasada podia sobrescrever outra mais nova).
 * Regra Preventiva: Regras R5.6 e R3.11 (buscar retorna dados; o efeito aplica so se `ativo`).
+
+### [2026-12-14] - Schema dependia de uma opcao do painel do Supabase para funcionar
+* Sintoma: ao criar o projeto, o Supabase mostrou a opcao "Grant API access to new tables automatically" DESMARCADA por padrao. Com ela desligada, o navegador receberia "permission denied for table ligas" e o jogo nao abriria nenhuma liga.
+* Causa Raiz: o schema nao concedia permissoes de tabela; contava com o privilegio padrao antigo do Supabase (tudo liberado para `anon` e `authenticated`, protegido so pela RLS). O imitador dos testes (`stub_supabase.sql`) tambem so simulava esse modo antigo, entao os testes nao pegaram.
+* Regra Preventiva: Regra R3.14 (grants explicitos e minimos por tabela; `anon` sem acesso a tabela nenhuma; UPDATE direto bloqueado ja na permissao, antes da RLS). O `rodar.sh` roda a bateria inteira nas duas posicoes da opcao. Nunca supor configuracao padrao de painel: o schema deve funcionar sozinho.
