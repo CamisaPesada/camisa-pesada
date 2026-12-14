@@ -50,7 +50,8 @@ describe('Clubes IA (Secao 2)', () => {
       expect(new Set(lista.map((c) => c.nome)).size).toBe(TOTAL_CLUBES)
       expect(new Set(lista.map((c) => `${c.uniformeTitular.padrao}|${c.uniformeTitular.cores.join()}`)).size).toBe(TOTAL_CLUBES)
     }
-  })
+    // 200 ligas x 60 clubes (com escudos) levam ~5s: prazo proprio para nao falhar por lentidao (ver APRENDIZADOS)
+  }, 30_000)
 
   it('deterministico pela seed da liga', () => {
     expect(gerarClubesIA(123)).toEqual(clubes)

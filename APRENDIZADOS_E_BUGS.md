@@ -103,6 +103,11 @@
 
 (Novos erros entram aqui, do mais recente para o mais antigo.)
 
+### [2026-12-14] - Teste dos 60 clubes falhava as vezes por tempo (5s)
+* Sintoma: `npm run verificar` reprovou uma vez com "Test timed out in 5000ms" em `clubesIA.test.ts` (200 ligas); rodando de novo, passou.
+* Causa Raiz: com 60 clubes por liga (antes 40) o teste gera 12.000 clubes com escudo e leva ~4,7s, colado no prazo padrao de 5s do Vitest. Com o computador ocupado (build ou outro teste junto) ele passa do prazo: falha intermitente, nao erro de logica.
+* Regra Preventiva: teste pesado de varredura (muitas seeds/ligas) declara prazo proprio (`it(..., () => {...}, 30_000)`) com comentario do motivo. Ao aumentar o tamanho do jogo (mais clubes, mais atletas), olhar o tempo dos testes com `npx vitest run --reporter=verbose`. Falha intermitente nunca se ignora: investigar e registrar.
+
 ### [2026-12-14] - Visual cansativo: fundo quase preto, letras so maiusculas e textos de 8px
 * Sintoma: o dono relatou que o jogo cansava a vista. Todo texto aparecia em MAIUSCULAS (Silkscreen nao tem minusculas), botoes/abas/cabecalhos tinham 8px (Press Start 2P) e o fundo quase preto com xadrez, bordas brancas de 4px e amarelo forte fazia o contraste "vibrar".
 * Causa Raiz: a direcao de arte priorizou o visual retro sobre a leitura; nao havia regra de tamanho minimo de texto nem teste de contraste, e as cores de destaque serviam ao mesmo tempo de texto e de fundo (amarelo claro ilegivel em fundo claro).
