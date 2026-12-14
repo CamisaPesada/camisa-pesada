@@ -1,0 +1,217 @@
+import { describe, expect, it } from 'vitest'
+import {
+  alturaDoTexto,
+  completarPosicoes,
+  idadeEm,
+  limparNome,
+  nacionalidadeDoTexto,
+  nascimentoDoTexto,
+  nascimentoEstimado,
+  peDoTexto,
+  posicaoDaSigla,
+  posicaoPeloNumero,
+  posicoesDoTexto,
+  siglaAutomatica,
+  slug,
+  type CandidatoPosicao,
+} from './baseReal'
+
+describe('limparNome', () => {
+  it('tira marcacao de wiki, desambiguacao e numero de camisa da CBF', () => {
+    expect(limparNome('[[Agustín Rossi|Rossi]]')).toBe('Rossi')
+    expect(limparNome('Jorginho (meio-campista)')).toBe('Jorginho')
+    expect(limparNome('Paulinho (futebolista, 2000)')).toBe('Paulinho')
+    expect(limparNome("'''Gastón Olveira''' {{Capitán|12px}} ³")).toBe('Gastón Olveira')
+    expect(limparNome('Negueba - 7')).toBe('Negueba')
+    expect(limparNome('30 - Ronald Carvalho')).toBe('Ronald Carvalho')
+  })
+})
+
+describe('slug', () => {
+  it('gera identificador sem acento', () => {
+    expect(slug('São Paulo FC')).toBe('sao-paulo-fc')
+    expect(slug('Atlético-MG')).toBe('atletico-mg')
+  })
+})
+
+describe('posicaoDaSigla', () => {
+  it('le siglas exatas (pt) e grupos (es)', () => {
+    expect(posicaoDaSigla('G')).toBe('GOL')
+    expect(posicaoDaSigla('LD')).toBe('LAT')
+    expect(posicaoDaSigla('LE')).toBe('LAT')
+    expect(posicaoDaSigla('Z')).toBe('ZAG')
+    expect(posicaoDaSigla('Z/LE')).toBe('ZAG')
+    expect(posicaoDaSigla('V')).toBe('VOL')
+    expect(posicaoDaSigla('M')).toBe('MEI')
+    expect(posicaoDaSigla('A')).toBe('ATA')
+    expect(posicaoDaSigla('POR')).toBe('GOL')
+    expect(posicaoDaSigla('ARQ')).toBe('GOL')
+    expect(posicaoDaSigla('DEL')).toBe('ATA')
+    expect(posicaoDaSigla('DEF')).toBe('DEF')
+    expect(posicaoDaSigla('MED')).toBe('MED')
+    expect(posicaoDaSigla('?')).toBeNull()
+  })
+})
+
+describe('posicoesDoTexto', () => {
+  it('le fichas em portugues, com posicao natural primeiro', () => {
+    expect(posicoesDoTexto('[[goleiro]]')).toEqual(['GOL'])
+    expect(posicoesDoTexto('[[Lateral (futebol)|lateral-direito]] ou [[meio-campista]]')).toEqual(['LAT', 'MEI'])
+    expect(posicoesDoTexto('[[Volante (futebol)|volante]]')).toEqual(['VOL'])
+    expect(posicoesDoTexto('[[Meia (futebol)|meia-atacante]]')).toEqual(['MEI'])
+    expect(posicoesDoTexto('[[zagueiro]]')).toEqual(['ZAG'])
+    expect(posicoesDoTexto('[[Ponta (futebol)|ponta]] / [[centroavante]]')).toEqual(['ATA'])
+  })
+
+  it('le fichas em espanhol', () => {
+    expect(posicoesDoTexto('[[Guardameta (fútbol)|Arquero]]')).toEqual(['GOL'])
+    expect(posicoesDoTexto('[[Delantero]]')).toEqual(['ATA'])
+    expect(posicoesDoTexto('[[Centrocampista|Mediocampista]]')).toEqual(['MEI'])
+    expect(posicoesDoTexto('[[Defensa (fútbol)|Defensa central]]')).toEqual(['ZAG'])
+    expect(posicoesDoTexto('Lateral derecho')).toEqual(['LAT'])
+    expect(posicoesDoTexto('Mediocentro defensivo y [[Defensa central]]')).toEqual(['VOL', 'ZAG'])
+    expect(posicoesDoTexto('[[Extremo (fútbol)|Extremo]] izquierdo')).toEqual(['ATA'])
+    expect(posicoesDoTexto('Mediapunta')).toEqual(['MEI'])
+  })
+
+  it('devolve lista vazia quando nao reconhece', () => {
+    expect(posicoesDoTexto('treinador')).toEqual([])
+  })
+})
+
+describe('posicaoPeloNumero', () => {
+  it('usa a convencao brasileira (2 e 6 laterais) e a platina (3 e 4 laterais)', () => {
+    expect(posicaoPeloNumero(2, 'BRA')).toBe('LAT')
+    expect(posicaoPeloNumero(3, 'BRA')).toBe('ZAG')
+    expect(posicaoPeloNumero(2, 'ARG')).toBe('ZAG')
+    expect(posicaoPeloNumero(3, 'ARG')).toBe('LAT')
+    expect(posicaoPeloNumero(5, 'URU')).toBe('VOL')
+    expect(posicaoPeloNumero(9, 'BRA')).toBe('ATA')
+    expect(posicaoPeloNumero(21, 'BRA')).toBeNull()
+  })
+})
+
+describe('completarPosicoes', () => {
+  const desconhecido = (numero: number | null = null, golsPorJogo: number | null = null): CandidatoPosicao => ({
+    posicao: null,
+    grupo: null,
+    numero,
+    golsPorJogo,
+  })
+
+  it('mantem as posicoes conhecidas e marca so as estimadas', () => {
+    const r = completarPosicoes(
+      [{ posicao: 'GOL', grupo: null, numero: 1, golsPorJogo: null }, { posicao: 'ZAG', grupo: null, numero: 21, golsPorJogo: null }, desconhecido()],
+      'BRA',
+    )
+    expect(r[0]).toEqual({ posicao: 'GOL', estimada: false })
+    expect(r[1]).toEqual({ posicao: 'ZAG', estimada: false })
+    expect(r[2].estimada).toBe(true)
+    expect(r[2].posicao).not.toBe('GOL')
+  })
+
+  it('respeita o grupo das paginas em espanhol e a dica do numero', () => {
+    const r = completarPosicoes(
+      [
+        { posicao: null, grupo: 'DEF', numero: 3, golsPorJogo: null },
+        { posicao: null, grupo: 'DEF', numero: 2, golsPorJogo: null },
+        { posicao: null, grupo: 'MED', numero: 5, golsPorJogo: null },
+        { posicao: null, grupo: 'MED', numero: 10, golsPorJogo: null },
+      ],
+      'ARG',
+    )
+    expect(r.map((x) => x.posicao)).toEqual(['LAT', 'ZAG', 'VOL', 'MEI'])
+  })
+
+  it('quem faz muitos gols vira atacante', () => {
+    const r = completarPosicoes([desconhecido(27, 0.4)], 'BRA')
+    expect(r[0].posicao).toBe('ATA')
+  })
+
+  it('equilibra um elenco inteiro sem posicao na composicao alvo', () => {
+    const r = completarPosicoes(Array.from({ length: 22 }, () => desconhecido()), 'BRA')
+    const conta = (p: string): number => r.filter((x) => x.posicao === p).length
+    expect(conta('GOL')).toBe(0)
+    expect(conta('LAT')).toBe(4)
+    expect(conta('ZAG')).toBe(5)
+    expect(conta('VOL')).toBe(4)
+    expect(conta('MEI')).toBe(4)
+    expect(conta('ATA')).toBe(5)
+  })
+
+  it('e deterministico', () => {
+    const lista = Array.from({ length: 15 }, (_, i) => desconhecido(i % 3 === 0 ? i : null, i % 4 === 0 ? 0.3 : null))
+    expect(completarPosicoes(lista, 'BRA')).toEqual(completarPosicoes(lista, 'BRA'))
+  })
+})
+
+describe('campos das fichas', () => {
+  it('pe preferido', () => {
+    expect(peDoTexto('[[destro]]')).toBe('direito')
+    expect(peDoTexto('canhoto')).toBe('esquerdo')
+    expect(peDoTexto('Zurdo')).toBe('esquerdo')
+    expect(peDoTexto('ambidestro')).toBe('ambos')
+    expect(peDoTexto('')).toBeNull()
+  })
+
+  it('data de nascimento nos formatos comuns', () => {
+    expect(nascimentoDoTexto('{{Dni|21|8|1995}}')).toBe('1995-08-21')
+    expect(nascimentoDoTexto('{{fecha|29|03|1995|edad}}')).toBe('1995-03-29')
+    expect(nascimentoDoTexto('{{data de nascimento e idade|1991|12|20}}')).toBe('1991-12-20')
+    expect(nascimentoDoTexto('{{fecha de nacimiento|2002|9|21}}')).toBe('2002-09-21')
+    expect(nascimentoDoTexto('20 de dezembro de 1991')).toBe('1991-12-20')
+    expect(nascimentoDoTexto('9 de marzo de 1995')).toBe('1995-03-09')
+    expect(nascimentoDoTexto('sem data')).toBeNull()
+    expect(nascimentoDoTexto('{{dni|31|13|1995}}')).toBeNull()
+  })
+
+  it('altura em centimetros', () => {
+    expect(alturaDoTexto('1,93 m')).toBe(193)
+    expect(alturaDoTexto('{{altura|m=1.88}}')).toBe(188)
+    expect(alturaDoTexto('{{altura|m=2}}')).toBe(200)
+    expect(alturaDoTexto('185 cm')).toBe(185)
+    expect(alturaDoTexto('alto')).toBeNull()
+  })
+
+  it('nacionalidade em codigo FIFA', () => {
+    expect(nacionalidadeDoTexto('{{ARGn|o}}')).toBe('ARG')
+    expect(nacionalidadeDoTexto('{{URYn|o}}')).toBe('URU')
+    expect(nacionalidadeDoTexto('{{BRAn|o}}<br/>{{ITAn|o}}')).toBe('BRA')
+    expect(nacionalidadeDoTexto('COL')).toBe('COL')
+    expect(nacionalidadeDoTexto('PRY')).toBe('PAR')
+    expect(nacionalidadeDoTexto('Paraguay')).toBe('PAR')
+    expect(nacionalidadeDoTexto('Perú')).toBe('PER')
+    expect(nacionalidadeDoTexto('[[Nacionalidad uruguaya|Uruguaya]]<br>[[Ciudadanía italiana|Italiana]]')).toBe('URU')
+    expect(nacionalidadeDoTexto('[[Colombiano]]')).toBe('COL')
+    expect(nacionalidadeDoTexto('Brasil')).toBe('BRA')
+  })
+})
+
+describe('idade', () => {
+  it('nascimento estimado da a idade pedida na referencia', () => {
+    const ref = '2027-01-01'
+    expect(nascimentoEstimado(26, ref)).toBe('2000-07-01')
+    expect(idadeEm(nascimentoEstimado(26, ref), ref)).toBe(26)
+    expect(idadeEm(nascimentoEstimado(22, ref), ref)).toBe(22)
+  })
+
+  it('conta aniversario ainda nao feito', () => {
+    expect(idadeEm('1995-03-09', '2027-01-01')).toBe(31)
+    expect(idadeEm('1995-01-01', '2027-01-01')).toBe(32)
+  })
+})
+
+describe('siglaAutomatica', () => {
+  it('usa a 1a palavra util e evita repetir', () => {
+    const usadas = new Set<string>()
+    const a = siglaAutomatica('Club Atlético Boca Juniors', usadas)
+    usadas.add(a)
+    expect(a).toBe('BOC')
+    const b = siglaAutomatica('Universidad Católica', usadas)
+    usadas.add(b)
+    const c = siglaAutomatica('Universitario de Deportes', usadas)
+    expect(b).toBe('UNI')
+    expect(c).not.toBe('UNI')
+    expect(c).toMatch(/^[A-Z]{3}$/)
+  })
+})

@@ -31,7 +31,7 @@
 
 ### R1b. Estrutura da liga
 
-1. Series A, B e C com 20 clubes cada (60 no total); humanos assumem vagas SOMENTE na Serie C (regra no banco, em `assumir_vaga`, e no modo local). Toda regra de divisao (lista, vizinhas, legendas, cores, vagas humanas) vem de `src/lib/divisoes.ts`: nunca escrever 'A' | 'B' ou "40 clubes" direto numa tela.
+1. Series A e B com 20 clubes e Serie C com 24 no formato real de 2027 (64 no total); humanos assumem vagas SOMENTE na Serie C (regra no banco, em `assumir_vaga`, e no modo local). Toda regra de divisao (lista, vizinhas, legendas, cores, vagas humanas) vem de `src/lib/divisoes.ts`: nunca escrever 'A' | 'B' ou "40 clubes" direto numa tela.
 
 ### R2. Simulacao deterministica por Seed PRNG
 
@@ -42,6 +42,7 @@
 5. Codigos de convite e IDs tecnicos (nao sao logica de jogo) podem usar `crypto.getRandomValues`.
 6. Valores monetarios sao INTEIROS (reais/"$" inteiros, `bigint` no Postgres). Nunca acumular dinheiro em ponto flutuante; arredondar com `arredondarDinheiro()` (multiplos de $ 50.000).
 7. Sistema de Forca (`src/lib/forca.ts`, decisao do dono em 2026-12-14): a forca (0-100) NUNCA e dado fixo do jogador. E recalculada no inicio de cada novo jogo por `calcularForcaInicial` com `rngDaForca(liga.seed, jogador.id)` (sorteios na ordem: base, destaque, estrela). Acumuladores de evolucao sao INTEIROS em milesimos (`acumuladorMilesimos`, 1000 = 1 ponto): somar 0,1 dez vezes em ponto flutuante da 0,9999999 e o jogador evoluiria uma rodada depois. Todo numero de balanceamento fica em `BALANCEAMENTO_FORCA`; nunca escrever numero solto nas funcoes. Jogadores evoluem ate os 34 anos e declinam a partir dos 35 (fator = idade - 34), decisao do dono em 2026-12-14.
+8. Base de clubes e jogadores reais (`src/dados/baseReal.json`, Secao 9 do CLAUDE.md): NUNCA editar o arquivo a mao. Ele e gerado por `node --experimental-strip-types ferramentas/montarBaseReal.ts` a partir de `dados/coleta/`, com as regras puras e testadas de `src/lib/baseReal.ts` (sem sorteio: a mesma coleta gera o mesmo arquivo). Todo dado que nao veio da fonte entra em `estimados` (posicao, nascimento, nacionalidade) e todo numero de estimativa fica em `REGRAS_BASE_REAL`. Creditos da Wikipedia (CC BY-SA 4.0) e da CBF ficam dentro do proprio arquivo.
 
 ### R3. Estado persistente no Supabase (Free Tier)
 
@@ -103,6 +104,11 @@
 ## PARTE 2 — REGISTRO DE ERROS E CORRECOES
 
 (Novos erros entram aqui, do mais recente para o mais antigo.)
+
+### [2026-12-14] - Nomes de jogadores cortados na coleta da Wikipedia ("[[Agustin Rossi")
+* Sintoma: 231 jogadores de 20 clubes vieram com nome quebrado (`[[Agustín Rossi`, `{{Nowrap`) e sem o artigo de cada um.
+* Causa Raiz: a expressao que lia `|c1_j1_nome = [[Agustín Rossi|Rossi]]` parava no primeiro `|`; como esse caractere tambem separa o link do texto dentro de `[[...]]`, o valor era cortado no meio do link.
+* Regra Preventiva: ler campos de predefinicoes da Wikipedia com a expressao que trata `[[...]]` e `{{...}}` como blocos inteiros (`VALOR` em `dados/coleta/coletar_artigos.py`). O montador (`ferramentas/montarBaseReal.ts`) passa todo nome por `limparNome` e o teste da base reprova qualquer nome com `[`, `]`, `{`, `}` ou `|`.
 
 ### [2026-12-14] - Teste dos 60 clubes falhava as vezes por tempo (5s)
 * Sintoma: `npm run verificar` reprovou uma vez com "Test timed out in 5000ms" em `clubesIA.test.ts` (200 ligas); rodando de novo, passou.
