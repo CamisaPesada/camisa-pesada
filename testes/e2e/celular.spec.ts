@@ -7,7 +7,7 @@ test('jogo cabe na tela do celular do login ate a sede', async ({ page }) => {
   await page.goto('/')
   await semRolagemLateral(page)
 
-  // Com o Velho Cartola aberto, o botao de entrar ainda e alcancavel
+  // Com o Eurico Melamba aberto, o botao de entrar ainda e alcancavel
   await page.locator('#apelido').fill('Celular')
   await page.locator('#pin').fill('1111')
   const botao = page.getByRole('button', { name: /Entrar em Campo/ })

@@ -1,4 +1,7 @@
-// Falas do NPC Tutor "Velho Cartola": no maximo 2 linhas curtas por tela (Secao 6 do CLAUDE.md).
+// Falas do NPC Tutor: no maximo 2 linhas curtas por tela (Secao 6 do CLAUDE.md).
+
+/** Nome do NPC Tutor (decisao do dono em 2026-12-14: substitui o antigo "Velho Cartola"). */
+export const NOME_TUTOR = 'Eurico Melamba'
 
 export type TelaDica =
   | 'entrada'
