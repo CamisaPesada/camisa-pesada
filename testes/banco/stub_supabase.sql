@@ -24,7 +24,15 @@ as $$ select nullif(current_setting('request.jwt.claim.sub', true), '')::uuid $$
 grant usage on schema auth, extensions, public to anon, authenticated, service_role;
 grant execute on function auth.uid() to anon, authenticated, service_role;
 
--- O Supabase concede acesso as tabelas novas do schema public; quem protege e a RLS
+-- Funcoes novas do schema public ganham EXECUTE para todos (padrao do Supabase)
+alter default privileges in schema public grant execute on functions to anon, authenticated, service_role;
+
+-- Opcao "Grant API access to new tables automatically" do painel do Supabase.
+-- O rodar.sh testa as duas posicoes: o schema precisa funcionar e ser seguro em ambas.
+\if :conceder_tabelas
 alter default privileges in schema public grant all on tables to anon, authenticated, service_role;
 alter default privileges in schema public grant all on sequences to anon, authenticated, service_role;
-alter default privileges in schema public grant execute on functions to anon, authenticated, service_role;
+\else
+alter default privileges in schema public revoke all on tables from anon, authenticated, service_role;
+alter default privileges in schema public revoke all on sequences from anon, authenticated, service_role;
+\endif
