@@ -85,7 +85,7 @@
   * Coletiva Pre-Jogo (Humano x Humano): Pedra-papel-tesoura psicologico (Provocador, Respeitoso, Mind Games).
 * Tutorial Progressivo e UX Limpa (Anti-Poluicao Visual):
   * Recursos avancados ficam ocultos ate o segundo exato em que o jogador precisa deles pela primeira vez.
-  * NPC Tutor ("Velho Cartola"): Diretor de futebol em pixel art no canto inferior da tela com baloes curtos de no maximo 2 linhas na primeira abertura de cada tela e botao \[Dispensar Dicas\].
+  * NPC Tutor ("Eurico Melamba", decisao do dono em 2026-12-14): cartola das antigas em pixel art, gordo, de rosto liso (sem barba nem bigode), oculos, suspensorio e charuto aceso soltando fumaca, no canto inferior da tela com baloes curtos de no maximo 2 linhas na primeira abertura de cada tela e botao \[Dispensar Dicas\].
   * Tooltips numericos diretos ao passar o mouse sobre qualquer atributo/item RPG e botao ? (Manual do Cartola) no topo.
 
 ## 7. ESPECIFICACAO VISUAL COMPLETA DE TODAS AS TELAS DO JOGO (UI / LAYOUT)
@@ -109,7 +109,7 @@
 * Menu de 4 Abas Limpas: \[1. Sede & Time\], \[2. Mercado\], \[3. Liga & Mapa\], \[4. Estadio & Caixa\].
 * Conteudo da Aba 1 (Sede & Time): Card do proximo adversario, acesso rapido a A Gazeta da Rodada (jornal pixel art), botao da Sala de Trofeus (estante visual em pixel art com tacas e camisas aposentadas) e resumo do elenco.
 * Botao Guia Pulsante (Canto Inferior Direito): Um unico botao grande que muda dinamicamente indicando a proxima acao obrigatoria ("Ir para o Mercado", "Escalar Time", "Escolher Viagem", "Jogar Rodada").
-* NPC Tutor ("Velho Cartola"): Aparece no canto inferior esquerdo nas primeiras interacoes com balao de ate 2 linhas e botao \[Dispensar Dicas\].
+* NPC Tutor ("Eurico Melamba"): Aparece no canto inferior esquerdo nas primeiras interacoes com balao de ate 2 linhas e botao \[Dispensar Dicas\].
 
 ### 7.4. Tela 4: Mercado por Rodadas & Sala de Leilao ao Vivo
 

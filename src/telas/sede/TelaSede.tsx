@@ -2,7 +2,7 @@
 import { ArrowLeft } from 'lucide-react'
 import { useEffect } from 'react'
 import { Carregando } from '../../componentes/Carregando'
-import { VelhoCartola } from '../../componentes/VelhoCartola'
+import { Tutor } from '../../componentes/Tutor'
 import type { TelaDica } from '../../contexto/dicas'
 import { useJogo } from '../../contexto/useJogo'
 import { useDadosLiga } from '../../contexto/useDadosLiga'
@@ -88,7 +88,7 @@ export function TelaSede({ ligaId, aba }: { ligaId: string; aba: AbaSede }) {
         </div>
       </main>
       <BotaoGuia liga={liga} souCriador={perfil?.id === liga.criadorId} elenco={elenco} abaAtual={aba} />
-      <VelhoCartola tela={dicaAtual} />
+      <Tutor tela={dicaAtual} />
     </div>
   )
 }

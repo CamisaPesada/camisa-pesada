@@ -5,7 +5,7 @@ import { BotaoTema } from '../componentes/BotaoTema'
 import { Carregando } from '../componentes/Carregando'
 import { LogoCamisaPesada } from '../componentes/LogoCamisaPesada'
 import { Modal } from '../componentes/Modal'
-import { VelhoCartola } from '../componentes/VelhoCartola'
+import { Tutor } from '../componentes/Tutor'
 import { useJogo } from '../contexto/useJogo'
 import { ORCAMENTO_PADRAO } from '../lib/economia'
 import { CLUBES_POR_DIVISAO, TOTAL_CLUBES, VAGAS_HUMANAS } from '../lib/divisoes'
@@ -22,17 +22,29 @@ const NOME_STATUS: Record<LigaResumo['status'], string> = {
   entre_temporadas: 'Entre temporadas',
 }
 
-function Logo() {
+/**
+ * Logo + chamada. No celular fica sempre empilhado (aprovado pelo dono).
+ * No computador: "lateral" divide a tela com o login; "compacto" vira uma faixa
+ * baixa acima do painel de ligas, para sobrar espaco para o conteudo.
+ */
+function Logo({ variante }: { variante: 'lateral' | 'compacto' }) {
+  const compacto = variante === 'compacto'
   return (
-    <header className="mb-8 flex flex-col items-center text-center">
+    <header
+      className={`mb-8 flex flex-col items-center text-center ${compacto ? 'lg:mb-6 lg:flex-row lg:justify-center lg:gap-6 lg:text-left' : 'lg:mb-0'}`}
+    >
       <h1 className="sr-only">Camisa Pesada</h1>
-      <div className="flutuar-pixel hidden sm:block">
-        <LogoCamisaPesada escala={3} />
-      </div>
-      <div className="flutuar-pixel sm:hidden">
+      <div className={`flutuar-pixel ${compacto ? 'lg:hidden' : ''}`}>
         <LogoCamisaPesada escala={2} />
       </div>
-      <p className="titulo-pixel mt-4 text-[20px] text-celeste sm:text-[30px]">FUTEBOL • RPG • ONLINE ENTRE AMIGOS</p>
+      {compacto && (
+        <div className="flutuar-pixel hidden lg:block">
+          <LogoCamisaPesada escala={1} />
+        </div>
+      )}
+      <p className={`titulo-pixel mt-4 text-[20px] text-celeste sm:text-[30px] ${compacto ? 'lg:mt-0' : ''}`}>
+        FUTEBOL • RPG • ONLINE ENTRE AMIGOS
+      </p>
     </header>
   )
 }
@@ -332,9 +344,19 @@ export function TelaEntrada() {
   return (
     <main className="relative min-h-screen px-4 py-10">
       <BotaoTema className="absolute right-3 top-3" />
-      <Logo />
-      {carregandoSessao ? <Carregando texto="Conectando" /> : perfil ? <PainelLigas /> : <FormularioLogin />}
-      {!carregandoSessao && <VelhoCartola tela={perfil ? 'painel' : 'entrada'} />}
+      {perfil ? (
+        <>
+          <Logo variante="compacto" />
+          {carregandoSessao ? <Carregando texto="Conectando" /> : <PainelLigas />}
+        </>
+      ) : (
+        // Computador: logo a esquerda e login a direita, centralizados na altura da tela
+        <div className="mx-auto max-w-5xl lg:grid lg:min-h-[calc(100vh-10rem)] lg:grid-cols-[auto_minmax(0,28rem)] lg:items-center lg:justify-center lg:gap-16">
+          <Logo variante="lateral" />
+          {carregandoSessao ? <Carregando texto="Conectando" /> : <FormularioLogin />}
+        </div>
+      )}
+      {!carregandoSessao && <Tutor tela={perfil ? 'painel' : 'entrada'} />}
     </main>
   )
 }

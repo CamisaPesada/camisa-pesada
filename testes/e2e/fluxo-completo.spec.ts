@@ -10,7 +10,7 @@ test('criar liga, importar jogadores, assumir vagas e navegar pela sede', async 
   await expect(page).toHaveTitle('Camisa Pesada')
   await expect(page.getByText(/MODO LOCAL DE TESTE/)).toBeVisible()
   await canvasDesenhado(page, 'Camisa Pesada')
-  await expect(page.getByText('VELHO CARTOLA')).toBeVisible()
+  await expect(page.getByText('EURICO MELAMBA')).toBeVisible()
   await dispensarDicas(page)
 
   // PIN invalido e recusado com aviso

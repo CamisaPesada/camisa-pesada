@@ -1,5 +1,6 @@
 // Manual do Cartola: regras do jogo com numeros exatos (botao "?" no topo).
 import { useState, type ReactNode } from 'react'
+import { NOME_TUTOR } from '../contexto/dicas'
 import { useJogo } from '../contexto/useJogo'
 import {
   CAPACIDADE_ARQUIBANCADA,
@@ -69,7 +70,7 @@ export function ManualCartola() {
             <Topico titulo="Botão guia">
               O botão amarelo pulsando no canto inferior direito sempre mostra a próxima ação obrigatória.
             </Topico>
-            <Topico titulo="Dicas do Velho Cartola">
+            <Topico titulo={`Dicas do ${NOME_TUTOR}`}>
               {dicasAtivas ? 'As dicas estão ligadas.' : 'As dicas estão desligadas.'}{' '}
               <button type="button" className="botao-pixel azul ml-2" onClick={reativarDicas}>
                 Rever todas as dicas

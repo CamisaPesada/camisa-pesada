@@ -7,7 +7,7 @@ import { BotaoTema } from '../componentes/BotaoTema'
 import { Carregando } from '../componentes/Carregando'
 import { Dica } from '../componentes/Dica'
 import { EscudoPixel } from '../componentes/EscudoPixel'
-import { VelhoCartola } from '../componentes/VelhoCartola'
+import { Tutor } from '../componentes/Tutor'
 import { useJogo } from '../contexto/useJogo'
 import { useDadosLiga } from '../contexto/useDadosLiga'
 import { COR_TITULO_DIVISAO, DIVISAO_DE_ENTRADA } from '../lib/divisoes'
@@ -230,7 +230,7 @@ export function TelaLobby({ ligaId, aba }: { ligaId: string; aba: 'vagas' | 'jog
           }}
         />
       )}
-      <VelhoCartola tela={aba === 'vagas' ? 'lobby' : 'jogadores'} />
+      <Tutor tela={aba === 'vagas' ? 'lobby' : 'jogadores'} />
     </main>
   )
 }

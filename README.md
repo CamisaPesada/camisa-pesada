@@ -107,7 +107,7 @@ Depois: abra o Pull Request no GitHub, espere a bolinha verde, teste o link de P
 supabase_schema.sql      Banco completo e idempotente (pode rodar de novo sem erro)
 src/lib/                 Regras puras: PRNG com seed, economia por OVR, escudos 32x32, uniformes, geografia
 src/dados/               Acesso a dados: Supabase (oficial) e Local (teste)
-src/componentes/         Peças pixel art: escudo, camisa, tutor Velho Cartola, manual, modais
+src/componentes/         Peças pixel art: escudo, camisa, tutor Eurico Melamba, manual, modais
 src/telas/               Entrada, Lobby, Admin de Jogadores e Sede (4 abas)
 src/**/*.test.ts         Testes de unidade (Vitest)
 testes/e2e/              Testes de tela no navegador (Playwright)

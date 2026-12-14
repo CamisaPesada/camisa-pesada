@@ -18,10 +18,10 @@ export async function entrar(pagina: Page, apelido: string, pin: string): Promis
   await expect(pagina.getByRole('button', { name: /Criar Nova Liga/ })).toBeVisible()
 }
 
-/** Fecha o balao do Velho Cartola para sempre (preferencia salva no navegador). */
+/** Fecha o balao do Eurico Melamba para sempre (preferencia salva no navegador). */
 export async function dispensarDicas(pagina: Page): Promise<void> {
   await pagina.getByRole('button', { name: 'Dispensar Dicas' }).click()
-  await expect(pagina.getByText('VELHO CARTOLA')).toHaveCount(0)
+  await expect(pagina.getByText('EURICO MELAMBA')).toHaveCount(0)
 }
 
 /** Garante que a pagina nao ficou mais larga que a tela (rolagem lateral no celular). */
