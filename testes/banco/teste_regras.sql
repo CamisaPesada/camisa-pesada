@@ -72,6 +72,18 @@ select teste.esperar_erro(
     select id, 'D', 1, 'Serie D', 'EEE', 'SP', 'x', 0, 0, '{}', '{}', '{}' from public.ligas$$,
   'clubes_divisao_valida');
 select teste.afirmar((select count(*) from public.clubes) = 4, 'A deveria ver os 4 clubes da propria liga');
+-- Serie C no formato real: vagas 1 a 24; Series A e B continuam com 20
+select teste.esperar_erro(
+  $$insert into public.clubes (liga_id, divisao, vaga, nome, sigla, estado, cidade, lat, lng, escudo, uniforme_titular, uniforme_reserva)
+    select id, 'A', 21, 'Vaga 21 da A', 'FFF', 'SP', 'x', 0, 0, '{}', '{}', '{}' from public.ligas$$,
+  'clubes_vaga_valida');
+select teste.esperar_erro(
+  $$insert into public.clubes (liga_id, divisao, vaga, nome, sigla, estado, cidade, lat, lng, escudo, uniforme_titular, uniforme_reserva)
+    select id, 'C', 25, 'Vaga 25 da C', 'GGG', 'SP', 'x', 0, 0, '{}', '{}', '{}' from public.ligas$$,
+  'clubes_vaga_valida');
+insert into public.clubes (liga_id, divisao, vaga, nome, sigla, estado, cidade, lat, lng, escudo, uniforme_titular, uniforme_reserva)
+select l.id, 'C', 24, 'Clube 24', 'HHH', 'SP', 'Campinas', -22.9, -47.06, '{}', '{}', '{}' from public.ligas l;
+select teste.afirmar((select count(*) from public.clubes where divisao = 'C' and vaga = 24) = 1, 'A vaga 24 da Serie C deve existir');
 select teste.esperar_erro(
   $$insert into public.ligas (codigo, nome, criador_id, seed) values ('XYZ234', 'Falsa', '00000000-0000-0000-0000-00000000000b', 1)$$,
   'row-level security');

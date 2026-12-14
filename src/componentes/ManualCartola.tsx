@@ -1,6 +1,7 @@
 // Manual do Cartola: regras do jogo com numeros exatos (botao "?" no topo).
 import { useState, type ReactNode } from 'react'
 import { NOME_TUTOR } from '../contexto/dicas'
+import { CLUBES_POR_DIVISAO, SERIE_C, TOTAL_CLUBES, regraAcessoRebaixamento, rodadasPrimeiraFase } from '../lib/divisoes'
 import { useJogo } from '../contexto/useJogo'
 import {
   CAPACIDADE_ARQUIBANCADA,
@@ -61,7 +62,8 @@ export function ManualCartola() {
           <>
             <Topico titulo="O que é">
               Gestão de futebol entre amigos com alma de RPG de mesa. Cada amigo comanda um clube que começa na Série C e
-              sonha com a Série A. São 60 clubes (20 em cada série); as vagas sem amigos ficam com a IA.
+              sonha com a Série A. São {TOTAL_CLUBES} clubes ({CLUBES_POR_DIVISAO.A} na Série A, {CLUBES_POR_DIVISAO.B} na B e{' '}
+              {CLUBES_POR_DIVISAO.C} na C); as vagas sem amigos ficam com a IA.
             </Topico>
             <Topico titulo="Passo a passo">
               1. Entre com apelido + PIN. 2. Crie uma liga ou entre com o código. 3. Assuma uma vaga da Série C no lobby. 4. Forje
@@ -184,14 +186,16 @@ export function ManualCartola() {
         {secao === 'liga' && (
           <>
             <Topico titulo="Formato">
-              Pontos corridos (turno único: 19 rodadas; turno e returno: 38 rodadas) em cada série.
+              Séries A e B: pontos corridos (turno único: {rodadasPrimeiraFase('A', 'turno_unico')} rodadas; turno e returno:{' '}
+              {rodadasPrimeiraFase('A', 'turno_returno')} rodadas). Série C (formato real): 1ª fase em turno único com{' '}
+              {rodadasPrimeiraFase('C', 'turno_unico')} rodadas, depois os {SERIE_C.classificadosSegundaFase} melhores formam 2 grupos de 4
+              (ida e volta) e os líderes dos grupos fazem a final.
             </Topico>
-            <Topico titulo="Mata-mata do G4">
-              Os 4 primeiros de cada série jogam semifinais (1º x 4º e 2º x 3º) e a Final, com premiação para campeão,
-              vice, 3º e 4º.
+            <Topico titulo="Mata-mata do G4 (Séries A e B)">
+              Os 4 primeiros jogam semifinais (1º x 4º e 2º x 3º) e a Final, com premiação para campeão, vice, 3º e 4º.
             </Topico>
             <Topico titulo="Acesso e rebaixamento">
-              Os 4 últimos da Série A caem para a B e os 4 primeiros da B sobem. Entre a B e a C vale a mesma regra.
+              {regraAcessoRebaixamento()}
             </Topico>
             <Topico titulo="Temporadas infinitas">
               Ao fim da Final: troféus, +1 ano de idade para todos, evolução dos jovens, aposentadoria aos 34+ e uma nova

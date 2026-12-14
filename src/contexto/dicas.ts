@@ -20,6 +20,6 @@ export const DICAS: Record<TelaDica, readonly [string, string]> = {
   jogadores: ['Cole o CSV/JSON ou gere 120 atletas de teste.', 'Preço e salário saem direto do OVR.'],
   sede_time: ['Esta é a sua Sede. O botão amarelo piscando', 'sempre mostra o próximo passo.'],
   sede_mercado: ['Elenco mínimo: 18 atletas. O cadeado guarda', 'dinheiro para você nunca ficar sem time.'],
-  sede_liga: ['Faixa verde = G4 (mata-mata pelo título).', 'Faixa vermelha = Z4 (rebaixamento).'],
+  sede_liga: ['Faixa verde: G4 (Séries A e B) ou 8 primeiros (C).', 'Faixa vermelha: Z4 (A e B) ou 2 últimos (C).'],
   sede_estadio: ['Todo mundo começa no Alçapão de 4.000 lugares.', 'Bilheteria e prêmios pagam as reformas.'],
 }

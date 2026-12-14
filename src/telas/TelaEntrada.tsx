@@ -8,7 +8,7 @@ import { Modal } from '../componentes/Modal'
 import { Tutor } from '../componentes/Tutor'
 import { useJogo } from '../contexto/useJogo'
 import { ORCAMENTO_PADRAO } from '../lib/economia'
-import { CLUBES_POR_DIVISAO, TOTAL_CLUBES, VAGAS_HUMANAS } from '../lib/divisoes'
+import { CLUBES_POR_DIVISAO, SERIE_C, TOTAL_CLUBES, VAGAS_HUMANAS, rodadasPrimeiraFase } from '../lib/divisoes'
 import { formatarDinheiro } from '../lib/formatacao'
 import { navegar } from '../lib/rota'
 import { som } from '../lib/som'
@@ -140,14 +140,14 @@ function ModalCriarLiga({ aberto, aoFechar }: { aberto: boolean; aoFechar: () =>
       </label>
       <input id="nome-liga" className="campo-pixel mb-5" maxLength={40} value={nome} onChange={(e) => setNome(e.target.value)} />
 
-      <span className="rotulo-pixel">Formato dos pontos corridos</span>
+      <span className="rotulo-pixel">Formato das Séries A e B</span>
       <div className="mb-5 grid grid-cols-2 gap-3">
         {(
           [
-            ['turno_unico', 'Turno Único', '19 rodadas'],
-            ['turno_returno', 'Turno e Returno', '38 rodadas'],
+            ['turno_unico', 'Turno Único'],
+            ['turno_returno', 'Turno e Returno'],
           ] as const
-        ).map(([valor, titulo, detalhe]) => (
+        ).map(([valor, titulo]) => (
           <button
             key={valor}
             type="button"
@@ -156,10 +156,15 @@ function ModalCriarLiga({ aberto, aoFechar }: { aberto: boolean; aoFechar: () =>
             aria-pressed={formato === valor}
           >
             <span className="titulo-pixel block text-[20px]">{titulo}</span>
-            <span className="font-texto text-[14px] text-apagado">{detalhe} + Mata-Mata G4</span>
+            <span className="font-texto text-[14px] text-apagado">{rodadasPrimeiraFase('A', valor)} rodadas + Mata-Mata G4</span>
           </button>
         ))}
       </div>
+
+      <p className="-mt-3 mb-5 font-texto text-[14px] text-apagado">
+        Série C sempre no formato real: {rodadasPrimeiraFase('C', formato)} rodadas em turno único, os {SERIE_C.classificadosSegundaFase} primeiros
+        vão para a 2ª fase em 2 grupos de 4 e os líderes decidem o título na final.
+      </p>
 
       <span className="rotulo-pixel">Orçamento inicial (igual para todos)</span>
       <div className="mb-6 grid grid-cols-4 gap-2">
@@ -176,8 +181,8 @@ function ModalCriarLiga({ aberto, aoFechar }: { aberto: boolean; aoFechar: () =>
         ))}
       </div>
       <p className="mb-5 font-texto text-[13px] text-apagado">
-        {CLUBES_POR_DIVISAO} clubes em cada série (A, B e C). Os amigos começam na Série C; as vagas sem amigos viram
-        clubes IA com nomes, escudos e uniformes próprios.
+        {CLUBES_POR_DIVISAO.A} clubes na Série A, {CLUBES_POR_DIVISAO.B} na B e {CLUBES_POR_DIVISAO.C} na C. Os amigos começam na Série C;
+        as vagas sem amigos viram clubes IA com nomes, escudos e uniformes próprios.
       </p>
       <button type="button" className="botao-pixel grande verde w-full" onClick={criar} disabled={criando}>
         <Trophy size={18} strokeWidth={3} />
