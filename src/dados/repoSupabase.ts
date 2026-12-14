@@ -1,0 +1,423 @@
+// Implementacao oficial do repositorio sobre o Supabase (Free Tier).
+// Conversao snake_case <-> camelCase acontece SOMENTE aqui (Regra R5.3).
+import type { PostgrestError } from '@supabase/supabase-js'
+import { gerarClubesIA } from '../lib/clubesIA'
+import { novaSeedAleatoria } from '../lib/prng'
+import type {
+  Arquetipo,
+  Clube,
+  DadosVaga,
+  Divisao,
+  Escudo,
+  FormatoLiga,
+  Jogador,
+  LigaResumo,
+  NovaLiga,
+  NovoJogador,
+  OrigemJogador,
+  Perfil,
+  Posicao,
+  StatusLiga,
+  TracoRPG,
+  Uniforme,
+} from '../tipos/dominio'
+import { comDebounce, gerarCodigoLiga, type Repositorio } from './repositorio'
+import { obterSupabase } from './supabaseCliente'
+
+const TAMANHO_LOTE = 500
+const TAMANHO_PAGINA = 1000
+
+interface LinhaLiga {
+  id: string
+  codigo: string
+  nome: string
+  criador_id: string
+  formato: FormatoLiga
+  orcamento_inicial: number | string
+  status: StatusLiga
+  temporada_atual: number
+  rodada_atual: number
+  seed: number | string
+  criado_em: string
+  criador_apelido?: string | null
+  vagas_humanas?: number | null
+  total_jogadores?: number | null
+}
+
+interface LinhaClube {
+  id: string
+  liga_id: string
+  dono_id: string | null
+  eh_ia: boolean
+  divisao: Divisao
+  vaga: number
+  nome: string
+  sigla: string
+  estado: string
+  cidade: string
+  lat: number
+  lng: number
+  fundacao: number
+  lema: string
+  nome_estadio: string
+  escudo: Escudo
+  uniforme_titular: Uniforme
+  uniforme_reserva: Uniforme
+  arquetipo: Arquetipo | null
+  forja_concluida: boolean
+  estadio_arquibancada: number
+  estadio_gramado: number
+  estadio_ct: number
+  estadio_iluminacao: number
+  caixa: number | string
+  moral: number
+  entrosamento: number
+  formacao: string
+  postura: string
+  manto_sagrado: boolean
+  pressao_arquibancada: boolean
+  rituais_usados: string[] | null
+  dono?: { apelido: string } | null
+}
+
+interface LinhaJogador {
+  id: string
+  liga_id: string
+  clube_id: string | null
+  nome: string
+  posicao: Posicao
+  overall: number
+  potencial: number
+  idade: number
+  tracos: TracoRPG[] | null
+  preco_base: number | string
+  salario: number | string
+  valor_mercado: number | string
+  origem: OrigemJogador
+}
+
+function ligaDoBanco(l: LinhaLiga): LigaResumo {
+  return {
+    id: l.id,
+    codigo: l.codigo,
+    nome: l.nome,
+    criadorId: l.criador_id,
+    formato: l.formato,
+    orcamentoInicial: Number(l.orcamento_inicial),
+    status: l.status,
+    temporadaAtual: l.temporada_atual,
+    rodadaAtual: l.rodada_atual,
+    seed: Number(l.seed),
+    criadoEm: l.criado_em,
+    criadorApelido: l.criador_apelido ?? '?',
+    vagasHumanas: l.vagas_humanas ?? 0,
+    totalJogadores: l.total_jogadores ?? 0,
+  }
+}
+
+function clubeDoBanco(c: LinhaClube): Clube {
+  return {
+    id: c.id,
+    ligaId: c.liga_id,
+    donoId: c.dono_id,
+    donoApelido: c.dono?.apelido ?? null,
+    ehIa: c.eh_ia,
+    divisao: c.divisao,
+    vaga: c.vaga,
+    nome: c.nome,
+    sigla: c.sigla,
+    estado: c.estado,
+    cidade: c.cidade,
+    lat: c.lat,
+    lng: c.lng,
+    fundacao: c.fundacao,
+    lema: c.lema,
+    nomeEstadio: c.nome_estadio,
+    escudo: c.escudo,
+    uniformeTitular: c.uniforme_titular,
+    uniformeReserva: c.uniforme_reserva,
+    arquetipo: c.arquetipo,
+    forjaConcluida: c.forja_concluida,
+    estadio: {
+      arquibancada: c.estadio_arquibancada,
+      gramado: c.estadio_gramado,
+      ct: c.estadio_ct,
+      iluminacao: c.estadio_iluminacao,
+    },
+    caixa: Number(c.caixa),
+    moral: c.moral,
+    entrosamento: c.entrosamento,
+    formacao: c.formacao,
+    postura: c.postura,
+    mantoSagrado: c.manto_sagrado,
+    pressaoArquibancada: c.pressao_arquibancada,
+    rituaisUsados: c.rituais_usados ?? [],
+  }
+}
+
+function jogadorDoBanco(j: LinhaJogador): Jogador {
+  return {
+    id: j.id,
+    ligaId: j.liga_id,
+    clubeId: j.clube_id,
+    nome: j.nome,
+    posicao: j.posicao,
+    overall: j.overall,
+    potencial: j.potencial,
+    idade: j.idade,
+    tracos: j.tracos ?? [],
+    precoBase: Number(j.preco_base),
+    salario: Number(j.salario),
+    valorMercado: Number(j.valor_mercado),
+    origem: j.origem,
+  }
+}
+
+/** Traduz erros tecnicos do Supabase para mensagens claras em portugues. */
+function erroAmigavel(erro: PostgrestError | Error | { message: string }): Error {
+  const msg = erro.message ?? String(erro)
+  if (/anonymous sign-ins are disabled/i.test(msg)) {
+    return new Error('Login anônimo desligado no Supabase. Ative em Authentication > Sign In / Providers > "Allow anonymous sign-ins".')
+  }
+  if (/failed to fetch|networkerror|load failed/i.test(msg)) {
+    return new Error('Sem conexão com o Supabase. Confira a internet e se o projeto não está pausado (painel > Restore project).')
+  }
+  if (/relation .* does not exist|could not find the (table|function)/i.test(msg)) {
+    return new Error('Tabelas não encontradas. Rode o arquivo supabase_schema.sql no SQL Editor do Supabase.')
+  }
+  if (/row-level security/i.test(msg)) {
+    return new Error('Permissão negada pelo banco (RLS). Apenas o dono da liga pode fazer isso.')
+  }
+  return new Error(msg)
+}
+
+export function criarRepoSupabase(): Repositorio {
+  const sb = obterSupabase()
+
+  async function uidAtual(): Promise<string | null> {
+    const { data } = await sb.auth.getSession()
+    return data.session?.user.id ?? null
+  }
+
+  async function chamarEntrar(apelido: string, pin: string): Promise<Perfil> {
+    const { data, error } = await sb.rpc('entrar_com_apelido', { p_apelido: apelido, p_pin: pin })
+    if (error) throw erroAmigavel(error)
+    const linha = data as { id: string; apelido: string }
+    return { id: linha.id, apelido: linha.apelido }
+  }
+
+  return {
+    modo: 'supabase',
+
+    async sessaoAtual() {
+      const uid = await uidAtual()
+      if (!uid) return null
+      const { data, error } = await sb.from('perfis').select('id, apelido').eq('id', uid).maybeSingle()
+      if (error) throw erroAmigavel(error)
+      return data ? { id: data.id as string, apelido: data.apelido as string } : null
+    },
+
+    async entrar(apelido, pin) {
+      if (!(await uidAtual())) {
+        const { error } = await sb.auth.signInAnonymously()
+        if (error) throw erroAmigavel(error)
+      }
+      try {
+        return await chamarEntrar(apelido, pin)
+      } catch (e) {
+        // Sessao antiga presa a outro apelido: troca de sessao e tenta de novo
+        if (e instanceof Error && /j[aá] pertence/i.test(e.message)) {
+          await sb.auth.signOut()
+          const { error } = await sb.auth.signInAnonymously()
+          if (error) throw erroAmigavel(error)
+          return chamarEntrar(apelido, pin)
+        }
+        throw e
+      }
+    },
+
+    async sair() {
+      await sb.auth.signOut()
+    },
+
+    async listarLigasAbertas() {
+      const { data, error } = await sb
+        .from('ligas_resumo')
+        .select('*')
+        .eq('status', 'lobby')
+        .order('criado_em', { ascending: false })
+        .limit(30)
+      if (error) throw erroAmigavel(error)
+      return (data as LinhaLiga[]).map(ligaDoBanco)
+    },
+
+    async listarMinhasLigas(perfilId) {
+      const { data: meus, error: e1 } = await sb.from('clubes').select('liga_id').eq('dono_id', perfilId)
+      if (e1) throw erroAmigavel(e1)
+      const ids = Array.from(new Set((meus as Array<{ liga_id: string }>).map((m) => m.liga_id)))
+      const filtro = ids.length > 0 ? `criador_id.eq.${perfilId},id.in.(${ids.join(',')})` : `criador_id.eq.${perfilId}`
+      const { data, error } = await sb.from('ligas_resumo').select('*').or(filtro).order('criado_em', { ascending: false })
+      if (error) throw erroAmigavel(error)
+      return (data as LinhaLiga[]).map(ligaDoBanco)
+    },
+
+    async criarLiga(perfil, dados: NovaLiga) {
+      const seed = novaSeedAleatoria()
+      let liga: LinhaLiga | null = null
+      for (let tentativa = 0; tentativa < 5 && !liga; tentativa++) {
+        const { data, error } = await sb
+          .from('ligas')
+          .insert({
+            codigo: gerarCodigoLiga(),
+            nome: dados.nome,
+            criador_id: perfil.id,
+            formato: dados.formato,
+            orcamento_inicial: dados.orcamentoInicial,
+            seed,
+          })
+          .select('*')
+          .single()
+        if (error && error.code !== '23505') throw erroAmigavel(error)
+        if (data) liga = data as LinhaLiga
+      }
+      if (!liga) throw new Error('Não foi possível gerar um código único. Tente de novo.')
+      const ligaCriada: LinhaLiga = liga
+
+      const clubes = gerarClubesIA(seed).map((c) => ({
+        liga_id: ligaCriada.id,
+        divisao: c.divisao,
+        vaga: c.vaga,
+        nome: c.nome,
+        sigla: c.sigla,
+        estado: c.estado,
+        cidade: c.cidade,
+        lat: c.lat,
+        lng: c.lng,
+        fundacao: c.fundacao,
+        lema: c.lema,
+        nome_estadio: c.nomeEstadio,
+        escudo: c.escudo,
+        uniforme_titular: c.uniformeTitular,
+        uniforme_reserva: c.uniformeReserva,
+      }))
+      const { error: erroClubes } = await sb.from('clubes').insert(clubes)
+      if (erroClubes) {
+        await sb.from('ligas').delete().eq('id', ligaCriada.id)
+        throw erroAmigavel(erroClubes)
+      }
+      return ligaDoBanco(ligaCriada)
+    },
+
+    async buscarLigaPorCodigo(codigo) {
+      const { data, error } = await sb
+        .from('ligas_resumo')
+        .select('*')
+        .eq('codigo', codigo.trim().toUpperCase())
+        .maybeSingle()
+      if (error) throw erroAmigavel(error)
+      return data ? ligaDoBanco(data as LinhaLiga) : null
+    },
+
+    async carregarLiga(ligaId) {
+      const { data, error } = await sb.from('ligas_resumo').select('*').eq('id', ligaId).maybeSingle()
+      if (error) throw erroAmigavel(error)
+      return data ? ligaDoBanco(data as LinhaLiga) : null
+    },
+
+    async listarClubes(ligaId) {
+      const { data, error } = await sb
+        .from('clubes')
+        .select('*, dono:perfis(apelido)')
+        .eq('liga_id', ligaId)
+        .order('divisao')
+        .order('vaga')
+      if (error) throw erroAmigavel(error)
+      return (data as LinhaClube[]).map(clubeDoBanco)
+    },
+
+    async assumirVaga(clubeId, dados: DadosVaga) {
+      const { data, error } = await sb.rpc('assumir_vaga', {
+        p_clube: clubeId,
+        p_nome: dados.nome,
+        p_sigla: dados.sigla,
+        p_estado: dados.estado,
+        p_cidade: dados.cidade,
+        p_lat: dados.lat,
+        p_lng: dados.lng,
+        p_escudo: dados.escudo,
+        p_uniforme_titular: dados.uniformeTitular,
+        p_uniforme_reserva: dados.uniformeReserva,
+      })
+      if (error) throw erroAmigavel(error)
+      return clubeDoBanco(data as LinhaClube)
+    },
+
+    async listarJogadores(ligaId) {
+      // Supabase devolve no maximo 1000 linhas por chamada: pagina ate acabar
+      const todos: Jogador[] = []
+      for (let inicio = 0; ; inicio += TAMANHO_PAGINA) {
+        const { data, error } = await sb
+          .from('jogadores')
+          .select('id, liga_id, clube_id, nome, posicao, overall, potencial, idade, tracos, preco_base, salario, valor_mercado, origem')
+          .eq('liga_id', ligaId)
+          .order('overall', { ascending: false })
+          .order('id')
+          .range(inicio, inicio + TAMANHO_PAGINA - 1)
+        if (error) throw erroAmigavel(error)
+        const lote = (data as LinhaJogador[]).map(jogadorDoBanco)
+        todos.push(...lote)
+        if (lote.length < TAMANHO_PAGINA) break
+      }
+      return todos
+    },
+
+    async importarJogadores(ligaId, jogadores: NovoJogador[], aoProgredir) {
+      let feitos = 0
+      for (let i = 0; i < jogadores.length; i += TAMANHO_LOTE) {
+        const lote = jogadores.slice(i, i + TAMANHO_LOTE).map((j) => ({
+          liga_id: ligaId,
+          nome: j.nome,
+          posicao: j.posicao,
+          overall: j.overall,
+          potencial: j.potencial,
+          idade: j.idade,
+          tracos: j.tracos,
+          preco_base: j.precoBase,
+          salario: j.salario,
+          valor_mercado: j.valorMercado,
+          origem: j.origem,
+        }))
+        const { error } = await sb.from('jogadores').insert(lote)
+        if (error) throw erroAmigavel(error)
+        feitos += lote.length
+        aoProgredir?.(feitos, jogadores.length)
+      }
+      return feitos
+    },
+
+    async limparJogadoresLivres(ligaId) {
+      const { data, error } = await sb
+        .from('jogadores')
+        .delete()
+        .eq('liga_id', ligaId)
+        .is('clube_id', null)
+        .select('id')
+      if (error) throw erroAmigavel(error)
+      return (data ?? []).length
+    },
+
+    ouvirLiga(ligaId, aoMudar) {
+      const aviso = comDebounce(aoMudar, 400)
+      const canal = sb
+        .channel(`liga-${ligaId}`)
+        .on('postgres_changes', { event: '*', schema: 'public', table: 'ligas', filter: `id=eq.${ligaId}` }, aviso.disparar)
+        .on('postgres_changes', { event: '*', schema: 'public', table: 'clubes', filter: `liga_id=eq.${ligaId}` }, aviso.disparar)
+        .on('postgres_changes', { event: '*', schema: 'public', table: 'jogadores', filter: `liga_id=eq.${ligaId}` }, aviso.disparar)
+        .subscribe()
+      return () => {
+        aviso.cancelar()
+        void sb.removeChannel(canal)
+      }
+    },
+  }
+}

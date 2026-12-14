@@ -1,0 +1,308 @@
+@import "tailwindcss";
+
+/* =====================================================================
+   TEMA PIXEL ART 16-BIT — BRASFOOT RPG
+   Regra R1 (APRENDIZADOS_E_BUGS.md): nada de borrao, nunca.
+   ===================================================================== */
+
+@theme {
+  --font-titulo: "Press Start 2P", ui-monospace, monospace;
+  --font-pixel: "Silkscreen", ui-monospace, monospace;
+
+  --color-noite: #0d0f1e;
+  --color-noite-2: #161a33;
+  --color-painel: #20264a;
+  --color-painel-2: #2b3366;
+  --color-borda: #f4f4f4;
+  --color-sombra: #05060d;
+  --color-ouro: #f8d030;
+  --color-ouro-escuro: #c89028;
+  --color-gramado: #38b048;
+  --color-gramado-escuro: #186c30;
+  --color-perigo: #e83838;
+  --color-perigo-escuro: #8a1420;
+  --color-celeste: #70b8f0;
+  --color-papel: #f1e6c8;
+  --color-tinta: #2a2016;
+  --color-texto: #e8ecff;
+  --color-apagado: #8a93c4;
+}
+
+/* --- Pixelado global (nearest-neighbor) --- */
+*,
+*::before,
+*::after {
+  image-rendering: pixelated;
+  image-rendering: crisp-edges;
+}
+img,
+canvas,
+svg {
+  image-rendering: pixelated;
+}
+
+html,
+body,
+#root {
+  min-height: 100%;
+}
+
+/* Itens de grid/flex podem encolher: sem isso, textos com "truncate" alargam a pagina no celular */
+.grid > *,
+.flex > * {
+  min-width: 0;
+}
+
+body {
+  margin: 0;
+  background-color: var(--color-noite);
+  /* Ladrilho xadrez de 8px que imita fundo de RPG 16-bit */
+  background-image:
+    linear-gradient(45deg, #11142a 25%, transparent 25%),
+    linear-gradient(-45deg, #11142a 25%, transparent 25%),
+    linear-gradient(45deg, transparent 75%, #11142a 75%),
+    linear-gradient(-45deg, transparent 75%, #11142a 75%);
+  background-size: 16px 16px;
+  background-position: 0 0, 0 8px, 8px -8px, -8px 0;
+  color: var(--color-texto);
+  font-family: var(--font-pixel);
+  font-size: 16px;
+  line-height: 1.35;
+  -webkit-font-smoothing: none;
+  -moz-osx-font-smoothing: unset;
+  font-smooth: never;
+  text-rendering: optimizeSpeed;
+}
+
+::selection {
+  background: var(--color-ouro);
+  color: var(--color-sombra);
+}
+
+/* --- Barra de rolagem pixelada --- */
+::-webkit-scrollbar {
+  width: 12px;
+  height: 12px;
+}
+::-webkit-scrollbar-track {
+  background: var(--color-noite-2);
+}
+::-webkit-scrollbar-thumb {
+  background: var(--color-painel-2);
+  border: 2px solid var(--color-sombra);
+}
+
+@layer components {
+  /* Caixa de dialogo RPG: borda branca de 4px + contorno escuro + sombra dura */
+  .caixa-rpg {
+    position: relative;
+    background: var(--color-painel);
+    border: 4px solid var(--color-borda);
+    box-shadow:
+      0 0 0 4px var(--color-sombra),
+      8px 8px 0 4px rgba(0, 0, 0, 0.55),
+      inset 0 0 0 4px var(--color-painel-2);
+    padding: 20px;
+  }
+  .caixa-rpg-escura {
+    background: var(--color-noite-2);
+    border: 4px solid var(--color-painel-2);
+    box-shadow: 0 0 0 4px var(--color-sombra);
+    padding: 12px;
+  }
+  .caixa-papel {
+    background: var(--color-papel);
+    color: var(--color-tinta);
+    border: 4px solid var(--color-tinta);
+    box-shadow: 0 0 0 4px var(--color-sombra), 6px 6px 0 4px rgba(0, 0, 0, 0.5);
+  }
+
+  /* Titulos em Press Start 2P (tamanhos multiplos de 8px) */
+  .titulo-pixel {
+    font-family: var(--font-titulo);
+    letter-spacing: 0;
+    line-height: 1.5;
+    /* sombra proporcional: 1px em 8px, 2px em 16px, 3px em 24px */
+    text-shadow: 0.125em 0.125em 0 var(--color-sombra);
+  }
+
+  /* Botao pixelado com afundamento ao clicar */
+  .botao-pixel {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 8px;
+    font-family: var(--font-titulo);
+    font-size: 8px;
+    line-height: 1.6;
+    /* Sem text-transform: Press Start 2P nao tem MAIUSCULAS acentuadas (ver APRENDIZADOS) */
+    padding: 10px 14px;
+    color: var(--color-sombra);
+    background: var(--color-ouro);
+    border: 4px solid var(--color-sombra);
+    box-shadow: inset -4px -4px 0 var(--color-ouro-escuro), inset 4px 4px 0 #fff2a8, 0 4px 0 var(--color-sombra);
+    cursor: pointer;
+    user-select: none;
+    transition: transform 60ms steps(1);
+  }
+  .botao-pixel:hover:not(:disabled) {
+    filter: brightness(1.08);
+  }
+  .botao-pixel:active:not(:disabled) {
+    transform: translateY(4px);
+    box-shadow: inset 4px 4px 0 var(--color-ouro-escuro), 0 0 0 var(--color-sombra);
+  }
+  .botao-pixel:disabled {
+    cursor: not-allowed;
+    background: #5a5f80;
+    color: #2a2d44;
+    box-shadow: inset -4px -4px 0 #44485f, inset 4px 4px 0 #74799c;
+  }
+  .botao-pixel.verde {
+    background: var(--color-gramado);
+    box-shadow: inset -4px -4px 0 var(--color-gramado-escuro), inset 4px 4px 0 #a8e070, 0 4px 0 var(--color-sombra);
+  }
+  .botao-pixel.vermelho {
+    background: var(--color-perigo);
+    color: #fff;
+    box-shadow: inset -4px -4px 0 var(--color-perigo-escuro), inset 4px 4px 0 #ff8a8a, 0 4px 0 var(--color-sombra);
+  }
+  .botao-pixel.azul {
+    background: var(--color-celeste);
+    box-shadow: inset -4px -4px 0 #3870e0, inset 4px 4px 0 #c8e8ff, 0 4px 0 var(--color-sombra);
+  }
+  .botao-pixel.fantasma {
+    background: var(--color-painel-2);
+    color: var(--color-texto);
+    box-shadow: inset -4px -4px 0 #1a1f40, inset 4px 4px 0 #4a55a0, 0 4px 0 var(--color-sombra);
+  }
+  .botao-pixel.grande {
+    font-size: 16px;
+    padding: 14px 20px;
+  }
+
+  /* Campo de texto pixelado */
+  .campo-pixel {
+    font-family: var(--font-pixel);
+    font-size: 16px;
+    color: var(--color-texto);
+    background: var(--color-sombra);
+    border: 4px solid var(--color-painel-2);
+    box-shadow: inset 4px 4px 0 #000;
+    padding: 8px 10px;
+    outline: none;
+    width: 100%;
+  }
+  .campo-pixel:focus {
+    border-color: var(--color-ouro);
+  }
+  .campo-pixel::placeholder {
+    color: #4c5380;
+  }
+
+  .rotulo-pixel {
+    display: block;
+    font-family: var(--font-titulo);
+    font-size: 8px;
+    color: var(--color-ouro);
+    margin-bottom: 8px;
+  }
+
+  /* Etiqueta/selo pequeno */
+  .selo-pixel {
+    display: inline-block;
+    font-family: var(--font-titulo);
+    font-size: 8px;
+    line-height: 1;
+    padding: 4px 6px;
+    border: 2px solid var(--color-sombra);
+    background: var(--color-painel-2);
+    color: var(--color-texto);
+    white-space: nowrap;
+  }
+
+  /* Tabelas em Silkscreen */
+  .tabela-pixel {
+    width: 100%;
+    border-collapse: collapse;
+    font-family: var(--font-pixel);
+    font-size: 14px;
+  }
+  .tabela-pixel th {
+    font-family: var(--font-titulo);
+    font-size: 8px;
+    text-align: left;
+    color: var(--color-ouro);
+    padding: 8px 6px;
+    border-bottom: 4px solid var(--color-painel-2);
+    position: sticky;
+    top: 0;
+    background: var(--color-noite-2);
+  }
+  .tabela-pixel td {
+    padding: 6px;
+    border-bottom: 2px solid #1b2040;
+  }
+  .tabela-pixel tr:hover td {
+    background: #1d2348;
+  }
+
+  /* Abas do menu */
+  .aba-pixel {
+    font-family: var(--font-titulo);
+    font-size: 8px;
+    padding: 12px 14px;
+    background: var(--color-noite-2);
+    color: var(--color-apagado);
+    border: 4px solid var(--color-sombra);
+    border-bottom: none;
+    cursor: pointer;
+  }
+  .aba-pixel[aria-selected="true"] {
+    background: var(--color-painel);
+    color: var(--color-ouro);
+    box-shadow: inset 0 4px 0 var(--color-ouro);
+  }
+}
+
+/* --- Animacoes em degraus (steps) para manter o visual pixelado --- */
+@keyframes pulso-pixel {
+  0%, 100% { transform: scale(1); }
+  50% { transform: scale(1.06); }
+}
+.pulso-pixel {
+  animation: pulso-pixel 1s steps(2) infinite;
+}
+
+@keyframes flutuar-pixel {
+  0%, 100% { transform: translateY(0); }
+  50% { transform: translateY(-4px); }
+}
+.flutuar-pixel {
+  animation: flutuar-pixel 1.2s steps(2) infinite;
+}
+
+@keyframes piscar-pixel {
+  0%, 49% { opacity: 1; }
+  50%, 100% { opacity: 0; }
+}
+.piscar-pixel {
+  animation: piscar-pixel 1s steps(1) infinite;
+}
+
+@keyframes entrar-pixel {
+  from { transform: translateY(16px); opacity: 0; }
+  to { transform: translateY(0); opacity: 1; }
+}
+.entrar-pixel {
+  animation: entrar-pixel 200ms steps(4) both;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .pulso-pixel,
+  .flutuar-pixel,
+  .piscar-pixel,
+  .entrar-pixel {
+    animation: none;
+  }
+}

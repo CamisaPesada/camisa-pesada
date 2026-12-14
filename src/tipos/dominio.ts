@@ -1,0 +1,170 @@
+// Tipos centrais do dominio do jogo (camelCase no TypeScript; snake_case no banco).
+
+export type Posicao = 'GOL' | 'ZAG' | 'LAT' | 'VOL' | 'MEI' | 'ATA'
+export const POSICOES: readonly Posicao[] = ['GOL', 'ZAG', 'LAT', 'VOL', 'MEI', 'ATA']
+export const NOME_POSICAO: Record<Posicao, string> = {
+  GOL: 'Goleiro',
+  ZAG: 'Zagueiro',
+  LAT: 'Lateral',
+  VOL: 'Volante',
+  MEI: 'Meia',
+  ATA: 'Atacante',
+}
+
+export type Divisao = 'A' | 'B'
+export type FormatoLiga = 'turno_unico' | 'turno_returno'
+export type StatusLiga = 'lobby' | 'mercado' | 'temporada' | 'mata_mata' | 'entre_temporadas'
+export type Arquetipo = 'estrategista' | 'negociador' | 'paizao' | 'olheiro'
+export type TracoRPG = 'copero' | 'lider' | 'irregular' | 'canela_vidro'
+export type OrigemJogador = 'importado' | 'ficticio' | 'base' | 'ia'
+
+export type PadraoUniforme =
+  | 'liso'
+  | 'listras_verticais'
+  | 'faixa_diagonal'
+  | 'listras_horizontais'
+  | 'dividido'
+  | 'tricolor'
+export type Gola = 'redonda' | 'v' | 'polo'
+export type Manga = 'curta' | 'longa'
+
+/** Escudo 24x24 em JSON leve: '.' = transparente, 'a'..'x' = indice 0..23 da PALETA_RETRO. */
+export interface Escudo {
+  versao: 1
+  pixels: string
+}
+
+export interface Uniforme {
+  padrao: PadraoUniforme
+  /** [primaria, secundaria, detalhes] em hex (#rrggbb) */
+  cores: [string, string, string]
+  gola: Gola
+  manga: Manga
+  patrocinio: string
+}
+
+export interface Perfil {
+  id: string
+  apelido: string
+}
+
+export interface Liga {
+  id: string
+  codigo: string
+  nome: string
+  criadorId: string
+  formato: FormatoLiga
+  orcamentoInicial: number
+  status: StatusLiga
+  temporadaAtual: number
+  rodadaAtual: number
+  seed: number
+  criadoEm: string
+}
+
+export interface LigaResumo extends Liga {
+  criadorApelido: string
+  vagasHumanas: number
+  totalJogadores: number
+}
+
+export interface NivelEstadio {
+  arquibancada: number
+  gramado: number
+  ct: number
+  iluminacao: number
+}
+
+export interface Clube {
+  id: string
+  ligaId: string
+  donoId: string | null
+  donoApelido: string | null
+  ehIa: boolean
+  divisao: Divisao
+  vaga: number
+  nome: string
+  sigla: string
+  estado: string
+  cidade: string
+  lat: number
+  lng: number
+  fundacao: number
+  lema: string
+  nomeEstadio: string
+  escudo: Escudo
+  uniformeTitular: Uniforme
+  uniformeReserva: Uniforme
+  arquetipo: Arquetipo | null
+  forjaConcluida: boolean
+  estadio: NivelEstadio
+  caixa: number
+  moral: number
+  entrosamento: number
+  formacao: string
+  postura: string
+  mantoSagrado: boolean
+  pressaoArquibancada: boolean
+  rituaisUsados: string[]
+}
+
+/** Linha crua vinda do CSV/JSON do usuario. */
+export interface JogadorImportado {
+  nome: string
+  posicao: Posicao
+  overall: number
+}
+
+/** Jogador pronto para gravar no banco (tracos/idade/precos ja sorteados). */
+export interface NovoJogador extends JogadorImportado {
+  potencial: number
+  idade: number
+  tracos: TracoRPG[]
+  precoBase: number
+  salario: number
+  valorMercado: number
+  origem: OrigemJogador
+}
+
+export interface Jogador extends NovoJogador {
+  id: string
+  ligaId: string
+  clubeId: string | null
+}
+
+/** Clube gerado (IA ou vaga) antes de ir para o banco. */
+export interface NovoClube {
+  divisao: Divisao
+  vaga: number
+  nome: string
+  sigla: string
+  estado: string
+  cidade: string
+  lat: number
+  lng: number
+  fundacao: number
+  lema: string
+  nomeEstadio: string
+  escudo: Escudo
+  uniformeTitular: Uniforme
+  uniformeReserva: Uniforme
+}
+
+export interface NovaLiga {
+  nome: string
+  formato: FormatoLiga
+  orcamentoInicial: number
+}
+
+/** Dados que o tecnico informa ao assumir uma vaga no lobby. */
+export interface DadosVaga {
+  nome: string
+  sigla: string
+  estado: string
+  cidade: string
+  lat: number
+  lng: number
+  escudo: Escudo
+  uniformeTitular: Uniforme
+  uniformeReserva: Uniforme
+}

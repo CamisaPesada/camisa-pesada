@@ -1,0 +1,49 @@
+// Raiz do jogo: escolhe a tela pela rota (#/...) e exibe camadas globais
+// (avisos, Manual do Cartola e faixa do modo local de teste).
+import { Avisos } from './componentes/Avisos'
+import { Carregando } from './componentes/Carregando'
+import { ManualCartola } from './componentes/ManualCartola'
+import { JogoProvider, useJogo } from './contexto/JogoContexto'
+import { useRota } from './lib/rota'
+import { TelaEntrada } from './telas/TelaEntrada'
+import { TelaLobby } from './telas/TelaLobby'
+import { TelaSede } from './telas/sede/TelaSede'
+
+function FaixaModoLocal() {
+  const { repo } = useJogo()
+  if (repo.modo !== 'local') return null
+  return (
+    <div className="border-b-4 border-sombra bg-ouro px-3 py-1 text-center font-pixel text-[13px] text-sombra">
+      MODO LOCAL DE TESTE (sem Supabase): dados só neste navegador. Cada aba = um amigo. Preencha o .env para jogar online.
+    </div>
+  )
+}
+
+function Roteador() {
+  const rota = useRota()
+  const { perfil, carregandoSessao } = useJogo()
+
+  if (carregandoSessao) return <Carregando texto="Conectando" />
+  // Lobby e Sede exigem login. A URL e mantida: depois do login o tecnico
+  // cai direto na liga do link que recebeu do amigo.
+  if (!perfil) return <TelaEntrada />
+  switch (rota.tela) {
+    case 'entrada':
+      return <TelaEntrada />
+    case 'lobby':
+      return <TelaLobby key={rota.ligaId} ligaId={rota.ligaId} aba={rota.aba} />
+    case 'sede':
+      return <TelaSede key={rota.ligaId} ligaId={rota.ligaId} aba={rota.aba} />
+  }
+}
+
+export default function App() {
+  return (
+    <JogoProvider>
+      <FaixaModoLocal />
+      <Roteador />
+      <ManualCartola />
+      <Avisos />
+    </JogoProvider>
+  )
+}

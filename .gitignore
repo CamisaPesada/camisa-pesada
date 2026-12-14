@@ -1,0 +1,26 @@
+# Dependencias e build
+node_modules
+dist
+dist-ssr
+
+# Chaves secretas do Supabase: NUNCA sobem para o GitHub
+.env
+.env.*
+!.env.example
+*.local
+
+# Logs
+logs
+*.log
+npm-debug.log*
+
+# Editor / sistema
+.vscode/*
+!.vscode/extensions.json
+.idea
+.DS_Store
+Thumbs.db
+*.sw?
+
+# Vercel
+.vercel

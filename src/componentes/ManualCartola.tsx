@@ -1,0 +1,205 @@
+// Manual do Cartola: regras do jogo com numeros exatos (botao "?" no topo).
+import { useState, type ReactNode } from 'react'
+import { useJogo } from '../contexto/JogoContexto'
+import {
+  CAPACIDADE_ARQUIBANCADA,
+  ELENCO_MINIMO,
+  INCREMENTO_LANCE,
+  MULTIPLICADOR_MULTA,
+  precoBasePorOvr,
+  salarioPorRodada,
+} from '../lib/economia'
+import { formatarDinheiro, formatarNumero } from '../lib/formatacao'
+import { INFO_TRACOS } from '../lib/tracos'
+import type { TracoRPG } from '../tipos/dominio'
+import { Modal } from './Modal'
+
+type Secao = 'basico' | 'economia' | 'mercado' | 'rpg' | 'estadio' | 'liga'
+
+const SECOES: Array<[Secao, string]> = [
+  ['basico', 'Começo'],
+  ['economia', 'Economia'],
+  ['mercado', 'Mercado'],
+  ['rpg', 'RPG'],
+  ['estadio', 'Estádio'],
+  ['liga', 'Liga'],
+]
+
+const ARQUETIPOS: Array<[string, string]> = [
+  ['O Estrategista', 'Táticas atingem entrosamento máximo 2x mais rápido.'],
+  ['O Negociador', 'Jogadores aceitam salários 15% menores e os lances mínimos no leilão são reduzidos.'],
+  ['O Paizão', 'O moral nunca despenca após derrotas e lesões leves curam 1 rodada antes.'],
+  ['O Olheiro', 'Revela na hora o potencial oculto e os Traços RPG de todo o mercado.'],
+]
+
+function Topico({ titulo, children }: { titulo: string; children: ReactNode }) {
+  return (
+    <section className="mb-4">
+      <h3 className="titulo-pixel mb-2 text-[8px] text-ouro">{titulo}</h3>
+      <div className="font-pixel text-[15px] leading-snug text-texto">{children}</div>
+    </section>
+  )
+}
+
+export function ManualCartola() {
+  const { manualAberto, fecharManual, dicasAtivas, reativarDicas } = useJogo()
+  const [secao, setSecao] = useState<Secao>('basico')
+  const tabelaOvr = [50, 55, 60, 65, 70, 75, 80, 85, 88, 90, 92, 95]
+
+  return (
+    <Modal aberto={manualAberto} titulo="Manual do Cartola" aoFechar={fecharManual} largura="lg">
+      <div className="mb-4 flex flex-wrap gap-1" role="tablist">
+        {SECOES.map(([id, nome]) => (
+          <button key={id} type="button" role="tab" aria-selected={secao === id} className="aba-pixel" onClick={() => setSecao(id)}>
+            {nome}
+          </button>
+        ))}
+      </div>
+      <div className="caixa-rpg-escura max-h-[60vh] overflow-y-auto">
+        {secao === 'basico' && (
+          <>
+            <Topico titulo="O que é">
+              Gestão de futebol entre amigos com alma de RPG de mesa. Cada amigo comanda um clube; as vagas restantes da
+              Série A e da Série B (20 + 20) ficam com a IA.
+            </Topico>
+            <Topico titulo="Passo a passo">
+              1. Entre com apelido + PIN. 2. Crie uma liga ou entre com o código. 3. Assuma uma vaga no lobby. 4. Forje
+              seu clube (escudo, uniforme, arquétipo). 5. Monte o elenco no Mercado Inicial. 6. Jogue as rodadas!
+            </Topico>
+            <Topico titulo="Botão guia">
+              O botão amarelo pulsando no canto inferior direito sempre mostra a próxima ação obrigatória.
+            </Topico>
+            <Topico titulo="Dicas do Velho Cartola">
+              {dicasAtivas ? 'As dicas estão ligadas.' : 'As dicas estão desligadas.'}{' '}
+              <button type="button" className="botao-pixel azul ml-2" onClick={reativarDicas}>
+                Rever todas as dicas
+              </button>
+            </Topico>
+          </>
+        )}
+        {secao === 'economia' && (
+          <>
+            <Topico titulo="Orçamento igualitário">
+              Todo clube humano começa com o mesmo orçamento (padrão {formatarDinheiro(100_000_000)}).
+            </Topico>
+            <Topico titulo="Preço base pelo OVR (curva exponencial)">
+              <table className="tabela-pixel mt-2">
+                <thead>
+                  <tr>
+                    <th>OVR</th>
+                    <th>Preço Base</th>
+                    <th>Salário / rodada</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {tabelaOvr.map((ovr) => (
+                    <tr key={ovr}>
+                      <td>{ovr}</td>
+                      <td>{formatarDinheiro(precoBasePorOvr(ovr))}</td>
+                      <td>{formatarDinheiro(salarioPorRodada(precoBasePorOvr(ovr)))}</td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </Topico>
+            <Topico titulo="Salários">
+              1,5% do preço base por rodada disputada, descontados após cada jogo. Bilheteria + cota da liga compensam (a
+              Série A recebe o dobro da cota da Série B).
+            </Topico>
+          </>
+        )}
+        {secao === 'mercado' && (
+          <>
+            <Topico titulo="Elenco mínimo">{ELENCO_MINIMO} jogadores. Ninguém começa o campeonato com menos.</Topico>
+            <Topico titulo="Trava anti-falência (cadeado)">
+              O jogo reserva dinheiro para completar as {ELENCO_MINIMO} vagas pelo menor preço da liga e bloqueia
+              qualquer lance que impediria isso.
+            </Topico>
+            <Topico titulo="Rodadas de mercado">
+              Seleção oculta → apuração (0 interessados: segue livre; 1: compra pelo preço base; 2+: leilão) → leilão ao
+              vivo (15s, volta para 8s a cada lance, mínimo +{formatarDinheiro(INCREMENTO_LANCE)}) → repete até todos
+              terem {ELENCO_MINIMO}.
+            </Topico>
+            <Topico titulo="Mercado contínuo">
+              Multa rescisória ({MULTIPLICADOR_MULTA}x o valor de mercado), trocas diretas (jogador + dinheiro) e
+              Peneira da Base (1x por temporada, 3 cartas de jovens de 17 a 19 anos).
+            </Topico>
+          </>
+        )}
+        {secao === 'rpg' && (
+          <>
+            <Topico titulo="Arquétipos do técnico">
+              <ul className="space-y-1">
+                {ARQUETIPOS.map(([nome, efeito]) => (
+                  <li key={nome}>
+                    <span className="text-celeste">{nome}:</span> {efeito}
+                  </li>
+                ))}
+              </ul>
+            </Topico>
+            <Topico titulo="Traços RPG dos atletas">
+              <ul className="space-y-1">
+                {(Object.keys(INFO_TRACOS) as TracoRPG[]).map((t) => (
+                  <li key={t}>
+                    <span style={{ color: INFO_TRACOS[t].cor }}>{INFO_TRACOS[t].nome}:</span> {INFO_TRACOS[t].efeito}
+                  </li>
+                ))}
+              </ul>
+            </Topico>
+            <Topico titulo="Mística">
+              Manto Sagrado: 4 vitórias seguidas com o uniforme reserva = +2 de moral fora de casa até perder. Pressão
+              da Arquibancada: 3 derrotas seguidas em casa. Rituais (1x por temporada): Bicho Dobrado, Treino Secreto e
+              Caldeirão Lotado.
+            </Topico>
+          </>
+        )}
+        {secao === 'estadio' && (
+          <>
+            <Topico titulo="Igualdade inicial">
+              Todos começam no Nível 1: Campo Municipal (Alçapão) com {formatarNumero(CAPACIDADE_ARQUIBANCADA[1])}{' '}
+              lugares.
+            </Topico>
+            <Topico titulo="4 setores (níveis 1 a 5)">
+              <ul className="space-y-1">
+                <li>
+                  <span className="text-celeste">Arquibancadas:</span> capacidade{' '}
+                  {[1, 2, 3, 4, 5].map((n) => formatarNumero(CAPACIDADE_ARQUIBANCADA[n])).join(' / ')}.
+                </li>
+                <li>
+                  <span className="text-celeste">Gramado:</span> níveis 1-2 esburacados (jogo físico, risco de lesão
+                  dobrado); nível 5 tapete (bônus em passe e controle).
+                </li>
+                <li>
+                  <span className="text-celeste">CT & DM:</span> recupera energia mais rápido e encurta lesões.
+                </li>
+                <li>
+                  <span className="text-celeste">Iluminação:</span> libera jogos noturnos, bônus de cota de TV e
+                  intimidação (Caldeirão).
+                </li>
+              </ul>
+            </Topico>
+          </>
+        )}
+        {secao === 'liga' && (
+          <>
+            <Topico titulo="Formato">
+              Pontos corridos (turno único: 19 rodadas; turno e returno: 38 rodadas) em cada série.
+            </Topico>
+            <Topico titulo="Mata-mata do G4">
+              Os 4 primeiros de cada série jogam semifinais (1º x 4º e 2º x 3º) e a Final, com premiação para campeão,
+              vice, 3º e 4º.
+            </Topico>
+            <Topico titulo="Acesso e rebaixamento">
+              Os 4 últimos da Série A caem; os 4 primeiros da Série B sobem.
+            </Topico>
+            <Topico titulo="Temporadas infinitas">
+              Ao fim da Final: troféus, +1 ano de idade para todos, evolução dos jovens, aposentadoria aos 34+ e uma nova
+              temporada começa. Ídolos com 4+ temporadas no clube podem ter a camisa aposentada ou virar Auxiliar
+              Técnico.
+            </Topico>
+          </>
+        )}
+      </div>
+    </Modal>
+  )
+}

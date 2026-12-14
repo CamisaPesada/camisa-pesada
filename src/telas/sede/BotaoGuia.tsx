@@ -1,0 +1,50 @@
+// Botao Guia Pulsante (canto inferior direito): mostra a proxima acao obrigatoria.
+import { ChevronRight } from 'lucide-react'
+import { navegar, type AbaSede } from '../../lib/rota'
+import { som } from '../../lib/som'
+import type { Jogador, LigaResumo } from '../../tipos/dominio'
+import { ELENCO_MINIMO } from '../../lib/economia'
+
+interface Props {
+  liga: LigaResumo
+  souCriador: boolean
+  elenco: Jogador[]
+  abaAtual: AbaSede
+}
+
+interface Acao {
+  texto: string
+  executar: () => void
+}
+
+function proximaAcao({ liga, souCriador, elenco, abaAtual }: Props): Acao {
+  if (liga.status === 'lobby') {
+    if (souCriador && liga.totalJogadores === 0) {
+      return { texto: 'Importar Jogadores', executar: () => navegar({ tela: 'lobby', ligaId: liga.id, aba: 'jogadores' }) }
+    }
+    if (abaAtual !== 'mercado' && liga.totalJogadores > 0) {
+      return { texto: 'Estudar o Mercado', executar: () => navegar({ tela: 'sede', ligaId: liga.id, aba: 'mercado' }) }
+    }
+    return { texto: 'Ver Lobby da Liga', executar: () => navegar({ tela: 'lobby', ligaId: liga.id, aba: 'vagas' }) }
+  }
+  if (elenco.length < ELENCO_MINIMO) {
+    return { texto: 'Ir para o Mercado', executar: () => navegar({ tela: 'sede', ligaId: liga.id, aba: 'mercado' }) }
+  }
+  return { texto: 'Ver Tabela', executar: () => navegar({ tela: 'sede', ligaId: liga.id, aba: 'liga' }) }
+}
+
+export function BotaoGuia(props: Props) {
+  const acao = proximaAcao(props)
+  return (
+    <button
+      type="button"
+      className="botao-pixel grande pulso-pixel fixed bottom-4 right-4 z-30 !text-[8px] sm:!text-[16px]"
+      onClick={() => {
+        som.confirmar()
+        acao.executar()
+      }}
+    >
+      {acao.texto} <ChevronRight size={20} strokeWidth={4} />
+    </button>
+  )
+}

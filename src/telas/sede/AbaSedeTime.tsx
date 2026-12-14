@@ -1,0 +1,225 @@
+// Aba 1 da Sede: identidade do clube, proximo adversario, Gazeta, Sala de Trofeus e resumo do elenco.
+import { CalendarDays, Newspaper, Trophy } from 'lucide-react'
+import { useState } from 'react'
+import { CamisaPixel } from '../../componentes/CamisaPixel'
+import { Dica } from '../../componentes/Dica'
+import { EscudoPixel } from '../../componentes/EscudoPixel'
+import { Modal } from '../../componentes/Modal'
+import { ELENCO_MINIMO } from '../../lib/economia'
+import { formatarDinheiro } from '../../lib/formatacao'
+import { UF_POR_SIGLA } from '../../lib/geografia'
+import { NOME_POSICAO, POSICOES, type Clube, type Jogador, type LigaResumo } from '../../tipos/dominio'
+
+interface Props {
+  clube: Clube
+  liga: LigaResumo
+  clubes: Clube[]
+  elenco: Jogador[]
+  livres: Jogador[]
+}
+
+const NOME_ARQUETIPO = {
+  estrategista: 'O Estrategista',
+  negociador: 'O Negociador',
+  paizao: 'O Paizão',
+  olheiro: 'O Olheiro',
+} as const
+
+function CardIdentidade({ clube }: { clube: Clube }) {
+  return (
+    <section className="caixa-rpg flex flex-col items-center gap-3 text-center">
+      <EscudoPixel escudo={clube.escudo} escala={5} titulo={`Escudo do ${clube.nome}`} />
+      <h2 className="titulo-pixel text-[16px] text-ouro">{clube.nome}</h2>
+      <p className="font-pixel text-[14px] text-apagado">
+        {clube.cidade} / {UF_POR_SIGLA[clube.estado]?.nome ?? clube.estado} • Fundado em {clube.fundacao}
+      </p>
+      {clube.lema && <p className="font-pixel text-[15px] text-celeste">"{clube.lema}"</p>}
+      <div className="flex gap-4">
+        <div>
+          <CamisaPixel uniforme={clube.uniformeTitular} escala={3} titulo="Uniforme titular" />
+          <p className="font-pixel text-[12px] text-apagado">Titular</p>
+        </div>
+        <div>
+          <CamisaPixel uniforme={clube.uniformeReserva} escala={3} titulo="Uniforme reserva" />
+          <p className="font-pixel text-[12px] text-apagado">Reserva</p>
+        </div>
+      </div>
+      <div className="w-full space-y-1 text-left font-pixel text-[14px]">
+        <p>
+          <span className="text-apagado">Estádio:</span> {clube.nomeEstadio}
+        </p>
+        <p>
+          <span className="text-apagado">Patrocínio:</span> {clube.uniformeTitular.patrocinio}
+        </p>
+        <p>
+          <span className="text-apagado">Arquétipo:</span>{' '}
+          {clube.arquetipo ? NOME_ARQUETIPO[clube.arquetipo] : <span className="text-ouro">a definir na Forja do Clube</span>}
+        </p>
+      </div>
+    </section>
+  )
+}
+
+function CardProximoAdversario({ clube, liga, clubes }: { clube: Clube; liga: LigaResumo; clubes: Clube[] }) {
+  const rodadas = liga.formato === 'turno_unico' ? 19 : 38
+  const vizinhos = clubes.filter((c) => c.id !== clube.id && c.divisao === clube.divisao && c.estado === clube.estado)
+  return (
+    <section className="caixa-rpg">
+      <h3 className="titulo-pixel mb-3 flex items-center gap-2 text-[8px] text-ouro">
+        <CalendarDays size={14} /> Próximo Adversário
+      </h3>
+      <p className="font-pixel text-[15px]">
+        O calendário de {rodadas} rodadas da Série {clube.divisao} é sorteado assim que o Mercado Inicial terminar.
+      </p>
+      {vizinhos.length > 0 ? (
+        <div className="mt-3">
+          <p className="mb-2 font-pixel text-[14px] text-apagado">Vizinhos de estado na sua série (cheiro de clássico):</p>
+          <div className="flex flex-wrap gap-2">
+            {vizinhos.map((c) => (
+              <span key={c.id} className="flex items-center gap-2 border-4 border-sombra bg-noite-2 px-2 py-1">
+                <EscudoPixel escudo={c.escudo} escala={1} />
+                <span className="font-pixel text-[14px]">{c.nome}</span>
+              </span>
+            ))}
+          </div>
+        </div>
+      ) : (
+        <p className="mt-3 font-pixel text-[14px] text-apagado">Nenhum rival do seu estado na Série {clube.divisao}: toda viagem será longa!</p>
+      )}
+    </section>
+  )
+}
+
+function manchetesPreTemporada(clube: Clube, liga: LigaResumo, clubes: Clube[], livres: Jogador[]): string[] {
+  const humanos = clubes.filter((c) => c.donoId)
+  const craque = [...livres].sort((a, b) => b.overall - a.overall)[0]
+  const lista = [
+    `${clube.nome.toUpperCase()} APRESENTA NOVO COMANDANTE: ${(clube.donoApelido ?? 'o professor').toUpperCase()}!`,
+    `"${liga.nome}" reúne ${humanos.length} técnico${humanos.length === 1 ? '' : 's'} humano${humanos.length === 1 ? '' : 's'} e ${40 - humanos.length} clubes da IA.`,
+  ]
+  if (craque) {
+    lista.push(`Mercado ferve: ${craque.nome} (${craque.posicao}, OVR ${craque.overall}) é o nome mais cobiçado. Preço base: ${formatarDinheiro(craque.precoBase)}.`)
+  } else {
+    lista.push('Bastidores: banco de jogadores ainda vazio, empresários aguardam a lista oficial.')
+  }
+  lista.push(`Torcida do ${clube.sigla} sonha com reformas no ${clube.nomeEstadio}.`)
+  return lista
+}
+
+function CardGazeta(props: { clube: Clube; liga: LigaResumo; clubes: Clube[]; livres: Jogador[] }) {
+  const [aberta, setAberta] = useState(false)
+  const manchetes = manchetesPreTemporada(props.clube, props.liga, props.clubes, props.livres)
+  return (
+    <section className="caixa-papel p-4">
+      <div className="mb-2 flex items-center justify-between border-b-4 border-tinta pb-2">
+        <h3 className="titulo-pixel !text-[8px] !text-tinta ![text-shadow:none] sm:!text-[16px]">A GAZETA DA RODADA</h3>
+        <Newspaper size={18} />
+      </div>
+      <p className="mb-1 font-pixel text-[12px] uppercase">Edição especial de pré-temporada</p>
+      <p className="font-pixel text-[16px] font-bold leading-snug">{manchetes[0]}</p>
+      <button type="button" className="botao-pixel mt-3" onClick={() => setAberta(true)}>
+        Ler o jornal
+      </button>
+      <Modal aberto={aberta} titulo="A Gazeta da Rodada" aoFechar={() => setAberta(false)}>
+        <article className="caixa-papel p-5">
+          <p className="titulo-pixel mb-1 text-center !text-[16px] !text-tinta ![text-shadow:none]">A GAZETA</p>
+          <p className="mb-4 border-y-4 border-tinta py-1 text-center font-pixel text-[12px] uppercase">
+            {props.liga.nome} • Temporada {props.liga.temporadaAtual} • Pré-temporada
+          </p>
+          <h4 className="mb-3 font-pixel text-[20px] font-bold leading-tight">{manchetes[0]}</h4>
+          <ul className="space-y-2">
+            {manchetes.slice(1).map((m) => (
+              <li key={m} className="border-t-2 border-dashed border-tinta pt-2 font-pixel text-[15px]">
+                {m}
+              </li>
+            ))}
+          </ul>
+          <p className="mt-4 font-pixel text-[12px] italic">Nova edição após cada rodada: goleadas, zebras e contratações caras.</p>
+        </article>
+      </Modal>
+    </section>
+  )
+}
+
+function SalaDeTrofeus({ clube }: { clube: Clube }) {
+  const [aberta, setAberta] = useState(false)
+  return (
+    <>
+      <button type="button" className="botao-pixel grande w-full" onClick={() => setAberta(true)}>
+        <Trophy size={18} strokeWidth={3} /> Sala de Troféus
+      </button>
+      <Modal aberto={aberta} titulo={`Sala de Troféus — ${clube.sigla}`} aoFechar={() => setAberta(false)} largura="lg">
+        <div className="border-4 border-sombra bg-[#3a2414] p-4">
+          {[0, 1, 2].map((prateleira) => (
+            <div key={prateleira} className="mb-4 last:mb-0">
+              <div className="flex h-20 items-end justify-center gap-6">
+                {prateleira === 1 ? (
+                  <p className="pb-2 text-center font-pixel text-[15px] text-papel">
+                    Estante vazia. A história do {clube.nome} começa agora.
+                  </p>
+                ) : (
+                  <span className="pb-2 font-pixel text-[13px] text-[#a87850]">
+                    {prateleira === 0 ? 'Taças de campeão' : 'Camisas aposentadas dos ídolos'}
+                  </span>
+                )}
+              </div>
+              <div className="h-3 border-y-4 border-[#1e1008] bg-[#8a5a30]" />
+            </div>
+          ))}
+        </div>
+      </Modal>
+    </>
+  )
+}
+
+function ResumoElenco({ clube, elenco }: { clube: Clube; elenco: Jogador[] }) {
+  const folha = elenco.reduce((s, j) => s + j.salario, 0)
+  const media = elenco.length ? Math.round(elenco.reduce((s, j) => s + j.overall, 0) / elenco.length) : 0
+  return (
+    <section className="caixa-rpg">
+      <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
+        <h3 className="titulo-pixel text-[8px] text-ouro">Resumo do Elenco</h3>
+        <Dica texto={`Mínimo obrigatório: ${ELENCO_MINIMO} atletas para disputar o campeonato.`}>
+          <span className={`selo-pixel ${elenco.length >= ELENCO_MINIMO ? '!bg-gramado !text-sombra' : '!bg-perigo !text-white'}`}>
+            {elenco.length}/{ELENCO_MINIMO}
+          </span>
+        </Dica>
+      </div>
+      <div className="mb-3 grid grid-cols-3 gap-2 sm:grid-cols-6">
+        {POSICOES.map((p) => (
+          <Dica key={p} texto={`${NOME_POSICAO[p]}: ${elenco.filter((j) => j.posicao === p).length} no elenco`}>
+            <span className="flex w-full flex-col items-center border-4 border-sombra bg-noite-2 py-2">
+              <span className="titulo-pixel text-[8px] text-apagado">{p}</span>
+              <span className="font-pixel text-[18px]">{elenco.filter((j) => j.posicao === p).length}</span>
+            </span>
+          </Dica>
+        ))}
+      </div>
+      {elenco.length === 0 ? (
+        <p className="font-pixel text-[15px] text-apagado">
+          Vestiário vazio. Os primeiros reforços do {clube.sigla} chegam no Mercado Inicial.
+        </p>
+      ) : (
+        <p className="font-pixel text-[15px]">
+          OVR médio {media} • Folha salarial {formatarDinheiro(folha)}/rodada
+        </p>
+      )}
+    </section>
+  )
+}
+
+export function AbaSedeTime({ clube, liga, clubes, elenco, livres }: Props) {
+  return (
+    <div className="grid gap-6 lg:grid-cols-[320px_1fr]">
+      <div className="space-y-6">
+        <CardIdentidade clube={clube} />
+        <SalaDeTrofeus clube={clube} />
+      </div>
+      <div className="space-y-6">
+        <CardProximoAdversario clube={clube} liga={liga} clubes={clubes} />
+        <CardGazeta clube={clube} liga={liga} clubes={clubes} livres={livres} />
+        <ResumoElenco clube={clube} elenco={elenco} />
+      </div>
+    </div>
+  )
+}

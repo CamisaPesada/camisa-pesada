@@ -1,0 +1,784 @@
+-- =====================================================================
+-- BRASFOOT RPG PIXEL ART — SCHEMA COMPLETO DO SUPABASE (PLANO GRATUITO)
+-- =====================================================================
+-- Como usar: Supabase > SQL Editor > New query > cole TUDO > Run.
+-- Este arquivo e IDEMPOTENTE: pode ser rodado varias vezes sem erro
+-- (sempre que o jogo ganhar novidades, basta colar e rodar de novo).
+--
+-- Regras do projeto respeitadas aqui:
+--  * Sem Storage: escudos (matriz 24x24) e uniformes sao JSON leve.
+--  * Sem Edge Functions: operacoes atomicas sao funcoes RPC em SQL.
+--  * Dinheiro sempre em bigint (inteiros, sem centavos).
+--  * RLS ligado em todas as tabelas. Dados secretos (PIN e interesses
+--    ocultos do mercado) so sao lidos por funcoes security definer.
+--  * Modelo de confianca: jogo entre amigos. Membros de uma liga podem
+--    atualizar dados da propria liga (processamento da IA e das rodadas).
+-- =====================================================================
+
+create extension if not exists pgcrypto with schema extensions;
+
+-- ---------------------------------------------------------------------
+-- 1. PERFIS (login por apelido + PIN sobre o Anonymous Sign-In)
+-- ---------------------------------------------------------------------
+create table if not exists public.perfis (
+  id uuid primary key references auth.users (id) on delete cascade,
+  apelido text not null,
+  criado_em timestamptz not null default now(),
+  atualizado_em timestamptz not null default now(),
+  constraint perfis_apelido_tamanho check (char_length(apelido) between 2 and 20)
+);
+create unique index if not exists perfis_apelido_unico on public.perfis (lower(apelido));
+
+-- PIN fica separado e SEM policy: ninguem le pelo navegador.
+create table if not exists public.perfis_segredos (
+  perfil_id uuid primary key references public.perfis (id) on delete cascade on update cascade,
+  pin_hash text not null
+);
+
+-- ---------------------------------------------------------------------
+-- 2. LIGAS
+-- ---------------------------------------------------------------------
+create table if not exists public.ligas (
+  id uuid primary key default gen_random_uuid(),
+  codigo text not null unique,
+  nome text not null,
+  criador_id uuid not null references public.perfis (id) on update cascade,
+  formato text not null default 'turno_returno',
+  orcamento_inicial bigint not null default 100000000,
+  status text not null default 'lobby',
+  temporada_atual integer not null default 1,
+  rodada_atual integer not null default 0,
+  seed bigint not null,
+  config jsonb not null default '{}'::jsonb,
+  criado_em timestamptz not null default now(),
+  atualizado_em timestamptz not null default now(),
+  constraint ligas_formato_valido check (formato in ('turno_unico', 'turno_returno')),
+  constraint ligas_status_valido check (status in ('lobby', 'mercado', 'temporada', 'mata_mata', 'entre_temporadas')),
+  constraint ligas_orcamento_valido check (orcamento_inicial between 10000000 and 1000000000)
+);
+create index if not exists ligas_status_idx on public.ligas (status);
+create index if not exists ligas_criador_idx on public.ligas (criador_id);
+
+-- ---------------------------------------------------------------------
+-- 3. CLUBES (40 por liga: 20 Serie A + 20 Serie B; IA ou humano)
+-- ---------------------------------------------------------------------
+create table if not exists public.clubes (
+  id uuid primary key default gen_random_uuid(),
+  liga_id uuid not null references public.ligas (id) on delete cascade,
+  dono_id uuid references public.perfis (id) on update cascade on delete set null,
+  eh_ia boolean not null default true,
+  divisao text not null,
+  vaga integer not null,
+  -- identidade
+  nome text not null,
+  sigla text not null,
+  estado text not null,
+  cidade text not null,
+  lat double precision not null,
+  lng double precision not null,
+  fundacao integer not null default 1920,
+  lema text not null default '',
+  nome_estadio text not null default 'Campo Municipal',
+  -- arte em JSON leve (sem Storage)
+  escudo jsonb not null,               -- {"versao":1,"pixels":"<576 chars>"}
+  uniforme_titular jsonb not null,     -- {"padrao","cores":[3 hex],"gola","manga","patrocinio"}
+  uniforme_reserva jsonb not null,
+  arquetipo text,
+  forja_concluida boolean not null default false,
+  -- estadio evolutivo (4 setores, niveis 1 a 5)
+  estadio_arquibancada smallint not null default 1,
+  estadio_gramado smallint not null default 1,
+  estadio_ct smallint not null default 1,
+  estadio_iluminacao smallint not null default 1,
+  -- financas e elenco
+  caixa bigint not null default 0,
+  moral smallint not null default 70,
+  entrosamento smallint not null default 30,
+  formacao text not null default '4-4-2',
+  postura text not null default 'equilibrado',
+  encerrou_compras boolean not null default false,
+  -- mistica
+  vitorias_seguidas_reserva integer not null default 0,
+  manto_sagrado boolean not null default false,
+  derrotas_seguidas_casa integer not null default 0,
+  pressao_arquibancada boolean not null default false,
+  rituais_usados jsonb not null default '[]'::jsonb,   -- ex.: ["bicho_dobrado"]
+  temporada_rituais integer not null default 1,
+  peneira_usada_temporada integer not null default 0,
+  criado_em timestamptz not null default now(),
+  atualizado_em timestamptz not null default now(),
+  constraint clubes_divisao_valida check (divisao in ('A', 'B')),
+  constraint clubes_vaga_valida check (vaga between 1 and 20),
+  constraint clubes_sigla_valida check (sigla ~ '^[A-Z]{3}$'),
+  constraint clubes_estado_valido check (estado ~ '^[A-Z]{2}$'),
+  constraint clubes_arquetipo_valido check (arquetipo is null or arquetipo in ('estrategista', 'negociador', 'paizao', 'olheiro')),
+  constraint clubes_niveis_validos check (
+    estadio_arquibancada between 1 and 5 and estadio_gramado between 1 and 5
+    and estadio_ct between 1 and 5 and estadio_iluminacao between 1 and 5),
+  constraint clubes_moral_valida check (moral between 0 and 100),
+  constraint clubes_entrosamento_valido check (entrosamento between 0 and 100),
+  constraint clubes_formacao_valida check (formacao in ('4-4-2', '4-3-3', '3-5-2', '4-2-3-1', '5-4-1')),
+  constraint clubes_postura_valida check (postura in ('retranca', 'defensivo', 'equilibrado', 'ofensivo', 'tudo_ou_nada'))
+);
+create index if not exists clubes_liga_idx on public.clubes (liga_id);
+create unique index if not exists clubes_vaga_unica on public.clubes (liga_id, divisao, vaga);
+create unique index if not exists clubes_um_por_dono on public.clubes (liga_id, dono_id) where dono_id is not null;
+create index if not exists clubes_dono_idx on public.clubes (dono_id);
+
+-- ---------------------------------------------------------------------
+-- 4. JOGADORES (importados por nome/posicao/OVR + tracos RPG sorteados)
+-- ---------------------------------------------------------------------
+create table if not exists public.jogadores (
+  id uuid primary key default gen_random_uuid(),
+  liga_id uuid not null references public.ligas (id) on delete cascade,
+  clube_id uuid references public.clubes (id) on delete set null,
+  nome text not null,
+  posicao text not null,
+  overall smallint not null,
+  potencial smallint not null,
+  idade smallint not null,
+  tracos text[] not null default '{}',
+  preco_base bigint not null,
+  salario bigint not null,
+  valor_mercado bigint not null,
+  numero_camisa smallint,
+  origem text not null default 'importado',
+  -- condicao
+  energia smallint not null default 100,
+  moral smallint not null default 70,
+  forma smallint not null default 0,
+  lesao_rodadas smallint not null default 0,
+  cartoes_amarelos smallint not null default 0,
+  suspenso_rodadas smallint not null default 0,
+  titular boolean not null default false,
+  -- temporada atual
+  jogos_temporada integer not null default 0,
+  minutos_temporada integer not null default 0,
+  gols_temporada integer not null default 0,
+  assistencias_temporada integer not null default 0,
+  soma_notas_temporada numeric(8, 2) not null default 0,
+  -- legado
+  temporadas_no_clube integer not null default 0,
+  historico jsonb not null default '[]'::jsonb,  -- [{temporada, clube_id, jogos, gols, nota_media}]
+  aposentado boolean not null default false,
+  criado_em timestamptz not null default now(),
+  atualizado_em timestamptz not null default now(),
+  constraint jogadores_posicao_valida check (posicao in ('GOL', 'ZAG', 'LAT', 'VOL', 'MEI', 'ATA')),
+  constraint jogadores_overall_valido check (overall between 40 and 99),
+  constraint jogadores_potencial_valido check (potencial between 40 and 99),
+  constraint jogadores_idade_valida check (idade between 15 and 45),
+  constraint jogadores_tracos_validos check (tracos <@ array['copero', 'lider', 'irregular', 'canela_vidro']::text[]),
+  constraint jogadores_origem_valida check (origem in ('importado', 'ficticio', 'base', 'ia')),
+  constraint jogadores_energia_valida check (energia between 0 and 100),
+  constraint jogadores_moral_valida check (moral between 0 and 100)
+);
+create index if not exists jogadores_liga_idx on public.jogadores (liga_id);
+create index if not exists jogadores_clube_idx on public.jogadores (clube_id);
+create index if not exists jogadores_livres_idx on public.jogadores (liga_id) where clube_id is null;
+
+-- ---------------------------------------------------------------------
+-- 5. MERCADO INICIAL POR RODADAS + LEILAO AO VIVO (estado persistente)
+-- ---------------------------------------------------------------------
+create table if not exists public.mercado_rodadas (
+  id uuid primary key default gen_random_uuid(),
+  liga_id uuid not null references public.ligas (id) on delete cascade,
+  temporada integer not null,
+  numero integer not null,
+  status text not null default 'selecao',
+  aberta_em timestamptz not null default now(),
+  concluida_em timestamptz,
+  resumo jsonb not null default '{}'::jsonb,  -- contratacoes diretas x fila de disputa
+  constraint mercado_rodadas_status_valido check (status in ('selecao', 'apuracao', 'leilao', 'concluida')),
+  constraint mercado_rodadas_unica unique (liga_id, temporada, numero)
+);
+
+-- Interesses SECRETOS: cada clube so enxerga os proprios.
+create table if not exists public.mercado_interesses (
+  id uuid primary key default gen_random_uuid(),
+  liga_id uuid not null references public.ligas (id) on delete cascade,
+  rodada_id uuid not null references public.mercado_rodadas (id) on delete cascade,
+  clube_id uuid not null references public.clubes (id) on delete cascade,
+  jogador_id uuid not null references public.jogadores (id) on delete cascade,
+  criado_em timestamptz not null default now(),
+  constraint mercado_interesses_unico unique (rodada_id, clube_id, jogador_id)
+);
+create index if not exists mercado_interesses_rodada_idx on public.mercado_interesses (rodada_id);
+
+create table if not exists public.mercado_confirmacoes (
+  rodada_id uuid not null references public.mercado_rodadas (id) on delete cascade,
+  clube_id uuid not null references public.clubes (id) on delete cascade,
+  liga_id uuid not null references public.ligas (id) on delete cascade,
+  confirmado_em timestamptz not null default now(),
+  primary key (rodada_id, clube_id)
+);
+
+create table if not exists public.leiloes (
+  id uuid primary key default gen_random_uuid(),
+  liga_id uuid not null references public.ligas (id) on delete cascade,
+  rodada_id uuid not null references public.mercado_rodadas (id) on delete cascade,
+  jogador_id uuid not null references public.jogadores (id) on delete cascade,
+  ordem integer not null,
+  status text not null default 'fila',
+  interessados uuid[] not null default '{}',
+  lance_atual bigint not null,
+  lider_clube_id uuid references public.clubes (id) on delete set null,
+  termina_em timestamptz,
+  vencedor_clube_id uuid references public.clubes (id) on delete set null,
+  criado_em timestamptz not null default now(),
+  constraint leiloes_status_valido check (status in ('fila', 'ativo', 'encerrado'))
+);
+create index if not exists leiloes_rodada_idx on public.leiloes (rodada_id, ordem);
+
+create table if not exists public.leilao_lances (
+  id uuid primary key default gen_random_uuid(),
+  liga_id uuid not null references public.ligas (id) on delete cascade,
+  leilao_id uuid not null references public.leiloes (id) on delete cascade,
+  clube_id uuid not null references public.clubes (id) on delete cascade,
+  valor bigint not null,
+  criado_em timestamptz not null default now()
+);
+create index if not exists leilao_lances_leilao_idx on public.leilao_lances (leilao_id, criado_em);
+
+-- Mercado continuo: trocas diretas e peneira da base
+create table if not exists public.propostas_troca (
+  id uuid primary key default gen_random_uuid(),
+  liga_id uuid not null references public.ligas (id) on delete cascade,
+  de_clube_id uuid not null references public.clubes (id) on delete cascade,
+  para_clube_id uuid not null references public.clubes (id) on delete cascade,
+  jogadores_oferecidos uuid[] not null default '{}',
+  jogadores_pedidos uuid[] not null default '{}',
+  dinheiro bigint not null default 0,   -- positivo: quem propoe paga; negativo: quem propoe recebe
+  status text not null default 'pendente',
+  criada_em timestamptz not null default now(),
+  respondida_em timestamptz,
+  constraint propostas_troca_status_valido check (status in ('pendente', 'aceita', 'recusada', 'cancelada'))
+);
+
+create table if not exists public.peneiras_base (
+  id uuid primary key default gen_random_uuid(),
+  liga_id uuid not null references public.ligas (id) on delete cascade,
+  clube_id uuid not null references public.clubes (id) on delete cascade,
+  temporada integer not null,
+  investimento bigint not null,
+  cartas jsonb not null,          -- 3 jovens sorteados (17-19 anos)
+  escolhida smallint,             -- indice 0..2
+  criada_em timestamptz not null default now(),
+  constraint peneiras_base_uma_por_temporada unique (clube_id, temporada)
+);
+
+-- ---------------------------------------------------------------------
+-- 6. PARTIDAS (seed deterministica, clima, viagem, stats, prelecao)
+-- ---------------------------------------------------------------------
+create table if not exists public.partidas (
+  id uuid primary key default gen_random_uuid(),
+  liga_id uuid not null references public.ligas (id) on delete cascade,
+  temporada integer not null,
+  rodada integer not null,
+  fase text not null default 'pontos_corridos',
+  divisao text not null,
+  mandante_id uuid not null references public.clubes (id) on delete cascade,
+  visitante_id uuid not null references public.clubes (id) on delete cascade,
+  seed bigint not null,
+  clima text not null default 'sol',
+  noturno boolean not null default false,
+  status text not null default 'agendada',
+  gols_mandante smallint not null default 0,
+  gols_visitante smallint not null default 0,
+  publico integer not null default 0,
+  renda bigint not null default 0,
+  eh_classico boolean not null default false,
+  viagem jsonb,                         -- {modal, custo, energia, moral, evento}
+  escalacao_mandante jsonb,             -- {formacao, postura, titulares[], reservas[]}
+  escalacao_visitante jsonb,
+  ritual_mandante text,
+  ritual_visitante text,
+  coletiva_mandante text,
+  coletiva_visitante text,
+  prelecao_mandante text,
+  prelecao_visitante text,
+  uniforme_mandante text not null default 'titular',
+  uniforme_visitante text not null default 'titular',
+  eventos jsonb not null default '[]'::jsonb,   -- narracao lance a lance
+  stats jsonb not null default '{}'::jsonb,     -- posse, finalizacoes, faltas, escanteios, cartoes
+  notas jsonb not null default '{}'::jsonb,     -- {jogador_id: nota}
+  mvp_jogador_id uuid references public.jogadores (id) on delete set null,
+  mvp_nota numeric(3, 1),
+  extrato_mandante jsonb,
+  extrato_visitante jsonb,
+  jogada_em timestamptz,
+  criado_em timestamptz not null default now(),
+  constraint partidas_fase_valida check (fase in ('pontos_corridos', 'semifinal', 'final')),
+  constraint partidas_divisao_valida check (divisao in ('A', 'B')),
+  constraint partidas_clima_valido check (clima in ('sol', 'nublado', 'chuva', 'noite')),
+  constraint partidas_status_valido check (status in ('agendada', 'pre_jogo', 'em_andamento', 'intervalo', 'encerrada')),
+  constraint partidas_ritual_valido check (
+    (ritual_mandante is null or ritual_mandante in ('bicho_dobrado', 'treino_secreto', 'caldeirao_lotado'))
+    and (ritual_visitante is null or ritual_visitante in ('bicho_dobrado', 'treino_secreto', 'caldeirao_lotado'))),
+  constraint partidas_coletiva_valida check (
+    (coletiva_mandante is null or coletiva_mandante in ('provocador', 'respeitoso', 'mind_games'))
+    and (coletiva_visitante is null or coletiva_visitante in ('provocador', 'respeitoso', 'mind_games'))),
+  constraint partidas_prelecao_valida check (
+    (prelecao_mandante is null or prelecao_mandante in ('cobrar_raca', 'elogiar_calma', 'corrigir_posicionamento'))
+    and (prelecao_visitante is null or prelecao_visitante in ('cobrar_raca', 'elogiar_calma', 'corrigir_posicionamento'))),
+  constraint partidas_times_diferentes check (mandante_id <> visitante_id)
+);
+create index if not exists partidas_liga_rodada_idx on public.partidas (liga_id, temporada, rodada);
+create index if not exists partidas_mandante_idx on public.partidas (mandante_id);
+create index if not exists partidas_visitante_idx on public.partidas (visitante_id);
+
+-- Classificacao consolidada por temporada
+create table if not exists public.classificacao (
+  liga_id uuid not null references public.ligas (id) on delete cascade,
+  temporada integer not null,
+  clube_id uuid not null references public.clubes (id) on delete cascade,
+  divisao text not null,
+  pontos integer not null default 0,
+  jogos integer not null default 0,
+  vitorias integer not null default 0,
+  empates integer not null default 0,
+  derrotas integer not null default 0,
+  gols_pro integer not null default 0,
+  gols_contra integer not null default 0,
+  ultimos text not null default '',   -- ex.: 'VVEDV'
+  primary key (liga_id, temporada, clube_id),
+  constraint classificacao_divisao_valida check (divisao in ('A', 'B'))
+);
+
+-- Extrato financeiro (base do extrato da temporada e do pos-jogo)
+create table if not exists public.extrato_financeiro (
+  id uuid primary key default gen_random_uuid(),
+  liga_id uuid not null references public.ligas (id) on delete cascade,
+  clube_id uuid not null references public.clubes (id) on delete cascade,
+  temporada integer not null,
+  rodada integer,
+  tipo text not null,
+  descricao text not null,
+  valor bigint not null,   -- positivo = entrada, negativo = saida
+  criado_em timestamptz not null default now(),
+  constraint extrato_tipo_valido check (tipo in (
+    'orcamento_inicial', 'bilheteria', 'cota_tv', 'premiacao', 'salarios', 'viagem',
+    'compra', 'venda', 'leilao', 'multa_rescisoria', 'troca', 'estadio', 'ritual', 'peneira', 'outros'))
+);
+create index if not exists extrato_clube_idx on public.extrato_financeiro (clube_id, temporada);
+
+-- ---------------------------------------------------------------------
+-- 7. MISTICA: RIVALIDADES, GAZETA, TROFEUS E LEGADO DE IDOLOS
+-- ---------------------------------------------------------------------
+create table if not exists public.rivalidades (
+  id uuid primary key default gen_random_uuid(),
+  liga_id uuid not null references public.ligas (id) on delete cascade,
+  clube_a_id uuid not null references public.clubes (id) on delete cascade,
+  clube_b_id uuid not null references public.clubes (id) on delete cascade,
+  intensidade smallint not null default 1,
+  origem text not null,
+  criada_em timestamptz not null default now(),
+  atualizada_em timestamptz not null default now(),
+  constraint rivalidades_ordem check (clube_a_id < clube_b_id),
+  constraint rivalidades_origem_valida check (origem in ('mata_mata', 'leilao', 'disputa_acirrada')),
+  constraint rivalidades_intensidade_valida check (intensidade between 1 and 5),
+  constraint rivalidades_par_unico unique (liga_id, clube_a_id, clube_b_id)
+);
+
+create table if not exists public.gazeta_manchetes (
+  id uuid primary key default gen_random_uuid(),
+  liga_id uuid not null references public.ligas (id) on delete cascade,
+  temporada integer not null,
+  rodada integer not null,
+  tipo text not null,
+  titulo text not null,
+  subtitulo text not null default '',
+  destaque boolean not null default false,
+  dados jsonb not null default '{}'::jsonb,
+  criada_em timestamptz not null default now(),
+  constraint gazeta_tipo_valido check (tipo in (
+    'goleada', 'zebra', 'contratacao_cara', 'manto_sagrado', 'pressao', 'classico',
+    'lideranca', 'artilharia', 'leilao', 'mata_mata', 'titulo', 'acesso', 'rebaixamento', 'geral'))
+);
+create index if not exists gazeta_liga_idx on public.gazeta_manchetes (liga_id, temporada, rodada);
+
+create table if not exists public.trofeus (
+  id uuid primary key default gen_random_uuid(),
+  liga_id uuid not null references public.ligas (id) on delete cascade,
+  clube_id uuid not null references public.clubes (id) on delete cascade,
+  temporada integer not null,
+  tipo text not null,
+  divisao text not null,
+  descricao text not null default '',
+  criado_em timestamptz not null default now(),
+  constraint trofeus_tipo_valido check (tipo in ('campeao', 'vice', 'terceiro', 'quarto', 'acesso', 'artilheiro', 'melhor_campanha'))
+);
+create index if not exists trofeus_clube_idx on public.trofeus (clube_id);
+
+create table if not exists public.legado_idolos (
+  id uuid primary key default gen_random_uuid(),
+  liga_id uuid not null references public.ligas (id) on delete cascade,
+  clube_id uuid not null references public.clubes (id) on delete cascade,
+  jogador_id uuid references public.jogadores (id) on delete set null,
+  nome text not null,
+  posicao text not null,
+  numero_camisa smallint,
+  temporadas integer not null,
+  jogos integer not null default 0,
+  gols integer not null default 0,
+  tipo text not null,
+  bonus_overall smallint not null default 0,
+  temporada integer not null,
+  criado_em timestamptz not null default now(),
+  constraint legado_tipo_valido check (tipo in ('camisa_aposentada', 'auxiliar_tecnico')),
+  constraint legado_posicao_valida check (posicao in ('GOL', 'ZAG', 'LAT', 'VOL', 'MEI', 'ATA'))
+);
+
+create table if not exists public.temporadas_historico (
+  liga_id uuid not null references public.ligas (id) on delete cascade,
+  temporada integer not null,
+  campeao_a_id uuid references public.clubes (id) on delete set null,
+  campeao_b_id uuid references public.clubes (id) on delete set null,
+  artilheiro jsonb,               -- {nome, clube_id, gols}
+  resumo jsonb not null default '{}'::jsonb,
+  encerrada_em timestamptz not null default now(),
+  primary key (liga_id, temporada)
+);
+
+-- ---------------------------------------------------------------------
+-- 8. ATUALIZACAO AUTOMATICA DE atualizado_em
+-- ---------------------------------------------------------------------
+create or replace function public.tocar_atualizado_em()
+returns trigger
+language plpgsql
+set search_path = public
+as $$
+begin
+  new.atualizado_em := now();
+  return new;
+end;
+$$;
+
+drop trigger if exists perfis_atualizado on public.perfis;
+create trigger perfis_atualizado before update on public.perfis
+  for each row execute function public.tocar_atualizado_em();
+drop trigger if exists ligas_atualizado on public.ligas;
+create trigger ligas_atualizado before update on public.ligas
+  for each row execute function public.tocar_atualizado_em();
+drop trigger if exists clubes_atualizado on public.clubes;
+create trigger clubes_atualizado before update on public.clubes
+  for each row execute function public.tocar_atualizado_em();
+drop trigger if exists jogadores_atualizado on public.jogadores;
+create trigger jogadores_atualizado before update on public.jogadores
+  for each row execute function public.tocar_atualizado_em();
+
+-- ---------------------------------------------------------------------
+-- 9. FUNCOES AUXILIARES DE PERMISSAO
+-- ---------------------------------------------------------------------
+create or replace function public.eh_criador_liga(p_liga uuid)
+returns boolean
+language sql
+stable
+security definer
+set search_path = public
+as $$
+  select exists (select 1 from public.ligas l where l.id = p_liga and l.criador_id = auth.uid());
+$$;
+
+create or replace function public.eh_membro_liga(p_liga uuid)
+returns boolean
+language sql
+stable
+security definer
+set search_path = public
+as $$
+  select exists (select 1 from public.ligas l where l.id = p_liga and l.criador_id = auth.uid())
+      or exists (select 1 from public.clubes c where c.liga_id = p_liga and c.dono_id = auth.uid());
+$$;
+
+-- ---------------------------------------------------------------------
+-- 10. RPC: ENTRAR COM APELIDO + PIN
+--  * Apelido novo: cria o perfil para a sessao anonima atual.
+--  * Apelido existente + PIN certo em OUTRO aparelho: transfere o perfil
+--    (ligas e clubes seguem junto via ON UPDATE CASCADE).
+-- ---------------------------------------------------------------------
+create or replace function public.entrar_com_apelido(p_apelido text, p_pin text)
+returns public.perfis
+language plpgsql
+security definer
+set search_path = public, extensions
+as $$
+declare
+  v_uid uuid := auth.uid();
+  v_apelido text := btrim(p_apelido);
+  v_existente public.perfis;
+  v_atual public.perfis;
+  v_hash text;
+begin
+  if v_uid is null then
+    raise exception 'Sessão inválida. Recarregue a página e tente de novo.';
+  end if;
+  if char_length(v_apelido) < 2 or char_length(v_apelido) > 20 then
+    raise exception 'O apelido precisa ter entre 2 e 20 caracteres.';
+  end if;
+  if p_pin !~ '^[0-9]{4}$' then
+    raise exception 'O PIN precisa ter exatamente 4 números.';
+  end if;
+
+  select * into v_existente from public.perfis where lower(apelido) = lower(v_apelido) for update;
+  select * into v_atual from public.perfis where id = v_uid;
+
+  -- Caso 1: apelido livre
+  if v_existente.id is null then
+    if v_atual.id is not null then
+      raise exception 'Esta sessão já pertence ao apelido "%". Clique em Sair antes de trocar.', v_atual.apelido;
+    end if;
+    insert into public.perfis (id, apelido) values (v_uid, v_apelido) returning * into v_atual;
+    insert into public.perfis_segredos (perfil_id, pin_hash)
+      values (v_uid, extensions.crypt(p_pin, extensions.gen_salt('bf')));
+    return v_atual;
+  end if;
+
+  -- Confere o PIN do apelido existente
+  select pin_hash into v_hash from public.perfis_segredos where perfil_id = v_existente.id;
+  if v_hash is null or extensions.crypt(p_pin, v_hash) <> v_hash then
+    raise exception 'PIN incorreto para o apelido "%".', v_existente.apelido;
+  end if;
+
+  -- Caso 2: mesmo aparelho/sessao
+  if v_existente.id = v_uid then
+    return v_existente;
+  end if;
+
+  -- Caso 3: outro aparelho. A sessao atual nao pode ter outro perfil.
+  if v_atual.id is not null then
+    raise exception 'Esta sessão já pertence ao apelido "%". Clique em Sair antes de trocar.', v_atual.apelido;
+  end if;
+  update public.perfis set id = v_uid where id = v_existente.id returning * into v_atual;
+  return v_atual;
+end;
+$$;
+
+-- ---------------------------------------------------------------------
+-- 11. RPC: ASSUMIR UMA VAGA DE CLUBE IA NO LOBBY (atomico, sem corrida)
+-- ---------------------------------------------------------------------
+create or replace function public.assumir_vaga(
+  p_clube uuid,
+  p_nome text,
+  p_sigla text,
+  p_estado text,
+  p_cidade text,
+  p_lat double precision,
+  p_lng double precision,
+  p_escudo jsonb,
+  p_uniforme_titular jsonb,
+  p_uniforme_reserva jsonb
+)
+returns public.clubes
+language plpgsql
+security definer
+set search_path = public
+as $$
+declare
+  v_uid uuid := auth.uid();
+  v_clube public.clubes;
+  v_liga public.ligas;
+  v_sigla text := upper(btrim(p_sigla));
+begin
+  if v_uid is null or not exists (select 1 from public.perfis where id = v_uid) then
+    raise exception 'Entre com seu apelido antes de assumir uma vaga.';
+  end if;
+
+  select * into v_clube from public.clubes where id = p_clube for update;
+  if v_clube.id is null then
+    raise exception 'Vaga não encontrada.';
+  end if;
+  select * into v_liga from public.ligas where id = v_clube.liga_id;
+  if v_liga.status <> 'lobby' then
+    raise exception 'A liga já começou: as vagas foram fechadas.';
+  end if;
+  if v_clube.dono_id is not null then
+    raise exception 'Outro técnico acabou de assumir esta vaga. Escolha outra.';
+  end if;
+  if exists (select 1 from public.clubes where liga_id = v_clube.liga_id and dono_id = v_uid) then
+    raise exception 'Você já comanda um clube nesta liga.';
+  end if;
+  if char_length(btrim(p_nome)) < 3 or char_length(btrim(p_nome)) > 28 then
+    raise exception 'O nome do clube precisa ter entre 3 e 28 caracteres.';
+  end if;
+  if v_sigla !~ '^[A-Z]{3}$' then
+    raise exception 'A sigla precisa ter 3 letras (A-Z).';
+  end if;
+  if exists (select 1 from public.clubes where liga_id = v_clube.liga_id and sigla = v_sigla and id <> v_clube.id) then
+    raise exception 'A sigla % já existe nesta liga.', v_sigla;
+  end if;
+
+  update public.clubes set
+    dono_id = v_uid,
+    eh_ia = false,
+    nome = btrim(p_nome),
+    sigla = v_sigla,
+    estado = upper(p_estado),
+    cidade = p_cidade,
+    lat = p_lat,
+    lng = p_lng,
+    escudo = p_escudo,
+    uniforme_titular = p_uniforme_titular,
+    uniforme_reserva = p_uniforme_reserva,
+    caixa = v_liga.orcamento_inicial,
+    forja_concluida = false,
+    arquetipo = null
+  where id = p_clube
+  returning * into v_clube;
+
+  insert into public.extrato_financeiro (liga_id, clube_id, temporada, rodada, tipo, descricao, valor)
+  values (v_liga.id, v_clube.id, v_liga.temporada_atual, null, 'orcamento_inicial',
+          'Orçamento inicial da diretoria', v_liga.orcamento_inicial);
+
+  return v_clube;
+end;
+$$;
+
+-- ---------------------------------------------------------------------
+-- 12. VIEW DE RESUMO DAS LIGAS (lobby e lista de ligas abertas)
+-- ---------------------------------------------------------------------
+create or replace view public.ligas_resumo
+with (security_invoker = true)
+as
+select
+  l.*,
+  p.apelido as criador_apelido,
+  (select count(*) from public.clubes c where c.liga_id = l.id and c.dono_id is not null)::integer as vagas_humanas,
+  (select count(*) from public.jogadores j where j.liga_id = l.id)::integer as total_jogadores
+from public.ligas l
+left join public.perfis p on p.id = l.criador_id;
+
+-- ---------------------------------------------------------------------
+-- 13. ROW LEVEL SECURITY (RLS)
+-- ---------------------------------------------------------------------
+alter table public.perfis enable row level security;
+alter table public.perfis_segredos enable row level security;
+alter table public.ligas enable row level security;
+alter table public.clubes enable row level security;
+alter table public.jogadores enable row level security;
+alter table public.mercado_rodadas enable row level security;
+alter table public.mercado_interesses enable row level security;
+alter table public.mercado_confirmacoes enable row level security;
+alter table public.leiloes enable row level security;
+alter table public.leilao_lances enable row level security;
+alter table public.propostas_troca enable row level security;
+alter table public.peneiras_base enable row level security;
+alter table public.partidas enable row level security;
+alter table public.classificacao enable row level security;
+alter table public.extrato_financeiro enable row level security;
+alter table public.rivalidades enable row level security;
+alter table public.gazeta_manchetes enable row level security;
+alter table public.trofeus enable row level security;
+alter table public.legado_idolos enable row level security;
+alter table public.temporadas_historico enable row level security;
+
+-- perfis: todos leem apelidos; cada um edita o seu (criacao via RPC)
+drop policy if exists perfis_leitura on public.perfis;
+create policy perfis_leitura on public.perfis for select to authenticated using (true);
+drop policy if exists perfis_edicao on public.perfis;
+create policy perfis_edicao on public.perfis for update to authenticated
+  using (id = auth.uid()) with check (id = auth.uid());
+-- perfis_segredos: nenhuma policy de proposito (somente funcoes security definer)
+
+-- ligas
+drop policy if exists ligas_leitura on public.ligas;
+create policy ligas_leitura on public.ligas for select to authenticated using (true);
+drop policy if exists ligas_criacao on public.ligas;
+create policy ligas_criacao on public.ligas for insert to authenticated
+  with check (criador_id = auth.uid());
+drop policy if exists ligas_edicao on public.ligas;
+create policy ligas_edicao on public.ligas for update to authenticated
+  using (public.eh_membro_liga(id)) with check (public.eh_membro_liga(id));
+drop policy if exists ligas_exclusao on public.ligas;
+create policy ligas_exclusao on public.ligas for delete to authenticated
+  using (criador_id = auth.uid());
+
+-- clubes: criador da liga gera os 40 clubes; membros atualizam
+drop policy if exists clubes_leitura on public.clubes;
+create policy clubes_leitura on public.clubes for select to authenticated using (true);
+drop policy if exists clubes_criacao on public.clubes;
+create policy clubes_criacao on public.clubes for insert to authenticated
+  with check (public.eh_criador_liga(liga_id));
+drop policy if exists clubes_edicao on public.clubes;
+create policy clubes_edicao on public.clubes for update to authenticated
+  using (public.eh_membro_liga(liga_id)) with check (public.eh_membro_liga(liga_id));
+
+-- jogadores: criador importa/apaga livres; membros atualizam
+drop policy if exists jogadores_leitura on public.jogadores;
+create policy jogadores_leitura on public.jogadores for select to authenticated using (true);
+drop policy if exists jogadores_criacao on public.jogadores;
+create policy jogadores_criacao on public.jogadores for insert to authenticated
+  with check (public.eh_membro_liga(liga_id));
+drop policy if exists jogadores_edicao on public.jogadores;
+create policy jogadores_edicao on public.jogadores for update to authenticated
+  using (public.eh_membro_liga(liga_id)) with check (public.eh_membro_liga(liga_id));
+drop policy if exists jogadores_exclusao on public.jogadores;
+create policy jogadores_exclusao on public.jogadores for delete to authenticated
+  using (public.eh_criador_liga(liga_id) and clube_id is null);
+
+-- mercado_interesses: SECRETO (cada clube so ve e mexe nos seus)
+drop policy if exists interesses_leitura on public.mercado_interesses;
+create policy interesses_leitura on public.mercado_interesses for select to authenticated
+  using (exists (select 1 from public.clubes c where c.id = clube_id and c.dono_id = auth.uid()));
+drop policy if exists interesses_criacao on public.mercado_interesses;
+create policy interesses_criacao on public.mercado_interesses for insert to authenticated
+  with check (exists (select 1 from public.clubes c where c.id = clube_id and c.dono_id = auth.uid()));
+drop policy if exists interesses_exclusao on public.mercado_interesses;
+create policy interesses_exclusao on public.mercado_interesses for delete to authenticated
+  using (exists (select 1 from public.clubes c where c.id = clube_id and c.dono_id = auth.uid()));
+
+-- Demais tabelas da liga: leitura para logados, escrita para membros
+do $$
+declare
+  t text;
+begin
+  foreach t in array array[
+    'mercado_rodadas', 'mercado_confirmacoes', 'leiloes', 'leilao_lances', 'propostas_troca',
+    'peneiras_base', 'partidas', 'classificacao', 'extrato_financeiro', 'rivalidades',
+    'gazeta_manchetes', 'trofeus', 'legado_idolos', 'temporadas_historico'
+  ] loop
+    execute format('drop policy if exists %I on public.%I', t || '_leitura', t);
+    execute format('create policy %I on public.%I for select to authenticated using (true)', t || '_leitura', t);
+    execute format('drop policy if exists %I on public.%I', t || '_escrita', t);
+    execute format(
+      'create policy %I on public.%I for all to authenticated using (public.eh_membro_liga(liga_id)) with check (public.eh_membro_liga(liga_id))',
+      t || '_escrita', t);
+  end loop;
+end;
+$$;
+
+-- ---------------------------------------------------------------------
+-- 14. PERMISSOES DAS FUNCOES
+-- ---------------------------------------------------------------------
+revoke all on function public.entrar_com_apelido(text, text) from public;
+grant execute on function public.entrar_com_apelido(text, text) to authenticated;
+revoke all on function public.assumir_vaga(uuid, text, text, text, text, double precision, double precision, jsonb, jsonb, jsonb) from public;
+grant execute on function public.assumir_vaga(uuid, text, text, text, text, double precision, double precision, jsonb, jsonb, jsonb) to authenticated;
+grant execute on function public.eh_membro_liga(uuid) to authenticated;
+grant execute on function public.eh_criador_liga(uuid) to authenticated;
+grant select on public.ligas_resumo to authenticated;
+
+-- ---------------------------------------------------------------------
+-- 15. REALTIME GRATUITO (WebSockets) — tabelas que emitem eventos
+-- ---------------------------------------------------------------------
+do $$
+declare
+  t text;
+begin
+  if not exists (select 1 from pg_publication where pubname = 'supabase_realtime') then
+    create publication supabase_realtime;
+  end if;
+  foreach t in array array[
+    'ligas', 'clubes', 'jogadores', 'mercado_rodadas', 'mercado_confirmacoes',
+    'leiloes', 'leilao_lances', 'partidas', 'propostas_troca'
+  ] loop
+    if not exists (
+      select 1 from pg_publication_tables
+      where pubname = 'supabase_realtime' and schemaname = 'public' and tablename = t
+    ) then
+      execute format('alter publication supabase_realtime add table public.%I', t);
+    end if;
+  end loop;
+end;
+$$;
+
+-- Fim do schema. Se aparecer "Success. No rows returned", deu tudo certo!

@@ -1,0 +1,258 @@
+// MODO LOCAL DE TESTE (sem chaves do Supabase).
+// Guarda tudo no localStorage deste navegador e avisa outras abas via BroadcastChannel.
+// Cada ABA e um "amigo" diferente (sessao no sessionStorage), otimo para testar o lobby.
+// As regras espelham as funcoes RPC do supabase_schema.sql.
+import { gerarClubesIA } from '../lib/clubesIA'
+import { hashSeed, novaSeedAleatoria } from '../lib/prng'
+import type { Clube, Jogador, Liga, LigaResumo, NovaLiga, Perfil } from '../tipos/dominio'
+import { comDebounce, gerarCodigoLiga, gerarId, type Repositorio } from './repositorio'
+
+const CHAVE_BANCO = 'brasfoot_local_v1'
+const CHAVE_SESSAO = 'brasfoot_local_sessao'
+const CANAL = 'brasfoot_local'
+
+interface PerfilLocal extends Perfil {
+  pinHash: number
+}
+
+interface BancoLocal {
+  perfis: PerfilLocal[]
+  ligas: Liga[]
+  clubes: Clube[]
+  jogadores: Jogador[]
+}
+
+function lerBanco(): BancoLocal {
+  try {
+    const bruto = localStorage.getItem(CHAVE_BANCO)
+    if (bruto) return JSON.parse(bruto) as BancoLocal
+  } catch {
+    // Banco corrompido: recomeca vazio
+  }
+  return { perfis: [], ligas: [], clubes: [], jogadores: [] }
+}
+
+function gravarBanco(banco: BancoLocal): void {
+  localStorage.setItem(CHAVE_BANCO, JSON.stringify(banco))
+}
+
+const ouvintes = new Map<string, Set<() => void>>()
+const canal = typeof BroadcastChannel !== 'undefined' ? new BroadcastChannel(CANAL) : null
+canal?.addEventListener('message', (evento: MessageEvent<{ ligaId: string }>) => {
+  ouvintes.get(evento.data.ligaId)?.forEach((fn) => fn())
+})
+
+function avisarMudanca(ligaId: string): void {
+  ouvintes.get(ligaId)?.forEach((fn) => fn())
+  canal?.postMessage({ ligaId })
+}
+
+function resumir(banco: BancoLocal, liga: Liga): LigaResumo {
+  return {
+    ...liga,
+    criadorApelido: banco.perfis.find((p) => p.id === liga.criadorId)?.apelido ?? '?',
+    vagasHumanas: banco.clubes.filter((c) => c.ligaId === liga.id && c.donoId).length,
+    totalJogadores: banco.jogadores.filter((j) => j.ligaId === liga.id).length,
+  }
+}
+
+function comApelidos(banco: BancoLocal, clube: Clube): Clube {
+  return { ...clube, donoApelido: banco.perfis.find((p) => p.id === clube.donoId)?.apelido ?? null }
+}
+
+export function criarRepoLocal(): Repositorio {
+  const perfilDaSessao = (): string | null => sessionStorage.getItem(CHAVE_SESSAO)
+
+  return {
+    modo: 'local',
+
+    async sessaoAtual() {
+      const id = perfilDaSessao()
+      if (!id) return null
+      const perfil = lerBanco().perfis.find((p) => p.id === id)
+      return perfil ? { id: perfil.id, apelido: perfil.apelido } : null
+    },
+
+    async entrar(apelidoBruto, pin) {
+      const apelido = apelidoBruto.trim()
+      if (apelido.length < 2 || apelido.length > 20) throw new Error('O apelido precisa ter entre 2 e 20 caracteres.')
+      if (!/^\d{4}$/.test(pin)) throw new Error('O PIN precisa ter exatamente 4 números.')
+      const banco = lerBanco()
+      const hash = hashSeed('pin', pin)
+      const existente = banco.perfis.find((p) => p.apelido.toLowerCase() === apelido.toLowerCase())
+      if (existente) {
+        if (existente.pinHash !== hash) throw new Error(`PIN incorreto para o apelido "${existente.apelido}".`)
+        sessionStorage.setItem(CHAVE_SESSAO, existente.id)
+        return { id: existente.id, apelido: existente.apelido }
+      }
+      const novo: PerfilLocal = { id: gerarId(), apelido, pinHash: hash }
+      banco.perfis.push(novo)
+      gravarBanco(banco)
+      sessionStorage.setItem(CHAVE_SESSAO, novo.id)
+      return { id: novo.id, apelido: novo.apelido }
+    },
+
+    async sair() {
+      sessionStorage.removeItem(CHAVE_SESSAO)
+    },
+
+    async listarLigasAbertas() {
+      const banco = lerBanco()
+      return banco.ligas
+        .filter((l) => l.status === 'lobby')
+        .sort((a, b) => b.criadoEm.localeCompare(a.criadoEm))
+        .map((l) => resumir(banco, l))
+    },
+
+    async listarMinhasLigas(perfilId) {
+      const banco = lerBanco()
+      const minhas = new Set(banco.clubes.filter((c) => c.donoId === perfilId).map((c) => c.ligaId))
+      return banco.ligas
+        .filter((l) => l.criadorId === perfilId || minhas.has(l.id))
+        .sort((a, b) => b.criadoEm.localeCompare(a.criadoEm))
+        .map((l) => resumir(banco, l))
+    },
+
+    async criarLiga(perfil, dados: NovaLiga) {
+      const banco = lerBanco()
+      const codigosUsados = new Set(banco.ligas.map((l) => l.codigo))
+      let codigo = gerarCodigoLiga()
+      while (codigosUsados.has(codigo)) codigo = gerarCodigoLiga()
+      const seed = novaSeedAleatoria()
+      const liga: Liga = {
+        id: gerarId(),
+        codigo,
+        nome: dados.nome,
+        criadorId: perfil.id,
+        formato: dados.formato,
+        orcamentoInicial: dados.orcamentoInicial,
+        status: 'lobby',
+        temporadaAtual: 1,
+        rodadaAtual: 0,
+        seed,
+        criadoEm: new Date().toISOString(),
+      }
+      const clubes: Clube[] = gerarClubesIA(seed).map((c) => ({
+        ...c,
+        id: gerarId(),
+        ligaId: liga.id,
+        donoId: null,
+        donoApelido: null,
+        ehIa: true,
+        arquetipo: null,
+        forjaConcluida: false,
+        estadio: { arquibancada: 1, gramado: 1, ct: 1, iluminacao: 1 },
+        caixa: 0,
+        moral: 70,
+        entrosamento: 30,
+        formacao: '4-4-2',
+        postura: 'equilibrado',
+        mantoSagrado: false,
+        pressaoArquibancada: false,
+        rituaisUsados: [],
+      }))
+      banco.ligas.push(liga)
+      banco.clubes.push(...clubes)
+      gravarBanco(banco)
+      return liga
+    },
+
+    async buscarLigaPorCodigo(codigo) {
+      const banco = lerBanco()
+      const liga = banco.ligas.find((l) => l.codigo === codigo.trim().toUpperCase())
+      return liga ? resumir(banco, liga) : null
+    },
+
+    async carregarLiga(ligaId) {
+      const banco = lerBanco()
+      const liga = banco.ligas.find((l) => l.id === ligaId)
+      return liga ? resumir(banco, liga) : null
+    },
+
+    async listarClubes(ligaId) {
+      const banco = lerBanco()
+      return banco.clubes
+        .filter((c) => c.ligaId === ligaId)
+        .sort((a, b) => a.divisao.localeCompare(b.divisao) || a.vaga - b.vaga)
+        .map((c) => comApelidos(banco, c))
+    },
+
+    async assumirVaga(clubeId, dados) {
+      const uid = perfilDaSessao()
+      const banco = lerBanco()
+      if (!uid || !banco.perfis.some((p) => p.id === uid)) throw new Error('Entre com seu apelido antes de assumir uma vaga.')
+      const clube = banco.clubes.find((c) => c.id === clubeId)
+      if (!clube) throw new Error('Vaga não encontrada.')
+      const liga = banco.ligas.find((l) => l.id === clube.ligaId)
+      if (!liga || liga.status !== 'lobby') throw new Error('A liga já começou: as vagas foram fechadas.')
+      if (clube.donoId) throw new Error('Outro técnico acabou de assumir esta vaga. Escolha outra.')
+      if (banco.clubes.some((c) => c.ligaId === liga.id && c.donoId === uid)) throw new Error('Você já comanda um clube nesta liga.')
+      const nome = dados.nome.trim()
+      if (nome.length < 3 || nome.length > 28) throw new Error('O nome do clube precisa ter entre 3 e 28 caracteres.')
+      const sigla = dados.sigla.trim().toUpperCase()
+      if (!/^[A-Z]{3}$/.test(sigla)) throw new Error('A sigla precisa ter 3 letras (A-Z).')
+      if (banco.clubes.some((c) => c.ligaId === liga.id && c.sigla === sigla && c.id !== clube.id)) {
+        throw new Error(`A sigla ${sigla} já existe nesta liga.`)
+      }
+      Object.assign(clube, {
+        donoId: uid,
+        ehIa: false,
+        nome,
+        sigla,
+        estado: dados.estado,
+        cidade: dados.cidade,
+        lat: dados.lat,
+        lng: dados.lng,
+        escudo: dados.escudo,
+        uniformeTitular: dados.uniformeTitular,
+        uniformeReserva: dados.uniformeReserva,
+        caixa: liga.orcamentoInicial,
+        forjaConcluida: false,
+        arquetipo: null,
+      })
+      gravarBanco(banco)
+      avisarMudanca(liga.id)
+      return comApelidos(banco, clube)
+    },
+
+    async listarJogadores(ligaId) {
+      return lerBanco()
+        .jogadores.filter((j) => j.ligaId === ligaId)
+        .sort((a, b) => b.overall - a.overall || a.id.localeCompare(b.id))
+    },
+
+    async importarJogadores(ligaId, jogadores, aoProgredir) {
+      const uid = perfilDaSessao()
+      const banco = lerBanco()
+      const liga = banco.ligas.find((l) => l.id === ligaId)
+      if (!liga || liga.criadorId !== uid) throw new Error('Apenas o dono da liga pode importar jogadores.')
+      banco.jogadores.push(...jogadores.map((j) => ({ ...j, id: gerarId(), ligaId, clubeId: null })))
+      gravarBanco(banco)
+      aoProgredir?.(jogadores.length, jogadores.length)
+      avisarMudanca(ligaId)
+      return jogadores.length
+    },
+
+    async limparJogadoresLivres(ligaId) {
+      const uid = perfilDaSessao()
+      const banco = lerBanco()
+      const liga = banco.ligas.find((l) => l.id === ligaId)
+      if (!liga || liga.criadorId !== uid) throw new Error('Apenas o dono da liga pode limpar o banco de jogadores.')
+      const antes = banco.jogadores.length
+      banco.jogadores = banco.jogadores.filter((j) => !(j.ligaId === ligaId && j.clubeId === null))
+      gravarBanco(banco)
+      avisarMudanca(ligaId)
+      return antes - banco.jogadores.length
+    },
+
+    ouvirLiga(ligaId, aoMudar) {
+      const aviso = comDebounce(aoMudar, 150)
+      if (!ouvintes.has(ligaId)) ouvintes.set(ligaId, new Set())
+      ouvintes.get(ligaId)?.add(aviso.disparar)
+      return () => {
+        aviso.cancelar()
+        ouvintes.get(ligaId)?.delete(aviso.disparar)
+      }
+    },
+  }
+}

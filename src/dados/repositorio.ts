@@ -1,0 +1,74 @@
+// Contrato unico de acesso a dados. Duas implementacoes:
+//  * repoSupabase: modo oficial (online, multiplayer, Realtime gratuito)
+//  * repoLocal: modo de teste sem chaves (localStorage + BroadcastChannel entre abas)
+import type {
+  Clube,
+  DadosVaga,
+  Jogador,
+  Liga,
+  LigaResumo,
+  NovaLiga,
+  NovoJogador,
+  Perfil,
+} from '../tipos/dominio'
+
+export interface Repositorio {
+  readonly modo: 'supabase' | 'local'
+  sessaoAtual(): Promise<Perfil | null>
+  entrar(apelido: string, pin: string): Promise<Perfil>
+  sair(): Promise<void>
+  listarLigasAbertas(): Promise<LigaResumo[]>
+  listarMinhasLigas(perfilId: string): Promise<LigaResumo[]>
+  criarLiga(perfil: Perfil, dados: NovaLiga): Promise<Liga>
+  buscarLigaPorCodigo(codigo: string): Promise<Liga | null>
+  carregarLiga(ligaId: string): Promise<LigaResumo | null>
+  listarClubes(ligaId: string): Promise<Clube[]>
+  assumirVaga(clubeId: string, dados: DadosVaga): Promise<Clube>
+  listarJogadores(ligaId: string): Promise<Jogador[]>
+  importarJogadores(
+    ligaId: string,
+    jogadores: NovoJogador[],
+    aoProgredir?: (feitos: number, total: number) => void,
+  ): Promise<number>
+  limparJogadoresLivres(ligaId: string): Promise<number>
+  /** Assina mudancas da liga (clubes, jogadores, status). Retorna a funcao de cancelamento. */
+  ouvirLiga(ligaId: string, aoMudar: () => void): () => void
+}
+
+const ALFABETO_CODIGO = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789'
+
+/** Codigo de convite de 6 caracteres sem letras ambiguas (O/0, I/1). */
+export function gerarCodigoLiga(): string {
+  const buffer = new Uint32Array(6)
+  crypto.getRandomValues(buffer)
+  return Array.from(buffer, (n) => ALFABETO_CODIGO[n % ALFABETO_CODIGO.length]).join('')
+}
+
+/** UUID v4 com fallback (crypto.randomUUID nao existe em http:// de rede local). */
+export function gerarId(): string {
+  if (typeof crypto.randomUUID === 'function') return crypto.randomUUID()
+  const b = new Uint8Array(16)
+  crypto.getRandomValues(b)
+  b[6] = (b[6] & 0x0f) | 0x40
+  b[8] = (b[8] & 0x3f) | 0x80
+  const h = Array.from(b, (x) => x.toString(16).padStart(2, '0')).join('')
+  return `${h.slice(0, 8)}-${h.slice(8, 12)}-${h.slice(12, 16)}-${h.slice(16, 20)}-${h.slice(20)}`
+}
+
+/** Debounce simples para eventos em rajada (importacao em massa). */
+export function comDebounce(fn: () => void, ms: number): { disparar: () => void; cancelar: () => void } {
+  let timer: ReturnType<typeof setTimeout> | null = null
+  return {
+    disparar: () => {
+      if (timer) clearTimeout(timer)
+      timer = setTimeout(() => {
+        timer = null
+        fn()
+      }, ms)
+    },
+    cancelar: () => {
+      if (timer) clearTimeout(timer)
+      timer = null
+    },
+  }
+}

@@ -1,0 +1,94 @@
+// Tela 3: Sede Principal do Clube (HUD Global) com 4 abas limpas.
+import { ArrowLeft } from 'lucide-react'
+import { useEffect } from 'react'
+import { Carregando } from '../../componentes/Carregando'
+import { VelhoCartola } from '../../componentes/VelhoCartola'
+import type { TelaDica } from '../../contexto/dicas'
+import { useJogo } from '../../contexto/JogoContexto'
+import { useDadosLiga } from '../../contexto/useDadosLiga'
+import { navegar, type AbaSede } from '../../lib/rota'
+import { som } from '../../lib/som'
+import { AbaEstadioCaixa } from './AbaEstadioCaixa'
+import { AbaLigaMapa } from './AbaLigaMapa'
+import { AbaMercado } from './AbaMercado'
+import { AbaSedeTime } from './AbaSedeTime'
+import { BarraSuperior } from './BarraSuperior'
+import { BotaoGuia } from './BotaoGuia'
+
+const ABAS: ReadonlyArray<[AbaSede, string, TelaDica]> = [
+  ['time', '1. Sede & Time', 'sede_time'],
+  ['mercado', '2. Mercado', 'sede_mercado'],
+  ['liga', '3. Liga & Mapa', 'sede_liga'],
+  ['estadio', '4. Estádio & Caixa', 'sede_estadio'],
+]
+
+export function TelaSede({ ligaId, aba }: { ligaId: string; aba: AbaSede }) {
+  const { perfil } = useJogo()
+  const { liga, clubes, jogadores, carregando, erro } = useDadosLiga(ligaId)
+  const clube = clubes.find((c) => perfil && c.donoId === perfil.id) ?? null
+
+  // Sem clube nesta liga: volta para o lobby para assumir uma vaga
+  useEffect(() => {
+    if (!carregando && liga && !clube) navegar({ tela: 'lobby', ligaId, aba: 'vagas' })
+  }, [carregando, liga, clube, ligaId])
+
+  if (carregando) return <Carregando texto="Abrindo a sede" />
+  if (erro || !liga || !clube) {
+    return (
+      <main className="flex min-h-screen items-center justify-center p-4">
+        <div className="caixa-rpg max-w-md text-center">
+          <p className="mb-4 font-pixel text-[16px]">{erro ?? 'Você não comanda um clube nesta liga.'}</p>
+          <button type="button" className="botao-pixel" onClick={() => navegar({ tela: 'entrada' })}>
+            Voltar
+          </button>
+        </div>
+      </main>
+    )
+  }
+
+  const elenco = jogadores.filter((j) => j.clubeId === clube.id)
+  const livres = jogadores.filter((j) => j.clubeId === null)
+  const dicaAtual = ABAS.find(([id]) => id === aba)?.[2] ?? 'sede_time'
+
+  return (
+    <div className="min-h-screen pb-28">
+      <BarraSuperior clube={clube} liga={liga} posicao={null} />
+      <main className="mx-auto max-w-7xl px-3 py-5 sm:px-6">
+        <div className="flex flex-wrap items-end gap-1">
+          <button
+            type="button"
+            className="botao-pixel fantasma mb-2 mr-3 !px-2 !py-1"
+            onClick={() => navegar({ tela: 'lobby', ligaId, aba: 'vagas' })}
+          >
+            <ArrowLeft size={12} strokeWidth={3} /> Lobby
+          </button>
+          <nav className="flex flex-wrap gap-1" role="tablist" aria-label="Menu da sede">
+            {ABAS.map(([id, nome]) => (
+              <button
+                key={id}
+                type="button"
+                role="tab"
+                aria-selected={aba === id}
+                className="aba-pixel"
+                onClick={() => {
+                  som.clique()
+                  navegar({ tela: 'sede', ligaId, aba: id })
+                }}
+              >
+                {nome}
+              </button>
+            ))}
+          </nav>
+        </div>
+        <div className="border-4 border-sombra bg-noite-2/60 p-3 sm:p-5">
+          {aba === 'time' && <AbaSedeTime clube={clube} liga={liga} clubes={clubes} elenco={elenco} livres={livres} />}
+          {aba === 'mercado' && <AbaMercado clube={clube} liga={liga} elenco={elenco} livres={livres} />}
+          {aba === 'liga' && <AbaLigaMapa clube={clube} liga={liga} clubes={clubes} />}
+          {aba === 'estadio' && <AbaEstadioCaixa clube={clube} liga={liga} />}
+        </div>
+      </main>
+      <BotaoGuia liga={liga} souCriador={perfil?.id === liga.criadorId} elenco={elenco} abaAtual={aba} />
+      <VelhoCartola tela={dicaAtual} />
+    </div>
+  )
+}

@@ -1,0 +1,328 @@
+// Tela 1 (parte 1): Entrada com apelido/PIN, Criar Nova Liga e lista de ligas abertas.
+import { DoorOpen, KeyRound, LogOut, Plus, RefreshCw, Trophy, Users } from 'lucide-react'
+import { useCallback, useEffect, useMemo, useState, type FormEvent } from 'react'
+import { Carregando } from '../componentes/Carregando'
+import { EscudoPixel } from '../componentes/EscudoPixel'
+import { Modal } from '../componentes/Modal'
+import { VelhoCartola } from '../componentes/VelhoCartola'
+import { useJogo } from '../contexto/JogoContexto'
+import { gerarClubesIA } from '../lib/clubesIA'
+import { ORCAMENTO_PADRAO } from '../lib/economia'
+import { formatarDinheiro } from '../lib/formatacao'
+import { navegar } from '../lib/rota'
+import { som } from '../lib/som'
+import type { FormatoLiga, LigaResumo } from '../tipos/dominio'
+
+const NOME_STATUS: Record<LigaResumo['status'], string> = {
+  lobby: 'Lobby aberto',
+  mercado: 'Mercado Inicial',
+  temporada: 'Temporada',
+  mata_mata: 'Mata-Mata',
+  entre_temporadas: 'Entre temporadas',
+}
+
+function Logo() {
+  // Escudos decorativos fixos (seed fixa = sempre os mesmos)
+  const escudos = useMemo(() => gerarClubesIA(2026).slice(0, 5), [])
+  return (
+    <header className="mb-8 text-center">
+      <div className="mb-4 flex items-end justify-center gap-3">
+        {escudos.map((c, i) => (
+          <div key={c.sigla} className={i === 2 ? 'flutuar-pixel' : ''}>
+            <EscudoPixel escudo={c.escudo} escala={i === 2 ? 3 : 2} titulo={c.nome} />
+          </div>
+        ))}
+      </div>
+      <h1 className="titulo-pixel text-[24px] text-ouro sm:text-[32px]">BRASFOOT RPG</h1>
+      <p className="titulo-pixel mt-2 text-[8px] text-celeste sm:text-[16px]">PIXEL ART • ONLINE ENTRE AMIGOS</p>
+    </header>
+  )
+}
+
+function FormularioLogin() {
+  const { entrar, avisar } = useJogo()
+  const [apelido, setApelido] = useState('')
+  const [pin, setPin] = useState('')
+  const [enviando, setEnviando] = useState(false)
+
+  const enviar = async (e: FormEvent) => {
+    e.preventDefault()
+    if (apelido.trim().length < 2) return avisar('Escolha um apelido com pelo menos 2 letras.', 'erro')
+    if (!/^\d{4}$/.test(pin)) return avisar('O PIN precisa ter 4 números.', 'erro')
+    setEnviando(true)
+    try {
+      await entrar(apelido.trim(), pin)
+      som.fanfarra()
+    } catch (erro) {
+      avisar(erro instanceof Error ? erro.message : 'Não foi possível entrar.', 'erro')
+    } finally {
+      setEnviando(false)
+    }
+  }
+
+  return (
+    <form onSubmit={enviar} className="caixa-rpg mx-auto w-full max-w-md">
+      <h2 className="titulo-pixel mb-5 text-[16px]">Login do Técnico</h2>
+      <label className="rotulo-pixel" htmlFor="apelido">
+        Apelido
+      </label>
+      <input
+        id="apelido"
+        className="campo-pixel mb-4"
+        value={apelido}
+        maxLength={20}
+        autoComplete="nickname"
+        placeholder="ex.: Professor Zeca"
+        onChange={(e) => setApelido(e.target.value)}
+      />
+      <label className="rotulo-pixel" htmlFor="pin">
+        PIN secreto (4 números)
+      </label>
+      <input
+        id="pin"
+        className="campo-pixel mb-2 tracking-[0.5em]"
+        value={pin}
+        inputMode="numeric"
+        type="password"
+        maxLength={4}
+        autoComplete="current-password"
+        placeholder="••••"
+        onChange={(e) => setPin(e.target.value.replace(/\D/g, '').slice(0, 4))}
+      />
+      <p className="mb-5 font-pixel text-[13px] text-apagado">
+        Primeira vez? O apelido é criado agora. Já tem? Use o mesmo PIN para recuperar seus clubes em qualquer aparelho.
+      </p>
+      <button type="submit" className="botao-pixel grande w-full" disabled={enviando}>
+        <DoorOpen size={18} strokeWidth={3} />
+        {enviando ? 'Entrando...' : 'Entrar em Campo'}
+      </button>
+    </form>
+  )
+}
+
+function ModalCriarLiga({ aberto, aoFechar }: { aberto: boolean; aoFechar: () => void }) {
+  const { repo, perfil, avisar } = useJogo()
+  const [nome, setNome] = useState('Liga dos Amigos')
+  const [formato, setFormato] = useState<FormatoLiga>('turno_returno')
+  const [orcamento, setOrcamento] = useState(ORCAMENTO_PADRAO)
+  const [criando, setCriando] = useState(false)
+
+  const criar = async () => {
+    if (!perfil) return
+    if (nome.trim().length < 3) return avisar('Dê um nome com pelo menos 3 letras para a liga.', 'erro')
+    setCriando(true)
+    try {
+      const liga = await repo.criarLiga(perfil, { nome: nome.trim(), formato, orcamentoInicial: orcamento })
+      avisar(`Liga criada! Código de convite: ${liga.codigo}`, 'sucesso')
+      aoFechar()
+      navegar({ tela: 'lobby', ligaId: liga.id, aba: 'vagas' })
+    } catch (erro) {
+      avisar(erro instanceof Error ? erro.message : 'Erro ao criar liga.', 'erro')
+    } finally {
+      setCriando(false)
+    }
+  }
+
+  return (
+    <Modal aberto={aberto} titulo="Criar Nova Liga" aoFechar={aoFechar}>
+      <label className="rotulo-pixel" htmlFor="nome-liga">
+        Nome da liga
+      </label>
+      <input id="nome-liga" className="campo-pixel mb-5" maxLength={40} value={nome} onChange={(e) => setNome(e.target.value)} />
+
+      <span className="rotulo-pixel">Formato dos pontos corridos</span>
+      <div className="mb-5 grid grid-cols-2 gap-3">
+        {(
+          [
+            ['turno_unico', 'Turno Único', '19 rodadas'],
+            ['turno_returno', 'Turno e Returno', '38 rodadas'],
+          ] as const
+        ).map(([valor, titulo, detalhe]) => (
+          <button
+            key={valor}
+            type="button"
+            onClick={() => setFormato(valor)}
+            className={`border-4 p-3 text-left ${formato === valor ? 'border-ouro bg-painel-2' : 'border-sombra bg-noite-2'}`}
+            aria-pressed={formato === valor}
+          >
+            <span className="titulo-pixel block text-[8px]">{titulo}</span>
+            <span className="font-pixel text-[14px] text-apagado">{detalhe} + Mata-Mata G4</span>
+          </button>
+        ))}
+      </div>
+
+      <span className="rotulo-pixel">Orçamento inicial (igual para todos)</span>
+      <div className="mb-6 grid grid-cols-4 gap-2">
+        {[50_000_000, 100_000_000, 150_000_000, 200_000_000].map((valor) => (
+          <button
+            key={valor}
+            type="button"
+            onClick={() => setOrcamento(valor)}
+            aria-pressed={orcamento === valor}
+            className={`border-4 px-2 py-3 font-pixel text-[15px] ${orcamento === valor ? 'border-ouro bg-painel-2 text-ouro' : 'border-sombra bg-noite-2'}`}
+          >
+            {formatarDinheiro(valor)}
+          </button>
+        ))}
+      </div>
+      <p className="mb-5 font-pixel text-[13px] text-apagado">
+        20 clubes na Série A e 20 na Série B. As vagas sem amigos viram clubes IA com nomes, escudos e uniformes
+        próprios.
+      </p>
+      <button type="button" className="botao-pixel grande verde w-full" onClick={criar} disabled={criando}>
+        <Trophy size={18} strokeWidth={3} />
+        {criando ? 'Gerando 40 clubes...' : 'Criar Liga'}
+      </button>
+    </Modal>
+  )
+}
+
+function CartaoLiga({ liga, minha }: { liga: LigaResumo; minha: boolean }) {
+  return (
+    <button
+      type="button"
+      onClick={() => {
+        som.clique()
+        navegar({ tela: 'lobby', ligaId: liga.id, aba: 'vagas' })
+      }}
+      className="flex w-full items-center justify-between gap-3 border-4 border-sombra bg-noite-2 p-3 text-left hover:border-ouro"
+    >
+      <span className="min-w-0">
+        <span className="block truncate font-pixel text-[16px] text-texto">{liga.nome}</span>
+        <span className="font-pixel text-[13px] text-apagado">
+          por {liga.criadorApelido} • {liga.formato === 'turno_unico' ? 'Turno único' : 'Turno e returno'} •{' '}
+          {formatarDinheiro(liga.orcamentoInicial)}
+        </span>
+      </span>
+      <span className="flex shrink-0 flex-col items-end gap-1">
+        <span className="selo-pixel !bg-ouro !text-sombra">{liga.codigo}</span>
+        <span className="flex items-center gap-1 font-pixel text-[13px] text-celeste">
+          <Users size={12} /> {liga.vagasHumanas}/40 {minha ? '• minha' : ''}
+        </span>
+        <span className="font-pixel text-[12px] text-apagado">{NOME_STATUS[liga.status]}</span>
+      </span>
+    </button>
+  )
+}
+
+function PainelLigas() {
+  const { repo, perfil, sair, avisar } = useJogo()
+  const [criarAberto, setCriarAberto] = useState(false)
+  const [codigo, setCodigo] = useState('')
+  const [minhas, setMinhas] = useState<LigaResumo[] | null>(null)
+  const [abertas, setAbertas] = useState<LigaResumo[] | null>(null)
+
+  const carregar = useCallback(async () => {
+    if (!perfil) return
+    try {
+      const [m, a] = await Promise.all([repo.listarMinhasLigas(perfil.id), repo.listarLigasAbertas()])
+      setMinhas(m)
+      setAbertas(a)
+    } catch (erro) {
+      avisar(erro instanceof Error ? erro.message : 'Erro ao listar ligas.', 'erro')
+      setMinhas([])
+      setAbertas([])
+    }
+  }, [repo, perfil, avisar])
+
+  useEffect(() => {
+    void carregar()
+  }, [carregar])
+
+  const entrarComCodigo = async (e: FormEvent) => {
+    e.preventDefault()
+    if (codigo.trim().length < 4) return avisar('Digite o código de convite da liga.', 'erro')
+    try {
+      const liga = await repo.buscarLigaPorCodigo(codigo)
+      if (!liga) return avisar('Nenhuma liga com esse código. Confira com o seu amigo.', 'erro')
+      som.confirmar()
+      navegar({ tela: 'lobby', ligaId: liga.id, aba: 'vagas' })
+    } catch (erro) {
+      avisar(erro instanceof Error ? erro.message : 'Erro ao buscar a liga.', 'erro')
+    }
+  }
+
+  const idsMinhas = new Set((minhas ?? []).map((l) => l.id))
+  const abertasDeOutros = (abertas ?? []).filter((l) => !idsMinhas.has(l.id))
+
+  return (
+    <div className="mx-auto grid w-full max-w-5xl gap-8 lg:grid-cols-[minmax(0,380px)_minmax(0,1fr)]">
+      <div className="caixa-rpg h-fit">
+        <p className="font-pixel text-[15px] text-apagado">Técnico logado</p>
+        <h2 className="titulo-pixel mb-5 truncate text-[16px] text-ouro">{perfil?.apelido}</h2>
+        <button type="button" className="botao-pixel grande verde mb-5 w-full" onClick={() => setCriarAberto(true)}>
+          <Plus size={18} strokeWidth={3} /> Criar Nova Liga
+        </button>
+        <form onSubmit={entrarComCodigo}>
+          <label className="rotulo-pixel" htmlFor="codigo">
+            Entrar com código
+          </label>
+          <div className="flex gap-2">
+            <input
+              id="codigo"
+              className="campo-pixel uppercase tracking-[0.3em]"
+              placeholder="ABC123"
+              maxLength={6}
+              value={codigo}
+              onChange={(e) => setCodigo(e.target.value.toUpperCase().replace(/[^A-Z0-9]/g, ''))}
+            />
+            <button type="submit" className="botao-pixel azul" aria-label="Entrar na liga pelo código">
+              <KeyRound size={16} strokeWidth={3} />
+            </button>
+          </div>
+        </form>
+        <button type="button" className="botao-pixel fantasma mt-6 w-full" onClick={() => void sair()}>
+          <LogOut size={14} strokeWidth={3} /> Sair
+        </button>
+      </div>
+
+      <div className="space-y-6">
+        <section className="caixa-rpg">
+          <div className="mb-3 flex items-center justify-between">
+            <h2 className="titulo-pixel text-[8px] sm:text-[16px]">Minhas Ligas</h2>
+            <button type="button" className="botao-pixel fantasma !px-2" onClick={() => void carregar()} aria-label="Atualizar listas">
+              <RefreshCw size={14} strokeWidth={3} />
+            </button>
+          </div>
+          {minhas === null ? (
+            <Carregando />
+          ) : minhas.length === 0 ? (
+            <p className="font-pixel text-[15px] text-apagado">Você ainda não está em nenhuma liga.</p>
+          ) : (
+            <div className="space-y-2">
+              {minhas.map((l) => (
+                <CartaoLiga key={l.id} liga={l} minha />
+              ))}
+            </div>
+          )}
+        </section>
+        <section className="caixa-rpg">
+          <h2 className="titulo-pixel mb-3 text-[8px] sm:text-[16px]">Ligas Abertas</h2>
+          {abertas === null ? (
+            <Carregando />
+          ) : abertasDeOutros.length === 0 ? (
+            <p className="font-pixel text-[15px] text-apagado">Nenhuma liga aberta agora. Crie a sua e chame a galera!</p>
+          ) : (
+            <div className="space-y-2">
+              {abertasDeOutros.map((l) => (
+                <CartaoLiga key={l.id} liga={l} minha={false} />
+              ))}
+            </div>
+          )}
+        </section>
+      </div>
+      <ModalCriarLiga aberto={criarAberto} aoFechar={() => setCriarAberto(false)} />
+    </div>
+  )
+}
+
+export function TelaEntrada() {
+  const { perfil, carregandoSessao } = useJogo()
+  return (
+    <main className="min-h-screen px-4 py-10">
+      <Logo />
+      {carregandoSessao ? <Carregando texto="Conectando" /> : perfil ? <PainelLigas /> : <FormularioLogin />}
+      {!carregandoSessao && <VelhoCartola tela={perfil ? 'painel' : 'entrada'} />}
+    </main>
+  )
+}

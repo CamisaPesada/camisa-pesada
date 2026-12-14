@@ -1,0 +1,178 @@
+# CONSTITUICAO COMPLETA DO PROJETO: BRASFOOT RPG PIXEL ART (100% ONLINE, MULTIPLAYER E GRATUITO)
+
+## 1. IDENTIDADE DO JOGO, DIRECAO DE ARTE E STACK 100% GRATUITA
+
+* Conceito: Jogo web multiplayer online entre amigos de gestao de futebol com estrutura de RPG de mesa, superior ao Brasfoot e ao Football Manager em ritmo social, identidade visual e imersao. Uso nao comercial entre amigos.
+* Idioma: 100% Portugues do Brasil (interface, textos, narracao, jornais, eventos e comentarios no codigo).
+* Regra de Custo Zero (OBRIGATORIO): Utilizar EXCLUSIVAMENTE plataformas e bibliotecas 100% gratuitas, sem cartao de credito, sem APIs pagas e sem assets pagos:
+  * Repositorio e Versionamento: Git + GitHub (conta gratuita).
+  * Frontend: React + TypeScript + Vite + Tailwind CSS + Lucide Icons + HTML5 Canvas API + Web Audio API + Google Fonts gratuitas (Press Start 2P e Silkscreen).
+  * Motor Grafico 2.5D: Three.js (@react-three/fiber e @react-three/drei).
+  * Banco de Dados, Auth e Tempo Real: Supabase (Plano Gratuito / Free Tier - PostgreSQL + Supabase Auth + Supabase Realtime WebSockets). Nunca depender de Edge Functions pagas ou Storage pago (escudos e uniformes devem ser salvos como JSON leve direto nas tabelas do PostgreSQL).
+  * Hospedagem e Deploy Continuo: Vercel (Plano Gratuito / Hobby) conectada diretamente ao repositorio GitHub, publicando automaticamente a cada git push.
+* Direcao de Arte Pixel Art / HD-2D (REGRA INVIOLAVEL):
+  * Toda a interface segue estetica retro 16-bit/32-bit com molduras pixeladas, caixas de dialogo estilo RPG e fontes bitmap legiveis (Press Start 2P para titulos/placares e Silkscreen para tabelas, listas e dialogos).
+  * Proibido imagens borradas: Aplicar image-rendering: pixelated globalmente no CSS e THREE.NearestFilter em todas as texturas e sprites do Three.js.
+  * Simulacao 2.5D: O estadio (arquibancadas, traves, refletores), a iluminacao (dia/noite/clima), as sombras e a fisica 3D da bola (altura em cruzamentos e chutes por cobertura) rodam em Three.js com camera isometrica. Os 22 jogadores e o arbitro sao sprites 2D em Pixel Art (billboards) correndo em campo, vestidos dinamicamente com as cores e padroes exatos do uniforme criado pelo usuario (Palette Swap via Canvas API).
+  * Audio 16-bit Procedural: Efeitos sonoros gerados via Web Audio API nativa do navegador sem arquivos externos (apito do arbitro, bola na trave, explosao de gol, batida de martelo nos ultimos 3 segundos do leilao).
+* Perfil do Usuario: Nao e programador. Sempre forneca comandos exatos de terminal (incluindo comandos git para salvar no GitHub), explique o que testar no navegador e nunca deixe codigo incompleto ou placeholders (// TODO).
+
+## 2. ESTRUTURA DA LIGA, ACESSO/REBAIXAMENTO E TEMPORADAS INFINITAS
+
+* Divisoes: 20 clubes na Serie A e 20 clubes na Serie B (40 clubes no total).
+* Preenchimento por IA: Todas as vagas nao ocupadas por jogadores humanos sao preenchidas automaticamente por clubes controlados por IA com nomes brasileiros coerentes, estados/coordenadas reais, escudos em pixel art, uniformes distintos e elencos balanceados.
+* Formato de Disputa: Pontos corridos (turno unico ou turno/returno configuravel na criacao da liga).
+* Mata-Mata do G4: Ao fim da fase de pontos corridos, os 4 primeiros de cada divisao disputam semifinais (1o x 4o e 2o x 3o), seguidas da Final, com premiacoes financeiras escalonadas para campeao, vice, 3o e 4o.
+* Acesso e Rebaixamento: Os 4 ultimos da Serie A caem para a Serie B; os 4 primeiros da Serie B sobem para a Serie A.
+* Ciclo Infinito de Temporadas: Ao termino da Final, o sistema consolida trofeus na Sala de Trofeus, artilharia, envelhecimento (+1 ano em todos os atletas), evolucao de jovens conforme minutos jogados, aposentadoria de veteranos (34+) e inicia a proxima temporada infinitamente, mantendo estadios, financas, rivalidades e elencos.
+* Legado de Idolos: Quando um jogador que atuou 4 ou mais temporadas no clube se aposenta, o tecnico pode aposentar a camisa dele (exibida na Sala de Trofeus) ou converte-lo em Auxiliar Tecnico (concedendo bonus permanente aos jogadores daquela posicao).
+
+## 3. FORJA DO CLUBE (CRIACAO DE PERSONAGEM RPG)
+
+1. Editor Complexo de Escudo Pixel Art: Matriz 24x24 pixels com modo espelho automatico, ferramentas de desenho (pincel, balde de tinta, borracha), molduras de brasao prontas, simbolos pixelados (aguia, lobo, ancora, coroa, estrela, bola classica), campo para ano de fundacao, faixa com lema do clube e paleta retro. Deve gerar forte conexao emocional.
+2. Estudio de Uniformes (Titular e Reserva): Seletor de golas, mangas, padroes (liso, listras verticais, faixa diagonal, listras horizontais, dividido, tricolor), 3 cores personalizaveis e patrocinio ficticio, com pre-visualizacao ao vivo do bonequinho pixelado recolorido em animacao de corrida.
+3. Arquetipos do Tecnico/Presidente (Bonus Passivos Reais):
+   * O Estrategista: Taticas atingem entrosamento maximo 2x mais rapido.
+   * O Negociador: Jogadores aceitam salarios 15% menores e lances minimos no leilao sao reduzidos.
+   * O Paizao: Moral do elenco nunca cai drasticamente apos derrotas e lesoes leves recuperam 1 rodada antes.
+   * O Olheiro: Revela imediatamente o potencial oculto e os Tracos RPG de todos os jogadores do mercado.
+4. Estadio Evolutivo Visual (Igualdade Inicial): Todos comecam no Nivel 1 (Campo Municipal / Alcapao, capacidade 4.000, arquibancada simples de madeira/cimento). Com bilheterias e premiacoes, evoluem 4 setores visiveis em pixel art (Niveis 1 a 5):
+   * Arquibancadas: Aumenta capacidade de publico e receita de bilheteria.
+   * Qualidade do Gramado: Nivel 1-2 (esburacado) favorece jogo fisico e dobra risco de lesao; Nivel 5 (tapete) da bonus em passes rapidos e controle de bola.
+   * Centro de Treinamento & DM: Acelera recuperacao de energia entre rodadas e reduz tempo de lesao.
+   * Iluminacao e Atmosfera: Libera jogos noturnos sob refletores com bonus de cota de TV e intimidacao ao visitante ("Caldeirao").
+
+## 4. BANCO DE JOGADORES (OVR PRE-DEFINIDO) E ECONOMIA BALANCEADA
+
+* Importacao de Jogadores Reais: Tela administrativa para colar CSV/Excel ou subir JSON contendo nome, posicao (GOL, ZAG, LAT, VOL, MEI, ATA) e overall (pre-definido pelo usuario, escala 50 a 95). Deve incluir um botao "Gerar Elenco Ficticio de Teste (120 Atletas)" para testes imediatos antes da importacao real.
+* Precificacao Automatica pelo OVR: Orcamento inicial igualitario de \$ 100.000.000 (100M) para cada clube humano. Preco base calculado automaticamente por curva exponencial a partir do OVR (ex.: OVR 55 = \$ 1,5M; OVR 70 = \$ 6M; OVR 80 = \$ 18M; OVR 88 = \$ 40M; OVR 92 = \$ 55M), impedindo super-times desequilibrados.
+* Salarios por Partida: Calculado em 1,5% do valor base do jogador por rodada disputada, descontado automaticamente apos cada jogo e compensado pela bilheteria + cota da liga (Serie A recebe o dobro da cota da Serie B).
+* Tracos RPG Sorteados Automaticamente na Importacao:
+  * Copero / Decisivo: +3 OVR em Mata-Mata e Classicos; -2 OVR contra times do Z4.
+  * Lider de Vestiario: Protege o moral coletivo apos derrotas.
+  * Irregular / Boemio: Alta oscilacao de forma entre rodadas.
+  * Canela de Vidro: Risco dobrado de lesao em gramados Nivel 1 ou 2.
+
+## 5. MERCADO INICIAL POR RODADAS, LEILAO AO VIVO E MERCADO CONTINUO
+
+* Elenco Minimo Obrigatorio: 18 jogadores.
+* Trava Anti-Falencia: O sistema calcula continuamente a reserva obrigatoria para preencher as vagas restantes ate 18 com o menor preco da liga e bloqueia qualquer marcacao ou lance que inviabilize completar o elenco.
+* Ciclo Repetitivo de 4 Etapas (Persistido no Supabase para resistir a F5/quedas):
+  1. Selecao Oculta (Rodada N): Todos os amigos marcam interesse secreto nos jogadores livres (ninguem ve a escolha do outro). Ao confirmar, avancam juntos.
+  2. Apuracao Instantanea: 0 interessados = segue livre para a proxima rodada; 1 interessado = compra automatica pelo Preco Base; 2 ou mais interessados = entra na Fila do Leilao desta rodada.
+  3. Leilao ao Vivo (Supabase Realtime): Um jogador disputado por vez. Apenas os interessados dao lances (os demais assistem ao vivo). Timer de 15s (reseta para 8s a cada novo lance; incremento minimo de +\$ 0,5M; som de martelo via Web Audio API nos ultimos 3s). Quem perde recebe o valor reservado de volta ao Caixa Livre imediatamente.
+  4. Verificacao de Loop: Enquanto algum clube humano tiver menos de 18 jogadores, abre automaticamente a Rodada N+1 com os atletas restantes (quem ja atingiu 18 pode continuar comprando se tiver caixa ou clicar em "Encerrar Minhas Compras"). Quando todos atingirem >= 18, a IA completa seus elencos com os jogadores restantes e a 1a rodada do campeonato comeca.
+* Mercado Durante e Entre Temporadas:
+  * Multa Rescisoria (2,5x valor de mercado): Um amigo pode pagar a multa a vista e tirar o craque de outro amigo, a menos que o dono renove o contrato antes aumentando o salario.
+  * Trocas Diretas: Propostas de Jogador + Dinheiro entre clubes humanos.
+  * Peneira da Base (Gacha Pixel Art): 1 vez por temporada, o tecnico investe dinheiro na base para abrir 3 cartas pixeladas misteriosas de jovens (17-19 anos) e escolhe 1 para subir ao elenco.
+
+## 6. MECANICAS DE RPG, MAPA DO BRASIL, MISTICA E TUTORIAL INTUITIVO
+
+* Mapa Vivo do Brasil (Pixel Art): Exibe as sedes de todos os clubes. Jogos fora de casa animam o deslocamento do onibus/aviao entre estados e exigem escolha logistica:
+  * Onibus Interestadual: Custo quase zero, mas aplica -8% de energia em viagens longas.
+  * Voo Comercial: Custo medio, -2% de energia.
+  * Voo Fretado: Caro, 0% de desgaste e +5% de moral.
+  * Dispara Eventos Aleatorios de Estrada (cartas narrativas como foguetorio na porta do hotel ou resenha no voo aumentando entrosamento).
+* Mistica, Imprensa e Coletivas:
+  * Manto Sagrado & Tabus: 4 vitorias seguidas com o uniforme reserva concedem o status Manto Sagrado (+2 Moral fora de casa) ate perder. 3 derrotas seguidas em casa ativam Pressao da Arquibancada.
+  * Rituais Pre-Jogo (Uso unico na temporada): Bicho Dobrado (gasta caixa para +4% velocidade/finalizacao no 1o tempo), Treino Secreto / Portoes Fechados (oculta escalacao e formacao do rival ate o apito inicial), Caldeirao Lotado (ingresso barato, estadio cheio, -3 concentracao no visitante).
+  * Rivalidades Organicas ("Classicos"): Criadas automaticamente por confrontos de mata-mata ou disputas acirradas de leilao; dobram bilheteria, aumentam tensao/cartoes e geram banner especial pre-jogo.
+  * A Gazeta da Rodada: Capa de jornal pixel art gerada automaticamente apos cada rodada com manchetes sobre goleadas, zebras e contratacoes caras que ainda nao renderam.
+  * Coletiva Pre-Jogo (Humano x Humano): Pedra-papel-tesoura psicologico (Provocador, Respeitoso, Mind Games).
+* Tutorial Progressivo e UX Limpa (Anti-Poluicao Visual):
+  * Recursos avancados ficam ocultos ate o segundo exato em que o jogador precisa deles pela primeira vez.
+  * NPC Tutor ("Velho Cartola"): Diretor de futebol em pixel art no canto inferior da tela com baloes curtos de no maximo 2 linhas na primeira abertura de cada tela e botao \[Dispensar Dicas\].
+  * Tooltips numericos diretos ao passar o mouse sobre qualquer atributo/item RPG e botao ? (Manual do Cartola) no topo.
+
+## 7. ESPECIFICACAO VISUAL COMPLETA DE TODAS AS TELAS DO JOGO (UI / LAYOUT)
+
+### 7.1. Tela 1: Entrada, Lobby da Liga & Importador de Jogadores
+
+* Entrada: Caixa RPG centralizada com campo para Apelido/Login, botao \[Criar Nova Liga\] (configurando turno unico ou turno/returno e orcamento inicial) e lista de ligas abertas para entrar via codigo.
+* Lobby da Liga: Duas colunas pixel art lado a lado (SERIE A - 20 Vagas e SERIE B - 20 Vagas) mostrando vagas ocupadas por amigos (com seus escudos pixelados) e vagas marcadas como \[Clube IA\] geradas automaticamente.
+* Aba/Modal Admin de Jogadores: Caixa para colar texto CSV ou fazer upload de .csv/.json (nome, posicao, overall), tabela de pre-visualizacao mostrando o Preco Base e Salario calculados automaticamente pelo OVR, e botao em destaque \[Gerar Elenco Ficticio de Teste (120 Atletas)\].
+
+### 7.2. Tela 2: Forja do Clube (Criacao de Personagem)
+
+* Dividida em 3 paineis pixel art simultaneos + pre-visualizacao ao vivo:
+  * Esquerda (Editor de Escudo 24x24): Grade ampliada de pixels clicaveis, botoes \[Espelhar X\], \[Pincel\], \[Balde\], \[Borracha\], seletor de molduras prontas, carimbos de mascotes pixelados, paleta de 24 cores retro, campo de Nome, Sigla (3 letras), Estado (UF) e Lema.
+  * Centro (Estudio de Uniformes): Abas \[Titular\] e \[Reserva\], botoes de padrao de camisa, 3 seletores de cor (primaria, secundaria, detalhes), nome do patrocinador e preview animado do sprite 2D do jogador correndo com o uniforme vestido.
+  * Direita (Arquetipo do Manager): 4 cartas RPG clicaveis (Estrategista, Negociador, Paizao, Olheiro) exibindo o retrato pixel art e o bonus numerico exato.
+
+### 7.3. Tela 3: Sede Principal do Clube (HUD Global)
+
+* Barra Superior Fixa: Escudo do clube, Nome, Divisao (Serie A/B), Posicao na tabela, Saldo em Caixa (\$), Moral do Elenco (barra colorida), icone ? (Manual do Cartola) e icone de som (Mute/Unmute).
+* Menu de 4 Abas Limpas: \[1. Sede & Time\], \[2. Mercado\], \[3. Liga & Mapa\], \[4. Estadio & Caixa\].
+* Conteudo da Aba 1 (Sede & Time): Card do proximo adversario, acesso rapido a A Gazeta da Rodada (jornal pixel art), botao da Sala de Trofeus (estante visual em pixel art com tacas e camisas aposentadas) e resumo do elenco.
+* Botao Guia Pulsante (Canto Inferior Direito): Um unico botao grande que muda dinamicamente indicando a proxima acao obrigatoria ("Ir para o Mercado", "Escalar Time", "Escolher Viagem", "Jogar Rodada").
+* NPC Tutor ("Velho Cartola"): Aparece no canto inferior esquerdo nas primeiras interacoes com balao de ate 2 linhas e botao \[Dispensar Dicas\].
+
+### 7.4. Tela 4: Mercado por Rodadas & Sala de Leilao ao Vivo
+
+* Modo Selecao Oculta:
+  * Barra superior exibindo: Rodada de Mercado #N, Elenco Atual: X/18, Caixa Livre: \$ XXM e Reserva Obrigatoria (18 vagas): \$ XXM (com icone de cadeado).
+  * Filtros por posicao (TODOS, GOL, ZAG, LAT, VOL, MEI, ATA) e ordenacao por OVR/Preco.
+  * Cards dos jogadores livres com borda Verde (marcado por voce), Cinza com cadeado (bloqueado pela trava anti-falencia) e botao \[Confirmar Alvos da Rodada\].
+* Modo Apuracao & Sala de Leilao ao Vivo:
+  * Pergaminho de resumo mostrando contratacoes diretas (1 interessado) vs. fila de disputa (2+ interessados).
+  * Palco do Leilao: Sprite pixel art do jogador no centro, escudos dos tecnicos disputando, valor do lance atual em destaque, cronometro gigante (15s / reset 8s), botao \[Dar Lance +\$0,5M\] (habilitado apenas para os interessados) e feed lateral de lances em tempo real.
+* Modo Mercado Aberto (Durante/Entre Temporadas): Abas para \[Pagar Multa Rescisoria (2,5x)\], \[Propor Troca Direta\] e \[Peneira da Base (3 Cartas Gacha)\].
+
+### 7.5. Tela 5: Prancheta Tatica, Mapa do Brasil & Pre-Jogo RPG
+
+* Prancheta Tatica: Campinho 2D pixel art a esquerda com seletor de formacao (4-4-2, 4-3-3, 3-5-2, 4-2-3-1, 5-4-1), indicadores de entrosamento, barras de energia/condicionamento e lista de reservas a direita para troca por clique ou arraste.
+* Tela de Viagem (Quando o jogo e fora de casa): Mapa do Brasil em pixel art tracando a rota pontilhada do estado de origem ate o estado do adversario, com 3 botoes de transporte (Onibus, Voo Comercial, Voo Fretado) mostrando custo vs. perda de energia e exibindo o pop-up da carta de Evento Aleatorio de Estrada.
+* Lobby Pre-Jogo (Quando enfrentar outro amigo humano): Painel frente a frente com os escudos, banner de Classico (se houver rivalidade), seletor de Ritual Unico da Temporada (Bicho Dobrado, Treino Secreto, Caldeirao Lotado) e 3 botoes de Coletiva Pre-Jogo (Provocador, Respeitoso, Mind Games).
+
+### 7.6. Tela 6: Partida 2.5D ao Vivo (5 Zonas), Intervalo (45') e Pos-Jogo
+
+Quando o usuario entra na partida, a interface NUNCA deve ser apenas o campo vazio. Implementar obrigatoriamente as 3 fases abaixo:
+
+#### Fase A: Partida ao Vivo (5 Zonas Simultaneas)
+
+1. Barra Superior (Placar TV Retro):
+   * Escudos 24x24 pixel art + siglas de 3 letras + cores primarias dos clubes + placar.
+   * Cronometro digital (00:00 a 90:00 + acrescimos) e indicador (1o TEMPO / 2o TEMPO).
+   * Icone do clima ativo (Sol forte, Chuva pesada, Noite sob refletores, com tooltip do impacto fisico/tecnico), publico e renda da bilheteria.
+   * Controles de velocidade (Pausar, 1x, 2x, 4x Turbo) e seletor de camera 2.5D (Transmissao TV, Visao Tatica, Foco na Bola).
+2. Area Central (Campo 2.5D Three.js + Pixel Art):
+   * Gramado e arquibancadas refletindo visualmente o nivel real do estadio do mandante (Niveis 1 a 5).
+   * 22 jogadores + arbitro em sprites pixel art vestidos com o uniforme customizado (Palette Swap), exibindo nome flutuante no portador da bola, barra de folego sob os pes quando cansados e icones de status (cartao amarelo, lesao, grande fase).
+   * Baloes pixelados de lance (Na trave!, Defesaca!, Falta!, Impedido!), screen shake leve na trave e banner animado de GOOOOL! com autor e assistencia.
+3. Faixa Inferior Central (Narracao RPG + Stats):
+   * Caixa de dialogo pixel art com narracao dinamica lance a lance em tempo real (colorida por tipo de evento).
+   * Botao \[Stats ao Vivo\] abrindo overlay translucido com Posse de Bola (%), Finalizacoes (no alvo/fora), Faltas, Escanteios, Cartoes e Radar 2D de posicionamento.
+4. Painel Lateral Direito (Monitor dos 11 Titulares & Banco):
+   * Lista dos 11 jogadores em campo com Posicao, Nome, Nota da partida (ex.: 7.6), barra de energia (verde/amarela/vermelha) e cartoes.
+   * Seletor rapido de postura tatica (Retranca, Defensivo, Equilibrado, Ofensivo, Tudo ou Nada).
+   * Botao \[Substituir / Formacao\] que pausa o jogo e abre a gaveta do Banco de Reservas (max. 5 substituicoes em 3 paradas) e troca de esquema tatico em tempo real.
+5. Canto Inferior Esquerdo (Cartas de Grito Tatico):
+   * Cartas clicaveis de RPG (Blitz / Pressao Alta, Cera / Esfriar, Chuveirinho, Anular Craque) com contador de 3 cargas por tempo e cronometro regressivo enquanto o efeito esta ativo.
+
+#### Fase B: Tela do Intervalo (Vestiario Pixel Art aos 45')
+
+* Pausa automatica no fim do 1o tempo exibindo o cenario do Vestiario em Pixel Art, alertas de jogadores exaustos ou amarelados, substituicao livre sem gastar parada e 3 botoes de Prelecao no Intervalo (Cobrar raca, Elogiar e manter calma, Corrigir posicionamento) que alteram a moral para o 2o tempo.
+
+#### Fase C: Tela Pos-Jogo (Sumula e Extrato Financeiro)
+
+* Placar final, destaque visual do Craque do Jogo (MVP) com sprite e nota, extrato financeiro detalhado (+ Bilheteria, - Salarios da Rodada, - Custo da Viagem, = Saldo Liquido) e botoes diretos para ler A Gazeta da Rodada e voltar a Tabela.
+
+### 7.7. Tela 7: Liga, Mata-Mata G4 & Estadio Evolutivo
+
+* Aba Liga & Mapa: Seletor \[Serie A\] / \[Serie B\] com tabela completa (faixa verde G4 destacada, faixa vermelha Z4 destacada), chaveamento visual do Mata-Mata (1o x 4o e 2o x 3o -> Final), historico de campeoes e o Mapa do Brasil com rivalidades marcadas.
+* Aba Estadio & Caixa: Ilustracao interativa em pixel art do estadio do clube que muda visualmente conforme o usuario clica em evoluir cada um dos 4 setores (Arquibancadas, Gramado, CT & DM, Iluminacao - Niveis 1 a 5), acompanhada do extrato financeiro completo da temporada.
+
+## 8. PROTOCOLO OBRIGATORIO DE APRENDIZADO E PREVENCAO DE ERROS
+
+* Antes de escrever qualquer codigo novo, LEIA o arquivo APRENDIZADOS_E_BUGS.md.
+* Sempre que ocorrer um erro de compilacao, bug de estado no React, falha de sincronizacao no Supabase ou problema visual no Three.js/Pixel Art:
+  1. Identifique a causa raiz exata (nao faca gambiarras).
+  2. Corrija o codigo completamente.
+  3. Registre imediatamente no arquivo APRENDIZADOS_E_BUGS.md usando o formato:
+
+     ### \[DATA\] - Titulo do Erro
+     * Sintoma: ...
+     * Causa Raiz: ...
+     * Regra Preventiva: ...
+* Nunca repita um erro ja catalogado em APRENDIZADOS_E_BUGS.md.

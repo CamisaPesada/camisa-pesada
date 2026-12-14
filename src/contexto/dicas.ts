@@ -1,0 +1,22 @@
+// Falas do NPC Tutor "Velho Cartola": no maximo 2 linhas curtas por tela (Secao 6 do CLAUDE.md).
+
+export type TelaDica =
+  | 'entrada'
+  | 'painel'
+  | 'lobby'
+  | 'jogadores'
+  | 'sede_time'
+  | 'sede_mercado'
+  | 'sede_liga'
+  | 'sede_estadio'
+
+export const DICAS: Record<TelaDica, readonly [string, string]> = {
+  entrada: ['Bem-vindo, professor! Escolha um apelido', 'e um PIN de 4 números para guardar seu clube.'],
+  painel: ['Crie uma liga e mande o código aos amigos,', 'ou entre numa liga aberta logo abaixo.'],
+  lobby: ['Clique numa vaga [Clube IA] para assumir.', 'As vagas que sobrarem ficam com a IA.'],
+  jogadores: ['Cole o CSV/JSON ou gere 120 atletas de teste.', 'Preço e salário saem direto do OVR.'],
+  sede_time: ['Esta é a sua Sede. O botão amarelo piscando', 'sempre mostra o próximo passo.'],
+  sede_mercado: ['Elenco mínimo: 18 atletas. O cadeado guarda', 'dinheiro para você nunca ficar sem time.'],
+  sede_liga: ['Faixa verde = G4 (mata-mata pelo título).', 'Faixa vermelha = Z4 (rebaixamento).'],
+  sede_estadio: ['Todo mundo começa no Alçapão de 4.000 lugares.', 'Bilheteria e prêmios pagam as reformas.'],
+}
