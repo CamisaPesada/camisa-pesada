@@ -60,6 +60,8 @@
 3. Antes de todo `git push`, rodar `npm run verificar` (lint + tipos + build + testes de unidade): a Vercel executa o mesmo `tsc -b && vite build` e um erro de tipo derruba o deploy.
 4. Navegacao por hash (`#/...`) dispensa rewrites. O `vercel.json` fixa o build (`npm ci`, `npm run build`, pasta `dist`) e os cabecalhos de seguranca (`X-Content-Type-Options`, `X-Frame-Options`, `Referrer-Policy`, `Permissions-Policy`) e de cache longo para `/assets` (arquivos com hash no nome).
 5. Nao usar recursos pagos da Vercel (Edge Config, KV, Blob, Analytics pagos). Build padrao: `npm run build`, pasta de saida `dist`.
+6. A publicacao na Vercel e feita pelo job `publicar` da Verificacao do GitHub (Vercel CLI com o segredo `VERCEL_TOKEN`), so depois dos 3 testes verdes: `main` = Producao, Pull Request = Previa com o link comentado no proprio PR. A publicacao de Producao e RECUSADA se faltarem as chaves do Supabase de Producao na Vercel. A versao do Vercel CLI fica fixa no workflow. Nunca usar o clone por URL (`vercel.com/new/clone`): ele cria um segundo repositorio.
+7. O `VERCEL_TOKEN` vence em 1 ano: quando o job `publicar` falhar por chave invalida, criar outra chave na Vercel (Account Settings > Tokens) e trocar o segredo no GitHub.
 
 ### R5. TypeScript / React deste projeto
 
@@ -147,3 +149,8 @@
 * Sintoma: ao criar o projeto, o Supabase mostrou a opcao "Grant API access to new tables automatically" DESMARCADA por padrao. Com ela desligada, o navegador receberia "permission denied for table ligas" e o jogo nao abriria nenhuma liga.
 * Causa Raiz: o schema nao concedia permissoes de tabela; contava com o privilegio padrao antigo do Supabase (tudo liberado para `anon` e `authenticated`, protegido so pela RLS). O imitador dos testes (`stub_supabase.sql`) tambem so simulava esse modo antigo, entao os testes nao pegaram.
 * Regra Preventiva: Regra R3.14 (grants explicitos e minimos por tabela; `anon` sem acesso a tabela nenhuma; UPDATE direto bloqueado ja na permissao, antes da RLS). O `rodar.sh` roda a bateria inteira nas duas posicoes da opcao. Nunca supor configuracao padrao de painel: o schema deve funcionar sozinho.
+
+### [2026-12-14] - Vercel nao enxergava o repositorio da conta CamisaPesada
+* Sintoma: na tela de importacao da Vercel o repositorio `CamisaPesada/camisa-pesada` nunca aparecia, mesmo clicando em Install; colar o endereco abria o fluxo de "clone" (que criaria um segundo repositorio).
+* Causa Raiz: a conta Vercel do dono ja existia ligada a outro usuario do GitHub (o telefone so pode estar em uma conta Vercel), e a importacao so lista repositorios desse usuario.
+* Regra Preventiva: Regra R4.6. Publicar pelo GitHub Actions com a Vercel CLI e um token, sem depender de qual GitHub esta ligado a conta Vercel. Nunca aceitar o fluxo de clone por URL.

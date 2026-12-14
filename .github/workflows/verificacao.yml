@@ -77,3 +77,67 @@ jobs:
     steps:
       - uses: actions/checkout@v7
       - run: bash testes/banco/rodar.sh
+
+  publicar:
+    # A Vercel publica pelo GitHub Actions (e nao pela integracao direta) porque a conta
+    # Vercel do dono esta ligada a outro usuario do GitHub. So roda se os 3 testes passarem.
+    # Pull Request = link de Previa (banco de teste); envio na main = Producao (banco dos amigos).
+    name: Publicar na Vercel
+    needs: [codigo, telas, banco]
+    if: github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    permissions:
+      contents: read
+      pull-requests: write
+    env:
+      VERCEL_TOKEN: ${{ secrets.VERCEL_TOKEN }}
+      VERCEL_TELEMETRY_DISABLED: '1'
+      AMBIENTE: ${{ (github.event_name != 'pull_request' && github.ref == 'refs/heads/main') && 'production' || 'preview' }}
+    steps:
+      - name: Conferir a chave da Vercel
+        run: |
+          if [ -z "$VERCEL_TOKEN" ]; then
+            echo "::error::Falta o segredo VERCEL_TOKEN (GitHub > Settings > Secrets and variables > Actions)."
+            exit 1
+          fi
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version-file: .nvmrc
+          cache: npm
+      - run: npm install --global vercel@69.1.0
+      - name: Ligar ao projeto camisa-pesada na Vercel (cria na primeira vez)
+        run: |
+          vercel project inspect camisa-pesada --token "$VERCEL_TOKEN" > /dev/null 2>&1 \
+            || vercel project create camisa-pesada --token "$VERCEL_TOKEN"
+          vercel link --yes --project camisa-pesada --token "$VERCEL_TOKEN"
+      - name: Baixar as configuracoes do ambiente (${{ env.AMBIENTE }})
+        run: vercel pull --yes --environment="$AMBIENTE" --token "$VERCEL_TOKEN"
+      - name: Conferir as chaves do Supabase
+        run: |
+          ARQUIVO=".vercel/.env.${AMBIENTE}.local"
+          if grep -q '^VITE_SUPABASE_URL="https' "$ARQUIVO" && grep -q '^VITE_SUPABASE_ANON_KEY="..' "$ARQUIVO"; then
+            echo "Chaves do Supabase encontradas para ${AMBIENTE}."
+          elif [ "$AMBIENTE" = "production" ]; then
+            echo "::error::A Producao esta sem VITE_SUPABASE_URL/VITE_SUPABASE_ANON_KEY na Vercel. Publicar assim deixaria os amigos no Modo Local."
+            exit 1
+          else
+            echo "::warning::A Previa esta sem as chaves do Supabase na Vercel: o link vai abrir em Modo Local de teste."
+          fi
+      - name: Montar o site
+        run: vercel build $([ "$AMBIENTE" = "production" ] && echo --prod) --token "$VERCEL_TOKEN"
+      - name: Publicar
+        id: publicar
+        run: |
+          URL=$(vercel deploy --prebuilt $([ "$AMBIENTE" = "production" ] && echo --prod) --token "$VERCEL_TOKEN")
+          echo "url=$URL" >> "$GITHUB_OUTPUT"
+          echo "### Publicado (${AMBIENTE}): $URL" >> "$GITHUB_STEP_SUMMARY"
+      - name: Avisar o link de Previa no Pull Request
+        if: github.event_name == 'pull_request'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh pr comment "${{ github.event.pull_request.number }}" --repo "${{ github.repository }}" --body "Link de Previa (banco de TESTE): ${{ steps.publicar.outputs.url }}
+
+          Teste no computador e no celular antes de fazer o Merge."
