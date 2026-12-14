@@ -1,6 +1,7 @@
 // Retrato 48x48 do NPC Tutor "Eurico Melamba" (decisao do dono em 2026-12-14):
 // cartola das antigas, cabelo grisalho penteado para tras, oculos de aro fino,
-// bigode, camisa xadrezinha, suspensorios pretos e charuto aceso com fumaca.
+// rosto liso e redondo de senhor gordo, camisa xadrezinha, suspensorios pretos
+// e charuto aceso com fumaca.
 // Desenho original por primitivas, no padrao "16-bit caprichado" (Regra R1.8):
 // luz do canto superior esquerdo, contorno escuro de 1px, sem borrao.
 // Arquivo sem imports de proposito: pode ser testado e pre-visualizado isolado.
@@ -24,10 +25,9 @@ const COR = {
   lente: '#f2d6bc',
   brilho: '#ffffff',
   olho: '#1c1a28',
-  bigode: '#b4b4bc',
-  bigodeSombra: '#84848e',
-  barba: '#b89a86',
-  boca: '#5a1c20',
+  boca: '#7a2a28',
+  labio: '#c87a62',
+  bochecha: '#e88c74',
   camisa: '#e6e6f4',
   camisaLuz: '#f6f6fc',
   camisaSombra: '#c2c4dc',
@@ -78,9 +78,9 @@ function desenharCorpo(olhosFechados: boolean): Grade {
   const { grade, px, ret, elipse } = criarDesenho()
   const vazio = (x: number, y: number) => grade[y * TAMANHO_RETRATO + x] === null
 
-  // --- Camisa (tronco largo, xadrezinho fino) ---
-  for (let y = 33; y < TAMANHO_RETRATO; y++) {
-    const meia = 11 + Math.min(10, (y - 33) * 1.3)
+  // --- Camisa: tronco bem largo de senhor gordo (barriga sai do quadro), xadrezinho fino ---
+  for (let y = 32; y < TAMANHO_RETRATO; y++) {
+    const meia = 15 + Math.min(9, (y - 32) * 1.6)
     for (let x = Math.round(20 - meia); x < Math.round(20 + meia); x++) {
       let cor: string = COR.camisa
       if ((x + 1) % 3 === 0 || y % 3 === 0) cor = COR.xadrez
@@ -89,39 +89,39 @@ function desenharCorpo(olhosFechados: boolean): Grade {
       px(x, y, cor)
     }
   }
-  // Botoes da camisa
-  ret(20, 36, 20, 47, COR.camisaSombra)
-  px(21, 39, COR.botao)
-  px(21, 43, COR.botao)
-  px(21, 47, COR.botao)
+  // Botoes da camisa (a barriga empurra a carreira de botoes)
+  ret(20, 38, 20, 47, COR.camisaSombra)
+  px(21, 40, COR.botao)
+  px(21, 44, COR.botao)
+  ret(14, 46, 26, 46, COR.camisaSombra) // dobra da barriga
 
-  // --- Suspensorios pretos (abrem um pouco para baixo) ---
-  for (let y = 34; y < TAMANHO_RETRATO; y++) {
-    const abre = Math.floor((y - 34) / 4)
-    ret(11 - abre, y, 13 - abre, y, COR.suspensorio)
-    px(11 - abre, y, COR.suspensorioLuz)
-    ret(27 + abre, y, 29 + abre, y, COR.suspensorio)
+  // --- Suspensorios pretos, abrindo por cima da barriga ---
+  for (let y = 33; y < TAMANHO_RETRATO; y++) {
+    const abre = Math.floor((y - 33) / 3)
+    ret(8 - abre, y, 10 - abre, y, COR.suspensorio)
+    px(8 - abre, y, COR.suspensorioLuz)
+    ret(30 + abre, y, 32 + abre, y, COR.suspensorio)
   }
-  ret(10, 40, 12, 40, COR.presilha) // presilhas metalicas
-  ret(28, 40, 30, 40, COR.presilha)
+  ret(5, 41, 7, 41, COR.presilha) // presilhas metalicas
+  ret(33, 41, 35, 41, COR.presilha)
 
   // --- Braco direito erguido segurando o charuto (lado direito do retrato) ---
-  // manga da camisa (cotovelo fora do quadro)
-  for (let y = 34; y < TAMANHO_RETRATO; y++) {
-    const x0 = 34 + Math.floor((y - 34) / 3)
-    for (let x = x0; x <= Math.min(47, x0 + 7); x++) px(x, y, (x + y) % 3 === 0 ? COR.xadrez : x > x0 + 4 ? COR.camisaSombra : COR.camisa)
+  // manga larga da camisa (cotovelo fora do quadro)
+  for (let y = 33; y < TAMANHO_RETRATO; y++) {
+    const x0 = 36 + Math.floor((y - 33) / 4)
+    for (let x = x0; x <= Math.min(47, x0 + 9); x++) px(x, y, (x + y) % 3 === 0 ? COR.xadrez : x > x0 + 5 ? COR.camisaSombra : COR.camisa)
   }
-  // antebraco subindo ate a mao
-  for (let y = 28; y <= 35; y++) {
-    const x0 = 41 + Math.floor((35 - y) / 5)
-    ret(x0, y, x0 + 4, y, COR.pele)
+  // antebraco gordo subindo ate a mao
+  for (let y = 28; y <= 34; y++) {
+    const x0 = 40 + Math.floor((34 - y) / 5)
+    ret(x0, y, x0 + 5, y, COR.pele)
     px(x0, y, COR.peleLuz)
-    px(x0 + 4, y, COR.peleSombra)
+    px(x0 + 5, y, COR.peleSombra)
   }
-  ret(41, 31, 46, 32, COR.relogio) // pulseira do relogio
-  px(42, 31, COR.presilha)
-  // mao fechada com os dedos segurando o charuto
-  elipse(43.5, 25, 3.8, 4, (x, y) => (x <= 41 && y <= 25 ? COR.peleLuz : x >= 46 ? COR.peleSombra : COR.pele))
+  ret(40, 31, 46, 32, COR.relogio) // pulseira do relogio
+  px(41, 31, COR.presilha)
+  // mao fechada e rechonchuda com os dedos segurando o charuto
+  elipse(43.5, 25, 4.2, 4.2, (x, y) => (x <= 41 && y <= 25 ? COR.peleLuz : x >= 46 ? COR.peleSombra : COR.pele))
   ret(40, 24, 44, 24, COR.peleSombra) // dobras dos dedos
   ret(40, 26, 43, 26, COR.peleSombra)
   px(44, 22, COR.peleFunda)
@@ -142,15 +142,11 @@ function desenharCorpo(olhosFechados: boolean): Grade {
   px(35, 16, COR.cinza)
   px(37, 16, COR.charutoSombra)
 
-  // --- Pescoco grosso ---
-  ret(14, 31, 26, 37, COR.peleSombra)
-
-  // --- Gola aberta: duas pontas brancas e o decote em V ---
+  // --- Gola aberta: duas pontas brancas e o decote em V (pescoco escondido pela papada) ---
   for (let y = 33; y <= 39; y++) {
     const d = y - 33
-    // ponta esquerda (luz) e direita (sombra)
-    ret(11 + Math.floor(d / 2), y, 14 + d, y, d < 2 ? COR.camisaLuz : COR.camisa)
-    ret(26 - d, y, 29 - Math.floor(d / 2), y, COR.camisaSombra)
+    ret(10 + Math.floor(d / 2), y, 14 + d, y, d < 2 ? COR.camisaLuz : COR.camisa)
+    ret(26 - d, y, 30 - Math.floor(d / 2), y, COR.camisaSombra)
     px(15 + d, y, COR.contorno)
     px(25 - d, y, COR.contorno)
   }
@@ -159,38 +155,55 @@ function desenharCorpo(olhosFechados: boolean): Grade {
     ret(16 + d, y, 24 - d, y, d < 2 ? COR.peleSombra : COR.peleFunda) // pele no decote
   }
 
-  // --- Orelhas ---
-  elipse(9, 21, 2, 3, (x) => (x <= 8 ? COR.peleSombra : COR.pele))
-  elipse(31, 21, 2, 3, (x) => (x >= 32 ? COR.peleFunda : COR.peleSombra))
-  px(9, 21, COR.peleFunda)
-  px(31, 21, COR.peleFunda)
+  // --- Papada dupla (desenhada antes do rosto, aparece por baixo do queixo) ---
+  elipse(20, 31.5, 10.5, 3.2, (x, y) => (y >= 34 ? COR.peleFunda : x <= 14 ? COR.peleLuz : x >= 26 ? COR.peleSombra : COR.pele))
 
-  // --- Rosto largo de senhor, bochechas cheias e papada ---
-  elipse(20, 21, 10.5, 12, (x, y) => {
-    if (x >= 27) return COR.peleSombra
-    if (y >= 29 && (x <= 12 || x >= 26)) return COR.peleSombra // bochechas caidas
-    if (x <= 13 && y >= 11 && y <= 24) return COR.peleLuz
+  // --- Rosto largo e redondo, bochechas fartas caindo dos lados ---
+  const tomRosto = (x: number, y: number) => {
+    if (x >= 28) return COR.peleSombra
+    if (x <= 12 && y >= 11 && y <= 25) return COR.peleLuz
     return COR.pele
-  })
-  ret(13, 32, 27, 33, COR.peleSombra) // papada
-  ret(15, 34, 25, 34, COR.peleFunda)
-  ret(11, 27, 12, 29, COR.peleSombra) // vincos das bochechas
-  ret(28, 27, 29, 29, COR.peleFunda)
+  }
+  elipse(20, 21, 12, 11.5, tomRosto)
+  elipse(11, 26, 4.5, 4.5, (x, y) => (y >= 29 ? COR.peleSombra : tomRosto(x, y))) // bochecha esquerda
+  elipse(29, 26, 4.5, 4.5, (x, y) => (y >= 29 || x >= 31 ? COR.peleFunda : COR.peleSombra)) // bochecha direita
+  // vinco curvo entre o queixo e a papada
+  ret(16, 31, 24, 31, COR.peleFunda)
+  px(14, 30, COR.peleSombra)
+  px(15, 30, COR.peleFunda)
+  px(25, 30, COR.peleFunda)
+  px(26, 30, COR.peleSombra)
+  ret(17, 32, 23, 32, COR.pele) // papada iluminada logo abaixo
+  ret(17, 32, 19, 32, COR.peleLuz)
+  // dobras das bochechas gordas ao lado da boca
+  px(15, 26, COR.peleSombra)
+  px(14, 27, COR.peleSombra)
+  px(25, 26, COR.peleSombra)
+  px(26, 27, COR.peleSombra)
+  px(10, 24, COR.bochecha)
+  px(11, 24, COR.bochecha)
+  px(29, 24, COR.bochecha)
 
   // --- Cabelo grisalho penteado para tras: so no alto e nas laterais (testa alta) ---
-  elipse(20, 9.5, 10.5, 4.5, (x, y) => {
+  elipse(20, 9.5, 11.5, 4.5, (x, y) => {
     if (y >= 9 && x >= 13 && x <= 27) return null // testa aparece
     return x <= 14 ? COR.cabeloLuz : x >= 26 ? COR.cabeloSombra : COR.cabelo
   })
-  ret(9, 9, 11, 19, COR.cabelo) // laterais grisalhas acima das orelhas
-  ret(29, 9, 31, 19, COR.cabeloSombra)
-  px(9, 9, COR.cabeloLuz)
-  for (const [x, y] of [[13, 6], [16, 5], [19, 5], [22, 5], [25, 6], [12, 8], [28, 8]] as const) px(x, y, COR.cabeloSombra) // fios para tras
+  ret(8, 9, 10, 18, COR.cabelo) // laterais grisalhas acima das orelhas
+  ret(30, 9, 32, 18, COR.cabeloSombra)
+  px(8, 9, COR.cabeloLuz)
+  for (const [x, y] of [[13, 6], [16, 5], [19, 5], [22, 5], [25, 6], [11, 8], [29, 8]] as const) px(x, y, COR.cabeloSombra) // fios para tras
   // cantos entre o cabelo e a testa: completa com cabelo (sem buraco que vira contorno preto)
-  for (let y = 9; y <= 12; y++) for (let x = 11; x <= 29; x++) if (vazio(x, y)) px(x, y, x <= 20 ? COR.cabelo : COR.cabeloSombra)
+  for (let y = 9; y <= 12; y++) for (let x = 10; x <= 30; x++) if (vazio(x, y)) px(x, y, x <= 20 ? COR.cabelo : COR.cabeloSombra)
   ret(15, 10, 25, 11, COR.peleLuz) // testa alta e brilhante
   ret(17, 12, 23, 12, COR.peleSombra) // rugas da testa
   ret(18, 10, 22, 10, COR.pele)
+
+  // --- Orelhas aparecendo dos lados do rosto ---
+  elipse(6.5, 21, 1.8, 2.8, (x) => (x <= 5 ? COR.peleSombra : COR.pele))
+  elipse(33.5, 21, 1.8, 2.8, (x) => (x >= 34 ? COR.peleFunda : COR.peleSombra))
+  px(6, 21, COR.peleFunda)
+  px(34, 21, COR.peleFunda)
 
   // --- Sobrancelhas grossas e escuras ---
   ret(12, 15, 17, 15, COR.sobrancelha)
@@ -211,8 +224,8 @@ function desenharCorpo(olhosFechados: boolean): Grade {
   lente(12)
   lente(21)
   ret(19, 17, 21, 17, COR.aro) // ponte
-  ret(9, 18, 10, 18, COR.aro) // hastes
-  ret(30, 18, 31, 18, COR.aro)
+  ret(8, 18, 10, 18, COR.aro) // hastes
+  ret(30, 18, 32, 18, COR.aro)
   if (olhosFechados) {
     ret(14, 19, 17, 19, COR.olho)
     ret(23, 19, 26, 19, COR.olho)
@@ -225,7 +238,7 @@ function desenharCorpo(olhosFechados: boolean): Grade {
     ret(22, 21, 27, 21, COR.peleSombra)
   }
 
-  // --- Nariz grande ---
+  // --- Nariz grande e arredondado ---
   ret(19, 22, 21, 25, COR.pele)
   ret(22, 22, 22, 25, COR.peleSombra)
   ret(18, 25, 23, 26, COR.peleSombra)
@@ -233,16 +246,12 @@ function desenharCorpo(olhosFechados: boolean): Grade {
   px(18, 26, COR.peleFunda)
   px(23, 26, COR.peleFunda)
 
-  // --- Bigode grisalho, boca falando e cavanhaque por fazer ---
-  ret(15, 27, 25, 28, COR.bigode)
-  ret(15, 28, 25, 28, COR.bigodeSombra)
-  px(14, 28, COR.bigodeSombra)
-  px(26, 28, COR.bigodeSombra)
-  ret(19, 29, 21, 29, COR.boca)
-  px(20, 30, COR.peleFunda)
-  ret(17, 31, 23, 32, COR.barba)
-  px(16, 31, COR.barba)
-  px(24, 31, COR.barba)
+  // --- Rosto liso (sem barba nem bigode): boca fechada de meio sorriso e queixo ---
+  ret(17, 28, 23, 28, COR.boca)
+  px(16, 27, COR.peleFunda) // cantos da boca subindo
+  px(24, 27, COR.peleFunda)
+  ret(18, 29, 22, 29, COR.labio) // labio de baixo
+  px(20, 27, COR.peleSombra) // sulco acima da boca
 
   // --- Contorno escuro externo de 1px ---
   const final = [...grade]
