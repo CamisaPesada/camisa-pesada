@@ -60,7 +60,8 @@ create index if not exists ligas_status_idx on public.ligas (status);
 create index if not exists ligas_criador_idx on public.ligas (criador_id);
 
 -- ---------------------------------------------------------------------
--- 3. CLUBES (40 por liga: 20 Serie A + 20 Serie B; IA ou humano)
+-- 3. CLUBES (60 por liga: 20 nas Series A, B e C; IA ou humano.
+--    Os tecnicos humanos assumem vagas somente na Serie C)
 -- ---------------------------------------------------------------------
 create table if not exists public.clubes (
   id uuid primary key default gen_random_uuid(),
@@ -107,7 +108,7 @@ create table if not exists public.clubes (
   peneira_usada_temporada integer not null default 0,
   criado_em timestamptz not null default now(),
   atualizado_em timestamptz not null default now(),
-  constraint clubes_divisao_valida check (divisao in ('A', 'B')),
+  constraint clubes_divisao_valida check (divisao in ('A', 'B', 'C')),
   constraint clubes_vaga_valida check (vaga between 1 and 20),
   constraint clubes_sigla_valida check (sigla ~ '^[A-Z]{3}$'),
   constraint clubes_estado_valido check (estado ~ '^[A-Z]{2}$'),
@@ -308,7 +309,7 @@ create table if not exists public.partidas (
   jogada_em timestamptz,
   criado_em timestamptz not null default now(),
   constraint partidas_fase_valida check (fase in ('pontos_corridos', 'semifinal', 'final')),
-  constraint partidas_divisao_valida check (divisao in ('A', 'B')),
+  constraint partidas_divisao_valida check (divisao in ('A', 'B', 'C')),
   constraint partidas_clima_valido check (clima in ('sol', 'nublado', 'chuva', 'noite')),
   constraint partidas_status_valido check (status in ('agendada', 'pre_jogo', 'em_andamento', 'intervalo', 'encerrada')),
   constraint partidas_ritual_valido check (
@@ -341,7 +342,7 @@ create table if not exists public.classificacao (
   gols_contra integer not null default 0,
   ultimos text not null default '',   -- ex.: 'VVEDV'
   primary key (liga_id, temporada, clube_id),
-  constraint classificacao_divisao_valida check (divisao in ('A', 'B'))
+  constraint classificacao_divisao_valida check (divisao in ('A', 'B', 'C'))
 );
 
 -- Extrato financeiro (base do extrato da temporada e do pos-jogo)
@@ -438,6 +439,19 @@ create table if not exists public.temporadas_historico (
   encerrada_em timestamptz not null default now(),
   primary key (liga_id, temporada)
 );
+
+-- ---------------------------------------------------------------------
+-- 7b. ATUALIZACOES DE BANCOS JA CRIADOS (idempotente)
+-- "create table if not exists" nao muda tabelas que ja existem: as regras
+-- novas de colunas e constraints entram aqui.
+-- ---------------------------------------------------------------------
+-- 2026-12-14: Serie C (60 clubes por liga)
+alter table public.clubes drop constraint if exists clubes_divisao_valida;
+alter table public.clubes add constraint clubes_divisao_valida check (divisao in ('A', 'B', 'C'));
+alter table public.partidas drop constraint if exists partidas_divisao_valida;
+alter table public.partidas add constraint partidas_divisao_valida check (divisao in ('A', 'B', 'C'));
+alter table public.classificacao drop constraint if exists classificacao_divisao_valida;
+alter table public.classificacao add constraint classificacao_divisao_valida check (divisao in ('A', 'B', 'C'));
 
 -- ---------------------------------------------------------------------
 -- 8. ATUALIZACAO AUTOMATICA DE atualizado_em
@@ -608,6 +622,9 @@ begin
   if v_clube.dono_id is not null then
     raise exception 'Outro técnico acabou de assumir esta vaga. Escolha outra.';
   end if;
+  if v_clube.divisao <> 'C' then
+    raise exception 'Os técnicos começam na Série C: escolha uma vaga da Série C.';
+  end if;
   if exists (select 1 from public.clubes where liga_id = v_clube.liga_id and dono_id = v_uid) then
     raise exception 'Você já comanda um clube nesta liga.';
   end if;
@@ -709,7 +726,7 @@ drop policy if exists ligas_exclusao on public.ligas;
 create policy ligas_exclusao on public.ligas for delete to authenticated
   using (criador_id = auth.uid() and status = 'lobby');
 
--- clubes: o criador da liga gera os 40 clubes IA no lobby (sem dono, sem dinheiro, estadio nivel 1);
+-- clubes: o criador da liga gera os 60 clubes IA no lobby (sem dono, sem dinheiro, estadio nivel 1);
 -- assumir uma vaga e feito pela RPC assumir_vaga
 drop policy if exists clubes_leitura on public.clubes;
 create policy clubes_leitura on public.clubes for select to authenticated using (true);

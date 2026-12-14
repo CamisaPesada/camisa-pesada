@@ -27,6 +27,10 @@
 8. Resolucoes nativas do padrao "16-bit caprichado" (aprovado em 2026-12-14): escudo 32x32, camisa 32x32, retrato do Velho Cartola 48x48, estadio 320x180. Sombreado sempre por cores da paleta (`sombraDe`/`luzDe`) ou `ajustarCor`, com luz vindo do canto superior esquerdo e contorno escuro de 1px. Novos sprites devem seguir a mesma escala e a mesma direcao de luz.
 9. Logo "Camisa Pesada" (124x130) e gerado por codigo em `src/lib/logo.ts`, nunca por imagem pronta. As letras sao mascaras de pixels ja rasterizadas da fonte gratuita Jersey 10: o logo nao depende de carregar fonte. O arco do titulo desloca colunas inteiras de pixels (nunca gira o desenho). O icone da aba (`public/favicon.svg`) e a camisa do logo exportada por `desenharIconeCamisa()`: ao mudar a camisa do logo, gere o favicon de novo.
 
+### R1b. Estrutura da liga
+
+1. Series A, B e C com 20 clubes cada (60 no total); humanos assumem vagas SOMENTE na Serie C (regra no banco, em `assumir_vaga`, e no modo local). Toda regra de divisao (lista, vizinhas, legendas, cores, vagas humanas) vem de `src/lib/divisoes.ts`: nunca escrever 'A' | 'B' ou "40 clubes" direto numa tela.
+
 ### R2. Simulacao deterministica por Seed PRNG
 
 1. Proibido `Math.random()` em QUALQUER logica de jogo (geracao de clubes IA, atletas, tracos, clima, eventos de estrada, partidas, gacha, leilao). Usar sempre `criarRng(seed)` de `src/lib/prng.ts` (Mulberry32) com seed derivada por `hashSeed(...partes)` (string -> uint32).
@@ -52,6 +56,8 @@
 12. Privilegio minimo no banco: tabelas de jogo (`ligas`, `clubes`, `jogadores` e as demais) NAO tem policy de UPDATE para o navegador. Toda mudanca de estado do jogo (caixa, status, estadio, dono, rodada) passa por funcao RPC `security definer` que valida quem pede e o que pede. Policies de INSERT/DELETE existem so para a montagem da liga no lobby e travam os valores iniciais (`caixa = 0`, `status = 'lobby'`, `estadio_* = 1`, `clube_id is null`).
 13. Toda funcao nova no Postgres comeca com `revoke all on function ... from public, anon;` seguido de `grant execute ... to authenticated;`. No Supabase, o `anon` ganha EXECUTE por privilegio padrao: so tirar de `public` NAO basta.
 14. Permissoes de TABELA sao explicitas no `supabase_schema.sql` (secao 14b): `revoke all` de `anon` e `authenticated`, depois `grant select` para `authenticated` e `insert/delete` so onde existe policy. Nunca depender da opcao "Grant API access to new tables automatically" do painel (deixar DESLIGADA). Toda tabela nova entra na lista de grants e o `testes/banco/rodar.sh` testa com a opcao ligada E desligada.
+15. Mudancas em tabelas que JA existem (constraints, colunas novas) vao na secao "7b. ATUALIZACOES DE BANCOS JA CRIADOS" do `supabase_schema.sql` (`drop constraint if exists` + `add constraint`, `add column if not exists`), porque `create table if not exists` nao altera tabela existente. Antes do envio, testar aplicando o schema da `main` num banco, inserindo dados, e depois aplicando o schema novo por cima.
+16. Toda mudanca no `supabase_schema.sql` exige rodar o SQL no banco de TESTE antes de abrir o link de Previa, e no banco dos amigos logo depois do Merge (o site novo pode depender da regra nova do banco).
 
 ### R4. Deploy continuo GitHub -> Vercel (100% gratuito)
 

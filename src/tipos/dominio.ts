@@ -11,7 +11,7 @@ export const NOME_POSICAO: Record<Posicao, string> = {
   ATA: 'Atacante',
 }
 
-export type Divisao = 'A' | 'B'
+export type Divisao = 'A' | 'B' | 'C'
 export type FormatoLiga = 'turno_unico' | 'turno_returno'
 export type StatusLiga = 'lobby' | 'mercado' | 'temporada' | 'mata_mata' | 'entre_temporadas'
 export type Arquetipo = 'estrategista' | 'negociador' | 'paizao' | 'olheiro'

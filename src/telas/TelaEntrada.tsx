@@ -7,6 +7,7 @@ import { Modal } from '../componentes/Modal'
 import { VelhoCartola } from '../componentes/VelhoCartola'
 import { useJogo } from '../contexto/useJogo'
 import { ORCAMENTO_PADRAO } from '../lib/economia'
+import { CLUBES_POR_DIVISAO, TOTAL_CLUBES, VAGAS_HUMANAS } from '../lib/divisoes'
 import { formatarDinheiro } from '../lib/formatacao'
 import { navegar } from '../lib/rota'
 import { som } from '../lib/som'
@@ -162,12 +163,12 @@ function ModalCriarLiga({ aberto, aoFechar }: { aberto: boolean; aoFechar: () =>
         ))}
       </div>
       <p className="mb-5 font-pixel text-[13px] text-apagado">
-        20 clubes na Série A e 20 na Série B. As vagas sem amigos viram clubes IA com nomes, escudos e uniformes
-        próprios.
+        {CLUBES_POR_DIVISAO} clubes em cada série (A, B e C). Os amigos começam na Série C; as vagas sem amigos viram
+        clubes IA com nomes, escudos e uniformes próprios.
       </p>
       <button type="button" className="botao-pixel grande verde w-full" onClick={criar} disabled={criando}>
         <Trophy size={18} strokeWidth={3} />
-        {criando ? 'Gerando 40 clubes...' : 'Criar Liga'}
+        {criando ? `Gerando ${TOTAL_CLUBES} clubes...` : 'Criar Liga'}
       </button>
     </Modal>
   )
@@ -193,7 +194,7 @@ function CartaoLiga({ liga, minha }: { liga: LigaResumo; minha: boolean }) {
       <span className="flex shrink-0 flex-col items-end gap-1">
         <span className="selo-pixel !bg-ouro !text-sombra">{liga.codigo}</span>
         <span className="flex items-center gap-1 font-pixel text-[13px] text-celeste">
-          <Users size={12} /> {liga.vagasHumanas}/40 {minha ? '• minha' : ''}
+          <Users size={12} /> {liga.vagasHumanas}/{VAGAS_HUMANAS} {minha ? '• minha' : ''}
         </span>
         <span className="font-pixel text-[12px] text-apagado">{NOME_STATUS[liga.status]}</span>
       </span>

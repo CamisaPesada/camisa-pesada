@@ -1,4 +1,5 @@
-// Tela 1 (parte 2): Lobby da Liga — Serie A e Serie B lado a lado (20 vagas cada).
+// Tela 1 (parte 2): Lobby da Liga — Serie C em destaque (onde os amigos assumem as vagas)
+// e Series A e B lado a lado, so com clubes da IA (20 vagas cada).
 import { ArrowLeft, Bot, Copy, Crown, Home, Users } from 'lucide-react'
 import { useState } from 'react'
 import { CamisaPixel } from '../componentes/CamisaPixel'
@@ -8,6 +9,7 @@ import { EscudoPixel } from '../componentes/EscudoPixel'
 import { VelhoCartola } from '../componentes/VelhoCartola'
 import { useJogo } from '../contexto/useJogo'
 import { useDadosLiga } from '../contexto/useDadosLiga'
+import { COR_TITULO_DIVISAO, DIVISAO_DE_ENTRADA } from '../lib/divisoes'
 import { formatarDinheiro } from '../lib/formatacao'
 import { navegar } from '../lib/rota'
 import { som } from '../lib/som'
@@ -21,20 +23,24 @@ interface PropsColuna {
   meuId: string | null
   podeAssumir: boolean
   aoEscolher: (clube: Clube) => void
+  /** Serie de entrada: lista em 2 colunas no computador */
+  destaque?: boolean
 }
 
-function ColunaDivisao({ divisao, clubes, meuId, podeAssumir, aoEscolher }: PropsColuna) {
+function ColunaDivisao({ divisao, clubes, meuId, podeAssumir, aoEscolher, destaque = false }: PropsColuna) {
   const lista = clubes.filter((c) => c.divisao === divisao).sort((a, b) => a.vaga - b.vaga)
   const humanos = lista.filter((c) => c.donoId).length
+  // So a Serie de entrada aceita tecnicos humanos (Secao 2 do CLAUDE.md)
+  const aceitaHumanos = divisao === DIVISAO_DE_ENTRADA
   return (
-    <section className="caixa-rpg !p-3 sm:!p-4" aria-label={`Série ${divisao}`}>
-      <header className="mb-3 flex items-center justify-between border-b-4 border-painel-2 pb-3">
-        <h2 className={`titulo-pixel text-[16px] ${divisao === 'A' ? 'text-ouro' : 'text-celeste'}`}>Série {divisao}</h2>
+    <section className={`caixa-rpg !p-3 sm:!p-4 ${destaque ? '' : 'h-fit'}`} aria-label={`Série ${divisao}`}>
+      <header className="mb-3 flex flex-wrap items-center justify-between gap-2 border-b-4 border-painel-2 pb-3">
+        <h2 className={`titulo-pixel text-[16px] ${COR_TITULO_DIVISAO[divisao]}`}>Série {divisao}</h2>
         <span className="selo-pixel">
-          20 vagas • {humanos} amigo{humanos === 1 ? '' : 's'}
+          {lista.length} vagas • {aceitaHumanos ? `${humanos} amigo${humanos === 1 ? '' : 's'}` : 'só clubes da IA'}
         </span>
       </header>
-      <ol className="space-y-2">
+      <ol className={destaque ? 'grid gap-2 xl:grid-cols-2' : 'space-y-2'}>
         {lista.map((c) => {
           const souEu = c.donoId !== null && c.donoId === meuId
           const humano = c.donoId !== null
@@ -60,7 +66,7 @@ function ColunaDivisao({ divisao, clubes, meuId, podeAssumir, aoEscolher }: Prop
                 <span className={`selo-pixel flex items-center gap-1 ${souEu ? '!bg-gramado !text-sombra' : '!bg-ouro !text-sombra'}`}>
                   {souEu ? 'Você' : <><Users size={10} /> {c.donoApelido ?? 'Amigo'}</>}
                 </span>
-              ) : podeAssumir ? (
+              ) : podeAssumir && aceitaHumanos ? (
                 <button
                   type="button"
                   className="botao-pixel !px-2 !py-1"
@@ -181,15 +187,25 @@ export function TelaLobby({ ligaId, aba }: { ligaId: string; aba: 'vagas' | 'jog
           <>
             {podeAssumir && (
               <p className="mb-4 font-pixel text-[15px] text-ouro">
-                Escolha uma vaga [Clube IA] e clique em ASSUMIR para comandar esse clube.
+                Toda carreira começa na Série C: escolha uma vaga e clique em ASSUMIR. Suba até a Série A!
               </p>
             )}
             {!meuClube && liga.status !== 'lobby' && (
               <p className="mb-4 font-pixel text-[15px] text-perigo">Esta liga já começou: as vagas estão fechadas.</p>
             )}
-            <div className="grid gap-6 lg:grid-cols-2">
-              <ColunaDivisao divisao="A" clubes={clubes} meuId={perfil?.id ?? null} podeAssumir={podeAssumir} aoEscolher={setVagaEscolhida} />
-              <ColunaDivisao divisao="B" clubes={clubes} meuId={perfil?.id ?? null} podeAssumir={podeAssumir} aoEscolher={setVagaEscolhida} />
+            <div className="space-y-6">
+              <ColunaDivisao
+                divisao="C"
+                destaque
+                clubes={clubes}
+                meuId={perfil?.id ?? null}
+                podeAssumir={podeAssumir}
+                aoEscolher={setVagaEscolhida}
+              />
+              <div className="grid gap-6 lg:grid-cols-2">
+                <ColunaDivisao divisao="A" clubes={clubes} meuId={perfil?.id ?? null} podeAssumir={podeAssumir} aoEscolher={setVagaEscolhida} />
+                <ColunaDivisao divisao="B" clubes={clubes} meuId={perfil?.id ?? null} podeAssumir={podeAssumir} aoEscolher={setVagaEscolhida} />
+              </div>
             </div>
           </>
         ) : (

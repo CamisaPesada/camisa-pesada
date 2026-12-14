@@ -27,6 +27,13 @@ test('criar liga, importar jogadores, assumir vagas e navegar pela sede', async 
   const codigo = (await page.locator('header button span.titulo-pixel').first().textContent())?.trim() ?? ''
   expect(codigo).toMatch(/^[A-Z0-9]{6}$/)
   await expect(page.getByText('Clube IA').first()).toBeVisible()
+  // Series A, B e C com 20 vagas cada; so a Serie C aceita amigos
+  for (const serie of ['A', 'B', 'C']) {
+    await expect(page.getByRole('region', { name: `Série ${serie}` }).getByRole('listitem')).toHaveCount(20)
+  }
+  await expect(page.getByRole('region', { name: 'Série A' }).getByRole('button', { name: /Assumir/ })).toHaveCount(0)
+  await expect(page.getByRole('region', { name: 'Série B' }).getByRole('button', { name: /Assumir/ })).toHaveCount(0)
+  await expect(page.getByRole('region', { name: 'Série C' }).getByRole('button', { name: /Assumir/ })).toHaveCount(20)
 
   // --- Importador: previa com erros por linha ---
   await page.getByRole('tab', { name: /Banco de Jogadores/ }).click()
@@ -55,7 +62,7 @@ test('criar liga, importar jogadores, assumir vagas e navegar pela sede', async 
   await amiga.locator('#codigo').fill(codigo)
   await amiga.getByRole('button', { name: 'Entrar na liga pelo código' }).click()
   await expect(amiga).toHaveURL(/#\/liga\//)
-  await amiga.getByRole('button', { name: /Assumir/ }).nth(22).click()
+  await amiga.getByRole('region', { name: 'Série C' }).getByRole('button', { name: /Assumir/ }).nth(5).click()
   await amiga.getByRole('button', { name: /Assumir o Comando/ }).click()
   await expect(amiga.getByText('Você', { exact: true })).toBeVisible()
 
@@ -74,6 +81,13 @@ test('criar liga, importar jogadores, assumir vagas e navegar pela sede', async 
     await page.getByRole('tab', { name: aba }).click()
     await expect(page).toHaveURL(new RegExp(`/${rota}$`))
     await expect(page.getByRole('tab', { name: aba })).toHaveAttribute('aria-selected', 'true')
+    if (rota === 'liga') {
+      // A tabela abre na divisao do clube (Serie C) e mostra as 3 series
+      await expect(page.getByRole('button', { name: 'Série C' })).toHaveAttribute('aria-pressed', 'true')
+      await page.getByRole('button', { name: 'Série A' }).click()
+      await expect(page.getByText(/Mata-Mata do título/)).toBeVisible()
+      await expect(page.locator('table tbody tr')).toHaveCount(20)
+    }
   }
   await canvasDesenhado(page, 'Ilustração do estádio')
 
