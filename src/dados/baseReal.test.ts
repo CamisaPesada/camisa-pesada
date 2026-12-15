@@ -101,4 +101,12 @@ describe('base real', () => {
     expect(estimados('nascimento') / base.jogadores.length).toBeLessThan(0.2)
     expect(estimados('nacionalidade') / base.jogadores.length).toBeLessThan(0.2)
   })
+
+  it('titulares (destaque) sao um time, nao o elenco inteiro: no maximo 16 por clube brasileiro', () => {
+    // Regressao: o Status do patch marcava 37 de 39 no Amazonas; agora vem das sumulas da CBF (45% dos jogos)
+    for (const c of brasileiros) {
+      const titulares = jogadoresDo(c.id).filter((j) => j.destaque).length
+      expect(titulares, c.nome).toBeLessThanOrEqual(16)
+    }
+  })
 })
