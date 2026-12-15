@@ -145,6 +145,8 @@ Quando o usuario entra na partida, a interface NUNCA deve ser apenas o campo vaz
 
 #### Fase A: Partida ao Vivo (5 Zonas Simultaneas)
 
+* Ideia do dono em 2026-12-15 (decidir no Marco 5, antes de comecar a partida): usar o "Sports Pack" da Kenney (opengameart.org, CC0, jogadores vistos de cima, traco liso, nao pixel art) na simulacao do jogo. Pontos a resolver nessa decisao: convivencia com a camera 2.5D e com os sprites pixel art desta secao, e o fato de os jogadores da Kenney mostrarem so a cor do ombro (sem os padroes de camisa do Estudio).
+
 1. Barra Superior (Placar TV Retro):
    * Escudos 32x32 pixel art + siglas de 3 letras + cores primarias dos clubes + placar.
    * Cronometro digital (00:00 a 90:00 + acrescimos) e indicador (1o TEMPO / 2o TEMPO).
