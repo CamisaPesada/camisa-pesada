@@ -47,5 +47,26 @@
   "arquivo": "Clube Atlético Mineiro logo.svg",
   "pagina": "https://es.wikipedia.org/wiki/File:Clube_Atl%C3%A9tico_Mineiro_logo.svg",
   "imagem": "atl-tico-mg.svg"
+ },
+ "Corinthians": {
+  "wiki": "pt",
+  "artigo": "Sport Club Corinthians Paulista",
+  "arquivo": "Corinthians simbolo.png",
+  "pagina": "https://pt.wikipedia.org/wiki/File:Corinthians_simbolo.png",
+  "imagem": "corinthians.png"
+ },
+ "Mirassol": {
+  "wiki": "es",
+  "artigo": "Mirassol Futebol Clube",
+  "arquivo": "Mirassol_FC_logo.png",
+  "pagina": "https://es.wikipedia.org/wiki/File:Mirassol_FC_logo.png",
+  "imagem": "mirassol.png"
+ },
+ "Athletico-PR": {
+  "wiki": "es",
+  "artigo": "Club Athletico Paranaense",
+  "arquivo": "Club Athletico Paranaense logo.svg",
+  "pagina": "https://es.wikipedia.org/wiki/File:Club_Athletico_Paranaense_logo.svg",
+  "imagem": "athletico-pr.svg"
  }
 }

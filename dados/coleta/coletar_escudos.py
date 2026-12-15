@@ -1,6 +1,6 @@
 # Escudos dos clubes reais, para virarem pixel art (decisao do dono em 2026-12-15).
 # 1) le o nome do arquivo do escudo na ficha (infobox) do artigo do clube na Wikipedia
-#    (pt para os brasileiros, es para os estrangeiros); sem campo, usa a imagem principal da pagina;
+#    (pt e depois es para os brasileiros, es e depois pt para os estrangeiros);
 # 2) baixa o arquivo original de upload.wikimedia.org (SVG ou PNG) para uma pasta FORA do repositorio
 #    (as imagens originais nao vao para o GitHub; so a versao 32x32 em pixel art);
 # 3) grava escudos_fontes.json (clube -> arquivo da Wikipedia), para credito e para refazer.
@@ -38,9 +38,7 @@ def arquivo_da_ficha(wiki, artigo):
         nome = re.sub(r"^(?:Ficheiro|Arquivo|Imagem|Archivo|Imagen|File|Image):", "", nome, flags=re.I).strip()
         if re.search(r"\.(svg|png|jpg|jpeg|gif)$", nome, re.I):
             return nome
-    api = baixar(f"https://{wiki}.wikipedia.org/w/api.php?action=query&format=json&redirects=1&prop=pageimages&piprop=name&titles={urllib.parse.quote(artigo)}")
-    for p in json.loads(api or "{}").get("query", {}).get("pages", {}).values():
-        if p.get("pageimage"): return p["pageimage"]
+    # Sem consulta a API (w/api.php): ela devolve HTTP 429 para robos e cada tentativa perde minutos
     return None
 
 def original(wiki, arquivo):
@@ -67,9 +65,16 @@ for clube, wiki, artigo, pais in alvos:
         continue
     # O artigo dos brasileiros aponta para a predefinicao de elenco; o clube e o artigo principal
     artigo = re.sub(r"^(?:Predefinição|Plantilla):Elenco d[oa]s? ", "", artigo)
-    arquivo = arquivo_da_ficha(wiki, artigo)
+    # Brasileiros: primeiro a Wikipedia em portugues (a ficha em espanhol costuma puxar o escudo
+    # do Wikidata, sem nome de arquivo); estrangeiros: espanhol e, se faltar, portugues
+    arquivo = None
+    for w in (["pt", "es"] if not pais else ["es", "pt"]):
+        arquivo = arquivo_da_ficha(w, artigo)
+        if arquivo:
+            wiki = w
+            break
     if not arquivo:
-        print(f"{chave:40s} SEM ESCUDO ({wiki}: {artigo})", flush=True)
+        print(f"{chave:40s} SEM ESCUDO ({artigo})", flush=True)
         continue
     png, pagina = original(wiki, arquivo)
     if not png:
