@@ -1,0 +1,37 @@
+{
+ "Flamengo": {
+  "wiki": "pt",
+  "artigo": "Clube de Regatas do Flamengo",
+  "arquivo": "Clube de Regatas do Flamengo logo.svg",
+  "pagina": "https://pt.wikipedia.org/wiki/File:Clube_de_Regatas_do_Flamengo_logo.svg",
+  "imagem": "flamengo.svg"
+ },
+ "Palmeiras": {
+  "wiki": "pt",
+  "artigo": "Sociedade Esportiva Palmeiras",
+  "arquivo": "Sociedade Esportiva Palmeiras logo (1 red star).svg",
+  "pagina": "https://pt.wikipedia.org/wiki/File:Sociedade_Esportiva_Palmeiras_logo_%281_red_star%29.svg",
+  "imagem": "palmeiras.svg"
+ },
+ "Cruzeiro": {
+  "wiki": "pt",
+  "artigo": "Cruzeiro Esporte Clube",
+  "arquivo": "Cruzeiro Esporte Clube (logo).svg",
+  "pagina": "https://pt.wikipedia.org/wiki/File:Cruzeiro_Esporte_Clube_%28logo%29.svg",
+  "imagem": "cruzeiro.svg"
+ },
+ "Fluminense": {
+  "wiki": "pt",
+  "artigo": "Fluminense Football Club",
+  "arquivo": "Fluminense Football Club.svg",
+  "pagina": "https://pt.wikipedia.org/wiki/File:Fluminense_Football_Club.svg",
+  "imagem": "fluminense.svg"
+ },
+ "Santos": {
+  "wiki": "pt",
+  "artigo": "Santos Futebol Clube",
+  "arquivo": "Santos Futebol Clube logo (with stars and crown).png",
+  "pagina": "https://pt.wikipedia.org/wiki/File:Santos_Futebol_Clube_logo_%28with_stars_and_crown%29.png",
+  "imagem": "santos.png"
+ }
+}
