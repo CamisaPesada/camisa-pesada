@@ -105,6 +105,7 @@
 ### 7.1. Tela 1: Entrada, Lobby da Liga & Importador de Jogadores
 
 * Entrada: Caixa RPG centralizada com campo para Apelido/Login, botao \[Criar Nova Liga\] (configurando turno unico ou turno/returno e orcamento inicial) e lista de ligas abertas para entrar via codigo.
+* Sair e apagar (decisao de 2026-12-15): no fim do Lobby, o amigo que entrou clica em [Sair da liga] enquanto a liga esta no lobby (o clube volta para a IA e a vaga fica livre); o criador clica em [Apagar liga] e confirma digitando o codigo (no lobby sempre; depois, so se for o unico tecnico humano, para nunca apagar o jogo dos amigos). Funcoes `sair_da_liga` e `apagar_liga` no banco e `src/lib/saidaLiga.ts`.
 * Lobby da Liga: Painel pixel art da SERIE C - 24 Vagas em destaque (onde os amigos assumem as vagas, com seus escudos pixelados) e, abaixo, SERIE A e SERIE B lado a lado (20 vagas cada) marcadas como \[Clube IA\].
 * Aba/Modal Admin de Jogadores: Caixa para colar texto CSV ou fazer upload de .csv/.json (nome, posicao, atributos), tabela de pre-visualizacao mostrando o Preco Base e Salario calculados automaticamente pelo OVR, e botao em destaque \[Gerar Elenco Ficticio de Teste (120 Atletas)\].
 

@@ -354,6 +354,66 @@ select teste.afirmar(
     'Bia de Novo', 'BEC', 'RJ', 'Rio de Janeiro', -22.91, -43.17, 1923, '', 'Alçapão da Bia', teste.escudo(), null, teste.uniforme(), teste.uniforme())) = 2,
   'Na temporada seguinte a mudanca libera de novo');
 
+-- 10. Sair da liga e apagar a liga
+reset role;
+insert into auth.users values ('00000000-0000-0000-0000-00000000000d'), ('00000000-0000-0000-0000-00000000000e');
+set role authenticated;
+select teste.como('00000000-0000-0000-0000-00000000000d');
+select public.entrar_com_apelido('Dani', '4321');
+insert into public.ligas (codigo, nome, criador_id, seed) values ('SAI234', 'Liga de Saida', '00000000-0000-0000-0000-00000000000d', 7);
+insert into public.clubes (liga_id, divisao, vaga, nome, sigla, estado, cidade, lat, lng, escudo, uniforme_titular, uniforme_reserva)
+select l.id, 'C', v, 'Saida ' || v, case v when 1 then 'SAA' else 'SAB' end, 'SP', 'Campinas', -22.9, -47.06, '{}', '{}', '{}'
+from public.ligas l, generate_series(1, 2) v where l.codigo = 'SAI234';
+select public.assumir_vaga((select id from public.clubes where sigla = 'SAA'), 'Dani FC', 'DFC', 'SP', 'Campinas', 0, 0, teste.escudo(), teste.uniforme(), teste.uniforme());
+select teste.como('00000000-0000-0000-0000-00000000000e');
+select public.entrar_com_apelido('Edu', '4321');
+select public.assumir_vaga((select id from public.clubes where sigla = 'SAB'), 'Edu FC', 'EFC', 'SP', 'Campinas', 0, 0, teste.escudo(), teste.uniforme(), teste.uniforme());
+
+-- quem criou nao "sai": apaga
+select teste.como('00000000-0000-0000-0000-00000000000d');
+select teste.esperar_erro($$select public.sair_da_liga((select id from public.ligas where codigo = 'SAI234'))$$, 'para sair, apague a liga');
+-- so o criador apaga, e digitando o codigo certo
+select teste.como('00000000-0000-0000-0000-00000000000e');
+select teste.esperar_erro($$select public.apagar_liga((select id from public.ligas where codigo = 'SAI234'), 'SAI234')$$, 'Só quem criou a liga');
+select teste.como('00000000-0000-0000-0000-00000000000d');
+select teste.esperar_erro($$select public.apagar_liga((select id from public.ligas where codigo = 'SAI234'), 'ERRADO')$$, 'Digite o código');
+
+-- o amigo sai no lobby: a vaga volta para a IA, sem dinheiro e sem extrato
+select teste.como('00000000-0000-0000-0000-00000000000e');
+select public.sair_da_liga((select id from public.ligas where codigo = 'SAI234'));
+select teste.afirmar(
+  (select dono_id is null and eh_ia and caixa = 0 and not forja_concluida from public.clubes where sigla = 'EFC'),
+  'Quem sai devolve o clube para a IA');
+select teste.afirmar(
+  not exists (select 1 from public.extrato_financeiro where clube_id = (select id from public.clubes where sigla = 'EFC')),
+  'O orcamento de quem saiu nao fica no extrato');
+select teste.esperar_erro($$select public.sair_da_liga((select id from public.ligas where codigo = 'SAI234'))$$, 'não comanda nenhum clube');
+-- a vaga fica livre: entra de novo e recebe o orcamento uma vez so
+select teste.afirmar(
+  (select caixa from public.assumir_vaga((select id from public.clubes where sigla = 'EFC'), 'Edu de Volta', 'EDV', 'SP', 'Campinas', 0, 0, teste.escudo(), teste.uniforme(), teste.uniforme())) = 100000000,
+  'A vaga devolvida pode ser assumida de novo');
+select teste.afirmar(
+  (select count(*) from public.extrato_financeiro where clube_id = (select id from public.clubes where sigla = 'EDV')) = 1,
+  'O orcamento entra uma vez so no extrato');
+
+-- com a liga rolando: ninguem sai, e o criador nao apaga o jogo dos amigos
+reset role;
+update public.ligas set status = 'temporada' where codigo = 'SAI234';
+set role authenticated;
+select teste.esperar_erro($$select public.sair_da_liga((select id from public.ligas where codigo = 'SAI234'))$$, 'não dá mais para sair');
+select teste.como('00000000-0000-0000-0000-00000000000d');
+select teste.esperar_erro($$select public.apagar_liga((select id from public.ligas where codigo = 'SAI234'), 'sai234')$$, 'Outros técnicos já estão jogando');
+-- sozinho na liga, o criador apaga a qualquer momento (codigo vale em minusculas) e tudo sai junto
+reset role;
+update public.clubes set dono_id = null, eh_ia = true where sigla = 'EDV';
+set role authenticated;
+select teste.como('00000000-0000-0000-0000-00000000000d');
+select public.apagar_liga((select id from public.ligas where codigo = 'SAI234'), ' sai234 ');
+reset role;
+select teste.afirmar(not exists (select 1 from public.ligas where codigo = 'SAI234'), 'A liga apagada some');
+select teste.afirmar(not exists (select 1 from public.clubes where sigla in ('DFC', 'EDV')), 'Os clubes da liga apagada somem junto');
+set role authenticated;
+
 -- visitante sem login nao chama
 reset role;
 set role anon;

@@ -920,6 +920,81 @@ end;
 $$;
 
 -- ---------------------------------------------------------------------
+-- 11c. RPC: SAIR DA LIGA E APAGAR A LIGA (decisao de 2026-12-15)
+--  Sair: o amigo (nao o criador) larga o clube enquanto a liga esta no lobby; a vaga volta para a
+--  IA e fica livre para outro amigo. Apagar: so o criador, digitando o codigo; no lobby sempre,
+--  depois so se ele for o unico tecnico humano (nunca apaga o jogo dos amigos).
+--  Mesmas regras e mensagens de src/lib/saidaLiga.ts (modo local).
+-- ---------------------------------------------------------------------
+create or replace function public.sair_da_liga(p_liga uuid)
+returns void
+language plpgsql
+security definer
+set search_path = public
+as $$
+declare
+  v_uid uuid := auth.uid();
+  v_liga public.ligas;
+  v_clube public.clubes;
+begin
+  select * into v_liga from public.ligas where id = p_liga for update;
+  if v_uid is null or v_liga.id is null then
+    raise exception 'Liga não encontrada.';
+  end if;
+  if v_liga.criador_id = v_uid then
+    raise exception 'Você criou esta liga: para sair, apague a liga.';
+  end if;
+  select * into v_clube from public.clubes where liga_id = p_liga and dono_id = v_uid for update;
+  if v_clube.id is null then
+    raise exception 'Você não comanda nenhum clube nesta liga.';
+  end if;
+  if v_liga.status <> 'lobby' then
+    raise exception 'A liga já começou: não dá mais para sair dela.';
+  end if;
+  -- a vaga volta para a IA sem dinheiro (quem assumir depois recebe o orcamento de novo)
+  delete from public.extrato_financeiro where clube_id = v_clube.id;
+  update public.clubes set
+    dono_id = null,
+    eh_ia = true,
+    caixa = 0,
+    forja_concluida = false,
+    arquetipo = null,
+    identidade_editada_temporada = null,
+    escudo_receita = null
+  where id = v_clube.id;
+end;
+$$;
+
+create or replace function public.apagar_liga(p_liga uuid, p_codigo text)
+returns void
+language plpgsql
+security definer
+set search_path = public
+as $$
+declare
+  v_uid uuid := auth.uid();
+  v_liga public.ligas;
+begin
+  select * into v_liga from public.ligas where id = p_liga for update;
+  if v_uid is null or v_liga.id is null then
+    raise exception 'Liga não encontrada.';
+  end if;
+  if v_liga.criador_id <> v_uid then
+    raise exception 'Só quem criou a liga pode apagá-la.';
+  end if;
+  if upper(btrim(coalesce(p_codigo, ''))) <> v_liga.codigo then
+    raise exception 'Digite o código da liga para confirmar.';
+  end if;
+  if v_liga.status <> 'lobby'
+     and exists (select 1 from public.clubes where liga_id = p_liga and dono_id is not null and dono_id <> v_uid) then
+    raise exception 'Outros técnicos já estão jogando nesta liga: ela não pode mais ser apagada.';
+  end if;
+  -- clubes, jogadores, mercado, partidas e historico saem junto (on delete cascade)
+  delete from public.ligas where id = p_liga;
+end;
+$$;
+
+-- ---------------------------------------------------------------------
 -- 12. VIEW DE RESUMO DAS LIGAS (lobby e lista de ligas abertas)
 -- ---------------------------------------------------------------------
 create or replace view public.ligas_resumo
@@ -1047,6 +1122,10 @@ revoke all on function public.escudo_valido(jsonb) from public, anon;
 grant execute on function public.escudo_valido(jsonb) to authenticated;
 revoke all on function public.uniforme_valido(jsonb) from public, anon;
 grant execute on function public.uniforme_valido(jsonb) to authenticated;
+revoke all on function public.sair_da_liga(uuid) from public, anon;
+grant execute on function public.sair_da_liga(uuid) to authenticated;
+revoke all on function public.apagar_liga(uuid, text) from public, anon;
+grant execute on function public.apagar_liga(uuid, text) to authenticated;
 revoke all on function public.distribuir_elencos_reais(uuid) from public, anon;
 grant execute on function public.distribuir_elencos_reais(uuid) to authenticated;
 revoke all on function public.eh_membro_liga(uuid) from public, anon;

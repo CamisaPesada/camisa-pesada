@@ -234,12 +234,6 @@ body {
     transform: translateY(4px);
     box-shadow: inset 4px 4px 0 var(--ouro-escuro), 0 0 0 var(--sombra);
   }
-  .botao-pixel:disabled {
-    cursor: not-allowed;
-    background: #8f8a80;
-    color: #2a2622;
-    box-shadow: inset -4px -4px 0 #6f6a62, inset 4px 4px 0 #aca79c;
-  }
   .botao-pixel.verde {
     background: var(--gramado-vivo);
     box-shadow: inset -4px -4px 0 var(--gramado-escuro), inset 4px 4px 0 #a8e070, 0 4px 0 var(--sombra);
@@ -260,6 +254,13 @@ body {
       inset -4px -4px 0 color-mix(in srgb, var(--painel-2) 75%, #000),
       inset 4px 4px 0 color-mix(in srgb, var(--painel-2) 70%, #fff),
       0 4px 0 var(--sombra);
+  }
+  /* Depois das cores: senao um botao verde/vermelho/azul/fantasma desativado parece ativo */
+  .botao-pixel:disabled {
+    cursor: not-allowed;
+    background: #8f8a80;
+    color: #2a2622;
+    box-shadow: inset -4px -4px 0 #6f6a62, inset 4px 4px 0 #aca79c;
   }
   .botao-pixel.grande {
     font-size: 19px;

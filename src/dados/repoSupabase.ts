@@ -421,6 +421,16 @@ export function criarRepoSupabase(): Repositorio {
       return clubeDoBanco(data as LinhaClube)
     },
 
+    async sairDaLiga(ligaId) {
+      const { error } = await sb.rpc('sair_da_liga', { p_liga: ligaId })
+      if (error) throw erroAmigavel(error)
+    },
+
+    async apagarLiga(ligaId, codigo) {
+      const { error } = await sb.rpc('apagar_liga', { p_liga: ligaId, p_codigo: codigo })
+      if (error) throw erroAmigavel(error)
+    },
+
     async listarJogadores(ligaId) {
       // Supabase devolve no maximo 1000 linhas por chamada: pagina ate acabar
       const todos: Jogador[] = []

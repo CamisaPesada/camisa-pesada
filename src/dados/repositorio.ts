@@ -27,6 +27,10 @@ export interface Repositorio {
   assumirVaga(clubeId: string, dados: DadosVaga): Promise<Clube>
   /** Forja do Clube: salva a identidade e o escudo (so o tecnico do clube; regras em lib/identidadeClube). */
   salvarIdentidade(clubeId: string, dados: DadosIdentidade): Promise<Clube>
+  /** O amigo (nao o criador) larga o clube no lobby: a vaga volta para a IA (regras em lib/saidaLiga). */
+  sairDaLiga(ligaId: string): Promise<void>
+  /** So o criador, confirmando com o codigo da liga (regras em lib/saidaLiga). */
+  apagarLiga(ligaId: string, codigo: string): Promise<void>
   listarJogadores(ligaId: string): Promise<Jogador[]>
   importarJogadores(
     ligaId: string,

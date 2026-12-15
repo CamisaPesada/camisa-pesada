@@ -16,6 +16,7 @@ import { navegar } from '../lib/rota'
 import { som } from '../lib/som'
 import type { Clube, Divisao, LigaResumo } from '../tipos/dominio'
 import { AdminJogadores } from './AdminJogadores'
+import { SaidaDaLiga } from './SaidaDaLiga'
 
 interface PropsColuna {
   divisao: Divisao
@@ -235,6 +236,8 @@ export function TelaLobby({ ligaId, aba }: { ligaId: string; aba: 'vagas' | 'jog
           <AdminJogadores liga={liga} jogadores={jogadores} souCriador={souCriador} aoMudar={recarregar} />
         )}
       </div>
+
+      <SaidaDaLiga liga={liga} clubes={clubes} />
 
       <Tutor tela={aba === 'vagas' ? 'lobby' : 'jogadores'} />
     </main>

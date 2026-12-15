@@ -272,3 +272,8 @@
 * Sintoma: o dono nao ouviu a fanfarra da Cerimonia de Fundacao.
 * Causa Raiz: (1) a fanfarra tinha 4 notas curtas (0,4 s) em volume baixo e passava despercebida; (2) ela toca depois de esperar o banco salvar, fora do toque do usuario, e celulares so liberam o audio de um site quando ele e ligado DURANTE um toque.
 * Regra Preventiva: `lib/som.ts` liga o audio no primeiro toque/tecla em qualquer lugar (com o som vazio que o iPhone exige), entao todo som disparado depois de uma espera (banco, tempo real, cronometro do leilao) ja encontra o audio liberado. Momentos de festa usam sons com duracao e volume de festa (fanfarra de ~2,5 s). Teste de som: contar osciladores criados no navegador (Playwright) com a politica de autoplay real.
+
+### [2026-12-15] - Botao colorido desativado parecia ativo
+* Sintoma: o botao vermelho "Apagar para sempre" continuava vermelho e com cara de clicavel mesmo desativado (codigo da liga ainda nao digitado).
+* Causa Raiz: em `src/index.css` a regra `.botao-pixel:disabled` vinha ANTES das cores (`.botao-pixel.verde/.vermelho/.azul/.fantasma`), que tem a mesma especificidade e por isso venciam. Afetava todo botao colorido desativado do jogo.
+* Regra Preventiva: estados (`:disabled`) ficam DEPOIS das variacoes de cor no CSS. Toda tela com botao que pode ficar desativado e conferida em foto com ele desativado.
