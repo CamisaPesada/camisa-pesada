@@ -174,3 +174,23 @@ export function fichaDaLista(valores: readonly number[]): FichaAtributos {
 export function listaDaFicha(ficha: FichaAtributos): number[] {
   return ATRIBUTOS.map((a) => ficha[a])
 }
+
+// ---------------------------------------------------------------------------------------------
+// O que o usuario ve (decisao do dono em 2026-12-15): os 43 atributos alimentam o motor, mas a
+// ficha na interface mostra so o OVR, os principais da funcao e as caracteristicas como selos.
+
+/** Quantos atributos a ficha do jogador mostra ao usuario. */
+export const ATRIBUTOS_VISIVEIS_NA_FICHA = 6
+
+/**
+ * Os atributos que mais pesam na funcao (maior peso primeiro; empate pela ordem oficial). A lista e
+ * a mesma para todo jogador da funcao, para o usuario comparar jogadores lado a lado.
+ */
+export function atributosPrincipais(funcao: Funcao): AtributoVisivel[] {
+  const pesos = FUNCOES[funcao].pesos
+  return ATRIBUTOS.filter((a): a is AtributoVisivel => (pesos[a as AtributoVisivel] ?? 0) > 0)
+    .map((a, ordem) => ({ a, peso: pesos[a] ?? 0, ordem }))
+    .sort((x, y) => y.peso - x.peso || x.ordem - y.ordem)
+    .slice(0, ATRIBUTOS_VISIVEIS_NA_FICHA)
+    .map((x) => x.a)
+}
