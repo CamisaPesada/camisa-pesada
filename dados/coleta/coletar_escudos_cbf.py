@@ -10,19 +10,20 @@ from PIL import Image
 
 UA = "CamisaPesadaPesquisa/1.0 (projeto amador sem fins lucrativos; github.com/CamisaPesada)"
 PAUSA = 1.5
+FALHAS_SEGUIDAS_MAXIMAS = 3  # a CBF pode recusar maquinas fora do Brasil: desiste cedo e deixa para a Wikipedia
 ENDERECO = "https://conteudo.cbf.com.br/clubes/{}/escudo.jpg"
 DIFERENCA_DO_FUNDO = 60      # soma das diferencas R+G+B para um pixel contar como fundo (JPG tem ruido)
 LADO_MINIMO = 24             # imagem menor que isso nao serve para escudo
 
 def baixar(url):
-    for tentativa in range(3):
+    for tentativa in range(2):
         time.sleep(PAUSA)
         try:
-            with urllib.request.urlopen(urllib.request.Request(url, headers={"User-Agent": UA}), timeout=40) as r:
+            with urllib.request.urlopen(urllib.request.Request(url, headers={"User-Agent": UA}), timeout=15) as r:
                 return r.read()
         except Exception as e:
             print(f"   tentativa {tentativa + 1}: {e}", flush=True)
-            time.sleep(5 * (tentativa + 1))
+            time.sleep(3)
     return None
 
 def sem_fundo(dados):
@@ -60,7 +61,7 @@ caminho_fontes = os.path.join(coleta, "escudos_fontes.json")
 fontes = json.load(open(caminho_fontes)) if os.path.exists(caminho_fontes) else {}
 caminho_pixel = os.path.join(coleta, "escudos_pixel.json")
 prontos = set(json.load(open(caminho_pixel))["escudos"]) if os.path.exists(caminho_pixel) else set()
-baixados = falhas = 0
+baixados = falhas = falhas_seguidas = 0
 for clube, ids_do_clube in ids.items():
     if clube in prontos: continue
     img = url = None
@@ -71,8 +72,13 @@ for clube, ids_do_clube in ids.items():
         if img: break
     if not img:
         falhas += 1
+        falhas_seguidas += 1
         print(f"{clube:40s} FALHOU na CBF", flush=True)
+        if falhas_seguidas >= FALHAS_SEGUIDAS_MAXIMAS:
+            print("PARADA: a CBF nao esta respondendo a esta maquina; os clubes que faltam ficam para a Wikipedia", flush=True)
+            break
         continue
+    falhas_seguidas = 0
     nome = re.sub(r"[^a-z0-9]+", "-", clube.lower()).strip("-") + ".png"
     img.save(os.path.join(destino, nome))
     fontes[clube] = {"fonte": "cbf", "wiki": None, "artigo": None, "arquivo": url, "pagina": url, "imagem": nome}
