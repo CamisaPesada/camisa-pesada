@@ -11,6 +11,7 @@ import {
   posicaoDaSigla,
   posicaoPeloNumero,
   posicoesDoTexto,
+  meioGenerico,
   siglaAutomatica,
   slug,
   type CandidatoPosicao,
@@ -85,6 +86,16 @@ describe('posicoesDoTexto', () => {
 
   it('devolve lista vazia quando nao reconhece', () => {
     expect(posicoesDoTexto('treinador', 'pt')).toEqual([])
+  })
+})
+
+describe('meioGenerico', () => {
+  it('sigla unica do meio-campo vira grupo; com as duas (ou com MED) nada muda', () => {
+    expect(meioGenerico(['GOL', 'DEF', 'VOL', 'ATA'])).toBe('VOL')
+    expect(meioGenerico(['GOL', 'ZAG', 'MEI', 'ATA'])).toBe('MEI')
+    expect(meioGenerico(['GOL', 'ZAG', 'VOL', 'MEI', 'ATA'])).toBeNull()
+    expect(meioGenerico(['GOL', 'DEF', 'VOL', 'MED', 'ATA'])).toBeNull()
+    expect(meioGenerico([])).toBeNull()
   })
 })
 

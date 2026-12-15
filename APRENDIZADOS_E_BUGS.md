@@ -193,5 +193,10 @@
 ### [2026-12-14] - Elencos da Wikipedia encolhidos ou vazios na base real (Paysandu com 3 jogadores)
 * Sintoma: na 1a montagem da base, Paysandu saiu com 3 jogadores (a pagina lista 36), Juventude com 9, Chapecoense com 10, Red Bull Bragantino com 17 (de 30) e Internacional com 20 (de 29); ninguem reclamou porque o montador aceitou nomes vazios e "20px" sem erro.
 * Causa Raiz: o leitor das paginas de elenco tratava `{{...}}` com um nivel so. Os nomes vinham como `{{Nowrap|{{Tooltip|Vinicinho|Vinicius Mendonca Pereira}}}}` (modelos aninhados), `{{BRAb}} {{Tooltip|Jean Drosny}}` (bandeira + dica) e `Candido [[Imagem:estrela.png|20px]]` (imagem com legenda); a leitura parava no meio, o nome ficava vazio ou virava "20px" e o jogador era descartado ou saia errado.
-* Regra Preventiva: os nomes passam por `alvo_e_texto`, que desmonta os modelos de dentro para fora (Tooltip vira nome + nome completo, bandeira vira nacionalidade, Nowrap vira o conteudo, imagens saem). Depois de toda coleta, comparar a quantidade de jogadores de cada clube com a anterior e com a pagina; o teste da base exige pelo menos 18 jogadores por clube brasileiro.
+* Regra Preventiva: os nomes passam por `alvo_e_texto`, que desmonta os modelos de dentro para fora (Tooltip vira nome + nome completo, bandeira vira nacionalidade, Nowrap vira o conteudo, imagens saem). Depois de toda coleta, comparar a quantidade de jogadores de cada clube com a anterior e com a pagina; o teste da base (`src/dados/baseReal.test.ts`) exige elenco minimo por clube e reprova nomes com restos de marcacao (`[`, `{`, `20px`).
 
+
+### [2026-12-15] - Data de nascimento impossivel na base real ("1992-120-23")
+* Sintoma: o teste da base reprovou um jogador da Ponte Preta com nascimento "1992-120-23".
+* Causa Raiz: a propria Wikipedia tinha um erro de digitacao (`{{edad|23|120|1992}}`) e o montador confiava nas datas das paginas de elenco e da CBF sem validar; so as datas das fichas passavam por `nascimentoDoTexto`.
+* Regra Preventiva: TODA data que entra na base passa por `nascimentoDoTexto` (que valida ano, mes e dia), venha de onde vier; data invalida vira "estimada" em vez de entrar errada.

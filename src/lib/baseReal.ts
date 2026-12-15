@@ -169,6 +169,19 @@ export function eGrupo(p: Posicao | GrupoPosicao): p is GrupoPosicao {
   return p === 'DEF' || p === 'MED'
 }
 
+/**
+ * Pagina de elenco que usa uma so sigla para o meio-campo inteiro (so "VOL" ou so "M"): essa
+ * sigla e generica naquele clube e vale como grupo MED. Devolve a sigla generica ou null.
+ */
+export function meioGenerico(siglas: readonly (Posicao | GrupoPosicao | null)[]): Posicao | null {
+  if (siglas.includes('MED')) return null
+  const vol = siglas.includes('VOL')
+  const mei = siglas.includes('MEI')
+  if (vol && !mei) return 'VOL'
+  if (mei && !vol) return 'MEI'
+  return null
+}
+
 /** Posicoes compativeis com cada grupo das paginas em espanhol. */
 export const POSICOES_DO_GRUPO: Readonly<Record<GrupoPosicao, readonly Posicao[]>> = {
   DEF: ['LAT', 'ZAG'],

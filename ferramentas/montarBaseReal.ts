@@ -22,6 +22,7 @@ import {
   POSICOES_DO_GRUPO,
   SIGLAS_DE_PAISES,
   eGrupo,
+  meioGenerico,
   type BaseReal,
   type CampoEstimado,
   type CandidatoPosicao,
@@ -141,13 +142,20 @@ function numero(texto: string | undefined): number | null {
   return Number.isInteger(n) && n > 0 && n < 100 ? n : null
 }
 
-function rascunhoWiki(j: JogadorWiki, wiki: 'pt' | 'es', fichas: Record<string, Ficha>, paisClube: string): Rascunho | null {
+function rascunhoWiki(
+  j: JogadorWiki,
+  wiki: 'pt' | 'es',
+  fichas: Record<string, Ficha>,
+  paisClube: string,
+  generico: Posicao | null,
+): Rascunho | null {
   const nome = limparNome(j.nome)
   if (nome.length < 2) return null
   const ficha = j.artigo ? fichas[j.artigo] : undefined
   const daFicha = posicoesDoTexto(campoFicha(ficha, 'posição', 'posición'), wiki)
   const exatasDaFicha = daFicha.filter((p): p is Posicao => !eGrupo(p))
-  const daSigla = posicaoDaSigla(j.pos ?? '')
+  const siglaLida = posicaoDaSigla(j.pos ?? '')
+  const daSigla = siglaLida !== null && siglaLida === generico ? 'MED' : siglaLida
   // A sigla da pagina de elenco vale mais que a ficha (e mais recente). Quando ela (ou a ficha)
   // so diz o grupo, procura a posicao exata na ficha; sem ela, o equilibrio do elenco decide.
   const indicacao = daSigla ?? daFicha[0] ?? null
@@ -160,7 +168,7 @@ function rascunhoWiki(j: JogadorWiki, wiki: 'pt' | 'es', fichas: Record<string, 
     posicao = indicacao
   }
   const nascimento =
-    j.nascimento ??
+    nascimentoDoTexto(j.nascimento ?? '') ??
     nascimentoDoTexto(campoFicha(ficha, 'data de nascimento', 'fecha nacimiento')) ??
     nascimentoDoTexto(campoFicha(ficha, 'abertura'))
   const nacionalidade =
@@ -194,7 +202,7 @@ function rascunhoCbf(a: AtletaCbf): Rascunho | null {
     nomeCompleto: completo !== nome ? completo : null,
     candidato: { posicao: a.goleiro ? 'GOL' : null, grupo: null, numero: a.numero_titular_mais_usado, golsPorJogo: gols },
     secundarias: [],
-    nascimento: a.nascimento,
+    nascimento: nascimentoDoTexto(a.nascimento ?? ''),
     idadeSeFaltar:
       a.titular >= REGRAS_BASE_REAL.titularidadesDeTitular ? REGRAS_BASE_REAL.idadeEstimadaTitular : REGRAS_BASE_REAL.idadeEstimadaReserva,
     nacionalidade: null,
@@ -206,6 +214,8 @@ function rascunhoCbf(a: AtletaCbf): Rascunho | null {
     artigo: null,
   }
 }
+
+const meioGenericoDo = (lista: readonly JogadorWiki[]): Posicao | null => meioGenerico(lista.map((j) => posicaoDaSigla(j.pos ?? '')))
 
 const ORDEM_POSICAO: Readonly<Record<Posicao, number>> = { GOL: 0, LAT: 1, ZAG: 2, VOL: 3, MEI: 4, ATA: 5 }
 
@@ -290,9 +300,10 @@ for (const c of brasil) {
     copas: copasDoBrasil.get(c.clube) ?? [],
     fonte: usarCbf ? 'CBF: escalacoes oficiais de 2026' : `Wikipedia (${c.wiki ?? 'pt'}): ${c.fonte ?? c.artigo}`,
   }
+  const generico = meioGenericoDo(c.jogadores)
   const rascunhos = usarCbf
     ? daCbf.jogadores.map(rascunhoCbf)
-    : c.jogadores.map((j) => rascunhoWiki(j, c.wiki ?? 'pt', fichas[c.wiki ?? 'pt'], 'BRA'))
+    : c.jogadores.map((j) => rascunhoWiki(j, c.wiki ?? 'pt', fichas[c.wiki ?? 'pt'], 'BRA', generico))
   clubes.push(clube)
   jogadores.push(...finalizarElenco(clube, rascunhos.filter((r): r is Rascunho => r !== null)))
 }
@@ -314,7 +325,8 @@ for (const c of estrangeiros) {
     fonte: `Wikipedia (es): ${c.fonte ?? c.artigo}`,
   }
   clubes.push(clube)
-  const rascunhos = c.jogadores.map((j) => rascunhoWiki(j, 'es', fichas.es, c.pais))
+  const generico = meioGenericoDo(c.jogadores)
+  const rascunhos = c.jogadores.map((j) => rascunhoWiki(j, 'es', fichas.es, c.pais, generico))
   jogadores.push(...finalizarElenco(clube, rascunhos.filter((r): r is Rascunho => r !== null)))
 }
 
