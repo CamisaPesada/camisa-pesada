@@ -855,7 +855,18 @@ const FONTE_5X7: Record<string, readonly string[]> = {
 // ---------------------------------------------------------------------
 // Gerador procedural de escudos (clubes IA e escudo provisorio do humano)
 // ---------------------------------------------------------------------
-export type PadraoEscudo = 'liso' | 'listras' | 'metade' | 'diagonal' | 'faixa' | 'xadrez'
+export type PadraoEscudo = 'liso' | 'listras' | 'metade' | 'diagonal' | 'faixa' | 'xadrez' | 'vertical'
+
+/** Nomes do fundo do escudo no editor (primaria = fundo, secundaria = faixa ou listra). */
+export const NOMES_PADROES_ESCUDO: Record<PadraoEscudo, string> = {
+  liso: 'Liso',
+  diagonal: 'Faixa diagonal',
+  vertical: 'Faixa vertical',
+  faixa: 'Faixa horizontal',
+  listras: 'Listras',
+  metade: 'Metade',
+  xadrez: 'Xadrez',
+}
 
 export interface OpcoesEscudo {
   moldura: MolduraId
@@ -863,8 +874,10 @@ export interface OpcoesEscudo {
   primaria: number
   secundaria: number
   detalhe: number
+  /** Cor da moldura (qualquer cor da PALETA_RETRO; o sorteio usa dourado, amarelo, branco ou prata). */
   anel: number
-  simbolo: SimboloId
+  /** null = sem simbolo (fundo liso ou faixa a mostra). */
+  simbolo: SimboloId | null
   sigla: string
 }
 
@@ -900,6 +913,8 @@ function corDoPadraoEscudo(padrao: PadraoEscudo, x: number, y: number, p: number
       return Math.abs(x - y) <= 3 ? s : p
     case 'faixa':
       return y >= 20 && y <= 24 ? s : p
+    case 'vertical':
+      return Math.abs(x - 15.5) <= 3 ? s : p
     case 'xadrez':
       return (Math.floor(x / 5) + Math.floor(y / 5)) % 2 === 0 ? p : s
   }
@@ -977,7 +992,7 @@ export function gerarEscudo(op: OpcoesEscudo): Escudo {
   }
 
   // Simbolo com contorno automatico e faceta de sombra na metade direita
-  const linhas = SIMBOLOS[op.simbolo].linhas
+  const linhas = op.simbolo === null ? [] : SIMBOLOS[op.simbolo].linhas
   const ox = Math.floor((N - TAMANHO_SIMBOLO) / 2)
   const meio = Math.floor(TAMANHO_SIMBOLO / 2)
   const celula = (sx: number, sy: number) => linhas[sy]?.[sx] ?? '.'
@@ -1007,7 +1022,10 @@ const MOLDURAS_DO_SORTEIO: readonly MolduraId[] = ['classico', 'redondo', 'franc
 export const LISTA_SIMBOLOS = Object.keys(SIMBOLOS) as SimboloId[]
 /** Sorteio dos escudos provisorios: so os 6 simbolos originais, para os clubes ja gerados nao mudarem (Regra R2). */
 const SIMBOLOS_DO_SORTEIO: readonly SimboloId[] = ['estrela', 'bola', 'coroa', 'ancora', 'aguia', 'lobo']
-export const LISTA_PADROES_ESCUDO: readonly PadraoEscudo[] = ['liso', 'listras', 'metade', 'diagonal', 'faixa', 'xadrez']
+/** Ordem do editor: os 4 fundos principais primeiro. */
+export const LISTA_PADROES_ESCUDO: readonly PadraoEscudo[] = ['liso', 'diagonal', 'vertical', 'faixa', 'listras', 'metade', 'xadrez']
+/** Sorteio dos escudos provisorios: so os 6 fundos originais, na ordem original (Regra R2). */
+const PADROES_DO_SORTEIO: readonly PadraoEscudo[] = ['liso', 'listras', 'metade', 'diagonal', 'faixa', 'xadrez']
 
 /** Cores claras que funcionam como "detalhe" sobre a faixa escura. */
 export const CORES_DETALHE_CLARAS: readonly number[] = [1, 8, 9, 3, 15, 21, 23]
@@ -1016,7 +1034,7 @@ export const CORES_DETALHE_CLARAS: readonly number[] = [1, 8, 9, 3, 15, 21, 23]
 export function sortearEscudo(rng: Rng, primaria: number, secundaria: number, detalhe: number, sigla: string): Escudo {
   return gerarEscudo({
     moldura: rng.escolher(MOLDURAS_DO_SORTEIO),
-    padrao: rng.escolher(LISTA_PADROES_ESCUDO),
+    padrao: rng.escolher(PADROES_DO_SORTEIO),
     primaria,
     secundaria,
     detalhe,

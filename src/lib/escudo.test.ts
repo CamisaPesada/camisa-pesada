@@ -91,8 +91,30 @@ describe('Escudos sorteados estaveis (Regra R2)', () => {
     expect(hashSeed(...pixels)).toBe(347025468)
   })
 
-  it('a biblioteca tem cerca de 16 molduras e 30 simbolos', () => {
+  it('a biblioteca tem 16 molduras, 30 simbolos e os 4 fundos principais primeiro', () => {
     expect(LISTA_MOLDURAS.length).toBe(16)
     expect(LISTA_SIMBOLOS.length).toBe(30)
+    expect(LISTA_PADROES_ESCUDO.slice(0, 4)).toEqual(['liso', 'diagonal', 'vertical', 'faixa'])
+  })
+})
+
+describe('Cor da moldura livre', () => {
+  it('qualquer cor da paleta pinta a moldura', () => {
+    PALETA_RETRO.forEach((_, cor) => {
+      const escudo = gerarEscudo({ moldura: 'portugues', padrao: 'liso', primaria: 13, secundaria: 1, detalhe: 1, anel: cor, simbolo: 'estrela', sigla: 'CPS' })
+      expect(decodificarEscudo(escudo)).toContain(cor)
+    })
+  })
+})
+
+describe('Escudo sem simbolo', () => {
+  it('sem simbolo, a faixa vertical aparece inteira no centro', () => {
+    const base = { moldura: 'classico', primaria: 13, secundaria: 1, detalhe: 8, anel: 9, sigla: 'CPS' } as const
+    const grade = decodificarEscudo(gerarEscudo({ ...base, padrao: 'vertical', simbolo: null }))
+    // Abaixo da faixa da sigla, o centro e a cor da faixa (com bisel) e as laterais sao o fundo
+    for (let y = 15; y <= 20; y++) {
+      expect([1, 3]).toContain(grade[y * TAMANHO_ESCUDO + 15])
+      expect([13, 16, 14]).toContain(grade[y * TAMANHO_ESCUDO + 8])
+    }
   })
 })
