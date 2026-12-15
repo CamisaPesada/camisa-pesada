@@ -28,6 +28,11 @@ def baixar(url, binario=False):
 def arquivo_da_ficha(wiki, artigo):
     texto = baixar(f"https://{wiki}.wikipedia.org/w/index.php?title={urllib.parse.quote(artigo)}&action=raw&redirect=yes") or ""
     m = re.search(r"\|\s*" + CAMPOS + r"\s*=\s*([^\n|]+)", texto, re.I)
+    # Alguns clubes guardam a ficha numa predefinicao propria ({{Info/Fluminense Football Club}})
+    sub = re.search(r"\{\{\s*(Info/[^}|\n]+?)\s*\}\}", texto)
+    if not m and sub:
+        ficha = baixar(f"https://{wiki}.wikipedia.org/w/index.php?title={urllib.parse.quote(('Predefinição:' if wiki == 'pt' else 'Plantilla:') + sub.group(1))}&action=raw") or ""
+        m = re.search(r"\|\s*" + CAMPOS + r"\s*=\s*([^\n|]+)", ficha, re.I)
     if m:
         nome = re.sub(r"^\[\[|\]\]$", "", m.group(1).strip())
         nome = re.sub(r"^(?:Ficheiro|Arquivo|Imagem|Archivo|Imagen|File|Image):", "", nome, flags=re.I).strip()
