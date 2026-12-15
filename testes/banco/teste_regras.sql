@@ -195,9 +195,20 @@ select teste.afirmar((select vagas_humanas from public.ligas_resumo) = 1, 'Resum
 --    do clube real mais fraco da Serie C; o elenco desse clube vai para o Leilao (fica livre)
 select teste.como('00000000-0000-0000-0000-00000000000c');
 insert into public.ligas (codigo, nome, criador_id, seed) values ('REA234', 'Liga Real', '00000000-0000-0000-0000-00000000000c', 7);
-insert into public.clubes (liga_id, divisao, vaga, real_id, forca_real, nome, sigla, estado, cidade, lat, lng, escudo, uniforme_titular, uniforme_reserva)
-select l.id, 'C', v, 'real-' || v, 70 - v, 'Real ' || v, 'R' || chr(64 + v) || 'A', 'SP', 'Campinas', -22.9, -47.06, '{}', '{}', '{}'
+insert into public.clubes (liga_id, divisao, vaga, real_id, forca_real, nome, sigla, estado, cidade, lat, lng, escudo, uniforme_titular, uniforme_reserva,
+  estadio_arquibancada, estadio_gramado, estadio_ct, estadio_iluminacao)
+select l.id, 'C', v, 'real-' || v, 70 - v, 'Real ' || v, 'R' || chr(64 + v) || 'A', 'SP', 'Campinas', -22.9, -47.06, '{}', '{}', '{}', 2, 2, 1, 2
 from public.ligas l, generate_series(1, 3) v where l.codigo = 'REA234';
+select teste.afirmar((select count(*) from public.clubes where real_id like 'real-%' and estadio_arquibancada = 2) = 3,
+  'O clube real nasce com os niveis do estadio real');
+select teste.esperar_erro(
+  $$insert into public.clubes (liga_id, divisao, vaga, nome, sigla, estado, cidade, lat, lng, escudo, uniforme_titular, uniforme_reserva, estadio_arquibancada)
+    select id, 'C', 9, 'Ficticio Turbinado', 'FTB', 'SP', 'Campinas', 0, 0, '{}', '{}', '{}', 3 from public.ligas where codigo = 'REA234'$$,
+  'row-level security');
+select teste.esperar_erro(
+  $$insert into public.clubes (liga_id, divisao, vaga, real_id, nome, sigla, estado, cidade, lat, lng, escudo, uniforme_titular, uniforme_reserva, estadio_arquibancada)
+    select id, 'C', 9, 'real-9', 'Real Seis', 'RSE', 'SP', 'Campinas', 0, 0, '{}', '{}', '{}', 6 from public.ligas where codigo = 'REA234'$$,
+  'check');
 insert into public.jogadores (liga_id, nome, posicao, overall, potencial, idade, preco_base, salario, valor_mercado, origem, real_id, clube_real)
 select l.id, 'Craque ' || v, 'ATA', 80, 85, 27, 18000000, 270000, 18000000, 'real', 'jog-' || v, 'real-' || v
 from public.ligas l, generate_series(1, 3) v where l.codigo = 'REA234';
@@ -236,6 +247,9 @@ select teste.afirmar(
 select teste.afirmar(
   (select nome_estadio from public.clubes where sigla = 'BIR') = 'Campo Municipal de Rio de Janeiro',
   'O clube do amigo comeca no campo municipal da sua cidade');
+select teste.afirmar(
+  (select estadio_arquibancada + estadio_gramado + estadio_ct + estadio_iluminacao from public.clubes where sigla = 'BIR') = 4,
+  'No lugar do clube real, o amigo comeca com o estadio nivel 1 (igualdade inicial)');
 
 select teste.como('00000000-0000-0000-0000-00000000000c');
 select teste.esperar_erro($$select public.distribuir_elencos_reais((select id from public.ligas where codigo = 'REA234'))$$, 'antes de qualquer amigo');

@@ -5,9 +5,10 @@
 //    clube real mais fraco ainda geridos pela IA (proximoClubeASair);
 //  * OVR = forca na melhor funcao, calculada dos atributos (nunca gravada no arquivo de dados);
 //  * potencial e Tracos RPG saem dos atributos OCULTOS da ficha (iguais em todas as ligas).
-import type { Clube, NovoClube, NovoJogador, TracoRPG } from '../tipos/dominio'
+import type { Clube, NivelEstadio, NovoClube, NovoJogador, TracoRPG } from '../tipos/dominio'
 import { fichaDaLista, type FichaAtributos } from './atributos'
 import { escudoDoClubeReal, uniformeDoClubeReal, type BancoMontado, type LinhaJogador } from './bancoDeDados'
+import { niveisDoClubeReal } from './estadio/clubesReais'
 import { DIVISOES } from './divisoes'
 import { precoBasePorOvr, salarioPorRodada } from './economia'
 import { criarRng, hashSeed } from './prng'
@@ -16,6 +17,8 @@ import { sortearUniformeReserva } from './uniforme'
 /** Clube real pronto para a liga (o id da base real liga o clube aos seus jogadores). */
 export interface NovoClubeReal extends NovoClube {
   realId: string
+  /** Niveis do estadio real (gravados pela funcao definir_estadios_reais do banco). */
+  estadio: NivelEstadio
   /** Forca do time titular (media dos 11 melhores OVR): decide quem sai quando um amigo entra. */
   forcaReal: number
 }
@@ -90,7 +93,8 @@ export function montarLigaReal(banco: BancoMontado): LigaRealMontada {
   const clubes: NovoClubeReal[] = []
   const jogadores: NovoJogadorReal[] = []
   for (const divisao of DIVISOES) {
-    banco.clubesDoGrupo[divisao].forEach((c, i) => {
+    const daDivisao = banco.clubesDoGrupo[divisao]
+    daDivisao.forEach((c, i) => {
       if (!c.uf || !c.sede) throw new Error(`Clube brasileiro sem UF ou cidade-sede: ${c.nome}`)
       const titular = uniformeDoClubeReal(c)
       clubes.push({
@@ -107,6 +111,7 @@ export function montarLigaReal(banco: BancoMontado): LigaRealMontada {
         fundacao: FUNDACAO_DESCONHECIDA,
         lema: '',
         nomeEstadio: c.estadio?.nome ?? `Estádio do ${c.nome}`,
+        estadio: niveisDoClubeReal({ id: c.id, divisao, posicao: i, total: daDivisao.length, capacidade: c.estadio?.capacidade }),
         escudo: escudoDoClubeReal(c),
         uniformeTitular: titular,
         uniformeReserva: sortearUniformeReserva(criarRng(hashSeed('reserva-real', c.id)), titular),

@@ -152,7 +152,6 @@ export function criarRepoLocal(): Repositorio {
         forjaConcluida: false,
         identidadeEditadaTemporada: null,
         receitaEscudo: null,
-        estadio: { arquibancada: 1, gramado: 1, ct: 1, iluminacao: 1 },
         caixa: 0,
         moral: 70,
         entrosamento: 30,
@@ -238,6 +237,8 @@ export function criarRepoLocal(): Repositorio {
         identidadeEditadaTemporada: null,
         receitaEscudo: null,
         arquetipo: null,
+        // Igualdade inicial: todo tecnico comeca no estadio nivel 1, mesmo no lugar de um clube real
+        estadio: { arquibancada: 1, gramado: 1, ct: 1, iluminacao: 1 },
       })
       if (clube.realId !== null) {
         // O clube real sai da liga: o amigo ganha um clube novo e o elenco real vai para o Leilao
