@@ -24,7 +24,20 @@ test('jogo cabe na tela do celular do login ate a sede', async ({ page }) => {
 
   await page.getByRole('button', { name: 'Entrar aqui' }).click()
   await semRolagemLateral(page)
-  await page.getByRole('button', { name: /Assumir o Comando/ }).click()
+  await expect(page).toHaveURL(/#\/forja\//)
+  await semRolagemLateral(page)
+  await page.locator('#forja-estadio').fill('Estádio do Celular')
+  await page.getByRole('button', { name: /Assinar e continuar/ }).click()
+  // Todos os passos cabem na tela, inclusive a Bancada do Artista
+  for (const titulo of ['2. Forma', '3. Fundo e cores', '4. Símbolo', '5. Retoques']) {
+    await expect(page.getByRole('heading', { name: titulo })).toBeVisible()
+    await semRolagemLateral(page)
+    if (titulo !== '5. Retoques') await page.getByRole('button', { name: /^Avançar/ }).click()
+  }
+  await page.getByRole('application', { name: /Bancada do Artista/ }).tap()
+  await page.getByRole('button', { name: /Fundar o Clube/ }).click()
+  await expect(page.getByText('Cerimônia de Fundação')).toBeVisible()
+  await semRolagemLateral(page)
   await page.getByRole('button', { name: /Ir para a Sede/ }).click()
   await expect(page).toHaveURL(/#\/sede\//)
   await semRolagemLateral(page)

@@ -67,15 +67,68 @@ test('criar liga, importar jogadores, assumir vagas e navegar pela sede', async 
   const clubeQueSai = (await serieC.getByRole('listitem').filter({ has: page.getByRole('button', { name: 'Entrar aqui' }) }).locator('span.truncate').textContent())?.trim() ?? ''
   expect(clubeQueSai.length).toBeGreaterThan(1)
   await serieC.getByRole('button', { name: 'Entrar aqui' }).click()
-  await expect(page.getByRole('dialog', { name: `Entrar no lugar do ${clubeQueSai}` })).toBeVisible()
-  await canvasDesenhado(page, 'Escudo provisório')
-  await page.getByRole('button', { name: /Assumir o Comando/ }).click()
+
+  // --- Forja do Clube: passo 1 (nome e cidade) assina o contrato ---
+  await expect(page).toHaveURL(/#\/forja\//)
+  await expect(page.getByText(`Seu clube entra no lugar do ${clubeQueSai}`, { exact: false })).toBeVisible()
+  await canvasDesenhado(page, 'Escudo do clube')
+  await page.locator('#forja-nome').fill('Tubarões da Ilha')
+  await expect(page.locator('#forja-sigla')).toHaveValue(/^[A-Z]{3}$/)
+  await page.locator('#forja-sigla').fill('TDI')
+  await page.locator('#forja-uf').selectOption('SC')
+  await expect(page.locator('#forja-cidade')).toHaveValue('Florianópolis')
+  // Sem nome de estadio o contrato nao sai
+  await page.getByRole('button', { name: /Assinar e continuar/ }).click()
+  await expect(page.getByText(/nome do estádio precisa ter/)).toBeVisible()
+  await page.locator('#forja-estadio').fill('Arena da Ilha')
+  await page.locator('#forja-lema').fill('Nada nos afunda')
+  await page.getByRole('button', { name: /Assinar e continuar/ }).click()
+
+  // Passos 2 a 4: forma, fundo e cores, simbolo
+  await expect(page.getByRole('heading', { name: '2. Forma' })).toBeVisible()
+  await page.getByRole('group', { name: 'Forma do escudo' }).getByRole('button', { name: 'Português' }).click()
+  await expect(page.getByRole('button', { name: 'Português' })).toHaveAttribute('aria-pressed', 'true')
+  await page.getByRole('button', { name: /^Avançar/ }).click()
+  await page.getByRole('group', { name: 'Fundo do escudo' }).getByRole('button', { name: 'Faixa diagonal' }).click()
+  await page.getByRole('button', { name: /^Avançar/ }).click()
+  await page.getByRole('group', { name: 'Símbolo do escudo' }).getByRole('button', { name: 'Âncora' }).click()
+  await page.getByRole('button', { name: /^Avançar/ }).click()
+
+  // Passo 5: Bancada do Artista (pincel com espelho, desfazer/refazer)
+  await expect(page.getByRole('heading', { name: '5. Retoques' })).toBeVisible()
+  await canvasDesenhado(page, 'Escudo em edição')
+  const bancada = page.getByRole('application', { name: /Bancada do Artista/ })
+  const caixa = await bancada.boundingBox()
+  if (!caixa) throw new Error('Bancada sem tamanho')
+  await page.mouse.move(caixa.x + caixa.width * 0.2, caixa.y + caixa.height * 0.5)
+  await page.mouse.down()
+  await page.mouse.move(caixa.x + caixa.width * 0.3, caixa.y + caixa.height * 0.6, { steps: 4 })
+  await page.mouse.up()
+  await expect(page.getByRole('button', { name: /Desfazer/ })).toBeEnabled()
+  await page.getByRole('button', { name: /Desfazer/ }).click()
+  await expect(page.getByRole('button', { name: /Refazer/ })).toBeEnabled()
+  await page.getByRole('button', { name: /Refazer/ }).click()
+  await expect(page.getByRole('button', { name: /Apagar meus retoques/ })).toBeEnabled()
+
+  // F5 no meio da Forja: volta no mesmo passo, com tudo o que foi escolhido
+  await page.reload()
+  await expect(page.getByRole('heading', { name: '5. Retoques' })).toBeVisible()
+  await expect(page.getByRole('button', { name: /Apagar meus retoques/ })).toBeEnabled()
+
+  // Cerimonia de Fundacao
+  await page.getByRole('button', { name: /Fundar o Clube/ }).click()
+  await expect(page.getByText('Cerimônia de Fundação')).toBeVisible()
+  await expect(page.getByRole('heading', { name: 'Tubarões da Ilha' })).toBeVisible()
+  await expect(page.getByText(/Nada nos afunda/)).toBeVisible()
+  await canvasDesenhado(page, 'Escudo do Tubarões da Ilha')
+  await page.getByRole('button', { name: /Ver o Lobby/ }).click()
   await expect(page.getByText('Você', { exact: true })).toBeVisible()
+  await expect(serieC.getByText('Tubarões da Ilha', { exact: true })).toBeVisible()
   // O clube real saiu da liga e o proximo mais fraco passa a ser a vaga dos amigos
   await expect(serieC.getByText(clubeQueSai, { exact: true })).toHaveCount(0)
   await expect(serieC.getByRole('button', { name: 'Entrar aqui' })).toHaveCount(0)
 
-  // --- Amigo em outra aba entra pelo codigo e assume outra vaga ---
+  // --- Amigo em outra aba entra pelo codigo, assina e deixa a Forja para depois ---
   const amiga = await context.newPage()
   const errosAmiga = vigiarErros(amiga, 'Bia')
   await amiga.goto('/')
@@ -84,8 +137,13 @@ test('criar liga, importar jogadores, assumir vagas e navegar pela sede', async 
   await amiga.getByRole('button', { name: 'Entrar na liga pelo código' }).click()
   await expect(amiga).toHaveURL(/#\/liga\//)
   await amiga.getByRole('region', { name: 'Série C' }).getByRole('button', { name: 'Entrar aqui' }).click()
-  await amiga.getByRole('button', { name: /Assumir o Comando/ }).click()
+  await expect(amiga).toHaveURL(/#\/forja\//)
+  await amiga.locator('#forja-estadio').fill('Alçapão da Bia')
+  await amiga.getByRole('button', { name: /Assinar e continuar/ }).click()
+  await expect(amiga.getByRole('heading', { name: '2. Forma' })).toBeVisible()
+  await amiga.getByRole('button', { name: 'Lobby' }).click()
   await expect(amiga.getByText('Você', { exact: true })).toBeVisible()
+  await expect(amiga.getByRole('button', { name: /Continuar a Forja/ })).toBeVisible()
 
   // A tela do Zeca atualiza sozinha com a vaga da Bia (tempo real)
   await expect(page.getByText('Bia', { exact: true })).toBeVisible()
@@ -94,6 +152,7 @@ test('criar liga, importar jogadores, assumir vagas e navegar pela sede', async 
   await page.getByRole('button', { name: /Ir para a Sede/ }).click()
   await expect(page).toHaveURL(/#\/sede\/.+\/time$/)
   await canvasDesenhado(page, 'Uniforme titular')
+  await expect(page.getByRole('button', { name: /Mudar na Forja/ })).toBeVisible()
   await expect(page.getByText(/calendário de 23 rodadas da 1ª fase da Série C/)).toBeVisible()
   for (const [aba, rota] of [
     ['2. Mercado', 'mercado'],

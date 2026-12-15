@@ -140,10 +140,10 @@ export function BancadaArtista({ base, retoques, corInicial, aoMudar }: Props) {
   }
 
   return (
-    <div className="grid gap-4 lg:grid-cols-[minmax(0,512px)_1fr]">
+    <div className="grid gap-4 lg:grid-cols-[minmax(0,1fr)_230px]">
       <div>
         <div
-          className="relative mx-auto w-full max-w-[512px] cursor-crosshair touch-none select-none border-4 border-sombra"
+          className="relative mx-auto w-full max-w-[480px] cursor-crosshair touch-none select-none border-4 border-sombra"
           onPointerDown={aoApertar}
           onPointerMove={aoMover}
           onPointerUp={aoSoltar}
@@ -172,7 +172,7 @@ export function BancadaArtista({ base, retoques, corInicial, aoMudar }: Props) {
       <div className="space-y-4">
         <fieldset>
           <legend className="rotulo-pixel">Ferramenta</legend>
-          <div className="grid grid-cols-2 gap-2">
+          <div className="grid grid-cols-2 gap-2 lg:grid-cols-1">
             {FERRAMENTAS.map(({ id, nome, Icone, dica }) => (
               <button
                 key={id}
@@ -191,22 +191,22 @@ export function BancadaArtista({ base, retoques, corInicial, aoMudar }: Props) {
           </div>
         </fieldset>
 
-        <div className="flex flex-wrap gap-2">
+        <button
+          type="button"
+          aria-pressed={espelho}
+          title="Pinta o mesmo pixel do outro lado do escudo"
+          className={`botao-pixel w-full ${espelho ? 'azul' : 'fantasma'}`}
+          onClick={() => {
+            som.clique()
+            setEspelho((v) => !v)
+          }}
+        >
+          <FlipHorizontal2 size={16} strokeWidth={3} /> Espelho {espelho ? 'ligado' : 'desligado'}
+        </button>
+        <div className="grid grid-cols-2 gap-2">
           <button
             type="button"
-            aria-pressed={espelho}
-            title="Pinta o mesmo pixel do outro lado do escudo"
-            className={`botao-pixel ${espelho ? 'azul' : 'fantasma'}`}
-            onClick={() => {
-              som.clique()
-              setEspelho((v) => !v)
-            }}
-          >
-            <FlipHorizontal2 size={16} strokeWidth={3} /> Espelho {espelho ? 'ligado' : 'desligado'}
-          </button>
-          <button
-            type="button"
-            className="botao-pixel fantasma"
+            className="botao-pixel fantasma !px-2"
             title="Desfazer (Ctrl+Z)"
             disabled={historico.passado.length === 0}
             onClick={() => aplicarHistorico(desfazer(historico))}
@@ -215,7 +215,7 @@ export function BancadaArtista({ base, retoques, corInicial, aoMudar }: Props) {
           </button>
           <button
             type="button"
-            className="botao-pixel fantasma"
+            className="botao-pixel fantasma !px-2"
             title="Refazer (Ctrl+Y)"
             disabled={historico.futuro.length === 0}
             onClick={() => aplicarHistorico(refazer(historico))}
@@ -225,6 +225,7 @@ export function BancadaArtista({ base, retoques, corInicial, aoMudar }: Props) {
         </div>
 
         <SeletorCor
+          estreito
           rotulo={ferramenta === 'borracha' ? 'Cor (a borracha deixa transparente)' : 'Cor do pincel'}
           cor={cor}
           aoEscolher={(c) => {
@@ -235,7 +236,7 @@ export function BancadaArtista({ base, retoques, corInicial, aoMudar }: Props) {
 
         <button
           type="button"
-          className="botao-pixel vermelho"
+          className="botao-pixel vermelho w-full"
           disabled={!temRetoques(historico.atual)}
           onClick={() => {
             som.erro()

@@ -188,7 +188,7 @@ function Forja({ liga, clube, clubes, perfil, aoAssinar, aoFundar }: PropsForja)
         uniformeReserva: provisorio.uniformeReserva,
       })
       som.confirmar()
-      avisar(`Contrato assinado! Agora vamos forjar o escudo do ${identidade.nome}.`, 'sucesso')
+      avisar('Contrato assinado! Agora vamos forjar o escudo.', 'sucesso')
       setAssinou(true)
       irPara(1)
       void aoAssinar()

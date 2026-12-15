@@ -36,6 +36,8 @@
    * Identidade: nome, sigla (3 letras, unica na liga), cidade escolhida livremente numa lista de cidades brasileiras (a cidade define o estado, a regiao e a posicao no Mapa do Brasil), ano de fundacao, lema e nome do estadio (o usuario batiza o proprio estadio; decisao do dono em 2026-12-15).
    * Edicao depois de criado: escudo e uniformes livres ate a 1a rodada do campeonato; depois, 1 alteracao por temporada. O arquetipo e definitivo.
    * Todas as decisoes da Forja e do Estadio precisam colaborar para a jogabilidade (efeito claro, numerico e equilibrado).
+   * Ordem da Forja (opcao B "Passo a passo", decisao do dono em 2026-12-15): 1. Nome e cidade (a sigla ja aparece no escudo; nesta tela o tecnico assina o contrato da vaga) -> 2. Forma (16 molduras) -> 3. Fundo e cores (liso, faixa diagonal, faixa vertical, faixa horizontal, listras, metade, xadrez; cores do fundo, da faixa, da sigla/simbolo e da moldura, que pode ser de qualquer cor) -> 4. Simbolo (30 ou nenhum) -> 5. Retoques na Bancada do Artista (opcional; pinta em toda a grade 32x32 e os retoques sobrevivem a troca de forma) -> Cerimonia de Fundacao. O rascunho fica no navegador (sobrevive ao F5) e a receita do escudo (`escudo_receita`) fica no banco para reabrir o editor. Lema e fundacao aparecem na ficha e na Cerimonia, fora do desenho 32x32.
+   * Cidades: as 27 capitais e algumas cidades medias de cada estado (198 cidades em `src/dados/cidades.json`, gerado por `ferramentas/montarCidades.ts` a partir de dados abertos do IBGE e da Wikipedia).
 2. Estudio de Uniformes (Titular e Reserva): Seletor de golas, mangas, cerca de 16 padroes (liso, listras verticais, faixa diagonal, listras horizontais, dividido, tricolor, faixa no peito, V no peito, listras finas, quadriculado, degrade, mangas e ombros contrastantes, listras diagonais, bolinhas, faixa vertical, metade diagonal, cruz no peito), 3 cores personalizaveis e patrocinio ficticio, com pre-visualizacao ao vivo do bonequinho pixelado recolorido em animacao de corrida.
 3. Arquetipos do Tecnico/Presidente (Bonus Passivos Reais):
    * O Estrategista: Taticas atingem entrosamento maximo 2x mais rapido.
@@ -106,7 +108,7 @@
 
 ### 7.2. Tela 2: Forja do Clube (Criacao de Personagem)
 
-* Dividida em 3 paineis pixel art simultaneos + pre-visualizacao ao vivo:
+* Marco 2a (escudo e identidade) em passos com pre-visualizacao ao vivo ao lado (Secao 3, item 1). O Estudio de Uniformes e os Arquetipos entram nos proximos passos do Marco 2. Paineis previstos:
   * Esquerda (Editor de Escudo 32x32): Grade ampliada de pixels clicaveis, botoes \[Espelhar X\], \[Pincel\], \[Balde\], \[Borracha\], seletor de molduras prontas, carimbos de mascotes pixelados, paleta de 24 cores retro, campo de Nome, Sigla (3 letras), Estado (UF) e Lema.
   * Centro (Estudio de Uniformes): Abas \[Titular\] e \[Reserva\], botoes de padrao de camisa, 3 seletores de cor (primaria, secundaria, detalhes), nome do patrocinador e preview animado do sprite 2D do jogador correndo com o uniforme vestido.
   * Direita (Arquetipo do Manager): 4 cartas RPG clicaveis (Estrategista, Negociador, Paizao, Olheiro) exibindo o retrato pixel art e o bonus numerico exato.

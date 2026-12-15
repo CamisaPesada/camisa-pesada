@@ -82,13 +82,27 @@ export function GradeEscolhas<T extends string>({
 }
 
 /** Uma linha de cores da PALETA_RETRO (24) para escolher uma cor. */
-export function SeletorCor({ rotulo, cor, aoEscolher, aviso }: { rotulo: string; cor: number; aoEscolher: (c: number) => void; aviso?: ReactNode }) {
+export function SeletorCor({
+  rotulo,
+  cor,
+  aoEscolher,
+  aviso,
+  estreito = false,
+}: {
+  rotulo: string
+  cor: number
+  aoEscolher: (c: number) => void
+  aviso?: ReactNode
+  /** Coluna estreita (Bancada no computador): 4 linhas de 6 cores. */
+  estreito?: boolean
+}) {
   return (
     <fieldset className="mb-3">
       <legend className="rotulo-pixel">
         {rotulo}: <span className="font-texto normal-case text-texto">{NOME_CORES[cor]}</span>
       </legend>
-      <div className="flex flex-wrap gap-1">
+      {/* 24 cores em 2 linhas de 12: amostras de tinta do escudo (cores de desenho, nao do tema) */}
+      <div className={`grid max-w-[360px] grid-cols-12 gap-1 ${estreito ? 'lg:grid-cols-6' : ''}`}>
         {PALETA_RETRO.map((hex, i) => (
           <button
             key={hex}
@@ -100,7 +114,7 @@ export function SeletorCor({ rotulo, cor, aoEscolher, aviso }: { rotulo: string;
               som.clique()
               aoEscolher(i)
             }}
-            className={`h-7 w-7 border-2 ${i === cor ? 'border-sombra outline-4 outline-offset-1 outline-sombra' : 'border-black/25'}`}
+            className={`aspect-square w-full border-2 ${i === cor ? 'border-sombra outline-4 outline-offset-1 outline-sombra' : 'border-black/25'}`}
             style={{ background: hex }}
           />
         ))}
@@ -115,12 +129,7 @@ export function PreviaEscudo({ escudo, sigla, rodape }: { escudo: Escudo; sigla:
   return (
     <div className="flex flex-col items-center gap-3">
       <div className="caixa-papel flex w-full justify-center p-4">
-        <span className="hidden md:block">
-          <EscudoPixel escudo={escudo} escala={8} titulo="Escudo do clube" />
-        </span>
-        <span className="md:hidden">
-          <EscudoPixel escudo={escudo} escala={6} titulo="Escudo do clube" />
-        </span>
+        <EscudoPixel escudo={escudo} escala={6} titulo="Escudo do clube" />
       </div>
       <div className="flex items-end gap-3" aria-label="Como fica no jogo">
         <EscudoPixel escudo={escudo} escala={2} />
