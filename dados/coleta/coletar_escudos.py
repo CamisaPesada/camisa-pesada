@@ -65,9 +65,44 @@ def arquivo_da_ficha(wiki, artigo):
     # Sem consulta a API (w/api.php): ela devolve HTTP 429 para robos e cada tentativa perde minutos
     return None
 
-LARGURAS_MINIATURA = (250, 120)   # tamanhos padrao da Wikimedia (ficam em cache; os originais sao limitados)
+# Larguras de miniatura usadas nas paginas (ja ficam em cache). Gerar uma miniatura nova ou baixar o
+# original e limitado pela Wikimedia (HTTP 429): por isso tenta varias larguras, sem esperar.
+LARGURAS_MINIATURA = (250, 220, 200, 180, 150, 120, 100)
 
-def original(wiki, arquivo):
+def miniatura(url):
+    """Um pedido so: bytes, None (nao existe ou maior que o original) ou "limite" (recusado agora)."""
+    time.sleep(PAUSA)
+    try:
+        with urllib.request.urlopen(urllib.request.Request(url, headers={"User-Agent": UA}), timeout=40) as r:
+            return r.read()
+    except urllib.error.HTTPError as e:
+        return "limite" if e.code == 429 or e.code >= 500 else None
+    except Exception:
+        return "limite"
+
+def miniaturas_da_pagina(wiki, artigo, nome):
+    """Miniaturas do escudo que a propria pagina do artigo mostra (estao em cache), da maior para a menor.
+    A imagem e achada pelo atributo resource (o nome escrito na ficha); o endereco ja aponta para o
+    arquivo verdadeiro quando o nome da ficha e um redirecionamento de arquivo. As miniaturas sao
+    pedidas em upload.wikimedia.org, que serve os mesmos caminhos de thumb.wikimedia.org."""
+    html = baixar(f"https://{wiki}.wikipedia.org/wiki/{urllib.parse.quote(artigo.replace(' ', '_'))}") or ""
+    urls = {}
+    for tag in re.findall(r"<img\b[^>]*>", html):
+        recurso = re.search(r'resource="[^"]*/(?:Ficheiro|Arquivo|Imagem|Archivo|Imagen|File|Image):([^"]+)"', tag)
+        if not recurso or urllib.parse.unquote(recurso.group(1)).replace(" ", "_") != nome:
+            continue
+        enderecos = re.findall(r'\ssrc="([^"]+)"', tag)
+        conjunto = re.search(r'srcset="([^"]+)"', tag)
+        if conjunto:
+            enderecos += [item.strip().split(" ")[0] for item in conjunto.group(1).split(",")]
+        for u in enderecos:
+            u = re.sub(r"^//(?:thumb|upload)\.wikimedia\.org/", "https://upload.wikimedia.org/", u.replace("&amp;", "&")).split("?")[0]
+            largura = re.search(r"/(\d+)px-[^/]+$", u)
+            urls[int(largura.group(1)) if largura else 10000] = u
+        break
+    return [urls[k] for k in sorted(urls, reverse=True)]
+
+def original(wiki, arquivo, artigo=None):
     """Baixa o escudo pela miniatura PNG de tamanho padrao (SVG ja vem desenhado em PNG; 250 pixels
     sobram para virar 32x32). O endereco segue a regra da Wikimedia (md5 do nome do arquivo), sem
     consulta a API. Devolve (bytes, pagina do arquivo, extensao) ou (None, None, None)."""
@@ -81,14 +116,30 @@ def original(wiki, arquivo):
     # a pagina do arquivo so existe na Wikipedia do idioma quando o arquivo e local
     local = baixar(f"https://{wiki}.wikipedia.org/w/index.php?title=File:{q}&action=raw") is not None
     pagina = f"https://{wiki if local else 'commons'}.wikipedia.org/wiki/File:{q}".replace("commons.wikipedia", "commons.wikimedia")
+    recusado = False
+    # 1o) as miniaturas que a pagina do clube ja mostra (em cache)
+    for url in (miniaturas_da_pagina(wiki, artigo, nome) if artigo else []):
+        dados = miniatura(url)
+        if dados == "limite":
+            recusado = True
+        elif dados:
+            return dados, pagina, "png" if svg else extensao
+    # 2o) larguras padrao
     for acervo in ([wiki, "commons"] if local else ["commons", wiki]):
         for largura in LARGURAS_MINIATURA:
-            dados = baixar(f"https://upload.wikimedia.org/wikipedia/{acervo}/thumb/{h[0]}/{h[:2]}/{q}/{largura}px-{q}" + (".png" if svg else ""), binario=True)
-            if dados: return dados, pagina, extensao
-        # imagem menor que a menor miniatura: so o original serve
+            dados = miniatura(f"https://upload.wikimedia.org/wikipedia/{acervo}/thumb/{h[0]}/{h[:2]}/{q}/{largura}px-{q}" + (".png" if svg else ""))
+            if dados == "limite":
+                recusado = True
+            elif dados:
+                return dados, pagina, extensao
+        # imagem menor que as miniaturas: so o original serve
         if not svg:
-            dados = baixar(f"https://upload.wikimedia.org/wikipedia/{acervo}/{h[0]}/{h[:2]}/{q}", binario=True)
-            if dados: return dados, pagina, extensao
+            dados = miniatura(f"https://upload.wikimedia.org/wikipedia/{acervo}/{h[0]}/{h[:2]}/{q}")
+            if dados == "limite":
+                recusado = True
+            elif dados:
+                return dados, pagina, extensao
+    if recusado: raise FalhaTemporaria(arquivo)
     return None, None, None
 
 SEM_PENDENTES, WIKIPEDIA_BLOQUEANDO = 3, 4
@@ -140,8 +191,9 @@ for clube, wiki, artigo, pais in alvos:
             arquivo = arquivo_da_ficha(w, artigo)
             if arquivo:
                 wiki = w
+                artigo_usado = artigo
                 break
-        png, pagina, extensao = original(wiki, arquivo) if arquivo else (None, None, None)
+        png, pagina, extensao = original(wiki, arquivo, artigo_usado) if arquivo else (None, None, None)
     except FalhaTemporaria:
         # nao registra: fica para a proxima execucao (costuma ser limite de pedidos da Wikipedia)
         print(f"{chave:40s} FALHOU (Wikipedia nao respondeu)", flush=True)
