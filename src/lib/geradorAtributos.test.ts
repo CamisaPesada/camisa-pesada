@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { ATRIBUTOS, FUNCOES, FUNCOES_DA_POSICAO, fichaDaLista, forcaNaFuncao, listaDaFicha, melhorFuncao, ovr } from './atributos'
-import { ajusteDeIdade, gerarAtributos, ovrAlvo, rngDoJogador, type EntradaGerador } from './geradorAtributos'
+import { BALANCEAMENTO_ATRIBUTOS, ajusteDeIdade, comTetoSuave, gerarAtributos, ovrAlvo, rngDoJogador, type EntradaGerador } from './geradorAtributos'
 
 const base: EntradaGerador = {
   id: 'teste-meia',
@@ -91,5 +91,21 @@ describe('gerador de atributos', () => {
 
   it('ambidestro tem nota 5 no pe ruim', () => {
     expect(gerarAtributos({ ...base, pe: 'ambos' }).peRuim).toBe(5)
+  })
+})
+
+describe('teto suave dos atributos', () => {
+  const { joelho, teto } = BALANCEAMENTO_ATRIBUTOS.tetoSuave
+
+  it('nao mexe abaixo do joelho e, acima dele, sobe sempre sem alcancar o teto', () => {
+    expect(comTetoSuave(70)).toBe(70)
+    expect(comTetoSuave(joelho)).toBe(joelho)
+    let anterior: number = joelho
+    for (let v = joelho + 1; v <= 140; v++) {
+      const c = comTetoSuave(v)
+      expect(c).toBeGreaterThan(anterior)
+      expect(c).toBeLessThan(teto)
+      anterior = c
+    }
   })
 })

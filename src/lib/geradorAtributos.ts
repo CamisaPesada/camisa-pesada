@@ -104,7 +104,13 @@ export const BALANCEAMENTO_ATRIBUTOS = {
   alturaBaixa: 172,
   bonusAltura: 4,
   /** Rodadas de ajuste fino para o OVR bater com o alvo (atributos podem bater no teto/piso). */
-  rodadasDeAjuste: 4,
+  rodadasDeAjuste: 8,
+  /**
+   * Teto suave dos atributos visiveis: ate o joelho o valor fica como esta; acima dele vai sendo
+   * comprimido e nunca alcanca o teto. Sem isso os craques saiam com varios atributos em 99 (corte
+   * seco), sem diferenca entre um craque e um otimo jogador (decisao do dono em 2026-12-15).
+   */
+  tetoSuave: { joelho: 84, teto: 97 },
   /** Potencial (0 a 100): quanto o jogador ainda cresce ate o auge (idadeAuge). */
   idadeAuge: 27,
   crescimentoPorAnoBase: 0.8,
@@ -255,25 +261,34 @@ export function gerarAtributos(e: EntradaGerador, cfg: Balanceamento = BALANCEAM
 
   // 3. Ajuste fino: desloca todos os visiveis juntos ate o OVR bater com o alvo
   let deslocamento = 0
-  let ficha = montarFicha(bruto, deslocamento, ocultos)
+  let ficha = montarFicha(bruto, deslocamento, ocultos, cfg)
   for (let i = 0; i < cfg.rodadasDeAjuste; i++) {
     const diferenca = alvo - ovr(ficha, e.posicao)
     if (diferenca === 0) break
     deslocamento += diferenca
-    ficha = montarFicha(bruto, deslocamento, ocultos)
+    ficha = montarFicha(bruto, deslocamento, ocultos, cfg)
   }
   // Potencial e o teto: nunca abaixo da forca atual
   ficha.potencial = Math.max(ficha.potencial, ovr(ficha, e.posicao))
   return { atributos: ficha, peRuim }
 }
 
+/** Aplica o teto suave: acima do joelho, o que passa vai sendo comprimido rumo ao teto (sem alcanca-lo). */
+export function comTetoSuave(v: number, cfg: Balanceamento = BALANCEAMENTO_ATRIBUTOS): number {
+  const { joelho, teto } = cfg.tetoSuave
+  if (v <= joelho) return v
+  const faixa = teto - joelho
+  return joelho + faixa * (1 - Math.exp(-(v - joelho) / faixa))
+}
+
 function montarFicha(
   bruto: ReadonlyMap<AtributoVisivel, number>,
   deslocamento: number,
   ocultos: Pick<FichaAtributos, 'potencial' | 'regularidade' | 'jogosGrandes' | 'propensaoALesao'>,
+  cfg: Balanceamento,
 ): FichaAtributos {
   const ficha = { ...ocultos } as FichaAtributos
-  for (const [a, v] of bruto) ficha[a] = limitar(v + deslocamento)
+  for (const [a, v] of bruto) ficha[a] = Math.min(cfg.tetoSuave.teto - 1, limitar(comTetoSuave(v + deslocamento, cfg)))
   return ficha
 }
 

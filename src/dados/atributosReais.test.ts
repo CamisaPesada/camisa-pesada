@@ -1,6 +1,7 @@
 // Confere o arquivo gerado por `ferramentas/gerarAtributos.ts` (atributos congelados: nunca editar a mao).
 import { describe, expect, it } from 'vitest'
-import { ATRIBUTOS, fichaDaLista, ovr } from '../lib/atributos'
+import { ATRIBUTOS, ATRIBUTOS_OCULTOS, fichaDaLista, ovr } from '../lib/atributos'
+import { BALANCEAMENTO_ATRIBUTOS } from '../lib/geradorAtributos'
 import type { BaseReal } from '../lib/baseReal'
 import textoAtributos from './atributosReais.json?raw'
 import textoBase from './baseReal.json?raw'
@@ -31,6 +32,14 @@ describe('atributos congelados dos jogadores reais', () => {
       expect(f.a.length, id).toBe(43)
       expect(f.a.every((v) => Number.isInteger(v) && v >= 1 && v <= 99), id).toBe(true)
       expect(Number.isInteger(f.peRuim) && f.peRuim >= 1 && f.peRuim <= 5, id).toBe(true)
+    }
+  })
+
+  it('nenhum atributo visivel chega ao teto suave (craque nao sai com tudo no maximo)', () => {
+    const ocultos = new Set<number>(ATRIBUTOS_OCULTOS.map((o) => ATRIBUTOS.indexOf(o)))
+    for (const [id, f] of Object.entries(arquivo.jogadores)) {
+      const maior = Math.max(...f.a.filter((_, i) => !ocultos.has(i)))
+      expect(maior, id).toBeLessThan(BALANCEAMENTO_ATRIBUTOS.tetoSuave.teto)
     }
   })
 
