@@ -5,42 +5,9 @@ import { ajustarCor } from '../paleta'
 import { criarRng, hashSeed, type Rng } from '../prng'
 import { CENARIOS, desenharArvore, type Regiao } from './cenario'
 import { ALTURA_ESTADIO, LARGURA_ESTADIO, PELES_TORCIDA, corTorcedor, desenharAndaime, nivelSeguro, type ParametrosEstadio } from './comum'
+import { CX, CY, PISTA, caixa, coresDe, mundo, proj } from './iso'
+import { desenharCidade, naRua } from './cidadeMaquete'
 import { Tela, type Ponto } from './tela'
-
-// Campo no mundo: wx = comprimento (0..CX), wy = largura (0..CY), wz = altura.
-const CX = 100
-const CY = 64
-const OX = 146
-const OY = 62
-/** Faixa entre o campo e a arquibancada (pista / beira do campo). */
-const PISTA = 5
-
-const proj = (wx: number, wy: number, wz = 0): Ponto => [OX + (wx - wy), OY + (wx + wy) / 2 - wz]
-
-/** Ponto da tela (no chao, z = 0) de volta para o mundo. */
-const mundo = (x: number, y: number): [number, number] => {
-  const a = x + 0.5 - OX
-  const b = 2 * (y + 0.5 - OY)
-  return [(a + b) / 2, (b - a) / 2]
-}
-
-interface CoresCaixa {
-  topo: string
-  esq: string
-  dir: string
-}
-
-/** Caixa isometrica: desenha so as 3 faces que quem olha enxerga (topo, frente-esquerda, frente-direita). */
-function caixa(t: Tela, wx: number, wy: number, wz: number, dx: number, dy: number, dz: number, c: CoresCaixa) {
-  const x1 = wx + dx
-  const y1 = wy + dy
-  const z1 = wz + dz
-  t.poligono([proj(wx, y1, wz), proj(x1, y1, wz), proj(x1, y1, z1), proj(wx, y1, z1)], c.esq)
-  t.poligono([proj(x1, wy, wz), proj(x1, y1, wz), proj(x1, y1, z1), proj(x1, wy, z1)], c.dir)
-  t.poligono([proj(wx, wy, z1), proj(x1, wy, z1), proj(x1, y1, z1), proj(wx, y1, z1)], c.topo)
-}
-
-const coresDe = (base: string): CoresCaixa => ({ topo: ajustarCor(base, 0.18), esq: base, dir: ajustarCor(base, -0.28) })
 
 /** Chao da regiao com textura leve e caminhos de terra. */
 function desenharChao(t: Tela, rng: Rng, regiao: Regiao) {
@@ -69,43 +36,30 @@ function desenharFundoRegional(t: Tela, rng: Rng, regiao: Regiao) {
       }
       break
     }
-    case 'Nordeste': {
-      // estrada de terra batida e casinhas coloridas
-      t.poligono([[0, 26], [70, 0], [84, 0], [0, 34]], c.terra[0])
-      break
-    }
     case 'Centro-Oeste': {
-      t.poligono([[0, 30], [80, 0], [92, 0], [0, 38]], c.terra[0])
       t.poligono([[240, 0], [320, 0], [320, 30]], c.terra[1])
       break
     }
-    case 'Sudeste': {
-      // quadra de predios atras do estadio
-      for (const [wx, wy] of [[-60, -40], [-40, -58], [-20, -66], [10, -70], [-70, -10], [40, -72]] as const) {
-        const alt = rng.inteiro(18, 34)
-        caixa(t, wx, wy, 0, 12, 12, alt, coresDe(rng.escolher(['#a8acb8', '#b8b4a8', '#9aa0ae'])))
-        for (let z = 4; z < alt - 2; z += 4) {
-          const [jx, jy] = proj(wx + 2, wy + 12, z)
-          t.ret(jx, jy - 1, 8, 1, '#6a8ab0')
-        }
-      }
+    default:
       break
-    }
-    case 'Sul': {
-      // casinhas de tijolinho atras
-      for (const [wx, wy] of [[-50, -34], [-34, -50], [70, -60], [-62, 6]] as const) {
-        caixa(t, wx, wy, 0, 10, 8, 7, coresDe(c.construcao[0]))
-        caixa(t, wx, wy, 7, 10, 8, 2, coresDe(c.construcao[2]))
-      }
-      break
-    }
   }
+}
+
+/** Arvores tipicas nos cantos da tela (nunca em cima de rua). */
+function arvoresDosCantos(t: Tela, rng: Rng, regiao: Regiao) {
+  const c = CENARIOS[regiao]
   // arvores tipicas nos 4 cantos da tela
   const pontos: ReadonlyArray<readonly [number, number]> = [
     [8, 30], [22, 18], [40, 8], [12, 56], [272, 12], [292, 30], [306, 50], [254, 4],
     [300, 150], [284, 168], [306, 120], [262, 176],
   ]
-  for (const [x, y] of pontos) desenharArvore(t, rng.escolher(c.arvores), x + rng.inteiro(-3, 3), y + 8, rng.chance(0.5) ? 2 : 1)
+  for (const [x, y] of pontos) {
+    const px = x + rng.inteiro(-3, 3)
+    const tipo = rng.escolher(c.arvores)
+    const tam = rng.chance(0.5) ? 2 : 1
+    if (naRua(...mundo(px, y + 8))) continue
+    desenharArvore(t, tipo, px, y + 8, tam)
+  }
 }
 
 /** Textura do gramado em funcao do nivel: listras, falhas de terra (1-2) e xadrez de tapete (5). */
@@ -403,7 +357,7 @@ function torreDeLuz(t: Tela, wx: number, wy: number, n: number) {
 function desenharCT(t: Tela, n: number, regiao: Regiao, cores: readonly string[]) {
   const [parede, , telhado, janela] = CENARIOS[regiao].construcao
   const bx = -18
-  const by = 104
+  const by = 110
   // campos de treino
   const campos = n <= 1 ? 1 : n <= 3 ? 1 : 2
   for (let c = 0; c < campos; c++) {
@@ -491,6 +445,8 @@ export function desenharMaquete(p: ParametrosEstadio): Uint8ClampedArray<ArrayBu
 
   desenharChao(t, rng, p.regiao)
   desenharFundoRegional(t, rng, p.regiao)
+  desenharCidade(t, rng, p.regiao, nArq, cores, 'fundo')
+  arvoresDosCantos(t, rng, p.regiao)
 
   const lances = lancesDoNivel(nArq)
   const prof = (l: Lance | null) => PISTA + (l?.fileiras ?? 0) * PROF_FILEIRA + 3
@@ -511,6 +467,7 @@ export function desenharMaquete(p: ParametrosEstadio): Uint8ClampedArray<ArrayBu
   if (lances.frenteLonga) frenteLonga(t, rng, lances.frenteLonga, nArq, cores)
   torreDeLuz(t, CX + prof(lances.frenteCurta), CY + prof(lances.frenteLonga), nLuz >= 3 ? nLuz : 1)
 
+  desenharCidade(t, rng, p.regiao, nArq, cores, 'frente')
   const ct = desenharCT(t, nCt, p.regiao, cores)
 
   if (p.obra) {
