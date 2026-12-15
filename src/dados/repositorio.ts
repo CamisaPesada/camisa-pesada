@@ -3,6 +3,7 @@
 //  * repoLocal: modo de teste sem chaves (localStorage + BroadcastChannel entre abas)
 import type {
   Clube,
+  DadosIdentidade,
   DadosVaga,
   Jogador,
   Liga,
@@ -24,6 +25,8 @@ export interface Repositorio {
   carregarLiga(ligaId: string): Promise<LigaResumo | null>
   listarClubes(ligaId: string): Promise<Clube[]>
   assumirVaga(clubeId: string, dados: DadosVaga): Promise<Clube>
+  /** Forja do Clube: salva a identidade e o escudo (so o tecnico do clube; regras em lib/identidadeClube). */
+  salvarIdentidade(clubeId: string, dados: DadosIdentidade): Promise<Clube>
   listarJogadores(ligaId: string): Promise<Jogador[]>
   importarJogadores(
     ligaId: string,

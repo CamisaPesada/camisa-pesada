@@ -6,6 +6,7 @@ import { novaSeedAleatoria } from '../lib/prng'
 import type {
   Arquetipo,
   Clube,
+  DadosIdentidade,
   DadosVaga,
   Divisao,
   Escudo,
@@ -68,6 +69,7 @@ interface LinhaClube {
   uniforme_reserva: Uniforme
   arquetipo: Arquetipo | null
   forja_concluida: boolean
+  identidade_editada_temporada: number | null
   estadio_arquibancada: number
   estadio_gramado: number
   estadio_ct: number
@@ -144,6 +146,7 @@ function clubeDoBanco(c: LinhaClube): Clube {
     uniformeReserva: c.uniforme_reserva,
     arquetipo: c.arquetipo,
     forjaConcluida: c.forja_concluida,
+    identidadeEditadaTemporada: c.identidade_editada_temporada ?? null,
     estadio: {
       arquibancada: c.estadio_arquibancada,
       gramado: c.estadio_gramado,
@@ -389,6 +392,24 @@ export function criarRepoSupabase(): Repositorio {
         p_escudo: dados.escudo,
         p_uniforme_titular: dados.uniformeTitular,
         p_uniforme_reserva: dados.uniformeReserva,
+      })
+      if (error) throw erroAmigavel(error)
+      return clubeDoBanco(data as LinhaClube)
+    },
+
+    async salvarIdentidade(clubeId, dados: DadosIdentidade) {
+      const { data, error } = await sb.rpc('salvar_identidade_clube', {
+        p_clube: clubeId,
+        p_nome: dados.nome,
+        p_sigla: dados.sigla,
+        p_estado: dados.estado,
+        p_cidade: dados.cidade,
+        p_lat: dados.lat,
+        p_lng: dados.lng,
+        p_fundacao: dados.fundacao,
+        p_lema: dados.lema,
+        p_nome_estadio: dados.nomeEstadio,
+        p_escudo: dados.escudo,
       })
       if (error) throw erroAmigavel(error)
       return clubeDoBanco(data as LinhaClube)

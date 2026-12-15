@@ -1,0 +1,1600 @@
+{
+"_sobre": "Municipios do Brasil acima de 100 mil habitantes (populacao do IBGE), copiados de Wikipedia (pt): Lista de municipios do Brasil acima de cem mil habitantes, CC BY-SA 4.0. Usado por ferramentas/montarCidades.ts para escolher as cidades medias de cada estado.",
+"municipios": [
+[
+"São Paulo",
+"São Paulo",
+11451999
+],
+[
+"Rio de Janeiro",
+"Rio de Janeiro",
+6211223
+],
+[
+"Brasília",
+"Distrito Federal",
+2817381
+],
+[
+"Fortaleza",
+"Ceará",
+2428708
+],
+[
+"Salvador",
+"Bahia",
+2417678
+],
+[
+"Belo Horizonte",
+"Minas Gerais",
+2315560
+],
+[
+"Manaus",
+"Amazonas",
+2063689
+],
+[
+"Curitiba",
+"Paraná",
+1773718
+],
+[
+"Recife",
+"Pernambuco",
+1488920
+],
+[
+"Goiânia",
+"Goiás",
+1437366
+],
+[
+"Porto Alegre",
+"Rio Grande do Sul",
+1332845
+],
+[
+"Belém",
+"Pará",
+1303403
+],
+[
+"Guarulhos",
+"São Paulo",
+1291771
+],
+[
+"Campinas",
+"São Paulo",
+1139047
+],
+[
+"São Luís",
+"Maranhão",
+1037775
+],
+[
+"Maceió",
+"Alagoas",
+957916
+],
+[
+"Campo Grande",
+"Mato Grosso do Sul",
+898100
+],
+[
+"São Gonçalo",
+"Rio de Janeiro",
+896744
+],
+[
+"Teresina",
+"Piauí",
+866300
+],
+[
+"João Pessoa",
+"Paraíba",
+833932
+],
+[
+"São Bernardo do Campo",
+"São Paulo",
+810729
+],
+[
+"Duque de Caxias",
+"Rio de Janeiro",
+808161
+],
+[
+"Nova Iguaçu",
+"Rio de Janeiro",
+785867
+],
+[
+"Natal",
+"Rio Grande do Norte",
+751300
+],
+[
+"Santo André",
+"São Paulo",
+748919
+],
+[
+"Osasco",
+"São Paulo",
+728615
+],
+[
+"Sorocaba",
+"São Paulo",
+723682
+],
+[
+"Uberlândia",
+"Minas Gerais",
+713224
+],
+[
+"Ribeirão Preto",
+"São Paulo",
+698642
+],
+[
+"São José dos Campos",
+"São Paulo",
+697054
+],
+[
+"Cuiabá",
+"Mato Grosso",
+650877
+],
+[
+"Jaboatão dos Guararapes",
+"Pernambuco",
+644037
+],
+[
+"Contagem",
+"Minas Gerais",
+621863
+],
+[
+"Joinville",
+"Santa Catarina",
+616317
+],
+[
+"Feira de Santana",
+"Bahia",
+616272
+],
+[
+"Aracaju",
+"Sergipe",
+602757
+],
+[
+"Londrina",
+"Paraná",
+555965
+],
+[
+"Juiz de Fora",
+"Minas Gerais",
+540756
+],
+[
+"Florianópolis",
+"Santa Catarina",
+537211
+],
+[
+"Aparecida de Goiânia",
+"Goiás",
+527796
+],
+[
+"Serra",
+"Espírito Santo",
+520653
+],
+[
+"Campos dos Goytacazes",
+"Rio de Janeiro",
+483540
+],
+[
+"Belford Roxo",
+"Rio de Janeiro",
+483087
+],
+[
+"Niterói",
+"Rio de Janeiro",
+481749
+],
+[
+"São José do Rio Preto",
+"São Paulo",
+480393
+],
+[
+"Ananindeua",
+"Pará",
+478778
+],
+[
+"Vila Velha",
+"Espírito Santo",
+467722
+],
+[
+"Caxias do Sul",
+"Rio Grande do Sul",
+463501
+],
+[
+"Porto Velho",
+"Rondônia",
+460434
+],
+[
+"Mogi das Cruzes",
+"São Paulo",
+451505
+],
+[
+"Jundiaí",
+"São Paulo",
+443221
+],
+[
+"Macapá",
+"Amapá",
+442933
+],
+[
+"São João de Meriti",
+"Rio de Janeiro",
+440962
+],
+[
+"Piracicaba",
+"São Paulo",
+423323
+],
+[
+"Campina Grande",
+"Paraíba",
+419379
+],
+[
+"Santos",
+"São Paulo",
+418608
+],
+[
+"Mauá",
+"São Paulo",
+418261
+],
+[
+"Montes Claros",
+"Minas Gerais",
+414240
+],
+[
+"Boa Vista",
+"Roraima",
+413486
+],
+[
+"Betim",
+"Minas Gerais",
+411846
+],
+[
+"Maringá",
+"Paraná",
+409657
+],
+[
+"Anápolis",
+"Goiás",
+398869
+],
+[
+"Diadema",
+"São Paulo",
+393237
+],
+[
+"Carapicuíba",
+"São Paulo",
+386984
+],
+[
+"Petrolina",
+"Pernambuco",
+386791
+],
+[
+"Bauru",
+"São Paulo",
+379146
+],
+[
+"Caruaru",
+"Pernambuco",
+378048
+],
+[
+"Vitória da Conquista",
+"Bahia",
+370879
+],
+[
+"Itaquaquecetuba",
+"São Paulo",
+369275
+],
+[
+"Rio Branco",
+"Acre",
+364756
+],
+[
+"Blumenau",
+"Santa Catarina",
+361261
+],
+[
+"Ponta Grossa",
+"Paraná",
+358371
+],
+[
+"Caucaia",
+"Ceará",
+355679
+],
+[
+"Cariacica",
+"Espírito Santo",
+353491
+],
+[
+"Franca",
+"São Paulo",
+352536
+],
+[
+"Olinda",
+"Pernambuco",
+349976
+],
+[
+"Praia Grande",
+"São Paulo",
+349935
+],
+[
+"Cascavel",
+"Paraná",
+348051
+],
+[
+"Canoas",
+"Rio Grande do Sul",
+347657
+],
+[
+"Paulista",
+"Pernambuco",
+342167
+],
+[
+"Uberaba",
+"Minas Gerais",
+337836
+],
+[
+"Santarém",
+"Pará",
+331942
+],
+[
+"São Vicente",
+"São Paulo",
+329911
+],
+[
+"Ribeirão das Neves",
+"Minas Gerais",
+329794
+],
+[
+"São José dos Pinhais",
+"Paraná",
+329628
+],
+[
+"Pelotas",
+"Rio Grande do Sul",
+325685
+],
+[
+"Vitória",
+"Espírito Santo",
+322869
+],
+[
+"Barueri",
+"São Paulo",
+316473
+],
+[
+"Taubaté",
+"São Paulo",
+310739
+],
+[
+"Suzano",
+"São Paulo",
+307429
+],
+[
+"Palmas",
+"Tocantins",
+302692
+],
+[
+"Camaçari",
+"Bahia",
+300372
+],
+[
+"Várzea Grande",
+"Mato Grosso",
+300078
+],
+[
+"Limeira",
+"São Paulo",
+291869
+],
+[
+"Guarujá",
+"São Paulo",
+287634
+],
+[
+"Juazeiro do Norte",
+"Ceará",
+286120
+],
+[
+"Foz do Iguaçu",
+"Paraná",
+285415
+],
+[
+"Sumaré",
+"São Paulo",
+279545
+],
+[
+"Petrópolis",
+"Rio de Janeiro",
+278881
+],
+[
+"Cotia",
+"São Paulo",
+274413
+],
+[
+"Taboão da Serra",
+"São Paulo",
+273542
+],
+[
+"Imperatriz",
+"Maranhão",
+273110
+],
+[
+"Santa Maria",
+"Rio Grande do Sul",
+271735
+],
+[
+"São José",
+"Santa Catarina",
+270299
+],
+[
+"Parauapebas",
+"Pará",
+267836
+],
+[
+"Marabá",
+"Pará",
+266533
+],
+[
+"Gravataí",
+"Rio Grande do Sul",
+265074
+],
+[
+"Mossoró",
+"Rio Grande do Norte",
+264577
+],
+[
+"Itajaí",
+"Santa Catarina",
+264054
+],
+[
+"Volta Redonda",
+"Rio de Janeiro",
+261563
+],
+[
+"Governador Valadares",
+"Minas Gerais",
+257171
+],
+[
+"Indaiatuba",
+"São Paulo",
+255748
+],
+[
+"São Carlos",
+"São Paulo",
+254857
+],
+[
+"Chapecó",
+"Santa Catarina",
+254785
+],
+[
+"Parnamirim",
+"Rio Grande do Norte",
+252716
+],
+[
+"Embu das Artes",
+"São Paulo",
+250691
+],
+[
+"Macaé",
+"Rio de Janeiro",
+246391
+],
+[
+"Rondonópolis",
+"Mato Grosso",
+244911
+],
+[
+"São José de Ribamar",
+"Maranhão",
+244579
+],
+[
+"Dourados",
+"Mato Grosso do Sul",
+243367
+],
+[
+"Araraquara",
+"São Paulo",
+242228
+],
+[
+"Jacareí",
+"São Paulo",
+240275
+],
+[
+"Juazeiro",
+"Bahia",
+237821
+],
+[
+"Marília",
+"São Paulo",
+237627
+],
+[
+"Americana",
+"São Paulo",
+237240
+],
+[
+"Hortolândia",
+"São Paulo",
+236641
+],
+[
+"Arapiraca",
+"Alagoas",
+234696
+],
+[
+"Maracanaú",
+"Ceará",
+234509
+],
+[
+"Itapevi",
+"São Paulo",
+232297
+],
+[
+"Colombo",
+"Paraná",
+232212
+],
+[
+"Divinópolis",
+"Minas Gerais",
+231091
+],
+[
+"Magé",
+"Rio de Janeiro",
+228127
+],
+[
+"Ipatinga",
+"Minas Gerais",
+227731
+],
+[
+"Novo Hamburgo",
+"Rio Grande do Sul",
+227646
+],
+[
+"Sete Lagoas",
+"Minas Gerais",
+227397
+],
+[
+"Rio Verde",
+"Goiás",
+225696
+],
+[
+"Águas Lindas de Goiás",
+"Goiás",
+225693
+],
+[
+"Presidente Prudente",
+"São Paulo",
+225668
+],
+[
+"Itaboraí",
+"Rio de Janeiro",
+224267
+],
+[
+"Viamão",
+"Rio Grande do Sul",
+224112
+],
+[
+"Palhoça",
+"Santa Catarina",
+222598
+],
+[
+"Cabo Frio",
+"Rio de Janeiro",
+222161
+],
+[
+"Santa Luzia",
+"Minas Gerais",
+219132
+],
+[
+"São Leopoldo",
+"Rio Grande do Sul",
+217409
+],
+[
+"Criciúma",
+"Santa Catarina",
+214493
+],
+[
+"Luziânia",
+"Goiás",
+209129
+],
+[
+"Passo Fundo",
+"Rio Grande do Sul",
+206215
+],
+[
+"Cabo de Santo Agostinho",
+"Pernambuco",
+203440
+],
+[
+"Lauro de Freitas",
+"Bahia",
+203331
+],
+[
+"Sobral",
+"Ceará",
+203023
+],
+[
+"Rio Claro",
+"São Paulo",
+201418
+],
+[
+"Araçatuba",
+"São Paulo",
+200124
+],
+[
+"Valparaíso de Goiás",
+"Goiás",
+198861
+],
+[
+"Maricá",
+"Rio de Janeiro",
+197277
+],
+[
+"Sinop",
+"Mato Grosso",
+196312
+],
+[
+"Nossa Senhora do Socorro",
+"Sergipe",
+192330
+],
+[
+"Castanhal",
+"Pará",
+192256
+],
+[
+"Rio Grande",
+"Rio Grande do Sul",
+191900
+],
+[
+"Nova Friburgo",
+"Rio de Janeiro",
+189939
+],
+[
+"Alvorada",
+"Rio Grande do Sul",
+187315
+],
+[
+"Itabuna",
+"Bahia",
+186708
+],
+[
+"Cachoeiro de Itapemirim",
+"Espírito Santo",
+185786
+],
+[
+"Santa Bárbara d'Oeste",
+"São Paulo",
+183347
+],
+[
+"Jaraguá do Sul",
+"Santa Catarina",
+182660
+],
+[
+"Guarapuava",
+"Paraná",
+182093
+],
+[
+"Ferraz de Vasconcelos",
+"São Paulo",
+179198
+],
+[
+"Ilhéus",
+"Bahia",
+178649
+],
+[
+"Bragança Paulista",
+"São Paulo",
+176811
+],
+[
+"Timon",
+"Maranhão",
+174465
+],
+[
+"Araguaína",
+"Tocantins",
+171301
+],
+[
+"Ibirité",
+"Minas Gerais",
+170537
+],
+[
+"Barra Mansa",
+"Rio de Janeiro",
+169894
+],
+[
+"Porto Seguro",
+"Bahia",
+168326
+],
+[
+"Itu",
+"São Paulo",
+168240
+],
+[
+"Angra dos Reis",
+"Rio de Janeiro",
+167434
+],
+[
+"Mesquita",
+"Rio de Janeiro",
+167127
+],
+[
+"Linhares",
+"Espírito Santo",
+166786
+],
+[
+"São Caetano do Sul",
+"São Paulo",
+165655
+],
+[
+"Pindamonhangaba",
+"São Paulo",
+165428
+],
+[
+"Francisco Morato",
+"São Paulo",
+165139
+],
+[
+"Teresópolis",
+"Rio de Janeiro",
+165123
+],
+[
+"Lages",
+"Santa Catarina",
+164981
+],
+[
+"Poços de Caldas",
+"Minas Gerais",
+163742
+],
+[
+"Parnaíba",
+"Piauí",
+162159
+],
+[
+"Barreiras",
+"Bahia",
+159734
+],
+[
+"Patos de Minas",
+"Minas Gerais",
+159235
+],
+[
+"Jequié",
+"Bahia",
+158813
+],
+[
+"Atibaia",
+"São Paulo",
+158647
+],
+[
+"Itapecerica da Serra",
+"São Paulo",
+158522
+],
+[
+"Abaetetuba",
+"Pará",
+158188
+],
+[
+"Itapetininga",
+"São Paulo",
+157790
+],
+[
+"Caxias",
+"Maranhão",
+156973
+],
+[
+"Rio das Ostras",
+"Rio de Janeiro",
+156491
+],
+[
+"Senador Canedo",
+"Goiás",
+155635
+],
+[
+"Santana de Parnaíba",
+"São Paulo",
+154105
+],
+[
+"Mogi Guaçu",
+"São Paulo",
+153658
+],
+[
+"Pouso Alegre",
+"Minas Gerais",
+152217
+],
+[
+"Araucária",
+"Paraná",
+151666
+],
+[
+"Alagoinhas",
+"Bahia",
+151055
+],
+[
+"Toledo",
+"Paraná",
+150470
+],
+[
+"Santa Rita",
+"Paraíba",
+149910
+],
+[
+"Fazenda Rio Grande",
+"Paraná",
+148873
+],
+[
+"Camaragibe",
+"Pernambuco",
+147771
+],
+[
+"Nilópolis",
+"Rio de Janeiro",
+146774
+],
+[
+"Paranaguá",
+"Paraná",
+145829
+],
+[
+"Paço do Lumiar",
+"Maranhão",
+145643
+],
+[
+"Teixeira de Freitas",
+"Bahia",
+145216
+],
+[
+"Botucatu",
+"São Paulo",
+145155
+],
+[
+"Franco da Rocha",
+"São Paulo",
+144849
+],
+[
+"Garanhuns",
+"Pernambuco",
+142506
+],
+[
+"Trindade",
+"Goiás",
+142431
+],
+[
+"Brusque",
+"Santa Catarina",
+141385
+],
+[
+"Queimados",
+"Rio de Janeiro",
+140523
+],
+[
+"Balneário Camboriú",
+"Santa Catarina",
+139155
+],
+[
+"Teófilo Otoni",
+"Minas Gerais",
+137418
+],
+[
+"Varginha",
+"Minas Gerais",
+136467
+],
+[
+"Campo Largo",
+"Paraná",
+136327
+],
+[
+"Cachoeirinha",
+"Rio Grande do Sul",
+136258
+],
+[
+"Caraguatatuba",
+"São Paulo",
+134873
+],
+[
+"Salto",
+"São Paulo",
+134319
+],
+[
+"Cametá",
+"Pará",
+134184
+],
+[
+"Vitória de Santo Antão",
+"Pernambuco",
+134084
+],
+[
+"Jaú",
+"São Paulo",
+133497
+],
+[
+"Santa Cruz do Sul",
+"Rio Grande do Sul",
+133230
+],
+[
+"Três Lagoas",
+"Mato Grosso do Sul",
+132152
+],
+[
+"Sapucaia do Sul",
+"Rio Grande do Sul",
+132107
+],
+[
+"Conselheiro Lafaiete",
+"Minas Gerais",
+131621
+],
+[
+"Itapipoca",
+"Ceará",
+131123
+],
+[
+"Crato",
+"Ceará",
+131050
+],
+[
+"Araras",
+"São Paulo",
+130866
+],
+[
+"Apucarana",
+"Paraná",
+130134
+],
+[
+"Araruama",
+"Rio de Janeiro",
+129671
+],
+[
+"Resende",
+"Rio de Janeiro",
+129612
+],
+[
+"Sabará",
+"Minas Gerais",
+129380
+],
+[
+"Vespasiano",
+"Minas Gerais",
+129246
+],
+[
+"Votorantim",
+"São Paulo",
+127923
+],
+[
+"Pinhais",
+"Paraná",
+127019
+],
+[
+"Sertãozinho",
+"São Paulo",
+126887
+],
+[
+"Barcarena",
+"Pará",
+126650
+],
+[
+"Valinhos",
+"São Paulo",
+126373
+],
+[
+"Altamira",
+"Pará",
+126279
+],
+[
+"Barbacena",
+"Minas Gerais",
+125317
+],
+[
+"Guarapari",
+"Espírito Santo",
+124656
+],
+[
+"Ji-Paraná",
+"Rondônia",
+124333
+],
+[
+"Tatuí",
+"São Paulo",
+123942
+],
+[
+"São Mateus",
+"Espírito Santo",
+123752
+],
+[
+"Itaituba",
+"Pará",
+123314
+],
+[
+"Bento Gonçalves",
+"Rio Grande do Sul",
+123151
+],
+[
+"Bragança",
+"Pará",
+123082
+],
+[
+"Barretos",
+"São Paulo",
+122485
+],
+[
+"Itatiba",
+"São Paulo",
+121590
+],
+[
+"Colatina",
+"Espírito Santo",
+120033
+],
+[
+"Almirante Tamandaré",
+"Paraná",
+119825
+],
+[
+"Arapongas",
+"Paraná",
+119138
+],
+[
+"Birigui",
+"São Paulo",
+118979
+],
+[
+"Piraquara",
+"Paraná",
+118730
+],
+[
+"Sarandi",
+"Paraná",
+118455
+],
+[
+"Jandira",
+"São Paulo",
+118045
+],
+[
+"Guaratinguetá",
+"São Paulo",
+118044
+],
+[
+"Bagé",
+"Rio Grande do Sul",
+117938
+],
+[
+"Araguari",
+"Minas Gerais",
+117808
+],
+[
+"Uruguaiana",
+"Rio Grande do Sul",
+117210
+],
+[
+"Umuarama",
+"Paraná",
+117095
+],
+[
+"Itaguaí",
+"Rio de Janeiro",
+116841
+],
+[
+"Formosa",
+"Goiás",
+115901
+],
+[
+"São Gonçalo do Amarante",
+"Rio Grande do Norte",
+115838
+],
+[
+"Catanduva",
+"São Paulo",
+115791
+],
+[
+"Várzea Paulista",
+"São Paulo",
+115771
+],
+[
+"Ribeirão Pires",
+"São Paulo",
+115559
+],
+[
+"Igarassu",
+"Pernambuco",
+115196
+],
+[
+"Simões Filho",
+"Bahia",
+114559
+],
+[
+"Catalão",
+"Goiás",
+114427
+],
+[
+"Codó",
+"Maranhão",
+114275
+],
+[
+"Eunápolis",
+"Bahia",
+113710
+],
+[
+"Itabira",
+"Minas Gerais",
+113343
+],
+[
+"Paulo Afonso",
+"Bahia",
+112870
+],
+[
+"Itanhaém",
+"São Paulo",
+112476
+],
+[
+"Cubatão",
+"São Paulo",
+112476
+],
+[
+"Passos",
+"Minas Gerais",
+111939
+],
+[
+"Marituba",
+"Pará",
+111785
+],
+[
+"Nova Lima",
+"Minas Gerais",
+111697
+],
+[
+"Araxá",
+"Minas Gerais",
+111691
+],
+[
+"São Lourenço da Mata",
+"Pernambuco",
+111249
+],
+[
+"Sorriso",
+"Mato Grosso",
+110635
+],
+[
+"Paulínia",
+"São Paulo",
+110537
+],
+[
+"Tubarão",
+"Santa Catarina",
+110088
+],
+[
+"Itumbiara",
+"Goiás",
+107970
+],
+[
+"Luís Eduardo Magalhães",
+"Bahia",
+107909
+],
+[
+"Santana",
+"Amapá",
+107618
+],
+[
+"Cambé",
+"Paraná",
+107208
+],
+[
+"Breves",
+"Pará",
+106968
+],
+[
+"Açailândia",
+"Maranhão",
+106550
+],
+[
+"Tangará da Serra",
+"Mato Grosso",
+106434
+],
+[
+"Jataí",
+"Goiás",
+105729
+],
+[
+"Erechim",
+"Rio Grande do Sul",
+105705
+],
+[
+"Nova Serrana",
+"Minas Gerais",
+105552
+],
+[
+"Paragominas",
+"Pará",
+105550
+],
+[
+"Maranguape",
+"Ceará",
+105093
+],
+[
+"Planaltina",
+"Goiás",
+105031
+],
+[
+"Lavras",
+"Minas Gerais",
+104761
+],
+[
+"Coronel Fabriciano",
+"Minas Gerais",
+104736
+],
+[
+"Muriaé",
+"Minas Gerais",
+104108
+],
+[
+"São Pedro da Aldeia",
+"Rio de Janeiro",
+104029
+],
+[
+"Ourinhos",
+"São Paulo",
+103970
+],
+[
+"Novo Gama",
+"Goiás",
+103804
+],
+[
+"Poá",
+"São Paulo",
+103765
+],
+[
+"Bacabal",
+"Maranhão",
+103711
+],
+[
+"Itacoatiara",
+"Amazonas",
+103598
+],
+[
+"Itabaiana",
+"Sergipe",
+103440
+],
+[
+"Ubá",
+"Minas Gerais",
+103365
+],
+[
+"Patos",
+"Paraíba",
+103165
+],
+[
+"Camboriú",
+"Santa Catarina",
+103074
+],
+[
+"Santo Antônio de Jesus",
+"Bahia",
+103055
+],
+[
+"Ituiutaba",
+"Minas Gerais",
+102217
+],
+[
+"Manacapuru",
+"Amazonas",
+101883
+],
+[
+"Balsas",
+"Maranhão",
+101767
+],
+[
+"Lagarto",
+"Sergipe",
+101579
+],
+[
+"Assis",
+"São Paulo",
+101409
+],
+[
+"Itaperuna",
+"Rio de Janeiro",
+101041
+]
+]
+}

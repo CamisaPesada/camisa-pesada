@@ -3,6 +3,7 @@
 // Cada ABA e um "amigo" diferente (sessao no sessionStorage), otimo para testar o lobby.
 // As regras espelham as funcoes RPC do supabase_schema.sql.
 import { DIVISAO_DE_ENTRADA } from '../lib/divisoes'
+import { edicaoLivre, escudoValido, mudouDeCidade, normalizarIdentidade, problemaNaIdentidade, situacaoEdicao } from '../lib/identidadeClube'
 import { montarLigaReal, proximoClubeASair } from '../lib/ligaReal'
 import { hashSeed, novaSeedAleatoria } from '../lib/prng'
 import type { Clube, Jogador, Liga, LigaResumo, NovaLiga, Perfil } from '../tipos/dominio'
@@ -146,6 +147,7 @@ export function criarRepoLocal(): Repositorio {
         ehIa: true,
         arquetipo: null,
         forjaConcluida: false,
+        identidadeEditadaTemporada: null,
         estadio: { arquibancada: 1, gramado: 1, ct: 1, iluminacao: 1 },
         caixa: 0,
         moral: 70,
@@ -211,6 +213,7 @@ export function criarRepoLocal(): Repositorio {
       if (banco.clubes.some((c) => c.ligaId === liga.id && c.sigla === sigla && c.id !== clube.id)) {
         throw new Error(`A sigla ${sigla} já existe nesta liga.`)
       }
+      if (!escudoValido(dados.escudo)) throw new Error('Escudo inválido: refaça o desenho.')
       Object.assign(clube, {
         donoId: uid,
         ehIa: false,
@@ -225,6 +228,7 @@ export function criarRepoLocal(): Repositorio {
         uniformeReserva: dados.uniformeReserva,
         caixa: liga.orcamentoInicial,
         forjaConcluida: false,
+        identidadeEditadaTemporada: null,
         arquetipo: null,
       })
       if (clube.realId !== null) {
@@ -238,6 +242,42 @@ export function criarRepoLocal(): Repositorio {
           nomeEstadio: `Campo Municipal de ${dados.cidade}`,
         })
       }
+      gravarBanco(banco)
+      avisarMudanca(liga.id)
+      return comApelidos(banco, clube)
+    },
+
+    async salvarIdentidade(clubeId, dados) {
+      const uid = perfilDaSessao()
+      if (!uid) throw new Error('Entre com seu apelido antes de mudar o clube.')
+      const banco = lerBanco()
+      const clube = banco.clubes.find((c) => c.id === clubeId)
+      if (!clube) throw new Error('Clube não encontrado.')
+      if (clube.donoId !== uid) throw new Error('Só o técnico do clube pode mudar a identidade dele.')
+      const liga = banco.ligas.find((l) => l.id === clube.ligaId)
+      if (!liga) throw new Error('Liga não encontrada.')
+      const siglas = new Set(banco.clubes.filter((c) => c.ligaId === liga.id && c.id !== clube.id).map((c) => c.sigla))
+      const problema = problemaNaIdentidade(dados, siglas, new Date().getFullYear())
+      if (problema) throw new Error(problema)
+      const situacao = situacaoEdicao(clube, liga)
+      const livre = edicaoLivre(liga.status)
+      if (!livre && mudouDeCidade(clube, dados)) throw new Error('A cidade do clube não muda depois que o campeonato começa.')
+      if (!situacao.pode) throw new Error(situacao.motivo)
+      const d = normalizarIdentidade(dados)
+      Object.assign(clube, {
+        nome: d.nome,
+        sigla: d.sigla,
+        estado: d.estado,
+        cidade: d.cidade,
+        lat: d.lat,
+        lng: d.lng,
+        fundacao: d.fundacao,
+        lema: d.lema,
+        nomeEstadio: d.nomeEstadio,
+        escudo: d.escudo,
+        forjaConcluida: true,
+        identidadeEditadaTemporada: livre ? clube.identidadeEditadaTemporada : liga.temporadaAtual,
+      })
       gravarBanco(banco)
       avisarMudanca(liga.id)
       return comApelidos(banco, clube)

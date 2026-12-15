@@ -104,6 +104,8 @@ export interface Clube {
   uniformeReserva: Uniforme
   arquetipo: Arquetipo | null
   forjaConcluida: boolean
+  /** Temporada da ultima mudanca de identidade com o campeonato rolando (1 por temporada); null = nunca. */
+  identidadeEditadaTemporada: number | null
   estadio: NivelEstadio
   caixa: number
   moral: number
@@ -166,6 +168,20 @@ export interface NovaLiga {
 }
 
 /** Dados que o tecnico informa ao assumir uma vaga no lobby. */
+/** Identidade do clube salva na Forja (nome, sigla, cidade, fundacao, lema, estadio e escudo). */
+export interface DadosIdentidade {
+  nome: string
+  sigla: string
+  estado: string
+  cidade: string
+  lat: number
+  lng: number
+  fundacao: number
+  lema: string
+  nomeEstadio: string
+  escudo: Escudo
+}
+
 export interface DadosVaga {
   nome: string
   sigla: string
