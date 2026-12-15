@@ -11,7 +11,9 @@ import {
   decodificarEscudo,
   escudoParaRgba,
   gerarEscudo,
+  sortearEscudo,
 } from './escudo'
+import { criarRng, hashSeed } from './prng'
 
 const N = TAMANHO_ESCUDO
 
@@ -76,5 +78,21 @@ describe('Gerador de escudos', () => {
   it('mesmas opcoes = mesmo escudo', () => {
     const op = { moldura: 'classico', padrao: 'listras', primaria: 4, secundaria: 1, detalhe: 8, anel: 9, simbolo: 'lobo', sigla: 'ZEC' } as const
     expect(gerarEscudo(op)).toEqual(gerarEscudo(op))
+  })
+})
+
+describe('Escudos sorteados estaveis (Regra R2)', () => {
+  it('a biblioteca nova de molduras e simbolos nao muda os escudos ja sorteados', () => {
+    // Resumo dos 300 primeiros escudos sorteados antes do Marco 2 (molduras e simbolos originais)
+    const pixels: string[] = []
+    for (let i = 0; i < 300; i++) {
+      pixels.push(sortearEscudo(criarRng(hashSeed('escudo', i)), i % 24, (i * 7) % 24, 1, 'ABC').pixels)
+    }
+    expect(hashSeed(...pixels)).toBe(347025468)
+  })
+
+  it('a biblioteca tem cerca de 16 molduras e 30 simbolos', () => {
+    expect(LISTA_MOLDURAS.length).toBe(16)
+    expect(LISTA_SIMBOLOS.length).toBe(30)
   })
 })
