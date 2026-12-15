@@ -9,3 +9,16 @@ ASA                                      FALHOU na CBF
 Amazonas                                 FALHOU na CBF
 PARADA: a CBF nao esta respondendo a esta maquina; os clubes que faltam ficam para a Wikipedia
 CBF: 0 escudos baixados, 3 falhas
+Maringá                                  Escudo do Maringá FC 2026.png
+Cuiabá                                   Cuiabá Esporte Clube.svg
+Ceará                                    Ceará Sporting Club logo.svg
+Atlético-GO                              Atlético Goianiense logo (sem estrelas).png
+São Bernardo                             São Bernardo FC 2020 crest.png
+Botafogo-SP                              Botafogo Futebol Clube.svg
+Athletic-MG                              Athletic Club de Bilbao.png
+Náutico                                  Simbolo-escudo-nautico.png
+ABC                                      ABC FC (E) - RN.svg
+América-MG                               América Futebol Clube (Belo Horizonte, Minas Gerais) logo.svg
+Anápolis                                 Anápolis-GO (BRA).png
+ASA                                      FALHOU (Wikipedia nao respondeu)
+LOTE: 12 clubes tentados

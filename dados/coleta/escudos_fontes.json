@@ -1,10 +1,45 @@
 {
+ "ABC": {
+  "wiki": "pt",
+  "artigo": "ABC Futebol Clube",
+  "arquivo": "ABC FC (E) - RN.svg",
+  "pagina": "https://pt.wikipedia.org/wiki/File:ABC_FC_%28E%29_-_RN.svg",
+  "imagem": "abc.svg"
+ },
+ "América-MG": {
+  "wiki": "pt",
+  "artigo": "América Futebol Clube (Belo Horizonte)",
+  "arquivo": "América Futebol Clube (Belo Horizonte, Minas Gerais) logo.svg",
+  "pagina": "https://pt.wikipedia.org/wiki/File:Am%C3%A9rica_Futebol_Clube_%28Belo_Horizonte%2C_Minas_Gerais%29_logo.svg",
+  "imagem": "am-rica-mg.svg"
+ },
+ "Anápolis": {
+  "wiki": "pt",
+  "artigo": "Anápolis Futebol Clube",
+  "arquivo": "Anápolis-GO (BRA).png",
+  "pagina": "https://pt.wikipedia.org/wiki/File:An%C3%A1polis-GO_%28BRA%29.png",
+  "imagem": "an-polis.png"
+ },
+ "Athletic-MG": {
+  "wiki": "pt",
+  "artigo": "Athletic Club",
+  "arquivo": "Athletic Club de Bilbao.png",
+  "pagina": "https://pt.wikipedia.org/wiki/File:Athletic_Club_de_Bilbao.png",
+  "imagem": "athletic-mg.png"
+ },
  "Athletico-PR": {
   "wiki": "es",
   "artigo": "Club Athletico Paranaense",
   "arquivo": "Club Athletico Paranaense logo.svg",
   "pagina": "https://es.wikipedia.org/wiki/File:Club_Athletico_Paranaense_logo.svg",
   "imagem": "athletico-pr.svg"
+ },
+ "Atlético-GO": {
+  "wiki": "pt",
+  "artigo": "Atlético Clube Goianiense",
+  "arquivo": "Atlético Goianiense logo (sem estrelas).png",
+  "pagina": "https://pt.wikipedia.org/wiki/File:Atl%C3%A9tico_Goianiense_logo_%28sem_estrelas%29.png",
+  "imagem": "atl-tico-go.png"
  },
  "Atlético-MG": {
   "wiki": "es",
@@ -27,12 +62,26 @@
   "pagina": "https://pt.wikipedia.org/wiki/File:Botafogo_de_Futebol_e_Regatas_logo.svg",
   "imagem": "botafogo.svg"
  },
+ "Botafogo-SP": {
+  "wiki": "pt",
+  "artigo": "Botafogo Futebol Clube (Ribeirão Preto)",
+  "arquivo": "Botafogo Futebol Clube.svg",
+  "pagina": "https://pt.wikipedia.org/wiki/File:Botafogo_Futebol_Clube.svg",
+  "imagem": "botafogo-sp.svg"
+ },
  "CRB": {
   "wiki": "pt",
   "artigo": "Clube de Regatas Brasil",
   "arquivo": "Clube de Regatas Brasil logo.svg",
   "pagina": "https://pt.wikipedia.org/wiki/File:Clube_de_Regatas_Brasil_logo.svg",
   "imagem": "crb.svg"
+ },
+ "Ceará": {
+  "wiki": "pt",
+  "artigo": "Ceará Sporting Club",
+  "arquivo": "Ceará Sporting Club logo.svg",
+  "pagina": "https://pt.wikipedia.org/wiki/File:Cear%C3%A1_Sporting_Club_logo.svg",
+  "imagem": "cear.svg"
  },
  "Chapecoense": {
   "wiki": "pt",
@@ -68,6 +117,13 @@
   "arquivo": "Cruzeiro Esporte Clube (logo).svg",
   "pagina": "https://pt.wikipedia.org/wiki/File:Cruzeiro_Esporte_Clube_%28logo%29.svg",
   "imagem": "cruzeiro.svg"
+ },
+ "Cuiabá": {
+  "wiki": "pt",
+  "artigo": "Cuiabá Esporte Clube",
+  "arquivo": "Cuiabá Esporte Clube.svg",
+  "pagina": "https://pt.wikipedia.org/wiki/File:Cuiab%C3%A1_Esporte_Clube.svg",
+  "imagem": "cuiab.svg"
  },
  "Ferroviária": {
   "wiki": "pt",
@@ -132,6 +188,13 @@
   "pagina": "https://pt.wikipedia.org/wiki/File:Esporte_Clube_Juventude_logo.svg",
   "imagem": "juventude.svg"
  },
+ "Maringá": {
+  "wiki": "es",
+  "artigo": "Maringá Futebol Clube",
+  "arquivo": "Escudo do Maringá FC 2026.png",
+  "pagina": "https://es.wikipedia.org/wiki/File:Escudo_do_Maring%C3%A1_FC_2026.png",
+  "imagem": "maring.png"
+ },
  "Mirassol": {
   "wiki": "es",
   "artigo": "Mirassol Futebol Clube",
@@ -145,6 +208,13 @@
   "arquivo": "Grêmio Novorizontino.svg",
   "pagina": "https://pt.wikipedia.org/wiki/File:Gr%C3%AAmio_Novorizontino.svg",
   "imagem": "novorizontino.svg"
+ },
+ "Náutico": {
+  "wiki": "pt",
+  "artigo": "Clube Náutico Capibaribe",
+  "arquivo": "Simbolo-escudo-nautico.png",
+  "pagina": "https://pt.wikipedia.org/wiki/File:Simbolo-escudo-nautico.png",
+  "imagem": "n-utico.png"
  },
  "Operário-PR": {
   "wiki": "pt",
@@ -194,6 +264,13 @@
   "arquivo": "Sport-clube-recife.svg",
   "pagina": "https://pt.wikipedia.org/wiki/File:Sport-clube-recife.svg",
   "imagem": "sport.svg"
+ },
+ "São Bernardo": {
+  "wiki": "pt",
+  "artigo": "São Bernardo Futebol Clube",
+  "arquivo": "São Bernardo FC 2020 crest.png",
+  "pagina": "https://pt.wikipedia.org/wiki/File:S%C3%A3o_Bernardo_FC_2020_crest.png",
+  "imagem": "s-o-bernardo.png"
  },
  "São Paulo": {
   "wiki": "pt",
