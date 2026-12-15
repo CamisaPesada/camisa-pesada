@@ -245,6 +245,38 @@ test('criar liga, importar jogadores, assumir vagas e navegar pela sede', async 
     }
   }
   await canvasDesenhado(page, 'Ilustração do estádio')
+  // as 3 vistas do estadio (A Panorama, B Maquete, C Cartao-postal) e a escolha guardada no navegador
+  for (const [botao, vista] of [['A. Panorama', 'vista A, Panorama'], ['C. Cartão-postal', 'vista C, Cartão-postal'], ['B. Maquete', 'vista B, Maquete']] as const) {
+    await page.getByRole('button', { name: botao }).click()
+    await expect(page.getByRole('button', { name: botao })).toHaveAttribute('aria-pressed', 'true')
+    await canvasDesenhado(page, `Ilustração do estádio: ${vista}`)
+  }
+  // "Ver como fica": mostra o proximo nivel de um setor antes da obra
+  const verGramado = page.getByRole('button', { name: 'Ver como fica no nível 2' }).nth(1)
+  await verGramado.click()
+  await expect(verGramado).toHaveAttribute('aria-pressed', 'true')
+  await expect(page.getByRole('status').filter({ hasText: 'Prévia: Gramado no nível 2' })).toBeVisible()
+  await canvasDesenhado(page, 'Ilustração do estádio: vista B, Maquete')
+  await page.getByRole('button', { name: 'Ver o atual' }).click()
+  await expect(verGramado).toHaveAttribute('aria-pressed', 'false')
+  await expect(page.getByRole('region', { name: 'Clima dos jogos em casa' })).toContainText('Sorteado a cada partida')
+  // Laboratorio do Estadio (so no Modo Local e na Previa de teste): niveis, regiao e clima
+  await page.getByRole('button', { name: 'Abrir o Laboratório do Estádio (teste)' }).click()
+  const lab = page.getByRole('region', { name: 'Laboratório do Estádio' })
+  await lab.getByRole('button', { name: 'Iluminação nível 5' }).click()
+  await expect(lab.getByRole('button', { name: 'Iluminação nível 5' })).toHaveAttribute('aria-pressed', 'true')
+  await lab.getByRole('button', { name: 'Noite', exact: true }).click()
+  await lab.getByRole('button', { name: 'Chuva pesada' }).click()
+  await lab.getByRole('button', { name: 'Sul', exact: true }).click()
+  await lab.getByRole('button', { name: 'Obra em Arquibancadas' }).click()
+  await expect(lab.getByRole('button', { name: 'Sul', exact: true })).toHaveAttribute('aria-pressed', 'true')
+  await canvasDesenhado(page, 'Ilustração do estádio: vista B, Maquete')
+  await lab.getByRole('button', { name: 'Voltar ao meu estádio' }).click()
+  await expect(lab).toHaveCount(0)
+  await page.getByRole('button', { name: 'A. Panorama' }).click()
+  await page.reload()
+  await expect(page.getByRole('button', { name: 'A. Panorama' })).toHaveAttribute('aria-pressed', 'true')
+  await canvasDesenhado(page, 'Ilustração do estádio: vista A, Panorama')
 
   // --- Manual do Cartola ---
   await page.getByRole('button', { name: 'Manual do Cartola' }).click()

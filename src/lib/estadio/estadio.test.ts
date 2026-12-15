@@ -1,0 +1,105 @@
+import { describe, expect, it } from 'vitest'
+import { REGIOES, lerRegiao } from './cenario'
+import { ALTURA_ESTADIO, LARGURA_ESTADIO, VISTAS_ESTADIO, nivelSeguro, type ParametrosEstadio } from './comum'
+import { NOME_VISTA, desenharEstadio } from './desenhar'
+import { VISTA_PADRAO, lerVista } from './preferencia'
+import { Tela, larguraLetreiro, textoParaLetreiro } from './tela'
+
+const base: ParametrosEstadio = {
+  niveis: { arquibancada: 1, gramado: 1, ct: 1, iluminacao: 1 },
+  regiao: 'Sudeste',
+  cores: ['#1c6a2c', '#f4f4f4', '#14121a'],
+  nome: 'Alçapão do Mar',
+}
+
+const diferentes = (a: Uint8ClampedArray, b: Uint8ClampedArray) => {
+  let n = 0
+  for (let i = 0; i < a.length; i += 4) if (a[i] !== b[i] || a[i + 1] !== b[i + 1] || a[i + 2] !== b[i + 2]) n++
+  return n
+}
+
+describe('letreiro 3x5', () => {
+  it('tira acentos, poe em maiusculas e troca o que nao sabe desenhar por espaco', () => {
+    expect(textoParaLetreiro('Alçapão do Mar')).toBe('ALCAPAO DO MAR')
+    expect(textoParaLetreiro('Estádio  "Zé"!')).toBe('ESTADIO ZE')
+  })
+  it('mede 4 pixels por letra sem o espaco final', () => {
+    expect(larguraLetreiro('CT')).toBe(7)
+    expect(larguraLetreiro('')).toBe(0)
+  })
+  it('desenha ampliado em escala inteira', () => {
+    const t = new Tela(40, 20)
+    expect(t.letreiro('CT', 0, 0, '#ffffff', 2)).toBe(14)
+    expect(t.dados[3]).toBe(255) // C comeca no canto
+  })
+})
+
+describe('poligono', () => {
+  it('preenche um quadrado exatamente', () => {
+    const t = new Tela(10, 10)
+    t.poligono([[2, 2], [6, 2], [6, 6], [2, 6]], '#ff0000')
+    let pintados = 0
+    for (let i = 3; i < t.dados.length; i += 4) if (t.dados[i] === 255) pintados++
+    expect(pintados).toBe(16)
+  })
+})
+
+describe('parametros do estadio', () => {
+  it('nivel sempre entre 1 e 5', () => {
+    expect(nivelSeguro(0)).toBe(1)
+    expect(nivelSeguro(7)).toBe(5)
+    expect(nivelSeguro(Number.NaN)).toBe(1)
+    expect(nivelSeguro(3)).toBe(3)
+  })
+  it('regiao desconhecida vira Sudeste', () => {
+    expect(lerRegiao('Sul')).toBe('Sul')
+    expect(lerRegiao(null)).toBe('Sudeste')
+    expect(lerRegiao('Marte')).toBe('Sudeste')
+  })
+  it('vista guardada invalida volta para a padrao (B, Maquete)', () => {
+    expect(lerVista('postal')).toBe('postal')
+    expect(lerVista('xyz')).toBe(VISTA_PADRAO)
+    expect(VISTA_PADRAO).toBe('maquete')
+    expect(NOME_VISTA.panorama.letra).toBe('A')
+    expect(NOME_VISTA.maquete.letra).toBe('B')
+    expect(NOME_VISTA.postal.letra).toBe('C')
+  })
+})
+
+describe('desenho das 3 vistas', () => {
+  it.each(VISTAS_ESTADIO)('%s: preenche a tela inteira e e deterministico', (vista) => {
+    const a = desenharEstadio(vista, base)
+    const b = desenharEstadio(vista, base)
+    expect(a.length).toBe(LARGURA_ESTADIO * ALTURA_ESTADIO * 4)
+    expect(diferentes(a, b)).toBe(0)
+    for (let i = 3; i < a.length; i += 4) expect(a[i]).toBe(255)
+  })
+
+  it.each(VISTAS_ESTADIO)('%s: cada setor que evolui muda o desenho', (vista) => {
+    const antes = desenharEstadio(vista, base)
+    for (const setor of ['arquibancada', 'gramado', 'ct', 'iluminacao'] as const) {
+      const depois = desenharEstadio(vista, { ...base, niveis: { ...base.niveis, [setor]: 5 } })
+      expect(diferentes(antes, depois), setor).toBeGreaterThan(40)
+    }
+  })
+
+  it.each(VISTAS_ESTADIO)('%s: cada regiao tem cenario proprio', (vista) => {
+    const desenhos = REGIOES.map((regiao) => desenharEstadio(vista, { ...base, regiao }))
+    for (let i = 0; i < desenhos.length; i++) {
+      for (let j = i + 1; j < desenhos.length; j++) expect(diferentes(desenhos[i], desenhos[j])).toBeGreaterThan(500)
+    }
+  })
+
+  it.each(VISTAS_ESTADIO)('%s: setor em obra ganha andaimes', (vista) => {
+    const meio = { ...base, niveis: { arquibancada: 3, gramado: 3, ct: 3, iluminacao: 3 } }
+    const sem = desenharEstadio(vista, meio)
+    for (const obra of ['arquibancada', 'gramado', 'ct', 'iluminacao'] as const) {
+      expect(diferentes(sem, desenharEstadio(vista, { ...meio, obra })), obra).toBeGreaterThan(100)
+    }
+  })
+
+  it('nivel fora da faixa nao quebra o desenho', () => {
+    const px = desenharEstadio('maquete', { ...base, niveis: { arquibancada: 9, gramado: -1, ct: 2.6, iluminacao: 0 } })
+    expect(px.length).toBe(LARGURA_ESTADIO * ALTURA_ESTADIO * 4)
+  })
+})

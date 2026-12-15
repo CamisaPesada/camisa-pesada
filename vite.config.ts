@@ -3,8 +3,14 @@ import tailwindcss from '@tailwindcss/vite'
 import { defineConfig } from 'vite'
 
 // Configuracao do Vite: React + Tailwind CSS v4 (plugin oficial gratuito)
+// Ambiente da publicacao: a Verificacao do GitHub exporta AMBIENTE (preview/production) antes do
+// `vercel build`; na maquina e nos testes fica 'local'. Usado so para liberar ferramentas de teste
+// na Previa (Laboratorio do Estadio), nunca para regra de jogo.
+const ambiente = process.env.AMBIENTE ?? process.env.VERCEL_ENV ?? 'local'
+
 export default defineConfig({
   plugins: [react(), tailwindcss()],
+  define: { __AMBIENTE__: JSON.stringify(ambiente) },
   build: {
     // Three.js entra nos proximos marcos em pedaco separado (carregamento sob demanda).
     // A base real (baseReal.json, 1,5 MB; ~160 kB compactada) e um pedaco de DADOS carregado so
