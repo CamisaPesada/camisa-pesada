@@ -11,6 +11,12 @@ import {
   posicaoDaSigla,
   posicaoPeloNumero,
   posicoesDoTexto,
+  caracteristicaDoPatch,
+  casarElencos,
+  nascimentoPelaIdadeDoPatch,
+  posicaoCombinaComPatch,
+  posicaoDoPatch,
+  semelhancaDeNome,
   meioGenerico,
   siglaAutomatica,
   slug,
@@ -96,6 +102,56 @@ describe('meioGenerico', () => {
     expect(meioGenerico(['GOL', 'ZAG', 'VOL', 'MEI', 'ATA'])).toBeNull()
     expect(meioGenerico(['GOL', 'DEF', 'VOL', 'MED', 'ATA'])).toBeNull()
     expect(meioGenerico([])).toBeNull()
+  })
+})
+
+describe('patch do Brasfoot', () => {
+  it('le as 14 caracteristicas com ou sem acento', () => {
+    expect(caracteristicaDoPatch('Saída Gol')).toBe('saida-gol')
+    expect(caracteristicaDoPatch('Defesa Penalty')).toBe('defesa-penalti')
+    expect(caracteristicaDoPatch('Finalização')).toBe('finalizacao')
+    expect(caracteristicaDoPatch('Chute')).toBeNull()
+  })
+
+  it('separa volante de meia pelas caracteristicas; sem pista clara fica o grupo', () => {
+    expect(posicaoDoPatch('Goleiro', [])).toBe('GOL')
+    expect(posicaoDoPatch('Lateral', ['cruzamento'])).toBe('LAT')
+    expect(posicaoDoPatch('Meia', ['marcacao', 'velocidade'])).toBe('VOL')
+    expect(posicaoDoPatch('Meia', ['armacao', 'drible'])).toBe('MEI')
+    expect(posicaoDoPatch('Meia', ['passe', 'resistencia'])).toBe('MED')
+    expect(posicaoDoPatch('Tecnico', [])).toBeNull()
+  })
+
+  it('meia do patch combina com volante e com meia, mas nao com zagueiro', () => {
+    expect(posicaoCombinaComPatch('VOL', 'MED')).toBe(true)
+    expect(posicaoCombinaComPatch('MEI', 'VOL')).toBe(true)
+    expect(posicaoCombinaComPatch('ZAG', 'MED')).toBe(false)
+    expect(posicaoCombinaComPatch('LAT', 'LAT')).toBe(true)
+  })
+
+  it('reconhece o mesmo jogador escrito de jeitos diferentes', () => {
+    expect(semelhancaDeNome('Rossi', 'Agustín Daniel Rossi', 'Agustin Rossi')).toBe(2)
+    expect(semelhancaDeNome('De Arrascaeta', 'Giorgian Daniel de Arrascaeta Benedetti', 'Giorgian de Arrascaeta')).toBe(2)
+    expect(semelhancaDeNome('Léo Ortiz', null, 'Leo Ortiz')).toBe(3)
+    expect(semelhancaDeNome('Ziyech', null, 'Hakim Ziyech')).toBe(1)
+    expect(semelhancaDeNome('Pedro', null, 'Bruno Henrique')).toBe(0)
+  })
+
+  it('casa elencos um para um, pela nota mais alta', () => {
+    const nossos = [
+      { nome: 'Gabriel', nomeCompleto: null },
+      { nome: 'Gabriel Barbosa', nomeCompleto: null },
+    ]
+    expect(casarElencos(nossos, ['Gabriel Barbosa', 'Gabriel'])).toEqual([
+      { a: 0, b: 1, nota: 3 },
+      { a: 1, b: 0, nota: 3 },
+    ])
+    expect(casarElencos(nossos, ['Fulano'])).toEqual([])
+  })
+
+  it('converte a idade do patch em nascimento aproximado', () => {
+    expect(nascimentoPelaIdadeDoPatch(31)).toBe('1995-07-01')
+    expect(nascimentoPelaIdadeDoPatch(0)).toBeNull()
   })
 })
 

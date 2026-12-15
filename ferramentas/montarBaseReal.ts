@@ -1,5 +1,6 @@
 // Montador da base de clubes e jogadores REAIS (Secao 9 do CLAUDE.md).
-// Junta a coleta bruta de `dados/coleta/` (Wikipedia pt/es + sumulas da CBF) e grava
+// Junta a coleta bruta de `dados/coleta/` (Wikipedia pt/es + sumulas da CBF + patch de dados do
+// Brasfoot, usado com autorizacao do autor) e grava
 // `src/dados/baseReal.json`, o arquivo unico que o jogo vai usar.
 // Rodar (na pasta do projeto):  node --experimental-strip-types ferramentas/montarBaseReal.ts
 // Deterministico: a mesma coleta gera sempre o mesmo arquivo.
@@ -21,9 +22,15 @@ import {
   slug,
   POSICOES_DO_GRUPO,
   SIGLAS_DE_PAISES,
+  caracteristicaDoPatch,
+  casarElencos,
+  nascimentoPelaIdadeDoPatch,
+  posicaoCombinaComPatch,
+  posicaoDoPatch,
   eGrupo,
   meioGenerico,
   type BaseReal,
+  type Caracteristica,
   type CampoEstimado,
   type CandidatoPosicao,
   type ClubeReal,
@@ -107,6 +114,29 @@ interface ColetaCbf {
   jogadores: AtletaCbf[]
 }
 type Ficha = Record<string, string>
+interface JogadorPatch {
+  nome: string
+  idade: number | null
+  posicao: string
+  pe: string
+  nacionalidade: string
+  caracteristicas: string[]
+  estrela: boolean
+}
+interface ClubePatch {
+  nome: string
+  cores: [string | null, string | null]
+  estadio: string | null
+  capacidade: number | null
+  nivel: number | null
+  reputacao: number | null
+  jogadores: JogadorPatch[]
+}
+/** Quem entrou em campo nos ultimos jogos de 2026 (sumulas da CBF): juiz de qual elenco e o atual. */
+interface Escalado {
+  nome: string
+  apelido: string
+}
 interface Participante {
   pais: string
   nome: string
@@ -129,6 +159,8 @@ interface Rascunho {
   numero: number | null
   fonte: FonteJogador
   artigo: string | null
+  caracteristicas: Caracteristica[]
+  estrela: boolean
 }
 
 function campoFicha(ficha: Ficha | undefined, ...nomes: string[]): string {
@@ -188,6 +220,8 @@ function rascunhoWiki(
     numero: numero(j.num),
     fonte: wiki === 'pt' ? 'wikipedia-pt' : 'wikipedia-es',
     artigo: j.artigo ?? null,
+    caracteristicas: [],
+    estrela: false,
   }
 }
 
@@ -212,6 +246,148 @@ function rascunhoCbf(a: AtletaCbf): Rascunho | null {
     numero: null,
     fonte: 'cbf',
     artigo: null,
+    caracteristicas: [],
+    estrela: false,
+  }
+}
+
+// --- patch do Brasfoot --------------------------------------------------------------------------
+const caracteristicasDo = (p: JogadorPatch): Caracteristica[] =>
+  p.caracteristicas.map(caracteristicaDoPatch).filter((c): c is Caracteristica => c !== null)
+
+function rascunhoPatch(p: JogadorPatch, paisClube: string): Rascunho | null {
+  const nome = limparNome(p.nome)
+  if (nome.length < 2) return null
+  const caracteristicas = caracteristicasDo(p)
+  const pos = posicaoDoPatch(p.posicao, caracteristicas)
+  return {
+    nome,
+    nomeCompleto: null,
+    candidato: { posicao: pos && !eGrupo(pos) ? pos : null, grupo: pos && eGrupo(pos) ? pos : null, numero: null, golsPorJogo: null },
+    secundarias: [],
+    nascimento: p.idade ? nascimentoPelaIdadeDoPatch(p.idade) : null,
+    idadeSeFaltar: REGRAS_BASE_REAL.idadeEstimadaPadrao,
+    nacionalidade: nacionalidadeDoTexto(p.nacionalidade),
+    nacionalidadePadrao: paisClube,
+    pe: peDoTexto(p.pe),
+    alturaCm: null,
+    numero: null,
+    fonte: 'patch-brasfoot',
+    artigo: null,
+    caracteristicas,
+    estrela: p.estrela,
+  }
+}
+
+/** O mesmo jogador no patch: completa o que a fonte do elenco nao trouxe (nunca troca o que veio). */
+function completarComPatch(r: Rascunho, p: JogadorPatch): Rascunho {
+  const caracteristicas = caracteristicasDo(p)
+  const pos = posicaoDoPatch(p.posicao, caracteristicas)
+  const candidato = { ...r.candidato }
+  if (!candidato.posicao && pos) {
+    if (!eGrupo(pos) && (!candidato.grupo || POSICOES_DO_GRUPO[candidato.grupo].includes(pos))) {
+      candidato.posicao = pos
+      candidato.grupo = null
+    } else if (eGrupo(pos) && !candidato.grupo) {
+      candidato.grupo = pos
+    }
+  }
+  return {
+    ...r,
+    candidato,
+    nascimento: r.nascimento ?? (p.idade ? nascimentoPelaIdadeDoPatch(p.idade) : null),
+    nacionalidade: r.nacionalidade ?? nacionalidadeDoTexto(p.nacionalidade),
+    pe: r.pe ?? peDoTexto(p.pe),
+    caracteristicas,
+    estrela: p.estrela,
+  }
+}
+
+/** Par fraco (nota 1, so apelido parecido) so vale quando a posicao conhecida confere com a do patch. */
+function parConfere(r: Rascunho, p: JogadorPatch, nota: number): boolean {
+  if (nota >= 2) return true
+  const pos = posicaoDoPatch(p.posicao, caracteristicasDo(p))
+  if (!pos) return false
+  if (r.candidato.posicao) return posicaoCombinaComPatch(r.candidato.posicao, pos)
+  if (r.candidato.grupo) return eGrupo(pos) ? pos === r.candidato.grupo : POSICOES_DO_GRUPO[r.candidato.grupo].includes(pos)
+  return false
+}
+
+/** Pares (rascunho da fonte do elenco -> jogador do patch) aceitos. */
+function paresComPatch(rascunhos: readonly Rascunho[], patch: readonly JogadorPatch[]): Map<number, number> {
+  const pares = casarElencos(
+    rascunhos,
+    patch.map((p) => p.nome),
+  ).filter((x) => parConfere(rascunhos[x.a], patch[x.b], x.nota))
+  return new Map(pares.map((x) => [x.a, x.b]))
+}
+
+/** Quantos dos que jogaram em 2026 estao numa lista de nomes (nota 2+ para nao contar coincidencia). */
+function presentesNaLista(escalados: readonly Escalado[], nomes: readonly string[]): number {
+  return casarElencos(
+    escalados.map((e) => ({ nome: e.apelido || e.nome, nomeCompleto: e.nome })),
+    nomes,
+  ).filter((x) => x.nota >= 2).length
+}
+
+/**
+ * Elenco final de um clube. Fonte principal: Wikipedia/CBF. Quando ha sumulas de 2026 e o elenco
+ * do patch bate mais com quem jogou do que o da Wikipedia, a pagina da Wikipedia esta velha e o
+ * elenco passa a ser o do patch (os jogadores que tambem estao na Wikipedia mantem a ficha dela).
+ */
+function rascunhosDoClube(
+  daFonte: Rascunho[],
+  patch: ClubePatch | undefined,
+  escalados: readonly Escalado[] | undefined,
+  pais: string,
+): { rascunhos: Rascunho[]; elencoDoPatch: boolean } {
+  if (!patch) return { rascunhos: daFonte, elencoDoPatch: false }
+  const pares = paresComPatch(daFonte, patch.jogadores)
+  let elencoDoPatch = false
+  if (escalados) {
+    const noPatch = presentesNaLista(
+      escalados,
+      patch.jogadores.map((p) => p.nome),
+    )
+    const naFonte = Math.max(
+      presentesNaLista(
+        escalados,
+        daFonte.map((r) => r.nome),
+      ),
+      presentesNaLista(
+        escalados,
+        daFonte.map((r) => r.nomeCompleto ?? r.nome),
+      ),
+    )
+    elencoDoPatch = noPatch > naFonte
+  }
+  if (!elencoDoPatch) {
+    const rascunhos = daFonte.map((r, i) => {
+      const k = pares.get(i)
+      return k === undefined ? r : completarComPatch(r, patch.jogadores[k])
+    })
+    return { rascunhos, elencoDoPatch }
+  }
+  const daFontePorPatch = new Map([...pares].map(([i, k]) => [k, i]))
+  const rascunhos = patch.jogadores
+    .map((p, k) => {
+      const i = daFontePorPatch.get(k)
+      return i !== undefined ? completarComPatch(daFonte[i], p) : rascunhoPatch(p, pais)
+    })
+    .filter((r): r is Rascunho => r !== null)
+  return { rascunhos, elencoDoPatch }
+}
+
+const COR = /^#[0-9a-f]{6}$/i
+
+function dadosDoClube(patch: ClubePatch | undefined): Pick<ClubeReal, 'cores' | 'estadio' | 'nivel' | 'reputacao'> {
+  if (!patch) return { cores: null, estadio: null, nivel: null, reputacao: null }
+  const [c1, c2] = patch.cores
+  return {
+    cores: c1 && c2 && COR.test(c1) && COR.test(c2) ? { primaria: c1.toLowerCase(), secundaria: c2.toLowerCase() } : null,
+    estadio: patch.estadio ? { nome: patch.estadio.trim(), capacidade: patch.capacidade } : null,
+    nivel: patch.nivel,
+    reputacao: patch.reputacao,
   }
 }
 
@@ -257,6 +433,8 @@ function finalizarElenco(clube: ClubeReal, rascunhos: Rascunho[]): JogadorReal[]
       numero: r.numero,
       fonte: r.fonte,
       artigo: r.artigo,
+      caracteristicas: r.caracteristicas,
+      estrela: r.estrela,
       estimados,
     }
   })
@@ -269,6 +447,18 @@ const estrangeiros = ler<ColetaEstrangeiro[]>('elencos_estrangeiros.json')
 const cbf = new Map(ler<ColetaCbf[]>('elencos_cbf.json').map((c) => [c.clube, c]))
 const fichas: Record<'pt' | 'es', Record<string, Ficha>> = { pt: ler('artigos_pt.json'), es: ler('artigos_es.json') }
 const participantes = ler<Record<string, Participante[]>>('participantes.json')
+const patch = ler<{ clubes: Record<string, ClubePatch> }>('patch_brasfoot.json').clubes
+const patchDoClube = ler<Record<string, string | null>>('patch_clubes.json')
+const escalacoes = ler<Record<string, Escalado[]>>('escalacoes_2026.json')
+
+/** Clube do patch ligado a um clube da base (a tabela tem que cobrir todos os clubes). */
+function clubeNoPatch(id: string): ClubePatch | undefined {
+  if (!(id in patchDoClube)) throw new Error(`Clube fora de dados/coleta/patch_clubes.json: ${id}`)
+  const ref = patchDoClube[id]
+  if (ref && !patch[ref]) throw new Error(`Clube ${ref} nao esta em patch_brasfoot.json`)
+  return ref ? patch[ref] : undefined
+}
+const FONTE_PATCH = 'Patch de dados do Brasfoot (elenco mais recente que a Wikipedia, conferido com as sumulas da CBF de 2026)'
 
 const copasDoBrasil = new Map<string, Copa[]>()
 for (const [lista, clubes] of Object.entries(participantes).sort(([a], [b]) => a.localeCompare(b))) {
@@ -290,22 +480,35 @@ for (const c of brasil) {
   siglas.add(sigla)
   const daCbf = cbf.get(c.clube)
   const usarCbf = daCbf !== undefined
+  const id = slug(c.clube)
+  const doPatch = clubeNoPatch(id)
+  const generico = meioGenericoDo(c.jogadores)
+  const daFonte = usarCbf
+    ? daCbf.jogadores.map(rascunhoCbf)
+    : c.jogadores.map((j) => rascunhoWiki(j, c.wiki ?? 'pt', fichas[c.wiki ?? 'pt'], 'BRA', generico))
+  const { rascunhos, elencoDoPatch } = rascunhosDoClube(
+    daFonte.filter((r): r is Rascunho => r !== null),
+    doPatch,
+    escalacoes[c.clube],
+    'BRA',
+  )
   const clube: ClubeReal = {
-    id: slug(c.clube),
+    id,
     nome: c.clube,
     sigla,
     pais: 'BRA',
     uf: c.uf,
     divisao: c.serie,
     copas: copasDoBrasil.get(c.clube) ?? [],
-    fonte: usarCbf ? 'CBF: escalacoes oficiais de 2026' : `Wikipedia (${c.wiki ?? 'pt'}): ${c.fonte ?? c.artigo}`,
+    fonte: elencoDoPatch
+      ? FONTE_PATCH
+      : usarCbf
+        ? 'CBF: escalacoes oficiais de 2026'
+        : `Wikipedia (${c.wiki ?? 'pt'}): ${c.fonte ?? c.artigo}`,
+    ...dadosDoClube(doPatch),
   }
-  const generico = meioGenericoDo(c.jogadores)
-  const rascunhos = usarCbf
-    ? daCbf.jogadores.map(rascunhoCbf)
-    : c.jogadores.map((j) => rascunhoWiki(j, c.wiki ?? 'pt', fichas[c.wiki ?? 'pt'], 'BRA', generico))
   clubes.push(clube)
-  jogadores.push(...finalizarElenco(clube, rascunhos.filter((r): r is Rascunho => r !== null)))
+  jogadores.push(...finalizarElenco(clube, rascunhos))
 }
 const nomesNasCopas = [...copasDoBrasil.keys()].filter((n) => !brasil.some((c) => c.clube === n))
 if (nomesNasCopas.length) throw new Error(`Clubes das copas sem correspondencia: ${nomesNasCopas.join(', ')}`)
@@ -314,8 +517,13 @@ for (const c of estrangeiros) {
   if (c.jogadores.length === 0) continue
   const sigla = siglaAutomatica(c.clube, siglas)
   siglas.add(sigla)
+  const id = `${c.pais.toLowerCase()}-${slug(c.clube)}`
+  const doPatch = clubeNoPatch(id)
+  const generico = meioGenericoDo(c.jogadores)
+  const daFonte = c.jogadores.map((j) => rascunhoWiki(j, 'es', fichas.es, c.pais, generico)).filter((r): r is Rascunho => r !== null)
+  const { rascunhos } = rascunhosDoClube(daFonte, doPatch, undefined, c.pais)
   const clube: ClubeReal = {
-    id: `${c.pais.toLowerCase()}-${slug(c.clube)}`,
+    id,
     nome: c.clube,
     sigla,
     pais: c.pais,
@@ -323,11 +531,10 @@ for (const c of estrangeiros) {
     divisao: null,
     copas: [...new Set(c.copas.map((x) => COPA_DA_LISTA[x]))].sort(),
     fonte: `Wikipedia (es): ${c.fonte ?? c.artigo}`,
+    ...dadosDoClube(doPatch),
   }
   clubes.push(clube)
-  const generico = meioGenericoDo(c.jogadores)
-  const rascunhos = c.jogadores.map((j) => rascunhoWiki(j, 'es', fichas.es, c.pais, generico))
-  jogadores.push(...finalizarElenco(clube, rascunhos.filter((r): r is Rascunho => r !== null)))
+  jogadores.push(...finalizarElenco(clube, rascunhos))
 }
 
 const base: BaseReal = {
@@ -337,6 +544,7 @@ const base: BaseReal = {
   creditos: [
     'Elencos e fichas de jogadores: Wikipedia em portugues e em espanhol (pt.wikipedia.org, es.wikipedia.org), licenca Creative Commons Atribuicao-CompartilhaIgual 4.0 (CC BY-SA 4.0).',
     'Elencos dos clubes sem pagina de elenco na Wikipedia: escalacoes oficiais e paginas de atletas da Confederacao Brasileira de Futebol (www.cbf.com.br).',
+    'Posicao, pe, idade, caracteristicas e estrelas dos jogadores; cores, estadio, nivel e reputacao dos clubes; elencos onde a Wikipedia estava desatualizada: patch de dados do Brasfoot feito por fa (yzpeedro.github.io/brassfoot-patch), usado com autorizacao do autor.',
     'Campos listados em "estimados" nao vieram das fontes e foram estimados pelo montador; podem ser corrigidos na administracao.',
   ],
   clubes,
@@ -358,6 +566,10 @@ const conta = (lista: JogadorReal[], campo: CampoEstimado): number => lista.filt
 console.log(`${clubes.length} clubes, ${jogadores.length} jogadores -> ${SAIDA}`)
 console.log(
   `estimados: posicao ${conta(jogadores, 'posicao')}, nascimento ${conta(jogadores, 'nascimento')}, nacionalidade ${conta(jogadores, 'nacionalidade')}`,
+)
+console.log(
+  `com pe: ${jogadores.filter((j) => j.pe).length}, com caracteristicas: ${jogadores.filter((j) => j.caracteristicas.length).length}, ` +
+    `elencos do patch: ${clubes.filter((c) => c.fonte === FONTE_PATCH).map((c) => c.nome).join(', ') || 'nenhum'}`,
 )
 for (const c of clubes) {
   const l = porClube.get(c.id) ?? []

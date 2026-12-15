@@ -1,16 +1,24 @@
 // Base de clubes e jogadores REAIS (Secao 9 do CLAUDE.md): tipos e regras puras usadas pelo
 // montador `ferramentas/montarBaseReal.ts`, que junta a coleta bruta de `dados/coleta/`
-// (Wikipedia em portugues e espanhol + sumulas da CBF) num arquivo unico do jogo.
+// (Wikipedia em portugues e espanhol + sumulas da CBF + patch de dados do Brasfoot, com
+// autorizacao do autor) num arquivo unico do jogo.
 // Nada aqui sorteia nada: o mesmo material coletado gera sempre a mesma base (Regra R2).
 // Este arquivo nao importa codigo em tempo de execucao (so tipos), para rodar tambem no Node.
 
 import type { Divisao, Posicao } from '../tipos/dominio.ts'
 
 export type Pe = 'direito' | 'esquerdo' | 'ambos'
-export type FonteJogador = 'wikipedia-pt' | 'wikipedia-es' | 'cbf'
+export type FonteJogador = 'wikipedia-pt' | 'wikipedia-es' | 'cbf' | 'patch-brasfoot'
 export type Copa = 'libertadores' | 'sul-americana'
 /** Campos que nao vieram da fonte e foram estimados (o admin pode corrigir depois). */
 export type CampoEstimado = 'posicao' | 'nascimento' | 'nacionalidade'
+
+/** Pontos fortes no estilo Brasfoot (2 por jogador no patch). */
+export const CARACTERISTICAS = [
+  'colocacao', 'defesa-penalti', 'reflexo', 'saida-gol', 'armacao', 'cabeceio', 'cruzamento',
+  'desarme', 'drible', 'finalizacao', 'marcacao', 'passe', 'resistencia', 'velocidade',
+] as const
+export type Caracteristica = (typeof CARACTERISTICAS)[number]
 
 export interface ClubeReal {
   id: string
@@ -24,6 +32,13 @@ export interface ClubeReal {
   copas: Copa[]
   /** Pagina de onde veio o elenco. */
   fonte: string
+  /** Cores do clube (#rrggbb) para escudo e uniforme em pixel art; null se a fonte nao trouxer. */
+  cores: { primaria: string; secundaria: string } | null
+  estadio: { nome: string; capacidade: number | null } | null
+  /** Forca do clube na escala do patch (1 a 20). */
+  nivel: number | null
+  /** Tamanho/fama do clube na escala do patch (0 a 5). */
+  reputacao: number | null
 }
 
 export interface JogadorReal {
@@ -43,6 +58,10 @@ export interface JogadorReal {
   fonte: FonteJogador
   /** Titulo do artigo da Wikipedia (credito da fonte), quando existe. */
   artigo: string | null
+  /** Pontos fortes (patch do Brasfoot); vazio se o jogador nao estiver no patch. */
+  caracteristicas: Caracteristica[]
+  /** Craque marcado como "estrela" no patch. */
+  estrela: boolean
   estimados: CampoEstimado[]
 }
 
@@ -71,6 +90,8 @@ export const REGRAS_BASE_REAL = {
   titularidadesDeTitular: 5,
   /** Jogos minimos (nos ultimos 15) para manter um atleta da CBF cujo clube atual nao foi confirmado. */
   jogosMinimosSemConfirmacao: 3,
+  /** Ano a que se referem as idades do patch (temporada em que o patch foi feito). */
+  anoDasIdadesDoPatch: 2026,
 } as const
 
 // ---------------------------------------------------------------------------------------------
@@ -237,6 +258,98 @@ export function completarPosicoes(candidatos: readonly CandidatoPosicao[], pais:
 }
 
 // ---------------------------------------------------------------------------------------------
+// Patch de dados do Brasfoot
+
+const CARACTERISTICA_DO_PATCH: Readonly<Record<string, Caracteristica>> = {
+  colocacao: 'colocacao', 'defesa penalty': 'defesa-penalti', reflexo: 'reflexo', 'saida gol': 'saida-gol',
+  armacao: 'armacao', cabeceio: 'cabeceio', cruzamento: 'cruzamento', desarme: 'desarme', drible: 'drible',
+  finalizacao: 'finalizacao', marcacao: 'marcacao', passe: 'passe', resistencia: 'resistencia', velocidade: 'velocidade',
+}
+
+/** "Saída Gol" -> 'saida-gol'; null se nao for uma das 14 caracteristicas. */
+export function caracteristicaDoPatch(texto: string): Caracteristica | null {
+  return CARACTERISTICA_DO_PATCH[semAcento(texto).trim()] ?? null
+}
+
+/**
+ * Posicao a partir da posicao do patch (Goleiro, Lateral, Zagueiro, Meia, Atacante). O patch nao
+ * separa volante de meia: as caracteristicas decidem quando sao claras (desarme/marcacao = volante;
+ * armacao/drible/finalizacao = meia); senao fica o grupo MED para o equilibrio do elenco.
+ */
+export function posicaoDoPatch(posicao: string, caracteristicas: readonly Caracteristica[]): Posicao | GrupoPosicao | null {
+  const mapa: Record<string, Posicao> = { goleiro: 'GOL', lateral: 'LAT', zagueiro: 'ZAG', atacante: 'ATA' }
+  const p = semAcento(posicao).trim()
+  if (mapa[p]) return mapa[p]
+  if (p !== 'meia') return null
+  if (caracteristicas.some((c) => c === 'desarme' || c === 'marcacao')) return 'VOL'
+  if (caracteristicas.some((c) => c === 'armacao' || c === 'drible' || c === 'finalizacao')) return 'MEI'
+  return 'MED'
+}
+
+/** Posicao exata e compativel com a do patch? (Meia do patch serve para VOL e MEI.) */
+export function posicaoCombinaComPatch(posicao: Posicao, doPatch: Posicao | GrupoPosicao): boolean {
+  if (posicao === doPatch) return true
+  if (doPatch === 'MED' || doPatch === 'VOL' || doPatch === 'MEI') return posicao === 'VOL' || posicao === 'MEI'
+  return false
+}
+
+/**
+ * Nota de 0 a 3 de que dois nomes sao o mesmo jogador (fontes escrevem diferente:
+ * "De Arrascaeta" x "Giorgian de Arrascaeta", "Rossi" x "Agustin Rossi").
+ * 3 = mesmo nome; 2 = sobrenome e inicial (ou nome do patch contido no nome completo);
+ * 1 = so um apelido parecido (fraco: so vale com a posicao conferindo); 0 = diferentes.
+ */
+export function semelhancaDeNome(nome: string, nomeCompleto: string | null, outro: string): number {
+  const norm = (t: string): string[] => semAcento(t).split(/[^a-z0-9]+/).filter(Boolean)
+  const o = norm(outro)
+  if (o.length === 0) return 0
+  const n = norm(nome)
+  const c = norm(nomeCompleto ?? '')
+  const igual = (a: string[]): boolean => a.length > 0 && a.join(' ') === o.join(' ')
+  if (igual(n) || igual(c)) return 3
+  const todos = new Set([...n, ...c])
+  if (o.length >= 2 && o.every((t) => todos.has(t))) return 2
+  if (n.length >= 2 && o.length >= 2 && n[n.length - 1] === o[o.length - 1] && n[0][0] === o[0][0]) return 2
+  if (n.length === 1 && n[0].length >= 5 && o.includes(n[0])) return 1
+  if (o.length === 1 && o[0].length >= 5 && n.includes(o[0])) return 1
+  return 0
+}
+
+/**
+ * Pares (indice em `a`, indice em `b`, nota) do mesmo jogador em duas listas do mesmo clube, um
+ * para um, das notas mais altas para as mais baixas. Deterministico (empates pela ordem das listas).
+ */
+export function casarElencos(
+  a: readonly { nome: string; nomeCompleto: string | null }[],
+  b: readonly string[],
+): { a: number; b: number; nota: number }[] {
+  const candidatos: { a: number; b: number; nota: number }[] = []
+  a.forEach((x, i) =>
+    b.forEach((y, k) => {
+      const nota = semelhancaDeNome(x.nome, x.nomeCompleto, y)
+      if (nota > 0) candidatos.push({ a: i, b: k, nota })
+    }),
+  )
+  candidatos.sort((x, y) => y.nota - x.nota || x.a - y.a || x.b - y.b)
+  const usadosA = new Set<number>()
+  const usadosB = new Set<number>()
+  const pares: { a: number; b: number; nota: number }[] = []
+  for (const c of candidatos) {
+    if (usadosA.has(c.a) || usadosB.has(c.b)) continue
+    usadosA.add(c.a)
+    usadosB.add(c.b)
+    pares.push(c)
+  }
+  return pares.sort((x, y) => x.a - y.a)
+}
+
+/** Nascimento aproximado (1o de julho) de quem tinha `idade` anos no ano das idades do patch. */
+export function nascimentoPelaIdadeDoPatch(idade: number): string | null {
+  if (!Number.isInteger(idade) || idade < 15 || idade > 48) return null
+  return `${REGRAS_BASE_REAL.anoDasIdadesDoPatch - idade}-07-01`
+}
+
+// ---------------------------------------------------------------------------------------------
 // Outros campos das fichas
 
 export function peDoTexto(texto: string): Pe | null {
@@ -297,6 +410,11 @@ const NOME_PARA_FIFA: ReadonlyArray<readonly [RegExp, string]> = [
   [/espan|espanh/, 'ESP'], [/portug/, 'POR'], [/ital/, 'ITA'], [/franc/, 'FRA'], [/alem/, 'GER'], [/nueva zelanda|nova zelandia/, 'NZL'],
   [/armeni/, 'ARM'], [/nigeri/, 'NGA'], [/ghan|gana/, 'GHA'], [/angol/, 'ANG'], [/camar/, 'CMR'], [/dominican/, 'DOM'],
   [/japon|japao|japones/, 'JPN'], [/costa ric|costarric/, 'CRC'], [/hondur/, 'HON'], [/salvador/, 'SLV'], [/cabo verde/, 'CPV'],
+  [/marrocos|marruecos|marroqui/, 'MAR'], [/arabia saudita/, 'KSA'], [/guine-bissau|guinea-bisau/, 'GNB'], [/guine|guinea/, 'GUI'],
+  [/porto rico|puerto rico/, 'PUR'], [/malasia/, 'MAS'], [/holanda|paises baixos|paises bajos|neerland/, 'NED'],
+  [/inglaterra|ingles/, 'ENG'], [/siria/, 'SYR'], [/hong kong/, 'HKG'], [/belgica|belga/, 'BEL'], [/croacia|croata/, 'CRO'],
+  [/dinamarca|dinamarques/, 'DEN'], [/suecia|sueco/, 'SWE'], [/senegal/, 'SEN'], [/haiti/, 'HAI'], [/palestin/, 'PLE'],
+  [/guatemal/, 'GUA'],
 ]
 
 /** Nacionalidade (1a citada) em codigo FIFA: {{ARGn|o}}, "COL", "Paraguay", "[[Nacionalidad uruguaya|Uruguaya]]". */

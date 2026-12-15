@@ -1,7 +1,7 @@
 // Confere o arquivo gerado por `ferramentas/montarBaseReal.ts` (nunca editar a mao: Regra R2.8).
 import { describe, expect, it } from 'vitest'
 import { CLUBES_POR_DIVISAO, DIVISOES } from '../lib/divisoes'
-import { idadeEm, SIGLAS_DE_PAISES, type BaseReal } from '../lib/baseReal'
+import { CARACTERISTICAS, idadeEm, SIGLAS_DE_PAISES, type BaseReal } from '../lib/baseReal'
 import { POSICOES } from '../tipos/dominio'
 import texto from './baseReal.json?raw'
 
@@ -15,6 +15,7 @@ describe('base real', () => {
     expect(base.versao).toBe(1)
     expect(base.creditos.join(' ')).toContain('CC BY-SA 4.0')
     expect(base.creditos.join(' ')).toContain('cbf.com.br')
+    expect(base.creditos.join(' ')).toContain('autorizacao do autor')
   })
 
   it('tem os 64 clubes brasileiros nas divisoes certas', () => {
@@ -48,6 +49,16 @@ describe('base real', () => {
     }
   })
 
+  it('dados dos clubes vindos do patch estao nas faixas certas', () => {
+    for (const c of base.clubes) {
+      if (c.cores) expect(c.cores.primaria + c.cores.secundaria, c.nome).toMatch(/^#[0-9a-f]{6}#[0-9a-f]{6}$/)
+      if (c.nivel !== null) expect(c.nivel >= 1 && c.nivel <= 20, c.nome).toBe(true)
+      if (c.reputacao !== null) expect(c.reputacao >= 0 && c.reputacao <= 5, c.nome).toBe(true)
+      if (c.estadio) expect(c.estadio.nome.length, c.nome).toBeGreaterThanOrEqual(2)
+    }
+    expect(brasileiros.every((c) => c.cores !== null && c.nivel !== null)).toBe(true)
+  })
+
   it('todo jogador tem dados validos', () => {
     const clubes = new Set(base.clubes.map((c) => c.id))
     for (const j of base.jogadores) {
@@ -61,6 +72,7 @@ describe('base real', () => {
       expect(idade >= 15 && idade <= 48, `${j.id} tem ${idade} anos`).toBe(true)
       expect(j.nacionalidade, j.id).toMatch(/^[A-Z]{3}$/)
       if (j.alturaCm !== null) expect(j.alturaCm >= 150 && j.alturaCm <= 215, j.id).toBe(true)
+      expect(j.caracteristicas.length <= 2 && j.caracteristicas.every((c) => CARACTERISTICAS.includes(c)), j.id).toBe(true)
     }
   })
 

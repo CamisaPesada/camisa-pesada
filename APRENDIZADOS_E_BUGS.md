@@ -200,3 +200,8 @@
 * Sintoma: o teste da base reprovou um jogador da Ponte Preta com nascimento "1992-120-23".
 * Causa Raiz: a propria Wikipedia tinha um erro de digitacao (`{{edad|23|120|1992}}`) e o montador confiava nas datas das paginas de elenco e da CBF sem validar; so as datas das fichas passavam por `nascimentoDoTexto`.
 * Regra Preventiva: TODA data que entra na base passa por `nascimentoDoTexto` (que valida ano, mes e dia), venha de onde vier; data invalida vira "estimada" em vez de entrar errada.
+
+### [2026-12-15] - Elencos velhos da Wikipedia em espanhol entrando como atuais (Fortaleza de 2025, Londrina de 2024)
+* Sintoma: ao cruzar a base com o patch do Brasfoot, 18 clubes brasileiros tinham menos da metade dos jogadores em comum; o Fortaleza ainda trazia Pochettino, Lucero e Yago Pikachu (elenco de 2025) e a pagina do Londrina dizia "Plantilla 2024".
+* Causa Raiz: a coleta aceitava qualquer pagina de elenco como atual. Muitas paginas em espanhol de clubes brasileiros nao sao atualizadas ha 1 ou 2 temporadas, e as datas escritas nelas nao sao confiaveis (o Novorizontino cita 2026 e mesmo assim esta velho). Ja o patch esta atual nos clubes grandes e velho em varios pequenos (ABC com 1 jogador em comum com as sumulas de 2026): nenhuma fonte e sempre a mais nova.
+* Regra Preventiva: quando duas fontes de elenco discordam, um juiz neutro decide: as sumulas da CBF dos ultimos jogos de 2026 (`dados/coleta/conferir_escalacoes.py` -> `escalacoes_2026.json`). Vale o elenco que tiver mais jogadores que entraram em campo (`rascunhosDoClube` no montador). Nunca escolher a fonte pela data escrita na pagina.
