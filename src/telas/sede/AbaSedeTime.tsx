@@ -1,5 +1,5 @@
 // Aba 1 da Sede: identidade do clube, proximo adversario, Gazeta, Sala de Trofeus e resumo do elenco.
-import { CalendarDays, Newspaper, Trophy } from 'lucide-react'
+import { CalendarDays, Hammer, Newspaper, Trophy } from 'lucide-react'
 import { useState } from 'react'
 import { CamisaPixel } from '../../componentes/CamisaPixel'
 import { Dica } from '../../componentes/Dica'
@@ -9,6 +9,8 @@ import { formatoDivisao, rodadasPrimeiraFase } from '../../lib/divisoes'
 import { ELENCO_MINIMO } from '../../lib/economia'
 import { formatarDinheiro } from '../../lib/formatacao'
 import { UF_POR_SIGLA } from '../../lib/geografia'
+import { situacaoEdicao } from '../../lib/identidadeClube'
+import { navegar } from '../../lib/rota'
 import { NOME_POSICAO, POSICOES, type Clube, type Jogador, type LigaResumo } from '../../tipos/dominio'
 
 interface Props {
@@ -26,7 +28,30 @@ const NOME_ARQUETIPO = {
   olheiro: 'O Olheiro',
 } as const
 
-function CardIdentidade({ clube }: { clube: Clube }) {
+function BotaoForja({ clube, liga }: { clube: Clube; liga: LigaResumo }) {
+  const situacao = situacaoEdicao(clube, liga)
+  const abrir = () => navegar({ tela: 'forja', ligaId: liga.id, clubeId: clube.id })
+  if (!clube.forjaConcluida) {
+    return (
+      <button type="button" className="botao-pixel verde" onClick={abrir}>
+        <Hammer size={14} strokeWidth={3} /> Forjar o Clube
+      </button>
+    )
+  }
+  if (!situacao.pode) return <p className="font-texto text-[13px] text-apagado">{situacao.motivo}</p>
+  return (
+    <div className="flex flex-col items-center gap-1">
+      <button type="button" className="botao-pixel fantasma" onClick={abrir}>
+        <Hammer size={14} strokeWidth={3} /> Mudar na Forja
+      </button>
+      <p className="font-texto text-[12px] text-apagado">
+        {situacao.livre ? 'Livre até a 1ª rodada do campeonato.' : 'Com o campeonato rolando: 1 mudança por temporada.'}
+      </p>
+    </div>
+  )
+}
+
+function CardIdentidade({ clube, liga }: { clube: Clube; liga: LigaResumo }) {
   return (
     <section className="caixa-rpg flex flex-col items-center gap-3 text-center">
       <EscudoPixel escudo={clube.escudo} escala={4} titulo={`Escudo do ${clube.nome}`} />
@@ -57,6 +82,7 @@ function CardIdentidade({ clube }: { clube: Clube }) {
           {clube.arquetipo ? NOME_ARQUETIPO[clube.arquetipo] : <span className="text-ouro">a definir na Forja do Clube</span>}
         </p>
       </div>
+      <BotaoForja clube={clube} liga={liga} />
     </section>
   )
 }
@@ -215,7 +241,7 @@ export function AbaSedeTime({ clube, liga, clubes, elenco, livres }: Props) {
   return (
     <div className="grid gap-6 lg:grid-cols-[320px_1fr]">
       <div className="space-y-6">
-        <CardIdentidade clube={clube} />
+        <CardIdentidade clube={clube} liga={liga} />
         <SalaDeTrofeus clube={clube} />
       </div>
       <div className="space-y-6">

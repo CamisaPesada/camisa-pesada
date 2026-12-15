@@ -18,6 +18,7 @@ import type {
   OrigemJogador,
   Perfil,
   Posicao,
+  ReceitaEscudo,
   StatusLiga,
   TracoRPG,
   Uniforme,
@@ -70,6 +71,7 @@ interface LinhaClube {
   arquetipo: Arquetipo | null
   forja_concluida: boolean
   identidade_editada_temporada: number | null
+  escudo_receita: ReceitaEscudo | null
   estadio_arquibancada: number
   estadio_gramado: number
   estadio_ct: number
@@ -147,6 +149,7 @@ function clubeDoBanco(c: LinhaClube): Clube {
     arquetipo: c.arquetipo,
     forjaConcluida: c.forja_concluida,
     identidadeEditadaTemporada: c.identidade_editada_temporada ?? null,
+    receitaEscudo: c.escudo_receita ?? null,
     estadio: {
       arquibancada: c.estadio_arquibancada,
       gramado: c.estadio_gramado,
@@ -410,6 +413,7 @@ export function criarRepoSupabase(): Repositorio {
         p_lema: dados.lema,
         p_nome_estadio: dados.nomeEstadio,
         p_escudo: dados.escudo,
+        p_escudo_receita: dados.receitaEscudo,
       })
       if (error) throw erroAmigavel(error)
       return clubeDoBanco(data as LinhaClube)

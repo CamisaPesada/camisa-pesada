@@ -7,6 +7,7 @@ export type TelaDica =
   | 'entrada'
   | 'painel'
   | 'lobby'
+  | 'forja'
   | 'jogadores'
   | 'sede_time'
   | 'sede_mercado'
@@ -18,6 +19,7 @@ export const DICAS: Record<TelaDica, readonly [string, string]> = {
   entrada: ['Bem-vindo, professor! Escolha um apelido', 'e um PIN de 4 números para guardar seu clube.'],
   painel: ['Crie uma liga e mande o código aos amigos,', 'ou entre numa liga aberta logo abaixo.'],
   lobby: ['Toda carreira começa na Série C: você entra no lugar do clube mais fraco.', 'Os outros clubes reais ficam com a IA.'],
+  forja: ['Aqui nasce o seu clube! Vá passo a passo:', 'nome, forma, cores, símbolo e, se quiser, retoques a mão.'],
   jogadores: ['Cole o CSV/JSON ou gere 120 atletas de teste.', 'Preço e salário saem direto do OVR.'],
   sede_time: ['Esta é a sua Sede. O botão amarelo piscando', 'sempre mostra o próximo passo.'],
   sede_mercado: ['Elenco mínimo: 18 atletas. O cadeado guarda', 'dinheiro para você nunca ficar sem time.'],

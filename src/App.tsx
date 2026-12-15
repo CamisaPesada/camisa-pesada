@@ -8,6 +8,7 @@ import { useJogo } from './contexto/useJogo'
 import { useRota } from './lib/rota'
 import { TelaBancoDeDados } from './telas/banco/TelaBancoDeDados'
 import { TelaEntrada } from './telas/TelaEntrada'
+import { TelaForja } from './telas/forja/TelaForja'
 import { TelaLobby } from './telas/TelaLobby'
 import { TelaSede } from './telas/sede/TelaSede'
 
@@ -28,7 +29,7 @@ function Roteador() {
   // Banco de Dados: so dados publicos dos clubes reais, abre mesmo sem login
   if (rota.tela === 'banco') return <TelaBancoDeDados key="banco" clubeId={rota.clubeId} jogadorId={rota.jogadorId} />
   if (carregandoSessao) return <Carregando texto="Conectando" />
-  // Lobby e Sede exigem login. A URL e mantida: depois do login o tecnico
+  // Lobby, Forja e Sede exigem login. A URL e mantida: depois do login o tecnico
   // cai direto na liga do link que recebeu do amigo.
   if (!perfil) return <TelaEntrada />
   switch (rota.tela) {
@@ -36,6 +37,8 @@ function Roteador() {
       return <TelaEntrada />
     case 'lobby':
       return <TelaLobby key={rota.ligaId} ligaId={rota.ligaId} aba={rota.aba} />
+    case 'forja':
+      return <TelaForja key={`${rota.ligaId}/${rota.clubeId}`} ligaId={rota.ligaId} clubeId={rota.clubeId} />
     case 'sede':
       return <TelaSede key={rota.ligaId} ligaId={rota.ligaId} aba={rota.aba} />
   }

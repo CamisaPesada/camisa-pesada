@@ -1030,9 +1030,9 @@ const PADROES_DO_SORTEIO: readonly PadraoEscudo[] = ['liso', 'listras', 'metade'
 /** Cores claras que funcionam como "detalhe" sobre a faixa escura. */
 export const CORES_DETALHE_CLARAS: readonly number[] = [1, 8, 9, 3, 15, 21, 23]
 
-/** Sorteia um escudo completo a partir das cores (indices da paleta) do clube. */
-export function sortearEscudo(rng: Rng, primaria: number, secundaria: number, detalhe: number, sigla: string): Escudo {
-  return gerarEscudo({
+/** Sorteia as escolhas de um escudo (forma, fundo, moldura, simbolo) a partir das cores do clube. */
+export function sortearOpcoesEscudo(rng: Rng, primaria: number, secundaria: number, detalhe: number, sigla: string): OpcoesEscudo {
+  return {
     moldura: rng.escolher(MOLDURAS_DO_SORTEIO),
     padrao: rng.escolher(PADROES_DO_SORTEIO),
     primaria,
@@ -1041,5 +1041,10 @@ export function sortearEscudo(rng: Rng, primaria: number, secundaria: number, de
     anel: rng.escolher([9, 9, 8, 1, 3]),
     simbolo: rng.escolher(SIMBOLOS_DO_SORTEIO),
     sigla,
-  })
+  }
+}
+
+/** Sorteia um escudo completo a partir das cores (indices da paleta) do clube. */
+export function sortearEscudo(rng: Rng, primaria: number, secundaria: number, detalhe: number, sigla: string): Escudo {
+  return gerarEscudo(sortearOpcoesEscudo(rng, primaria, secundaria, detalhe, sigla))
 }

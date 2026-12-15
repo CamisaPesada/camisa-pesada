@@ -148,6 +148,7 @@ export function criarRepoLocal(): Repositorio {
         arquetipo: null,
         forjaConcluida: false,
         identidadeEditadaTemporada: null,
+        receitaEscudo: null,
         estadio: { arquibancada: 1, gramado: 1, ct: 1, iluminacao: 1 },
         caixa: 0,
         moral: 70,
@@ -229,6 +230,7 @@ export function criarRepoLocal(): Repositorio {
         caixa: liga.orcamentoInicial,
         forjaConcluida: false,
         identidadeEditadaTemporada: null,
+        receitaEscudo: null,
         arquetipo: null,
       })
       if (clube.realId !== null) {
@@ -275,6 +277,7 @@ export function criarRepoLocal(): Repositorio {
         lema: d.lema,
         nomeEstadio: d.nomeEstadio,
         escudo: d.escudo,
+        receitaEscudo: d.receitaEscudo,
         forjaConcluida: true,
         identidadeEditadaTemporada: livre ? clube.identidadeEditadaTemporada : liga.temporadaAtual,
       })

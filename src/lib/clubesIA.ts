@@ -4,7 +4,7 @@
 import type { Divisao, NovoClube } from '../tipos/dominio'
 import { CLUBES_POR_DIVISAO, DIVISOES, TOTAL_CLUBES } from './divisoes'
 import { CIDADES_SEDE, type Cidade } from './geografia'
-import { CORES_DETALHE_CLARAS, sortearEscudo } from './escudo'
+import { CORES_DETALHE_CLARAS, gerarEscudo, sortearEscudo, sortearOpcoesEscudo } from './escudo'
 import { semAcentos } from './formatacao'
 import { PALETA_RETRO } from './paleta'
 import { criarRng, hashSeed, type Rng } from './prng'
@@ -145,8 +145,11 @@ export function gerarIdentidadeProvisoria(seed: number, sigla: string) {
   const combo = r.escolher(COMBOS_CORES)
   const detalhe = CORES_DETALHE_CLARAS.includes(combo[2]) ? combo[2] : 1
   const titular = sortearUniformeTitular(r, [PALETA_RETRO[combo[0]], PALETA_RETRO[combo[1]], PALETA_RETRO[combo[2]]])
+  // Mesma ordem de sorteio de sempre (Regra R2): as escolhas do escudo abrem a Forja do Clube
+  const opcoesEscudo = sortearOpcoesEscudo(r, combo[0], combo[1], detalhe, sigla)
   return {
-    escudo: sortearEscudo(r, combo[0], combo[1], detalhe, sigla),
+    escudo: gerarEscudo(opcoesEscudo),
+    opcoesEscudo,
     uniformeTitular: titular,
     uniformeReserva: sortearUniformeReserva(r, titular),
   }

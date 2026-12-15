@@ -473,6 +473,8 @@ create unique index if not exists clubes_real_unico on public.clubes (liga_id, r
 -- 2026-12-15: Marco 2, Forja do Clube. Escudo e identidade livres ate o campeonato comecar; depois,
 -- 1 mudanca por temporada (temporada da ultima mudanca; null = nunca mudou com o campeonato rolando).
 alter table public.clubes add column if not exists identidade_editada_temporada integer;
+-- Receita do escudo (forma, fundo, cores, simbolo e retoques) para reabrir a Forja com as mesmas escolhas
+alter table public.clubes add column if not exists escudo_receita jsonb;
 
 -- ---------------------------------------------------------------------
 -- 8. ATUALIZACAO AUTOMATICA DE atualizado_em
@@ -748,7 +750,8 @@ create or replace function public.salvar_identidade_clube(
   p_fundacao integer,
   p_lema text,
   p_nome_estadio text,
-  p_escudo jsonb
+  p_escudo jsonb,
+  p_escudo_receita jsonb
 )
 returns public.clubes
 language plpgsql
@@ -804,6 +807,10 @@ begin
   if not public.escudo_valido(p_escudo) then
     raise exception 'Escudo inválido: refaça o desenho.';
   end if;
+  if p_escudo_receita is not null
+     and (jsonb_typeof(p_escudo_receita) <> 'object' or octet_length(p_escudo_receita::text) > 2000) then
+    raise exception 'Receita do escudo inválida.';
+  end if;
 
   v_livre := v_liga.status in ('lobby', 'mercado');
   if not v_livre then
@@ -826,6 +833,7 @@ begin
     lema = v_lema,
     nome_estadio = v_estadio,
     escudo = p_escudo,
+    escudo_receita = p_escudo_receita,
     forja_concluida = true,
     identidade_editada_temporada = case when v_livre then identidade_editada_temporada else v_liga.temporada_atual end
   where id = p_clube
@@ -987,8 +995,8 @@ revoke all on function public.entrar_com_apelido(text, text) from public, anon;
 grant execute on function public.entrar_com_apelido(text, text) to authenticated;
 revoke all on function public.assumir_vaga(uuid, text, text, text, text, double precision, double precision, jsonb, jsonb, jsonb) from public, anon;
 grant execute on function public.assumir_vaga(uuid, text, text, text, text, double precision, double precision, jsonb, jsonb, jsonb) to authenticated;
-revoke all on function public.salvar_identidade_clube(uuid, text, text, text, text, double precision, double precision, integer, text, text, jsonb) from public, anon;
-grant execute on function public.salvar_identidade_clube(uuid, text, text, text, text, double precision, double precision, integer, text, text, jsonb) to authenticated;
+revoke all on function public.salvar_identidade_clube(uuid, text, text, text, text, double precision, double precision, integer, text, text, jsonb, jsonb) from public, anon;
+grant execute on function public.salvar_identidade_clube(uuid, text, text, text, text, double precision, double precision, integer, text, text, jsonb, jsonb) to authenticated;
 revoke all on function public.escudo_valido(jsonb) from public, anon;
 grant execute on function public.escudo_valido(jsonb) to authenticated;
 revoke all on function public.distribuir_elencos_reais(uuid) from public, anon;

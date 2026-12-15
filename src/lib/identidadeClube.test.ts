@@ -15,6 +15,7 @@ const certo: DadosIdentidade = {
   lema: 'Raça, suor e barro',
   nomeEstadio: 'Alçapão do Barro',
   escudo,
+  receitaEscudo: { moldura: 'classico', padrao: 'liso', primaria: 13, secundaria: 1, detalhe: 8, anel: 9, simbolo: 'galo', retoques: '-'.repeat(1024) },
 }
 const nenhuma = new Set<string>()
 const problema = (mudanca: Partial<DadosIdentidade>, siglas = nenhuma) => problemaNaIdentidade({ ...certo, ...mudanca }, siglas, 2026)

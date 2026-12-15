@@ -2,11 +2,12 @@
 import { ChevronRight } from 'lucide-react'
 import { navegar, type AbaSede } from '../../lib/rota'
 import { som } from '../../lib/som'
-import type { Jogador, LigaResumo } from '../../tipos/dominio'
+import type { Clube, Jogador, LigaResumo } from '../../tipos/dominio'
 import { ELENCO_MINIMO } from '../../lib/economia'
 
 interface Props {
   liga: LigaResumo
+  clube: Clube
   souCriador: boolean
   elenco: Jogador[]
   abaAtual: AbaSede
@@ -17,7 +18,11 @@ interface Acao {
   executar: () => void
 }
 
-function proximaAcao({ liga, souCriador, elenco, abaAtual }: Props): Acao {
+function proximaAcao({ liga, clube, souCriador, elenco, abaAtual }: Props): Acao {
+  // Antes de tudo, o clube precisa nascer: escudo, cores e estadio na Forja do Clube
+  if (!clube.forjaConcluida) {
+    return { texto: 'Forjar o Clube', executar: () => navegar({ tela: 'forja', ligaId: liga.id, clubeId: clube.id }) }
+  }
   if (liga.status === 'lobby') {
     if (souCriador && liga.totalJogadores === 0) {
       return { texto: 'Importar Jogadores', executar: () => navegar({ tela: 'lobby', ligaId: liga.id, aba: 'jogadores' }) }
