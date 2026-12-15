@@ -1,9 +1,12 @@
 // Tela 2: Forja do Clube (Marco 2, opcao B "Passo a passo" aprovada pelo dono em 2026-12-15).
 // 1. Nome e cidade -> 2. Forma -> 3. Fundo e cores -> 4. Simbolo -> 5. Retoques (Bancada do
-// Artista) -> 6. Uniforme titular -> 7. Uniforme reserva (Estudio) -> Cerimonia de Fundacao. O rascunho fica no navegador a cada mudanca (sobrevive ao F5).
-// Na vaga livre, o passo 1 assina o contrato (assumirVaga); o ultimo passo salva a identidade.
+// Artista) -> 6. Uniforme titular -> 7. Uniforme reserva (Estudio) -> 8. Arquetipo (contratos) ->
+// Cerimonia de Fundacao. O rascunho fica no navegador a cada mudanca (sobrevive ao F5).
+// Na vaga livre, o passo 1 assina o contrato da vaga (assumirVaga); o ultimo passo assina o contrato
+// do tecnico (definirArquetipo, com o aperto de maos em tela cheia) e salva a identidade.
 import { ArrowLeft, ChevronLeft, ChevronRight, Dices, Flag, Hammer, Save, Shuffle } from 'lucide-react'
-import { useCallback, useEffect, useMemo, useState } from 'react'
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
+import { ApertoDeMaos } from '../../componentes/ApertoDeMaos'
 import { BonecoPixel } from '../../componentes/BonecoPixel'
 import { BotaoTema } from '../../componentes/BotaoTema'
 import { CamisaPixel } from '../../componentes/CamisaPixel'
@@ -12,7 +15,7 @@ import { Carregando } from '../../componentes/Carregando'
 import { Tutor } from '../../componentes/Tutor'
 import { useDadosLiga } from '../../contexto/useDadosLiga'
 import { useJogo } from '../../contexto/useJogo'
-import { sortearAparencia, type Aparencia } from '../../lib/boneco'
+import { sortearAparencia } from '../../lib/boneco'
 import { siglaLegivel, type Retoques } from '../../lib/editorEscudo'
 import { LISTA_MOLDURAS, LISTA_PADROES_ESCUDO, LISTA_SIMBOLOS, MOLDURAS, NOMES_PADROES_ESCUDO, SIMBOLOS, type SimboloId } from '../../lib/escudo'
 import {
@@ -22,6 +25,7 @@ import {
   escudoMontado,
   identidadeDoRascunho,
   lerRascunho,
+  PASSO_ARQUETIPO,
   PASSO_RESERVA,
   PASSO_TITULAR,
   PASSOS_FORJA,
@@ -36,9 +40,10 @@ import { PALETA_RETRO } from '../../lib/paleta'
 import { criarRng, hashSeed } from '../../lib/prng'
 import { navegar } from '../../lib/rota'
 import { som } from '../../lib/som'
-import type { Clube, DadosIdentidade, LigaResumo, Perfil, Uniforme } from '../../tipos/dominio'
+import type { Arquetipo, Clube, DadosIdentidade, LigaResumo, Perfil, Uniforme } from '../../tipos/dominio'
 import { BancadaArtista } from './BancadaArtista'
-import { CerimoniaFundacao } from './CerimoniaFundacao'
+import { CerimoniaFundacao, type Fundacao } from './CerimoniaFundacao'
+import { PassoArquetipo } from './PassoArquetipo'
 import { PassoIdentidade } from './PassoIdentidade'
 import { PassoUniforme } from './PassoUniforme'
 import { BarraPassos, GradeEscolhas, PreviaEscudo, SeletorCor } from './PecasForja'
@@ -51,6 +56,7 @@ const EXPLICACAO_PASSO = [
   'Opcional: retoque pixel a pixel. Se não quiser mexer, é só avançar.',
   'O uniforme principal: padrão, cores, gola, manga, calção, meião e patrocínio. O jogador ao lado mostra como fica.',
   'O uniforme reserva: usado fora de casa quando as camisas dos dois times se confundem.',
+  'Quem é você no comando? Escolha o contrato de técnico: o bônus vale para sempre.',
 ]
 
 const SEM_SIMBOLO = 'nenhum'
@@ -87,9 +93,9 @@ export function TelaForja({ ligaId, clubeId }: { ligaId: string; clubeId: string
   const { perfil } = useJogo()
   const { liga, clubes, carregando, erro, recarregar } = useDadosLiga(ligaId)
   // Fica acima das checagens: depois de salvar, o clube muda (forja concluida) e a festa continua
-  const [fundado, setFundado] = useState<{ clube: DadosIdentidade; aparencia: Aparencia } | null>(null)
+  const [fundado, setFundado] = useState<Fundacao | null>(null)
 
-  if (fundado) return <CerimoniaFundacao ligaId={ligaId} clube={fundado.clube} aparencia={fundado.aparencia} />
+  if (fundado) return <CerimoniaFundacao ligaId={ligaId} fundacao={fundado} />
   if (carregando) return <Carregando texto="Acendendo a Forja" />
   if (erro || !liga || !perfil) return <Bloqueio ligaId={ligaId} texto={erro ?? 'Liga não encontrada.'} irPara={null} />
   const clube = clubes.find((c) => c.id === clubeId)
@@ -104,7 +110,7 @@ interface PropsForja {
   clubes: Clube[]
   perfil: Perfil
   aoAssinar: () => Promise<void>
-  aoFundar: (fundado: { clube: DadosIdentidade; aparencia: Aparencia }) => void
+  aoFundar: (fundado: Fundacao) => void
 }
 
 function Forja({ liga, clube, clubes, perfil, aoAssinar, aoFundar }: PropsForja) {
@@ -122,6 +128,9 @@ function Forja({ liga, clube, clubes, perfil, aoAssinar, aoFundar }: PropsForja)
   const [enviando, setEnviando] = useState(false)
   // Depois de assinar, o clube ainda pode chegar sem dono por alguns instantes (tempo real)
   const [assinou, setAssinou] = useState(false)
+  // Aperto de maos em tela cheia enquanto o contrato do tecnico e gravado
+  const [aperto, setAperto] = useState<Arquetipo | null>(null)
+  const fimDoAperto = useRef<(() => void) | null>(null)
 
   const dono = clube.donoId === perfil.id || assinou
   const passo = dono ? r.passo : 0
@@ -142,7 +151,9 @@ function Forja({ liga, clube, clubes, perfil, aoAssinar, aoFundar }: PropsForja)
   const mudarTitular = useCallback((titular: Uniforme) => setR((atual) => ({ ...atual, titular })), [])
   const mudarReserva = useCallback((reserva: Uniforme) => setR((atual) => ({ ...atual, reserva })), [])
   const coresEscudo: [string, string, string] = [PALETA_RETRO[r.escudo.primaria], PALETA_RETRO[r.escudo.secundaria], PALETA_RETRO[r.escudo.detalhe]]
-  const noEstudio = passo >= PASSO_TITULAR
+  const noEstudio = passo === PASSO_TITULAR || passo === PASSO_RESERVA
+  // contrato que vale: o gravado no banco (definitivo) ou o escolhido agora no passo 8
+  const arquetipo = clube.arquetipo ?? r.arquetipo
   const outroJogador = () => {
     som.clique()
     setJogador((j) => j + 1)
@@ -221,22 +232,39 @@ function Forja({ liga, clube, clubes, perfil, aoAssinar, aoFundar }: PropsForja)
   const salvar = async () => {
     const identidade = conferir()
     if (!identidade) return
+    if (!arquetipo) {
+      som.erro()
+      avisar('Escolha um dos 4 contratos de técnico.', 'erro')
+      return
+    }
+    // contrato novo: o aperto de maos comeca ja (no clique, com som) enquanto o banco grava
+    const novoContrato = clube.arquetipo === null
+    const apertoAcabou = novoContrato
+      ? new Promise<void>((resolver) => {
+          fimDoAperto.current = resolver
+        })
+      : Promise.resolve()
     setEnviando(true)
+    if (novoContrato) setAperto(arquetipo)
     try {
+      if (novoContrato) await repo.definirArquetipo(clube.id, arquetipo)
       await repo.salvarIdentidade(clube.id, identidade)
       try {
         localStorage.removeItem(chaveRascunho(clube.id))
       } catch {
         // sem acesso ao navegador: o rascunho velho so e ignorado na proxima vez
       }
+      await apertoAcabou
       if (jaFundado) {
         som.confirmar()
-        avisar('Identidade do clube atualizada!', 'sucesso')
+        avisar(novoContrato ? 'Contrato assinado e identidade do clube atualizada!' : 'Identidade do clube atualizada!', 'sucesso')
         navegar({ tela: 'sede', ligaId: liga.id, aba: 'time' })
       } else {
-        aoFundar({ clube: identidade, aparencia })
+        aoFundar({ clube: identidade, aparencia, arquetipo, assinatura: perfil.apelido })
       }
     } catch (e) {
+      setAperto(null)
+      fimDoAperto.current = null
       som.erro()
       avisar(e instanceof Error ? e.message : 'Não foi possível salvar o clube.', 'erro')
       setEnviando(false)
@@ -260,8 +288,10 @@ function Forja({ liga, clube, clubes, perfil, aoAssinar, aoFundar }: PropsForja)
         ? enviando
           ? 'Salvando...'
           : jaFundado
-            ? 'Salvar mudanças'
-            : 'Fundar o Clube'
+            ? clube.arquetipo === null
+              ? 'Assinar e salvar'
+              : 'Salvar mudanças'
+            : 'Assinar e fundar o clube'
         : 'Avançar'
 
   return (
@@ -353,6 +383,15 @@ function Forja({ liga, clube, clubes, perfil, aoAssinar, aoFundar }: PropsForja)
             />
           )}
 
+          {passo === PASSO_ARQUETIPO && (
+            <PassoArquetipo
+              escolhido={arquetipo}
+              assinado={clube.arquetipo}
+              assinatura={perfil.apelido}
+              aoEscolher={(escolhido) => atualizar({ arquetipo: escolhido })}
+            />
+          )}
+
           {passo >= 1 && passo <= 3 && (
             <button type="button" className="botao-pixel fantasma mt-4" onClick={sortear}>
               <Dices size={14} strokeWidth={3} /> Sortear de novo
@@ -419,7 +458,7 @@ function Forja({ liga, clube, clubes, perfil, aoAssinar, aoFundar }: PropsForja)
         ) : (
           <span />
         )}
-        <button type="button" className="botao-pixel grande verde" disabled={enviando} onClick={avancar}>
+        <button type="button" className="botao-pixel grande verde" disabled={enviando || (passo === ULTIMO_PASSO && !arquetipo)} onClick={avancar}>
           {passo === ULTIMO_PASSO ? jaFundado ? <Save size={18} strokeWidth={3} /> : <Flag size={18} strokeWidth={3} /> : null}
           {textoAvancar}
           {passo < ULTIMO_PASSO && <ChevronRight size={18} strokeWidth={3} />}
@@ -430,6 +469,14 @@ function Forja({ liga, clube, clubes, perfil, aoAssinar, aoFundar }: PropsForja)
       )}
 
       <Tutor tela="forja" />
+      {aperto && (
+        <ApertoDeMaos
+          arquetipo={aperto}
+          uniforme={r.titular}
+          clubeNome={r.nome}
+          aoTerminar={() => fimDoAperto.current?.()}
+        />
+      )}
     </main>
   )
 }

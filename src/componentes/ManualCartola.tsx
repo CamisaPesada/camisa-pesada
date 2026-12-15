@@ -1,5 +1,6 @@
 // Manual do Cartola: regras do jogo com numeros exatos (botao "?" no topo).
 import { useState, type ReactNode } from 'react'
+import { INFO_ARQUETIPO, LISTA_ARQUETIPOS } from '../lib/arquetipos'
 import { NOME_TUTOR } from '../contexto/dicas'
 import { CLUBES_POR_DIVISAO, SERIE_C, TOTAL_CLUBES, regraAcessoRebaixamento, rodadasPrimeiraFase } from '../lib/divisoes'
 import { useJogo } from '../contexto/useJogo'
@@ -27,12 +28,11 @@ const SECOES: Array<[Secao, string]> = [
   ['liga', 'Liga'],
 ]
 
-const ARQUETIPOS: Array<[string, string]> = [
-  ['O Estrategista', 'Táticas atingem entrosamento máximo 2x mais rápido.'],
-  ['O Negociador', 'Jogadores aceitam salários 15% menores e os lances mínimos no leilão são reduzidos.'],
-  ['O Paizão', 'O moral nunca despenca após derrotas e lesões leves curam 1 rodada antes.'],
-  ['O Olheiro', 'Revela na hora o potencial oculto e os Traços RPG de todo o mercado.'],
-]
+// Mesmos textos dos contratos da Forja (fonte unica: lib/arquetipos.ts)
+const ARQUETIPOS: Array<[string, string]> = LISTA_ARQUETIPOS.map((a) => [
+  INFO_ARQUETIPO[a].nome,
+  `${INFO_ARQUETIPO[a].clausulas.join(' ')} (${INFO_ARQUETIPO[a].vale}.)`,
+])
 
 function Topico({ titulo, children }: { titulo: string; children: ReactNode }) {
   return (

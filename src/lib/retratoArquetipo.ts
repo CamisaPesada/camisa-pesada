@@ -12,7 +12,7 @@ const BRANCO = '#f4f4fa'
 
 type Grade = Array<string | null>
 
-interface Pele {
+export interface Pele {
   base: string
   luz: string
   sombra: string
@@ -21,18 +21,26 @@ interface Pele {
   labio: string
 }
 
-interface Tecido {
+export interface Tecido {
   base: string
   luz: string
   sombra: string
 }
 
-const PELES = {
+export const PELES = {
   parda: { base: '#c8885a', luz: '#dca274', sombra: '#a86a40', funda: '#844e2c', boca: '#5a2220', labio: '#a85a48' },
   clara: { base: '#ecc0a0', luz: '#f8d6b8', sombra: '#cc9c7c', funda: '#a8785c', boca: '#7a2a28', labio: '#d08a78' },
   negra: { base: '#8a5636', luz: '#a26c48', sombra: '#6c4026', funda: '#4e2c18', boca: '#3a1410', labio: '#7a3a2c' },
   morena: { base: '#d89a68', luz: '#eab484', sombra: '#b87a4c', funda: '#925a34', boca: '#6a2420', labio: '#b86a50' },
 } satisfies Record<string, Pele>
+
+/** Pele e roupa de cada tecnico (usadas tambem na animacao do aperto de maos). */
+export const CORES_TECNICO: Record<Arquetipo, { pele: Pele; roupa: Tecido }> = {
+  estrategista: { pele: PELES.parda, roupa: { base: '#2c4484', luz: '#4262aa', sombra: '#1c2c5a' } },
+  negociador: { pele: PELES.clara, roupa: { base: '#3c3e4e', luz: '#585a6e', sombra: '#26283a' } },
+  paizao: { pele: PELES.negra, roupa: { base: '#2a8a4a', luz: '#40a862', sombra: '#1c6434' } },
+  olheiro: { pele: PELES.morena, roupa: { base: '#c89a3a', luz: '#e0b85a', sombra: '#9a7428' } },
+}
 
 function criarDesenho() {
   const grade: Grade = new Array(T * T).fill(null)
@@ -123,8 +131,7 @@ function contornar(grade: Grade): Grade {
 // ---------------------------------------------------------------------------
 function estrategista(): Grade {
   const d = criarDesenho()
-  const p = PELES.parda
-  const jaqueta = { base: '#2c4484', luz: '#4262aa', sombra: '#1c2c5a' }
+  const { pele: p, roupa: jaqueta } = CORES_TECNICO.estrategista
   tronco(d, jaqueta)
   pescoco(d, p)
   // gola alta da jaqueta de meio ziper, com friso branco
@@ -213,8 +220,7 @@ function estrategista(): Grade {
 // ---------------------------------------------------------------------------
 function negociador(): Grade {
   const d = criarDesenho()
-  const p = PELES.clara
-  const terno = { base: '#3c3e4e', luz: '#585a6e', sombra: '#26283a' }
+  const { pele: p, roupa: terno } = CORES_TECNICO.negociador
   tronco(d, terno)
   pescoco(d, p)
   // camisa branca em V e gravata vermelha
@@ -293,8 +299,7 @@ function negociador(): Grade {
 // ---------------------------------------------------------------------------
 function paizao(): Grade {
   const d = criarDesenho()
-  const p = PELES.negra
-  const agasalho = { base: '#2a8a4a', luz: '#40a862', sombra: '#1c6434' }
+  const { pele: p, roupa: agasalho } = CORES_TECNICO.paizao
   tronco(d, agasalho, 12)
   pescoco(d, p)
   // gola do agasalho e ziper
@@ -377,8 +382,7 @@ function paizao(): Grade {
 // ---------------------------------------------------------------------------
 function olheiro(): Grade {
   const d = criarDesenho()
-  const p = PELES.morena
-  const casaco = { base: '#c89a3a', luz: '#e0b85a', sombra: '#9a7428' }
+  const { pele: p, roupa: casaco } = CORES_TECNICO.olheiro
   tronco(d, casaco)
   pescoco(d, p)
   d.ret(14, 31, 30, 33, casaco.base) // gola

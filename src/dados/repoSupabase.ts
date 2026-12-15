@@ -421,6 +421,12 @@ export function criarRepoSupabase(): Repositorio {
       return clubeDoBanco(data as LinhaClube)
     },
 
+    async definirArquetipo(clubeId, arquetipo) {
+      const { data, error } = await sb.rpc('definir_arquetipo', { p_clube: clubeId, p_arquetipo: arquetipo })
+      if (error) throw erroAmigavel(error)
+      return clubeDoBanco(data as LinhaClube)
+    },
+
     async sairDaLiga(ligaId) {
       const { error } = await sb.rpc('sair_da_liga', { p_liga: ligaId })
       if (error) throw erroAmigavel(error)

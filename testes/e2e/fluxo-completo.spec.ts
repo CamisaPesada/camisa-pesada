@@ -146,9 +146,32 @@ test('criar liga, importar jogadores, assumir vagas e navegar pela sede', async 
   await page.getByRole('button', { name: /Inverter as cores do titular/ }).click()
   await canvasDesenhado(page, 'Uniforme reserva')
 
-  // Cerimonia de Fundacao
-  await page.getByRole('button', { name: /Fundar o Clube/ }).click()
-  await expect(page.getByText('Cerimônia de Fundação')).toBeVisible()
+  await page.getByRole('button', { name: /^Avançar/ }).click()
+
+  // Passo 8: contratos de tecnico. Sem contrato escolhido nao da para fundar
+  await expect(page.getByRole('heading', { name: '8. Arquétipo' })).toBeVisible()
+  const fundar = page.getByRole('button', { name: /Assinar e fundar o clube/ })
+  await expect(fundar).toBeDisabled()
+  for (const nome of ['O Estrategista', 'O Negociador', 'O Paizão', 'O Olheiro']) await canvasDesenhado(page, `Retrato de ${nome}`)
+  await page.getByRole('button', { name: 'Contrato de O Paizão' }).click()
+  await page.getByRole('button', { name: 'Contrato de O Olheiro' }).click()
+  await expect(page.getByRole('button', { name: 'Contrato de O Olheiro' })).toHaveAttribute('aria-pressed', 'true')
+  await expect(page.getByRole('button', { name: 'Contrato de O Paizão' })).toHaveAttribute('aria-pressed', 'false')
+  await expect(page.getByText('ASSINADO')).toHaveCount(1)
+  // F5 no passo 8: o contrato escolhido continua escolhido
+  await page.reload()
+  await expect(page.getByRole('heading', { name: '8. Arquétipo' })).toBeVisible()
+  await expect(page.getByRole('button', { name: 'Contrato de O Olheiro' })).toHaveAttribute('aria-pressed', 'true')
+
+  // Aperto de maos em tela cheia sela o contrato e abre a Cerimonia de Fundacao
+  await fundar.click()
+  const aperto = page.getByRole('dialog', { name: /Aperto de mãos/ })
+  await expect(aperto).toBeVisible()
+  await canvasDesenhado(page, 'O Tubarões da Ilha e O Olheiro apertam as mãos')
+  await expect(aperto.getByText('Contrato assinado!')).toBeVisible()
+  await expect(page.getByText('Cerimônia de Fundação')).toBeVisible({ timeout: 10_000 })
+  await expect(page.getByRole('article', { name: 'Contrato de O Olheiro, assinado' })).toBeVisible()
+  await expect(page.getByText(/Com O Olheiro no comando/)).toBeVisible()
   await expect(page.getByRole('heading', { name: 'Tubarões da Ilha' })).toBeVisible()
   await expect(page.getByText(/Nada nos afunda/)).toBeVisible()
   await canvasDesenhado(page, 'Escudo do Tubarões da Ilha')
@@ -187,6 +210,8 @@ test('criar liga, importar jogadores, assumir vagas e navegar pela sede', async 
   await expect(page).toHaveURL(/#\/sede\/.+\/time$/)
   await canvasDesenhado(page, 'Uniforme titular')
   await expect(page.getByRole('button', { name: /Mudar na Forja/ })).toBeVisible()
+  await expect(page.getByLabel('Arquétipo do técnico').getByText('O Olheiro')).toBeVisible()
+  await canvasDesenhado(page, 'Retrato de O Olheiro')
   await expect(page.getByText(/calendário de 23 rodadas da 1ª fase da Série C/)).toBeVisible()
   for (const [aba, rota] of [
     ['2. Mercado', 'mercado'],
@@ -201,6 +226,9 @@ test('criar liga, importar jogadores, assumir vagas e navegar pela sede', async 
       await page.getByRole('button', { name: /^Ver a ficha de / }).first().click()
       const janela = page.getByRole('dialog', { name: 'Ficha do jogador' })
       await expect(janela.getByLabel('Atributos principais da função')).toBeVisible()
+      // O Olheiro ve os atributos ocultos na ficha
+      await expect(janela.getByLabel('Visão do Olheiro')).toBeVisible()
+      await expect(janela.getByText('Potencial')).toBeVisible()
       await expect(janela.getByText(clubeQueSai, { exact: false }).first()).toBeVisible()
       await page.keyboard.press('Escape')
       await expect(janela).toHaveCount(0)

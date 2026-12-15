@@ -6,7 +6,7 @@ import { useBanco } from '../contexto/useBanco'
 import { FichaJogador } from './FichaJogador'
 import { Modal } from './Modal'
 
-export function JanelaFicha({ realId, aoFechar }: { realId: string; aoFechar: () => void }) {
+export function JanelaFicha({ realId, aoFechar, verOcultos = false }: { realId: string; aoFechar: () => void; verOcultos?: boolean }) {
   const [tentativa, setTentativa] = useState(0)
   const { banco, erro } = useBanco(tentativa)
   const linha = banco?.linha(realId)
@@ -14,7 +14,7 @@ export function JanelaFicha({ realId, aoFechar }: { realId: string; aoFechar: ()
   return (
     <Modal aberto titulo="Ficha do jogador" aoFechar={aoFechar}>
       {linha && clube ? (
-        <FichaJogador linha={linha} clube={clube} moldura={false} />
+        <FichaJogador linha={linha} clube={clube} moldura={false} verOcultos={verOcultos} />
       ) : erro ? (
         <div className="flex flex-col items-start gap-3">
           <p className="font-texto text-[15px] text-perigo">{erro}</p>

@@ -2,6 +2,7 @@
 //  * repoSupabase: modo oficial (online, multiplayer, Realtime gratuito)
 //  * repoLocal: modo de teste sem chaves (localStorage + BroadcastChannel entre abas)
 import type {
+  Arquetipo,
   Clube,
   DadosIdentidade,
   DadosVaga,
@@ -27,6 +28,8 @@ export interface Repositorio {
   assumirVaga(clubeId: string, dados: DadosVaga): Promise<Clube>
   /** Forja do Clube: salva a identidade e o escudo (so o tecnico do clube; regras em lib/identidadeClube). */
   salvarIdentidade(clubeId: string, dados: DadosIdentidade): Promise<Clube>
+  /** Assina o contrato do arquetipo (definitivo; regras em lib/arquetipos). */
+  definirArquetipo(clubeId: string, arquetipo: Arquetipo): Promise<Clube>
   /** O amigo (nao o criador) larga o clube no lobby: a vaga volta para a IA (regras em lib/saidaLiga). */
   sairDaLiga(ligaId: string): Promise<void>
   /** So o criador, confirmando com o codigo da liga (regras em lib/saidaLiga). */

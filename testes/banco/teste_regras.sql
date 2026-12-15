@@ -414,10 +414,33 @@ select teste.afirmar(not exists (select 1 from public.ligas where codigo = 'SAI2
 select teste.afirmar(not exists (select 1 from public.clubes where sigla in ('DFC', 'EDV')), 'Os clubes da liga apagada somem junto');
 set role authenticated;
 
+-- 11. Arquetipo do tecnico: contrato definitivo
+select teste.como('00000000-0000-0000-0000-00000000000b');
+select teste.afirmar(
+  (select arquetipo from public.definir_arquetipo((select id from public.clubes where dono_id = '00000000-0000-0000-0000-00000000000b' order by id limit 1), 'olheiro')) = 'olheiro',
+  'O tecnico assina o contrato do arquetipo');
+select teste.afirmar(
+  (select arquetipo from public.definir_arquetipo((select id from public.clubes where dono_id = '00000000-0000-0000-0000-00000000000b' order by id limit 1), 'olheiro')) = 'olheiro',
+  'Assinar de novo o mesmo arquetipo nao muda nada');
+select teste.esperar_erro($$select public.definir_arquetipo((select id from public.clubes where dono_id = '00000000-0000-0000-0000-00000000000b' order by id limit 1), 'negociador')$$, 'O arquétipo é definitivo');
+select teste.esperar_erro($$select public.definir_arquetipo((select id from public.clubes where dono_id = '00000000-0000-0000-0000-00000000000b' order by id limit 1), 'presidente')$$, 'Arquétipo inválido');
+select teste.esperar_erro($$select public.definir_arquetipo((select id from public.clubes where dono_id = '00000000-0000-0000-0000-00000000000b' order by id limit 1), null)$$, 'Arquétipo inválido');
+-- ninguem assina pelo clube dos outros, nem por clube da IA
+select teste.como('00000000-0000-0000-0000-00000000000a');
+select teste.esperar_erro($$select public.definir_arquetipo((select id from public.clubes where dono_id = '00000000-0000-0000-0000-00000000000b' order by id limit 1), 'paizao')$$, 'Só o técnico do clube');
+select teste.esperar_erro($$select public.definir_arquetipo((select id from public.clubes where dono_id is null limit 1), 'paizao')$$, 'Só o técnico do clube');
+select teste.esperar_erro($$select public.definir_arquetipo('00000000-0000-0000-0000-000000000099', 'paizao')$$, 'Clube não encontrado');
+reset role;
+select teste.afirmar(
+  (select arquetipo from public.clubes where dono_id = '00000000-0000-0000-0000-00000000000b' order by id limit 1) = 'olheiro',
+  'O contrato continua o mesmo depois das tentativas de troca');
+set role authenticated;
+
 -- visitante sem login nao chama
 reset role;
 set role anon;
 select teste.como(null);
+select teste.esperar_erro($$select public.definir_arquetipo((select id from public.clubes limit 1), 'olheiro')$$, 'permission denied');
 select teste.esperar_erro($$select public.salvar_identidade_clube((select id from public.clubes limit 1),
   'Anon FC', 'ANO', 'RJ', 'Rio de Janeiro', -22.91, -43.17, 1923, '', 'Alçapão', teste.escudo(), null, teste.uniforme(), teste.uniforme())$$, 'permission denied');
 

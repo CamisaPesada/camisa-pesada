@@ -995,6 +995,41 @@ end;
 $$;
 
 -- ---------------------------------------------------------------------
+-- 11d. RPC: ARQUETIPO DO TECNICO (Secao 3 item 3; decisao de 2026-12-15)
+--  O tecnico assina o contrato de um dos 4 arquetipos no passo 8 da Forja. A escolha e
+--  definitiva: assinar de novo o MESMO arquetipo nao muda nada, trocar e proibido.
+--  Funcao nova e separada (Regra R3.17): nao mexe nas funcoes que o site no ar ja usa.
+--  Mesmas regras e mensagens de problemaNoArquetipo (src/lib/arquetipos.ts, modo local).
+-- ---------------------------------------------------------------------
+create or replace function public.definir_arquetipo(p_clube uuid, p_arquetipo text)
+returns public.clubes
+language plpgsql
+security definer
+set search_path = public
+as $$
+declare
+  v_uid uuid := auth.uid();
+  v_clube public.clubes;
+begin
+  select * into v_clube from public.clubes where id = p_clube for update;
+  if v_uid is null or v_clube.id is null then
+    raise exception 'Clube não encontrado.';
+  end if;
+  if v_clube.dono_id is distinct from v_uid then
+    raise exception 'Só o técnico do clube assina o contrato do arquétipo.';
+  end if;
+  if p_arquetipo is null or p_arquetipo not in ('estrategista', 'negociador', 'paizao', 'olheiro') then
+    raise exception 'Arquétipo inválido: escolha um dos 4 contratos.';
+  end if;
+  if v_clube.arquetipo is not null and v_clube.arquetipo <> p_arquetipo then
+    raise exception 'O arquétipo é definitivo: este clube já assinou outro contrato.';
+  end if;
+  update public.clubes set arquetipo = p_arquetipo where id = p_clube returning * into v_clube;
+  return v_clube;
+end;
+$$;
+
+-- ---------------------------------------------------------------------
 -- 12. VIEW DE RESUMO DAS LIGAS (lobby e lista de ligas abertas)
 -- ---------------------------------------------------------------------
 create or replace view public.ligas_resumo
@@ -1124,6 +1159,8 @@ revoke all on function public.uniforme_valido(jsonb) from public, anon;
 grant execute on function public.uniforme_valido(jsonb) to authenticated;
 revoke all on function public.sair_da_liga(uuid) from public, anon;
 grant execute on function public.sair_da_liga(uuid) to authenticated;
+revoke all on function public.definir_arquetipo(uuid, text) from public, anon;
+grant execute on function public.definir_arquetipo(uuid, text) to authenticated;
 revoke all on function public.apagar_liga(uuid, text) from public, anon;
 grant execute on function public.apagar_liga(uuid, text) to authenticated;
 revoke all on function public.distribuir_elencos_reais(uuid) from public, anon;

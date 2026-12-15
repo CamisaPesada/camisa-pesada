@@ -2,6 +2,7 @@
 // Guarda tudo no localStorage deste navegador e avisa outras abas via BroadcastChannel.
 // Cada ABA e um "amigo" diferente (sessao no sessionStorage), otimo para testar o lobby.
 // As regras espelham as funcoes RPC do supabase_schema.sql.
+import { MSG_ARQ_CLUBE, problemaNoArquetipo } from '../lib/arquetipos'
 import { DIVISAO_DE_ENTRADA } from '../lib/divisoes'
 import { edicaoLivre, escudoValido, mudouDeCidade, normalizarIdentidade, problemaNaIdentidade, situacaoEdicao } from '../lib/identidadeClube'
 import { montarLigaReal, proximoClubeASair } from '../lib/ligaReal'
@@ -252,6 +253,18 @@ export function criarRepoLocal(): Repositorio {
       gravarBanco(banco)
       avisarMudanca(liga.id)
       return comApelidos(banco, clube)
+    },
+
+    async definirArquetipo(clubeId, arquetipo) {
+      const uid = perfilDaSessao()
+      const banco = lerBanco()
+      const clube = banco.clubes.find((c) => c.id === clubeId)
+      const problema = problemaNoArquetipo(clube, uid, arquetipo)
+      if (problema || !clube) throw new Error(problema ?? MSG_ARQ_CLUBE)
+      clube.arquetipo = arquetipo
+      gravarBanco(banco)
+      avisarMudanca(clube.ligaId)
+      return { ...clube }
     },
 
     async sairDaLiga(ligaId) {
