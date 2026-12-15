@@ -475,6 +475,9 @@ create unique index if not exists clubes_real_unico on public.clubes (liga_id, r
 alter table public.clubes add column if not exists identidade_editada_temporada integer;
 -- Receita do escudo (forma, fundo, cores, simbolo e retoques) para reabrir a Forja com as mesmas escolhas
 alter table public.clubes add column if not exists escudo_receita jsonb;
+-- 2026-12-15: Marco 2b, Estudio de Uniformes. salvar_identidade_clube passou a receber os 2
+-- uniformes: a assinatura antiga (12 parametros) sai para nao sobrar uma versao sem validacao.
+drop function if exists public.salvar_identidade_clube(uuid, text, text, text, text, double precision, double precision, integer, text, text, jsonb, jsonb);
 
 -- ---------------------------------------------------------------------
 -- 8. ATUALIZACAO AUTOMATICA DE atualizado_em
@@ -543,6 +546,38 @@ as $$
       or (p_escudo->>'versao' = '1' and char_length(p_escudo->>'pixels') = 576)
     )
     and p_escudo->>'pixels' ~ '^[a-x.]+$',
+    false);
+$$;
+
+-- Uniforme em JSON leve (Estudio de Uniformes): so as chaves conhecidas, padrao da lista,
+-- 3 cores hex, gola, manga, patrocinio ate 24 letras e calcao/meiao opcionais (0, 1 ou 2 =
+-- qual das 3 cores). Mesmas regras de lerUniforme em src/lib/uniforme.ts.
+create or replace function public.uniforme_valido(p jsonb)
+returns boolean
+language sql
+immutable
+set search_path = public
+as $$
+  select coalesce(
+    jsonb_typeof(p) = 'object'
+    and octet_length(p::text) <= 400
+    and not exists (
+      select 1 from jsonb_object_keys(p) k
+      where k not in ('padrao', 'cores', 'gola', 'manga', 'patrocinio', 'calcao', 'meiao')
+    )
+    and p->>'padrao' in ('liso', 'listras_verticais', 'listras_finas', 'listras_horizontais', 'faixa_diagonal',
+      'listras_diagonais', 'faixa_vertical', 'faixa_peito', 'v_peito', 'cruz_peito', 'dividido', 'metade_diagonal',
+      'tricolor', 'quadriculado', 'bolinhas', 'degrade', 'mangas_contrastantes')
+    and jsonb_typeof(p->'cores') = 'array'
+    and jsonb_array_length(p->'cores') = 3
+    and (select bool_and(jsonb_typeof(c) = 'string' and c #>> '{}' ~* '^#[0-9a-f]{6}$')
+         from jsonb_array_elements(p->'cores') c)
+    and p->>'gola' in ('redonda', 'v', 'polo')
+    and p->>'manga' in ('curta', 'longa')
+    and jsonb_typeof(p->'patrocinio') = 'string'
+    and char_length(p->>'patrocinio') <= 24
+    and (not p ? 'calcao' or p->'calcao' in ('0'::jsonb, '1'::jsonb, '2'::jsonb))
+    and (not p ? 'meiao' or p->'meiao' in ('0'::jsonb, '1'::jsonb, '2'::jsonb)),
     false);
 $$;
 
@@ -695,6 +730,9 @@ begin
   if not public.escudo_valido(p_escudo) then
     raise exception 'Escudo inválido: refaça o desenho.';
   end if;
+  if not public.uniforme_valido(p_uniforme_titular) or not public.uniforme_valido(p_uniforme_reserva) then
+    raise exception 'Uniforme inválido: confira as cores e o patrocínio (até 24 letras).';
+  end if;
 
   update public.clubes set
     dono_id = v_uid,
@@ -735,7 +773,8 @@ $$;
 
 -- ---------------------------------------------------------------------
 -- 11a. RPC: SALVAR A IDENTIDADE DO CLUBE (Forja do Clube, Marco 2)
---      Nome, sigla, cidade, fundacao, lema, nome do estadio e escudo. Livre ate o campeonato
+--      Nome, sigla, cidade, fundacao, lema, nome do estadio, escudo e os 2 uniformes (Estudio de
+--      Uniformes). Livre ate o campeonato
 --      comecar (lobby e mercado inicial); depois, 1 mudanca por temporada e a cidade fica fixa.
 --      Mesmas regras e mensagens de src/lib/identidadeClube.ts (modo local).
 -- ---------------------------------------------------------------------
@@ -751,7 +790,9 @@ create or replace function public.salvar_identidade_clube(
   p_lema text,
   p_nome_estadio text,
   p_escudo jsonb,
-  p_escudo_receita jsonb
+  p_escudo_receita jsonb,
+  p_uniforme_titular jsonb,
+  p_uniforme_reserva jsonb
 )
 returns public.clubes
 language plpgsql
@@ -811,6 +852,9 @@ begin
      and (jsonb_typeof(p_escudo_receita) <> 'object' or octet_length(p_escudo_receita::text) > 2000) then
     raise exception 'Receita do escudo inválida.';
   end if;
+  if not public.uniforme_valido(p_uniforme_titular) or not public.uniforme_valido(p_uniforme_reserva) then
+    raise exception 'Uniforme inválido: confira as cores e o patrocínio (até 24 letras).';
+  end if;
 
   v_livre := v_liga.status in ('lobby', 'mercado');
   if not v_livre then
@@ -834,6 +878,8 @@ begin
     nome_estadio = v_estadio,
     escudo = p_escudo,
     escudo_receita = p_escudo_receita,
+    uniforme_titular = jsonb_set(p_uniforme_titular, '{patrocinio}', to_jsonb(btrim(p_uniforme_titular->>'patrocinio'))),
+    uniforme_reserva = jsonb_set(p_uniforme_reserva, '{patrocinio}', to_jsonb(btrim(p_uniforme_reserva->>'patrocinio'))),
     forja_concluida = true,
     identidade_editada_temporada = case when v_livre then identidade_editada_temporada else v_liga.temporada_atual end
   where id = p_clube
@@ -870,6 +916,81 @@ begin
     and c.real_id = j.clube_real and c.dono_id is null;
   get diagnostics v_total = row_count;
   return v_total;
+end;
+$$;
+
+-- ---------------------------------------------------------------------
+-- 11c. RPC: SAIR DA LIGA E APAGAR A LIGA (decisao de 2026-12-15)
+--  Sair: o amigo (nao o criador) larga o clube enquanto a liga esta no lobby; a vaga volta para a
+--  IA e fica livre para outro amigo. Apagar: so o criador, digitando o codigo; no lobby sempre,
+--  depois so se ele for o unico tecnico humano (nunca apaga o jogo dos amigos).
+--  Mesmas regras e mensagens de src/lib/saidaLiga.ts (modo local).
+-- ---------------------------------------------------------------------
+create or replace function public.sair_da_liga(p_liga uuid)
+returns void
+language plpgsql
+security definer
+set search_path = public
+as $$
+declare
+  v_uid uuid := auth.uid();
+  v_liga public.ligas;
+  v_clube public.clubes;
+begin
+  select * into v_liga from public.ligas where id = p_liga for update;
+  if v_uid is null or v_liga.id is null then
+    raise exception 'Liga não encontrada.';
+  end if;
+  if v_liga.criador_id = v_uid then
+    raise exception 'Você criou esta liga: para sair, apague a liga.';
+  end if;
+  select * into v_clube from public.clubes where liga_id = p_liga and dono_id = v_uid for update;
+  if v_clube.id is null then
+    raise exception 'Você não comanda nenhum clube nesta liga.';
+  end if;
+  if v_liga.status <> 'lobby' then
+    raise exception 'A liga já começou: não dá mais para sair dela.';
+  end if;
+  -- a vaga volta para a IA sem dinheiro (quem assumir depois recebe o orcamento de novo)
+  delete from public.extrato_financeiro where clube_id = v_clube.id;
+  update public.clubes set
+    dono_id = null,
+    eh_ia = true,
+    caixa = 0,
+    forja_concluida = false,
+    arquetipo = null,
+    identidade_editada_temporada = null,
+    escudo_receita = null
+  where id = v_clube.id;
+end;
+$$;
+
+create or replace function public.apagar_liga(p_liga uuid, p_codigo text)
+returns void
+language plpgsql
+security definer
+set search_path = public
+as $$
+declare
+  v_uid uuid := auth.uid();
+  v_liga public.ligas;
+begin
+  select * into v_liga from public.ligas where id = p_liga for update;
+  if v_uid is null or v_liga.id is null then
+    raise exception 'Liga não encontrada.';
+  end if;
+  if v_liga.criador_id <> v_uid then
+    raise exception 'Só quem criou a liga pode apagá-la.';
+  end if;
+  if upper(btrim(coalesce(p_codigo, ''))) <> v_liga.codigo then
+    raise exception 'Digite o código da liga para confirmar.';
+  end if;
+  if v_liga.status <> 'lobby'
+     and exists (select 1 from public.clubes where liga_id = p_liga and dono_id is not null and dono_id <> v_uid) then
+    raise exception 'Outros técnicos já estão jogando nesta liga: ela não pode mais ser apagada.';
+  end if;
+  -- clubes, jogadores, mercado, partidas e historico saem junto (on delete cascade)
+  delete from public.ligas where id = p_liga;
 end;
 $$;
 
@@ -995,10 +1116,16 @@ revoke all on function public.entrar_com_apelido(text, text) from public, anon;
 grant execute on function public.entrar_com_apelido(text, text) to authenticated;
 revoke all on function public.assumir_vaga(uuid, text, text, text, text, double precision, double precision, jsonb, jsonb, jsonb) from public, anon;
 grant execute on function public.assumir_vaga(uuid, text, text, text, text, double precision, double precision, jsonb, jsonb, jsonb) to authenticated;
-revoke all on function public.salvar_identidade_clube(uuid, text, text, text, text, double precision, double precision, integer, text, text, jsonb, jsonb) from public, anon;
-grant execute on function public.salvar_identidade_clube(uuid, text, text, text, text, double precision, double precision, integer, text, text, jsonb, jsonb) to authenticated;
+revoke all on function public.salvar_identidade_clube(uuid, text, text, text, text, double precision, double precision, integer, text, text, jsonb, jsonb, jsonb, jsonb) from public, anon;
+grant execute on function public.salvar_identidade_clube(uuid, text, text, text, text, double precision, double precision, integer, text, text, jsonb, jsonb, jsonb, jsonb) to authenticated;
 revoke all on function public.escudo_valido(jsonb) from public, anon;
 grant execute on function public.escudo_valido(jsonb) to authenticated;
+revoke all on function public.uniforme_valido(jsonb) from public, anon;
+grant execute on function public.uniforme_valido(jsonb) to authenticated;
+revoke all on function public.sair_da_liga(uuid) from public, anon;
+grant execute on function public.sair_da_liga(uuid) to authenticated;
+revoke all on function public.apagar_liga(uuid, text) from public, anon;
+grant execute on function public.apagar_liga(uuid, text) to authenticated;
 revoke all on function public.distribuir_elencos_reais(uuid) from public, anon;
 grant execute on function public.distribuir_elencos_reais(uuid) to authenticated;
 revoke all on function public.eh_membro_liga(uuid) from public, anon;

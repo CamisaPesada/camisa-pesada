@@ -78,6 +78,12 @@ export function ManualCartola() {
                 Rever todas as dicas
               </button>
             </Topico>
+            <Topico titulo="Créditos">
+              Boneco dos jogadores: &quot;Football sprite (based on LPC set)&quot; de asalinasci (vedoque.com), sobre os
+              personagens LPC de Stephen Challener (Redshrike), MadMarcel e Matthew Krohn, licença CC-BY-SA 3.0 (OpenGameArt).
+              Cabeça, cabelos e cores refeitos pelo Camisa Pesada na mesma licença. Escudos reais em pixel art a partir da
+              Wikipédia (CC BY-SA) e cidades do IBGE.
+            </Topico>
           </>
         )}
         {secao === 'economia' && (

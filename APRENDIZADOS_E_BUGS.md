@@ -257,3 +257,23 @@
 * Sintoma: no plano da Forja foi dito ao dono que pixels pintados fora da moldura sumiriam; na hora de programar a Bancada, isso apagaria desenhos ao trocar a forma do escudo.
 * Causa Raiz: os retoques ficam numa camada separada por cima do escudo montado; cortar pela moldura faria a troca de forma destruir o trabalho do usuario.
 * Regra Preventiva: os retoques valem na grade 32x32 inteira e sobrevivem a troca de forma, fundo e simbolo ("Apagar meus retoques" volta ao escudo montado). Toda mudanca em relacao ao que foi combinado e avisada ao dono no relatorio do envio.
+
+### [2026-12-15] - Aviso de "reserva parecido" brigava com o botao "Inverter as cores do titular"
+* Sintoma: no Estudio de Uniformes, o botao "Inverter as cores do titular" (vermelho e branco -> branco e vermelho) sempre disparava o aviso de que o reserva estava parecido com o titular, mesmo em camisa lisa, onde as duas ficam bem diferentes em campo.
+* Causa Raiz: `uniformesParecidos` tratava cores trocadas como confusao em qualquer padrao; isso so e verdade quando as 2 cores ocupam areas parecidas (listras, metade, quadriculado).
+* Regra Preventiva: regra de jogo que depende do desenho leva o padrao em conta (`PADROES_MEIO_A_MEIO` em `lib/uniforme.ts`) e cada botao de atalho da Forja ganha um teste mostrando que o resultado dele nao contradiz os avisos da propria tela (`src/lib/uniforme.test.ts`).
+
+### [2026-12-15] - Faixa diagonal subia para o ombro do boneco
+* Sintoma: a faixa diagonal, que cruza o peito na camisa grande do Estudio, aparecia quase no ombro do boneco (a faixa no peito, a cruz e o degrade tambem ficavam fora do lugar ou sumiam).
+* Causa Raiz: o boneco passava para `corDoPadrao` a caixa inteira do tronco (com a gola e o ombro de tras, escondido pela manga) e numeros diferentes dos da camisa grande; depois, as posicoes fracionarias quebravam a grade de pontilhado do degrade (indice de array com casas decimais).
+* Regra Preventiva: camisa e boneco usam a mesma funcao `corNaCamisa` (`lib/uniforme.ts`); nos padroes de posicao fixa o boneco estica o peito VISIVEL (da linha dos ombros a barra) sobre o tronco da camisa e passa posicoes inteiras. A faixa diagonal e a excecao: de lado o peito e curto e largo e a inclinacao da camisa deitaria a faixa, entao no boneco ela vai de canto a canto do peito visivel (ombro da frente ao quadril). Todo padrao novo e conferido numa folha com a camisa e o boneco lado a lado e tem teste de posicao em `boneco.test.ts`.
+
+### [2026-12-15] - Fanfarra da Cerimonia nao era ouvida
+* Sintoma: o dono nao ouviu a fanfarra da Cerimonia de Fundacao.
+* Causa Raiz: (1) a fanfarra tinha 4 notas curtas (0,4 s) em volume baixo e passava despercebida; (2) ela toca depois de esperar o banco salvar, fora do toque do usuario, e celulares so liberam o audio de um site quando ele e ligado DURANTE um toque.
+* Regra Preventiva: `lib/som.ts` liga o audio no primeiro toque/tecla em qualquer lugar (com o som vazio que o iPhone exige), entao todo som disparado depois de uma espera (banco, tempo real, cronometro do leilao) ja encontra o audio liberado. Momentos de festa usam sons com duracao e volume de festa (fanfarra de ~2,5 s). Teste de som: contar osciladores criados no navegador (Playwright) com a politica de autoplay real.
+
+### [2026-12-15] - Botao colorido desativado parecia ativo
+* Sintoma: o botao vermelho "Apagar para sempre" continuava vermelho e com cara de clicavel mesmo desativado (codigo da liga ainda nao digitado).
+* Causa Raiz: em `src/index.css` a regra `.botao-pixel:disabled` vinha ANTES das cores (`.botao-pixel.verde/.vermelho/.azul/.fantasma`), que tem a mesma especificidade e por isso venciam. Afetava todo botao colorido desativado do jogo.
+* Regra Preventiva: estados (`:disabled`) ficam DEPOIS das variacoes de cor no CSS. Toda tela com botao que pode ficar desativado e conferida em foto com ele desativado.

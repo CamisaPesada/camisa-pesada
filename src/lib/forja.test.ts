@@ -13,6 +13,8 @@ import {
   receitaDoRascunho,
   siglaSugerida,
   sortearEscolhas,
+  uniformesProvisorios,
+  PASSO_RESERVA,
   type RascunhoForja,
 } from './forja'
 import { problemaNaIdentidade } from './identidadeClube'
@@ -94,18 +96,27 @@ describe('Escudo do rascunho', () => {
 
 describe('Rascunho no navegador (sobrevive ao F5)', () => {
   const r = rascunhoInicial({ ...ctx, clube: vaga })
+  const doClube = uniformesProvisorios(1, 'outro')
+  const ler = (texto: string | null) => lerRascunho(texto, doClube)
 
   it('ida e volta', () => {
-    expect(lerRascunho(JSON.stringify({ ...r, passo: 3 }))).toEqual({ ...r, passo: 3 })
+    expect(ler(JSON.stringify({ ...r, passo: 3 }))).toEqual({ ...r, passo: 3 })
+    expect(ler(JSON.stringify({ ...r, passo: PASSO_RESERVA }))?.passo).toBe(PASSO_RESERVA)
+  })
+
+  it('rascunho de antes do Estudio de Uniformes ganha os uniformes do clube', () => {
+    const { titular: _t, reserva: _r, ...antigo } = r
+    expect(ler(JSON.stringify(antigo))).toEqual({ ...r, ...doClube })
   })
 
   it('lixo ou versao antiga e ignorado', () => {
-    expect(lerRascunho(null)).toBeNull()
-    expect(lerRascunho('{quebrado')).toBeNull()
-    expect(lerRascunho(JSON.stringify({ ...r, versao: 2 }))).toBeNull()
-    expect(lerRascunho(JSON.stringify({ ...r, passo: 9 }))).toBeNull()
-    expect(lerRascunho(JSON.stringify({ ...r, retoques: 'abc' }))).toBeNull()
-    expect(lerRascunho(JSON.stringify({ ...r, escudo: { ...r.escudo, anel: 99 } }))).toBeNull()
+    expect(ler(null)).toBeNull()
+    expect(ler('{quebrado')).toBeNull()
+    expect(ler(JSON.stringify({ ...r, versao: 2 }))).toBeNull()
+    expect(ler(JSON.stringify({ ...r, passo: 9 }))).toBeNull()
+    expect(ler(JSON.stringify({ ...r, retoques: 'abc' }))).toBeNull()
+    expect(ler(JSON.stringify({ ...r, escudo: { ...r.escudo, anel: 99 } }))).toBeNull()
+    expect(ler(JSON.stringify({ ...r, titular: { ...r.titular, gola: 'role' } }))).toBeNull()
   })
 })
 

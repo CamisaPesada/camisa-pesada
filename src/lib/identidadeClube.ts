@@ -1,7 +1,8 @@
 // Regras da identidade do clube (Forja do Clube, Marco 2): nome, sigla, cidade, fundacao, lema,
-// nome do estadio e escudo. As MESMAS regras e mensagens estao em `salvar_identidade_clube`
+// nome do estadio, escudo e uniformes. As MESMAS regras e mensagens estao em `salvar_identidade_clube`
 // (supabase_schema.sql): o modo local e as telas usam este arquivo, o modo online usa o banco.
 import type { Clube, DadosIdentidade, Escudo, StatusLiga } from '../tipos/dominio'
+import { lerUniforme, MAX_PATROCINIO } from './uniforme'
 
 export const LIMITES_IDENTIDADE = {
   nomeMin: 3,
@@ -31,6 +32,8 @@ export function normalizarIdentidade(d: DadosIdentidade): DadosIdentidade {
     cidade: d.cidade.trim(),
     lema: d.lema.trim(),
     nomeEstadio: d.nomeEstadio.trim(),
+    uniformeTitular: { ...d.uniformeTitular, patrocinio: d.uniformeTitular.patrocinio.trim() },
+    uniformeReserva: { ...d.uniformeReserva, patrocinio: d.uniformeReserva.patrocinio.trim() },
   }
 }
 
@@ -61,6 +64,9 @@ export function problemaNaIdentidade(dados: DadosIdentidade, siglasUsadas: Reado
     return `O nome do estádio precisa ter entre ${L.estadioMin} e ${L.estadioMax} caracteres.`
   }
   if (!escudoValido(d.escudo)) return 'Escudo inválido: refaça o desenho.'
+  if (!lerUniforme(d.uniformeTitular) || !lerUniforme(d.uniformeReserva)) {
+    return `Uniforme inválido: confira as cores e o patrocínio (até ${MAX_PATROCINIO} letras).`
+  }
   return null
 }
 

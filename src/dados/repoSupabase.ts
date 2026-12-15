@@ -414,9 +414,21 @@ export function criarRepoSupabase(): Repositorio {
         p_nome_estadio: dados.nomeEstadio,
         p_escudo: dados.escudo,
         p_escudo_receita: dados.receitaEscudo,
+        p_uniforme_titular: dados.uniformeTitular,
+        p_uniforme_reserva: dados.uniformeReserva,
       })
       if (error) throw erroAmigavel(error)
       return clubeDoBanco(data as LinhaClube)
+    },
+
+    async sairDaLiga(ligaId) {
+      const { error } = await sb.rpc('sair_da_liga', { p_liga: ligaId })
+      if (error) throw erroAmigavel(error)
+    },
+
+    async apagarLiga(ligaId, codigo) {
+      const { error } = await sb.rpc('apagar_liga', { p_liga: ligaId, p_codigo: codigo })
+      if (error) throw erroAmigavel(error)
     },
 
     async listarJogadores(ligaId) {

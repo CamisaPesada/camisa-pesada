@@ -6,6 +6,8 @@ import { DIVISAO_DE_ENTRADA } from '../lib/divisoes'
 import { edicaoLivre, escudoValido, mudouDeCidade, normalizarIdentidade, problemaNaIdentidade, situacaoEdicao } from '../lib/identidadeClube'
 import { montarLigaReal, proximoClubeASair } from '../lib/ligaReal'
 import { hashSeed, novaSeedAleatoria } from '../lib/prng'
+import { MSG_CODIGO, MSG_CRIADOR_NAO_SAI, MSG_SEM_CLUBE, MSG_SO_CRIADOR, codigoConfere, saidaDaLiga } from '../lib/saidaLiga'
+import { MAX_PATROCINIO, lerUniforme } from '../lib/uniforme'
 import type { Clube, Jogador, Liga, LigaResumo, NovaLiga, Perfil } from '../tipos/dominio'
 import { carregarBanco } from './bancoReal'
 import { comDebounce, gerarCodigoLiga, gerarId, type Repositorio } from './repositorio'
@@ -215,6 +217,9 @@ export function criarRepoLocal(): Repositorio {
         throw new Error(`A sigla ${sigla} já existe nesta liga.`)
       }
       if (!escudoValido(dados.escudo)) throw new Error('Escudo inválido: refaça o desenho.')
+      if (!lerUniforme(dados.uniformeTitular) || !lerUniforme(dados.uniformeReserva)) {
+        throw new Error(`Uniforme inválido: confira as cores e o patrocínio (até ${MAX_PATROCINIO} letras).`)
+      }
       Object.assign(clube, {
         donoId: uid,
         ehIa: false,
@@ -249,6 +254,47 @@ export function criarRepoLocal(): Repositorio {
       return comApelidos(banco, clube)
     },
 
+    async sairDaLiga(ligaId) {
+      const uid = perfilDaSessao()
+      const banco = lerBanco()
+      const liga = banco.ligas.find((l) => l.id === ligaId)
+      if (!uid || !liga) throw new Error('Liga não encontrada.')
+      const clubes = banco.clubes.filter((c) => c.ligaId === ligaId)
+      const saida = saidaDaLiga(liga, clubes, uid)
+      if (saida?.acao === 'apagar') throw new Error(MSG_CRIADOR_NAO_SAI)
+      if (!saida) throw new Error(MSG_SEM_CLUBE)
+      if (saida.bloqueio) throw new Error(saida.bloqueio)
+      const clube = clubes.find((c) => c.donoId === uid)
+      if (!clube) throw new Error(MSG_SEM_CLUBE)
+      Object.assign(clube, {
+        donoId: null,
+        ehIa: true,
+        caixa: 0,
+        forjaConcluida: false,
+        arquetipo: null,
+        identidadeEditadaTemporada: null,
+        receitaEscudo: null,
+      })
+      gravarBanco(banco)
+      avisarMudanca(ligaId)
+    },
+
+    async apagarLiga(ligaId, codigo) {
+      const uid = perfilDaSessao()
+      const banco = lerBanco()
+      const liga = banco.ligas.find((l) => l.id === ligaId)
+      if (!uid || !liga) throw new Error('Liga não encontrada.')
+      if (liga.criadorId !== uid) throw new Error(MSG_SO_CRIADOR)
+      if (!codigoConfere(liga, codigo)) throw new Error(MSG_CODIGO)
+      const saida = saidaDaLiga(liga, banco.clubes.filter((c) => c.ligaId === ligaId), uid)
+      if (saida?.bloqueio) throw new Error(saida.bloqueio)
+      banco.ligas = banco.ligas.filter((l) => l.id !== ligaId)
+      banco.clubes = banco.clubes.filter((c) => c.ligaId !== ligaId)
+      banco.jogadores = banco.jogadores.filter((j) => j.ligaId !== ligaId)
+      gravarBanco(banco)
+      avisarMudanca(ligaId)
+    },
+
     async salvarIdentidade(clubeId, dados) {
       const uid = perfilDaSessao()
       if (!uid) throw new Error('Entre com seu apelido antes de mudar o clube.')
@@ -278,6 +324,8 @@ export function criarRepoLocal(): Repositorio {
         nomeEstadio: d.nomeEstadio,
         escudo: d.escudo,
         receitaEscudo: d.receitaEscudo,
+        uniformeTitular: d.uniformeTitular,
+        uniformeReserva: d.uniformeReserva,
         forjaConcluida: true,
         identidadeEditadaTemporada: livre ? clube.identidadeEditadaTemporada : liga.temporadaAtual,
       })

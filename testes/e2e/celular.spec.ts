@@ -1,6 +1,6 @@
 // Celular (iPhone 13): nada pode vazar para os lados e o tutor nao pode esconder botoes.
 import { expect, test } from '@playwright/test'
-import { dispensarDicas, entrar, semRolagemLateral, vigiarErros } from './ajudantes'
+import { canvasDesenhado, dispensarDicas, entrar, semRolagemLateral, vigiarErros } from './ajudantes'
 
 test('jogo cabe na tela do celular do login ate a sede', async ({ page }) => {
   const erros = vigiarErros(page)
@@ -28,13 +28,19 @@ test('jogo cabe na tela do celular do login ate a sede', async ({ page }) => {
   await semRolagemLateral(page)
   await page.locator('#forja-estadio').fill('Estádio do Celular')
   await page.getByRole('button', { name: /Assinar e continuar/ }).click()
-  // Todos os passos cabem na tela, inclusive a Bancada do Artista
-  for (const titulo of ['2. Forma', '3. Fundo e cores', '4. Símbolo', '5. Retoques']) {
+  // Todos os passos cabem na tela, inclusive a Bancada do Artista e o Estudio de Uniformes
+  for (const titulo of ['2. Forma', '3. Fundo e cores', '4. Símbolo', '5. Retoques', '6. Uniforme titular', '7. Uniforme reserva']) {
     await expect(page.getByRole('heading', { name: titulo })).toBeVisible()
     await semRolagemLateral(page)
-    if (titulo !== '5. Retoques') await page.getByRole('button', { name: /^Avançar/ }).click()
+    if (titulo === '5. Retoques') await page.getByRole('application', { name: /Bancada do Artista/ }).tap()
+    if (titulo === '6. Uniforme titular') {
+      // No celular o jogador vestido fica junto do uniforme (a coluna lateral some)
+      await canvasDesenhado(page, 'Jogador com o uniforme (celular)')
+      await page.getByRole('group', { name: 'Padrão da camisa' }).getByRole('button', { name: 'Listras Verticais' }).tap()
+      await semRolagemLateral(page)
+    }
+    if (titulo !== '7. Uniforme reserva') await page.getByRole('button', { name: /^Avançar/ }).click()
   }
-  await page.getByRole('application', { name: /Bancada do Artista/ }).tap()
   await page.getByRole('button', { name: /Fundar o Clube/ }).click()
   await expect(page.getByText('Cerimônia de Fundação')).toBeVisible()
   await semRolagemLateral(page)

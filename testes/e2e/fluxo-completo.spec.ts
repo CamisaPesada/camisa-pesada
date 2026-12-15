@@ -114,6 +114,37 @@ test('criar liga, importar jogadores, assumir vagas e navegar pela sede', async 
   await page.reload()
   await expect(page.getByRole('heading', { name: '5. Retoques' })).toBeVisible()
   await expect(page.getByRole('button', { name: /Apagar meus retoques/ })).toBeEnabled()
+  await page.getByRole('button', { name: /^Avançar/ }).click()
+
+  // Passo 6: Estudio de Uniformes, titular (camisa, calcao, meiao e o jogador vestido ao lado)
+  await expect(page.getByRole('heading', { name: '6. Uniforme titular' })).toBeVisible()
+  await canvasDesenhado(page, 'Jogador com o uniforme')
+  const padroes = page.getByRole('group', { name: 'Padrão da camisa' })
+  await padroes.getByRole('button', { name: 'Listras Verticais' }).click()
+  await expect(padroes.getByRole('button', { name: 'Listras Verticais' })).toHaveAttribute('aria-pressed', 'true')
+  await canvasDesenhado(page, 'Camisa: Listras Verticais')
+  await page.getByRole('group', { name: 'Manga' }).getByRole('button', { name: 'Longa' }).click()
+  await page.getByRole('group', { name: 'Cor do calção' }).getByRole('button', { name: /Detalhes/ }).click()
+  await canvasDesenhado(page, 'Calção: Detalhes')
+  await page.getByRole('button', { name: /Outro jogador/ }).click()
+  await canvasDesenhado(page, 'Jogador com o uniforme')
+  await page.locator('#forja-patrocinio').fill('Peixaria do Mané')
+
+  // F5 no Estudio: volta no mesmo passo com o uniforme escolhido
+  await page.reload()
+  await expect(page.getByRole('heading', { name: '6. Uniforme titular' })).toBeVisible()
+  await expect(page.getByRole('group', { name: 'Padrão da camisa' }).getByRole('button', { name: 'Listras Verticais' })).toHaveAttribute('aria-pressed', 'true')
+  await expect(page.locator('#forja-patrocinio')).toHaveValue('Peixaria do Mané')
+  await page.getByRole('button', { name: /^Avançar/ }).click()
+
+  // Passo 7: reserva. Igual ao titular, a Forja avisa que vai confundir em campo
+  await expect(page.getByRole('heading', { name: '7. Uniforme reserva' })).toBeVisible()
+  await page.getByRole('group', { name: 'Padrão da camisa' }).getByRole('button', { name: 'Listras Verticais' }).click()
+  await page.getByRole('button', { name: /Inverter as cores do titular/ }).click()
+  await expect(page.getByText(/reserva está parecido com o titular/)).toBeVisible()
+  await page.getByRole('group', { name: 'Padrão da camisa' }).getByRole('button', { name: 'Liso' }).click()
+  await page.getByRole('button', { name: /Inverter as cores do titular/ }).click()
+  await canvasDesenhado(page, 'Uniforme reserva')
 
   // Cerimonia de Fundacao
   await page.getByRole('button', { name: /Fundar o Clube/ }).click()
@@ -121,6 +152,9 @@ test('criar liga, importar jogadores, assumir vagas e navegar pela sede', async 
   await expect(page.getByRole('heading', { name: 'Tubarões da Ilha' })).toBeVisible()
   await expect(page.getByText(/Nada nos afunda/)).toBeVisible()
   await canvasDesenhado(page, 'Escudo do Tubarões da Ilha')
+  await canvasDesenhado(page, 'Uniforme titular')
+  await canvasDesenhado(page, 'Uniforme reserva')
+  await canvasDesenhado(page, 'Jogador com o uniforme titular')
   await page.getByRole('button', { name: /Ver o Lobby/ }).click()
   await expect(page.getByText('Você', { exact: true })).toBeVisible()
   await expect(serieC.getByText('Tubarões da Ilha', { exact: true })).toBeVisible()

@@ -25,6 +25,17 @@ export type PadraoUniforme =
   | 'listras_horizontais'
   | 'dividido'
   | 'tricolor'
+  | 'faixa_peito'
+  | 'v_peito'
+  | 'listras_finas'
+  | 'quadriculado'
+  | 'degrade'
+  | 'mangas_contrastantes'
+  | 'listras_diagonais'
+  | 'bolinhas'
+  | 'faixa_vertical'
+  | 'metade_diagonal'
+  | 'cruz_peito'
 export type Gola = 'redonda' | 'v' | 'polo'
 export type Manga = 'curta' | 'longa'
 
@@ -60,6 +71,10 @@ export interface Uniforme {
   gola: Gola
   manga: Manga
   patrocinio: string
+  /** Cor do calcao: indice em cores (0 primaria, 1 secundaria, 2 detalhes). Sem o campo: 1. */
+  calcao?: 0 | 1 | 2
+  /** Cor do meiao: indice em cores. Sem o campo: 0. */
+  meiao?: 0 | 1 | 2
 }
 
 export interface Perfil {
@@ -199,6 +214,8 @@ export interface DadosIdentidade {
   nomeEstadio: string
   escudo: Escudo
   receitaEscudo: ReceitaEscudo
+  uniformeTitular: Uniforme
+  uniformeReserva: Uniforme
 }
 
 export interface DadosVaga {

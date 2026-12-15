@@ -119,3 +119,7 @@ vercel.json              Build e cabeçalhos de segurança da Vercel
 ## Créditos dos dados
 
 - Cidades da Forja do Clube: coordenadas dos municípios de [kelvins/municipios-brasileiros](https://github.com/kelvins/municipios-brasileiros) (licença MIT, dados do IBGE; cópia da licença em `dados/coleta/municipios/LICENSE-kelvins.txt`) e lista de cidades com mais de 100 mil habitantes da Wikipédia em português (CC BY-SA).
+
+## Créditos da arte
+
+- Boneco dos jogadores: "Football sprite (based on LPC set)" de asalinasci (www.vedoque.com), sobre os personagens LPC de Stephen Challener (Redshrike), MadMarcel e Matthew Krohn, licença [CC-BY-SA 3.0](https://creativecommons.org/licenses/by-sa/3.0/), via OpenGameArt. A cabeça careca, os cabelos e a troca de cores são do Camisa Pesada e seguem a mesma licença (detalhes em `ferramentas/boneco/LEIAME.md`).
