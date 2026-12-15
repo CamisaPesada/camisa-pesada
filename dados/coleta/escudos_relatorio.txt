@@ -1,0 +1,11 @@
+   tentativa 1: <urlopen error timed out>
+   tentativa 2: <urlopen error timed out>
+ABC                                      FALHOU na CBF
+   tentativa 1: <urlopen error timed out>
+   tentativa 2: <urlopen error timed out>
+ASA                                      FALHOU na CBF
+   tentativa 1: <urlopen error timed out>
+   tentativa 2: <urlopen error timed out>
+Amazonas                                 FALHOU na CBF
+PARADA: a CBF nao esta respondendo a esta maquina; os clubes que faltam ficam para a Wikipedia
+CBF: 0 escudos baixados, 3 falhas
