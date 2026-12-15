@@ -221,3 +221,8 @@
 * Sintoma: a coleta baixava 1 escudo a cada 2 a 6 minutos; Palmeiras, Fluminense e Vasco saiam "SEM ESCUDO" e o Sao Paulo "FALHOU".
 * Causa Raiz: a API da Wikipedia (`w/api.php`) responde HTTP 429 para robos e cada pedido esperava 4 x 90 s; miniaturas (`thumb.wikimedia.org`) nao estao liberadas na rede; a ficha do Palmeiras usa o campo `img`, a do Fluminense fica numa predefinicao propria (`{{Info/Fluminense Football Club}}`) e a ficha em espanhol do Vasco puxa o escudo do Wikidata, sem nome de arquivo.
 * Regra Preventiva: coletas da Wikipedia nunca usam `w/api.php`: so `index.php?action=raw` (texto da pagina) e o arquivo original em `upload.wikimedia.org` pelo caminho do md5 do nome. Procurar o escudo nos campos `imagem|img|escudo|logo|imagen` e seguir a predefinicao `Info/...`; brasileiros primeiro na Wikipedia em portugues. Toda coleta longa grava o progresso a cada item e retoma de onde parou.
+
+### [2026-12-15] - Teste de tela falhava as vezes: "Importar 120 atletas" virava 119
+* Sintoma: o teste `fluxo-completo` esperava o botao "Importar 120 atletas para a liga" e, de vez em quando, ficava esperando ate estourar o tempo.
+* Causa Raiz: com a liga nascendo com os jogadores reais (passo 5), o importador pula atletas cujo nome e posicao ja existem no banco da liga. O elenco ficticio de teste depende da seed da liga (sorteada a cada liga nova) e as vezes gera um nome igual ao de um jogador real (ex.: "Dudu" ATA): o botao passava a dizer 119.
+* Regra Preventiva: teste de tela nunca fixa um numero que depende da seed sorteada da liga; le o numero mostrado na propria tela (texto do botao) e confere a conta a partir dele. Falha intermitente se investiga rodando o teste varias vezes seguidas.

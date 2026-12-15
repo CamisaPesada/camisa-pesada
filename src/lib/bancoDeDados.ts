@@ -157,6 +157,8 @@ export interface BancoMontado {
   linhas: LinhaJogador[]
   clubesDoGrupo: Readonly<Record<GrupoBanco, ClubeReal[]>>
   clube: (id: string) => ClubeReal | undefined
+  /** Linha do jogador real pelo id da base (ficha no Mercado e no elenco da liga). */
+  linha: (jogadorId: string) => LinhaJogador | undefined
   elenco: (clubeId: string) => LinhaJogador[]
   forca: (clubeId: string) => number
 }
@@ -167,6 +169,7 @@ export function montarBanco(base: BaseReal, atributos: ArquivoAtributos): BancoM
   for (const l of linhas) porClube.set(l.jogador.clubeId, [...(porClube.get(l.jogador.clubeId) ?? []), l])
   const forcas = new Map([...porClube].map(([id, l]) => [id, forcaDoTime(l)]))
   const clubes = new Map(base.clubes.map((c) => [c.id, c]))
+  const porJogador = new Map(linhas.map((l) => [l.jogador.id, l]))
   const clubesDoGrupo = { A: [], B: [], C: [], estrangeiros: [] } as Record<GrupoBanco, ClubeReal[]>
   for (const c of base.clubes) clubesDoGrupo[grupoDoClube(c)].push(c)
   // Brasileiros pela forca; estrangeiros por pais e depois pela forca
@@ -184,6 +187,7 @@ export function montarBanco(base: BaseReal, atributos: ArquivoAtributos): BancoM
     linhas,
     clubesDoGrupo,
     clube: (id) => clubes.get(id),
+    linha: (id) => porJogador.get(id),
     elenco: (id) => porClube.get(id) ?? [],
     forca: (id) => forcas.get(id) ?? 0,
   }

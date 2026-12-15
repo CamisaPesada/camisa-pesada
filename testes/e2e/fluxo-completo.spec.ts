@@ -54,8 +54,12 @@ test('criar liga, importar jogadores, assumir vagas e navegar pela sede', async 
 
   // --- 120 atletas ficticios ---
   await page.getByRole('button', { name: /Gerar Elenco Fictício de Teste/ }).click()
-  await page.getByRole('button', { name: 'Importar 120 atletas para a liga' }).click()
-  await expect(page.getByText(`${atletasReais + 120} atletas no banco`, { exact: false })).toBeVisible()
+  // Nomes ficticios iguais a um jogador real (mesma posicao) sao pulados pelo importador: le o total do botao
+  const botaoImportar = page.getByRole('button', { name: /^Importar \d+ atletas para a liga$/ })
+  const novos = Number((await botaoImportar.textContent())?.match(/\d+/)?.[0])
+  expect(novos).toBeGreaterThan(100)
+  await botaoImportar.click()
+  await expect(page.getByText(`${atletasReais + novos} atletas no banco`, { exact: false })).toBeVisible()
 
   // --- Entrar no lugar do clube real mais fraco da Serie C ---
   await page.getByRole('tab', { name: /Vagas da Liga/ }).click()
@@ -98,6 +102,15 @@ test('criar liga, importar jogadores, assumir vagas e navegar pela sede', async 
     await page.getByRole('tab', { name: aba }).click()
     await expect(page).toHaveURL(new RegExp(`/${rota}$`))
     await expect(page.getByRole('tab', { name: aba })).toHaveAttribute('aria-selected', 'true')
+    if (rota === 'mercado') {
+      // O elenco real do clube que saiu esta no Leilao, com a ficha de cada jogador
+      await page.getByRole('button', { name: /^Ver a ficha de / }).first().click()
+      const janela = page.getByRole('dialog', { name: 'Ficha do jogador' })
+      await expect(janela.getByLabel('Atributos principais da função')).toBeVisible()
+      await expect(janela.getByText(clubeQueSai, { exact: false }).first()).toBeVisible()
+      await page.keyboard.press('Escape')
+      await expect(janela).toHaveCount(0)
+    }
     if (rota === 'liga') {
       // A tabela abre na divisao do clube (Serie C) e mostra as 3 series
       await expect(page.getByRole('button', { name: 'Série C' })).toHaveAttribute('aria-pressed', 'true')

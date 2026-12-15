@@ -3,6 +3,7 @@
 import { Lock } from 'lucide-react'
 import { useMemo, useState, type ReactNode } from 'react'
 import { Dica } from '../../componentes/Dica'
+import { JanelaFicha } from '../../componentes/JanelaFicha'
 import { bloqueadoPelaTrava, ELENCO_MINIMO, reservaObrigatoria } from '../../lib/economia'
 import { formatarDinheiro, formatarDinheiroCompleto } from '../../lib/formatacao'
 import { INFO_TRACOS } from '../../lib/tracos'
@@ -32,6 +33,8 @@ function Indicador({ titulo, valor, dica, cor = 'text-texto', icone }: { titulo:
 export function AbaMercado({ clube, liga, elenco, livres }: Props) {
   const [filtro, setFiltro] = useState<Posicao | 'TODOS'>('TODOS')
   const [ordem, setOrdem] = useState<'ovr' | 'preco'>('ovr')
+  // Jogador real escolhido na vitrine (id da base real): abre a ficha
+  const [ficha, setFicha] = useState<string | null>(null)
   const precosLivres = useMemo(() => livres.map((j) => j.precoBase).sort((a, b) => a - b), [livres])
   const reserva = reservaObrigatoria(elenco.length, precosLivres)
   const caixaLivre = clube.caixa - reserva
@@ -95,7 +98,7 @@ export function AbaMercado({ clube, liga, elenco, livres }: Props) {
         </div>
         {vitrine.length === 0 ? (
           <p className="font-texto text-[15px] text-apagado">
-            Nenhum atleta livre {filtro !== 'TODOS' ? `na posição ${NOME_POSICAO[filtro]}` : 'ainda'}. O dono da liga importa a lista no lobby.
+            Nenhum atleta livre {filtro !== 'TODOS' ? `na posição ${NOME_POSICAO[filtro]}` : 'ainda'}. Os jogadores chegam ao Leilão quando os amigos entram na Série C (ou o dono da liga importa uma lista no lobby).
           </p>
         ) : (
           <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-5">
@@ -112,6 +115,7 @@ export function AbaMercado({ clube, liga, elenco, livres }: Props) {
                 >
                   <article
                     className={`relative w-full border-4 p-2 ${bloqueado ? 'border-apagado bg-bloqueado opacity-70' : 'border-sombra bg-noite-2'}`}
+                    aria-label={j.nome}
                   >
                     {bloqueado && <Lock size={14} className="absolute right-2 top-2 text-apagado" aria-label="Bloqueado" />}
                     <p className="titulo-pixel text-[30px] text-ouro">{j.overall}</p>
@@ -127,6 +131,16 @@ export function AbaMercado({ clube, liga, elenco, livres }: Props) {
                           : 'Sem traços'
                         : 'Traços: ???'}
                     </p>
+                    {j.realId !== null && (
+                      <button
+                        type="button"
+                        className="botao-pixel fantasma mt-2 !w-full !px-2 !py-1"
+                        aria-label={`Ver a ficha de ${j.nome}`}
+                        onClick={() => setFicha(j.realId)}
+                      >
+                        Ver ficha
+                      </button>
+                    )}
                   </article>
                 </Dica>
               )
@@ -134,6 +148,7 @@ export function AbaMercado({ clube, liga, elenco, livres }: Props) {
           </div>
         )}
       </section>
+      {ficha !== null && <JanelaFicha realId={ficha} aoFechar={() => setFicha(null)} />}
     </div>
   )
 }
