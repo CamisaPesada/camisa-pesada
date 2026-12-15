@@ -14,6 +14,9 @@ TAMANHO, DESENHO = 32, 30          # grade do jogo e espaco do desenho (sobra 1 
 ALFA_MINIMO = 128                  # pixel com menos opacidade que isso fica vazio
 CORES_MAXIMAS = 6                  # cores por escudo (fora o contorno): menos ruido, cara de pixel art
 CONTORNO = 0                       # indice do preto da paleta
+# Escudos de traco fino escuro sobre fundo transparente: em 32x32 as linhas se fundem numa mancha.
+# Com fundo branco atras do desenho os vazios continuam aparecendo.
+FUNDO_BRANCO = {"Maringá"}
 RGB = [tuple(int(h[i:i + 2], 16) for i in (1, 3, 5)) for h in PALETA]
 
 def distancia(a, b):
@@ -25,10 +28,12 @@ def distancia(a, b):
 def mais_proxima(cor, permitidas):
     return min(permitidas, key=lambda i: (distancia(cor, RGB[i]), i))
 
-def converter(caminho):
+def converter(caminho, fundo_branco=False):
     img = Image.open(caminho).convert("RGBA")
     caixa = img.getchannel("A").point(lambda a: 255 if a >= ALFA_MINIMO else 0).getbbox()
     if caixa: img = img.crop(caixa)
+    if fundo_branco:
+        img = Image.alpha_composite(Image.new("RGBA", img.size, (255, 255, 255, 255)), img)
     w, h = img.size
     escala = DESENHO / max(w, h)
     nw, nh = max(1, round(w * escala)), max(1, round(h * escala))
@@ -97,7 +102,7 @@ for chave, f in sorted(fontes.items()):
     if not os.path.exists(png):
         if chave not in escudos: print("SEM IMAGEM", chave, png)
         continue
-    escudos[chave] = converter(png)
+    escudos[chave] = converter(png, chave in FUNDO_BRANCO)
     novos += 1
 json.dump({"_sobre": "Escudos reais em pixel art 32x32 (PALETA_RETRO), gerados por escudos_pixel.py a partir dos arquivos de escudos_fontes.json.",
            "escudos": dict(sorted(escudos.items()))}, open(saida, "w"), ensure_ascii=False, indent=1)

@@ -1,24 +1,143 @@
-   tentativa 1: <urlopen error timed out>
-   tentativa 2: <urlopen error timed out>
-ABC                                      FALHOU na CBF
-   tentativa 1: <urlopen error timed out>
-   tentativa 2: <urlopen error timed out>
-ASA                                      FALHOU na CBF
-   tentativa 1: <urlopen error timed out>
-   tentativa 2: <urlopen error timed out>
-Amazonas                                 FALHOU na CBF
-PARADA: a CBF nao esta respondendo a esta maquina; os clubes que faltam ficam para a Wikipedia
-CBF: 0 escudos baixados, 3 falhas
-Maringá                                  Escudo do Maringá FC 2026.png
-Cuiabá                                   Cuiabá Esporte Clube.svg
-Ceará                                    Ceará Sporting Club logo.svg
-Atlético-GO                              Atlético Goianiense logo (sem estrelas).png
-São Bernardo                             São Bernardo FC 2020 crest.png
-Botafogo-SP                              Botafogo Futebol Clube.svg
-Athletic-MG                              Athletic Club de Bilbao.png
-Náutico                                  Simbolo-escudo-nautico.png
-ABC                                      ABC FC (E) - RN.svg
-América-MG                               América Futebol Clube (Belo Horizonte, Minas Gerais) logo.svg
-Anápolis                                 Anápolis-GO (BRA).png
+=== Lote 1 05:49
+Athletic-MG                              Athletic Club (Minas Gerais).svg
 ASA                                      FALHOU (Wikipedia nao respondeu)
+=== Lote 1 05:56
+ASA                                      Escudo ASA.png
+Avaí                                     FALHOU (Wikipedia nao respondeu)
+Amazonas                                 AmazonasFC.png
+Barra-SC                                 FALHOU (Wikipedia nao respondeu)
+Botafogo-PB                              BotafogoPB logo.png
+Brusque                                  Brusque Futebol Clube logo.svg
+Caxias                                   FALHOU (Wikipedia nao respondeu)
+Figueirense                              Figueirense Futebol Clube.svg
+Floresta                                 Floresta Esporte Clube.png
+Gama                                     Sociedade Esportiva do Gama logo (1 gold star).svg
+Goiatuba                                 FALHOU (Wikipedia nao respondeu)
+Guarani                                  Guarani Futebol Clube logo.svg
+Ituano                                   FALHOU (Wikipedia nao respondeu)
+Londrina                                 Londrina EC.png
+Maranhão                                 Maranhão Atlético Clube.png
+LOTE: 15 clubes tentados
+11 convertidos agora
+53 escudos -> dados/coleta/escudos_pixel.json
+=== Lote 2 06:04
+Nacional-AM                              FALHOU (Wikipedia nao respondeu)
+Paysandu                                 PaysanduSC.png
+Ponte Preta                              Logo AA Ponte Preta.svg
+Uberlândia                               Uberlândia Esporte Clube logo.svg
+Volta Redonda                            Volta Redonda Futebol Clube.svg
+Ypiranga-RS                              Ypiranga Futebol Clube.png
+PAR|Olimpia                              Escudo_original_de_Olimpia.png
+ARG|Belgrano                             Club Atlético Belgrano 2026.svg
+COL|Junior                               Junior Barranquilla logo.svg
+VEN|Metropolitanos                       Metropolitanos_FC.png
+ECU|Independiente del Valle              Club de Alto Rendimiento Especializado Independiente del Valle logo.svg
+CHI|Colo-Colo                            Colo-Colo Futbol Club.png
+VEN|Deportivo La Guaira                  SEM ESCUDO (Deportivo La Guaira Fútbol Club)
+ECU|Macará                               Macara 6.png
+CHI|Coquimbo Unido                       CoquimboUnido.png
+LOTE: 15 clubes tentados
+24 convertidos agora
+66 escudos -> dados/coleta/escudos_pixel.json
+=== Lote 3 06:11
+ARG|Boca Juniors                         Boca Juniors logo 2026.svg
+PER|Melgar                               FBC Melgar de Arequipa.svg
+PAR|Nacional                             Club Nacional de Paraguay.png
+CHI|Universidad de Chile                 Emblema del Club Universidad de Chile.png
+PAR|Libertad                             Club Libertad.png
+ARG|Platense                             Club Altético Platense crest (2025).svg
+BOL|The Strongest                        ESCUDO OFICIAL.svg
+PER|Sport Huancayo                       Logo del club Sport Huancayo.png
+URU|Nacional                             Club Nacional de Football logo.svg
+PAR|Recoleta                             Deportivo Recoleta.png
+URU|Peñarol                              Escudo del Club Atlético Peñarol.svg
+URU|Liverpool                            Liverpool Fútbol Club.png
+COL|Atlético Nacional                    FALHOU (Wikipedia nao respondeu)
+COL|Santa Fe                             Independiente Santa Fe logo.svg
+ECU|Universidad Católica                 UCatólica.png
+LOTE: 15 clubes tentados
+38 convertidos agora
+80 escudos -> dados/coleta/escudos_pixel.json
+=== Lote 4 06:15
+VEN|Carabobo                             Logo del Carabobo FC.png
+VEN|Deportivo Táchira                    SEM ESCUDO (Deportivo Táchira Fútbol Club)
+ARG|River Plate                          River plate logo 2022.svg
+ARG|Rosario Central                      Club Atlético Rosário Central.png
+ARG|Argentinos Juniors                   FALHOU (Wikipedia nao respondeu)
+ARG|Independiente Rivadavia              Escudo del Club Independiente Rivadavia.svg
+BOL|Always Ready                         Escudo Always Ready 4 Estrellas.png
+BOL|Bolívar                              Emblem bolivar.png
+ECU|Aucas                                SD Aucas logo.png
+PER|Alianza Lima                         Escudo Alianza Lima.svg
+PER|Universitario                        Logo_oficial_de_Universitario.png
+VEN|Academia Puerto Cabello              SEM ESCUDO (Academia Puerto Cabello Club de Fútbol)
+ECU|Libertad                             SEM ESCUDO (Libertad Fútbol Club (Ecuador))
+ECU|Guayaquil City                       Escudo Guayaquil City.png
+VEN|Portuguesa                           Portuguesa F.C.png
+LOTE: 15 clubes tentados
+49 convertidos agora
+91 escudos -> dados/coleta/escudos_pixel.json
+=== Lote 5 06:19
+VEN|Universidad Central                  Universidad Central FC.png
+VEN|Estudiantes de Mérida                Logo de Estudiantes de Mérida.png
+PER|Deportivo Garcilaso                  Deportivo Garcilaso.svg
+PER|Sporting Cristal                     Escudo de Sporting Cristal 2025.svg
+PER|Cusco                                CuscoFC Logo.png
+PER|Cienciano                            Escudo Cienciano.png
+URU|Racing                               Racing Club Escudo.png
+URU|Deportivo Maldonado                  Escudo Deportivo Maldonado.png
+PAR|Cerro Porteño                        Escudo Club Cerro Porteño 2023-Actual.svg
+PAR|Sportivo Trinidense                  Club Sportivo Trinidense.svg
+PAR|Guaraní                              Guaraní Logo 2018.png
+PAR|Sportivo Ameliano                    Sportivo Ameliano 1936.png
+ECU|Barcelona                            Barcelona Sporting Club (Guayaquil, Ecuador) logo.svg
+URU|Montevideo Wanderers                 FALHOU (Wikipedia nao respondeu)
+URU|Albion                               Albion Football Club logo.svg
+LOTE: 15 clubes tentados
+63 convertidos agora
+105 escudos -> dados/coleta/escudos_pixel.json
+=== Lote 6 06:25
+ARG|Instituto                            Escudo Instituto Atletico Central Cordoba.png
+ARG|Lanús                                Escudo_de_Lanús_(sin estrellas).svg
+ARG|Estudiantes (LP)                     Estudiantes de la Plata crest (2025).svg
+ARG|Barracas Central                     FALHOU (Wikipedia nao respondeu)
+COL|Once Caldas                          FALHOU (Wikipedia nao respondeu)
+PARADA: a Wikipedia esta recusando os pedidos; o que ja foi baixado sera salvo
+66 convertidos agora
+108 escudos -> dados/coleta/escudos_pixel.json
+PAUSA
+=== Lote 7 06:33
+COL|Independiente Medellín               Deportivo Independiente Medellín logo (2026, official).svg
+COL|Deportivo Cali                       Deportivo Cali.svg
+CHI|Deportes Limache                     DeportesLimache.png
+CHI|Deportes La Serena                   DeportesLaSerena .png
+CHI|Ñublense                             Ñublense.png
+BOL|Oriente Petrolero                    SEM ESCUDO (Club Deportivo Oriente Petrolero)
+BOL|Aurora                               Club Aurora.png
+BOL|Nacional Potosí                      FALHOU (Wikipedia nao respondeu)
+BOL|Guabirá                              SEM ESCUDO (Club Deportivo Socio Cultural Guabirá)
+ARG|Gimnasia y Esgrima (LP)              Escudo del Club de Gimnasia y Esgrima La Plata (v2026).svg
+ARG|Vélez Sarsfield                      Escudo del Club Atlético Vélez Sarsfield.svg
+ECU|Liga de Quito                        Liga Deportiva Universitaria (Ecuador) logo (5 stars).svg
 LOTE: 12 clubes tentados
+75 convertidos agora
+117 escudos -> dados/coleta/escudos_pixel.json
+=== Lote 8 06:36
+LOTE: 0 clubes tentados
+75 convertidos agora
+117 escudos -> dados/coleta/escudos_pixel.json
+FIM_COLETA 06:36
+Maringá                                  Escudo do Maringá FC 2026.png
+Avaí                                     Avai FC (05-E) - SC.svg
+Barra-SC                                 Barra FC 2021 crest.png
+Caxias                                   Escudo Oficial da Sociedade Esportiva e Recreativa Caxias do Sul.svg
+Goiatuba                                 Goiatuba Esporte Clube logo.png
+Ituano                                   Ituano Futebol Clube logo.svg
+Nacional-AM                              Nacional FC Amazonas 2021.png
+COL|Atlético Nacional                    Atletico_Nacional_Logo.svg
+ARG|Argentinos Juniors                   Asociación Atlética Argentinos Juniors logo.svg
+URU|Montevideo Wanderers                 Escudo del Montevideo Wanderers Futbol Club.png
+ARG|Barracas Central                     Barracas central logo.svg
+COL|Once Caldas                          Once Caldas logo.svg
+BOL|Nacional Potosí                      FALHOU (Wikipedia nao respondeu)
+LOTE: 13 clubes tentados
