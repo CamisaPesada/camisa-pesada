@@ -109,6 +109,17 @@ export function corDoPadrao(uniforme: Uniforme, x: number, y: number, largura: n
   }
 }
 
+/** Tronco da camisa 32x32 (colunas 8 a 23, linhas 3 a 28): a regua dos padroes de posicao fixa. */
+export const TRONCO_CAMISA = { x: 8, y: 3, largura: 16, altura: 26 } as const
+
+/**
+ * Cor do padrao num ponto do tronco da camisa grande (x 0..15, y 0..25; fora disso = mangas).
+ * O boneco usa a mesma funcao nos padroes de posicao fixa, para a faixa cair no mesmo lugar.
+ */
+export function corNaCamisa(uniforme: Uniforme, x: number, y: number, manga: boolean): string {
+  return corDoPadrao(uniforme, x, y, 24, 3, TRONCO_CAMISA.altura, manga)
+}
+
 // ---------------------------------------------------------------------
 // Camisa 32x32 desenhada por geometria (tronco, mangas anguladas, gola,
 // punhos, dobras de tecido, escudinho e patrocinio no peito).
@@ -167,7 +178,7 @@ export function camisaParaRgba(uniforme: Uniforme): Uint8ClampedArray<ArrayBuffe
     for (let x = 0; x < N; x++) {
       const r = regiao[y * N + x]
       if (!r) continue
-      let cor = corDoPadrao(uniforme, x - 8, y - 3, 24, 3, 26, r !== 1)
+      let cor = corNaCamisa(uniforme, x - TRONCO_CAMISA.x, y - TRONCO_CAMISA.y, r !== 1)
       let luz = 0
       if (r === 1) {
         if (x >= 21) luz -= 0.2

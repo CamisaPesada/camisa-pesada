@@ -3,10 +3,10 @@
 // Aqui cada material ganha a cor na hora (Palette Swap): camisa com o padrao do uniforme, calcao e
 // meiao numa das 3 cores, tom de pele, estilo e cor de cabelo, cor dos olhos.
 import dados from '../dados/boneco.json'
-import type { Uniforme } from '../tipos/dominio'
+import type { PadraoUniforme, Uniforme } from '../tipos/dominio'
 import { ajustarCor, hexParaRgb, luminancia } from './paleta'
 import type { Rng } from './prng'
-import { corDoPadrao } from './uniforme'
+import { corDoPadrao, corNaCamisa, TRONCO_CAMISA } from './uniforme'
 
 export const LARGURA_BONECO: number = dados.largura
 export const ALTURA_BONECO: number = dados.altura
@@ -118,6 +118,40 @@ interface QuadroDados {
 }
 const QUADROS = dados.quadros as QuadroDados[]
 const CABECA = dados.cabeca
+
+/**
+ * Padroes que se repetem (listras, xadrez, bolinhas) sao pintados pixel a pixel no boneco (passo 2).
+ * Os de posicao fixa (faixa no peito, cruz, V, dividido, degrade...) usam a MESMA conta da camisa
+ * grande (corNaCamisa), esticada sobre o peito visivel do boneco: assim o desenho cai no peito do
+ * jogador no mesmo lugar da camisa do Estudio. A faixa diagonal tem conta propria (ver corDoTecido).
+ */
+const PADROES_REPETIDOS: ReadonlySet<PadraoUniforme> = new Set<PadraoUniforme>([
+  'liso', 'listras_verticais', 'listras_finas', 'listras_horizontais', 'listras_diagonais', 'tricolor', 'quadriculado', 'bolinhas',
+])
+
+/** Meia largura da faixa diagonal do boneco, em fracao do peito (cerca de 2 pixels de faixa). */
+const LARGURA_FAIXA_DIAGONAL = 0.11
+
+/**
+ * Peito visivel de cada quadro: da linha dos ombros (primeira linha larga de camisa; acima dela e
+ * so a gola) ate a barra, e do primeiro pixel de camisa abaixo dos ombros (o ombro de tras fica
+ * escondido atras da manga) ate a frente.
+ */
+const PEITOS = QUADROS.map(({ linhas, tronco: [tx, ty, tl, ta] }) => {
+  const ehTronco = (y: number, x: number) => 'ABC'.includes(linhas[y][x])
+  let y0 = ty
+  while (y0 < ty + ta - 1 && linhas[y0].split('').filter((m) => 'ABC'.includes(m)).length < tl / 2) y0++
+  let x0 = tx + tl - 1
+  for (let y = y0 + 1; y < ty + ta; y++) {
+    for (let x = tx; x < tx + tl; x++) {
+      if (ehTronco(y, x)) {
+        x0 = Math.min(x0, x)
+        break
+      }
+    }
+  }
+  return { x0, y0, largura: tx + tl - x0, altura: ty + ta - y0 }
+})
 const CABELOS = dados.cabelos as Record<string, string[]>
 
 const ehPele = (m: string) => m >= '0' && m <= '4'
@@ -143,7 +177,24 @@ export function bonecoParaRgba(uniforme: Uniforme, aparencia: Aparencia, quadro:
   const mat = (x: number, y: number) => (y >= 0 && y < A && x >= 0 && x < L ? q.linhas[y][x] : '.')
 
   const cores: Array<string | null> = new Array(L * A).fill(null)
-  const corDoTecido = (x: number, y: number, manga: boolean) => corDoPadrao(uniforme, x - tx, y - ty, tl, 2, ta, manga)
+  const peito = PEITOS[QUADROS.indexOf(q)]
+  const corDoTecido = (x: number, y: number, manga: boolean): string => {
+    if (PADROES_REPETIDOS.has(uniforme.padrao)) return corDoPadrao(uniforme, x - tx, y - ty, tl, 2, ta, manga)
+    if (uniforme.padrao === 'faixa_diagonal') {
+      // De lado, o peito do boneco e curto e largo: a faixa inclinada da camisa ficaria deitada no
+      // ombro. Aqui ela vai de canto a canto do peito visivel (ombro da frente -> quadril do outro
+      // lado), como uma faixa de verdade vista de lado. As mangas ficam lisas.
+      const e = (x - peito.x0 + 0.5) / peito.largura + (y - peito.y0 + 0.5) / peito.altura - 1
+      return !manga && Math.abs(e) <= LARGURA_FAIXA_DIAGONAL ? uniforme.cores[1] : uniforme.cores[0]
+    }
+    // posicoes inteiras: o degrade usa a grade de pontilhado da camisa
+    return corNaCamisa(
+      uniforme,
+      Math.floor(((x - peito.x0 + 0.5) / peito.largura) * TRONCO_CAMISA.largura),
+      Math.floor(((y - peito.y0 + 0.5) / peito.altura) * TRONCO_CAMISA.altura),
+      manga,
+    )
+  }
 
   // ---- corpo
   for (let y = 0; y < A; y++) {

@@ -171,3 +171,40 @@ describe('Aparencia', () => {
     expect(lerAparencia({ pele: 5, cabelo: 'black', corCabelo: 0, olhos: 2 })).toEqual({ pele: 5, cabelo: 'black', corCabelo: 0, olhos: 2 })
   })
 })
+
+describe('padroes de posicao fixa no boneco', () => {
+  // Pixels claros (2a cor branca em qualquer tom de tecido) nos materiais pedidos do quadro
+  const claros = (padrao: Uniforme['padrao'], quadro: number, materiais: string) => {
+    const rgba = bonecoParaRgba({ ...UNIFORME, padrao, cores: ['#1a1c6c', '#ffffff', '#1a1c6c'] }, APARENCIA_PADRAO, quadro)
+    const linhas = dados.quadros[quadro].linhas
+    const pontos: Array<[number, number]> = []
+    for (let y = 0; y < ALTURA_BONECO; y++) {
+      for (let x = 0; x < LARGURA_BONECO; x++) {
+        const i = (y * LARGURA_BONECO + x) * 4
+        if (materiais.includes(linhas[y][x]) && rgba[i] > 140 && rgba[i + 1] > 140 && rgba[i + 2] > 140) pontos.push([x, y])
+      }
+    }
+    return pontos
+  }
+
+  it('a faixa diagonal atravessa o peito (nao fica so no ombro), como na camisa grande', () => {
+    // parado (a pose da previa): faixa larga no peito e descendo ate a metade de baixo do tronco
+    const [, ty, , ta] = dados.quadros[0].tronco
+    const parado = claros('faixa_diagonal', 0, 'ABC')
+    expect(parado.length).toBeGreaterThanOrEqual(15)
+    expect(parado.filter(([, y]) => y >= ty + ta / 2).length).toBeGreaterThanOrEqual(8)
+    // na corrida o braco cobre parte do peito, mas a faixa continua aparecendo bem
+    let total = 0
+    for (let quadro = 0; quadro < TOTAL_QUADROS; quadro++) total += claros('faixa_diagonal', quadro, 'ABC').length
+    expect(total).toBeGreaterThan(150)
+  })
+
+  it('o degrade clareia a parte de baixo da camisa', () => {
+    for (let quadro = 0; quadro < TOTAL_QUADROS; quadro++) {
+      const [, ty, , ta] = dados.quadros[quadro].tronco
+      const pontos = claros('degrade', quadro, 'ABCDEF')
+      expect(pontos.filter(([, y]) => y >= ty + ta * 0.6).length).toBeGreaterThan(4)
+      expect(pontos.filter(([, y]) => y < ty + ta * 0.4).length).toBe(0)
+    }
+  })
+})
