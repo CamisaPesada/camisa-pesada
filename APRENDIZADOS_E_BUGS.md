@@ -257,3 +257,8 @@
 * Sintoma: no plano da Forja foi dito ao dono que pixels pintados fora da moldura sumiriam; na hora de programar a Bancada, isso apagaria desenhos ao trocar a forma do escudo.
 * Causa Raiz: os retoques ficam numa camada separada por cima do escudo montado; cortar pela moldura faria a troca de forma destruir o trabalho do usuario.
 * Regra Preventiva: os retoques valem na grade 32x32 inteira e sobrevivem a troca de forma, fundo e simbolo ("Apagar meus retoques" volta ao escudo montado). Toda mudanca em relacao ao que foi combinado e avisada ao dono no relatorio do envio.
+
+### [2026-12-15] - Aviso de "reserva parecido" brigava com o botao "Inverter as cores do titular"
+* Sintoma: no Estudio de Uniformes, o botao "Inverter as cores do titular" (vermelho e branco -> branco e vermelho) sempre disparava o aviso de que o reserva estava parecido com o titular, mesmo em camisa lisa, onde as duas ficam bem diferentes em campo.
+* Causa Raiz: `uniformesParecidos` tratava cores trocadas como confusao em qualquer padrao; isso so e verdade quando as 2 cores ocupam areas parecidas (listras, metade, quadriculado).
+* Regra Preventiva: regra de jogo que depende do desenho leva o padrao em conta (`PADROES_MEIO_A_MEIO` em `lib/uniforme.ts`) e cada botao de atalho da Forja ganha um teste mostrando que o resultado dele nao contradiz os avisos da propria tela (`src/lib/uniforme.test.ts`).

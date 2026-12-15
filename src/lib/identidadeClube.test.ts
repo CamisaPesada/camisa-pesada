@@ -16,6 +16,8 @@ const certo: DadosIdentidade = {
   nomeEstadio: 'Alçapão do Barro',
   escudo,
   receitaEscudo: { moldura: 'classico', padrao: 'liso', primaria: 13, secundaria: 1, detalhe: 8, anel: 9, simbolo: 'galo', retoques: '-'.repeat(1024) },
+  uniformeTitular: { padrao: 'listras_verticais', cores: ['#1838a8', '#f4f4f4', '#f8d030'], gola: 'polo', manga: 'curta', patrocinio: ' Padaria ', calcao: 1, meiao: 0 },
+  uniformeReserva: { padrao: 'liso', cores: ['#f4f4f4', '#1838a8', '#f8d030'], gola: 'v', manga: 'longa', patrocinio: '' },
 }
 const nenhuma = new Set<string>()
 const problema = (mudanca: Partial<DadosIdentidade>, siglas = nenhuma) => problemaNaIdentidade({ ...certo, ...mudanca }, siglas, 2026)
@@ -25,6 +27,15 @@ describe('Identidade do clube (mesmas regras do banco)', () => {
     expect(problema({})).toBeNull()
     const n = normalizarIdentidade({ ...certo, nome: '  Clube Pesado F.C. ' })
     expect([n.nome, n.sigla, n.estado]).toEqual(['Clube Pesado F.C.', 'CPS', 'SP'])
+    expect(n.uniformeTitular.patrocinio).toBe('Padaria')
+  })
+
+  it('uniformes conferidos (padrao, cores em hex, gola, manga, patrocinio, calcao e meiao)', () => {
+    const t = certo.uniformeTitular
+    expect(problema({ uniformeTitular: { ...t, cores: ['azul', '#f4f4f4', '#f8d030'] } })).toMatch(/Uniforme inválido/)
+    expect(problema({ uniformeReserva: { ...t, patrocinio: 'x'.repeat(25) } })).toMatch(/Uniforme inválido/)
+    expect(problema({ uniformeTitular: { ...t, calcao: 3 as 0 } })).toMatch(/Uniforme inválido/)
+    expect(problema({ uniformeTitular: { ...t, padrao: 'xadrez' as 'liso' } })).toMatch(/Uniforme inválido/)
   })
 
   it('nome entre 3 e 28 caracteres', () => {

@@ -1,15 +1,18 @@
 // Tela 2: Forja do Clube (Marco 2, opcao B "Passo a passo" aprovada pelo dono em 2026-12-15).
 // 1. Nome e cidade -> 2. Forma -> 3. Fundo e cores -> 4. Simbolo -> 5. Retoques (Bancada do
-// Artista) -> Cerimonia de Fundacao. O rascunho fica no navegador a cada mudanca (sobrevive ao F5).
+// Artista) -> 6. Uniforme titular -> 7. Uniforme reserva (Estudio) -> Cerimonia de Fundacao. O rascunho fica no navegador a cada mudanca (sobrevive ao F5).
 // Na vaga livre, o passo 1 assina o contrato (assumirVaga); o ultimo passo salva a identidade.
-import { ArrowLeft, ChevronLeft, ChevronRight, Dices, Flag, Hammer, Save } from 'lucide-react'
+import { ArrowLeft, ChevronLeft, ChevronRight, Dices, Flag, Hammer, Save, Shuffle } from 'lucide-react'
 import { useCallback, useEffect, useMemo, useState } from 'react'
+import { BonecoPixel } from '../../componentes/BonecoPixel'
 import { BotaoTema } from '../../componentes/BotaoTema'
+import { CamisaPixel } from '../../componentes/CamisaPixel'
+import { EscudoPixel } from '../../componentes/EscudoPixel'
 import { Carregando } from '../../componentes/Carregando'
 import { Tutor } from '../../componentes/Tutor'
 import { useDadosLiga } from '../../contexto/useDadosLiga'
 import { useJogo } from '../../contexto/useJogo'
-import { gerarIdentidadeProvisoria } from '../../lib/clubesIA'
+import { sortearAparencia, type Aparencia } from '../../lib/boneco'
 import { siglaLegivel, type Retoques } from '../../lib/editorEscudo'
 import { LISTA_MOLDURAS, LISTA_PADROES_ESCUDO, LISTA_SIMBOLOS, MOLDURAS, NOMES_PADROES_ESCUDO, SIMBOLOS, type SimboloId } from '../../lib/escudo'
 import {
@@ -19,6 +22,8 @@ import {
   escudoMontado,
   identidadeDoRascunho,
   lerRascunho,
+  PASSO_RESERVA,
+  PASSO_TITULAR,
   PASSOS_FORJA,
   rascunhoInicial,
   sortearEscolhas,
@@ -27,13 +32,15 @@ import {
   type RascunhoForja,
 } from '../../lib/forja'
 import { edicaoLivre, normalizarIdentidade, problemaNaIdentidade } from '../../lib/identidadeClube'
-import { hashSeed } from '../../lib/prng'
+import { PALETA_RETRO } from '../../lib/paleta'
+import { criarRng, hashSeed } from '../../lib/prng'
 import { navegar } from '../../lib/rota'
 import { som } from '../../lib/som'
-import type { Clube, DadosIdentidade, LigaResumo, Perfil } from '../../tipos/dominio'
+import type { Clube, DadosIdentidade, LigaResumo, Perfil, Uniforme } from '../../tipos/dominio'
 import { BancadaArtista } from './BancadaArtista'
 import { CerimoniaFundacao } from './CerimoniaFundacao'
 import { PassoIdentidade } from './PassoIdentidade'
+import { PassoUniforme } from './PassoUniforme'
 import { BarraPassos, GradeEscolhas, PreviaEscudo, SeletorCor } from './PecasForja'
 
 const EXPLICACAO_PASSO = [
@@ -41,7 +48,9 @@ const EXPLICACAO_PASSO = [
   'Escolha a forma do brasão. Dá para trocar depois sem perder nada.',
   'O fundo do escudo e as cores do fundo, da faixa, dos detalhes e da moldura.',
   'O símbolo que vai no peito da camisa. Ou nenhum, se preferir o escudo limpo.',
-  'Opcional: retoque pixel a pixel. Se não quiser mexer, é só fundar o clube.',
+  'Opcional: retoque pixel a pixel. Se não quiser mexer, é só avançar.',
+  'O uniforme principal: padrão, cores, gola, manga, calção, meião e patrocínio. O jogador ao lado mostra como fica.',
+  'O uniforme reserva: usado fora de casa quando as camisas dos dois times se confundem.',
 ]
 
 const SEM_SIMBOLO = 'nenhum'
@@ -78,9 +87,9 @@ export function TelaForja({ ligaId, clubeId }: { ligaId: string; clubeId: string
   const { perfil } = useJogo()
   const { liga, clubes, carregando, erro, recarregar } = useDadosLiga(ligaId)
   // Fica acima das checagens: depois de salvar, o clube muda (forja concluida) e a festa continua
-  const [fundado, setFundado] = useState<DadosIdentidade | null>(null)
+  const [fundado, setFundado] = useState<{ clube: DadosIdentidade; aparencia: Aparencia } | null>(null)
 
-  if (fundado) return <CerimoniaFundacao ligaId={ligaId} clube={fundado} />
+  if (fundado) return <CerimoniaFundacao ligaId={ligaId} clube={fundado.clube} aparencia={fundado.aparencia} />
   if (carregando) return <Carregando texto="Acendendo a Forja" />
   if (erro || !liga || !perfil) return <Bloqueio ligaId={ligaId} texto={erro ?? 'Liga não encontrada.'} irPara={null} />
   const clube = clubes.find((c) => c.id === clubeId)
@@ -95,18 +104,20 @@ interface PropsForja {
   clubes: Clube[]
   perfil: Perfil
   aoAssinar: () => Promise<void>
-  aoFundar: (clube: DadosIdentidade) => void
+  aoFundar: (fundado: { clube: DadosIdentidade; aparencia: Aparencia }) => void
 }
 
 function Forja({ liga, clube, clubes, perfil, aoAssinar, aoFundar }: PropsForja) {
   const { repo, avisar } = useJogo()
   const [anoAtual] = useState(() => new Date().getFullYear())
   const siglasUsadas = useMemo(() => new Set(clubes.filter((c) => c.id !== clube.id).map((c) => c.sigla)), [clubes, clube.id])
-  const [r, setR] = useState<RascunhoForja>(
-    () =>
-      lerRascunho(lerDoNavegador(chaveRascunho(clube.id))) ??
-      rascunhoInicial({ clube, seedLiga: liga.seed, perfilId: perfil.id, apelido: perfil.apelido, siglasUsadas, anoAtual }),
-  )
+  const [r, setR] = useState<RascunhoForja>(() => {
+    const inicial = rascunhoInicial({ clube, seedLiga: liga.seed, perfilId: perfil.id, apelido: perfil.apelido, siglasUsadas, anoAtual })
+    return lerRascunho(lerDoNavegador(chaveRascunho(clube.id)), inicial) ?? inicial
+  })
+  // Jogador que veste o uniforme na previa (botao "Outro jogador" sorteia outro)
+  const [jogador, setJogador] = useState(0)
+  const aparencia = useMemo(() => sortearAparencia(criarRng(hashSeed(liga.seed, perfil.id, 'boneco', jogador))), [liga.seed, perfil.id, jogador])
   const [variacao, setVariacao] = useState(0)
   const [enviando, setEnviando] = useState(false)
   // Depois de assinar, o clube ainda pode chegar sem dono por alguns instantes (tempo real)
@@ -128,6 +139,14 @@ function Forja({ liga, clube, clubes, perfil, aoAssinar, aoFundar }: PropsForja)
   const atualizar = useCallback((parcial: Partial<RascunhoForja>) => setR((atual) => ({ ...atual, ...parcial })), [])
   const mudarEscudo = (parcial: Partial<EscolhasEscudo>) => setR((atual) => ({ ...atual, escudo: { ...atual.escudo, ...parcial } }))
   const mudarRetoques = useCallback((retoques: Retoques) => setR((atual) => ({ ...atual, retoques })), [])
+  const mudarTitular = useCallback((titular: Uniforme) => setR((atual) => ({ ...atual, titular })), [])
+  const mudarReserva = useCallback((reserva: Uniforme) => setR((atual) => ({ ...atual, reserva })), [])
+  const coresEscudo: [string, string, string] = [PALETA_RETRO[r.escudo.primaria], PALETA_RETRO[r.escudo.secundaria], PALETA_RETRO[r.escudo.detalhe]]
+  const noEstudio = passo >= PASSO_TITULAR
+  const outroJogador = () => {
+    som.clique()
+    setJogador((j) => j + 1)
+  }
 
   const escudo = useMemo(() => escudoFinal(r), [r])
   const montado = useMemo(() => escudoMontado(r), [r])
@@ -166,7 +185,7 @@ function Forja({ liga, clube, clubes, perfil, aoAssinar, aoFundar }: PropsForja)
     if (!problema) return identidade
     som.erro()
     avisar(problema, 'erro')
-    irPara(0)
+    irPara(problema.startsWith('Uniforme') ? PASSO_TITULAR : 0)
     return null
   }
 
@@ -175,7 +194,6 @@ function Forja({ liga, clube, clubes, perfil, aoAssinar, aoFundar }: PropsForja)
     if (!identidade) return
     setEnviando(true)
     try {
-      const provisorio = gerarIdentidadeProvisoria(hashSeed(liga.seed, perfil.id, 'forja', 0), identidade.sigla)
       await repo.assumirVaga(clube.id, {
         nome: identidade.nome,
         sigla: identidade.sigla,
@@ -184,8 +202,8 @@ function Forja({ liga, clube, clubes, perfil, aoAssinar, aoFundar }: PropsForja)
         lat: identidade.lat,
         lng: identidade.lng,
         escudo: identidade.escudo,
-        uniformeTitular: provisorio.uniformeTitular,
-        uniformeReserva: provisorio.uniformeReserva,
+        uniformeTitular: identidade.uniformeTitular,
+        uniformeReserva: identidade.uniformeReserva,
       })
       som.confirmar()
       avisar('Contrato assinado! Agora vamos forjar o escudo.', 'sucesso')
@@ -216,7 +234,7 @@ function Forja({ liga, clube, clubes, perfil, aoAssinar, aoFundar }: PropsForja)
         avisar('Identidade do clube atualizada!', 'sucesso')
         navegar({ tela: 'sede', ligaId: liga.id, aba: 'time' })
       } else {
-        aoFundar(identidade)
+        aoFundar({ clube: identidade, aparencia })
       }
     } catch (e) {
       som.erro()
@@ -320,6 +338,20 @@ function Forja({ liga, clube, clubes, perfil, aoAssinar, aoFundar }: PropsForja)
             />
           )}
           {passo === 4 && <BancadaArtista base={montado} retoques={r.retoques} corInicial={r.escudo.detalhe} aoMudar={mudarRetoques} />}
+          {passo === PASSO_TITULAR && (
+            <PassoUniforme key="titular" uniforme={r.titular} aoMudar={mudarTitular} coresEscudo={coresEscudo} aparencia={aparencia} aoOutroJogador={outroJogador} />
+          )}
+          {passo === PASSO_RESERVA && (
+            <PassoUniforme
+              key="reserva"
+              uniforme={r.reserva}
+              aoMudar={mudarReserva}
+              titular={r.titular}
+              coresEscudo={coresEscudo}
+              aparencia={aparencia}
+              aoOutroJogador={outroJogador}
+            />
+          )}
 
           {passo >= 1 && passo <= 3 && (
             <button type="button" className="botao-pixel fantasma mt-4" onClick={sortear}>
@@ -328,6 +360,39 @@ function Forja({ liga, clube, clubes, perfil, aoAssinar, aoFundar }: PropsForja)
           )}
         </section>
 
+        {noEstudio ? (
+          <aside className="caixa-rpg hidden h-fit lg:sticky lg:top-4 lg:block" aria-label="Prévia do uniforme no jogador">
+            <div className="flex flex-col items-center gap-3">
+              <div className="caixa-papel flex w-full justify-center p-3">
+                <BonecoPixel
+                  uniforme={passo === PASSO_RESERVA ? r.reserva : r.titular}
+                  aparencia={aparencia}
+                  escala={4}
+                  titulo="Jogador com o uniforme"
+                />
+              </div>
+              <button
+                type="button"
+                className="botao-pixel fantasma"
+                onClick={outroJogador}
+              >
+                <Shuffle size={14} strokeWidth={3} /> Outro jogador
+              </button>
+              <div className="flex items-end gap-3" aria-label="Escudo e uniformes">
+                <EscudoPixel escudo={escudo} escala={2} />
+                <figure className="flex flex-col items-center">
+                  <CamisaPixel uniforme={r.titular} escala={2} titulo="Uniforme titular" />
+                  <figcaption className="font-texto text-[12px] font-bold text-apagado">Titular</figcaption>
+                </figure>
+                <figure className="flex flex-col items-center">
+                  <CamisaPixel uniforme={r.reserva} escala={2} titulo="Uniforme reserva" />
+                  <figcaption className="font-texto text-[12px] font-bold text-apagado">Reserva</figcaption>
+                </figure>
+              </div>
+              <p className="titulo-pixel text-center text-[24px] leading-tight text-ouro">{r.nome || 'Seu clube'}</p>
+            </div>
+          </aside>
+        ) : (
         <aside className="caixa-rpg h-fit lg:sticky lg:top-4" aria-label="Prévia do escudo">
           <PreviaEscudo
             escudo={escudo}
@@ -343,6 +408,7 @@ function Forja({ liga, clube, clubes, perfil, aoAssinar, aoFundar }: PropsForja)
             }
           />
         </aside>
+        )}
       </div>
 
       <nav className="mt-4 flex flex-wrap items-center justify-between gap-3" aria-label="Navegação da Forja">

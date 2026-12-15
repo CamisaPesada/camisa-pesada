@@ -1,8 +1,8 @@
 // Forja do Clube (Marco 2, opcao B aprovada pelo dono em 2026-12-15): passo a passo
-// 1. Nome e cidade, 2. Forma, 3. Fundo e cores, 4. Simbolo, 5. Retoques (Bancada do Artista) e a
-// Cerimonia de Fundacao. Aqui fica so a logica pura: o rascunho (guardado no navegador para
+// 1. Nome e cidade, 2. Forma, 3. Fundo e cores, 4. Simbolo, 5. Retoques (Bancada do Artista),
+// 6. Uniforme titular, 7. Uniforme reserva (Estudio de Uniformes) e a Cerimonia de Fundacao. Aqui fica so a logica pura: o rascunho (guardado no navegador para
 // sobreviver ao F5), a receita do escudo (guardada no banco para reabrir a Forja) e as sugestoes.
-import type { Clube, DadosIdentidade, Liga, ReceitaEscudo } from '../tipos/dominio'
+import type { Clube, DadosIdentidade, Liga, ReceitaEscudo, Uniforme } from '../tipos/dominio'
 import { acharCidade, cidadesDoEstado } from './cidades'
 import { gerarIdentidadeProvisoria, gerarSigla } from './clubesIA'
 import { DIVISAO_DE_ENTRADA } from './divisoes'
@@ -27,8 +27,11 @@ import { situacaoEdicao } from './identidadeClube'
 import { proximoClubeASair } from './ligaReal'
 import { PALETA_RETRO } from './paleta'
 import { criarRng, hashSeed } from './prng'
+import { lerUniforme } from './uniforme'
 
-export const PASSOS_FORJA = ['Nome e cidade', 'Forma', 'Fundo e cores', 'Símbolo', 'Retoques'] as const
+export const PASSOS_FORJA = ['Nome e cidade', 'Forma', 'Fundo e cores', 'Símbolo', 'Retoques', 'Uniforme titular', 'Uniforme reserva'] as const
+export const PASSO_TITULAR = 5
+export const PASSO_RESERVA = 6
 export const ULTIMO_PASSO = PASSOS_FORJA.length - 1
 
 /** Escolhas do escudo nos passos 2 a 4 (a sigla vem do passo 1). */
@@ -46,6 +49,13 @@ export interface RascunhoForja {
   nomeEstadio: string
   escudo: EscolhasEscudo
   retoques: Retoques
+  titular: Uniforme
+  reserva: Uniforme
+}
+
+export interface UniformesForja {
+  titular: Uniforme
+  reserva: Uniforme
 }
 
 const CHAVE_RASCUNHO = 'camisapesada_forja_'
@@ -137,6 +147,7 @@ export function rascunhoInicial({ clube, seedLiga, perfilId, apelido, siglasUsad
   const meu = clube.donoId === perfilId
   const salvo = meu ? lerReceita(clube.receitaEscudo) : null
   const escudo = salvo?.escudo ?? sortearEscolhas(seedLiga, perfilId, 0)
+  const provisorios = uniformesProvisorios(seedLiga, perfilId)
   if (meu) {
     return {
       versao: 1,
@@ -150,6 +161,8 @@ export function rascunhoInicial({ clube, seedLiga, perfilId, apelido, siglasUsad
       nomeEstadio: clube.forjaConcluida ? clube.nomeEstadio : '',
       escudo,
       retoques: salvo?.retoques ?? RETOQUES_VAZIOS,
+      titular: lerUniforme(clube.uniformeTitular) ?? provisorios.titular,
+      reserva: lerUniforme(clube.uniformeReserva) ?? provisorios.reserva,
     }
   }
   const nome = `${apelido} F.C.`.slice(0, 28)
@@ -167,11 +180,21 @@ export function rascunhoInicial({ clube, seedLiga, perfilId, apelido, siglasUsad
     nomeEstadio: '',
     escudo,
     retoques: RETOQUES_VAZIOS,
+    ...provisorios,
   }
 }
 
-/** Le o rascunho guardado no navegador; null se nao existir ou estiver estragado. */
-export function lerRascunho(texto: string | null): RascunhoForja | null {
+/** Uniformes com que a vaga nova comeca: os do escudo provisorio sorteado (os mesmos gravados ao assinar). */
+export function uniformesProvisorios(seedLiga: number, perfilId: string): UniformesForja {
+  const { uniformeTitular, uniformeReserva } = gerarIdentidadeProvisoria(hashSeed(seedLiga, perfilId, 'forja', 0), 'XXX')
+  return { titular: uniformeTitular, reserva: uniformeReserva }
+}
+
+/**
+ * Le o rascunho guardado no navegador; null se nao existir ou estiver estragado.
+ * Rascunho de antes do Estudio de Uniformes (sem titular/reserva) recebe os uniformes do clube.
+ */
+export function lerRascunho(texto: string | null, uniformes: UniformesForja): RascunhoForja | null {
   if (!texto) return null
   let x: unknown
   try {
@@ -187,6 +210,9 @@ export function lerRascunho(texto: string | null): RascunhoForja | null {
   if (!Number.isInteger(r.fundacao)) return null
   const escudo = lerEscolhas(r.escudo)
   if (!escudo || !retoquesValidos(r.retoques)) return null
+  const titular = r.titular === undefined ? uniformes.titular : lerUniforme(r.titular)
+  const reserva = r.reserva === undefined ? uniformes.reserva : lerUniforme(r.reserva)
+  if (!titular || !reserva) return null
   return {
     versao: 1,
     passo: r.passo as number,
@@ -199,6 +225,8 @@ export function lerRascunho(texto: string | null): RascunhoForja | null {
     nomeEstadio: r.nomeEstadio as string,
     escudo,
     retoques: r.retoques as Retoques,
+    titular,
+    reserva,
   }
 }
 
@@ -217,6 +245,8 @@ export function identidadeDoRascunho(r: RascunhoForja): DadosIdentidade {
     nomeEstadio: r.nomeEstadio,
     escudo: escudoFinal(r),
     receitaEscudo: receitaDoRascunho(r),
+    uniformeTitular: r.titular,
+    uniformeReserva: r.reserva,
   }
 }
 

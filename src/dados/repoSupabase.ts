@@ -414,6 +414,8 @@ export function criarRepoSupabase(): Repositorio {
         p_nome_estadio: dados.nomeEstadio,
         p_escudo: dados.escudo,
         p_escudo_receita: dados.receitaEscudo,
+        p_uniforme_titular: dados.uniformeTitular,
+        p_uniforme_reserva: dados.uniformeReserva,
       })
       if (error) throw erroAmigavel(error)
       return clubeDoBanco(data as LinhaClube)

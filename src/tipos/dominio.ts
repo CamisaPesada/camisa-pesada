@@ -214,6 +214,8 @@ export interface DadosIdentidade {
   nomeEstadio: string
   escudo: Escudo
   receitaEscudo: ReceitaEscudo
+  uniformeTitular: Uniforme
+  uniformeReserva: Uniforme
 }
 
 export interface DadosVaga {

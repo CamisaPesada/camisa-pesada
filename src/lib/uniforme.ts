@@ -297,3 +297,52 @@ export function sortearUniformeReserva(rng: Rng, titular: Uniforme): Uniforme {
     patrocinio: titular.patrocinio,
   }
 }
+
+const HEX = /^#[0-9a-f]{6}$/i
+export const MAX_PATROCINIO = 24
+
+/** Uniforme vindo de fora (banco ou navegador): null se algo nao bate. */
+export function lerUniforme(x: unknown): Uniforme | null {
+  if (!x || typeof x !== 'object') return null
+  const u = x as Record<string, unknown>
+  if (!LISTA_PADROES.includes(u.padrao as PadraoUniforme)) return null
+  if (!Array.isArray(u.cores) || u.cores.length !== 3 || !u.cores.every((c) => typeof c === 'string' && HEX.test(c))) return null
+  if (!LISTA_GOLAS.includes(u.gola as Gola) || !LISTA_MANGAS.includes(u.manga as Manga)) return null
+  if (typeof u.patrocinio !== 'string' || u.patrocinio.length > MAX_PATROCINIO) return null
+  const indice = (v: unknown) => v === undefined || v === 0 || v === 1 || v === 2
+  if (!indice(u.calcao) || !indice(u.meiao)) return null
+  const lido: Uniforme = {
+    padrao: u.padrao as PadraoUniforme,
+    cores: [...u.cores] as [string, string, string],
+    gola: u.gola as Gola,
+    manga: u.manga as Manga,
+    patrocinio: u.patrocinio,
+  }
+  if (u.calcao !== undefined) lido.calcao = u.calcao as 0 | 1 | 2
+  if (u.meiao !== undefined) lido.meiao = u.meiao as 0 | 1 | 2
+  return lido
+}
+
+const distanciaCor = (a: string, b: string) => {
+  const [r1, g1, b1] = hexParaRgb(a)
+  const [r2, g2, b2] = hexParaRgb(b)
+  return Math.hypot(r1 - r2, g1 - g2, b1 - b2)
+}
+
+/** Padroes em que a 1a e a 2a cor ocupam areas parecidas: de longe, trocar as duas nao muda a camisa. */
+const PADROES_MEIO_A_MEIO: ReadonlySet<PadraoUniforme> = new Set<PadraoUniforme>([
+  'listras_verticais', 'listras_finas', 'listras_horizontais', 'listras_diagonais', 'dividido', 'metade_diagonal', 'quadriculado',
+])
+
+/**
+ * Titular e reserva parecidos demais: em campo, quando as camisas dos dois times se confundem,
+ * o visitante joga de reserva; um reserva igual ao titular nao resolve o choque.
+ * Cores trocadas (vermelho e branco x branco e vermelho) so confundem nos padroes meio a meio.
+ */
+export function uniformesParecidos(titular: Uniforme, reserva: Uniforme): boolean {
+  const [p1, s1] = titular.cores
+  const [p2, s2] = reserva.cores
+  if (distanciaCor(p1, p2) < 90) return true
+  const meioAMeio = PADROES_MEIO_A_MEIO.has(titular.padrao) || PADROES_MEIO_A_MEIO.has(reserva.padrao)
+  return meioAMeio && distanciaCor(p1, s2) < 60 && distanciaCor(s1, p2) < 60
+}

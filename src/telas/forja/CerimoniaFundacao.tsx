@@ -1,14 +1,17 @@
-// Cerimonia de Fundacao: o escudo e revelado com fanfarra 16-bit e o Eurico comenta.
+// Cerimonia de Fundacao: o escudo e os uniformes sao revelados com fanfarra 16-bit e o Eurico comenta.
 import { Home, Users } from 'lucide-react'
 import { useEffect } from 'react'
+import { BonecoPixel } from '../../componentes/BonecoPixel'
+import { CamisaPixel } from '../../componentes/CamisaPixel'
 import { EscudoPixel } from '../../componentes/EscudoPixel'
 import { RetratoTutor } from '../../componentes/Tutor'
 import { NOME_TUTOR } from '../../contexto/dicas'
+import type { Aparencia } from '../../lib/boneco'
 import { navegar } from '../../lib/rota'
 import { som } from '../../lib/som'
 import type { DadosIdentidade } from '../../tipos/dominio'
 
-export function CerimoniaFundacao({ ligaId, clube }: { ligaId: string; clube: DadosIdentidade }) {
+export function CerimoniaFundacao({ ligaId, clube, aparencia }: { ligaId: string; clube: DadosIdentidade; aparencia: Aparencia }) {
   useEffect(() => {
     som.fanfarra()
   }, [])
@@ -32,6 +35,17 @@ export function CerimoniaFundacao({ ligaId, clube }: { ligaId: string; clube: Da
           {clube.sigla} • {clube.cidade}/{clube.estado} • Fundado em {clube.fundacao}
         </p>
         <p className="font-texto text-[15px] text-apagado">Estádio: {clube.nomeEstadio}</p>
+        <div className="flex items-end justify-center gap-4 border-t-4 border-dashed border-borda pt-4 sm:gap-6" aria-label="Uniformes do clube">
+          <figure className="flex flex-col items-center gap-1">
+            <CamisaPixel uniforme={clube.uniformeTitular} escala={3} titulo="Uniforme titular" />
+            <figcaption className="font-texto text-[13px] font-bold text-apagado">Titular</figcaption>
+          </figure>
+          <BonecoPixel uniforme={clube.uniformeTitular} aparencia={aparencia} escala={3} titulo="Jogador com o uniforme titular" />
+          <figure className="flex flex-col items-center gap-1">
+            <CamisaPixel uniforme={clube.uniformeReserva} escala={3} titulo="Uniforme reserva" />
+            <figcaption className="font-texto text-[13px] font-bold text-apagado">Reserva</figcaption>
+          </figure>
+        </div>
       </div>
 
       <div className="flex items-end gap-3 text-left">

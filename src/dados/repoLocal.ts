@@ -278,6 +278,8 @@ export function criarRepoLocal(): Repositorio {
         nomeEstadio: d.nomeEstadio,
         escudo: d.escudo,
         receitaEscudo: d.receitaEscudo,
+        uniformeTitular: d.uniformeTitular,
+        uniformeReserva: d.uniformeReserva,
         forjaConcluida: true,
         identidadeEditadaTemporada: livre ? clube.identidadeEditadaTemporada : liga.temporadaAtual,
       })
