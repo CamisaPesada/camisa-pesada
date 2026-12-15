@@ -4,6 +4,7 @@ import { useMemo } from 'react'
 import type { SetorEstadio, VistaEstadio } from '../lib/estadio/comum'
 import { ALTURA_ESTADIO, LARGURA_ESTADIO, NOME_VISTA, desenharEstadio } from '../lib/estadio/desenhar'
 import type { Regiao } from '../lib/estadio/cenario'
+import type { Clima } from '../lib/estadio/clima'
 import type { NivelEstadio } from '../tipos/dominio'
 import { CanvasPixel } from './CanvasPixel'
 
@@ -14,15 +15,26 @@ interface Props {
   nome: string
   vista: VistaEstadio
   obra?: SetorEstadio | null
+  clima?: Clima | null
   escala?: number
 }
 
-export function EstadioPixel({ niveis, regiao, cores, nome, vista, obra = null, escala = 2 }: Props) {
+export function EstadioPixel({ niveis, regiao, cores, nome, vista, obra = null, clima = null, escala = 2 }: Props) {
   const { arquibancada, gramado, ct, iluminacao } = niveis
   const chaveCores = cores.join()
+  const tempo = clima?.tempo ?? 'sol'
+  const horario = clima?.horario ?? 'dia'
   const pixels = useMemo(
-    () => desenharEstadio(vista, { niveis: { arquibancada, gramado, ct, iluminacao }, regiao, cores: chaveCores.split(','), nome, obra }),
-    [vista, arquibancada, gramado, ct, iluminacao, regiao, chaveCores, nome, obra],
+    () =>
+      desenharEstadio(vista, {
+        niveis: { arquibancada, gramado, ct, iluminacao },
+        regiao,
+        cores: chaveCores.split(','),
+        nome,
+        obra,
+        clima: { tempo, horario },
+      }),
+    [vista, arquibancada, gramado, ct, iluminacao, regiao, chaveCores, nome, obra, tempo, horario],
   )
   return (
     <CanvasPixel
