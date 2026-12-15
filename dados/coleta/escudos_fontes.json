@@ -174,6 +174,13 @@
   "pagina": "https://pt.wikipedia.org/wiki/File:Clube_de_Regatas_do_Flamengo_logo.svg",
   "imagem": "flamengo.svg"
  },
+ "Floresta": {
+  "wiki": "pt",
+  "artigo": "Floresta Esporte Clube",
+  "arquivo": "Floresta Esporte Clube.png",
+  "pagina": "https://pt.wikipedia.org/wiki/File:Floresta_Esporte_Clube.png",
+  "imagem": "floresta.png"
+ },
  "Fluminense": {
   "wiki": "pt",
   "artigo": "Fluminense Football Club",
@@ -187,6 +194,13 @@
   "arquivo": "Fortaleza Esporte Clube logo.svg",
   "pagina": "https://pt.wikipedia.org/wiki/File:Fortaleza_Esporte_Clube_logo.svg",
   "imagem": "fortaleza.svg"
+ },
+ "Gama": {
+  "wiki": "pt",
+  "artigo": "Sociedade Esportiva do Gama",
+  "arquivo": "Sociedade Esportiva do Gama logo (1 gold star).svg",
+  "pagina": "https://commons.wikimedia.org/wiki/File:Sociedade_Esportiva_do_Gama_logo_%281_gold_star%29.svg",
+  "imagem": "gama.png"
  },
  "Goiás": {
   "wiki": "pt",
