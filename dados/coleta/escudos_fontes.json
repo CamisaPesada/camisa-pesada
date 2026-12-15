@@ -131,5 +131,33 @@
   "arquivo": "Vila Nova Logo Oficial.svg",
   "pagina": "https://pt.wikipedia.org/wiki/File:Vila_Nova_Logo_Oficial.svg",
   "imagem": "vila-nova.svg"
+ },
+ "Botafogo": {
+  "wiki": "pt",
+  "artigo": "Botafogo de Futebol e Regatas",
+  "arquivo": "Botafogo de Futebol e Regatas logo.svg",
+  "pagina": "https://pt.wikipedia.org/wiki/File:Botafogo_de_Futebol_e_Regatas_logo.svg",
+  "imagem": "botafogo.svg"
+ },
+ "Internacional": {
+  "wiki": "pt",
+  "artigo": "Sport Club Internacional",
+  "arquivo": "Sport Club Internacional logo.svg",
+  "pagina": "https://pt.wikipedia.org/wiki/File:Sport_Club_Internacional_logo.svg",
+  "imagem": "internacional.svg"
+ },
+ "Remo": {
+  "wiki": "pt",
+  "artigo": "Clube do Remo",
+  "arquivo": "Clube do Remo.svg",
+  "pagina": "https://pt.wikipedia.org/wiki/File:Clube_do_Remo.svg",
+  "imagem": "remo.svg"
+ },
+ "Chapecoense": {
+  "wiki": "pt",
+  "artigo": "Associação Chapecoense de Futebol",
+  "arquivo": "Logo Associação Chapecoense de Futebol.svg",
+  "pagina": "https://pt.wikipedia.org/wiki/File:Logo_Associa%C3%A7%C3%A3o_Chapecoense_de_Futebol.svg",
+  "imagem": "chapecoense.svg"
  }
 }
