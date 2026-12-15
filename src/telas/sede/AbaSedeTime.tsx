@@ -5,6 +5,7 @@ import { CamisaPixel } from '../../componentes/CamisaPixel'
 import { Dica } from '../../componentes/Dica'
 import { EscudoPixel } from '../../componentes/EscudoPixel'
 import { Modal } from '../../componentes/Modal'
+import { formatoDivisao, rodadasPrimeiraFase } from '../../lib/divisoes'
 import { ELENCO_MINIMO } from '../../lib/economia'
 import { formatarDinheiro } from '../../lib/formatacao'
 import { UF_POR_SIGLA } from '../../lib/geografia'
@@ -61,7 +62,9 @@ function CardIdentidade({ clube }: { clube: Clube }) {
 }
 
 function CardProximoAdversario({ clube, liga, clubes }: { clube: Clube; liga: LigaResumo; clubes: Clube[] }) {
-  const rodadas = liga.formato === 'turno_unico' ? 19 : 38
+  // Regra R1b: numeros de rodadas vem de src/lib/divisoes.ts (a Serie C tem 1a fase de 23 rodadas)
+  const rodadas = rodadasPrimeiraFase(clube.divisao, liga.formato)
+  const fase = formatoDivisao(clube.divisao) === 'serie_c_real' ? '1ª fase da ' : ''
   const vizinhos = clubes.filter((c) => c.id !== clube.id && c.divisao === clube.divisao && c.estado === clube.estado)
   return (
     <section className="caixa-rpg">
@@ -69,7 +72,7 @@ function CardProximoAdversario({ clube, liga, clubes }: { clube: Clube; liga: Li
         <CalendarDays size={14} /> Próximo Adversário
       </h3>
       <p className="font-texto text-[15px]">
-        O calendário de {rodadas} rodadas da Série {clube.divisao} é sorteado assim que o Mercado Inicial terminar.
+        O calendário de {rodadas} rodadas da {fase}Série {clube.divisao} é sorteado assim que o Mercado Inicial terminar.
       </p>
       {vizinhos.length > 0 ? (
         <div className="mt-3">

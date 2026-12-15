@@ -94,6 +94,7 @@ test('criar liga, importar jogadores, assumir vagas e navegar pela sede', async 
   await page.getByRole('button', { name: /Ir para a Sede/ }).click()
   await expect(page).toHaveURL(/#\/sede\/.+\/time$/)
   await canvasDesenhado(page, 'Uniforme titular')
+  await expect(page.getByText(/calendário de 23 rodadas da 1ª fase da Série C/)).toBeVisible()
   for (const [aba, rota] of [
     ['2. Mercado', 'mercado'],
     ['3. Liga & Mapa', 'liga'],

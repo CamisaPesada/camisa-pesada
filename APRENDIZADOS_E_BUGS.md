@@ -226,3 +226,8 @@
 * Sintoma: o teste `fluxo-completo` esperava o botao "Importar 120 atletas para a liga" e, de vez em quando, ficava esperando ate estourar o tempo.
 * Causa Raiz: com a liga nascendo com os jogadores reais (passo 5), o importador pula atletas cujo nome e posicao ja existem no banco da liga. O elenco ficticio de teste depende da seed da liga (sorteada a cada liga nova) e as vezes gera um nome igual ao de um jogador real (ex.: "Dudu" ATA): o botao passava a dizer 119.
 * Regra Preventiva: teste de tela nunca fixa um numero que depende da seed sorteada da liga; le o numero mostrado na propria tela (texto do botao) e confere a conta a partir dele. Falha intermitente se investiga rodando o teste varias vezes seguidas.
+
+### [2026-12-15] - Sede dizia "calendario de 38 rodadas da Serie C"
+* Sintoma: o card Proximo Adversario mostrava 38 rodadas (ou 19) para a Serie C, que tem 1a fase de 23 rodadas no formato real.
+* Causa Raiz: a tela calculava `liga.formato === 'turno_unico' ? 19 : 38` direto no componente, do tempo em que toda serie tinha 20 clubes; quando a Serie C virou formato real (24 clubes, turno unico), esse numero ficou para tras.
+* Regra Preventiva: Regra R1b vale tambem para rodadas: toda tela usa `rodadasPrimeiraFase` e `formatoDivisao` de `src/lib/divisoes.ts`. O teste de tela confere o texto da Sede de um clube da Serie C.
