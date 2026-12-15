@@ -75,7 +75,12 @@ export function ModalAssumirVaga({ vaga, liga, clubes, aoFechar, aoAssumir }: Pr
   }
 
   return (
-    <Modal aberto titulo={`Assumir Vaga ${vaga.vaga} da Série ${vaga.divisao}`} aoFechar={aoFechar} largura="lg">
+    <Modal
+      aberto
+      titulo={vaga.realId !== null ? `Entrar no lugar do ${vaga.nome}` : `Assumir Vaga ${vaga.vaga} da Série ${vaga.divisao}`}
+      aoFechar={aoFechar}
+      largura="lg"
+    >
       <div className="grid gap-6 md:grid-cols-[1fr_220px]">
         <div>
           <label className="rotulo-pixel" htmlFor="nome-clube">

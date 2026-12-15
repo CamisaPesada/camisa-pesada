@@ -34,9 +34,15 @@ test('criar liga, importar jogadores, assumir vagas e navegar pela sede', async 
   for (const [serie, vagas] of [['A', 20], ['B', 20], ['C', 24]] as const) {
     await expect(page.getByRole('region', { name: `Série ${serie}` }).getByRole('listitem')).toHaveCount(vagas)
   }
-  await expect(page.getByRole('region', { name: 'Série A' }).getByRole('button', { name: /Assumir/ })).toHaveCount(0)
-  await expect(page.getByRole('region', { name: 'Série B' }).getByRole('button', { name: /Assumir/ })).toHaveCount(0)
-  await expect(page.getByRole('region', { name: 'Série C' }).getByRole('button', { name: /Assumir/ })).toHaveCount(24)
+  // Clubes reais (passo 5): o amigo so entra no lugar do clube real mais fraco da Serie C
+  await expect(page.getByRole('region', { name: 'Série A' }).getByText('Flamengo', { exact: true })).toBeVisible()
+  await expect(page.getByRole('region', { name: 'Série A' }).getByRole('button', { name: /Entrar aqui|Assumir/ })).toHaveCount(0)
+  await expect(page.getByRole('region', { name: 'Série B' }).getByRole('button', { name: /Entrar aqui|Assumir/ })).toHaveCount(0)
+  await expect(page.getByRole('region', { name: 'Série C' }).getByRole('button', { name: 'Entrar aqui' })).toHaveCount(1)
+  await expect(page.getByText(/o clube real mais fraco da Série C/)).toBeVisible()
+  const atletasNoBanco = async () => Number((await page.getByText(/\d+ atletas no banco/).textContent())?.match(/(\d+) atletas no banco/)?.[1])
+  const atletasReais = await atletasNoBanco()
+  expect(atletasReais).toBeGreaterThan(1500)
   await expect(page.getByText(/Série C no formato real \(23 rodadas \+ 2ª fase\)/)).toBeVisible()
 
   // --- Importador: previa com erros por linha ---
@@ -49,14 +55,21 @@ test('criar liga, importar jogadores, assumir vagas e navegar pela sede', async 
   // --- 120 atletas ficticios ---
   await page.getByRole('button', { name: /Gerar Elenco Fictício de Teste/ }).click()
   await page.getByRole('button', { name: 'Importar 120 atletas para a liga' }).click()
-  await expect(page.getByText(/120 atletas no banco/)).toBeVisible()
+  await expect(page.getByText(`${atletasReais + 120} atletas no banco`, { exact: false })).toBeVisible()
 
-  // --- Assumir a primeira vaga ---
+  // --- Entrar no lugar do clube real mais fraco da Serie C ---
   await page.getByRole('tab', { name: /Vagas da Liga/ }).click()
-  await page.getByRole('button', { name: /Assumir/ }).first().click()
+  const serieC = page.getByRole('region', { name: 'Série C' })
+  const clubeQueSai = (await serieC.getByRole('listitem').filter({ has: page.getByRole('button', { name: 'Entrar aqui' }) }).locator('span.truncate').textContent())?.trim() ?? ''
+  expect(clubeQueSai.length).toBeGreaterThan(1)
+  await serieC.getByRole('button', { name: 'Entrar aqui' }).click()
+  await expect(page.getByRole('dialog', { name: `Entrar no lugar do ${clubeQueSai}` })).toBeVisible()
   await canvasDesenhado(page, 'Escudo provisório')
   await page.getByRole('button', { name: /Assumir o Comando/ }).click()
   await expect(page.getByText('Você', { exact: true })).toBeVisible()
+  // O clube real saiu da liga e o proximo mais fraco passa a ser a vaga dos amigos
+  await expect(serieC.getByText(clubeQueSai, { exact: true })).toHaveCount(0)
+  await expect(serieC.getByRole('button', { name: 'Entrar aqui' })).toHaveCount(0)
 
   // --- Amigo em outra aba entra pelo codigo e assume outra vaga ---
   const amiga = await context.newPage()
@@ -66,7 +79,7 @@ test('criar liga, importar jogadores, assumir vagas e navegar pela sede', async 
   await amiga.locator('#codigo').fill(codigo)
   await amiga.getByRole('button', { name: 'Entrar na liga pelo código' }).click()
   await expect(amiga).toHaveURL(/#\/liga\//)
-  await amiga.getByRole('region', { name: 'Série C' }).getByRole('button', { name: /Assumir/ }).nth(5).click()
+  await amiga.getByRole('region', { name: 'Série C' }).getByRole('button', { name: 'Entrar aqui' }).click()
   await amiga.getByRole('button', { name: /Assumir o Comando/ }).click()
   await expect(amiga.getByText('Você', { exact: true })).toBeVisible()
 

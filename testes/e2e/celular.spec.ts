@@ -22,7 +22,7 @@ test('jogo cabe na tela do celular do login ate a sede', async ({ page }) => {
   await expect(page).toHaveURL(/#\/liga\//)
   await semRolagemLateral(page)
 
-  await page.getByRole('button', { name: /Assumir/ }).first().click()
+  await page.getByRole('button', { name: 'Entrar aqui' }).click()
   await semRolagemLateral(page)
   await page.getByRole('button', { name: /Assumir o Comando/ }).click()
   await page.getByRole('button', { name: /Ir para a Sede/ }).click()
