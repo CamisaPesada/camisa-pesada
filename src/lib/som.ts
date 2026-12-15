@@ -16,6 +16,24 @@ function obterContexto(): AudioContext | null {
   return contexto
 }
 
+// Celulares (e o Chrome) so deixam o site tocar som se o audio for ligado DURANTE um toque ou
+// tecla. A fanfarra da Cerimonia toca depois de salvar no banco (fora do toque) e ficava muda:
+// o primeiro toque em qualquer lugar ja liga o audio, com um som vazio que o iPhone exige.
+function destravarAudio() {
+  const ctx = obterContexto()
+  if (!ctx) return
+  const vazio = ctx.createBuffer(1, 1, ctx.sampleRate)
+  const fonte = ctx.createBufferSource()
+  fonte.buffer = vazio
+  fonte.connect(ctx.destination)
+  fonte.start()
+}
+if (typeof window !== 'undefined') {
+  for (const evento of ['pointerdown', 'keydown', 'touchend'] as const) {
+    window.addEventListener(evento, destravarAudio, { capture: true, passive: true })
+  }
+}
+
 /** Toca uma nota de onda quadrada (timbre classico de console 16-bit). */
 function nota(freq: number, inicio: number, duracao: number, volume = 0.06, tipo: OscillatorType = 'square') {
   const ctx = obterContexto()
@@ -30,6 +48,52 @@ function nota(freq: number, inicio: number, duracao: number, volume = 0.06, tipo
   osc.start(ctx.currentTime + inicio)
   osc.stop(ctx.currentTime + inicio + duracao + 0.02)
 }
+
+let ruidoBranco: AudioBuffer | null = null
+
+/** Chiado (caixa da bateria, estouro de fogos): ruido filtrado com volume caindo. */
+function ruido(inicio: number, duracao: number, volume: number, filtro: BiquadFilterType, freq: number) {
+  const ctx = obterContexto()
+  if (!ctx) return
+  if (!ruidoBranco || ruidoBranco.sampleRate !== ctx.sampleRate) {
+    ruidoBranco = ctx.createBuffer(1, ctx.sampleRate * 2, ctx.sampleRate)
+    const dados = ruidoBranco.getChannelData(0)
+    // ruido de sequencia fixa (sem Math.random): o mesmo chiado sempre
+    let x = 0x2545f491
+    for (let i = 0; i < dados.length; i++) {
+      x ^= x << 13
+      x ^= x >>> 17
+      x ^= x << 5
+      dados[i] = ((x >>> 0) / 0xffffffff) * 2 - 1
+    }
+  }
+  const fonte = ctx.createBufferSource()
+  fonte.buffer = ruidoBranco
+  const passa = ctx.createBiquadFilter()
+  passa.type = filtro
+  passa.frequency.value = freq
+  const ganho = ctx.createGain()
+  ganho.gain.setValueAtTime(volume, ctx.currentTime + inicio)
+  ganho.gain.exponentialRampToValueAtTime(0.0001, ctx.currentTime + inicio + duracao)
+  fonte.connect(passa).connect(ganho).connect(ctx.destination)
+  fonte.start(ctx.currentTime + inicio, (inicio * 7919) % 0.5)
+  fonte.stop(ctx.currentTime + inicio + duracao + 0.02)
+}
+
+// Fanfarra da Cerimonia de Fundacao (~2,5 s): melodia, segunda voz, baixo e caixa com rufo final.
+// [frequencia, inicio, duracao]
+const FANFARRA_MELODIA: ReadonlyArray<readonly [number, number, number]> = [
+  [523, 0, 0.1], [659, 0.12, 0.1], [784, 0.24, 0.1], [1047, 0.36, 0.3],
+  [784, 0.72, 0.12], [1047, 0.86, 0.5],
+  [880, 1.45, 0.15], [988, 1.62, 0.15], [1047, 1.79, 0.75],
+]
+const FANFARRA_SEGUNDA: ReadonlyArray<readonly [number, number, number]> = [
+  [659, 0.36, 0.3], [659, 0.86, 0.5], [698, 1.45, 0.15], [784, 1.62, 0.15], [784, 1.79, 0.75],
+]
+const FANFARRA_BAIXO: ReadonlyArray<readonly [number, number, number]> = [
+  [131, 0, 0.6], [98, 0.72, 0.6], [175, 1.45, 0.15], [196, 1.62, 0.15], [131, 1.79, 0.75],
+]
+const FANFARRA_CAIXA = [0, 0.36, 0.72, 0.86, 1.45, 1.51, 1.57, 1.62, 1.68, 1.74]
 
 export const som = {
   clique: () => nota(660, 0, 0.05, 0.04),
@@ -50,7 +114,31 @@ export const som = {
     nota(1175, 0.06, 0.08, 0.03, 'triangle')
   },
   fanfarra: () => {
-    ;[523, 659, 784, 1047].forEach((f, i) => nota(f, i * 0.1, 0.14, 0.05))
+    for (const [f, t, d] of FANFARRA_MELODIA) nota(f, t, d, 0.07)
+    for (const [f, t, d] of FANFARRA_SEGUNDA) nota(f, t, d, 0.035)
+    for (const [f, t, d] of FANFARRA_BAIXO) nota(f, t, d, 0.12, 'triangle')
+    for (const t of FANFARRA_CAIXA) ruido(t, 0.09, 0.08, 'highpass', 1800)
+    ruido(1.79, 0.8, 0.07, 'bandpass', 5000) // prato
+  },
+  /** Assobio do foguete subindo. */
+  foguete: () => {
+    const ctx = obterContexto()
+    if (!ctx) return
+    const osc = ctx.createOscillator()
+    const ganho = ctx.createGain()
+    osc.type = 'square'
+    osc.frequency.setValueAtTime(500, ctx.currentTime)
+    osc.frequency.exponentialRampToValueAtTime(1500, ctx.currentTime + 0.45)
+    ganho.gain.setValueAtTime(0.012, ctx.currentTime)
+    ganho.gain.exponentialRampToValueAtTime(0.0001, ctx.currentTime + 0.5)
+    osc.connect(ganho).connect(ctx.destination)
+    osc.start()
+    osc.stop(ctx.currentTime + 0.52)
+  },
+  /** Estouro do fogo com estalinhos depois. */
+  estouro: () => {
+    ruido(0, 0.4, 0.1, 'lowpass', 900)
+    for (const t of [0.12, 0.19, 0.27, 0.33, 0.42]) ruido(t, 0.03, 0.03, 'highpass', 4000)
   },
 }
 
