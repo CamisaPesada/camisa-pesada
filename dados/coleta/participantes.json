@@ -1,0 +1,528 @@
+{
+ "Libertadores": [
+  {
+   "pais": "PAR",
+   "artigo": "Club Olimpia",
+   "nome": "Olimpia",
+   "via": "Campeón del [[Torneo Apertura 2026 (Paraguay)"
+  },
+  {
+   "pais": "ARG",
+   "artigo": "Club Atlético Belgrano",
+   "nome": "Belgrano",
+   "via": "Campeón del [[Anexo:Torneo Apertura 2026 (Argentina)"
+  },
+  {
+   "pais": "COL",
+   "artigo": "Junior de Barranquilla",
+   "nome": "Junior",
+   "via": "Campeón del [[Torneo Apertura 2026 (Colombia)"
+  },
+  {
+   "pais": "VEN",
+   "artigo": "Metropolitanos Fútbol Club",
+   "nome": "Metropolitanos",
+   "via": "{{ord"
+  },
+  {
+   "pais": "ECU",
+   "artigo": "Independiente del Valle",
+   "nome": "Independiente del Valle",
+   "via": "Campeón de la Serie A de Ecuador 2026"
+  },
+  {
+   "pais": "CHI",
+   "artigo": "Club Social y Deportivo Colo-Colo",
+   "nome": "Colo-Colo",
+   "via": "Campeón de la Liga de Primera 2026"
+  },
+  {
+   "pais": "VEN",
+   "artigo": "Deportivo La Guaira Fútbol Club",
+   "nome": "Deportivo La Guaira",
+   "via": "2.º ubicado de la tabla acumulada de la Primera División de Venezuela 2026"
+  },
+  {
+   "pais": "ECU",
+   "artigo": "Club Deportivo Macará",
+   "nome": "Macará",
+   "via": "Subcampeón de la Serie A de Ecuador 2026"
+  },
+  {
+   "pais": "CHI",
+   "artigo": "Coquimbo Unido",
+   "nome": "Coquimbo Unido",
+   "via": "Campeón de la Copa de la Liga de Chile 2026"
+  },
+  {
+   "pais": "URU",
+   "artigo": "Montevideo City Torque",
+   "nome": "Montevideo City Torque",
+   "via": "{{ord"
+  },
+  {
+   "pais": "BRA",
+   "artigo": "Clube de Regatas do Flamengo",
+   "nome": "Flamengo",
+   "via": "Campeón del [[Campeonato Brasileño de Fútbol Serie A 2026"
+  },
+  {
+   "pais": "ARG",
+   "artigo": "Club Atlético Boca Juniors",
+   "nome": "Boca Juniors",
+   "via": "Campeón de la Copa Sudamericana 2026"
+  },
+  {
+   "pais": "PER",
+   "artigo": "Foot Ball Club Melgar",
+   "nome": "Melgar",
+   "via": "4.º puesto de la Liga1 de Perú 2026"
+  },
+  {
+   "pais": "PAR",
+   "artigo": "Club Nacional (Paraguay)",
+   "nome": "Nacional",
+   "via": "{{ord"
+  },
+  {
+   "pais": "BRA",
+   "artigo": "Sociedade Esportiva Palmeiras",
+   "nome": "Palmeiras",
+   "via": "Campeón de la Copa Libertadores 2026"
+  },
+  {
+   "pais": "BRA",
+   "artigo": "Cruzeiro Esporte Clube",
+   "nome": "Cruzeiro",
+   "via": "{{ord"
+  },
+  {
+   "pais": "BRA",
+   "artigo": "Fluminense Football Club",
+   "nome": "Fluminense",
+   "via": "4.º puesto del Campeonato Brasileño Serie A 2026"
+  },
+  {
+   "pais": "CHI",
+   "artigo": "Club Universidad de Chile",
+   "nome": "Universidad de Chile",
+   "via": "Subcampeón de la Liga de Primera 2026"
+  },
+  {
+   "pais": "PAR",
+   "artigo": "Club Libertad",
+   "nome": "Libertad",
+   "via": "2.º ubicado de la tabla acumulada de la Primera División de Paraguay 2026"
+  },
+  {
+   "pais": "ARG",
+   "artigo": "Club Atlético Platense",
+   "nome": "Platense",
+   "via": "Subcampeón de la Copa Argentina 2026"
+  },
+  {
+   "pais": "BRA",
+   "artigo": "Esporte Clube Bahia",
+   "nome": "Bahia",
+   "via": "5.º puesto del Campeonato Brasileño Serie A 2026"
+  },
+  {
+   "pais": "BRA",
+   "artigo": "Club Athletico Paranaense",
+   "nome": "Athletico Paranaense",
+   "via": "6.º puesto del Campeonato Brasileño Serie A 2026"
+  },
+  {
+   "pais": "BRA",
+   "artigo": "Santos Futebol Clube",
+   "nome": "Santos",
+   "via": "7.º puesto del Campeonato Brasileño Serie A 2026"
+  },
+  {
+   "pais": "BOL",
+   "artigo": "Club The Strongest",
+   "nome": "The Strongest",
+   "via": "{{ord"
+  },
+  {
+   "pais": "PER",
+   "artigo": "Club Sport Huancayo",
+   "nome": "Sport Huancayo",
+   "via": "{{ord"
+  },
+  {
+   "pais": "URU",
+   "artigo": "Club Nacional de Football",
+   "nome": "Nacional",
+   "via": "Campeón de la Copa AUF Uruguay 2026"
+  },
+  {
+   "pais": "BRA",
+   "artigo": "Grêmio Foot-Ball Porto Alegrense",
+   "nome": "Grêmio",
+   "via": "Subcampeón de la Copa de Brasil 2026"
+  },
+  {
+   "pais": "PAR",
+   "artigo": "Recoleta Football Club",
+   "nome": "Recoleta",
+   "via": "Subcampeón de la Copa Paraguay 2026"
+  },
+  {
+   "pais": "URU",
+   "artigo": "Club Atlético Peñarol",
+   "nome": "Peñarol",
+   "via": "Campeón del Campeonato Uruguayo de Primera División 2026"
+  },
+  {
+   "pais": "URU",
+   "artigo": "Liverpool Fútbol Club",
+   "nome": "Liverpool",
+   "via": "Subcampeón del Campeonato Uruguayo de Primera División 2026"
+  },
+  {
+   "pais": "COL",
+   "artigo": "Atlético Nacional",
+   "nome": "Atlético Nacional",
+   "via": "{{ord"
+  },
+  {
+   "pais": "BOL",
+   "artigo": "Club Real Potosí",
+   "nome": "Real Potosí",
+   "via": "4.º puesto de la Primera División de Bolivia 2026"
+  },
+  {
+   "pais": "COL",
+   "artigo": "Club Independiente Santa Fe",
+   "nome": "Santa Fe",
+   "via": "2.º puesto de la tabla de reclasificación de la Categoría Primera A 2026"
+  },
+  {
+   "pais": "ECU",
+   "artigo": "Club Deportivo Universidad Católica (Ecuador)",
+   "nome": "Universidad Católica",
+   "via": "Subcampeón de la Copa Ecuador 2026"
+  },
+  {
+   "pais": "VEN",
+   "artigo": "Carabobo Fútbol Club",
+   "nome": "Carabobo",
+   "via": "Campeón de la Primera División de Venezuela 2026"
+  },
+  {
+   "pais": "VEN",
+   "artigo": "Deportivo Táchira Fútbol Club",
+   "nome": "Deportivo Táchira",
+   "via": "Subcampeón de la Primera División de Venezuela 2026"
+  },
+  {
+   "pais": "ARG",
+   "artigo": "Club Atlético River Plate",
+   "nome": "River Plate",
+   "via": "Campeón del [[Anexo:Torneo Clausura 2026 (Argentina)"
+  },
+  {
+   "pais": "ARG",
+   "artigo": "Club Atlético Rosario Central",
+   "nome": "Rosario Central",
+   "via": "{{ord"
+  },
+  {
+   "pais": "ARG",
+   "artigo": "Asociación Atlética Argentinos Juniors",
+   "nome": "Argentinos Juniors",
+   "via": "2.º ubicado de la tabla general de la temporada 2026"
+  },
+  {
+   "pais": "ARG",
+   "artigo": "Club Sportivo Independiente Rivadavia",
+   "nome": "Independiente Rivadavia",
+   "via": "{{ord"
+  },
+  {
+   "pais": "BOL",
+   "artigo": "Club Always Ready",
+   "nome": "Always Ready",
+   "via": "Campeón de la Primera División de Bolivia 2026"
+  },
+  {
+   "pais": "BOL",
+   "artigo": "Club Bolívar",
+   "nome": "Bolívar",
+   "via": "Subcampeón de la Primera División de Bolivia 2026"
+  },
+  {
+   "pais": "ECU",
+   "artigo": "Sociedad Deportiva Aucas",
+   "nome": "Aucas",
+   "via": "{{ord"
+  },
+  {
+   "pais": "PER",
+   "artigo": "Club Alianza Lima",
+   "nome": "Alianza Lima",
+   "via": "Campeón de la [[Liga1 2026 (Perú)"
+  },
+  {
+   "pais": "PER",
+   "artigo": "Club Universitario de Deportes",
+   "nome": "Universitario",
+   "via": "Subcampeón de la Liga1 de Perú 2026"
+  }
+ ],
+ "Sul-Americana": [
+  {
+   "pais": "VEN",
+   "artigo": "Academia Puerto Cabello Club de Fútbol",
+   "nome": "Academia Puerto Cabello",
+   "via": "Subcampeón del [[Torneo Apertura 2026 (Venezuela)"
+  },
+  {
+   "pais": "ECU",
+   "artigo": "Libertad Fútbol Club (Ecuador)",
+   "nome": "Libertad",
+   "via": "{{ord"
+  },
+  {
+   "pais": "ECU",
+   "artigo": "Guayaquil City Fútbol Club",
+   "nome": "Guayaquil City",
+   "via": "2.º ubicado de la Fase final II de la Serie A de Ecuador 2026"
+  },
+  {
+   "pais": "VEN",
+   "artigo": "Portuguesa Fútbol Club",
+   "nome": "Portuguesa",
+   "via": "6.º puesto de la tabla acumulada de la Primera División de Venezuela 2026"
+  },
+  {
+   "pais": "VEN",
+   "artigo": "Universidad Central de Venezuela Fútbol Club",
+   "nome": "Universidad Central",
+   "via": "7.º puesto de la tabla acumulada de la Primera División de Venezuela 2026"
+  },
+  {
+   "pais": "VEN",
+   "artigo": "Estudiantes de Mérida Fútbol Club",
+   "nome": "Estudiantes de Mérida",
+   "via": "8.º puesto de la tabla acumulada de la Primera División de Venezuela 2026"
+  },
+  {
+   "pais": "PER",
+   "artigo": "Club Deportivo Garcilaso",
+   "nome": "Deportivo Garcilaso",
+   "via": "4.º puesto de la tabla acumulada de la [[Liga1 2026 (Perú)"
+  },
+  {
+   "pais": "PER",
+   "artigo": "Club Sporting Cristal",
+   "nome": "Sporting Cristal",
+   "via": "5.º puesto de la tabla acumulada de la Liga1 de Perú 2026"
+  },
+  {
+   "pais": "PER",
+   "artigo": "Cusco Fútbol Club",
+   "nome": "Cusco",
+   "via": "7.º puesto de la tabla acumulada de la Liga1 de Perú 2026"
+  },
+  {
+   "pais": "PER",
+   "artigo": "Club Cienciano",
+   "nome": "Cienciano",
+   "via": "8.º puesto de la tabla acumulada de la Liga1 de Perú 2026"
+  },
+  {
+   "pais": "URU",
+   "artigo": "Racing Club de Montevideo",
+   "nome": "Racing",
+   "via": "Campeón del [[Torneo Apertura 2026 (Uruguay)"
+  },
+  {
+   "pais": "URU",
+   "artigo": "Club Deportivo Maldonado",
+   "nome": "Deportivo Maldonado",
+   "via": "4.º puesto de la [[Campeonato Uruguayo de Primera División 2026#Tabla anual"
+  },
+  {
+   "pais": "BRA",
+   "artigo": "Red Bull Bragantino",
+   "nome": "Bragantino",
+   "via": "8.º puesto del [[Campeonato Brasileño de Fútbol Serie A 2026"
+  },
+  {
+   "pais": "BRA",
+   "artigo": "Club de Regatas Vasco da Gama",
+   "nome": "Vasco da Gama",
+   "via": "9.º puesto del Campeonato Brasileño Serie A 2026"
+  },
+  {
+   "pais": "BRA",
+   "artigo": "Clube Atlético Mineiro",
+   "nome": "Atlético Mineiro",
+   "via": "10.º puesto del Campeonato Brasileño Serie A 2026"
+  },
+  {
+   "pais": "BRA",
+   "artigo": "São Paulo Futebol Clube",
+   "nome": "São Paulo",
+   "via": "11.º puesto del Campeonato Brasileño Serie A 2026"
+  },
+  {
+   "pais": "BRA",
+   "artigo": "Sport Club Corinthians Paulista",
+   "nome": "Corinthians",
+   "via": "12.º puesto del Campeonato Brasileño Serie A 2026"
+  },
+  {
+   "pais": "BRA",
+   "artigo": "Coritiba Foot Ball Club",
+   "nome": "Coritiba",
+   "via": "{{ord"
+  },
+  {
+   "pais": "PAR",
+   "artigo": "Club Cerro Porteño",
+   "nome": "Cerro Porteño",
+   "via": "4.º puesto de la tabla acumulada de la [[Torneo Clausura 2026 (Paraguay)#Tabla acumulada"
+  },
+  {
+   "pais": "PAR",
+   "artigo": "Club Sportivo Trinidense",
+   "nome": "Sportivo Trinidense",
+   "via": "5.º puesto de la tabla acumulada de la Primera División de Paraguay 2026"
+  },
+  {
+   "pais": "PAR",
+   "artigo": "Club Guaraní",
+   "nome": "Guaraní",
+   "via": "6.º puesto de la tabla acumulada de la Primera División de Paraguay 2026"
+  },
+  {
+   "pais": "PAR",
+   "artigo": "Club Sportivo Ameliano",
+   "nome": "Sportivo Ameliano",
+   "via": "7.º puesto de la tabla acumulada de la Primera División de Paraguay 2026"
+  },
+  {
+   "pais": "ECU",
+   "artigo": "Barcelona Sporting Club",
+   "nome": "Barcelona",
+   "via": "2.º ubicado de la fase final I de la Serie A de Ecuador 2026{{refn"
+  },
+  {
+   "pais": "URU",
+   "artigo": "Montevideo Wanderers Fútbol Club",
+   "nome": "Montevideo Wanderers",
+   "via": "7.º puesto de la tabla anual del Campeonato Uruguayo de Primera División 2026"
+  },
+  {
+   "pais": "URU",
+   "artigo": "Albion Football Club",
+   "nome": "Albion",
+   "via": "8.º puesto de la tabla anual del Campeonato Uruguayo de Primera División 2026"
+  },
+  {
+   "pais": "ARG",
+   "artigo": "Instituto Atlético Central Córdoba",
+   "nome": "Instituto",
+   "via": "{{ord"
+  },
+  {
+   "pais": "ARG",
+   "artigo": "Club Atlético Lanús",
+   "nome": "Lanús",
+   "via": "4.º ubicado de la tabla general de la temporada 2026{{refn"
+  },
+  {
+   "pais": "ARG",
+   "artigo": "Club Estudiantes de La Plata",
+   "nome": "Estudiantes (LP)",
+   "via": "5.º ubicado de la tabla general de la temporada 2026{{refn"
+  },
+  {
+   "pais": "ARG",
+   "artigo": "Club Atlético Barracas Central",
+   "nome": "Barracas Central",
+   "via": "6.º ubicado de la tabla general de la temporada 2026{{refn"
+  },
+  {
+   "pais": "COL",
+   "artigo": "Once Caldas",
+   "nome": "Once Caldas",
+   "via": "8.º puesto de la tabla de reclasificación de la Categoría Primera A 2026 asegurado"
+  },
+  {
+   "pais": "COL",
+   "artigo": "Deportivo Independiente Medellín",
+   "nome": "Independiente Medellín",
+   "via": "6.º ubicado de la [[Temporada 2026 del fútbol colombiano#Tabla de reclasificación"
+  },
+  {
+   "pais": "COL",
+   "artigo": "Deportivo Cali",
+   "nome": "Deportivo Cali",
+   "via": "7.º ubicado de la tabla de reclasificación de la Categoría Primera A 2026"
+  },
+  {
+   "pais": "CHI",
+   "artigo": "Club de Deportes Limache",
+   "nome": "Deportes Limache",
+   "via": "6.º puesto de la [[Liga de Primera 2026"
+  },
+  {
+   "pais": "CHI",
+   "artigo": "Club de Deportes La Serena",
+   "nome": "Deportes La Serena",
+   "via": "7.º puesto de la Primera División de Chile 2026"
+  },
+  {
+   "pais": "CHI",
+   "artigo": "Club Deportivo Ñublense",
+   "nome": "Ñublense",
+   "via": "8.º puesto de la Primera División de Chile 2026"
+  },
+  {
+   "pais": "BOL",
+   "artigo": "Club Deportivo Oriente Petrolero",
+   "nome": "Oriente Petrolero",
+   "via": "5.º puesto de la Primera División de Bolivia 2026"
+  },
+  {
+   "pais": "BOL",
+   "artigo": "Club Deportivo Aurora",
+   "nome": "Aurora",
+   "via": "6.º puesto de la Primera División de Bolivia 2026"
+  },
+  {
+   "pais": "BOL",
+   "artigo": "Club Atlético Nacional Potosí",
+   "nome": "Nacional Potosí",
+   "via": "7.º puesto de la Primera División de Bolivia 2026"
+  },
+  {
+   "pais": "BOL",
+   "artigo": "Club Deportivo Socio Cultural Guabirá",
+   "nome": "Guabirá",
+   "via": "8.º puesto de la Primera División de Bolivia 2026"
+  },
+  {
+   "pais": "ARG",
+   "artigo": "Club de Gimnasia y Esgrima La Plata",
+   "nome": "Gimnasia y Esgrima (LP)",
+   "via": "{{ord"
+  },
+  {
+   "pais": "ARG",
+   "artigo": "Club Atlético Vélez Sarsfield",
+   "nome": "Vélez Sarsfield",
+   "via": "2.º ubicado de la tabla general de la temporada 2026{{refn"
+  },
+  {
+   "pais": "ECU",
+   "artigo": "Liga Deportiva Universitaria de Quito",
+   "nome": "Liga de Quito",
+   "via": "{{ord"
+  }
+ ]
+}

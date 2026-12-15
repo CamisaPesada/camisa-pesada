@@ -6,6 +6,7 @@ import { ManualCartola } from './componentes/ManualCartola'
 import { JogoProvider } from './contexto/JogoContexto'
 import { useJogo } from './contexto/useJogo'
 import { useRota } from './lib/rota'
+import { TelaBancoDeDados } from './telas/banco/TelaBancoDeDados'
 import { TelaEntrada } from './telas/TelaEntrada'
 import { TelaLobby } from './telas/TelaLobby'
 import { TelaSede } from './telas/sede/TelaSede'
@@ -24,6 +25,8 @@ function Roteador() {
   const rota = useRota()
   const { perfil, carregandoSessao } = useJogo()
 
+  // Banco de Dados: so dados publicos dos clubes reais, abre mesmo sem login
+  if (rota.tela === 'banco') return <TelaBancoDeDados key="banco" clubeId={rota.clubeId} jogadorId={rota.jogadorId} />
   if (carregandoSessao) return <Carregando texto="Conectando" />
   // Lobby e Sede exigem login. A URL e mantida: depois do login o tecnico
   // cai direto na liga do link que recebeu do amigo.

@@ -34,9 +34,15 @@ test('criar liga, importar jogadores, assumir vagas e navegar pela sede', async 
   for (const [serie, vagas] of [['A', 20], ['B', 20], ['C', 24]] as const) {
     await expect(page.getByRole('region', { name: `Série ${serie}` }).getByRole('listitem')).toHaveCount(vagas)
   }
-  await expect(page.getByRole('region', { name: 'Série A' }).getByRole('button', { name: /Assumir/ })).toHaveCount(0)
-  await expect(page.getByRole('region', { name: 'Série B' }).getByRole('button', { name: /Assumir/ })).toHaveCount(0)
-  await expect(page.getByRole('region', { name: 'Série C' }).getByRole('button', { name: /Assumir/ })).toHaveCount(24)
+  // Clubes reais (passo 5): o amigo so entra no lugar do clube real mais fraco da Serie C
+  await expect(page.getByRole('region', { name: 'Série A' }).getByText('Flamengo', { exact: true })).toBeVisible()
+  await expect(page.getByRole('region', { name: 'Série A' }).getByRole('button', { name: /Entrar aqui|Assumir/ })).toHaveCount(0)
+  await expect(page.getByRole('region', { name: 'Série B' }).getByRole('button', { name: /Entrar aqui|Assumir/ })).toHaveCount(0)
+  await expect(page.getByRole('region', { name: 'Série C' }).getByRole('button', { name: 'Entrar aqui' })).toHaveCount(1)
+  await expect(page.getByText(/o clube real mais fraco da Série C/)).toBeVisible()
+  const atletasNoBanco = async () => Number((await page.getByText(/\d+ atletas no banco/).textContent())?.match(/(\d+) atletas no banco/)?.[1])
+  const atletasReais = await atletasNoBanco()
+  expect(atletasReais).toBeGreaterThan(1500)
   await expect(page.getByText(/Série C no formato real \(23 rodadas \+ 2ª fase\)/)).toBeVisible()
 
   // --- Importador: previa com erros por linha ---
@@ -48,15 +54,26 @@ test('criar liga, importar jogadores, assumir vagas e navegar pela sede', async 
 
   // --- 120 atletas ficticios ---
   await page.getByRole('button', { name: /Gerar Elenco Fictício de Teste/ }).click()
-  await page.getByRole('button', { name: 'Importar 120 atletas para a liga' }).click()
-  await expect(page.getByText(/120 atletas no banco/)).toBeVisible()
+  // Nomes ficticios iguais a um jogador real (mesma posicao) sao pulados pelo importador: le o total do botao
+  const botaoImportar = page.getByRole('button', { name: /^Importar \d+ atletas para a liga$/ })
+  const novos = Number((await botaoImportar.textContent())?.match(/\d+/)?.[0])
+  expect(novos).toBeGreaterThan(100)
+  await botaoImportar.click()
+  await expect(page.getByText(`${atletasReais + novos} atletas no banco`, { exact: false })).toBeVisible()
 
-  // --- Assumir a primeira vaga ---
+  // --- Entrar no lugar do clube real mais fraco da Serie C ---
   await page.getByRole('tab', { name: /Vagas da Liga/ }).click()
-  await page.getByRole('button', { name: /Assumir/ }).first().click()
+  const serieC = page.getByRole('region', { name: 'Série C' })
+  const clubeQueSai = (await serieC.getByRole('listitem').filter({ has: page.getByRole('button', { name: 'Entrar aqui' }) }).locator('span.truncate').textContent())?.trim() ?? ''
+  expect(clubeQueSai.length).toBeGreaterThan(1)
+  await serieC.getByRole('button', { name: 'Entrar aqui' }).click()
+  await expect(page.getByRole('dialog', { name: `Entrar no lugar do ${clubeQueSai}` })).toBeVisible()
   await canvasDesenhado(page, 'Escudo provisório')
   await page.getByRole('button', { name: /Assumir o Comando/ }).click()
   await expect(page.getByText('Você', { exact: true })).toBeVisible()
+  // O clube real saiu da liga e o proximo mais fraco passa a ser a vaga dos amigos
+  await expect(serieC.getByText(clubeQueSai, { exact: true })).toHaveCount(0)
+  await expect(serieC.getByRole('button', { name: 'Entrar aqui' })).toHaveCount(0)
 
   // --- Amigo em outra aba entra pelo codigo e assume outra vaga ---
   const amiga = await context.newPage()
@@ -66,7 +83,7 @@ test('criar liga, importar jogadores, assumir vagas e navegar pela sede', async 
   await amiga.locator('#codigo').fill(codigo)
   await amiga.getByRole('button', { name: 'Entrar na liga pelo código' }).click()
   await expect(amiga).toHaveURL(/#\/liga\//)
-  await amiga.getByRole('region', { name: 'Série C' }).getByRole('button', { name: /Assumir/ }).nth(5).click()
+  await amiga.getByRole('region', { name: 'Série C' }).getByRole('button', { name: 'Entrar aqui' }).click()
   await amiga.getByRole('button', { name: /Assumir o Comando/ }).click()
   await expect(amiga.getByText('Você', { exact: true })).toBeVisible()
 
@@ -77,6 +94,7 @@ test('criar liga, importar jogadores, assumir vagas e navegar pela sede', async 
   await page.getByRole('button', { name: /Ir para a Sede/ }).click()
   await expect(page).toHaveURL(/#\/sede\/.+\/time$/)
   await canvasDesenhado(page, 'Uniforme titular')
+  await expect(page.getByText(/calendário de 23 rodadas da 1ª fase da Série C/)).toBeVisible()
   for (const [aba, rota] of [
     ['2. Mercado', 'mercado'],
     ['3. Liga & Mapa', 'liga'],
@@ -85,6 +103,15 @@ test('criar liga, importar jogadores, assumir vagas e navegar pela sede', async 
     await page.getByRole('tab', { name: aba }).click()
     await expect(page).toHaveURL(new RegExp(`/${rota}$`))
     await expect(page.getByRole('tab', { name: aba })).toHaveAttribute('aria-selected', 'true')
+    if (rota === 'mercado') {
+      // O elenco real do clube que saiu esta no Leilao, com a ficha de cada jogador
+      await page.getByRole('button', { name: /^Ver a ficha de / }).first().click()
+      const janela = page.getByRole('dialog', { name: 'Ficha do jogador' })
+      await expect(janela.getByLabel('Atributos principais da função')).toBeVisible()
+      await expect(janela.getByText(clubeQueSai, { exact: false }).first()).toBeVisible()
+      await page.keyboard.press('Escape')
+      await expect(janela).toHaveCount(0)
+    }
     if (rota === 'liga') {
       // A tabela abre na divisao do clube (Serie C) e mostra as 3 series
       await expect(page.getByRole('button', { name: 'Série C' })).toHaveAttribute('aria-pressed', 'true')

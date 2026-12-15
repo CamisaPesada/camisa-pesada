@@ -1,5 +1,5 @@
 // Tela 1 (parte 1): Entrada com apelido/PIN, Criar Nova Liga e lista de ligas abertas.
-import { DoorOpen, KeyRound, LogOut, Plus, RefreshCw, Trophy, Users } from 'lucide-react'
+import { Database, DoorOpen, KeyRound, LogOut, Plus, RefreshCw, Trophy, Users } from 'lucide-react'
 import { useCallback, useEffect, useState, type FormEvent } from 'react'
 import { BotaoTema } from '../componentes/BotaoTema'
 import { Carregando } from '../componentes/Carregando'
@@ -105,6 +105,9 @@ function FormularioLogin() {
       <button type="submit" className="botao-pixel grande w-full" disabled={enviando}>
         <DoorOpen size={18} strokeWidth={3} />
         {enviando ? 'Entrando...' : 'Entrar em Campo'}
+      </button>
+      <button type="button" className="botao-pixel fantasma mt-3 w-full" onClick={() => navegar({ tela: 'banco', clubeId: null, jogadorId: null })}>
+        <Database size={14} strokeWidth={3} /> Ver o Banco de Dados
       </button>
     </form>
   )
@@ -299,6 +302,9 @@ function PainelLigas() {
             </button>
           </div>
         </form>
+        <button type="button" className="botao-pixel azul mt-5 w-full" onClick={() => navegar({ tela: 'banco', clubeId: null, jogadorId: null })}>
+          <Database size={16} strokeWidth={3} /> Banco de Dados
+        </button>
         <button type="button" className="botao-pixel fantasma mt-6 w-full" onClick={() => void sair()}>
           <LogOut size={14} strokeWidth={3} /> Sair
         </button>

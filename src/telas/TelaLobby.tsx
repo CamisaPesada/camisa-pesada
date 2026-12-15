@@ -12,6 +12,7 @@ import { useJogo } from '../contexto/useJogo'
 import { useDadosLiga } from '../contexto/useDadosLiga'
 import { COR_TITULO_DIVISAO, DIVISAO_DE_ENTRADA, rodadasPrimeiraFase } from '../lib/divisoes'
 import { formatarDinheiro } from '../lib/formatacao'
+import { proximoClubeASair } from '../lib/ligaReal'
 import { navegar } from '../lib/rota'
 import { som } from '../lib/som'
 import type { Clube, Divisao, LigaResumo } from '../tipos/dominio'
@@ -23,12 +24,14 @@ interface PropsColuna {
   clubes: Clube[]
   meuId: string | null
   podeAssumir: boolean
+  /** Liga com clubes reais: so este clube (o mais fraco da Serie C) pode ser assumido. */
+  vagaQueSai: Clube | null
   aoEscolher: (clube: Clube) => void
   /** Serie de entrada: lista em 2 colunas no computador */
   destaque?: boolean
 }
 
-function ColunaDivisao({ divisao, clubes, meuId, podeAssumir, aoEscolher, destaque = false }: PropsColuna) {
+function ColunaDivisao({ divisao, clubes, meuId, podeAssumir, vagaQueSai, aoEscolher, destaque = false }: PropsColuna) {
   const lista = clubes.filter((c) => c.divisao === divisao).sort((a, b) => a.vaga - b.vaga)
   const humanos = lista.filter((c) => c.donoId).length
   // So a Serie de entrada aceita tecnicos humanos (Secao 2 do CLAUDE.md)
@@ -45,6 +48,8 @@ function ColunaDivisao({ divisao, clubes, meuId, podeAssumir, aoEscolher, destaq
         {lista.map((c) => {
           const souEu = c.donoId !== null && c.donoId === meuId
           const humano = c.donoId !== null
+          // Clube real: o amigo entra no lugar do mais fraco da Serie C (Secao 9 do CLAUDE.md)
+          const assumivel = aceitaHumanos && (c.realId === null || c.id === vagaQueSai?.id)
           return (
             <li
               key={c.id}
@@ -61,13 +66,14 @@ function ColunaDivisao({ divisao, clubes, meuId, podeAssumir, aoEscolher, destaq
                 <span className="block truncate font-texto text-[15px] text-texto">{c.nome}</span>
                 <span className="font-texto text-[12px] text-apagado">
                   {c.sigla} • {c.cidade}/{c.estado}
+                  {c.forcaReal !== null && <> • Força {c.forcaReal}</>}
                 </span>
               </span>
               {humano ? (
                 <span className={`selo-pixel flex items-center gap-1 ${souEu ? '!bg-gramado-vivo !text-sombra' : '!bg-ouro-vivo !text-sombra'}`}>
                   {souEu ? 'Você' : <><Users size={10} /> {c.donoApelido ?? 'Amigo'}</>}
                 </span>
-              ) : podeAssumir && aceitaHumanos ? (
+              ) : podeAssumir && assumivel ? (
                 <button
                   type="button"
                   className="botao-pixel !px-2 !py-1"
@@ -76,7 +82,7 @@ function ColunaDivisao({ divisao, clubes, meuId, podeAssumir, aoEscolher, destaq
                     aoEscolher(c)
                   }}
                 >
-                  Assumir
+                  {c.realId !== null ? 'Entrar aqui' : 'Assumir'}
                 </button>
               ) : (
                 <span className="selo-pixel flex items-center gap-1 !text-apagado">
@@ -161,6 +167,7 @@ export function TelaLobby({ ligaId, aba }: { ligaId: string; aba: 'vagas' | 'jog
   const meuClube = clubes.find((c) => perfil && c.donoId === perfil.id) ?? null
   const souCriador = perfil?.id === liga.criadorId
   const podeAssumir = !meuClube && liga.status === 'lobby'
+  const vagaQueSai = proximoClubeASair(clubes)
 
   return (
     <main className="mx-auto max-w-7xl px-3 py-6 sm:px-6">
@@ -192,7 +199,9 @@ export function TelaLobby({ ligaId, aba }: { ligaId: string; aba: 'vagas' | 'jog
           <>
             {podeAssumir && (
               <p className="mb-4 font-texto text-[15px] text-ouro">
-                Toda carreira começa na Série C: escolha uma vaga e clique em ASSUMIR. Suba até a Série A!
+                {vagaQueSai
+                  ? `Toda carreira começa na Série C: seu clube entra no lugar do ${vagaQueSai.nome}, o clube real mais fraco da Série C. Os jogadores dele vão para o Leilão. Suba até a Série A!`
+                  : 'Toda carreira começa na Série C: escolha uma vaga e clique em ASSUMIR. Suba até a Série A!'}
               </p>
             )}
             {!meuClube && liga.status !== 'lobby' && (
@@ -205,11 +214,12 @@ export function TelaLobby({ ligaId, aba }: { ligaId: string; aba: 'vagas' | 'jog
                 clubes={clubes}
                 meuId={perfil?.id ?? null}
                 podeAssumir={podeAssumir}
+                vagaQueSai={vagaQueSai}
                 aoEscolher={setVagaEscolhida}
               />
               <div className="grid gap-6 lg:grid-cols-2">
-                <ColunaDivisao divisao="A" clubes={clubes} meuId={perfil?.id ?? null} podeAssumir={podeAssumir} aoEscolher={setVagaEscolhida} />
-                <ColunaDivisao divisao="B" clubes={clubes} meuId={perfil?.id ?? null} podeAssumir={podeAssumir} aoEscolher={setVagaEscolhida} />
+                <ColunaDivisao divisao="A" clubes={clubes} meuId={perfil?.id ?? null} podeAssumir={podeAssumir} vagaQueSai={vagaQueSai} aoEscolher={setVagaEscolhida} />
+                <ColunaDivisao divisao="B" clubes={clubes} meuId={perfil?.id ?? null} podeAssumir={podeAssumir} vagaQueSai={vagaQueSai} aoEscolher={setVagaEscolhida} />
               </div>
             </div>
           </>

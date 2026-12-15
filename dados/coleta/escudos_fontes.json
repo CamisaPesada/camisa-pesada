@@ -1,0 +1,954 @@
+{
+ "ABC": {
+  "wiki": "pt",
+  "artigo": "ABC Futebol Clube",
+  "arquivo": "ABC FC (E) - RN.svg",
+  "pagina": "https://pt.wikipedia.org/wiki/File:ABC_FC_%28E%29_-_RN.svg",
+  "imagem": "abc.svg"
+ },
+ "ARG|Argentinos Juniors": {
+  "wiki": "es",
+  "artigo": "Asociación Atlética Argentinos Juniors",
+  "arquivo": "Asociación Atlética Argentinos Juniors logo.svg",
+  "pagina": "https://commons.wikimedia.org/wiki/File:Asociaci%C3%B3n_Atl%C3%A9tica_Argentinos_Juniors_logo.svg",
+  "imagem": "arg-argentinos-juniors.png"
+ },
+ "ARG|Barracas Central": {
+  "wiki": "es",
+  "artigo": "Club Atlético Barracas Central",
+  "arquivo": "Barracas central logo.svg",
+  "pagina": "https://commons.wikimedia.org/wiki/File:Barracas_central_logo.svg",
+  "imagem": "arg-barracas-central.png"
+ },
+ "ARG|Belgrano": {
+  "wiki": "es",
+  "artigo": "Club Atlético Belgrano",
+  "arquivo": "Club Atlético Belgrano 2026.svg",
+  "pagina": "https://commons.wikimedia.org/wiki/File:Club_Atl%C3%A9tico_Belgrano_2026.svg",
+  "imagem": "arg-belgrano.png"
+ },
+ "ARG|Boca Juniors": {
+  "wiki": "es",
+  "artigo": "Club Atlético Boca Juniors",
+  "arquivo": "Boca Juniors logo 2026.svg",
+  "pagina": "https://commons.wikimedia.org/wiki/File:Boca_Juniors_logo_2026.svg",
+  "imagem": "arg-boca-juniors.png"
+ },
+ "ARG|Estudiantes (LP)": {
+  "wiki": "es",
+  "artigo": "Club Estudiantes de La Plata",
+  "arquivo": "Estudiantes de la Plata crest (2025).svg",
+  "pagina": "https://commons.wikimedia.org/wiki/File:Estudiantes_de_la_Plata_crest_%282025%29.svg",
+  "imagem": "arg-estudiantes-lp.png"
+ },
+ "ARG|Gimnasia y Esgrima (LP)": {
+  "wiki": "es",
+  "artigo": "Club de Gimnasia y Esgrima La Plata",
+  "arquivo": "Escudo del Club de Gimnasia y Esgrima La Plata (v2026).svg",
+  "pagina": "https://commons.wikimedia.org/wiki/File:Escudo_del_Club_de_Gimnasia_y_Esgrima_La_Plata_%28v2026%29.svg",
+  "imagem": "arg-gimnasia-y-esgrima-lp.png"
+ },
+ "ARG|Independiente Rivadavia": {
+  "wiki": "es",
+  "artigo": "Club Sportivo Independiente Rivadavia",
+  "arquivo": "Escudo del Club Independiente Rivadavia.svg",
+  "pagina": "https://commons.wikimedia.org/wiki/File:Escudo_del_Club_Independiente_Rivadavia.svg",
+  "imagem": "arg-independiente-rivadavia.png"
+ },
+ "ARG|Instituto": {
+  "wiki": "es",
+  "artigo": "Instituto Atlético Central Córdoba",
+  "arquivo": "Escudo Instituto Atletico Central Cordoba.png",
+  "pagina": "https://commons.wikimedia.org/wiki/File:Escudo_Instituto_Atletico_Central_Cordoba.png",
+  "imagem": "arg-instituto.png"
+ },
+ "ARG|Lanús": {
+  "wiki": "es",
+  "artigo": "Club Atlético Lanús",
+  "arquivo": "Escudo_de_Lanús_(sin estrellas).svg",
+  "pagina": "https://commons.wikimedia.org/wiki/File:Escudo_de_Lan%C3%BAs_%28sin_estrellas%29.svg",
+  "imagem": "arg-lan-s.png"
+ },
+ "ARG|Platense": {
+  "wiki": "es",
+  "artigo": "Club Atlético Platense",
+  "arquivo": "Club Altético Platense crest (2025).svg",
+  "pagina": "https://commons.wikimedia.org/wiki/File:Club_Alt%C3%A9tico_Platense_crest_%282025%29.svg",
+  "imagem": "arg-platense.png"
+ },
+ "ARG|River Plate": {
+  "wiki": "es",
+  "artigo": "Club Atlético River Plate",
+  "arquivo": "River plate logo 2022.svg",
+  "pagina": "https://commons.wikimedia.org/wiki/File:River_plate_logo_2022.svg",
+  "imagem": "arg-river-plate.png"
+ },
+ "ARG|Rosario Central": {
+  "wiki": "pt",
+  "artigo": "Club Atlético Rosario Central",
+  "arquivo": "Club Atlético Rosário Central.png",
+  "pagina": "https://pt.wikipedia.org/wiki/File:Club_Atl%C3%A9tico_Ros%C3%A1rio_Central.png",
+  "imagem": "arg-rosario-central.png"
+ },
+ "ARG|Vélez Sarsfield": {
+  "wiki": "es",
+  "artigo": "Club Atlético Vélez Sarsfield",
+  "arquivo": "Escudo del Club Atlético Vélez Sarsfield.svg",
+  "pagina": "https://commons.wikimedia.org/wiki/File:Escudo_del_Club_Atl%C3%A9tico_V%C3%A9lez_Sarsfield.svg",
+  "imagem": "arg-v-lez-sarsfield.png"
+ },
+ "ASA": {
+  "wiki": "pt",
+  "artigo": "Agremiação Sportiva Arapiraquense",
+  "arquivo": "Escudo ASA.png",
+  "pagina": "https://pt.wikipedia.org/wiki/File:Escudo_ASA.png",
+  "imagem": "asa.png"
+ },
+ "Amazonas": {
+  "wiki": "pt",
+  "artigo": "Amazonas Futebol Clube",
+  "arquivo": "AmazonasFC.png",
+  "pagina": "https://pt.wikipedia.org/wiki/File:AmazonasFC.png",
+  "imagem": "amazonas.png"
+ },
+ "América-MG": {
+  "wiki": "pt",
+  "artigo": "América Futebol Clube (Belo Horizonte)",
+  "arquivo": "América Futebol Clube (Belo Horizonte, Minas Gerais) logo.svg",
+  "pagina": "https://pt.wikipedia.org/wiki/File:Am%C3%A9rica_Futebol_Clube_%28Belo_Horizonte%2C_Minas_Gerais%29_logo.svg",
+  "imagem": "am-rica-mg.svg"
+ },
+ "Anápolis": {
+  "wiki": "pt",
+  "artigo": "Anápolis Futebol Clube",
+  "arquivo": "Anápolis-GO (BRA).png",
+  "pagina": "https://pt.wikipedia.org/wiki/File:An%C3%A1polis-GO_%28BRA%29.png",
+  "imagem": "an-polis.png"
+ },
+ "Athletic-MG": {
+  "wiki": "pt",
+  "artigo": "Athletic Club (Minas Gerais)",
+  "arquivo": "Athletic Club (Minas Gerais).svg",
+  "pagina": "https://commons.wikimedia.org/wiki/File:Athletic_Club_%28Minas_Gerais%29.svg",
+  "imagem": "athletic-mg.png"
+ },
+ "Athletico-PR": {
+  "wiki": "es",
+  "artigo": "Club Athletico Paranaense",
+  "arquivo": "Club Athletico Paranaense logo.svg",
+  "pagina": "https://es.wikipedia.org/wiki/File:Club_Athletico_Paranaense_logo.svg",
+  "imagem": "athletico-pr.svg"
+ },
+ "Atlético-GO": {
+  "wiki": "pt",
+  "artigo": "Atlético Clube Goianiense",
+  "arquivo": "Atlético Goianiense logo (sem estrelas).png",
+  "pagina": "https://pt.wikipedia.org/wiki/File:Atl%C3%A9tico_Goianiense_logo_%28sem_estrelas%29.png",
+  "imagem": "atl-tico-go.png"
+ },
+ "Atlético-MG": {
+  "wiki": "es",
+  "artigo": "Clube Atlético Mineiro",
+  "arquivo": "Clube Atlético Mineiro logo.svg",
+  "pagina": "https://es.wikipedia.org/wiki/File:Clube_Atl%C3%A9tico_Mineiro_logo.svg",
+  "imagem": "atl-tico-mg.svg"
+ },
+ "Avaí": {
+  "wiki": "pt",
+  "artigo": "Avaí Futebol Clube",
+  "arquivo": "Avai FC (05-E) - SC.svg",
+  "pagina": "https://commons.wikimedia.org/wiki/File:Avai_FC_%2805-E%29_-_SC.svg",
+  "imagem": "ava.png"
+ },
+ "BOL|Always Ready": {
+  "wiki": "es",
+  "artigo": "Club Always Ready",
+  "arquivo": "Escudo Always Ready 4 Estrellas.png",
+  "pagina": "https://commons.wikimedia.org/wiki/File:Escudo_Always_Ready_4_Estrellas.png",
+  "imagem": "bol-always-ready.png"
+ },
+ "BOL|Aurora": {
+  "wiki": "es",
+  "artigo": "Club Deportivo Aurora",
+  "arquivo": "Club Aurora.png",
+  "pagina": "https://commons.wikimedia.org/wiki/File:Club_Aurora.png",
+  "imagem": "bol-aurora.png"
+ },
+ "BOL|Bolívar": {
+  "wiki": "es",
+  "artigo": "Club Bolívar",
+  "arquivo": "Emblem bolivar.png",
+  "pagina": "https://commons.wikimedia.org/wiki/File:Emblem_bolivar.png",
+  "imagem": "bol-bol-var.png"
+ },
+ "BOL|Guabirá": {
+  "wiki": null,
+  "artigo": "Club Deportivo Socio Cultural Guabirá",
+  "arquivo": null,
+  "pagina": null,
+  "imagem": null
+ },
+ "BOL|Oriente Petrolero": {
+  "wiki": null,
+  "artigo": "Club Deportivo Oriente Petrolero",
+  "arquivo": null,
+  "pagina": null,
+  "imagem": null
+ },
+ "BOL|Real Potosí": {
+  "wiki": null,
+  "artigo": "Club Real Potosí",
+  "arquivo": null,
+  "pagina": null,
+  "imagem": null
+ },
+ "BOL|The Strongest": {
+  "wiki": "es",
+  "artigo": "Club The Strongest",
+  "arquivo": "ESCUDO OFICIAL.svg",
+  "pagina": "https://commons.wikimedia.org/wiki/File:ESCUDO_OFICIAL.svg",
+  "imagem": "bol-the-strongest.png"
+ },
+ "Bahia": {
+  "wiki": "pt",
+  "artigo": "Esporte Clube Bahia",
+  "arquivo": "Esporte_Clube_Bahia_logo.svg",
+  "pagina": "https://pt.wikipedia.org/wiki/File:Esporte_Clube_Bahia_logo.svg",
+  "imagem": "bahia.svg"
+ },
+ "Barra-SC": {
+  "wiki": "pt",
+  "artigo": "Barra Futebol Clube (Santa Catarina)",
+  "arquivo": "Barra FC 2021 crest.png",
+  "pagina": "https://commons.wikimedia.org/wiki/File:Barra_FC_2021_crest.png",
+  "imagem": "barra-sc.png"
+ },
+ "Botafogo": {
+  "wiki": "pt",
+  "artigo": "Botafogo de Futebol e Regatas",
+  "arquivo": "Botafogo de Futebol e Regatas logo.svg",
+  "pagina": "https://pt.wikipedia.org/wiki/File:Botafogo_de_Futebol_e_Regatas_logo.svg",
+  "imagem": "botafogo.svg"
+ },
+ "Botafogo-PB": {
+  "wiki": "pt",
+  "artigo": "Botafogo Futebol Clube (João Pessoa)",
+  "arquivo": "BotafogoPB logo.png",
+  "pagina": "https://commons.wikimedia.org/wiki/File:BotafogoPB_logo.png",
+  "imagem": "botafogo-pb.png"
+ },
+ "Botafogo-SP": {
+  "wiki": "pt",
+  "artigo": "Botafogo Futebol Clube (Ribeirão Preto)",
+  "arquivo": "Botafogo Futebol Clube.svg",
+  "pagina": "https://pt.wikipedia.org/wiki/File:Botafogo_Futebol_Clube.svg",
+  "imagem": "botafogo-sp.svg"
+ },
+ "Brusque": {
+  "wiki": "pt",
+  "artigo": "Brusque Futebol Clube",
+  "arquivo": "Brusque Futebol Clube logo.svg",
+  "pagina": "https://commons.wikimedia.org/wiki/File:Brusque_Futebol_Clube_logo.svg",
+  "imagem": "brusque.png"
+ },
+ "CHI|Colo-Colo": {
+  "wiki": "pt",
+  "artigo": "Club Social y Deportivo Colo-Colo",
+  "arquivo": "Colo-Colo Futbol Club.png",
+  "pagina": "https://pt.wikipedia.org/wiki/File:Colo-Colo_Futbol_Club.png",
+  "imagem": "chi-colo-colo.png"
+ },
+ "CHI|Coquimbo Unido": {
+  "wiki": "pt",
+  "artigo": "Coquimbo Unido",
+  "arquivo": "CoquimboUnido.png",
+  "pagina": "https://pt.wikipedia.org/wiki/File:CoquimboUnido.png",
+  "imagem": "chi-coquimbo-unido.png"
+ },
+ "CHI|Deportes La Serena": {
+  "wiki": "pt",
+  "artigo": "Club de Deportes La Serena",
+  "arquivo": "DeportesLaSerena .png",
+  "pagina": "https://pt.wikipedia.org/wiki/File:DeportesLaSerena_.png",
+  "imagem": "chi-deportes-la-serena.png"
+ },
+ "CHI|Deportes Limache": {
+  "wiki": "pt",
+  "artigo": "Club de Deportes Limache",
+  "arquivo": "DeportesLimache.png",
+  "pagina": "https://pt.wikipedia.org/wiki/File:DeportesLimache.png",
+  "imagem": "chi-deportes-limache.png"
+ },
+ "CHI|Universidad de Chile": {
+  "wiki": "es",
+  "artigo": "Club Universidad de Chile",
+  "arquivo": "Emblema del Club Universidad de Chile.png",
+  "pagina": "https://commons.wikimedia.org/wiki/File:Emblema_del_Club_Universidad_de_Chile.png",
+  "imagem": "chi-universidad-de-chile.png"
+ },
+ "CHI|Ñublense": {
+  "wiki": "es",
+  "artigo": "Club Deportivo Ñublense",
+  "arquivo": "Ñublense.png",
+  "pagina": "https://commons.wikimedia.org/wiki/File:%C3%91ublense.png",
+  "imagem": "chi-ublense.png"
+ },
+ "COL|Atlético Nacional": {
+  "wiki": "es",
+  "artigo": "Atlético Nacional",
+  "arquivo": "Atletico_Nacional_Logo.svg",
+  "pagina": "https://commons.wikimedia.org/wiki/File:Atletico_Nacional_Logo.svg",
+  "imagem": "col-atl-tico-nacional.png"
+ },
+ "COL|Deportivo Cali": {
+  "wiki": "es",
+  "artigo": "Deportivo Cali",
+  "arquivo": "Deportivo Cali.svg",
+  "pagina": "https://commons.wikimedia.org/wiki/File:Deportivo_Cali.svg",
+  "imagem": "col-deportivo-cali.png"
+ },
+ "COL|Independiente Medellín": {
+  "wiki": "es",
+  "artigo": "Deportivo Independiente Medellín",
+  "arquivo": "Deportivo Independiente Medellín logo (2026, official).svg",
+  "pagina": "https://commons.wikimedia.org/wiki/File:Deportivo_Independiente_Medell%C3%ADn_logo_%282026%2C_official%29.svg",
+  "imagem": "col-independiente-medell-n.png"
+ },
+ "COL|Junior": {
+  "wiki": "es",
+  "artigo": "Junior de Barranquilla",
+  "arquivo": "Junior Barranquilla logo.svg",
+  "pagina": "https://commons.wikimedia.org/wiki/File:Junior_Barranquilla_logo.svg",
+  "imagem": "col-junior.png"
+ },
+ "COL|Once Caldas": {
+  "wiki": "es",
+  "artigo": "Once Caldas",
+  "arquivo": "Once Caldas logo.svg",
+  "pagina": "https://commons.wikimedia.org/wiki/File:Once_Caldas_logo.svg",
+  "imagem": "col-once-caldas.png"
+ },
+ "COL|Santa Fe": {
+  "wiki": "es",
+  "artigo": "Club Independiente Santa Fe",
+  "arquivo": "Independiente Santa Fe logo.svg",
+  "pagina": "https://commons.wikimedia.org/wiki/File:Independiente_Santa_Fe_logo.svg",
+  "imagem": "col-santa-fe.png"
+ },
+ "CRB": {
+  "wiki": "pt",
+  "artigo": "Clube de Regatas Brasil",
+  "arquivo": "Clube de Regatas Brasil logo.svg",
+  "pagina": "https://pt.wikipedia.org/wiki/File:Clube_de_Regatas_Brasil_logo.svg",
+  "imagem": "crb.svg"
+ },
+ "Caxias": {
+  "wiki": "pt",
+  "artigo": "Sociedade Esportiva e Recreativa Caxias do Sul",
+  "arquivo": "Escudo Oficial da Sociedade Esportiva e Recreativa Caxias do Sul.svg",
+  "pagina": "https://commons.wikimedia.org/wiki/File:Escudo_Oficial_da_Sociedade_Esportiva_e_Recreativa_Caxias_do_Sul.svg",
+  "imagem": "caxias.png"
+ },
+ "Ceará": {
+  "wiki": "pt",
+  "artigo": "Ceará Sporting Club",
+  "arquivo": "Ceará Sporting Club logo.svg",
+  "pagina": "https://pt.wikipedia.org/wiki/File:Cear%C3%A1_Sporting_Club_logo.svg",
+  "imagem": "cear.svg"
+ },
+ "Chapecoense": {
+  "wiki": "pt",
+  "artigo": "Associação Chapecoense de Futebol",
+  "arquivo": "Logo Associação Chapecoense de Futebol.svg",
+  "pagina": "https://pt.wikipedia.org/wiki/File:Logo_Associa%C3%A7%C3%A3o_Chapecoense_de_Futebol.svg",
+  "imagem": "chapecoense.svg"
+ },
+ "Corinthians": {
+  "wiki": "pt",
+  "artigo": "Sport Club Corinthians Paulista",
+  "arquivo": "Corinthians simbolo.png",
+  "pagina": "https://pt.wikipedia.org/wiki/File:Corinthians_simbolo.png",
+  "imagem": "corinthians.png"
+ },
+ "Coritiba": {
+  "wiki": "pt",
+  "artigo": "Coritiba Foot Ball Club",
+  "arquivo": "Coritiba Foot Ball Club logo.svg",
+  "pagina": "https://pt.wikipedia.org/wiki/File:Coritiba_Foot_Ball_Club_logo.svg",
+  "imagem": "coritiba.svg"
+ },
+ "Criciúma": {
+  "wiki": "pt",
+  "artigo": "Criciúma Esporte Clube",
+  "arquivo": "Criciúma EC 2025 crest.svg",
+  "pagina": "https://pt.wikipedia.org/wiki/File:Crici%C3%BAma_EC_2025_crest.svg",
+  "imagem": "crici-ma.svg"
+ },
+ "Cruzeiro": {
+  "wiki": "pt",
+  "artigo": "Cruzeiro Esporte Clube",
+  "arquivo": "Cruzeiro Esporte Clube (logo).svg",
+  "pagina": "https://pt.wikipedia.org/wiki/File:Cruzeiro_Esporte_Clube_%28logo%29.svg",
+  "imagem": "cruzeiro.svg"
+ },
+ "Cuiabá": {
+  "wiki": "pt",
+  "artigo": "Cuiabá Esporte Clube",
+  "arquivo": "Cuiabá Esporte Clube.svg",
+  "pagina": "https://pt.wikipedia.org/wiki/File:Cuiab%C3%A1_Esporte_Clube.svg",
+  "imagem": "cuiab.svg"
+ },
+ "ECU|Aucas": {
+  "wiki": "pt",
+  "artigo": "Sociedad Deportiva Aucas",
+  "arquivo": "SD Aucas logo.png",
+  "pagina": "https://pt.wikipedia.org/wiki/File:SD_Aucas_logo.png",
+  "imagem": "ecu-aucas.png"
+ },
+ "ECU|Barcelona": {
+  "wiki": "es",
+  "artigo": "Barcelona Sporting Club",
+  "arquivo": "Barcelona Sporting Club (Guayaquil, Ecuador) logo.svg",
+  "pagina": "https://commons.wikimedia.org/wiki/File:Barcelona_Sporting_Club_%28Guayaquil%2C_Ecuador%29_logo.svg",
+  "imagem": "ecu-barcelona.png"
+ },
+ "ECU|Guayaquil City": {
+  "wiki": "pt",
+  "artigo": "Guayaquil City Fútbol Club",
+  "arquivo": "Escudo Guayaquil City.png",
+  "pagina": "https://pt.wikipedia.org/wiki/File:Escudo_Guayaquil_City.png",
+  "imagem": "ecu-guayaquil-city.png"
+ },
+ "ECU|Independiente del Valle": {
+  "wiki": "es",
+  "artigo": "Independiente del Valle",
+  "arquivo": "Club de Alto Rendimiento Especializado Independiente del Valle logo.svg",
+  "pagina": "https://commons.wikimedia.org/wiki/File:Club_de_Alto_Rendimiento_Especializado_Independiente_del_Valle_logo.svg",
+  "imagem": "ecu-independiente-del-valle.png"
+ },
+ "ECU|Libertad": {
+  "wiki": null,
+  "artigo": "Libertad Fútbol Club (Ecuador)",
+  "arquivo": null,
+  "pagina": null,
+  "imagem": null
+ },
+ "ECU|Liga de Quito": {
+  "wiki": "es",
+  "artigo": "Liga Deportiva Universitaria de Quito",
+  "arquivo": "Liga Deportiva Universitaria (Ecuador) logo (5 stars).svg",
+  "pagina": "https://commons.wikimedia.org/wiki/File:Liga_Deportiva_Universitaria_%28Ecuador%29_logo_%285_stars%29.svg",
+  "imagem": "ecu-liga-de-quito.png"
+ },
+ "ECU|Macará": {
+  "wiki": "es",
+  "artigo": "Club Deportivo Macará",
+  "arquivo": "Macara 6.png",
+  "pagina": "https://commons.wikimedia.org/wiki/File:Macara_6.png",
+  "imagem": "ecu-macar.png"
+ },
+ "ECU|Universidad Católica": {
+  "wiki": "es",
+  "artigo": "Club Deportivo Universidad Católica (Ecuador)",
+  "arquivo": "UCatólica.png",
+  "pagina": "https://commons.wikimedia.org/wiki/File:UCat%C3%B3lica.png",
+  "imagem": "ecu-universidad-cat-lica.png"
+ },
+ "Ferroviária": {
+  "wiki": "pt",
+  "artigo": "Associação Ferroviária de Esportes",
+  "arquivo": "Associação Ferroviária de Esportes logo.svg",
+  "pagina": "https://pt.wikipedia.org/wiki/File:Associa%C3%A7%C3%A3o_Ferrovi%C3%A1ria_de_Esportes_logo.svg",
+  "imagem": "ferrovi-ria.svg"
+ },
+ "Figueirense": {
+  "wiki": "pt",
+  "artigo": "Figueirense Futebol Clube",
+  "arquivo": "Figueirense Futebol Clube.svg",
+  "pagina": "https://commons.wikimedia.org/wiki/File:Figueirense_Futebol_Clube.svg",
+  "imagem": "figueirense.png"
+ },
+ "Flamengo": {
+  "wiki": "pt",
+  "artigo": "Clube de Regatas do Flamengo",
+  "arquivo": "Clube de Regatas do Flamengo logo.svg",
+  "pagina": "https://pt.wikipedia.org/wiki/File:Clube_de_Regatas_do_Flamengo_logo.svg",
+  "imagem": "flamengo.svg"
+ },
+ "Floresta": {
+  "wiki": "pt",
+  "artigo": "Floresta Esporte Clube",
+  "arquivo": "Floresta Esporte Clube.png",
+  "pagina": "https://pt.wikipedia.org/wiki/File:Floresta_Esporte_Clube.png",
+  "imagem": "floresta.png"
+ },
+ "Fluminense": {
+  "wiki": "pt",
+  "artigo": "Fluminense Football Club",
+  "arquivo": "Fluminense Football Club.svg",
+  "pagina": "https://pt.wikipedia.org/wiki/File:Fluminense_Football_Club.svg",
+  "imagem": "fluminense.svg"
+ },
+ "Fortaleza": {
+  "wiki": "pt",
+  "artigo": "Fortaleza Esporte Clube",
+  "arquivo": "Fortaleza Esporte Clube logo.svg",
+  "pagina": "https://pt.wikipedia.org/wiki/File:Fortaleza_Esporte_Clube_logo.svg",
+  "imagem": "fortaleza.svg"
+ },
+ "Gama": {
+  "wiki": "pt",
+  "artigo": "Sociedade Esportiva do Gama",
+  "arquivo": "Sociedade Esportiva do Gama logo (1 gold star).svg",
+  "pagina": "https://commons.wikimedia.org/wiki/File:Sociedade_Esportiva_do_Gama_logo_%281_gold_star%29.svg",
+  "imagem": "gama.png"
+ },
+ "Goiatuba": {
+  "wiki": "pt",
+  "artigo": "Goiatuba Esporte Clube",
+  "arquivo": "Goiatuba Esporte Clube logo.png",
+  "pagina": "https://pt.wikipedia.org/wiki/File:Goiatuba_Esporte_Clube_logo.png",
+  "imagem": "goiatuba.png"
+ },
+ "Goiás": {
+  "wiki": "pt",
+  "artigo": "Goiás Esporte Clube",
+  "arquivo": "Goiás Esporte Clube logo.svg",
+  "pagina": "https://pt.wikipedia.org/wiki/File:Goi%C3%A1s_Esporte_Clube_logo.svg",
+  "imagem": "goi-s.svg"
+ },
+ "Grêmio": {
+  "wiki": "pt",
+  "artigo": "Grêmio Foot-Ball Porto Alegrense",
+  "arquivo": "Gremio logo.svg",
+  "pagina": "https://pt.wikipedia.org/wiki/File:Gremio_logo.svg",
+  "imagem": "gr-mio.svg"
+ },
+ "Guarani": {
+  "wiki": "pt",
+  "artigo": "Guarani Futebol Clube",
+  "arquivo": "Guarani Futebol Clube logo.svg",
+  "pagina": "https://commons.wikimedia.org/wiki/File:Guarani_Futebol_Clube_logo.svg",
+  "imagem": "guarani.png"
+ },
+ "Inter de Limeira": {
+  "wiki": "pt",
+  "artigo": "Associação Atlética Internacional (Limeira)",
+  "arquivo": "Inter de Limeira.svg",
+  "pagina": "https://pt.wikipedia.org/wiki/File:Inter_de_Limeira.svg",
+  "imagem": "inter-de-limeira.svg"
+ },
+ "Internacional": {
+  "wiki": "pt",
+  "artigo": "Sport Club Internacional",
+  "arquivo": "Sport Club Internacional logo.svg",
+  "pagina": "https://pt.wikipedia.org/wiki/File:Sport_Club_Internacional_logo.svg",
+  "imagem": "internacional.svg"
+ },
+ "Ituano": {
+  "wiki": "pt",
+  "artigo": "Ituano Futebol Clube",
+  "arquivo": "Ituano Futebol Clube logo.svg",
+  "pagina": "https://commons.wikimedia.org/wiki/File:Ituano_Futebol_Clube_logo.svg",
+  "imagem": "ituano.png"
+ },
+ "Juventude": {
+  "wiki": "pt",
+  "artigo": "Esporte Clube Juventude",
+  "arquivo": "Esporte Clube Juventude logo.svg",
+  "pagina": "https://pt.wikipedia.org/wiki/File:Esporte_Clube_Juventude_logo.svg",
+  "imagem": "juventude.svg"
+ },
+ "Londrina": {
+  "wiki": "pt",
+  "artigo": "Londrina Esporte Clube",
+  "arquivo": "Londrina EC.png",
+  "pagina": "https://pt.wikipedia.org/wiki/File:Londrina_EC.png",
+  "imagem": "londrina.png"
+ },
+ "Maranhão": {
+  "wiki": "pt",
+  "artigo": "Maranhão Atlético Clube",
+  "arquivo": "Maranhão Atlético Clube.png",
+  "pagina": "https://pt.wikipedia.org/wiki/File:Maranh%C3%A3o_Atl%C3%A9tico_Clube.png",
+  "imagem": "maranh-o.png"
+ },
+ "Maringá": {
+  "wiki": "es",
+  "artigo": "Maringá Futebol Clube",
+  "arquivo": "Escudo do Maringá FC 2026.png",
+  "pagina": "https://commons.wikimedia.org/wiki/File:Escudo_do_Maring%C3%A1_FC_2026.png",
+  "imagem": "maring.png"
+ },
+ "Mirassol": {
+  "wiki": "es",
+  "artigo": "Mirassol Futebol Clube",
+  "arquivo": "Mirassol_FC_logo.png",
+  "pagina": "https://es.wikipedia.org/wiki/File:Mirassol_FC_logo.png",
+  "imagem": "mirassol.png"
+ },
+ "Nacional-AM": {
+  "wiki": "pt",
+  "artigo": "Nacional Futebol Clube (Amazonas)",
+  "arquivo": "Nacional FC Amazonas 2021.png",
+  "pagina": "https://pt.wikipedia.org/wiki/File:Nacional_FC_Amazonas_2021.png",
+  "imagem": "nacional-am.png"
+ },
+ "Novorizontino": {
+  "wiki": "pt",
+  "artigo": "Grêmio Novorizontino",
+  "arquivo": "Grêmio Novorizontino.svg",
+  "pagina": "https://pt.wikipedia.org/wiki/File:Gr%C3%AAmio_Novorizontino.svg",
+  "imagem": "novorizontino.svg"
+ },
+ "Náutico": {
+  "wiki": "pt",
+  "artigo": "Clube Náutico Capibaribe",
+  "arquivo": "Simbolo-escudo-nautico.png",
+  "pagina": "https://pt.wikipedia.org/wiki/File:Simbolo-escudo-nautico.png",
+  "imagem": "n-utico.png"
+ },
+ "Operário-PR": {
+  "wiki": "pt",
+  "artigo": "Operário Ferroviário Esporte Clube",
+  "arquivo": "Operário Ferroviário Esporte Clube logo.svg",
+  "pagina": "https://pt.wikipedia.org/wiki/File:Oper%C3%A1rio_Ferrovi%C3%A1rio_Esporte_Clube_logo.svg",
+  "imagem": "oper-rio-pr.svg"
+ },
+ "PAR|Cerro Porteño": {
+  "wiki": "es",
+  "artigo": "Club Cerro Porteño",
+  "arquivo": "Escudo Club Cerro Porteño 2023-Actual.svg",
+  "pagina": "https://commons.wikimedia.org/wiki/File:Escudo_Club_Cerro_Porte%C3%B1o_2023-Actual.svg",
+  "imagem": "par-cerro-porte-o.png"
+ },
+ "PAR|Guaraní": {
+  "wiki": "es",
+  "artigo": "Club Guaraní",
+  "arquivo": "Guaraní Logo 2018.png",
+  "pagina": "https://commons.wikimedia.org/wiki/File:Guaran%C3%AD_Logo_2018.png",
+  "imagem": "par-guaran.png"
+ },
+ "PAR|Libertad": {
+  "wiki": "es",
+  "artigo": "Club Libertad",
+  "arquivo": "Club Libertad.png",
+  "pagina": "https://commons.wikimedia.org/wiki/File:Club_Libertad.png",
+  "imagem": "par-libertad.png"
+ },
+ "PAR|Nacional": {
+  "wiki": "es",
+  "artigo": "Club Nacional (Paraguay)",
+  "arquivo": "Club Nacional de Paraguay.png",
+  "pagina": "https://commons.wikimedia.org/wiki/File:Club_Nacional_de_Paraguay.png",
+  "imagem": "par-nacional.png"
+ },
+ "PAR|Olimpia": {
+  "wiki": "es",
+  "artigo": "Club Olimpia",
+  "arquivo": "Escudo_original_de_Olimpia.png",
+  "pagina": "https://commons.wikimedia.org/wiki/File:Escudo_original_de_Olimpia.png",
+  "imagem": "par-olimpia.png"
+ },
+ "PAR|Recoleta": {
+  "wiki": "es",
+  "artigo": "Recoleta Football Club",
+  "arquivo": "Deportivo Recoleta.png",
+  "pagina": "https://commons.wikimedia.org/wiki/File:Deportivo_Recoleta.png",
+  "imagem": "par-recoleta.png"
+ },
+ "PAR|Sportivo Ameliano": {
+  "wiki": "es",
+  "artigo": "Club Sportivo Ameliano",
+  "arquivo": "Sportivo Ameliano 1936.png",
+  "pagina": "https://commons.wikimedia.org/wiki/File:Sportivo_Ameliano_1936.png",
+  "imagem": "par-sportivo-ameliano.png"
+ },
+ "PAR|Sportivo Trinidense": {
+  "wiki": "es",
+  "artigo": "Club Sportivo Trinidense",
+  "arquivo": "Club Sportivo Trinidense.svg",
+  "pagina": "https://commons.wikimedia.org/wiki/File:Club_Sportivo_Trinidense.svg",
+  "imagem": "par-sportivo-trinidense.png"
+ },
+ "PER|Alianza Lima": {
+  "wiki": "es",
+  "artigo": "Club Alianza Lima",
+  "arquivo": "Escudo Alianza Lima.svg",
+  "pagina": "https://commons.wikimedia.org/wiki/File:Escudo_Alianza_Lima.svg",
+  "imagem": "per-alianza-lima.png"
+ },
+ "PER|Cienciano": {
+  "wiki": "es",
+  "artigo": "Club Cienciano",
+  "arquivo": "Escudo Cienciano.png",
+  "pagina": "https://commons.wikimedia.org/wiki/File:Escudo_Cienciano.png",
+  "imagem": "per-cienciano.png"
+ },
+ "PER|Cusco": {
+  "wiki": "pt",
+  "artigo": "Cusco Fútbol Club",
+  "arquivo": "CuscoFC Logo.png",
+  "pagina": "https://pt.wikipedia.org/wiki/File:CuscoFC_Logo.png",
+  "imagem": "per-cusco.png"
+ },
+ "PER|Deportivo Garcilaso": {
+  "wiki": "es",
+  "artigo": "Club Deportivo Garcilaso",
+  "arquivo": "Deportivo Garcilaso.svg",
+  "pagina": "https://commons.wikimedia.org/wiki/File:Deportivo_Garcilaso.svg",
+  "imagem": "per-deportivo-garcilaso.png"
+ },
+ "PER|Melgar": {
+  "wiki": "es",
+  "artigo": "Foot Ball Club Melgar",
+  "arquivo": "FBC Melgar de Arequipa.svg",
+  "pagina": "https://commons.wikimedia.org/wiki/File:FBC_Melgar_de_Arequipa.svg",
+  "imagem": "per-melgar.png"
+ },
+ "PER|Sport Huancayo": {
+  "wiki": "es",
+  "artigo": "Club Sport Huancayo",
+  "arquivo": "Logo del club Sport Huancayo.png",
+  "pagina": "https://commons.wikimedia.org/wiki/File:Logo_del_club_Sport_Huancayo.png",
+  "imagem": "per-sport-huancayo.png"
+ },
+ "PER|Sporting Cristal": {
+  "wiki": "es",
+  "artigo": "Club Sporting Cristal",
+  "arquivo": "Escudo de Sporting Cristal 2025.svg",
+  "pagina": "https://commons.wikimedia.org/wiki/File:Escudo_de_Sporting_Cristal_2025.svg",
+  "imagem": "per-sporting-cristal.png"
+ },
+ "PER|Universitario": {
+  "wiki": "es",
+  "artigo": "Club Universitario de Deportes",
+  "arquivo": "Logo_oficial_de_Universitario.png",
+  "pagina": "https://commons.wikimedia.org/wiki/File:Logo_oficial_de_Universitario.png",
+  "imagem": "per-universitario.png"
+ },
+ "Palmeiras": {
+  "wiki": "pt",
+  "artigo": "Sociedade Esportiva Palmeiras",
+  "arquivo": "Sociedade Esportiva Palmeiras logo (1 red star).svg",
+  "pagina": "https://pt.wikipedia.org/wiki/File:Sociedade_Esportiva_Palmeiras_logo_%281_red_star%29.svg",
+  "imagem": "palmeiras.svg"
+ },
+ "Paysandu": {
+  "wiki": "pt",
+  "artigo": "Paysandu Sport Club",
+  "arquivo": "PaysanduSC.png",
+  "pagina": "https://pt.wikipedia.org/wiki/File:PaysanduSC.png",
+  "imagem": "paysandu.png"
+ },
+ "Ponte Preta": {
+  "wiki": "pt",
+  "artigo": "Associação Atlética Ponte Preta",
+  "arquivo": "Logo AA Ponte Preta.svg",
+  "pagina": "https://commons.wikimedia.org/wiki/File:Logo_AA_Ponte_Preta.svg",
+  "imagem": "ponte-preta.png"
+ },
+ "Red Bull Bragantino": {
+  "wiki": "pt",
+  "artigo": "Red Bull Bragantino",
+  "arquivo": "RedBullBragantino.png",
+  "pagina": "https://pt.wikipedia.org/wiki/File:RedBullBragantino.png",
+  "imagem": "red-bull-bragantino.png"
+ },
+ "Remo": {
+  "wiki": "pt",
+  "artigo": "Clube do Remo",
+  "arquivo": "Clube do Remo.svg",
+  "pagina": "https://pt.wikipedia.org/wiki/File:Clube_do_Remo.svg",
+  "imagem": "remo.svg"
+ },
+ "Santa Cruz": {
+  "wiki": "pt",
+  "artigo": "Santa Cruz Futebol Clube",
+  "arquivo": "Santa Cruz Futebol Clube logo.svg",
+  "pagina": "https://pt.wikipedia.org/wiki/File:Santa_Cruz_Futebol_Clube_logo.svg",
+  "imagem": "santa-cruz.svg"
+ },
+ "Santos": {
+  "wiki": "pt",
+  "artigo": "Santos Futebol Clube",
+  "arquivo": "Santos Futebol Clube logo (with stars and crown).png",
+  "pagina": "https://pt.wikipedia.org/wiki/File:Santos_Futebol_Clube_logo_%28with_stars_and_crown%29.png",
+  "imagem": "santos.png"
+ },
+ "Sport": {
+  "wiki": "pt",
+  "artigo": "Sport Club do Recife",
+  "arquivo": "Sport-clube-recife.svg",
+  "pagina": "https://pt.wikipedia.org/wiki/File:Sport-clube-recife.svg",
+  "imagem": "sport.svg"
+ },
+ "São Bernardo": {
+  "wiki": "pt",
+  "artigo": "São Bernardo Futebol Clube",
+  "arquivo": "São Bernardo FC 2020 crest.png",
+  "pagina": "https://pt.wikipedia.org/wiki/File:S%C3%A3o_Bernardo_FC_2020_crest.png",
+  "imagem": "s-o-bernardo.png"
+ },
+ "São Paulo": {
+  "wiki": "pt",
+  "artigo": "São Paulo Futebol Clube",
+  "arquivo": "São Paulo Futebol Clube logo (2022).svg",
+  "pagina": "https://pt.wikipedia.org/wiki/File:S%C3%A3o_Paulo_Futebol_Clube_logo_%282022%29.svg",
+  "imagem": "s-o-paulo.svg"
+ },
+ "URU|Albion": {
+  "wiki": "pt",
+  "artigo": "Albion Football Club",
+  "arquivo": "Albion Football Club logo.svg",
+  "pagina": "https://pt.wikipedia.org/wiki/File:Albion_Football_Club_logo.svg",
+  "imagem": "uru-albion.png"
+ },
+ "URU|Deportivo Maldonado": {
+  "wiki": "es",
+  "artigo": "Club Deportivo Maldonado",
+  "arquivo": "Escudo Deportivo Maldonado.png",
+  "pagina": "https://commons.wikimedia.org/wiki/File:Escudo_Deportivo_Maldonado.png",
+  "imagem": "uru-deportivo-maldonado.png"
+ },
+ "URU|Liverpool": {
+  "wiki": "pt",
+  "artigo": "Liverpool Fútbol Club",
+  "arquivo": "Liverpool Fútbol Club.png",
+  "pagina": "https://pt.wikipedia.org/wiki/File:Liverpool_F%C3%BAtbol_Club.png",
+  "imagem": "uru-liverpool.png"
+ },
+ "URU|Montevideo City Torque": {
+  "wiki": null,
+  "artigo": "Montevideo City Torque",
+  "arquivo": null,
+  "pagina": null,
+  "imagem": null
+ },
+ "URU|Montevideo Wanderers": {
+  "wiki": "es",
+  "artigo": "Montevideo Wanderers Fútbol Club",
+  "arquivo": "Escudo del Montevideo Wanderers Futbol Club.png",
+  "pagina": "https://commons.wikimedia.org/wiki/File:Escudo_del_Montevideo_Wanderers_Futbol_Club.png",
+  "imagem": "uru-montevideo-wanderers.png"
+ },
+ "URU|Nacional": {
+  "wiki": "es",
+  "artigo": "Club Nacional de Football",
+  "arquivo": "Club Nacional de Football logo.svg",
+  "pagina": "https://commons.wikimedia.org/wiki/File:Club_Nacional_de_Football_logo.svg",
+  "imagem": "uru-nacional.png"
+ },
+ "URU|Peñarol": {
+  "wiki": "es",
+  "artigo": "Club Atlético Peñarol",
+  "arquivo": "Escudo del Club Atlético Peñarol.svg",
+  "pagina": "https://commons.wikimedia.org/wiki/File:Escudo_del_Club_Atl%C3%A9tico_Pe%C3%B1arol.svg",
+  "imagem": "uru-pe-arol.png"
+ },
+ "URU|Racing": {
+  "wiki": "es",
+  "artigo": "Racing Club de Montevideo",
+  "arquivo": "Racing Club Escudo.png",
+  "pagina": "https://commons.wikimedia.org/wiki/File:Racing_Club_Escudo.png",
+  "imagem": "uru-racing.png"
+ },
+ "Uberlândia": {
+  "wiki": "pt",
+  "artigo": "Uberlândia Esporte Clube",
+  "arquivo": "Uberlândia Esporte Clube logo.svg",
+  "pagina": "https://commons.wikimedia.org/wiki/File:Uberl%C3%A2ndia_Esporte_Clube_logo.svg",
+  "imagem": "uberl-ndia.png"
+ },
+ "VEN|Academia Puerto Cabello": {
+  "wiki": null,
+  "artigo": "Academia Puerto Cabello Club de Fútbol",
+  "arquivo": null,
+  "pagina": null,
+  "imagem": null
+ },
+ "VEN|Carabobo": {
+  "wiki": "pt",
+  "artigo": "Carabobo Fútbol Club",
+  "arquivo": "Logo del Carabobo FC.png",
+  "pagina": "https://commons.wikimedia.org/wiki/File:Logo_del_Carabobo_FC.png",
+  "imagem": "ven-carabobo.png"
+ },
+ "VEN|Deportivo La Guaira": {
+  "wiki": null,
+  "artigo": "Deportivo La Guaira Fútbol Club",
+  "arquivo": null,
+  "pagina": null,
+  "imagem": null
+ },
+ "VEN|Deportivo Táchira": {
+  "wiki": null,
+  "artigo": "Deportivo Táchira Fútbol Club",
+  "arquivo": null,
+  "pagina": null,
+  "imagem": null
+ },
+ "VEN|Estudiantes de Mérida": {
+  "wiki": "es",
+  "artigo": "Estudiantes de Mérida Fútbol Club",
+  "arquivo": "Logo de Estudiantes de Mérida.png",
+  "pagina": "https://commons.wikimedia.org/wiki/File:Logo_de_Estudiantes_de_M%C3%A9rida.png",
+  "imagem": "ven-estudiantes-de-m-rida.png"
+ },
+ "VEN|Metropolitanos": {
+  "wiki": "pt",
+  "artigo": "Metropolitanos Fútbol Club",
+  "arquivo": "Metropolitanos_FC.png",
+  "pagina": "https://pt.wikipedia.org/wiki/File:Metropolitanos_FC.png",
+  "imagem": "ven-metropolitanos.png"
+ },
+ "VEN|Portuguesa": {
+  "wiki": "es",
+  "artigo": "Portuguesa Fútbol Club",
+  "arquivo": "Portuguesa F.C.png",
+  "pagina": "https://commons.wikimedia.org/wiki/File:Portuguesa_F.C.png",
+  "imagem": "ven-portuguesa.png"
+ },
+ "VEN|Universidad Central": {
+  "wiki": "pt",
+  "artigo": "Universidad Central de Venezuela Fútbol Club",
+  "arquivo": "Universidad Central FC.png",
+  "pagina": "https://pt.wikipedia.org/wiki/File:Universidad_Central_FC.png",
+  "imagem": "ven-universidad-central.png"
+ },
+ "Vasco da Gama": {
+  "wiki": "pt",
+  "artigo": "Club de Regatas Vasco da Gama",
+  "arquivo": "EscudoDoVascoDaGama.svg",
+  "pagina": "https://pt.wikipedia.org/wiki/File:EscudoDoVascoDaGama.svg",
+  "imagem": "vasco-da-gama.svg"
+ },
+ "Vila Nova": {
+  "wiki": "pt",
+  "artigo": "Vila Nova Futebol Clube",
+  "arquivo": "Vila Nova Logo Oficial.svg",
+  "pagina": "https://pt.wikipedia.org/wiki/File:Vila_Nova_Logo_Oficial.svg",
+  "imagem": "vila-nova.svg"
+ },
+ "Vitória": {
+  "wiki": "pt",
+  "artigo": "Esporte Clube Vitória",
+  "arquivo": "Esporte Clube Vitória (2024).svg",
+  "pagina": "https://pt.wikipedia.org/wiki/File:Esporte_Clube_Vit%C3%B3ria_%282024%29.svg",
+  "imagem": "vit-ria.svg"
+ },
+ "Volta Redonda": {
+  "wiki": "pt",
+  "artigo": "Volta Redonda Futebol Clube",
+  "arquivo": "Volta Redonda Futebol Clube.svg",
+  "pagina": "https://commons.wikimedia.org/wiki/File:Volta_Redonda_Futebol_Clube.svg",
+  "imagem": "volta-redonda.png"
+ },
+ "Ypiranga-RS": {
+  "wiki": "pt",
+  "artigo": "Ypiranga Futebol Clube (Erechim)",
+  "arquivo": "Ypiranga Futebol Clube.png",
+  "pagina": "https://commons.wikimedia.org/wiki/File:Ypiranga_Futebol_Clube.png",
+  "imagem": "ypiranga-rs.png"
+ }
+}

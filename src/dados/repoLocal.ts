@@ -3,12 +3,14 @@
 // Cada ABA e um "amigo" diferente (sessao no sessionStorage), otimo para testar o lobby.
 // As regras espelham as funcoes RPC do supabase_schema.sql.
 import { DIVISAO_DE_ENTRADA } from '../lib/divisoes'
-import { gerarClubesIA } from '../lib/clubesIA'
+import { montarLigaReal, proximoClubeASair } from '../lib/ligaReal'
 import { hashSeed, novaSeedAleatoria } from '../lib/prng'
 import type { Clube, Jogador, Liga, LigaResumo, NovaLiga, Perfil } from '../tipos/dominio'
+import { carregarBanco } from './bancoReal'
 import { comDebounce, gerarCodigoLiga, gerarId, type Repositorio } from './repositorio'
 
-const CHAVE_BANCO = 'camisapesada_local_v1'
+// v2 (passo 5): clubes e jogadores reais (realId/forcaReal). Os dados de teste da v1 ficam para tras.
+const CHAVE_BANCO = 'camisapesada_local_v2'
 const CHAVE_SESSAO = 'camisapesada_local_sessao'
 const CANAL = 'camisapesada_local'
 
@@ -133,7 +135,9 @@ export function criarRepoLocal(): Repositorio {
         seed,
         criadoEm: new Date().toISOString(),
       }
-      const clubes: Clube[] = gerarClubesIA(seed).map((c) => ({
+      // Passo 5: os 64 clubes brasileiros reais e os seus elencos (Secao 9 do CLAUDE.md)
+      const real = montarLigaReal(await carregarBanco())
+      const clubes: Clube[] = real.clubes.map((c) => ({
         ...c,
         id: gerarId(),
         ligaId: liga.id,
@@ -152,8 +156,16 @@ export function criarRepoLocal(): Repositorio {
         pressaoArquibancada: false,
         rituaisUsados: [],
       }))
+      const idDoClubeReal = new Map(clubes.map((c) => [c.realId, c.id]))
+      const jogadores: Jogador[] = real.jogadores.map(({ clubeReal, ...j }) => ({
+        ...j,
+        id: gerarId(),
+        ligaId: liga.id,
+        clubeId: idDoClubeReal.get(clubeReal) ?? null,
+      }))
       banco.ligas.push(liga)
       banco.clubes.push(...clubes)
+      banco.jogadores.push(...jogadores)
       gravarBanco(banco)
       return liga
     },
@@ -189,6 +201,9 @@ export function criarRepoLocal(): Repositorio {
       if (clube.donoId) throw new Error('Outro técnico acabou de assumir esta vaga. Escolha outra.')
       if (clube.divisao !== DIVISAO_DE_ENTRADA) throw new Error('Os técnicos começam na Série C: escolha uma vaga da Série C.')
       if (banco.clubes.some((c) => c.ligaId === liga.id && c.donoId === uid)) throw new Error('Você já comanda um clube nesta liga.')
+      if (clube.realId !== null && proximoClubeASair(banco.clubes.filter((c) => c.ligaId === liga.id)) !== clube) {
+        throw new Error('Os técnicos entram no lugar do clube real mais fraco da Série C. Atualize a tela e tente de novo.')
+      }
       const nome = dados.nome.trim()
       if (nome.length < 3 || nome.length > 28) throw new Error('O nome do clube precisa ter entre 3 e 28 caracteres.')
       const sigla = dados.sigla.trim().toUpperCase()
@@ -212,6 +227,17 @@ export function criarRepoLocal(): Repositorio {
         forjaConcluida: false,
         arquetipo: null,
       })
+      if (clube.realId !== null) {
+        // O clube real sai da liga: o amigo ganha um clube novo e o elenco real vai para o Leilao
+        for (const j of banco.jogadores) if (j.clubeId === clube.id) j.clubeId = null
+        Object.assign(clube, {
+          realId: null,
+          forcaReal: null,
+          fundacao: new Date().getFullYear(),
+          lema: '',
+          nomeEstadio: `Campo Municipal de ${dados.cidade}`,
+        })
+      }
       gravarBanco(banco)
       avisarMudanca(liga.id)
       return comApelidos(banco, clube)
@@ -228,7 +254,7 @@ export function criarRepoLocal(): Repositorio {
       const banco = lerBanco()
       const liga = banco.ligas.find((l) => l.id === ligaId)
       if (!liga || liga.criadorId !== uid) throw new Error('Apenas o dono da liga pode importar jogadores.')
-      banco.jogadores.push(...jogadores.map((j) => ({ ...j, id: gerarId(), ligaId, clubeId: null })))
+      banco.jogadores.push(...jogadores.map((j) => ({ ...j, id: gerarId(), ligaId, clubeId: null, realId: null })))
       gravarBanco(banco)
       aoProgredir?.(jogadores.length, jogadores.length)
       avisarMudanca(ligaId)

@@ -1,7 +1,7 @@
 // Implementacao oficial do repositorio sobre o Supabase (Free Tier).
 // Conversao snake_case <-> camelCase acontece SOMENTE aqui (Regra R5.3).
 import type { PostgrestError } from '@supabase/supabase-js'
-import { gerarClubesIA } from '../lib/clubesIA'
+import { montarLigaReal } from '../lib/ligaReal'
 import { novaSeedAleatoria } from '../lib/prng'
 import type {
   Arquetipo,
@@ -21,6 +21,7 @@ import type {
   TracoRPG,
   Uniforme,
 } from '../tipos/dominio'
+import { carregarBanco } from './bancoReal'
 import { comDebounce, gerarCodigoLiga, type Repositorio } from './repositorio'
 import { obterSupabase } from './supabaseCliente'
 
@@ -49,6 +50,8 @@ interface LinhaClube {
   liga_id: string
   dono_id: string | null
   eh_ia: boolean
+  real_id: string | null
+  forca_real: number | null
   divisao: Divisao
   vaga: number
   nome: string
@@ -94,6 +97,7 @@ interface LinhaJogador {
   salario: number | string
   valor_mercado: number | string
   origem: OrigemJogador
+  real_id: string | null
 }
 
 function ligaDoBanco(l: LinhaLiga): LigaResumo {
@@ -124,6 +128,8 @@ function clubeDoBanco(c: LinhaClube): Clube {
     ehIa: c.eh_ia,
     divisao: c.divisao,
     vaga: c.vaga,
+    realId: c.real_id ?? null,
+    forcaReal: c.forca_real ?? null,
     nome: c.nome,
     sigla: c.sigla,
     estado: c.estado,
@@ -155,6 +161,23 @@ function clubeDoBanco(c: LinhaClube): Clube {
   }
 }
 
+/** Linha de jogador novo (livre) para o insert: camelCase -> snake_case so aqui (Regra R5.3). */
+function linhaNovoJogador(ligaId: string, j: NovoJogador) {
+  return {
+    liga_id: ligaId,
+    nome: j.nome,
+    posicao: j.posicao,
+    overall: j.overall,
+    potencial: j.potencial,
+    idade: j.idade,
+    tracos: j.tracos,
+    preco_base: j.precoBase,
+    salario: j.salario,
+    valor_mercado: j.valorMercado,
+    origem: j.origem,
+  }
+}
+
 function jogadorDoBanco(j: LinhaJogador): Jogador {
   return {
     id: j.id,
@@ -170,6 +193,7 @@ function jogadorDoBanco(j: LinhaJogador): Jogador {
     salario: Number(j.salario),
     valorMercado: Number(j.valor_mercado),
     origem: j.origem,
+    realId: j.real_id ?? null,
   }
 }
 
@@ -283,10 +307,23 @@ export function criarRepoSupabase(): Repositorio {
       if (!liga) throw new Error('Não foi possível gerar um código único. Tente de novo.')
       const ligaCriada: LinhaLiga = liga
 
-      const clubes = gerarClubesIA(seed).map((c) => ({
+      // Passo 5: os 64 clubes brasileiros reais e os seus elencos (Secao 9 do CLAUDE.md)
+      const desfazer = async (erro: PostgrestError | Error) => {
+        await sb.from('ligas').delete().eq('id', ligaCriada.id)
+        return erro instanceof Error ? erro : erroAmigavel(erro)
+      }
+      let real
+      try {
+        real = montarLigaReal(await carregarBanco())
+      } catch (erro) {
+        throw await desfazer(erro instanceof Error ? erro : new Error('Não foi possível carregar os clubes reais.'))
+      }
+      const clubes = real.clubes.map((c) => ({
         liga_id: ligaCriada.id,
         divisao: c.divisao,
         vaga: c.vaga,
+        real_id: c.realId,
+        forca_real: c.forcaReal,
         nome: c.nome,
         sigla: c.sigla,
         estado: c.estado,
@@ -301,10 +338,15 @@ export function criarRepoSupabase(): Repositorio {
         uniforme_reserva: c.uniformeReserva,
       }))
       const { error: erroClubes } = await sb.from('clubes').insert(clubes)
-      if (erroClubes) {
-        await sb.from('ligas').delete().eq('id', ligaCriada.id)
-        throw erroAmigavel(erroClubes)
+      if (erroClubes) throw await desfazer(erroClubes)
+      for (let i = 0; i < real.jogadores.length; i += TAMANHO_LOTE) {
+        const lote = real.jogadores.slice(i, i + TAMANHO_LOTE).map((j) => ({ ...linhaNovoJogador(ligaCriada.id, j), real_id: j.realId, clube_real: j.clubeReal }))
+        const { error } = await sb.from('jogadores').insert(lote)
+        if (error) throw await desfazer(error)
       }
+      // O navegador so grava jogadores livres: a funcao do banco entrega cada elenco ao seu clube real
+      const { error: erroElencos } = await sb.rpc('distribuir_elencos_reais', { p_liga: ligaCriada.id })
+      if (erroElencos) throw await desfazer(erroElencos)
       return ligaDoBanco(ligaCriada)
     },
 
@@ -358,7 +400,7 @@ export function criarRepoSupabase(): Repositorio {
       for (let inicio = 0; ; inicio += TAMANHO_PAGINA) {
         const { data, error } = await sb
           .from('jogadores')
-          .select('id, liga_id, clube_id, nome, posicao, overall, potencial, idade, tracos, preco_base, salario, valor_mercado, origem')
+          .select('id, liga_id, clube_id, nome, posicao, overall, potencial, idade, tracos, preco_base, salario, valor_mercado, origem, real_id')
           .eq('liga_id', ligaId)
           .order('overall', { ascending: false })
           .order('id')
@@ -374,19 +416,7 @@ export function criarRepoSupabase(): Repositorio {
     async importarJogadores(ligaId, jogadores: NovoJogador[], aoProgredir) {
       let feitos = 0
       for (let i = 0; i < jogadores.length; i += TAMANHO_LOTE) {
-        const lote = jogadores.slice(i, i + TAMANHO_LOTE).map((j) => ({
-          liga_id: ligaId,
-          nome: j.nome,
-          posicao: j.posicao,
-          overall: j.overall,
-          potencial: j.potencial,
-          idade: j.idade,
-          tracos: j.tracos,
-          preco_base: j.precoBase,
-          salario: j.salario,
-          valor_mercado: j.valorMercado,
-          origem: j.origem,
-        }))
+        const lote = jogadores.slice(i, i + TAMANHO_LOTE).map((j) => linhaNovoJogador(ligaId, j))
         const { error } = await sb.from('jogadores').insert(lote)
         if (error) throw erroAmigavel(error)
         feitos += lote.length

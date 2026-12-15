@@ -31,7 +31,7 @@
 
 ### R1b. Estrutura da liga
 
-1. Series A, B e C com 20 clubes cada (60 no total); humanos assumem vagas SOMENTE na Serie C (regra no banco, em `assumir_vaga`, e no modo local). Toda regra de divisao (lista, vizinhas, legendas, cores, vagas humanas) vem de `src/lib/divisoes.ts`: nunca escrever 'A' | 'B' ou "40 clubes" direto numa tela.
+1. Series A e B com 20 clubes e Serie C com 24 no formato real de 2027 (64 no total); humanos assumem vagas SOMENTE na Serie C (regra no banco, em `assumir_vaga`, e no modo local). Toda regra de divisao (lista, vizinhas, legendas, cores, vagas humanas) vem de `src/lib/divisoes.ts`: nunca escrever 'A' | 'B' ou "40 clubes" direto numa tela.
 
 ### R2. Simulacao deterministica por Seed PRNG
 
@@ -42,6 +42,8 @@
 5. Codigos de convite e IDs tecnicos (nao sao logica de jogo) podem usar `crypto.getRandomValues`.
 6. Valores monetarios sao INTEIROS (reais/"$" inteiros, `bigint` no Postgres). Nunca acumular dinheiro em ponto flutuante; arredondar com `arredondarDinheiro()` (multiplos de $ 50.000).
 7. Sistema de Forca (`src/lib/forca.ts`, decisao do dono em 2026-12-14): a forca (0-100) NUNCA e dado fixo do jogador. E recalculada no inicio de cada novo jogo por `calcularForcaInicial` com `rngDaForca(liga.seed, jogador.id)` (sorteios na ordem: base, destaque, estrela). Acumuladores de evolucao sao INTEIROS em milesimos (`acumuladorMilesimos`, 1000 = 1 ponto): somar 0,1 dez vezes em ponto flutuante da 0,9999999 e o jogador evoluiria uma rodada depois. Todo numero de balanceamento fica em `BALANCEAMENTO_FORCA`; nunca escrever numero solto nas funcoes. Jogadores evoluem ate os 34 anos e declinam a partir dos 35 (fator = idade - 34), decisao do dono em 2026-12-14.
+8. Base de clubes e jogadores reais (`src/dados/baseReal.json`, Secao 9 do CLAUDE.md): NUNCA editar o arquivo a mao. Ele e gerado por `node --experimental-strip-types ferramentas/montarBaseReal.ts` a partir de `dados/coleta/`, com as regras puras e testadas de `src/lib/baseReal.ts` (sem sorteio: a mesma coleta gera o mesmo arquivo). Todo dado que nao veio da fonte entra em `estimados` (posicao, nascimento, nacionalidade) e todo numero de estimativa fica em `REGRAS_BASE_REAL`. Creditos da Wikipedia (CC BY-SA 4.0) e da CBF ficam dentro do proprio arquivo.
+9. Atributos dos jogadores reais (`src/dados/atributosReais.json`, Secao 9 do CLAUDE.md): sao CONGELADOS. Gerados uma vez por `node --experimental-strip-types ferramentas/gerarAtributos.ts` com as regras puras de `src/lib/geradorAtributos.ts` (sorteio so por `rngDoJogador(id)`, todo numero em `BALANCEAMENTO_ATRIBUTOS`). Rodar de novo so cria fichas para jogadores novos e apaga as de quem saiu da base: as existentes NUNCA mudam (mudar os pesos nao reescreve o que ja foi gerado). Refazer tudo (`--refazer-tudo`) so com decisao do dono. A ordem dos 43 atributos no arquivo e a de `ATRIBUTOS` (`src/lib/atributos.ts`); mudar essa ordem exige migrar o arquivo. OVR e forca sao sempre calculados dos atributos, nunca gravados. Dado errado das fontes (ex.: posicao) se corrige em `dados/coleta/correcoes.json` (o montador aplica por ultimo e reprova id inexistente) e so a ficha de quem foi corrigido e refeita com `gerarAtributos.ts --refazer=<id>,<id>`.
 
 ### R3. Estado persistente no Supabase (Free Tier)
 
@@ -103,6 +105,11 @@
 ## PARTE 2 — REGISTRO DE ERROS E CORRECOES
 
 (Novos erros entram aqui, do mais recente para o mais antigo.)
+
+### [2026-12-14] - Nomes de jogadores cortados na coleta da Wikipedia ("[[Agustin Rossi")
+* Sintoma: 231 jogadores de 20 clubes vieram com nome quebrado (`[[Agustín Rossi`, `{{Nowrap`) e sem o artigo de cada um.
+* Causa Raiz: a expressao que lia `|c1_j1_nome = [[Agustín Rossi|Rossi]]` parava no primeiro `|`; como esse caractere tambem separa o link do texto dentro de `[[...]]`, o valor era cortado no meio do link.
+* Regra Preventiva: ler campos de predefinicoes da Wikipedia contando a profundidade de `[[...]]` e `{{...}}` (funcao `valor` em `dados/coleta/coletar_artigos.py`), nunca com expressao regular de um nivel so. O montador (`ferramentas/montarBaseReal.ts`) passa todo nome por `limparNome` e o teste da base reprova qualquer nome com `[`, `]`, `{`, `}` ou `|`.
 
 ### [2026-12-14] - Teste dos 60 clubes falhava as vezes por tempo (5s)
 * Sintoma: `npm run verificar` reprovou uma vez com "Test timed out in 5000ms" em `clubesIA.test.ts` (200 ligas); rodando de novo, passou.
@@ -183,3 +190,55 @@
 * Sintoma: depois da Serie C passar para 24 clubes no formato real, a criacao de liga e o lobby ainda diziam "19 rodadas / 38 rodadas + Mata-Mata G4", e a dica da aba Liga dizia "faixa verde = G4, faixa vermelha = Z4" para todas as series.
 * Causa Raiz: os numeros e as regras estavam escritos a mao dentro dos textos da interface, em vez de virem das funcoes de `src/lib/divisoes.ts`.
 * Regra Preventiva: nenhum texto da interface escreve quantidade de clubes, rodadas, classificados ou rebaixados de cabeca; tudo sai de `CLUBES_POR_DIVISAO`, `SERIE_C`, `rodadasPrimeiraFase`, `faixaVerde`/`faixaVermelha` e das legendas de `divisoes.ts`. Ao mudar uma regra de divisao, procurar no codigo por numeros e siglas antigos (ex.: `grep -rn "19 rodadas\|G4\|Z4" src`).
+
+### [2026-12-14] - Elencos da Wikipedia encolhidos ou vazios na base real (Paysandu com 3 jogadores)
+* Sintoma: na 1a montagem da base, Paysandu saiu com 3 jogadores (a pagina lista 36), Juventude com 9, Chapecoense com 10, Red Bull Bragantino com 17 (de 30) e Internacional com 20 (de 29); ninguem reclamou porque o montador aceitou nomes vazios e "20px" sem erro.
+* Causa Raiz: o leitor das paginas de elenco tratava `{{...}}` com um nivel so. Os nomes vinham como `{{Nowrap|{{Tooltip|Vinicinho|Vinicius Mendonca Pereira}}}}` (modelos aninhados), `{{BRAb}} {{Tooltip|Jean Drosny}}` (bandeira + dica) e `Candido [[Imagem:estrela.png|20px]]` (imagem com legenda); a leitura parava no meio, o nome ficava vazio ou virava "20px" e o jogador era descartado ou saia errado.
+* Regra Preventiva: os nomes passam por `alvo_e_texto`, que desmonta os modelos de dentro para fora (Tooltip vira nome + nome completo, bandeira vira nacionalidade, Nowrap vira o conteudo, imagens saem). Depois de toda coleta, comparar a quantidade de jogadores de cada clube com a anterior e com a pagina; o teste da base (`src/dados/baseReal.test.ts`) exige elenco minimo por clube e reprova nomes com restos de marcacao (`[`, `{`, `20px`).
+
+
+### [2026-12-15] - Data de nascimento impossivel na base real ("1992-120-23")
+* Sintoma: o teste da base reprovou um jogador da Ponte Preta com nascimento "1992-120-23".
+* Causa Raiz: a propria Wikipedia tinha um erro de digitacao (`{{edad|23|120|1992}}`) e o montador confiava nas datas das paginas de elenco e da CBF sem validar; so as datas das fichas passavam por `nascimentoDoTexto`.
+* Regra Preventiva: TODA data que entra na base passa por `nascimentoDoTexto` (que valida ano, mes e dia), venha de onde vier; data invalida vira "estimada" em vez de entrar errada.
+
+### [2026-12-15] - Elencos velhos da Wikipedia em espanhol entrando como atuais (Fortaleza de 2025, Londrina de 2024)
+* Sintoma: ao cruzar a base com o patch do Brasfoot, 18 clubes brasileiros tinham menos da metade dos jogadores em comum; o Fortaleza ainda trazia Pochettino, Lucero e Yago Pikachu (elenco de 2025) e a pagina do Londrina dizia "Plantilla 2024".
+* Causa Raiz: a coleta aceitava qualquer pagina de elenco como atual. Muitas paginas em espanhol de clubes brasileiros nao sao atualizadas ha 1 ou 2 temporadas, e as datas escritas nelas nao sao confiaveis (o Novorizontino cita 2026 e mesmo assim esta velho). Ja o patch esta atual nos clubes grandes e velho em varios pequenos (ABC com 1 jogador em comum com as sumulas de 2026): nenhuma fonte e sempre a mais nova.
+* Regra Preventiva: quando duas fontes de elenco discordam, um juiz neutro decide: as sumulas da CBF dos ultimos jogos de 2026 (`dados/coleta/conferir_escalacoes.py` -> `escalacoes_2026.json`). Vale o elenco que tiver mais jogadores que entraram em campo (`rascunhosDoClube` no montador). Nunca escolher a fonte pela data escrita na pagina.
+
+### [2026-12-15] - Mesmo jogador em dois clubes na base real (Hulk no Fluminense e no Atletico-MG)
+* Sintoma: ao conferir os atributos, Hulk aparecia no Fluminense e no Atletico-MG; ao todo 30 jogadores estavam em dois ou tres elencos (Tiquinho Soares, Lucas Mugni, Agustin Alvarez...).
+* Causa Raiz: cada clube era montado sozinho, com a sua fonte. Paginas da Wikipedia desatualizadas ou que listam emprestados mantinham o jogador no clube antigo enquanto outra fonte (patch, CBF, outra pagina) ja o colocava no clube novo, e nada comparava os elencos entre si.
+* Regra Preventiva: depois de montar todos os clubes, o montador aplica `repetidosParaRemover` (`src/lib/baseReal.ts`): mesma pessoa = mesma data EXATA de nascimento e mesmo artigo ou nome com nota 2+; fica no clube com mais certeza (`PRIORIDADE_NO_CLUBE`: sumula da CBF de 2026 > elenco do patch > numero de camisa > ordem do arquivo) e o relatorio lista os removidos. O teste da base (`src/dados/baseReal.test.ts`) reprova a mesma pessoa em dois clubes.
+
+### [2026-12-15] - Craques abaixo de reservas e clubes com o elenco inteiro "titular" na base real
+* Sintoma: Neymar (OVR 74) e Arrascaeta (77) ficaram abaixo de titulares comuns (85); Amazonas tinha 37 de 39 jogadores marcados como titular e Brusque 32 de 34, o que inflava esses clubes.
+* Causa Raiz: o patch do Brasfoot nao tem nota individual dos jogadores daqui (as "estrelas" dele sao so 13 craques europeus) e o "Status" dele marca o time titular do autor (craque machucado na epoca fica de fora) e, em alguns arquivos, marca quase todo mundo. A regra antiga da CBF (5 titularidades) tambem passava jogadores demais.
+* Regra Preventiva: titular ("destaque") dos clubes brasileiros vem das sumulas da CBF de 2026 (`dados/coleta/contar_titulares.py` -> `titulares_2026.json`, `titularesPelasSumulas`: entrou jogando em 45% dos ultimos jogos); nos outros clubes o Status do patch so vale com 9 a 14 marcados (`statusDoPatchConfiavel`). Estrelas vem de `dados/coleta/estrelas.json`, lista revisada pelo dono, e o montador reprova nome que nao exista no elenco. Depois de gerar atributos, conferir o top 15 e alguns craques conhecidos.
+
+### [2026-12-15] - Coleta de escudos parada horas na Wikipedia (HTTP 429) e escudos nao achados
+* Sintoma: a coleta baixava 1 escudo a cada 2 a 6 minutos; Palmeiras, Fluminense e Vasco saiam "SEM ESCUDO" e o Sao Paulo "FALHOU".
+* Causa Raiz: a API da Wikipedia (`w/api.php`) responde HTTP 429 para robos e cada pedido esperava 4 x 90 s; miniaturas (`thumb.wikimedia.org`) nao estao liberadas na rede; a ficha do Palmeiras usa o campo `img`, a do Fluminense fica numa predefinicao propria (`{{Info/Fluminense Football Club}}`) e a ficha em espanhol do Vasco puxa o escudo do Wikidata, sem nome de arquivo.
+* Regra Preventiva: coletas da Wikipedia nunca usam `w/api.php`: so `index.php?action=raw` (texto da pagina) e o arquivo original em `upload.wikimedia.org` pelo caminho do md5 do nome. Procurar o escudo nos campos `imagem|img|escudo|logo|imagen` e seguir a predefinicao `Info/...`; brasileiros primeiro na Wikipedia em portugues. Toda coleta longa grava o progresso a cada item e retoma de onde parou.
+
+### [2026-12-15] - Teste de tela falhava as vezes: "Importar 120 atletas" virava 119
+* Sintoma: o teste `fluxo-completo` esperava o botao "Importar 120 atletas para a liga" e, de vez em quando, ficava esperando ate estourar o tempo.
+* Causa Raiz: com a liga nascendo com os jogadores reais (passo 5), o importador pula atletas cujo nome e posicao ja existem no banco da liga. O elenco ficticio de teste depende da seed da liga (sorteada a cada liga nova) e as vezes gera um nome igual ao de um jogador real (ex.: "Dudu" ATA): o botao passava a dizer 119.
+* Regra Preventiva: teste de tela nunca fixa um numero que depende da seed sorteada da liga; le o numero mostrado na propria tela (texto do botao) e confere a conta a partir dele. Falha intermitente se investiga rodando o teste varias vezes seguidas.
+
+### [2026-12-15] - Sede dizia "calendario de 38 rodadas da Serie C"
+* Sintoma: o card Proximo Adversario mostrava 38 rodadas (ou 19) para a Serie C, que tem 1a fase de 23 rodadas no formato real.
+* Causa Raiz: a tela calculava `liga.formato === 'turno_unico' ? 19 : 38` direto no componente, do tempo em que toda serie tinha 20 clubes; quando a Serie C virou formato real (24 clubes, turno unico), esse numero ficou para tras.
+* Regra Preventiva: Regra R1b vale tambem para rodadas: toda tela usa `rodadasPrimeiraFase` e `formatoDivisao` de `src/lib/divisoes.ts`. O teste de tela confere o texto da Sede de um clube da Serie C.
+
+### [2026-12-15] - Automacao do GitHub refeita porque nao atualizava o ramo antes de enviar
+* Sintoma: a automacao dos escudos foi cancelada e reiniciada do zero (coleta longa jogada fora), porque o envio final seria recusado: o ramo tinha andado 3 commits enquanto ela rodava.
+* Causa Raiz: o passo de envio usava so `git push`, sem buscar antes o que chegou no ramo durante a execucao; o checkout raso (`fetch-depth: 1`) nem permitiria o `rebase`. O erro so foi visto depois de a automacao ja estar rodando.
+* Regra Preventiva: toda automacao que grava no repositorio faz checkout com `fetch-depth: 0` e envia com `git pull --rebase` + `git push` em ate 3 tentativas. Revisar o passo de envio ANTES do primeiro disparo; e, enquanto uma automacao longa roda, nao mexer no mesmo ramo sem necessidade.
+* Regra Preventiva (2): trabalho longo que depende de site externo roda em LOTES pequenos, cada lote salvo no ramo antes do proximo, e cada execucao continua de onde a anterior parou; falha temporaria (limite de pedidos) nunca e gravada como resultado definitivo; se uma fonte bloquear, ter uma fonte alternativa oficial (ex.: escudos da CBF para os clubes brasileiros) em vez de esperar.
+
+### [2026-12-15] - Escudos da Wikipedia: originais bloqueados, nomes ambiguos e arquivos redirecionados
+* Sintoma: a coleta de escudos levava ~5 minutos por clube (HTTP 429) e trouxe escudos errados (Athletic-MG com o escudo do Athletic Bilbao; Avai "sem arquivo"; Barra-SC, Nacional-AM e Ypiranga-RS sem escudo; logo do grupo dono no Montevideo City Torque; o Maringa virou uma mancha preta).
+* Causa Raiz: (1) a Wikimedia limita o download de ORIGINAIS e a geracao de miniaturas novas; so as miniaturas que as paginas ja mostram estao em cache. (2) O nome do artigo do clube levava a outro clube ou a desambiguacao. (3) O nome de arquivo escrito na ficha pode ser um redirecionamento de arquivo (o caminho pelo md5 do nome nao existe). (4) Escudo de traco fino escuro sobre transparencia some em 32x32. (5) A CBF nao responde a maquinas fora do Brasil (GitHub).
+* Regra Preventiva: baixar escudos pela miniatura que a propria pagina do artigo mostra (atributo resource da imagem = nome da ficha; endereco em upload.wikimedia.org), uma tentativa por largura, sem esperas longas; manter `ARTIGO_DO_ESCUDO` e `IMAGEM_NAO_E_ESCUDO` em `coletar_escudos.py` e `FUNDO_BRANCO` em `escudos_pixel.py`; sempre conferir a folha (`escudos_pixel.py --folha`) a olho antes de aceitar escudos novos.

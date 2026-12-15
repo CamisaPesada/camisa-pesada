@@ -16,7 +16,7 @@ export type FormatoLiga = 'turno_unico' | 'turno_returno'
 export type StatusLiga = 'lobby' | 'mercado' | 'temporada' | 'mata_mata' | 'entre_temporadas'
 export type Arquetipo = 'estrategista' | 'negociador' | 'paizao' | 'olheiro'
 export type TracoRPG = 'copero' | 'lider' | 'irregular' | 'canela_vidro'
-export type OrigemJogador = 'importado' | 'ficticio' | 'base' | 'ia'
+export type OrigemJogador = 'importado' | 'ficticio' | 'base' | 'ia' | 'real'
 
 export type PadraoUniforme =
   | 'liso'
@@ -86,6 +86,10 @@ export interface Clube {
   ehIa: boolean
   divisao: Divisao
   vaga: number
+  /** Clube real gerido pela IA: id na base real (src/dados/baseReal.json); null nos clubes dos amigos e nos ficticios. */
+  realId: string | null
+  /** Forca do time real (media dos 11 melhores OVR); null fora dos clubes reais. */
+  forcaReal: number | null
   nome: string
   sigla: string
   estado: string
@@ -133,6 +137,8 @@ export interface Jogador extends NovoJogador {
   id: string
   ligaId: string
   clubeId: string | null
+  /** Jogador real: id na base real (ficha de atributos congelada); null nos ficticios e importados. */
+  realId: string | null
 }
 
 /** Clube gerado (IA ou vaga) antes de ir para o banco. */
