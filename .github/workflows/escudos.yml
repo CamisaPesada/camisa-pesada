@@ -1,0 +1,55 @@
+# Escudos reais em pixel art 32x32 (decisao do dono em 2026-12-15), rodando numa maquina gratuita
+# do GitHub: baixa os escudos da Wikipedia com calma (pausa entre pedidos, respeitando o limite
+# deles), converte para a PALETA_RETRO e grava no projeto SO o resultado em pixel art
+# (escudos_pixel.json) e a lista de fontes para credito (escudos_fontes.json). As imagens
+# originais ficam so na maquina temporaria e nunca entram no repositorio.
+# Roda quando este arquivo ou o coletor mudam, ou pelo botao "Run workflow" na aba Actions.
+name: Escudos reais
+
+on:
+  push:
+    paths:
+      - .github/workflows/escudos.yml
+      - dados/coleta/coletar_escudos.py
+      - dados/coleta/escudos_pixel.py
+      - dados/coleta/rasterizar_svg.cjs
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: escudos-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  escudos:
+    name: Coletar e converter os escudos
+    runs-on: ubuntu-latest
+    timeout-minutes: 120
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version-file: .nvmrc
+          cache: npm
+      - run: npm ci
+      - run: npx playwright install --with-deps chromium
+      - run: sudo apt-get install -y --no-install-recommends python3-pil
+      - name: Baixar os escudos da Wikipedia (fora do repositorio)
+        run: |
+          # lista de fontes refeita do zero: so entra o que foi baixado nesta maquina
+          rm -f dados/coleta/escudos_fontes.json
+          python3 -I dados/coleta/coletar_escudos.py dados/coleta "$RUNNER_TEMP/escudos" | tee dados/coleta/escudos_relatorio.txt
+      - name: Desenhar os SVG em PNG
+        run: node dados/coleta/rasterizar_svg.cjs "$RUNNER_TEMP/escudos"
+      - name: Converter para pixel art 32x32
+        run: python3 -I dados/coleta/escudos_pixel.py dados/coleta/escudos_fontes.json "$RUNNER_TEMP/escudos" dados/coleta/escudos_pixel.json
+      - name: Gravar o resultado no ramo
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add dados/coleta/escudos_pixel.json dados/coleta/escudos_fontes.json dados/coleta/escudos_relatorio.txt
+          if git diff --cached --quiet; then echo "Nada mudou"; exit 0; fi
+          git commit -m "Escudos reais em pixel art (gerados pela automacao do GitHub)"
+          git push
