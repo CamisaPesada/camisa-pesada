@@ -19,6 +19,8 @@ import {
   semelhancaDeNome,
   meioGenerico,
   mesmaPessoa,
+  statusDoPatchConfiavel,
+  titularesPelasSumulas,
   repetidosParaRemover,
   type OcorrenciaJogador,
   siglaAutomatica,
@@ -325,5 +327,31 @@ describe('jogador repetido em dois clubes', () => {
   it('fica so a ocorrencia de maior prioridade e, no empate, a primeira', () => {
     const lista = [o('Hulk', '1986-07-25', 1), o('Hulk', '1986-07-25', 6), o('Outro', '1986-07-25', 9), o('Mina', '1995-03-28', 1), o('Mina', '1995-03-28', 1)]
     expect([...repetidosParaRemover(lista)].sort()).toEqual([0, 4])
+  })
+})
+
+describe('titulares (destaque)', () => {
+  const elenco = [
+    { nome: 'De Arrascaeta', nomeCompleto: 'Giorgian Daniel de Arrascaeta Benedetti' },
+    { nome: 'Pedro', nomeCompleto: 'Pedro Guilherme Abreu dos Santos' },
+    { nome: 'Rossi', nomeCompleto: 'Agustin Daniel Rossi' },
+    { nome: 'Joao Victor', nomeCompleto: null },
+  ]
+
+  it('titular e quem entrou jogando em quase metade dos jogos lidos, casando por apelido ou nome completo', () => {
+    const atletas = [
+      { nome: 'Giorgian Daniel de Arrascaeta Benedetti', apelido: 'Arrascaeta', titular: 12 },
+      { nome: 'Pedro Guilherme Abreu dos Santos', apelido: 'Pedro', titular: 7 },
+      { nome: 'Agustin Daniel Rossi', apelido: 'Rossi', titular: 15 },
+      { nome: 'Joao Victor da Silva', apelido: 'Joao Victor', titular: 6 },
+    ]
+    // 15 jogos: precisa de 7 (45%)
+    expect([...titularesPelasSumulas(elenco, atletas, 15)].sort()).toEqual([0, 1, 2])
+  })
+
+  it('o Status do patch so vale com uma quantidade plausivel de titulares', () => {
+    expect(statusDoPatchConfiavel(11)).toBe(true)
+    expect(statusDoPatchConfiavel(37)).toBe(false)
+    expect(statusDoPatchConfiavel(4)).toBe(false)
   })
 })

@@ -1,0 +1,205 @@
+{
+ "Flamengo": {
+  "jogos_lidos": 15,
+  "atletas": [
+   {
+    "nome": "Pedro Guilherme Abreu dos Santos",
+    "apelido": "Pedro",
+    "jogos": 15,
+    "titular": 15
+   },
+   {
+    "nome": "Agustin Daniel Rossi",
+    "apelido": "ROSSI",
+    "jogos": 14,
+    "titular": 14
+   },
+   {
+    "nome": "Leonardo Rech Ortiz",
+    "apelido": "Léo Ortiz",
+    "jogos": 14,
+    "titular": 14
+   },
+   {
+    "nome": "Samuel Dias Lino",
+    "apelido": "Samuel Lino",
+    "jogos": 14,
+    "titular": 13
+   },
+   {
+    "nome": "Jorge Luiz Frello Filho",
+    "apelido": "Jorge",
+    "jogos": 14,
+    "titular": 12
+   },
+   {
+    "nome": "Guillermo Varela Olivera",
+    "apelido": "Varela",
+    "jogos": 14,
+    "titular": 11
+   },
+   {
+    "nome": "Erick Antonio Pulgar Farfan",
+    "apelido": "Erick Pulgar",
+    "jogos": 13,
+    "titular": 11
+   },
+   {
+    "nome": "Leonardo Pereira",
+    "apelido": "Leo Pereira",
+    "jogos": 12,
+    "titular": 11
+   },
+   {
+    "nome": "Giorgian Daniel de Arrascaeta Benedetti",
+    "apelido": "De Arrascaeta",
+    "jogos": 12,
+    "titular": 10
+   },
+   {
+    "nome": "Jorge Andres Carrascal Guardo",
+    "apelido": "Carrascal",
+    "jogos": 14,
+    "titular": 9
+   },
+   {
+    "nome": "Lucas Tolentino Coelho de Lima",
+    "apelido": "Lucas Paquetá",
+    "jogos": 13,
+    "titular": 7
+   },
+   {
+    "nome": "Ayrton Lucas Dantas de Medeiros",
+    "apelido": "Ayrton Lucas",
+    "jogos": 12,
+    "titular": 7
+   },
+   {
+    "nome": "Emerson Aparecido Leite de Souza Junior",
+    "apelido": "Emerson",
+    "jogos": 15,
+    "titular": 6
+   },
+   {
+    "nome": "Alex Sandro Lobo Silva",
+    "apelido": "Alex Sandro",
+    "jogos": 9,
+    "titular": 6
+   },
+   {
+    "nome": "Gonzalo Jordy Plata Jimenez",
+    "apelido": "Plata",
+    "jogos": 9,
+    "titular": 6
+   },
+   {
+    "nome": "Danilo Luiz da Silva",
+    "apelido": "Danilo",
+    "jogos": 11,
+    "titular": 4
+   },
+   {
+    "nome": "Luiz de Araujo Guimaraes Neto",
+    "apelido": "Luiz",
+    "jogos": 15,
+    "titular": 2
+   },
+   {
+    "nome": "Saul Niguez Esclapez",
+    "apelido": "Saul",
+    "jogos": 11,
+    "titular": 2
+   },
+   {
+    "nome": "Andrew da Silva Ventura",
+    "apelido": "Andrew",
+    "jogos": 14,
+    "titular": 1
+   },
+   {
+    "nome": "Bruno Henrique Pinto",
+    "apelido": "Bruno Henrique",
+    "jogos": 13,
+    "titular": 1
+   },
+   {
+    "nome": "Joaquin Freitas",
+    "apelido": "Freitas",
+    "jogos": 13,
+    "titular": 1
+   },
+   {
+    "nome": "Vitor Eduardo da Silva Matos",
+    "apelido": "Vitão",
+    "jogos": 12,
+    "titular": 1
+   },
+   {
+    "nome": "Evertton Gustavo Fernandes Araujo",
+    "apelido": "Evertton",
+    "jogos": 8,
+    "titular": 1
+   },
+   {
+    "nome": "Francisco Dyogo Bento Alves",
+    "apelido": "Dyogo",
+    "jogos": 12,
+    "titular": 0
+   },
+   {
+    "nome": "Anthony Lenin Valencia Bajana",
+    "apelido": "Valencia",
+    "jogos": 9,
+    "titular": 0
+   },
+   {
+    "nome": "Diego Nicolas de La Cruz Arcosa",
+    "apelido": "DE LA CRUZ",
+    "jogos": 9,
+    "titular": 0
+   },
+   {
+    "nome": "Johnny Monteiro Goes",
+    "apelido": "Johnny",
+    "jogos": 9,
+    "titular": 0
+   },
+   {
+    "nome": "João Victor de Souza Cunha",
+    "apelido": "João Souza",
+    "jogos": 6,
+    "titular": 0
+   },
+   {
+    "nome": "Everton Sousa Soares",
+    "apelido": "Everton Cebolinha",
+    "jogos": 3,
+    "titular": 0
+   },
+   {
+    "nome": "Josmar Silva Miranda",
+    "apelido": "Josmar",
+    "jogos": 2,
+    "titular": 0
+   },
+   {
+    "nome": "Lorran Lucas Pereira de Sousa",
+    "apelido": "Lorran",
+    "jogos": 2,
+    "titular": 0
+   },
+   {
+    "nome": "Caio Joshua Lana de Andrade",
+    "apelido": "Caio",
+    "jogos": 1,
+    "titular": 0
+   },
+   {
+    "nome": "Daniel dos Santos Sales",
+    "apelido": "Daniel Sales",
+    "jogos": 1,
+    "titular": 0
+   }
+  ]
+ }
+}

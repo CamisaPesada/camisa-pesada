@@ -25,6 +25,9 @@ import {
   caracteristicaDoPatch,
   casarElencos,
   repetidosParaRemover,
+  statusDoPatchConfiavel,
+  titularesPelasSumulas,
+  type AtletaNasSumulas,
   PRIORIDADE_NO_CLUBE,
   type OcorrenciaJogador,
   nascimentoPelaIdadeDoPatch,
@@ -508,6 +511,8 @@ const participantes = ler<Record<string, Participante[]>>('participantes.json')
 const patch = ler<{ clubes: Record<string, ClubePatch> }>('patch_brasfoot.json').clubes
 const patchDoClube = ler<Record<string, string | null>>('patch_clubes.json')
 const escalacoes = ler<Record<string, Escalado[]>>('escalacoes_2026.json')
+const titularesCbf = ler<Record<string, { jogos_lidos: number; atletas: AtletaNasSumulas[] }>>('titulares_2026.json')
+const estrelasDoClube = ler<Record<string, string[] | string>>('estrelas.json')
 
 /** Clube do patch ligado a um clube da base (a tabela tem que cobrir todos os clubes). */
 function clubeNoPatch(id: string): ClubePatch | undefined {
@@ -603,6 +608,36 @@ const semRepetidos = jogadores.filter((_, i) => !repetidos.has(i))
 jogadores.length = 0
 jogadores.push(...semRepetidos)
 
+// Titulares ("destaque") e estrelas. Clubes brasileiros: as sumulas da CBF de 2026 decidem. Os
+// outros: o "Status" do patch, so quando marca uma quantidade plausivel. Estrela (lista revisada
+// pelo dono) tambem e titular.
+const clubesSemTitulares: string[] = []
+for (const [chave, nomes] of Object.entries(estrelasDoClube)) {
+  if (chave.startsWith('_')) continue
+  if (!clubes.some((c) => c.id === chave)) throw new Error(`estrelas.json: clube inexistente ${chave}`)
+  for (const nome of nomes) {
+    if (!jogadores.some((j) => j.clubeId === chave && j.nome === nome)) throw new Error(`estrelas.json: ${nome} nao esta no elenco de ${chave}`)
+  }
+}
+for (const clube of clubes) {
+  const indices = jogadores.flatMap((j, i) => (j.clubeId === clube.id ? [i] : []))
+  const doClube = indices.map((i) => jogadores[i])
+  const cbfDoClube = titularesCbf[clube.nome]
+  let titulares: Set<number>
+  if (clube.pais === 'BRA' && cbfDoClube && cbfDoClube.jogos_lidos >= REGRAS_BASE_REAL.jogosMinimosParaTitulares) {
+    titulares = titularesPelasSumulas(doClube, cbfDoClube.atletas, cbfDoClube.jogos_lidos)
+  } else {
+    const marcados = doClube.flatMap((j, k) => (j.destaque ? [k] : []))
+    titulares = new Set(statusDoPatchConfiavel(marcados.length) ? marcados : [])
+  }
+  if (titulares.size === 0) clubesSemTitulares.push(clube.nome)
+  const estrelas = new Set(estrelasDoClube[clube.id] ?? [])
+  doClube.forEach((j, k) => {
+    const estrela = estrelas.has(j.nome)
+    jogadores[indices[k]] = { ...j, estrela, destaque: estrela || titulares.has(k) }
+  })
+}
+
 const base: BaseReal = {
   versao: 1,
   coletadaEm: COLETADA_EM,
@@ -637,6 +672,7 @@ console.log(
   `com pe: ${jogadores.filter((j) => j.pe).length}, com caracteristicas: ${jogadores.filter((j) => j.caracteristicas.length).length}, ` +
     `elencos do patch: ${clubes.filter((c) => c.fonte === FONTE_PATCH).map((c) => c.nome).join(', ') || 'nenhum'}`,
 )
+console.log(`titulares: ${jogadores.filter((j) => j.destaque).length}, estrelas: ${jogadores.filter((j) => j.estrela).length}, clubes sem titulares definidos: ${clubesSemTitulares.join(', ') || 'nenhum'}`)
 console.log(`repetidos em outro clube (removidos ${removidos.length}): ${removidos.join(', ') || 'nenhum'}`)
 for (const c of clubes) {
   const l = porClube.get(c.id) ?? []

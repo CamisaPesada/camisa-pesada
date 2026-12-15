@@ -95,6 +95,12 @@ export const REGRAS_BASE_REAL = {
   idadeEstimadaPadrao: 25,
   /** Titularidades (nos ultimos jogos) para ser considerado titular na estimativa de idade. */
   titularidadesDeTitular: 5,
+  /** Titular ("destaque") pela CBF: entrou jogando em pelo menos esta fracao dos ultimos jogos lidos. */
+  fracaoDeTitular: 0.45,
+  /** Jogos lidos minimos nas sumulas para a CBF decidir os titulares do clube. */
+  jogosMinimosParaTitulares: 8,
+  /** O "Status" do patch so vale como time titular quando marca uma quantidade plausivel no clube. */
+  titularesPlausiveisNoPatch: { minimo: 9, maximo: 14 },
   /** Jogos minimos (nos ultimos 15) para manter um atleta da CBF cujo clube atual nao foi confirmado. */
   jogosMinimosSemConfirmacao: 3,
   /** Ano a que se referem as idades do patch (temporada em que o patch foi feito). */
@@ -548,4 +554,45 @@ export function repetidosParaRemover(lista: readonly OcorrenciaJogador[]): Set<n
     }
   }
   return remover
+}
+
+/** Um atleta nas sumulas da CBF, com quantas vezes entrou jogando (dados/coleta/titulares_2026.json). */
+export interface AtletaNasSumulas {
+  nome: string
+  apelido: string
+  titular: number
+}
+
+/**
+ * Indices dos jogadores do clube que sao titulares pelas sumulas: entraram jogando em pelo menos
+ * `fracaoDeTitular` dos jogos lidos. Casa primeiro pelo apelido e depois pelo nome completo (nota 2+).
+ */
+export function titularesPelasSumulas(
+  jogadores: readonly { nome: string; nomeCompleto: string | null }[],
+  atletas: readonly AtletaNasSumulas[],
+  jogosLidos: number,
+): Set<number> {
+  const minimo = Math.ceil(jogosLidos * REGRAS_BASE_REAL.fracaoDeTitular)
+  const titulares = atletas.filter((a) => a.titular >= minimo)
+  const achados = new Set<number>()
+  const usados = new Set<number>()
+  for (const nomeDo of [(a: AtletaNasSumulas) => a.apelido || a.nome, (a: AtletaNasSumulas) => a.nome]) {
+    const restantes = titulares.map((a, k) => ({ a, k })).filter((x) => !usados.has(x.k))
+    const livres = jogadores.map((j, i) => ({ j, i })).filter((x) => !achados.has(x.i))
+    for (const par of casarElencos(
+      livres.map((x) => x.j),
+      restantes.map((x) => nomeDo(x.a)),
+    )) {
+      if (par.nota < 2) continue
+      achados.add(livres[par.a].i)
+      usados.add(restantes[par.b].k)
+    }
+  }
+  return achados
+}
+
+/** O "Status" do patch so diz o time titular quando o clube tem uma quantidade plausivel marcada. */
+export function statusDoPatchConfiavel(marcados: number): boolean {
+  const { minimo, maximo } = REGRAS_BASE_REAL.titularesPlausiveisNoPatch
+  return marcados >= minimo && marcados <= maximo
 }
