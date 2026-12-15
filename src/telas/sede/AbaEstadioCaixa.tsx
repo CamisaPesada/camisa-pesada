@@ -1,9 +1,14 @@
 // Aba 4 da Sede: estadio evolutivo (4 setores, niveis 1 a 5) e extrato financeiro da temporada.
 import { Building2, Lightbulb, Sprout, Stethoscope } from 'lucide-react'
-import type { ReactNode } from 'react'
+import { useState, type ReactNode } from 'react'
 import { BarraPixel } from '../../componentes/BarraPixel'
 import { Dica } from '../../componentes/Dica'
 import { EstadioPixel } from '../../componentes/EstadioPixel'
+import { lerRegiao } from '../../lib/estadio/cenario'
+import { VISTAS_ESTADIO, type VistaEstadio } from '../../lib/estadio/comum'
+import { NOME_VISTA } from '../../lib/estadio/desenhar'
+import { salvarVista, vistaSalva } from '../../lib/estadio/preferencia'
+import { regiaoDaUf } from '../../lib/cidades'
 import { CAPACIDADE_ARQUIBANCADA, NOME_NIVEL_ESTADIO } from '../../lib/economia'
 import { formatarDinheiro, formatarNumero } from '../../lib/formatacao'
 import type { Clube, LigaResumo, NivelEstadio } from '../../tipos/dominio'
@@ -50,6 +55,12 @@ const SETORES: readonly Setor[] = [
 
 export function AbaEstadioCaixa({ clube, liga }: { clube: Clube; liga: LigaResumo }) {
   const nivelGeral = Math.min(...Object.values(clube.estadio))
+  const [vista, setVista] = useState<VistaEstadio>(vistaSalva)
+  const regiao = lerRegiao(regiaoDaUf(clube.estado))
+  const escolherVista = (v: VistaEstadio) => {
+    setVista(v)
+    salvarVista(v)
+  }
   return (
     <div className="grid gap-6 xl:grid-cols-[1fr_380px]">
       <section className="caixa-rpg">
@@ -57,7 +68,24 @@ export function AbaEstadioCaixa({ clube, liga }: { clube: Clube; liga: LigaResum
         <p className="mb-4 font-texto text-[14px] text-apagado">
           {NOME_NIVEL_ESTADIO[nivelGeral]} • {formatarNumero(CAPACIDADE_ARQUIBANCADA[clube.estadio.arquibancada])} lugares
         </p>
-        <EstadioPixel niveis={clube.estadio} uniforme={clube.uniformeTitular} escala={2} />
+        <div className="mb-3 flex flex-wrap gap-2" role="group" aria-label="Vista do estádio">
+          {VISTAS_ESTADIO.map((v) => (
+            <button key={v} type="button" className="aba-pixel" aria-pressed={vista === v} onClick={() => escolherVista(v)}>
+              {NOME_VISTA[v].letra}. {NOME_VISTA[v].nome}
+            </button>
+          ))}
+        </div>
+        <EstadioPixel
+          niveis={clube.estadio}
+          regiao={regiao}
+          cores={clube.uniformeTitular.cores}
+          nome={clube.nomeEstadio}
+          vista={vista}
+          escala={2}
+        />
+        <p className="mt-2 font-texto text-[13px] text-apagado">
+          {NOME_VISTA[vista].descricao} Cenário: região {regiao}.
+        </p>
         <div className="mt-5 grid gap-3 sm:grid-cols-2">
           {SETORES.map((s) => {
             const nivel = clube.estadio[s.chave]

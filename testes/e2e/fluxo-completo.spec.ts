@@ -245,6 +245,16 @@ test('criar liga, importar jogadores, assumir vagas e navegar pela sede', async 
     }
   }
   await canvasDesenhado(page, 'Ilustração do estádio')
+  // as 3 vistas do estadio (A Panorama, B Maquete, C Cartao-postal) e a escolha guardada no navegador
+  for (const [botao, vista] of [['A. Panorama', 'vista A, Panorama'], ['C. Cartão-postal', 'vista C, Cartão-postal'], ['B. Maquete', 'vista B, Maquete']] as const) {
+    await page.getByRole('button', { name: botao }).click()
+    await expect(page.getByRole('button', { name: botao })).toHaveAttribute('aria-pressed', 'true')
+    await canvasDesenhado(page, `Ilustração do estádio: ${vista}`)
+  }
+  await page.getByRole('button', { name: 'A. Panorama' }).click()
+  await page.reload()
+  await expect(page.getByRole('button', { name: 'A. Panorama' })).toHaveAttribute('aria-pressed', 'true')
+  await canvasDesenhado(page, 'Ilustração do estádio: vista A, Panorama')
 
   // --- Manual do Cartola ---
   await page.getByRole('button', { name: 'Manual do Cartola' }).click()
