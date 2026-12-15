@@ -34,3 +34,18 @@ test('jogo cabe na tela do celular do login ate a sede', async ({ page }) => {
   }
   expect(erros).toEqual([])
 })
+
+test('Banco de Dados cabe no celular: seletor de clube e ficha em janela', async ({ page }) => {
+  const erros = vigiarErros(page)
+  await page.goto('/#/banco')
+  await expect(page.getByRole('heading', { name: 'Banco de Dados' })).toBeVisible()
+  await dispensarDicas(page)
+  await semRolagemLateral(page)
+  await page.getByLabel('Clube', { exact: true }).selectOption('palmeiras')
+  await expect(page).toHaveURL(/#\/banco\/palmeiras$/)
+  await page.getByRole('button', { name: /Gustavo Gómez/ }).click()
+  const janela = page.getByRole('dialog', { name: 'Ficha do jogador' })
+  await expect(janela.getByRole('article', { name: /Ficha de Gustavo Gómez/ })).toBeVisible()
+  await semRolagemLateral(page)
+  expect(erros).toEqual([])
+})

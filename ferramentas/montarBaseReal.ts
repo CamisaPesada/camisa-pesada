@@ -5,7 +5,7 @@
 // Rodar (na pasta do projeto):  node --experimental-strip-types ferramentas/montarBaseReal.ts
 // Deterministico: a mesma coleta gera sempre o mesmo arquivo.
 
-import { readFileSync, writeFileSync } from 'node:fs'
+import { existsSync, readFileSync, writeFileSync } from 'node:fs'
 import type { Divisao, Posicao } from '../src/tipos/dominio.ts'
 import {
   completarPosicoes,
@@ -513,6 +513,16 @@ const patchDoClube = ler<Record<string, string | null>>('patch_clubes.json')
 const escalacoes = ler<Record<string, Escalado[]>>('escalacoes_2026.json')
 const titularesCbf = ler<Record<string, { jogos_lidos: number; atletas: AtletaNasSumulas[] }>>('titulares_2026.json')
 const estrelasDoClube = ler<Record<string, string[] | string>>('estrelas.json')
+// Escudos reais em pixel art (escudos_pixel.py). Chave: nome do clube (brasileiros) ou "PAIS|nome".
+const escudosPixel: Record<string, string> = existsSync(`${PASTA}/escudos_pixel.json`)
+  ? ler<{ escudos: Record<string, string> }>('escudos_pixel.json').escudos
+  : {}
+const escudoReal = (chave: string): ClubeReal['escudo'] => {
+  const pixels = escudosPixel[chave]
+  if (pixels === undefined) return null
+  if (!/^[a-x.]{1024}$/.test(pixels)) throw new Error(`Escudo invalido em escudos_pixel.json: ${chave}`)
+  return { versao: 2, pixels }
+}
 
 /** Clube do patch ligado a um clube da base (a tabela tem que cobrir todos os clubes). */
 function clubeNoPatch(id: string): ClubePatch | undefined {
@@ -563,6 +573,7 @@ for (const c of brasil) {
     uf: c.uf,
     divisao: c.serie,
     copas: copasDoBrasil.get(c.clube) ?? [],
+    escudo: escudoReal(c.clube),
     fonte: elencoDoPatch
       ? FONTE_PATCH
       : usarCbf
@@ -594,6 +605,7 @@ for (const c of estrangeiros) {
     divisao: null,
     copas: [...new Set(c.copas.map((x) => COPA_DA_LISTA[x]))].sort(),
     fonte: `Wikipedia (es): ${c.fonte ?? c.artigo}`,
+    escudo: escudoReal(`${c.pais}|${c.clube}`),
     ...dadosDoClube(doPatch),
   }
   clubes.push(clube)
@@ -646,6 +658,7 @@ const base: BaseReal = {
     'Elencos e fichas de jogadores: Wikipedia em portugues e em espanhol (pt.wikipedia.org, es.wikipedia.org), licenca Creative Commons Atribuicao-CompartilhaIgual 4.0 (CC BY-SA 4.0).',
     'Elencos dos clubes sem pagina de elenco na Wikipedia: escalacoes oficiais e paginas de atletas da Confederacao Brasileira de Futebol (www.cbf.com.br).',
     'Posicao, pe, idade, caracteristicas e estrelas dos jogadores; cores, estadio, nivel e reputacao dos clubes; elencos onde a Wikipedia estava desatualizada: patch de dados do Brasfoot feito por fa (yzpeedro.github.io/brassfoot-patch), usado com autorizacao do autor.',
+    'Escudos dos clubes: versoes em pixel art 32x32 geradas pelo jogo a partir dos arquivos de escudo da Wikipedia e do Wikimedia Commons (as marcas pertencem aos clubes; uso privado e nao comercial entre amigos).',
     'Campos listados em "estimados" nao vieram das fontes e foram estimados pelo montador; podem ser corrigidos na administracao.',
   ],
   clubes,

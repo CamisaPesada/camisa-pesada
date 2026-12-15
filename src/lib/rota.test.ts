@@ -8,6 +8,8 @@ describe('Rotas por hash (sobrevivem ao F5)', () => {
     expect(lerRota('#/liga/abc')).toEqual({ tela: 'lobby', ligaId: 'abc', aba: 'vagas' })
     expect(lerRota('#/liga/abc/jogadores')).toEqual({ tela: 'lobby', ligaId: 'abc', aba: 'jogadores' })
     expect(lerRota('#/sede/abc/mercado')).toEqual({ tela: 'sede', ligaId: 'abc', aba: 'mercado' })
+    expect(lerRota('#/banco')).toEqual({ tela: 'banco', clubeId: null, jogadorId: null })
+    expect(lerRota('#/banco/flamengo/flamengo-pedro')).toEqual({ tela: 'banco', clubeId: 'flamengo', jogadorId: 'flamengo-pedro' })
   })
 
   it('endereco invalido cai num lugar seguro', () => {
@@ -22,6 +24,9 @@ describe('Rotas por hash (sobrevivem ao F5)', () => {
       { tela: 'lobby', ligaId: 'x1', aba: 'vagas' },
       { tela: 'lobby', ligaId: 'x1', aba: 'jogadores' },
       { tela: 'sede', ligaId: 'x1', aba: 'estadio' },
+      { tela: 'banco', clubeId: null, jogadorId: null },
+      { tela: 'banco', clubeId: 'arg-boca-juniors', jogadorId: null },
+      { tela: 'banco', clubeId: 'flamengo', jogadorId: 'flamengo-de-arrascaeta' },
     ]
     for (const r of rotas) expect(lerRota(caminhoDaRota(r))).toEqual(r)
   })

@@ -5,7 +5,7 @@
 // Nada aqui sorteia nada: o mesmo material coletado gera sempre a mesma base (Regra R2).
 // Este arquivo nao importa codigo em tempo de execucao (so tipos), para rodar tambem no Node.
 
-import type { Divisao, Posicao } from '../tipos/dominio.ts'
+import type { Divisao, Escudo, Posicao } from '../tipos/dominio.ts'
 
 export type Pe = 'direito' | 'esquerdo' | 'ambos'
 export type FonteJogador = 'wikipedia-pt' | 'wikipedia-es' | 'cbf' | 'patch-brasfoot'
@@ -39,6 +39,8 @@ export interface ClubeReal {
   nivel: number | null
   /** Tamanho/fama do clube na escala do patch (0 a 5). */
   reputacao: number | null
+  /** Escudo real em pixel art 32x32 (convertido do arquivo da Wikipedia); null se nao houver. */
+  escudo: Escudo | null
 }
 
 export interface JogadorReal {
