@@ -68,5 +68,68 @@
   "arquivo": "Club Athletico Paranaense logo.svg",
   "pagina": "https://es.wikipedia.org/wiki/File:Club_Athletico_Paranaense_logo.svg",
   "imagem": "athletico-pr.svg"
+ },
+ "Vasco da Gama": {
+  "wiki": "pt",
+  "artigo": "Club de Regatas Vasco da Gama",
+  "arquivo": "EscudoDoVascoDaGama.svg",
+  "pagina": "https://pt.wikipedia.org/wiki/File:EscudoDoVascoDaGama.svg",
+  "imagem": "vasco-da-gama.svg"
+ },
+ "São Paulo": {
+  "wiki": "pt",
+  "artigo": "São Paulo Futebol Clube",
+  "arquivo": "São Paulo Futebol Clube logo (2022).svg",
+  "pagina": "https://pt.wikipedia.org/wiki/File:S%C3%A3o_Paulo_Futebol_Clube_logo_%282022%29.svg",
+  "imagem": "s-o-paulo.svg"
+ },
+ "Coritiba": {
+  "wiki": "pt",
+  "artigo": "Coritiba Foot Ball Club",
+  "arquivo": "Coritiba Foot Ball Club logo.svg",
+  "pagina": "https://pt.wikipedia.org/wiki/File:Coritiba_Foot_Ball_Club_logo.svg",
+  "imagem": "coritiba.svg"
+ },
+ "Grêmio": {
+  "wiki": "pt",
+  "artigo": "Grêmio Foot-Ball Porto Alegrense",
+  "arquivo": "Gremio logo.svg",
+  "pagina": "https://pt.wikipedia.org/wiki/File:Gremio_logo.svg",
+  "imagem": "gr-mio.svg"
+ },
+ "Bahia": {
+  "wiki": "pt",
+  "artigo": "Esporte Clube Bahia",
+  "arquivo": "Esporte_Clube_Bahia_logo.svg",
+  "pagina": "https://pt.wikipedia.org/wiki/File:Esporte_Clube_Bahia_logo.svg",
+  "imagem": "bahia.svg"
+ },
+ "Vitória": {
+  "wiki": "pt",
+  "artigo": "Esporte Clube Vitória",
+  "arquivo": "Esporte Clube Vitória (2024).svg",
+  "pagina": "https://pt.wikipedia.org/wiki/File:Esporte_Clube_Vit%C3%B3ria_%282024%29.svg",
+  "imagem": "vit-ria.svg"
+ },
+ "Novorizontino": {
+  "wiki": "pt",
+  "artigo": "Grêmio Novorizontino",
+  "arquivo": "Grêmio Novorizontino.svg",
+  "pagina": "https://pt.wikipedia.org/wiki/File:Gr%C3%AAmio_Novorizontino.svg",
+  "imagem": "novorizontino.svg"
+ },
+ "Juventude": {
+  "wiki": "pt",
+  "artigo": "Esporte Clube Juventude",
+  "arquivo": "Esporte Clube Juventude logo.svg",
+  "pagina": "https://pt.wikipedia.org/wiki/File:Esporte_Clube_Juventude_logo.svg",
+  "imagem": "juventude.svg"
+ },
+ "Vila Nova": {
+  "wiki": "pt",
+  "artigo": "Vila Nova Futebol Clube",
+  "arquivo": "Vila Nova Logo Oficial.svg",
+  "pagina": "https://pt.wikipedia.org/wiki/File:Vila_Nova_Logo_Oficial.svg",
+  "imagem": "vila-nova.svg"
  }
 }
