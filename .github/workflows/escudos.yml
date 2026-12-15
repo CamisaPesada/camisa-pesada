@@ -52,4 +52,9 @@ jobs:
           git add dados/coleta/escudos_pixel.json dados/coleta/escudos_fontes.json dados/coleta/escudos_relatorio.txt
           if git diff --cached --quiet; then echo "Nada mudou"; exit 0; fi
           git commit -m "Escudos reais em pixel art (gerados pela automacao do GitHub)"
-          git push
+          # o ramo pode ter recebido outros envios durante a coleta: junta antes de enviar
+          for tentativa in 1 2 3; do
+            git pull --rebase origin "$GITHUB_REF_NAME" && git push origin "HEAD:$GITHUB_REF_NAME" && exit 0
+            sleep 10
+          done
+          exit 1
