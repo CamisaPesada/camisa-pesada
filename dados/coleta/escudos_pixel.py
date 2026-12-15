@@ -3,7 +3,7 @@
 # Passos: recorta o desenho, reduz para caber em 30x30 pela media da area de cada pixel, troca cada
 # cor pela mais proxima da paleta, fica so com as cores principais do escudo e desenha contorno preto.
 # Uso: python3 -I escudos_pixel.py <escudos_fontes.json> <pasta das imagens> <saida escudos_pixel.json> [folha.png]
-import json, sys
+import json, os, sys
 from PIL import Image, ImageDraw
 
 PALETA = ["#101018", "#f4f4f4", "#7f7f8a", "#c8c8d0", "#b01818", "#e83838", "#6a1028", "#f08020", "#f8d030", "#c89028",
@@ -76,10 +76,24 @@ def folha(escudos, caminho, ampliacao=4, colunas=12):
         d.text((cx, cy + TAMANHO * ampliacao + 2), chave.split("|")[-1][:20], fill="#2b2118")
     img.save(caminho)
 
+# So a folha de conferencia, a partir de um escudos_pixel.json pronto:
+#   python3 -I escudos_pixel.py --folha <escudos_pixel.json> <folha.png>
+if sys.argv[1] == "--folha":
+    escudos = json.load(open(sys.argv[2]))["escudos"]
+    folha(escudos, sys.argv[3])
+    print(len(escudos), "escudos na folha", sys.argv[3])
+    sys.exit(0)
+
 fontes = json.load(open(sys.argv[1]))
 pasta, saida = sys.argv[2], sys.argv[3]
 # SVG ja foi convertido em PNG por rasterizar_svg.cjs (mesmo nome, outra extensao)
-escudos = {chave: converter(f"{pasta}/{f['imagem'].rsplit('.', 1)[0]}.png") for chave, f in sorted(fontes.items())}
+escudos = {}
+for chave, f in sorted(fontes.items()):
+    png = f"{pasta}/{f['imagem'].rsplit('.', 1)[0]}.png"
+    if not os.path.exists(png):
+        print("SEM IMAGEM", chave, png)
+        continue
+    escudos[chave] = converter(png)
 json.dump({"_sobre": "Escudos reais em pixel art 32x32 (PALETA_RETRO), gerados por escudos_pixel.py a partir dos arquivos de escudos_fontes.json.", "escudos": escudos},
           open(saida, "w"), ensure_ascii=False, indent=1)
 if len(sys.argv) > 4: folha(escudos, sys.argv[4])
