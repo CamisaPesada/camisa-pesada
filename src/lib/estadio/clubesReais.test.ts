@@ -7,7 +7,9 @@ import {
   NIVEIS_ESPECIAIS,
   estadioEspecialDoClube,
   niveisDoClubeReal,
+  niveisNoBanco,
   nivelPelaCapacidade,
+  nomeDoEstadioReal,
 } from './clubesReais'
 
 const setores = (n: object) => Object.values(n) as number[]
@@ -59,5 +61,26 @@ describe('estadios dos clubes reais', () => {
     expect(setores(NIVEIS_ESPECIAIS.maracana)).toEqual([5, 5, 5, 5])
     expect(estadioEspecialDoClube('palmeiras')).toBeNull()
     expect(estadioEspecialDoClube(null)).toBeNull()
+  })
+})
+
+describe('estadio no Banco de Dados', () => {
+  const clubes = [
+    { id: 'grande', pais: 'BRA', divisao: 'C' as const, estadio: { nome: 'Gigante', capacidade: 60_000 } },
+    { id: 'pequeno', pais: 'BRA', divisao: 'C' as const, estadio: null },
+  ]
+  const banco = { clubesDoGrupo: { A: [], B: [], C: clubes, estrangeiros: [] } } as unknown as Parameters<typeof niveisNoBanco>[0]
+
+  it('usa a mesma regra da liga e o estrangeiro fica sem estadio', () => {
+    expect(niveisNoBanco(banco, clubes[0])).toEqual(niveisDoClubeReal({ id: 'grande', divisao: 'C', posicao: 0, total: 2, capacidade: 60_000 }))
+    expect(niveisNoBanco(banco, clubes[1])?.arquibancada).toBe(1)
+    expect(niveisNoBanco(banco, { id: 'boca', pais: 'ARG', divisao: null, estadio: null } as never)).toBeNull()
+  })
+
+  it('os especiais usam o nome atual; os outros, o nome da base', () => {
+    expect(nomeDoEstadioReal({ id: 'corinthians', nome: 'Corinthians', estadio: { nome: 'Itaquerão', capacidade: 48_000 } })).toBe('Neo Química Arena')
+    expect(nomeDoEstadioReal({ id: 'sao-paulo', nome: 'São Paulo', estadio: { nome: 'Morumbi', capacidade: 66_795 } })).toBe('Morumbis')
+    expect(nomeDoEstadioReal({ id: 'x', nome: 'Xis', estadio: { nome: 'Arena Xis', capacidade: 1 } })).toBe('Arena Xis')
+    expect(nomeDoEstadioReal({ id: 'y', nome: 'Ypsilon', estadio: null })).toBe('Estádio do Ypsilon')
   })
 })

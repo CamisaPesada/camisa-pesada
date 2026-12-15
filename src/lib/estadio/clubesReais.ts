@@ -3,6 +3,8 @@
 // clube na divisao; os clubes reais da Serie C ficam perto do nivel dos usuarios (que comecam no 1).
 // Sete estadios tem desenho proprio e niveis fixos.
 import type { Divisao, NivelEstadio } from '../../tipos/dominio'
+import type { ClubeReal } from '../baseReal'
+import { grupoDoClube, type BancoMontado } from '../bancoDeDados'
 
 export type EstadioEspecial = 'maracana' | 'mineirao' | 'arenaMrv' | 'saoJanuario' | 'oba' | 'neoQuimica' | 'morumbis'
 
@@ -102,4 +104,26 @@ export function niveisDoClubeReal(c: ClubeRealParaEstadio): NivelEstadio {
     // estadio grande sem refletores nao existe: a iluminacao nunca fica abaixo da arquibancada menos 1
     iluminacao: limitar(Math.max(porte, arquibancada - 1), minimo, maximo),
   }
+}
+
+/**
+ * Niveis do estadio de um clube real do Banco de Dados (mesma regra da liga: posicao pela forca na
+ * divisao). Clube estrangeiro nao tem estadio no jogo (null).
+ */
+export function niveisNoBanco(
+  banco: Pick<BancoMontado, 'clubesDoGrupo'>,
+  clube: Pick<ClubeReal, 'id' | 'pais' | 'divisao' | 'estadio'>,
+): NivelEstadio | null {
+  const grupo = grupoDoClube(clube)
+  if (grupo === 'estrangeiros') return null
+  const daDivisao = banco.clubesDoGrupo[grupo]
+  const posicao = daDivisao.findIndex((c) => c.id === clube.id)
+  return niveisDoClubeReal({ id: clube.id, divisao: grupo, posicao: Math.max(0, posicao), total: daDivisao.length, capacidade: clube.estadio?.capacidade })
+}
+
+/** Nome do estadio de um clube real: os especiais usam o nome atual (Neo Quimica Arena, Morumbis). */
+export function nomeDoEstadioReal(clube: Pick<ClubeReal, 'id' | 'nome' | 'estadio'>): string {
+  const especial = estadioEspecialDoClube(clube.id)
+  if (especial) return NOME_ESTADIO_ESPECIAL[especial]
+  return clube.estadio?.nome ?? `Estádio do ${clube.nome}`
 }

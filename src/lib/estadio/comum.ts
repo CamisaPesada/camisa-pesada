@@ -4,6 +4,7 @@ import type { Rng } from '../prng'
 import type { NivelEstadio } from '../../tipos/dominio'
 import type { Regiao } from './cenario'
 import type { Clima } from './clima'
+import type { EstadioEspecial } from './clubesReais'
 import type { Tela } from './tela'
 
 export const LARGURA_ESTADIO = 320
@@ -26,6 +27,8 @@ export interface ParametrosEstadio {
   obra?: SetorEstadio | null
   /** Clima por cima do desenho (sem clima = sol de dia). */
   clima?: Clima | null
+  /** Estadio real com desenho proprio (Maracana, Mineirao...): troca a estrutura generica dos niveis. */
+  especial?: EstadioEspecial | null
 }
 
 /** Nivel sempre inteiro entre 1 e 5 (dado ruim do banco nunca quebra o desenho). */

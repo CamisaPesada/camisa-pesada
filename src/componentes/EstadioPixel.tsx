@@ -5,6 +5,7 @@ import type { SetorEstadio, VistaEstadio } from '../lib/estadio/comum'
 import { ALTURA_ESTADIO, LARGURA_ESTADIO, NOME_VISTA, desenharEstadio } from '../lib/estadio/desenhar'
 import type { Regiao } from '../lib/estadio/cenario'
 import type { Clima } from '../lib/estadio/clima'
+import type { EstadioEspecial } from '../lib/estadio/clubesReais'
 import type { NivelEstadio } from '../tipos/dominio'
 import { CanvasPixel } from './CanvasPixel'
 
@@ -16,10 +17,12 @@ interface Props {
   vista: VistaEstadio
   obra?: SetorEstadio | null
   clima?: Clima | null
+  /** Estadio real com desenho proprio (Maracana, Mineirao...). */
+  especial?: EstadioEspecial | null
   escala?: number
 }
 
-export function EstadioPixel({ niveis, regiao, cores, nome, vista, obra = null, clima = null, escala = 2 }: Props) {
+export function EstadioPixel({ niveis, regiao, cores, nome, vista, obra = null, clima = null, especial = null, escala = 2 }: Props) {
   const { arquibancada, gramado, ct, iluminacao } = niveis
   const chaveCores = cores.join()
   const tempo = clima?.tempo ?? 'sol'
@@ -33,8 +36,9 @@ export function EstadioPixel({ niveis, regiao, cores, nome, vista, obra = null, 
         nome,
         obra,
         clima: { tempo, horario },
+        especial,
       }),
-    [vista, arquibancada, gramado, ct, iluminacao, regiao, chaveCores, nome, obra, tempo, horario],
+    [vista, arquibancada, gramado, ct, iluminacao, regiao, chaveCores, nome, obra, tempo, horario, especial],
   )
   return (
     <CanvasPixel

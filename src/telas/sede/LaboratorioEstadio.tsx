@@ -4,6 +4,7 @@ import { FlaskConical } from 'lucide-react'
 import type { ReactNode } from 'react'
 import { REGIOES } from '../../lib/estadio/cenario'
 import { HORARIOS, NOME_HORARIO, NOME_TEMPO, TEMPOS } from '../../lib/estadio/clima'
+import { ESTADIOS_ESPECIAIS, NIVEIS_ESPECIAIS, NOME_ESTADIO_ESPECIAL } from '../../lib/estadio/clubesReais'
 import { SETORES_ESTADIO } from '../../lib/estadio/comum'
 import type { ConfigLaboratorio } from '../../lib/estadio/laboratorio'
 import { NOME_SETOR } from '../../lib/estadio/obras'
@@ -40,6 +41,22 @@ export function LaboratorioEstadio({ config, aoMudar, aoVoltar }: Props) {
           {REGIOES.map((r) => (
             <button key={r} type="button" className="chip-pixel" aria-pressed={config.regiao === r} onClick={() => aoMudar({ ...config, regiao: r })}>
               {r}
+            </button>
+          ))}
+        </Grupo>
+        <Grupo rotulo="Estádio real">
+          <button type="button" className="chip-pixel" aria-pressed={config.especial === null} onClick={() => aoMudar({ ...config, especial: null })}>
+            Genérico
+          </button>
+          {ESTADIOS_ESPECIAIS.map((e) => (
+            <button
+              key={e}
+              type="button"
+              className="chip-pixel"
+              aria-pressed={config.especial === e}
+              onClick={() => aoMudar({ ...config, especial: e, niveis: { ...NIVEIS_ESPECIAIS[e] } })}
+            >
+              {NOME_ESTADIO_ESPECIAL[e]}
             </button>
           ))}
         </Grupo>

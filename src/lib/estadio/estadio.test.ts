@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { REGIOES, lerRegiao } from './cenario'
+import { ESTADIOS_ESPECIAIS, NIVEIS_ESPECIAIS, NOME_ESTADIO_ESPECIAL, type EstadioEspecial } from './clubesReais'
 import { ALTURA_ESTADIO, LARGURA_ESTADIO, VISTAS_ESTADIO, nivelSeguro, type ParametrosEstadio } from './comum'
 import { NOME_VISTA, desenharEstadio } from './desenhar'
 import { VISTA_PADRAO, lerVista } from './preferencia'
@@ -101,5 +102,35 @@ describe('desenho das 3 vistas', () => {
   it('nivel fora da faixa nao quebra o desenho', () => {
     const px = desenharEstadio('maquete', { ...base, niveis: { arquibancada: 9, gramado: -1, ct: 2.6, iluminacao: 0 } })
     expect(px.length).toBe(LARGURA_ESTADIO * ALTURA_ESTADIO * 4)
+  })
+})
+
+describe('os 7 estadios com desenho proprio', () => {
+  const especial = (e: EstadioEspecial): ParametrosEstadio => ({ ...base, niveis: NIVEIS_ESPECIAIS[e], nome: NOME_ESTADIO_ESPECIAL[e], especial: e })
+
+  it.each(VISTAS_ESTADIO)('%s: cada um preenche a tela, e deterministico e foge do desenho generico', (vista) => {
+    for (const e of ESTADIOS_ESPECIAIS) {
+      const a = desenharEstadio(vista, especial(e))
+      expect(a.length).toBe(LARGURA_ESTADIO * ALTURA_ESTADIO * 4)
+      for (let i = 3; i < a.length; i += 4) expect(a[i]).toBe(255)
+      expect(diferentes(a, desenharEstadio(vista, especial(e))), e).toBe(0)
+      const generico = desenharEstadio(vista, { ...especial(e), especial: null })
+      expect(diferentes(a, generico), e).toBeGreaterThan(3000)
+    }
+  })
+
+  it.each(VISTAS_ESTADIO)('%s: os 7 sao diferentes entre si', (vista) => {
+    const desenhos = ESTADIOS_ESPECIAIS.map((e) => desenharEstadio(vista, { ...especial(e), niveis: { arquibancada: 5, gramado: 5, ct: 5, iluminacao: 5 }, nome: 'Estadio' }))
+    for (let i = 0; i < desenhos.length; i++) {
+      for (let j = i + 1; j < desenhos.length; j++) expect(diferentes(desenhos[i], desenhos[j]), `${ESTADIOS_ESPECIAIS[i]} x ${ESTADIOS_ESPECIAIS[j]}`).toBeGreaterThan(2000)
+    }
+  })
+
+  it.each(VISTAS_ESTADIO)('%s: obra e clima tambem aparecem nos especiais', (vista) => {
+    const sem = desenharEstadio(vista, especial('maracana'))
+    for (const obra of ['arquibancada', 'gramado', 'ct', 'iluminacao'] as const) {
+      expect(diferentes(sem, desenharEstadio(vista, { ...especial('maracana'), obra })), obra).toBeGreaterThan(100)
+    }
+    expect(diferentes(sem, desenharEstadio(vista, { ...especial('maracana'), clima: { tempo: 'chuva', horario: 'noite' } }))).toBeGreaterThan(5000)
   })
 })

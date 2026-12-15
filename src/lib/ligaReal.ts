@@ -8,7 +8,7 @@
 import type { Clube, NivelEstadio, NovoClube, NovoJogador, TracoRPG } from '../tipos/dominio'
 import { fichaDaLista, type FichaAtributos } from './atributos'
 import { escudoDoClubeReal, uniformeDoClubeReal, type BancoMontado, type LinhaJogador } from './bancoDeDados'
-import { niveisDoClubeReal } from './estadio/clubesReais'
+import { niveisDoClubeReal, nomeDoEstadioReal } from './estadio/clubesReais'
 import { DIVISOES } from './divisoes'
 import { precoBasePorOvr, salarioPorRodada } from './economia'
 import { criarRng, hashSeed } from './prng'
@@ -110,7 +110,7 @@ export function montarLigaReal(banco: BancoMontado): LigaRealMontada {
         lng: c.sede.lng,
         fundacao: FUNDACAO_DESCONHECIDA,
         lema: '',
-        nomeEstadio: c.estadio?.nome ?? `Estádio do ${c.nome}`,
+        nomeEstadio: nomeDoEstadioReal(c),
         estadio: niveisDoClubeReal({ id: c.id, divisao, posicao: i, total: daDivisao.length, capacidade: c.estadio?.capacidade }),
         escudo: escudoDoClubeReal(c),
         uniformeTitular: titular,

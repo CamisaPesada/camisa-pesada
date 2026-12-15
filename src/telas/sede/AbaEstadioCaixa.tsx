@@ -6,6 +6,7 @@ import { Dica } from '../../componentes/Dica'
 import { EstadioPixel } from '../../componentes/EstadioPixel'
 import { lerRegiao } from '../../lib/estadio/cenario'
 import { CHANCES_CLIMA, ILUMINACAO_MINIMA_NOITE, NOME_TEMPO, TEMPOS, noitePermitida } from '../../lib/estadio/clima'
+import { NOME_ESTADIO_ESPECIAL } from '../../lib/estadio/clubesReais'
 import { VISTAS_ESTADIO, type SetorEstadio, type VistaEstadio } from '../../lib/estadio/comum'
 import { configInicialLaboratorio, type ConfigLaboratorio } from '../../lib/estadio/laboratorio'
 import { DURACAO_OBRA_RODADAS, NIVEL_MAXIMO_ESTADIO, NOME_SETOR, niveisComProximo, problemaNaObra } from '../../lib/estadio/obras'
@@ -89,10 +90,11 @@ export function AbaEstadioCaixa({ clube, liga }: { clube: Clube; liga: LigaResum
           niveis={niveisDesenho}
           regiao={laboratorio?.regiao ?? regiao}
           cores={clube.uniformeTitular.cores}
-          nome={clube.nomeEstadio}
+          nome={laboratorio?.especial ? NOME_ESTADIO_ESPECIAL[laboratorio.especial] : clube.nomeEstadio}
           vista={vista}
           obra={laboratorio?.obra ?? null}
           clima={laboratorio?.clima ?? null}
+          especial={laboratorio?.especial ?? null}
           escala={2}
         />
         {previa && !laboratorio ? (

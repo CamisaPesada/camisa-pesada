@@ -25,6 +25,7 @@ import {
 } from '../../lib/bancoDeDados'
 import { formatarDinheiro } from '../../lib/formatacao'
 import { navegar } from '../../lib/rota'
+import { EstadioClubeReal } from './EstadioClubeReal'
 import { NOME_POSICAO } from '../../tipos/dominio'
 
 function classeOvr(ovr: number): string {
@@ -233,6 +234,7 @@ function Banco({ banco, clubeId, jogadorId }: { banco: BancoMontado; clubeId: st
                   </button>
                 </div>
               </div>
+              <EstadioClubeReal key={clube.id} clube={clube} banco={banco} />
               <TabelaJogadores linhas={elenco} banco={banco} selecionado={jogadorId} mostrarClube={false} />
             </>
           )}
