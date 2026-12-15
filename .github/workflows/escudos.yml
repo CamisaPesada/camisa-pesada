@@ -1,8 +1,10 @@
 # Escudos reais em pixel art 32x32 (decisao do dono em 2026-12-15), rodando numa maquina gratuita
-# do GitHub: baixa os escudos da Wikipedia com calma (pausa entre pedidos, respeitando o limite
+# do GitHub: baixa os escudos dos clubes brasileiros do site oficial da CBF e os demais da Wikipedia com calma (pausa entre pedidos, respeitando o limite
 # deles), converte para a PALETA_RETRO e grava no projeto SO o resultado em pixel art
 # (escudos_pixel.json) e a lista de fontes para credito (escudos_fontes.json). As imagens
 # originais ficam so na maquina temporaria e nunca entram no repositorio.
+# Trabalha em LOTES de poucos clubes: cada lote e convertido e salvo no ramo antes do proximo, e
+# cada execucao continua de onde a anterior parou (nada se perde se ela for interrompida).
 # Roda quando este arquivo ou o coletor mudam, ou pelo botao "Run workflow" na aba Actions.
 name: Escudos reais
 
@@ -11,6 +13,8 @@ on:
     paths:
       - .github/workflows/escudos.yml
       - dados/coleta/coletar_escudos.py
+      - dados/coleta/coletar_escudos_cbf.py
+      - dados/coleta/clubes_cbf.json
       - dados/coleta/escudos_pixel.py
       - dados/coleta/rasterizar_svg.cjs
   workflow_dispatch:
@@ -38,25 +42,45 @@ jobs:
       - run: npm ci
       - run: npx playwright install --with-deps chromium
       - run: sudo apt-get install -y --no-install-recommends python3-pil
-      - name: Baixar os escudos da Wikipedia (fora do repositorio)
-        run: |
-          # lista de fontes refeita do zero: so entra o que foi baixado nesta maquina
-          rm -f dados/coleta/escudos_fontes.json
-          python3 -I dados/coleta/coletar_escudos.py dados/coleta "$RUNNER_TEMP/escudos" | tee dados/coleta/escudos_relatorio.txt
-      - name: Desenhar os SVG em PNG
-        run: node dados/coleta/rasterizar_svg.cjs "$RUNNER_TEMP/escudos"
-      - name: Converter para pixel art 32x32
-        run: python3 -I dados/coleta/escudos_pixel.py dados/coleta/escudos_fontes.json "$RUNNER_TEMP/escudos" dados/coleta/escudos_pixel.json
-      - name: Gravar o resultado no ramo
+      - name: Baixar, converter e salvar os escudos em lotes
         run: |
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          git add dados/coleta/escudos_pixel.json dados/coleta/escudos_fontes.json dados/coleta/escudos_relatorio.txt
-          if git diff --cached --quiet; then echo "Nada mudou"; exit 0; fi
-          git commit -m "Escudos reais em pixel art (gerados pela automacao do GitHub)"
-          # o ramo pode ter recebido outros envios durante a coleta: junta antes de enviar
-          for tentativa in 1 2 3; do
-            git pull --rebase origin "$GITHUB_REF_NAME" && git push origin "HEAD:$GITHUB_REF_NAME" && exit 0
-            sleep 10
+          imagens="$RUNNER_TEMP/escudos"
+          tentados="$RUNNER_TEMP/tentados.txt"
+          relatorio="$RUNNER_TEMP/relatorio.txt"
+          salvar() {
+            cp "$relatorio" dados/coleta/escudos_relatorio.txt
+            git add dados/coleta/escudos_pixel.json dados/coleta/escudos_fontes.json dados/coleta/escudos_relatorio.txt
+            if git diff --cached --quiet; then echo "Nada mudou neste lote"; return 0; fi
+            git commit -q -m "Escudos reais em pixel art: lote $1 (automacao do GitHub)"
+            # o ramo pode ter recebido outros envios durante a coleta: junta antes de enviar
+            for tentativa in 1 2 3; do
+              git pull -q --rebase origin "$GITHUB_REF_NAME" && git push -q origin "HEAD:$GITHUB_REF_NAME" && return 0
+              sleep 10
+            done
+            return 1
+          }
+          # 1) clubes brasileiros pela CBF (rapido, sem o limite de pedidos da Wikipedia)
+          python3 -I dados/coleta/coletar_escudos_cbf.py dados/coleta "$imagens" | tee -a "$relatorio"
+          python3 -I dados/coleta/escudos_pixel.py dados/coleta/escudos_fontes.json "$imagens" dados/coleta/escudos_pixel.json
+          salvar CBF
+          # 2) o resto (estrangeiros e quem faltou) pela Wikipedia, em lotes
+          lote=1
+          while true; do
+            echo "=== Lote $lote ==="
+            set +e
+            python3 -I dados/coleta/coletar_escudos.py dados/coleta "$imagens" --lote 12 --tentados "$tentados" | tee -a "$relatorio"
+            codigo=${PIPESTATUS[0]}
+            set -e
+            if [ "$codigo" -eq 3 ]; then echo "Nenhum clube pendente: fim"; break; fi
+            if [ "$codigo" -ne 0 ] && [ "$codigo" -ne 4 ]; then exit "$codigo"; fi
+            node dados/coleta/rasterizar_svg.cjs "$imagens"
+            python3 -I dados/coleta/escudos_pixel.py dados/coleta/escudos_fontes.json "$imagens" dados/coleta/escudos_pixel.json
+            salvar "$lote"
+            if [ "$codigo" -eq 4 ]; then
+              echo "::warning::A Wikipedia recusou os pedidos; o que foi baixado esta salvo. Rode de novo mais tarde (Run workflow)."
+              break
+            fi
+            lote=$((lote + 1))
           done
-          exit 1

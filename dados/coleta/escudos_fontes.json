@@ -1,45 +1,10 @@
 {
- "Flamengo": {
-  "wiki": "pt",
-  "artigo": "Clube de Regatas do Flamengo",
-  "arquivo": "Clube de Regatas do Flamengo logo.svg",
-  "pagina": "https://pt.wikipedia.org/wiki/File:Clube_de_Regatas_do_Flamengo_logo.svg",
-  "imagem": "flamengo.svg"
- },
- "Palmeiras": {
-  "wiki": "pt",
-  "artigo": "Sociedade Esportiva Palmeiras",
-  "arquivo": "Sociedade Esportiva Palmeiras logo (1 red star).svg",
-  "pagina": "https://pt.wikipedia.org/wiki/File:Sociedade_Esportiva_Palmeiras_logo_%281_red_star%29.svg",
-  "imagem": "palmeiras.svg"
- },
- "Cruzeiro": {
-  "wiki": "pt",
-  "artigo": "Cruzeiro Esporte Clube",
-  "arquivo": "Cruzeiro Esporte Clube (logo).svg",
-  "pagina": "https://pt.wikipedia.org/wiki/File:Cruzeiro_Esporte_Clube_%28logo%29.svg",
-  "imagem": "cruzeiro.svg"
- },
- "Fluminense": {
-  "wiki": "pt",
-  "artigo": "Fluminense Football Club",
-  "arquivo": "Fluminense Football Club.svg",
-  "pagina": "https://pt.wikipedia.org/wiki/File:Fluminense_Football_Club.svg",
-  "imagem": "fluminense.svg"
- },
- "Santos": {
-  "wiki": "pt",
-  "artigo": "Santos Futebol Clube",
-  "arquivo": "Santos Futebol Clube logo (with stars and crown).png",
-  "pagina": "https://pt.wikipedia.org/wiki/File:Santos_Futebol_Clube_logo_%28with_stars_and_crown%29.png",
-  "imagem": "santos.png"
- },
- "Red Bull Bragantino": {
-  "wiki": "pt",
-  "artigo": "Red Bull Bragantino",
-  "arquivo": "RedBullBragantino.png",
-  "pagina": "https://pt.wikipedia.org/wiki/File:RedBullBragantino.png",
-  "imagem": "red-bull-bragantino.png"
+ "Athletico-PR": {
+  "wiki": "es",
+  "artigo": "Club Athletico Paranaense",
+  "arquivo": "Club Athletico Paranaense logo.svg",
+  "pagina": "https://es.wikipedia.org/wiki/File:Club_Athletico_Paranaense_logo.svg",
+  "imagem": "athletico-pr.svg"
  },
  "Atlético-MG": {
   "wiki": "es",
@@ -48,89 +13,12 @@
   "pagina": "https://es.wikipedia.org/wiki/File:Clube_Atl%C3%A9tico_Mineiro_logo.svg",
   "imagem": "atl-tico-mg.svg"
  },
- "Corinthians": {
-  "wiki": "pt",
-  "artigo": "Sport Club Corinthians Paulista",
-  "arquivo": "Corinthians simbolo.png",
-  "pagina": "https://pt.wikipedia.org/wiki/File:Corinthians_simbolo.png",
-  "imagem": "corinthians.png"
- },
- "Mirassol": {
-  "wiki": "es",
-  "artigo": "Mirassol Futebol Clube",
-  "arquivo": "Mirassol_FC_logo.png",
-  "pagina": "https://es.wikipedia.org/wiki/File:Mirassol_FC_logo.png",
-  "imagem": "mirassol.png"
- },
- "Athletico-PR": {
-  "wiki": "es",
-  "artigo": "Club Athletico Paranaense",
-  "arquivo": "Club Athletico Paranaense logo.svg",
-  "pagina": "https://es.wikipedia.org/wiki/File:Club_Athletico_Paranaense_logo.svg",
-  "imagem": "athletico-pr.svg"
- },
- "Vasco da Gama": {
-  "wiki": "pt",
-  "artigo": "Club de Regatas Vasco da Gama",
-  "arquivo": "EscudoDoVascoDaGama.svg",
-  "pagina": "https://pt.wikipedia.org/wiki/File:EscudoDoVascoDaGama.svg",
-  "imagem": "vasco-da-gama.svg"
- },
- "São Paulo": {
-  "wiki": "pt",
-  "artigo": "São Paulo Futebol Clube",
-  "arquivo": "São Paulo Futebol Clube logo (2022).svg",
-  "pagina": "https://pt.wikipedia.org/wiki/File:S%C3%A3o_Paulo_Futebol_Clube_logo_%282022%29.svg",
-  "imagem": "s-o-paulo.svg"
- },
- "Coritiba": {
-  "wiki": "pt",
-  "artigo": "Coritiba Foot Ball Club",
-  "arquivo": "Coritiba Foot Ball Club logo.svg",
-  "pagina": "https://pt.wikipedia.org/wiki/File:Coritiba_Foot_Ball_Club_logo.svg",
-  "imagem": "coritiba.svg"
- },
- "Grêmio": {
-  "wiki": "pt",
-  "artigo": "Grêmio Foot-Ball Porto Alegrense",
-  "arquivo": "Gremio logo.svg",
-  "pagina": "https://pt.wikipedia.org/wiki/File:Gremio_logo.svg",
-  "imagem": "gr-mio.svg"
- },
  "Bahia": {
   "wiki": "pt",
   "artigo": "Esporte Clube Bahia",
   "arquivo": "Esporte_Clube_Bahia_logo.svg",
   "pagina": "https://pt.wikipedia.org/wiki/File:Esporte_Clube_Bahia_logo.svg",
   "imagem": "bahia.svg"
- },
- "Vitória": {
-  "wiki": "pt",
-  "artigo": "Esporte Clube Vitória",
-  "arquivo": "Esporte Clube Vitória (2024).svg",
-  "pagina": "https://pt.wikipedia.org/wiki/File:Esporte_Clube_Vit%C3%B3ria_%282024%29.svg",
-  "imagem": "vit-ria.svg"
- },
- "Novorizontino": {
-  "wiki": "pt",
-  "artigo": "Grêmio Novorizontino",
-  "arquivo": "Grêmio Novorizontino.svg",
-  "pagina": "https://pt.wikipedia.org/wiki/File:Gr%C3%AAmio_Novorizontino.svg",
-  "imagem": "novorizontino.svg"
- },
- "Juventude": {
-  "wiki": "pt",
-  "artigo": "Esporte Clube Juventude",
-  "arquivo": "Esporte Clube Juventude logo.svg",
-  "pagina": "https://pt.wikipedia.org/wiki/File:Esporte_Clube_Juventude_logo.svg",
-  "imagem": "juventude.svg"
- },
- "Vila Nova": {
-  "wiki": "pt",
-  "artigo": "Vila Nova Futebol Clube",
-  "arquivo": "Vila Nova Logo Oficial.svg",
-  "pagina": "https://pt.wikipedia.org/wiki/File:Vila_Nova_Logo_Oficial.svg",
-  "imagem": "vila-nova.svg"
  },
  "Botafogo": {
   "wiki": "pt",
@@ -139,19 +27,12 @@
   "pagina": "https://pt.wikipedia.org/wiki/File:Botafogo_de_Futebol_e_Regatas_logo.svg",
   "imagem": "botafogo.svg"
  },
- "Internacional": {
+ "CRB": {
   "wiki": "pt",
-  "artigo": "Sport Club Internacional",
-  "arquivo": "Sport Club Internacional logo.svg",
-  "pagina": "https://pt.wikipedia.org/wiki/File:Sport_Club_Internacional_logo.svg",
-  "imagem": "internacional.svg"
- },
- "Remo": {
-  "wiki": "pt",
-  "artigo": "Clube do Remo",
-  "arquivo": "Clube do Remo.svg",
-  "pagina": "https://pt.wikipedia.org/wiki/File:Clube_do_Remo.svg",
-  "imagem": "remo.svg"
+  "artigo": "Clube de Regatas Brasil",
+  "arquivo": "Clube de Regatas Brasil logo.svg",
+  "pagina": "https://pt.wikipedia.org/wiki/File:Clube_de_Regatas_Brasil_logo.svg",
+  "imagem": "crb.svg"
  },
  "Chapecoense": {
   "wiki": "pt",
@@ -160,12 +41,33 @@
   "pagina": "https://pt.wikipedia.org/wiki/File:Logo_Associa%C3%A7%C3%A3o_Chapecoense_de_Futebol.svg",
   "imagem": "chapecoense.svg"
  },
- "Santa Cruz": {
+ "Corinthians": {
   "wiki": "pt",
-  "artigo": "Santa Cruz Futebol Clube",
-  "arquivo": "Santa Cruz Futebol Clube logo.svg",
-  "pagina": "https://pt.wikipedia.org/wiki/File:Santa_Cruz_Futebol_Clube_logo.svg",
-  "imagem": "santa-cruz.svg"
+  "artigo": "Sport Club Corinthians Paulista",
+  "arquivo": "Corinthians simbolo.png",
+  "pagina": "https://pt.wikipedia.org/wiki/File:Corinthians_simbolo.png",
+  "imagem": "corinthians.png"
+ },
+ "Coritiba": {
+  "wiki": "pt",
+  "artigo": "Coritiba Foot Ball Club",
+  "arquivo": "Coritiba Foot Ball Club logo.svg",
+  "pagina": "https://pt.wikipedia.org/wiki/File:Coritiba_Foot_Ball_Club_logo.svg",
+  "imagem": "coritiba.svg"
+ },
+ "Criciúma": {
+  "wiki": "pt",
+  "artigo": "Criciúma Esporte Clube",
+  "arquivo": "Criciúma EC 2025 crest.svg",
+  "pagina": "https://pt.wikipedia.org/wiki/File:Crici%C3%BAma_EC_2025_crest.svg",
+  "imagem": "crici-ma.svg"
+ },
+ "Cruzeiro": {
+  "wiki": "pt",
+  "artigo": "Cruzeiro Esporte Clube",
+  "arquivo": "Cruzeiro Esporte Clube (logo).svg",
+  "pagina": "https://pt.wikipedia.org/wiki/File:Cruzeiro_Esporte_Clube_%28logo%29.svg",
+  "imagem": "cruzeiro.svg"
  },
  "Ferroviária": {
   "wiki": "pt",
@@ -173,5 +75,152 @@
   "arquivo": "Associação Ferroviária de Esportes logo.svg",
   "pagina": "https://pt.wikipedia.org/wiki/File:Associa%C3%A7%C3%A3o_Ferrovi%C3%A1ria_de_Esportes_logo.svg",
   "imagem": "ferrovi-ria.svg"
+ },
+ "Flamengo": {
+  "wiki": "pt",
+  "artigo": "Clube de Regatas do Flamengo",
+  "arquivo": "Clube de Regatas do Flamengo logo.svg",
+  "pagina": "https://pt.wikipedia.org/wiki/File:Clube_de_Regatas_do_Flamengo_logo.svg",
+  "imagem": "flamengo.svg"
+ },
+ "Fluminense": {
+  "wiki": "pt",
+  "artigo": "Fluminense Football Club",
+  "arquivo": "Fluminense Football Club.svg",
+  "pagina": "https://pt.wikipedia.org/wiki/File:Fluminense_Football_Club.svg",
+  "imagem": "fluminense.svg"
+ },
+ "Fortaleza": {
+  "wiki": "pt",
+  "artigo": "Fortaleza Esporte Clube",
+  "arquivo": "Fortaleza Esporte Clube logo.svg",
+  "pagina": "https://pt.wikipedia.org/wiki/File:Fortaleza_Esporte_Clube_logo.svg",
+  "imagem": "fortaleza.svg"
+ },
+ "Goiás": {
+  "wiki": "pt",
+  "artigo": "Goiás Esporte Clube",
+  "arquivo": "Goiás Esporte Clube logo.svg",
+  "pagina": "https://pt.wikipedia.org/wiki/File:Goi%C3%A1s_Esporte_Clube_logo.svg",
+  "imagem": "goi-s.svg"
+ },
+ "Grêmio": {
+  "wiki": "pt",
+  "artigo": "Grêmio Foot-Ball Porto Alegrense",
+  "arquivo": "Gremio logo.svg",
+  "pagina": "https://pt.wikipedia.org/wiki/File:Gremio_logo.svg",
+  "imagem": "gr-mio.svg"
+ },
+ "Inter de Limeira": {
+  "wiki": "pt",
+  "artigo": "Associação Atlética Internacional (Limeira)",
+  "arquivo": "Inter de Limeira.svg",
+  "pagina": "https://pt.wikipedia.org/wiki/File:Inter_de_Limeira.svg",
+  "imagem": "inter-de-limeira.svg"
+ },
+ "Internacional": {
+  "wiki": "pt",
+  "artigo": "Sport Club Internacional",
+  "arquivo": "Sport Club Internacional logo.svg",
+  "pagina": "https://pt.wikipedia.org/wiki/File:Sport_Club_Internacional_logo.svg",
+  "imagem": "internacional.svg"
+ },
+ "Juventude": {
+  "wiki": "pt",
+  "artigo": "Esporte Clube Juventude",
+  "arquivo": "Esporte Clube Juventude logo.svg",
+  "pagina": "https://pt.wikipedia.org/wiki/File:Esporte_Clube_Juventude_logo.svg",
+  "imagem": "juventude.svg"
+ },
+ "Mirassol": {
+  "wiki": "es",
+  "artigo": "Mirassol Futebol Clube",
+  "arquivo": "Mirassol_FC_logo.png",
+  "pagina": "https://es.wikipedia.org/wiki/File:Mirassol_FC_logo.png",
+  "imagem": "mirassol.png"
+ },
+ "Novorizontino": {
+  "wiki": "pt",
+  "artigo": "Grêmio Novorizontino",
+  "arquivo": "Grêmio Novorizontino.svg",
+  "pagina": "https://pt.wikipedia.org/wiki/File:Gr%C3%AAmio_Novorizontino.svg",
+  "imagem": "novorizontino.svg"
+ },
+ "Operário-PR": {
+  "wiki": "pt",
+  "artigo": "Operário Ferroviário Esporte Clube",
+  "arquivo": "Operário Ferroviário Esporte Clube logo.svg",
+  "pagina": "https://pt.wikipedia.org/wiki/File:Oper%C3%A1rio_Ferrovi%C3%A1rio_Esporte_Clube_logo.svg",
+  "imagem": "oper-rio-pr.svg"
+ },
+ "Palmeiras": {
+  "wiki": "pt",
+  "artigo": "Sociedade Esportiva Palmeiras",
+  "arquivo": "Sociedade Esportiva Palmeiras logo (1 red star).svg",
+  "pagina": "https://pt.wikipedia.org/wiki/File:Sociedade_Esportiva_Palmeiras_logo_%281_red_star%29.svg",
+  "imagem": "palmeiras.svg"
+ },
+ "Red Bull Bragantino": {
+  "wiki": "pt",
+  "artigo": "Red Bull Bragantino",
+  "arquivo": "RedBullBragantino.png",
+  "pagina": "https://pt.wikipedia.org/wiki/File:RedBullBragantino.png",
+  "imagem": "red-bull-bragantino.png"
+ },
+ "Remo": {
+  "wiki": "pt",
+  "artigo": "Clube do Remo",
+  "arquivo": "Clube do Remo.svg",
+  "pagina": "https://pt.wikipedia.org/wiki/File:Clube_do_Remo.svg",
+  "imagem": "remo.svg"
+ },
+ "Santa Cruz": {
+  "wiki": "pt",
+  "artigo": "Santa Cruz Futebol Clube",
+  "arquivo": "Santa Cruz Futebol Clube logo.svg",
+  "pagina": "https://pt.wikipedia.org/wiki/File:Santa_Cruz_Futebol_Clube_logo.svg",
+  "imagem": "santa-cruz.svg"
+ },
+ "Santos": {
+  "wiki": "pt",
+  "artigo": "Santos Futebol Clube",
+  "arquivo": "Santos Futebol Clube logo (with stars and crown).png",
+  "pagina": "https://pt.wikipedia.org/wiki/File:Santos_Futebol_Clube_logo_%28with_stars_and_crown%29.png",
+  "imagem": "santos.png"
+ },
+ "Sport": {
+  "wiki": "pt",
+  "artigo": "Sport Club do Recife",
+  "arquivo": "Sport-clube-recife.svg",
+  "pagina": "https://pt.wikipedia.org/wiki/File:Sport-clube-recife.svg",
+  "imagem": "sport.svg"
+ },
+ "São Paulo": {
+  "wiki": "pt",
+  "artigo": "São Paulo Futebol Clube",
+  "arquivo": "São Paulo Futebol Clube logo (2022).svg",
+  "pagina": "https://pt.wikipedia.org/wiki/File:S%C3%A3o_Paulo_Futebol_Clube_logo_%282022%29.svg",
+  "imagem": "s-o-paulo.svg"
+ },
+ "Vasco da Gama": {
+  "wiki": "pt",
+  "artigo": "Club de Regatas Vasco da Gama",
+  "arquivo": "EscudoDoVascoDaGama.svg",
+  "pagina": "https://pt.wikipedia.org/wiki/File:EscudoDoVascoDaGama.svg",
+  "imagem": "vasco-da-gama.svg"
+ },
+ "Vila Nova": {
+  "wiki": "pt",
+  "artigo": "Vila Nova Futebol Clube",
+  "arquivo": "Vila Nova Logo Oficial.svg",
+  "pagina": "https://pt.wikipedia.org/wiki/File:Vila_Nova_Logo_Oficial.svg",
+  "imagem": "vila-nova.svg"
+ },
+ "Vitória": {
+  "wiki": "pt",
+  "artigo": "Esporte Clube Vitória",
+  "arquivo": "Esporte Clube Vitória (2024).svg",
+  "pagina": "https://pt.wikipedia.org/wiki/File:Esporte_Clube_Vit%C3%B3ria_%282024%29.svg",
+  "imagem": "vit-ria.svg"
  }
 }

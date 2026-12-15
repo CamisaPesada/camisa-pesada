@@ -86,15 +86,20 @@ if sys.argv[1] == "--folha":
 
 fontes = json.load(open(sys.argv[1]))
 pasta, saida = sys.argv[2], sys.argv[3]
-# SVG ja foi convertido em PNG por rasterizar_svg.cjs (mesmo nome, outra extensao)
-escudos = {}
+# Acumula: mantem os escudos ja convertidos em lotes anteriores e junta os desta pasta
+escudos = json.load(open(saida))["escudos"] if os.path.exists(saida) else {}
+novos = 0
 for chave, f in sorted(fontes.items()):
+    if not f["imagem"]: continue   # clube sem escudo na Wikipedia
+    # SVG ja foi convertido em PNG por rasterizar_svg.cjs (mesmo nome, outra extensao)
     png = f"{pasta}/{f['imagem'].rsplit('.', 1)[0]}.png"
     if not os.path.exists(png):
-        print("SEM IMAGEM", chave, png)
+        if chave not in escudos: print("SEM IMAGEM", chave, png)
         continue
     escudos[chave] = converter(png)
-json.dump({"_sobre": "Escudos reais em pixel art 32x32 (PALETA_RETRO), gerados por escudos_pixel.py a partir dos arquivos de escudos_fontes.json.", "escudos": escudos},
-          open(saida, "w"), ensure_ascii=False, indent=1)
+    novos += 1
+json.dump({"_sobre": "Escudos reais em pixel art 32x32 (PALETA_RETRO), gerados por escudos_pixel.py a partir dos arquivos de escudos_fontes.json.",
+           "escudos": dict(sorted(escudos.items()))}, open(saida, "w"), ensure_ascii=False, indent=1)
+print(novos, "convertidos agora")
 if len(sys.argv) > 4: folha(escudos, sys.argv[4])
 print(len(escudos), "escudos ->", saida)

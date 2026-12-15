@@ -14,6 +14,7 @@ Ainda NAO e usado pelo jogo. Coletado em 14/12/2026. O montador `ferramentas/mon
 | `artigos_pt.json`, `artigos_es.json` | Ficha de cada jogador com artigo na Wikipedia (posicao, nascimento, nacionalidade, altura, pe, nome completo) | Wikipedia em portugues e em espanhol |
 | `patch_brasfoot.json` | Clubes e jogadores do patch de dados do Brasfoot ligados aos clubes da base (posicao, idade, pe, caracteristicas, estrela; cores, estadio, nivel e reputacao do clube) | Patch feito por fa (yzpeedro.github.io/brassfoot-patch), uso autorizado pelo autor |
 | `patch_clubes.json` | Tabela que liga cada clube da base ao clube do patch (conferida a mao: o patch tem clubes repetidos, e o arquivo mantido e o de nivel maior) | - |
+| `escudos_pixel.json`, `escudos_fontes.json`, `clubes_cbf.json` | Escudos reais em pixel art 32x32 (so o resultado; as imagens originais nunca entram no projeto), a fonte de cada um e o id de cada clube na CBF. Gerados pela automacao `.github/workflows/escudos.yml`, em lotes salvos um a um | Site oficial da CBF (conteudo.cbf.com.br) para os brasileiros; Wikipedia/Wikimedia Commons para os estrangeiros e como reserva |
 | `escalacoes_2026.json`, `times_cbf_2026.json` | Quem entrou em campo nos ultimos 10 jogos de 2026 nos clubes em que Wikipedia e patch discordam; serve de juiz de qual elenco esta atual | Site oficial da CBF |
 | `coletar.py`, `coletar_es.py`, `coletar_cbf.py`, `enriquecer_cbf.py`, `coletar_artigos.py`, `conferir_escalacoes.py`, `extrair_patch.py` | Scripts que fizeram a coleta (Python 3; so `extrair_patch.py` usa a biblioteca openpyxl, para ler a planilha DADOS.xlsx, que nao fica no projeto) | - |
 
@@ -27,6 +28,6 @@ Ainda NAO e usado pelo jogo. Coletado em 14/12/2026. O montador `ferramentas/mon
 ## Creditos e licenca
 
 * Textos da Wikipedia (pt.wikipedia.org e es.wikipedia.org): licenca Creative Commons Atribuicao-CompartilhaIgual (CC BY-SA 4.0). Os dados derivados mantem o credito e a mesma licenca.
-* Dados factuais publicados pela Confederacao Brasileira de Futebol (www.cbf.com.br).
+* Dados factuais publicados pela Confederacao Brasileira de Futebol (www.cbf.com.br), inclusive os escudos oficiais dos clubes (conteudo.cbf.com.br), usados so em versao pixel art reduzida.
 * Patch de dados do Brasfoot (yzpeedro.github.io/brassfoot-patch): usado com autorizacao do autor, inclusive as avaliacoes dele (caracteristicas, estrela, nivel e reputacao).
-* Uso privado e gratuito entre amigos, sem fotos de jogadores, sem escudos ou uniformes copiados.
+* Uso privado e gratuito entre amigos, sem fotos de jogadores; escudos so em versao pixel art 32x32 (decisao do dono em 2026-12-15), uniformes desenhados pelo jogo.

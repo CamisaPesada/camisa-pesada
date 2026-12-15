@@ -4,14 +4,25 @@
 # 2) baixa o arquivo original de upload.wikimedia.org (SVG ou PNG) para uma pasta FORA do repositorio
 #    (as imagens originais nao vao para o GitHub; so a versao 32x32 em pixel art);
 # 3) grava escudos_fontes.json (clube -> arquivo da Wikipedia), para credito e para refazer.
-# Uso: python3 -I coletar_escudos.py <pasta da coleta> <pasta para as imagens baixadas>
+# Trabalha em LOTES: cada chamada pega no maximo N clubes ainda sem escudo, para quem chama
+# converter e salvar o lote antes do proximo (nada se perde se a coleta parar no meio).
+# Uso: python3 -I coletar_escudos.py <pasta da coleta> <pasta para as imagens> [--lote N] [--tentados <arquivo>]
+#   --lote N: para depois de tentar N clubes (padrao: todos os que faltam)
+#   --tentados: lista (fora do repositorio) dos clubes ja tentados nesta execucao, para um clube que
+#               falhou nao ser pedido de novo no lote seguinte
+# Saida: codigo 0 = tentou algum clube; codigo 3 = nao falta nenhum clube para tentar;
+#        codigo 4 = a Wikipedia recusou varios clubes seguidos (limite de pedidos): parar e tentar mais tarde.
 import hashlib, json, os, re, sys, time, urllib.error, urllib.parse, urllib.request
 
 UA = "CamisaPesadaPesquisa/1.0 (projeto amador sem fins lucrativos; github.com/CamisaPesada)"
 PAUSA, ESPERA_LIMITE = 2.5, 90   # a Wikipedia limita robos apressados (HTTP 429): espera e tenta de novo
 CAMPOS = r"(?:imagem|img|escudo|logo|imagen principal|imagen|logo_clube)"
 
+class FalhaTemporaria(Exception):
+    """A Wikipedia nao respondeu (limite de pedidos, rede): tentar de novo noutra execucao."""
+
 def baixar(url, binario=False):
+    # None = a pagina nao existe (404); FalhaTemporaria = nao deu para saber agora
     for tentativa in range(4):
         time.sleep(PAUSA)
         try:
@@ -23,7 +34,7 @@ def baixar(url, binario=False):
             time.sleep(ESPERA_LIMITE if e.code == 429 else 5 * (tentativa + 1))
         except Exception:
             time.sleep(5 * (tentativa + 1))
-    return None
+    raise FalhaTemporaria(url)
 
 def arquivo_da_ficha(wiki, artigo):
     texto = baixar(f"https://{wiki}.wikipedia.org/w/index.php?title={urllib.parse.quote(artigo)}&action=raw&redirect=yes") or ""
@@ -52,43 +63,80 @@ def original(wiki, arquivo):
         if dados: return dados, f"https://{wiki}.wikipedia.org/wiki/File:{urllib.parse.quote(nome)}"
     return None, None
 
-coleta, destino = sys.argv[1], sys.argv[2]
+SEM_PENDENTES, WIKIPEDIA_BLOQUEANDO = 3, 4
+FALHAS_SEGUIDAS_MAXIMAS = 2   # cada falha ja custou 4 tentativas com espera; mais que isso so gasta tempo
+args = sys.argv[1:]
+def opcao(nome):
+    if nome not in args: return None
+    i = args.index(nome)
+    valor = args[i + 1]
+    del args[i:i + 2]
+    return valor
+lote = int(opcao("--lote") or 0)
+arquivo_tentados = opcao("--tentados")
+coleta, destino = args
 os.makedirs(destino, exist_ok=True)
 alvos = [(c["clube"], "pt" if c.get("wiki", "pt") == "pt" else "es", c["artigo"], None) for c in json.load(open(os.path.join(coleta, "elencos_brasileiros.json")))]
 alvos += [(c["clube"], "es", c["artigo"], c["pais"]) for c in json.load(open(os.path.join(coleta, "elencos_estrangeiros.json"))) if c["jogadores"]]
-# Retoma de onde parou: clubes ja baixados (com a imagem ainda na pasta) nao sao pedidos de novo.
-# O progresso fica na pasta das imagens (fora do repositorio); o arquivo do projeto so e gravado no fim.
+# Retoma de onde parou: pula quem ja tem escudo em pixel art no projeto, quem ja foi registrado
+# sem escudo na Wikipedia (arquivo = null) e quem ja foi tentado nesta execucao.
 saida = os.path.join(coleta, "escudos_fontes.json")
-parcial = os.path.join(destino, "escudos_fontes.parcial.json")
-fontes = {}
-for arquivo_fontes in (saida, parcial):
-    if os.path.exists(arquivo_fontes): fontes.update(json.load(open(arquivo_fontes)))
+fontes = json.load(open(saida)) if os.path.exists(saida) else {}
+caminho_pixel = os.path.join(coleta, "escudos_pixel.json")
+prontos = set(json.load(open(caminho_pixel))["escudos"]) if os.path.exists(caminho_pixel) else set()
+tentados = set(open(arquivo_tentados).read().split("\n")) - {""} if arquivo_tentados and os.path.exists(arquivo_tentados) else set()
+def gravar():
+    json.dump(dict(sorted(fontes.items())), open(saida, "w"), ensure_ascii=False, indent=1)
+    if arquivo_tentados: open(arquivo_tentados, "w").write("\n".join(sorted(tentados)) + "\n")
+feitos_no_lote = falhas_seguidas = 0
 for clube, wiki, artigo, pais in alvos:
     chave = f"{pais}|{clube}" if pais else clube
-    if chave in fontes and os.path.exists(os.path.join(destino, fontes[chave]["imagem"])):
+    baixado = chave in fontes and fontes[chave]["arquivo"] and os.path.exists(os.path.join(destino, fontes[chave]["imagem"]))
+    if chave in prontos or chave in tentados or baixado or (chave in fontes and fontes[chave]["arquivo"] is None):
         continue
+    if lote and feitos_no_lote >= lote:
+        break
+    feitos_no_lote += 1
+    tentados.add(chave)
     # O artigo dos brasileiros aponta para a predefinicao de elenco; o clube e o artigo principal
     artigo = re.sub(r"^(?:Predefinição|Plantilla):Elenco d[oa]s? ", "", artigo)
     # Brasileiros: primeiro a Wikipedia em portugues (a ficha em espanhol costuma puxar o escudo
     # do Wikidata, sem nome de arquivo); estrangeiros: espanhol e, se faltar, portugues
     arquivo = None
-    for w in (["pt", "es"] if not pais else ["es", "pt"]):
-        arquivo = arquivo_da_ficha(w, artigo)
-        if arquivo:
-            wiki = w
-            break
-    if not arquivo:
-        print(f"{chave:40s} SEM ESCUDO ({artigo})", flush=True)
+    try:
+        for w in (["pt", "es"] if not pais else ["es", "pt"]):
+            arquivo = arquivo_da_ficha(w, artigo)
+            if arquivo:
+                wiki = w
+                break
+        png, pagina = original(wiki, arquivo) if arquivo else (None, None)
+    except FalhaTemporaria:
+        # nao registra: fica para a proxima execucao (costuma ser limite de pedidos da Wikipedia)
+        print(f"{chave:40s} FALHOU (Wikipedia nao respondeu)", flush=True)
+        gravar()
+        falhas_seguidas += 1
+        if falhas_seguidas >= FALHAS_SEGUIDAS_MAXIMAS:
+            print("PARADA: a Wikipedia esta recusando os pedidos; o que ja foi baixado sera salvo", flush=True)
+            sys.exit(WIKIPEDIA_BLOQUEANDO)
         continue
-    png, pagina = original(wiki, arquivo)
+    falhas_seguidas = 0
+    if not arquivo:
+        # registrado para nao ser procurado de novo; o clube fica com o escudo desenhado pelo jogo
+        fontes[chave] = {"wiki": None, "artigo": artigo, "arquivo": None, "pagina": None, "imagem": None}
+        print(f"{chave:40s} SEM ESCUDO ({artigo})", flush=True)
+        gravar()
+        continue
     if not png:
-        print(f"{chave:40s} FALHOU {arquivo}", flush=True)
+        # o nome do arquivo esta na ficha, mas o arquivo nao existe em nenhum acervo
+        fontes[chave] = {"wiki": wiki, "artigo": artigo, "arquivo": None, "pagina": None, "imagem": None}
+        print(f"{chave:40s} SEM ARQUIVO {arquivo}", flush=True)
+        gravar()
         continue
     extensao = "svg" if arquivo.lower().endswith(".svg") else "png"
     nome = re.sub(r"[^a-z0-9]+", "-", chave.lower()).strip("-") + "." + extensao
     open(os.path.join(destino, nome), "wb").write(png)
     fontes[chave] = {"wiki": wiki, "artigo": artigo, "arquivo": arquivo, "pagina": pagina, "imagem": nome}
     print(f"{chave:40s} {arquivo}", flush=True)
-    json.dump(fontes, open(parcial, "w"), ensure_ascii=False, indent=1)
-json.dump(fontes, open(saida, "w"), ensure_ascii=False, indent=1)
-print("FIM", flush=True)
+    gravar()
+print(f"LOTE: {feitos_no_lote} clubes tentados", flush=True)
+sys.exit(0 if feitos_no_lote else SEM_PENDENTES)

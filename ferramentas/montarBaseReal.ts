@@ -684,7 +684,7 @@ const base: BaseReal = {
     'Elencos e fichas de jogadores: Wikipedia em portugues e em espanhol (pt.wikipedia.org, es.wikipedia.org), licenca Creative Commons Atribuicao-CompartilhaIgual 4.0 (CC BY-SA 4.0).',
     'Elencos dos clubes sem pagina de elenco na Wikipedia: escalacoes oficiais e paginas de atletas da Confederacao Brasileira de Futebol (www.cbf.com.br).',
     'Posicao, pe, idade, caracteristicas e estrelas dos jogadores; cores, estadio, nivel e reputacao dos clubes; elencos onde a Wikipedia estava desatualizada: patch de dados do Brasfoot feito por fa (yzpeedro.github.io/brassfoot-patch), usado com autorizacao do autor.',
-    'Escudos dos clubes: versoes em pixel art 32x32 geradas pelo jogo a partir dos arquivos de escudo da Wikipedia e do Wikimedia Commons (as marcas pertencem aos clubes; uso privado e nao comercial entre amigos).',
+    'Escudos dos clubes: versoes em pixel art 32x32 geradas pelo jogo a partir dos arquivos de escudo da Wikipedia e do Wikimedia Commons e dos escudos publicados pela CBF (conteudo.cbf.com.br) (as marcas pertencem aos clubes; uso privado e nao comercial entre amigos).',
     'Campos listados em "estimados" nao vieram das fontes e foram estimados pelo montador; podem ser corrigidos na administracao.',
   ],
   clubes,

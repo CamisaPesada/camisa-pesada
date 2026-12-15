@@ -1,0 +1,15 @@
+{
+ "_sobre": "Id de cada clube brasileiro no site da CBF (listas de times das Series B, C e D de 2026 em times_cbf_2026.json), para baixar o escudo oficial (coletar_escudos_cbf.py). Mais de um id: tenta na ordem.",
+ "ids": {
+  "ABC": ["20042"], "ASA": ["20108"], "Amazonas": ["64052"], "América-MG": ["59897"], "Anápolis": ["20164"],
+  "Athletic-MG": ["59896"], "Atlético-GO": ["62261"], "Avaí": ["20058"], "Barra-SC": ["40387"], "Botafogo-PB": ["63524"],
+  "Botafogo-SP": ["56654"], "Brusque": ["63843"], "CRB": ["20032"], "Caxias": ["20062"], "Ceará": ["20031"],
+  "Criciúma": ["20019"], "Cuiabá": ["20800"], "Ferroviária": ["20038"], "Figueirense": ["59879"], "Floresta": ["35322"],
+  "Fortaleza": ["63238"], "Gama": ["20098"], "Goiatuba": ["20101"], "Goiás": ["20028"], "Guarani": ["20024"],
+  "Inter de Limeira": ["20107"], "Ituano": ["64742", "20281"], "Juventude": ["20027"], "Londrina": ["62726"],
+  "Maranhão": ["20043"], "Maringá": ["21918"], "Nacional-AM": ["20050"], "Novorizontino": ["31514"], "Náutico": ["20023"],
+  "Operário-PR": ["20106"], "Paysandu": ["20017"], "Ponte Preta": ["20037"], "Santa Cruz": ["20039"],
+  "Sport": ["20010"], "São Bernardo": ["31790"], "Uberlândia": ["64223"], "Vila Nova": ["20079"],
+  "Volta Redonda": ["20065"], "Ypiranga-RS": ["20379"]
+ }
+}

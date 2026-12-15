@@ -6,6 +6,7 @@ import { POSICOES } from '../tipos/dominio'
 import texto from './baseReal.json?raw'
 
 const base = JSON.parse(texto) as BaseReal
+const ESCUDOS_BRASILEIROS_MINIMOS = 32
 const brasileiros = base.clubes.filter((c) => c.pais === 'BRA')
 const jogadoresDo = (clubeId: string) => base.jogadores.filter((j) => j.clubeId === clubeId)
 
@@ -16,6 +17,15 @@ describe('base real', () => {
     expect(base.creditos.join(' ')).toContain('CC BY-SA 4.0')
     expect(base.creditos.join(' ')).toContain('cbf.com.br')
     expect(base.creditos.join(' ')).toContain('autorizacao do autor')
+  })
+
+  it('escudos reais em pixel art: validos e na maioria dos clubes brasileiros', () => {
+    const comEscudo = brasileiros.filter((c) => c.escudo !== null)
+    // a coleta de escudos roda em lotes (automacao do GitHub); o minimo sobe conforme ela avanca
+    expect(comEscudo.length).toBeGreaterThanOrEqual(ESCUDOS_BRASILEIROS_MINIMOS)
+    expect(base.clubes.every((c) => c.escudo === null || (c.escudo.versao === 2 && /^[a-x.]{1024}$/.test(c.escudo.pixels)))).toBe(true)
+    // escudo de verdade: desenho ocupando boa parte da grade, nao uma mancha
+    expect(comEscudo.every((c) => c.escudo !== null && c.escudo.pixels.replaceAll('.', '').length > 300)).toBe(true)
   })
 
   it('tem os 64 clubes brasileiros nas divisoes certas', () => {

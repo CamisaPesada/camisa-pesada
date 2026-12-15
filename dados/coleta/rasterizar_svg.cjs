@@ -10,7 +10,11 @@ const pasta = process.argv[2]
 ;(async () => {
   const navegador = await chromium.launch()
   const pagina = await navegador.newPage({ viewport: { width: LADO, height: LADO } })
-  const svgs = fs.readdirSync(pasta).filter((n) => n.endsWith('.svg')).sort()
+  // So os que ainda nao tem PNG (os lotes anteriores ja foram desenhados)
+  const svgs = fs
+    .readdirSync(pasta)
+    .filter((n) => n.endsWith('.svg') && !fs.existsSync(path.join(pasta, n.replace(/\.svg$/, '.png'))))
+    .sort()
   for (const nome of svgs) {
     const svg = fs.readFileSync(path.join(pasta, nome)).toString('base64')
     await pagina.setContent(
