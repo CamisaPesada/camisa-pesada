@@ -93,6 +93,7 @@ for chave, f in sorted(fontes.items()):
     if not f["imagem"]: continue   # clube sem escudo na Wikipedia
     # SVG ja foi convertido em PNG por rasterizar_svg.cjs (mesmo nome, outra extensao)
     png = f"{pasta}/{f['imagem'].rsplit('.', 1)[0]}.png"
+    if not os.path.exists(png): png = f"{pasta}/{f['imagem']}"   # miniatura JPG/GIF: o Pillow le direto
     if not os.path.exists(png):
         if chave not in escudos: print("SEM IMAGEM", chave, png)
         continue

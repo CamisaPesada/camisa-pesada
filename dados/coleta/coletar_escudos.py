@@ -17,6 +17,19 @@ import hashlib, json, os, re, sys, time, urllib.error, urllib.parse, urllib.requ
 UA = "CamisaPesadaPesquisa/1.0 (projeto amador sem fins lucrativos; github.com/CamisaPesada)"
 PAUSA, ESPERA_LIMITE = 2.5, 90   # a Wikipedia limita robos apressados (HTTP 429): espera e tenta de novo
 CAMPOS = r"(?:imagem|img|escudo|logo|imagen principal|imagen|logo_clube)"
+# Artigo certo quando o nome do clube leva a outro clube ou a uma pagina de desambiguacao
+# (conferido a mao na Wikipedia em portugues em 2026-12-15)
+ARTIGO_DO_ESCUDO = {
+    "Athletic-MG": "Athletic Club (Minas Gerais)",           # "Athletic Club" e o de Bilbao
+    "Barra-SC": "Barra Futebol Clube (Santa Catarina)",      # "Barra Futebol Clube" e desambiguacao
+    "Nacional-AM": "Nacional Futebol Clube (Amazonas)",      # "Nacional" e desambiguacao
+    "Ypiranga-RS": "Ypiranga Futebol Clube (Erechim)",       # "Ipiranga Futebol Clube" e outro clube
+}
+# A imagem da ficha nao e o escudo do clube: fica com o escudo desenhado pelo jogo
+IMAGEM_NAO_E_ESCUDO = {
+    "URU|Montevideo City Torque",   # logo do grupo dono do clube
+    "BOL|Real Potosí",              # foto
+}
 
 class FalhaTemporaria(Exception):
     """A Wikipedia nao respondeu (limite de pedidos, rede): tentar de novo noutra execucao."""
@@ -30,7 +43,7 @@ def baixar(url, binario=False):
                 dados = r.read()
                 return dados if binario else dados.decode("utf-8")
         except urllib.error.HTTPError as e:
-            if e.code == 404: return None
+            if e.code in (400, 404, 410): return None   # nao existe (ou miniatura maior que o original)
             time.sleep(ESPERA_LIMITE if e.code == 429 else 5 * (tentativa + 1))
         except Exception:
             time.sleep(5 * (tentativa + 1))
@@ -46,22 +59,37 @@ def arquivo_da_ficha(wiki, artigo):
         m = re.search(r"\|\s*" + CAMPOS + r"\s*=\s*([^\n|]+)", ficha, re.I)
     if m:
         nome = re.sub(r"^\[\[|\]\]$", "", m.group(1).strip())
-        nome = re.sub(r"^(?:Ficheiro|Arquivo|Imagem|Archivo|Imagen|File|Image):", "", nome, flags=re.I).strip()
+        nome = re.sub(r"^(?:Ficheiro|Arquivo|Imagem|Archivo|Imagen|File|Image):", "", nome, flags=re.I).strip().strip('"').strip()
         if re.search(r"\.(svg|png|jpg|jpeg|gif)$", nome, re.I):
             return nome
     # Sem consulta a API (w/api.php): ela devolve HTTP 429 para robos e cada tentativa perde minutos
     return None
 
+LARGURAS_MINIATURA = (250, 120)   # tamanhos padrao da Wikimedia (ficam em cache; os originais sao limitados)
+
 def original(wiki, arquivo):
-    # Endereco do original pela regra da Wikimedia (md5 do nome do arquivo), sem gastar consulta a API:
-    # tenta o acervo comum (commons) e depois o da Wikipedia do idioma. Devolve (bytes, pagina do arquivo).
+    """Baixa o escudo pela miniatura PNG de tamanho padrao (SVG ja vem desenhado em PNG; 250 pixels
+    sobram para virar 32x32). O endereco segue a regra da Wikimedia (md5 do nome do arquivo), sem
+    consulta a API. Devolve (bytes, pagina do arquivo, extensao) ou (None, None, None)."""
     nome = arquivo.replace(" ", "_")
     nome = nome[0].upper() + nome[1:]
     h = hashlib.md5(nome.encode("utf-8")).hexdigest()
-    for acervo in ("commons", wiki):
-        dados = baixar(f"https://upload.wikimedia.org/wikipedia/{acervo}/{h[0]}/{h[:2]}/{urllib.parse.quote(nome)}", binario=True)
-        if dados: return dados, f"https://{wiki}.wikipedia.org/wiki/File:{urllib.parse.quote(nome)}"
-    return None, None
+    q = urllib.parse.quote(nome)
+    svg = nome.lower().endswith(".svg")
+    extensao = "png" if svg else nome.rsplit(".", 1)[1].lower()
+    # Arquivo local da Wikipedia do idioma (escudos com direitos reservados) ou do acervo comum (Commons):
+    # a pagina do arquivo so existe na Wikipedia do idioma quando o arquivo e local
+    local = baixar(f"https://{wiki}.wikipedia.org/w/index.php?title=File:{q}&action=raw") is not None
+    pagina = f"https://{wiki if local else 'commons'}.wikipedia.org/wiki/File:{q}".replace("commons.wikipedia", "commons.wikimedia")
+    for acervo in ([wiki, "commons"] if local else ["commons", wiki]):
+        for largura in LARGURAS_MINIATURA:
+            dados = baixar(f"https://upload.wikimedia.org/wikipedia/{acervo}/thumb/{h[0]}/{h[:2]}/{q}/{largura}px-{q}" + (".png" if svg else ""), binario=True)
+            if dados: return dados, pagina, extensao
+        # imagem menor que a menor miniatura: so o original serve
+        if not svg:
+            dados = baixar(f"https://upload.wikimedia.org/wikipedia/{acervo}/{h[0]}/{h[:2]}/{q}", binario=True)
+            if dados: return dados, pagina, extensao
+    return None, None, None
 
 SEM_PENDENTES, WIKIPEDIA_BLOQUEANDO = 3, 4
 FALHAS_SEGUIDAS_MAXIMAS = 2   # cada falha ja custou 4 tentativas com espera; mais que isso so gasta tempo
@@ -94,12 +122,16 @@ for clube, wiki, artigo, pais in alvos:
     baixado = chave in fontes and fontes[chave]["arquivo"] and os.path.exists(os.path.join(destino, fontes[chave]["imagem"]))
     if chave in prontos or chave in tentados or baixado or (chave in fontes and fontes[chave]["arquivo"] is None):
         continue
+    if chave in IMAGEM_NAO_E_ESCUDO:
+        fontes[chave] = {"wiki": None, "artigo": artigo, "arquivo": None, "pagina": None, "imagem": None}
+        gravar()
+        continue
     if lote and feitos_no_lote >= lote:
         break
     feitos_no_lote += 1
     tentados.add(chave)
     # O artigo dos brasileiros aponta para a predefinicao de elenco; o clube e o artigo principal
-    artigo = re.sub(r"^(?:Predefinição|Plantilla):Elenco d[oa]s? ", "", artigo)
+    artigo = ARTIGO_DO_ESCUDO.get(chave) or re.sub(r"^(?:Predefinição|Plantilla):Elenco d[oa]s? ", "", artigo)
     # Brasileiros: primeiro a Wikipedia em portugues (a ficha em espanhol costuma puxar o escudo
     # do Wikidata, sem nome de arquivo); estrangeiros: espanhol e, se faltar, portugues
     arquivo = None
@@ -109,7 +141,7 @@ for clube, wiki, artigo, pais in alvos:
             if arquivo:
                 wiki = w
                 break
-        png, pagina = original(wiki, arquivo) if arquivo else (None, None)
+        png, pagina, extensao = original(wiki, arquivo) if arquivo else (None, None, None)
     except FalhaTemporaria:
         # nao registra: fica para a proxima execucao (costuma ser limite de pedidos da Wikipedia)
         print(f"{chave:40s} FALHOU (Wikipedia nao respondeu)", flush=True)
@@ -132,7 +164,6 @@ for clube, wiki, artigo, pais in alvos:
         print(f"{chave:40s} SEM ARQUIVO {arquivo}", flush=True)
         gravar()
         continue
-    extensao = "svg" if arquivo.lower().endswith(".svg") else "png"
     nome = re.sub(r"[^a-z0-9]+", "-", chave.lower()).strip("-") + "." + extensao
     open(os.path.join(destino, nome), "wb").write(png)
     fontes[chave] = {"wiki": wiki, "artigo": artigo, "arquivo": arquivo, "pagina": pagina, "imagem": nome}
