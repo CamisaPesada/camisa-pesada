@@ -71,6 +71,10 @@ export interface Uniforme {
   gola: Gola
   manga: Manga
   patrocinio: string
+  /** Cor do calcao: indice em cores (0 primaria, 1 secundaria, 2 detalhes). Sem o campo: 1. */
+  calcao?: 0 | 1 | 2
+  /** Cor do meiao: indice em cores. Sem o campo: 0. */
+  meiao?: 0 | 1 | 2
 }
 
 export interface Perfil {
