@@ -30,7 +30,7 @@ jobs:
   escudos:
     name: Coletar e converter os escudos
     runs-on: ubuntu-latest
-    timeout-minutes: 120
+    timeout-minutes: 300  # ~1 clube por minuto pela Wikipedia; cada lote fica salvo mesmo se o tempo acabar
     steps:
       - uses: actions/checkout@v7
         with:
@@ -67,6 +67,7 @@ jobs:
           salvar CBF
           # 2) o resto (estrangeiros e quem faltou) pela Wikipedia, em lotes
           lote=1
+          pausas=0
           while true; do
             echo "=== Lote $lote ==="
             set +e
@@ -79,8 +80,15 @@ jobs:
             python3 -I dados/coleta/escudos_pixel.py dados/coleta/escudos_fontes.json "$imagens" dados/coleta/escudos_pixel.json
             salvar "$lote"
             if [ "$codigo" -eq 4 ]; then
-              echo "::warning::A Wikipedia recusou os pedidos; o que foi baixado esta salvo. Rode de novo mais tarde (Run workflow)."
-              break
+              # a Wikipedia esta recusando: pausa de 10 minutos e continua (os clubes que falharam
+              # voltam a ser tentados na proxima execucao); depois de 3 pausas, encerra
+              pausas=$((pausas + 1))
+              if [ "$pausas" -gt 3 ]; then
+                echo "::warning::A Wikipedia continua recusando; o que foi baixado esta salvo. Rode de novo mais tarde (Run workflow)."
+                break
+              fi
+              echo "Wikipedia recusando: pausa de 10 minutos ($pausas de 3)"
+              sleep 600
             fi
             lote=$((lote + 1))
           done
