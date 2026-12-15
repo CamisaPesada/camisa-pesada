@@ -5,6 +5,7 @@
 // - Jogador que saiu da base: a ficha sai do arquivo.
 // Rodar (na pasta do projeto):  node --experimental-strip-types ferramentas/gerarAtributos.ts
 // Para refazer TODAS as fichas (so antes de o jogo usar a base):  ... gerarAtributos.ts --refazer-tudo
+// Para refazer so alguns jogadores (dado corrigido): ... gerarAtributos.ts --refazer=<id>,<id>
 
 import { existsSync, readFileSync, writeFileSync } from 'node:fs'
 import type { Divisao } from '../src/tipos/dominio.ts'
@@ -32,6 +33,13 @@ const DIVISAO_NUMERO: Readonly<Record<Divisao, DivisaoClube>> = { A: 1, B: 2, C:
 
 const base = JSON.parse(readFileSync(BASE, 'utf8')) as BaseReal
 const refazer = process.argv.includes('--refazer-tudo')
+// --refazer=<id>,<id>: refaz so a ficha desses jogadores (ex.: posicao corrigida em dados/coleta/correcoes.json)
+const refazerIds = new Set(
+  process.argv
+    .filter((a) => a.startsWith('--refazer='))
+    .flatMap((a) => a.slice('--refazer='.length).split(','))
+    .filter((id) => id.length > 0),
+)
 const anterior: ArquivoAtributos | null = existsSync(SAIDA) && !refazer ? (JSON.parse(readFileSync(SAIDA, 'utf8')) as ArquivoAtributos) : null
 if (anterior && anterior.ordem.join() !== ATRIBUTOS.join()) {
   throw new Error('A ordem dos atributos mudou: converta o arquivo antes (nunca reinterpretar numeros congelados).')
@@ -42,7 +50,7 @@ const jogadores: Record<string, FichaCongelada> = {}
 let mantidos = 0
 let novos = 0
 for (const j of base.jogadores) {
-  const congelada = anterior?.jogadores[j.id]
+  const congelada = refazerIds.has(j.id) ? undefined : anterior?.jogadores[j.id]
   if (congelada) {
     jogadores[j.id] = congelada
     mantidos++
@@ -65,6 +73,8 @@ for (const j of base.jogadores) {
   jogadores[j.id] = { a: listaDaFicha(ficha.atributos), peRuim: ficha.peRuim }
   novos++
 }
+const semJogador = [...refazerIds].filter((id) => !base.jogadores.some((j) => j.id === id))
+if (semJogador.length) throw new Error(`--refazer com jogador inexistente: ${semJogador.join(', ')}`)
 const removidos = anterior ? Object.keys(anterior.jogadores).filter((id) => !(id in jogadores)) : []
 
 // Um jogador por linha: o arquivo fica leve e as mudancas aparecem claras no GitHub.

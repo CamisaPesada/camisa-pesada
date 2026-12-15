@@ -6,7 +6,7 @@
 // Deterministico: a mesma coleta gera sempre o mesmo arquivo.
 
 import { existsSync, readFileSync, writeFileSync } from 'node:fs'
-import type { Divisao, Posicao } from '../src/tipos/dominio.ts'
+import { POSICOES, type Divisao, type Posicao } from '../src/tipos/dominio.ts'
 import {
   completarPosicoes,
   limparNome,
@@ -658,6 +658,22 @@ for (const clube of clubes) {
     const estrela = estrelas.has(j.nome)
     jogadores[indices[k]] = { ...j, estrela, destaque: estrela || titulares.has(k) }
   })
+}
+
+// Correcoes manuais (dados/coleta/correcoes.json): o que as fontes trouxeram errado. Aplicadas por
+// ultimo; id que nao existe reprova a montagem (correcao velha nunca fica esquecida no arquivo).
+const correcoes = ler<{ posicao: Record<string, Posicao> }>('correcoes.json')
+for (const [id, posicao] of Object.entries(correcoes.posicao).sort(([a], [b]) => a.localeCompare(b))) {
+  const i = jogadores.findIndex((j) => j.id === id)
+  if (i < 0) throw new Error(`correcoes.json: jogador inexistente ${id}`)
+  if (!POSICOES.includes(posicao)) throw new Error(`correcoes.json: posicao invalida ${posicao} (${id})`)
+  const j = jogadores[i]
+  jogadores[i] = {
+    ...j,
+    posicao,
+    posicoesSecundarias: j.posicoesSecundarias.filter((p) => p !== posicao),
+    estimados: j.estimados.filter((e) => e !== 'posicao'),
+  }
 }
 
 const base: BaseReal = {

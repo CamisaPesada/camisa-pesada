@@ -1,0 +1,6 @@
+{
+ "_sobre": "Correcoes manuais de dados que as fontes trouxeram errados (o montador aplica por ultimo e reprova id inexistente). posicao: id do jogador -> posicao certa. Depois de corrigir a posicao, refazer so a ficha desse jogador: node --experimental-strip-types ferramentas/gerarAtributos.ts --refazer=<id>,<id>",
+ "posicao": {
+  "atletico-mg-junior-alonso": "ZAG"
+ }
+}
