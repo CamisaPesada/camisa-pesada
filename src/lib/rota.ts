@@ -6,6 +6,8 @@ export type Rota =
   | { tela: 'entrada' }
   | { tela: 'lobby'; ligaId: string; aba: 'vagas' | 'jogadores' }
   | { tela: 'sede'; ligaId: string; aba: AbaSede }
+  /** Forja do Clube: criar o clube numa vaga ou editar o proprio clube. */
+  | { tela: 'forja'; ligaId: string; clubeId: string }
   /** Banco de Dados dos clubes e jogadores reais (clube e jogador escolhidos ficam na URL). */
   | { tela: 'banco'; clubeId: string | null; jogadorId: string | null }
 
@@ -21,6 +23,9 @@ export function lerRota(hash: string): Rota {
     const aba = ABAS_SEDE.includes(partes[2] as AbaSede) ? (partes[2] as AbaSede) : 'time'
     return { tela: 'sede', ligaId: partes[1], aba }
   }
+  if (partes[0] === 'forja' && partes[1] && partes[2]) {
+    return { tela: 'forja', ligaId: partes[1], clubeId: partes[2] }
+  }
   if (partes[0] === 'banco') {
     return { tela: 'banco', clubeId: partes[1] ? decodeURIComponent(partes[1]) : null, jogadorId: partes[2] ? decodeURIComponent(partes[2]) : null }
   }
@@ -35,6 +40,8 @@ export function caminhoDaRota(rota: Rota): string {
       return `#/liga/${rota.ligaId}${rota.aba === 'jogadores' ? '/jogadores' : ''}`
     case 'sede':
       return `#/sede/${rota.ligaId}/${rota.aba}`
+    case 'forja':
+      return `#/forja/${rota.ligaId}/${rota.clubeId}`
     case 'banco': {
       const partes = rota.clubeId ? [rota.clubeId, ...(rota.jogadorId ? [rota.jogadorId] : [])] : []
       return ['#/banco', ...partes.map(encodeURIComponent)].join('/')

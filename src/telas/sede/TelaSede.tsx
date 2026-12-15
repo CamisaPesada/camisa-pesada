@@ -87,7 +87,7 @@ export function TelaSede({ ligaId, aba }: { ligaId: string; aba: AbaSede }) {
           {aba === 'estadio' && <AbaEstadioCaixa clube={clube} liga={liga} />}
         </div>
       </main>
-      <BotaoGuia liga={liga} souCriador={perfil?.id === liga.criadorId} elenco={elenco} abaAtual={aba} />
+      <BotaoGuia liga={liga} clube={clube} souCriador={perfil?.id === liga.criadorId} elenco={elenco} abaAtual={aba} />
       <Tutor tela={dicaAtual} />
     </div>
   )

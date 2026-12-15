@@ -1,0 +1,150 @@
+import { describe, expect, it } from 'vitest'
+import type { Clube } from '../tipos/dominio'
+import { decodificarEscudo, gerarEscudo, TAMANHO_ESCUDO } from './escudo'
+import { pintarPixel, RETOQUES_VAZIOS } from './editorEscudo'
+import {
+  bloqueioDaForja,
+  escudoFinal,
+  escudoMontado,
+  identidadeDoRascunho,
+  lerReceita,
+  lerRascunho,
+  rascunhoInicial,
+  receitaDoRascunho,
+  siglaSugerida,
+  sortearEscolhas,
+  type RascunhoForja,
+} from './forja'
+import { problemaNaIdentidade } from './identidadeClube'
+
+const vaga = {
+  id: 'c1', ligaId: 'l1', donoId: null, donoApelido: null, ehIa: true, divisao: 'C', vaga: 24, realId: 'real-x', forcaReal: 50,
+  nome: 'Clube Real', sigla: 'REA', estado: 'PE', cidade: 'Recife', lat: -8.05, lng: -34.88, fundacao: 1905, lema: '',
+  nomeEstadio: 'Estádio Real', escudo: { versao: 2, pixels: '.'.repeat(1024) }, uniformeTitular: {} as Clube['uniformeTitular'],
+  uniformeReserva: {} as Clube['uniformeReserva'], arquetipo: null, forjaConcluida: false, identidadeEditadaTemporada: null,
+  receitaEscudo: null, estadio: { arquibancada: 1, gramado: 1, ct: 1, iluminacao: 1 }, caixa: 0, moral: 70, entrosamento: 30,
+  formacao: '4-4-2', postura: 'equilibrado', mantoSagrado: false, pressaoArquibancada: false, rituaisUsados: [],
+} satisfies Clube
+const ctx = { seedLiga: 42, perfilId: 'p1', apelido: 'Zeca', siglasUsadas: new Set(['ZFC']), anoAtual: 2026 }
+
+describe('Rascunho inicial da Forja', () => {
+  it('vaga nova: sugestoes a partir do apelido e da cidade da vaga, estadio para o usuario batizar', () => {
+    const r = rascunhoInicial({ ...ctx, clube: vaga })
+    expect(r.passo).toBe(0)
+    expect(r.nome).toBe('Zeca F.C.')
+    expect(r.sigla).toMatch(/^[A-Z]{3}$/)
+    expect(r.sigla).not.toBe('ZFC')
+    expect([r.estado, r.cidade]).toEqual(['PE', 'Recife'])
+    expect(r.fundacao).toBe(2026)
+    expect(r.nomeEstadio).toBe('')
+    expect(r.retoques).toBe(RETOQUES_VAZIOS)
+  })
+
+  it('cidade fora da lista cai na capital de SP', () => {
+    const r = rascunhoInicial({ ...ctx, clube: { ...vaga, estado: 'XX', cidade: 'Lugar Nenhum' } })
+    expect([r.estado, r.cidade]).toEqual(['SP', 'São Paulo'])
+  })
+
+  it('o proprio clube abre com a receita salva', () => {
+    const receita = { moldura: 'portugues', padrao: 'vertical', primaria: 1, secundaria: 0, detalhe: 4, anel: 0, simbolo: 'galo', retoques: pintarPixel(RETOQUES_VAZIOS, 0, 0, 8, false) }
+    const meu = { ...vaga, donoId: 'p1', nome: 'Meu Clube', sigla: 'MEU', forjaConcluida: true, nomeEstadio: 'Alçapão', receitaEscudo: receita }
+    const r = rascunhoInicial({ ...ctx, clube: meu })
+    expect(r.nome).toBe('Meu Clube')
+    expect(r.nomeEstadio).toBe('Alçapão')
+    expect(r.escudo.moldura).toBe('portugues')
+    expect(r.retoques).toBe(receita.retoques)
+  })
+
+  it('receita estragada nao quebra: volta ao sorteio', () => {
+    expect(lerReceita({ moldura: 'inexistente' })).toBeNull()
+    expect(lerReceita(null)).toBeNull()
+    const meu = { ...vaga, donoId: 'p1', receitaEscudo: { moldura: 'x', padrao: 'liso', primaria: 1, secundaria: 1, detalhe: 1, anel: 1, simbolo: null, retoques: '' } }
+    expect(rascunhoInicial({ ...ctx, clube: meu }).escudo).toEqual(sortearEscolhas(42, 'p1', 0))
+  })
+})
+
+describe('Escudo do rascunho', () => {
+  const r: RascunhoForja = { ...rascunhoInicial({ ...ctx, clube: vaga }), sigla: 'CPS' }
+
+  it('a sigla do passo 1 vai para a faixa do escudo', () => {
+    expect(escudoMontado(r)).toEqual(gerarEscudo({ ...r.escudo, sigla: 'CPS' }))
+    expect(escudoMontado({ ...r, sigla: 'X' })).not.toEqual(escudoMontado(r))
+  })
+
+  it('retoques entram no escudo final e na receita', () => {
+    const comRetoque = { ...r, retoques: pintarPixel(RETOQUES_VAZIOS, 0, 0, 8, false) }
+    expect(decodificarEscudo(escudoFinal(comRetoque))[0]).toBe(8)
+    expect(receitaDoRascunho(comRetoque).retoques).toBe(comRetoque.retoques)
+    expect(lerReceita(receitaDoRascunho(comRetoque))).toEqual({ escudo: r.escudo, retoques: comRetoque.retoques })
+  })
+
+  it('identidade pronta para salvar passa nas regras do banco', () => {
+    const d = identidadeDoRascunho({ ...r, nomeEstadio: 'Alçapão do Barro' })
+    expect([d.lat, d.lng]).toEqual([-8.05, -34.88])
+    expect(d.escudo.pixels).toHaveLength(TAMANHO_ESCUDO * TAMANHO_ESCUDO)
+    expect(problemaNaIdentidade(d, new Set(), 2026)).toBeNull()
+  })
+
+  it('sorteio: mesma variacao = mesmo escudo; outra variacao muda', () => {
+    expect(sortearEscolhas(1, 'p', 0)).toEqual(sortearEscolhas(1, 'p', 0))
+    const varios = new Set(Array.from({ length: 8 }, (_, i) => JSON.stringify(sortearEscolhas(1, 'p', i))))
+    expect(varios.size).toBeGreaterThan(4)
+  })
+})
+
+describe('Rascunho no navegador (sobrevive ao F5)', () => {
+  const r = rascunhoInicial({ ...ctx, clube: vaga })
+
+  it('ida e volta', () => {
+    expect(lerRascunho(JSON.stringify({ ...r, passo: 3 }))).toEqual({ ...r, passo: 3 })
+  })
+
+  it('lixo ou versao antiga e ignorado', () => {
+    expect(lerRascunho(null)).toBeNull()
+    expect(lerRascunho('{quebrado')).toBeNull()
+    expect(lerRascunho(JSON.stringify({ ...r, versao: 2 }))).toBeNull()
+    expect(lerRascunho(JSON.stringify({ ...r, passo: 9 }))).toBeNull()
+    expect(lerRascunho(JSON.stringify({ ...r, retoques: 'abc' }))).toBeNull()
+    expect(lerRascunho(JSON.stringify({ ...r, escudo: { ...r.escudo, anel: 99 } }))).toBeNull()
+  })
+})
+
+describe('Sigla sugerida', () => {
+  it('3 letras do nome, sem repetir as da liga', () => {
+    expect(siglaSugerida('Clube Pesado', new Set())).toMatch(/^[A-Z]{3}$/)
+    const usada = siglaSugerida('Clube Pesado', new Set())
+    expect(siglaSugerida('Clube Pesado', new Set([usada]))).not.toBe(usada)
+    expect(siglaSugerida('Z', new Set())).toBe('')
+  })
+})
+
+describe('Quem pode abrir a Forja', () => {
+  const lobby = { status: 'lobby' as const, temporadaAtual: 1 }
+  const fraco = { ...vaga, id: 'fraco', vaga: 24, forcaReal: 40 }
+  const forte = { ...vaga, id: 'forte', vaga: 1, forcaReal: 70 }
+  const clubes = [forte, fraco]
+
+  it('so a vaga real mais fraca da Serie C fica livre', () => {
+    expect(bloqueioDaForja(fraco, clubes, lobby, 'p1')).toBeNull()
+    expect(bloqueioDaForja(forte, clubes, lobby, 'p1')?.irPara?.id).toBe('fraco')
+  })
+
+  it('quem ja tem clube vai para a Forja do proprio clube', () => {
+    const meu = { ...fraco, donoId: 'p1' }
+    expect(bloqueioDaForja(meu, [forte, meu], lobby, 'p1')).toBeNull()
+    expect(bloqueioDaForja(forte, [forte, meu], lobby, 'p1')?.irPara?.id).toBe('fraco')
+    expect(bloqueioDaForja(meu, [forte, meu], lobby, 'p2')?.motivo).toMatch(/já tem técnico/)
+  })
+
+  it('liga comecada: vaga fechada; o proprio clube so muda 1 vez por temporada', () => {
+    const rolando = { status: 'temporada' as const, temporadaAtual: 3 }
+    expect(bloqueioDaForja(fraco, clubes, rolando, 'p1')?.motivo).toMatch(/já começou/)
+    expect(bloqueioDaForja({ ...fraco, donoId: 'p1' }, clubes, rolando, 'p1')).toBeNull()
+    expect(bloqueioDaForja({ ...fraco, donoId: 'p1', identidadeEditadaTemporada: 3 }, clubes, rolando, 'p1')?.motivo).toMatch(/temporada/)
+  })
+
+  it('fora da Serie C ou vaga inexistente: bloqueado', () => {
+    expect(bloqueioDaForja({ ...fraco, divisao: 'A' }, clubes, lobby, 'p1')).not.toBeNull()
+    expect(bloqueioDaForja(undefined, clubes, lobby, 'p1')).not.toBeNull()
+  })
+})

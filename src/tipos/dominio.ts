@@ -32,6 +32,22 @@ export type Manga = 'curta' | 'longa'
  * Escudo em JSON leve: '.' = transparente, 'a'..'x' = indice 0..23 da PALETA_RETRO.
  * versao 2 = 32x32 (1024 caracteres, padrao atual); versao 1 = 24x24 (legado, convertido ao ler).
  */
+/**
+ * Receita do escudo montado na Forja (escolhas dos passos + retoques a mao), guardada para
+ * reabrir a Forja com as mesmas escolhas. Os retoques usam o formato de src/lib/editorEscudo.ts.
+ */
+export interface ReceitaEscudo {
+  /** MolduraId, PadraoEscudo e SimboloId de src/lib/escudo.ts (conferidos ao ler em src/lib/forja.ts) */
+  moldura: string
+  padrao: string
+  primaria: number
+  secundaria: number
+  detalhe: number
+  anel: number
+  simbolo: string | null
+  retoques: string
+}
+
 export interface Escudo {
   versao: 1 | 2
   pixels: string
@@ -104,6 +120,10 @@ export interface Clube {
   uniformeReserva: Uniforme
   arquetipo: Arquetipo | null
   forjaConcluida: boolean
+  /** Temporada da ultima mudanca de identidade com o campeonato rolando (1 por temporada); null = nunca. */
+  identidadeEditadaTemporada: number | null
+  /** Escolhas da Forja para reabrir o editor (null = clube sem Forja ou escudo antigo). */
+  receitaEscudo: ReceitaEscudo | null
   estadio: NivelEstadio
   caixa: number
   moral: number
@@ -166,6 +186,21 @@ export interface NovaLiga {
 }
 
 /** Dados que o tecnico informa ao assumir uma vaga no lobby. */
+/** Identidade do clube salva na Forja (nome, sigla, cidade, fundacao, lema, estadio e escudo). */
+export interface DadosIdentidade {
+  nome: string
+  sigla: string
+  estado: string
+  cidade: string
+  lat: number
+  lng: number
+  fundacao: number
+  lema: string
+  nomeEstadio: string
+  escudo: Escudo
+  receitaEscudo: ReceitaEscudo
+}
+
 export interface DadosVaga {
   nome: string
   sigla: string

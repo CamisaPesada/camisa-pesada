@@ -108,10 +108,14 @@ supabase_schema.sql      Banco completo e idempotente (pode rodar de novo sem er
 src/lib/                 Regras puras: PRNG com seed, economia por OVR, escudos 32x32, uniformes, geografia
 src/dados/               Acesso a dados: Supabase (oficial) e Local (teste)
 src/componentes/         Peças pixel art: escudo, camisa, tutor Eurico Melamba, manual, modais
-src/telas/               Entrada, Lobby, Admin de Jogadores e Sede (4 abas)
+src/telas/               Entrada, Lobby, Admin de Jogadores, Forja do Clube e Sede (4 abas)
 src/**/*.test.ts         Testes de unidade (Vitest)
 testes/e2e/              Testes de tela no navegador (Playwright)
 testes/banco/            Testes de segurança do banco (PostgreSQL 16)
 .github/workflows/       Verificação automática do GitHub
 vercel.json              Build e cabeçalhos de segurança da Vercel
 ```
+
+## Créditos dos dados
+
+- Cidades da Forja do Clube: coordenadas dos municípios de [kelvins/municipios-brasileiros](https://github.com/kelvins/municipios-brasileiros) (licença MIT, dados do IBGE; cópia da licença em `dados/coleta/municipios/LICENSE-kelvins.txt`) e lista de cidades com mais de 100 mil habitantes da Wikipédia em português (CC BY-SA).

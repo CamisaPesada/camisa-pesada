@@ -242,3 +242,18 @@
 * Sintoma: a coleta de escudos levava ~5 minutos por clube (HTTP 429) e trouxe escudos errados (Athletic-MG com o escudo do Athletic Bilbao; Avai "sem arquivo"; Barra-SC, Nacional-AM e Ypiranga-RS sem escudo; logo do grupo dono no Montevideo City Torque; o Maringa virou uma mancha preta).
 * Causa Raiz: (1) a Wikimedia limita o download de ORIGINAIS e a geracao de miniaturas novas; so as miniaturas que as paginas ja mostram estao em cache. (2) O nome do artigo do clube levava a outro clube ou a desambiguacao. (3) O nome de arquivo escrito na ficha pode ser um redirecionamento de arquivo (o caminho pelo md5 do nome nao existe). (4) Escudo de traco fino escuro sobre transparencia some em 32x32. (5) A CBF nao responde a maquinas fora do Brasil (GitHub).
 * Regra Preventiva: baixar escudos pela miniatura que a propria pagina do artigo mostra (atributo resource da imagem = nome da ficha; endereco em upload.wikimedia.org), uma tentativa por largura, sem esperas longas; manter `ARTIGO_DO_ESCUDO` e `IMAGEM_NAO_E_ESCUDO` em `coletar_escudos.py` e `FUNDO_BRANCO` em `escudos_pixel.py`; sempre conferir a folha (`escudos_pixel.py --folha`) a olho antes de aceitar escudos novos.
+
+### [2026-12-15] - Banco recusou a checagem do escudo: "invalid repetition count"
+* Sintoma: `escudo_valido` com a expressao `^[a-x.]{1024}$` derrubava o script do banco com `invalid repetition count(s)`.
+* Causa Raiz: no PostgreSQL o numero dentro de `{n}` vai no maximo ate 255.
+* Regra Preventiva: tamanho fixo grande se confere com `char_length(x) = N` e o conteudo com uma expressao sem contador (`^[a-x.]+$`). Toda funcao nova do banco roda em `testes/banco/rodar.sh` antes do envio.
+
+### [2026-12-15] - Tipo da lib importado em `tipos/dominio.ts` quebrou a compilacao (TS2835)
+* Sintoma: importar `MolduraId`/`PadraoEscudo` de `lib/escudo` dentro de `src/tipos/dominio.ts` deu erro TS2835 (extensao obrigatoria) na compilacao das ferramentas.
+* Causa Raiz: `dominio.ts` tambem e compilado pela configuracao das ferramentas (modulos `node16`), que exige a extensao do arquivo em importacoes relativas; o resto de `src` usa o modo do Vite.
+* Regra Preventiva: `src/tipos/dominio.ts` nao importa nada de `src/lib`. Dados que vem do banco usam tipos simples (string/number) la e sao conferidos na entrada por uma funcao da lib (ex.: `lerReceita` em `lib/forja.ts`).
+
+### [2026-12-15] - Mudanca de regra combinada com o dono: retoques fora da moldura
+* Sintoma: no plano da Forja foi dito ao dono que pixels pintados fora da moldura sumiriam; na hora de programar a Bancada, isso apagaria desenhos ao trocar a forma do escudo.
+* Causa Raiz: os retoques ficam numa camada separada por cima do escudo montado; cortar pela moldura faria a troca de forma destruir o trabalho do usuario.
+* Regra Preventiva: os retoques valem na grade 32x32 inteira e sobrevivem a troca de forma, fundo e simbolo ("Apagar meus retoques" volta ao escudo montado). Toda mudanca em relacao ao que foi combinado e avisada ao dono no relatorio do envio.

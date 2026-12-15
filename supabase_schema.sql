@@ -470,6 +470,11 @@ alter table public.jogadores add constraint jogadores_real_coerente check ((orig
 alter table public.clubes drop constraint if exists clubes_forca_real_valida;
 alter table public.clubes add constraint clubes_forca_real_valida check (forca_real is null or forca_real between 1 and 99);
 create unique index if not exists clubes_real_unico on public.clubes (liga_id, real_id) where real_id is not null;
+-- 2026-12-15: Marco 2, Forja do Clube. Escudo e identidade livres ate o campeonato comecar; depois,
+-- 1 mudanca por temporada (temporada da ultima mudanca; null = nunca mudou com o campeonato rolando).
+alter table public.clubes add column if not exists identidade_editada_temporada integer;
+-- Receita do escudo (forma, fundo, cores, simbolo e retoques) para reabrir a Forja com as mesmas escolhas
+alter table public.clubes add column if not exists escudo_receita jsonb;
 
 -- ---------------------------------------------------------------------
 -- 8. ATUALIZACAO AUTOMATICA DE atualizado_em
@@ -520,6 +525,25 @@ set search_path = public
 as $$
   select exists (select 1 from public.ligas l where l.id = p_liga and l.criador_id = auth.uid())
       or exists (select 1 from public.clubes c where c.liga_id = p_liga and c.dono_id = auth.uid());
+$$;
+
+-- Escudo no formato leve (Regra R1.7): versao 2 = 1024 caracteres '.' ou 'a'..'x'
+-- (versao 1 = 576, so os escudos antigos). Barra JSON gigante ou fora do formato.
+create or replace function public.escudo_valido(p_escudo jsonb)
+returns boolean
+language sql
+immutable
+set search_path = public
+as $$
+  select coalesce(
+    jsonb_typeof(p_escudo) = 'object'
+    and (select count(*) from jsonb_object_keys(p_escudo)) = 2
+    and (
+      (p_escudo->>'versao' = '2' and char_length(p_escudo->>'pixels') = 1024)
+      or (p_escudo->>'versao' = '1' and char_length(p_escudo->>'pixels') = 576)
+    )
+    and p_escudo->>'pixels' ~ '^[a-x.]+$',
+    false);
 $$;
 
 -- true se quem chama e o criador da liga E a liga ainda esta no lobby
@@ -668,6 +692,9 @@ begin
   if exists (select 1 from public.clubes where liga_id = v_clube.liga_id and sigla = v_sigla and id <> v_clube.id) then
     raise exception 'A sigla % já existe nesta liga.', v_sigla;
   end if;
+  if not public.escudo_valido(p_escudo) then
+    raise exception 'Escudo inválido: refaça o desenho.';
+  end if;
 
   update public.clubes set
     dono_id = v_uid,
@@ -702,6 +729,115 @@ begin
   values (v_liga.id, v_clube.id, v_liga.temporada_atual, null, 'orcamento_inicial',
           'Orçamento inicial da diretoria', v_liga.orcamento_inicial);
 
+  return v_clube;
+end;
+$$;
+
+-- ---------------------------------------------------------------------
+-- 11a. RPC: SALVAR A IDENTIDADE DO CLUBE (Forja do Clube, Marco 2)
+--      Nome, sigla, cidade, fundacao, lema, nome do estadio e escudo. Livre ate o campeonato
+--      comecar (lobby e mercado inicial); depois, 1 mudanca por temporada e a cidade fica fixa.
+--      Mesmas regras e mensagens de src/lib/identidadeClube.ts (modo local).
+-- ---------------------------------------------------------------------
+create or replace function public.salvar_identidade_clube(
+  p_clube uuid,
+  p_nome text,
+  p_sigla text,
+  p_estado text,
+  p_cidade text,
+  p_lat double precision,
+  p_lng double precision,
+  p_fundacao integer,
+  p_lema text,
+  p_nome_estadio text,
+  p_escudo jsonb,
+  p_escudo_receita jsonb
+)
+returns public.clubes
+language plpgsql
+security definer
+set search_path = public
+as $$
+declare
+  v_uid uuid := auth.uid();
+  v_clube public.clubes;
+  v_liga public.ligas;
+  v_sigla text := upper(btrim(coalesce(p_sigla, '')));
+  v_estado text := upper(btrim(coalesce(p_estado, '')));
+  v_cidade text := btrim(coalesce(p_cidade, ''));
+  v_lema text := btrim(coalesce(p_lema, ''));
+  v_estadio text := btrim(coalesce(p_nome_estadio, ''));
+  v_ano integer := extract(year from now())::integer;
+  v_livre boolean;
+begin
+  if v_uid is null then
+    raise exception 'Entre com seu apelido antes de mudar o clube.';
+  end if;
+  select * into v_clube from public.clubes where id = p_clube for update;
+  if v_clube.id is null then
+    raise exception 'Clube não encontrado.';
+  end if;
+  if v_clube.dono_id is distinct from v_uid then
+    raise exception 'Só o técnico do clube pode mudar a identidade dele.';
+  end if;
+  select * into v_liga from public.ligas where id = v_clube.liga_id;
+
+  if char_length(btrim(coalesce(p_nome, ''))) < 3 or char_length(btrim(p_nome)) > 28 then
+    raise exception 'O nome do clube precisa ter entre 3 e 28 caracteres.';
+  end if;
+  if v_sigla !~ '^[A-Z]{3}$' then
+    raise exception 'A sigla precisa ter 3 letras (A-Z).';
+  end if;
+  if exists (select 1 from public.clubes where liga_id = v_clube.liga_id and sigla = v_sigla and id <> v_clube.id) then
+    raise exception 'A sigla % já existe nesta liga.', v_sigla;
+  end if;
+  if v_estado !~ '^[A-Z]{2}$' or char_length(v_cidade) < 2 or char_length(v_cidade) > 40
+     or p_lat is null or p_lng is null or p_lat not between -34 and 6 or p_lng not between -74 and -34 then
+    raise exception 'Escolha um estado e uma cidade da lista.';
+  end if;
+  if p_fundacao is null or p_fundacao < 1850 or p_fundacao > v_ano then
+    raise exception 'O ano de fundação precisa ser entre 1850 e %.', v_ano;
+  end if;
+  if char_length(v_lema) > 40 then
+    raise exception 'O lema pode ter no máximo 40 caracteres.';
+  end if;
+  if char_length(v_estadio) < 3 or char_length(v_estadio) > 32 then
+    raise exception 'O nome do estádio precisa ter entre 3 e 32 caracteres.';
+  end if;
+  if not public.escudo_valido(p_escudo) then
+    raise exception 'Escudo inválido: refaça o desenho.';
+  end if;
+  if p_escudo_receita is not null
+     and (jsonb_typeof(p_escudo_receita) <> 'object' or octet_length(p_escudo_receita::text) > 2000) then
+    raise exception 'Receita do escudo inválida.';
+  end if;
+
+  v_livre := v_liga.status in ('lobby', 'mercado');
+  if not v_livre then
+    if v_estado <> v_clube.estado or v_cidade <> v_clube.cidade then
+      raise exception 'A cidade do clube não muda depois que o campeonato começa.';
+    end if;
+    if v_clube.identidade_editada_temporada = v_liga.temporada_atual then
+      raise exception 'Você já mudou a identidade nesta temporada. A próxima mudança libera na temporada que vem.';
+    end if;
+  end if;
+
+  update public.clubes set
+    nome = btrim(p_nome),
+    sigla = v_sigla,
+    estado = v_estado,
+    cidade = v_cidade,
+    lat = p_lat,
+    lng = p_lng,
+    fundacao = p_fundacao,
+    lema = v_lema,
+    nome_estadio = v_estadio,
+    escudo = p_escudo,
+    escudo_receita = p_escudo_receita,
+    forja_concluida = true,
+    identidade_editada_temporada = case when v_livre then identidade_editada_temporada else v_liga.temporada_atual end
+  where id = p_clube
+  returning * into v_clube;
   return v_clube;
 end;
 $$;
@@ -859,6 +995,10 @@ revoke all on function public.entrar_com_apelido(text, text) from public, anon;
 grant execute on function public.entrar_com_apelido(text, text) to authenticated;
 revoke all on function public.assumir_vaga(uuid, text, text, text, text, double precision, double precision, jsonb, jsonb, jsonb) from public, anon;
 grant execute on function public.assumir_vaga(uuid, text, text, text, text, double precision, double precision, jsonb, jsonb, jsonb) to authenticated;
+revoke all on function public.salvar_identidade_clube(uuid, text, text, text, text, double precision, double precision, integer, text, text, jsonb, jsonb) from public, anon;
+grant execute on function public.salvar_identidade_clube(uuid, text, text, text, text, double precision, double precision, integer, text, text, jsonb, jsonb) to authenticated;
+revoke all on function public.escudo_valido(jsonb) from public, anon;
+grant execute on function public.escudo_valido(jsonb) to authenticated;
 revoke all on function public.distribuir_elencos_reais(uuid) from public, anon;
 grant execute on function public.distribuir_elencos_reais(uuid) to authenticated;
 revoke all on function public.eh_membro_liga(uuid) from public, anon;

@@ -11,7 +11,9 @@ import {
   decodificarEscudo,
   escudoParaRgba,
   gerarEscudo,
+  sortearEscudo,
 } from './escudo'
+import { criarRng, hashSeed } from './prng'
 
 const N = TAMANHO_ESCUDO
 
@@ -76,5 +78,43 @@ describe('Gerador de escudos', () => {
   it('mesmas opcoes = mesmo escudo', () => {
     const op = { moldura: 'classico', padrao: 'listras', primaria: 4, secundaria: 1, detalhe: 8, anel: 9, simbolo: 'lobo', sigla: 'ZEC' } as const
     expect(gerarEscudo(op)).toEqual(gerarEscudo(op))
+  })
+})
+
+describe('Escudos sorteados estaveis (Regra R2)', () => {
+  it('a biblioteca nova de molduras e simbolos nao muda os escudos ja sorteados', () => {
+    // Resumo dos 300 primeiros escudos sorteados antes do Marco 2 (molduras e simbolos originais)
+    const pixels: string[] = []
+    for (let i = 0; i < 300; i++) {
+      pixels.push(sortearEscudo(criarRng(hashSeed('escudo', i)), i % 24, (i * 7) % 24, 1, 'ABC').pixels)
+    }
+    expect(hashSeed(...pixels)).toBe(347025468)
+  })
+
+  it('a biblioteca tem 16 molduras, 30 simbolos e os 4 fundos principais primeiro', () => {
+    expect(LISTA_MOLDURAS.length).toBe(16)
+    expect(LISTA_SIMBOLOS.length).toBe(30)
+    expect(LISTA_PADROES_ESCUDO.slice(0, 4)).toEqual(['liso', 'diagonal', 'vertical', 'faixa'])
+  })
+})
+
+describe('Cor da moldura livre', () => {
+  it('qualquer cor da paleta pinta a moldura', () => {
+    PALETA_RETRO.forEach((_, cor) => {
+      const escudo = gerarEscudo({ moldura: 'portugues', padrao: 'liso', primaria: 13, secundaria: 1, detalhe: 1, anel: cor, simbolo: 'estrela', sigla: 'CPS' })
+      expect(decodificarEscudo(escudo)).toContain(cor)
+    })
+  })
+})
+
+describe('Escudo sem simbolo', () => {
+  it('sem simbolo, a faixa vertical aparece inteira no centro', () => {
+    const base = { moldura: 'classico', primaria: 13, secundaria: 1, detalhe: 8, anel: 9, sigla: 'CPS' } as const
+    const grade = decodificarEscudo(gerarEscudo({ ...base, padrao: 'vertical', simbolo: null }))
+    // Abaixo da faixa da sigla, o centro e a cor da faixa (com bisel) e as laterais sao o fundo
+    for (let y = 15; y <= 20; y++) {
+      expect([1, 3]).toContain(grade[y * TAMANHO_ESCUDO + 15])
+      expect([13, 16, 14]).toContain(grade[y * TAMANHO_ESCUDO + 8])
+    }
   })
 })

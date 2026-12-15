@@ -1,7 +1,6 @@
 // Tela 1 (parte 2): Lobby da Liga — Serie C em destaque (onde os amigos assumem as vagas)
 // (24 vagas, formato real) e Series A e B lado a lado, so com clubes da IA (20 vagas cada).
-import { ArrowLeft, Bot, Copy, Crown, Home, Users } from 'lucide-react'
-import { useState } from 'react'
+import { ArrowLeft, Bot, Copy, Crown, Hammer, Home, Users } from 'lucide-react'
 import { CamisaPixel } from '../componentes/CamisaPixel'
 import { BotaoTema } from '../componentes/BotaoTema'
 import { Carregando } from '../componentes/Carregando'
@@ -17,7 +16,6 @@ import { navegar } from '../lib/rota'
 import { som } from '../lib/som'
 import type { Clube, Divisao, LigaResumo } from '../tipos/dominio'
 import { AdminJogadores } from './AdminJogadores'
-import { ModalAssumirVaga } from './ModalAssumirVaga'
 
 interface PropsColuna {
   divisao: Divisao
@@ -131,7 +129,16 @@ function Cabecalho({ liga, meuClube }: { liga: LigaResumo; meuClube: Clube | nul
             <Copy size={16} strokeWidth={3} />
           </button>
         </Dica>
-        {meuClube && (
+        {meuClube && !meuClube.forjaConcluida && (
+          <button
+            type="button"
+            className="botao-pixel grande verde pulso-pixel"
+            onClick={() => navegar({ tela: 'forja', ligaId: liga.id, clubeId: meuClube.id })}
+          >
+            <Hammer size={18} strokeWidth={3} /> Continuar a Forja
+          </button>
+        )}
+        {meuClube?.forjaConcluida && (
           <button
             type="button"
             className="botao-pixel grande verde pulso-pixel"
@@ -148,7 +155,6 @@ function Cabecalho({ liga, meuClube }: { liga: LigaResumo; meuClube: Clube | nul
 export function TelaLobby({ ligaId, aba }: { ligaId: string; aba: 'vagas' | 'jogadores' }) {
   const { perfil } = useJogo()
   const { liga, clubes, jogadores, carregando, erro, recarregar } = useDadosLiga(ligaId)
-  const [vagaEscolhida, setVagaEscolhida] = useState<Clube | null>(null)
 
   if (carregando) return <Carregando texto="Abrindo o lobby" />
   if (erro || !liga) {
@@ -168,6 +174,8 @@ export function TelaLobby({ ligaId, aba }: { ligaId: string; aba: 'vagas' | 'jog
   const souCriador = perfil?.id === liga.criadorId
   const podeAssumir = !meuClube && liga.status === 'lobby'
   const vagaQueSai = proximoClubeASair(clubes)
+  // A vaga escolhida abre a Forja do Clube: o passo 1 (nome e cidade) assina o contrato
+  const escolherVaga = (c: Clube) => navegar({ tela: 'forja', ligaId, clubeId: c.id })
 
   return (
     <main className="mx-auto max-w-7xl px-3 py-6 sm:px-6">
@@ -201,7 +209,7 @@ export function TelaLobby({ ligaId, aba }: { ligaId: string; aba: 'vagas' | 'jog
               <p className="mb-4 font-texto text-[15px] text-ouro">
                 {vagaQueSai
                   ? `Toda carreira começa na Série C: seu clube entra no lugar do ${vagaQueSai.nome}, o clube real mais fraco da Série C. Os jogadores dele vão para o Leilão. Suba até a Série A!`
-                  : 'Toda carreira começa na Série C: escolha uma vaga e clique em ASSUMIR. Suba até a Série A!'}
+                  : 'Toda carreira começa na Série C: escolha uma vaga e clique em ASSUMIR para abrir a Forja do Clube. Suba até a Série A!'}
               </p>
             )}
             {!meuClube && liga.status !== 'lobby' && (
@@ -215,11 +223,11 @@ export function TelaLobby({ ligaId, aba }: { ligaId: string; aba: 'vagas' | 'jog
                 meuId={perfil?.id ?? null}
                 podeAssumir={podeAssumir}
                 vagaQueSai={vagaQueSai}
-                aoEscolher={setVagaEscolhida}
+                aoEscolher={escolherVaga}
               />
               <div className="grid gap-6 lg:grid-cols-2">
-                <ColunaDivisao divisao="A" clubes={clubes} meuId={perfil?.id ?? null} podeAssumir={podeAssumir} vagaQueSai={vagaQueSai} aoEscolher={setVagaEscolhida} />
-                <ColunaDivisao divisao="B" clubes={clubes} meuId={perfil?.id ?? null} podeAssumir={podeAssumir} vagaQueSai={vagaQueSai} aoEscolher={setVagaEscolhida} />
+                <ColunaDivisao divisao="A" clubes={clubes} meuId={perfil?.id ?? null} podeAssumir={podeAssumir} vagaQueSai={vagaQueSai} aoEscolher={escolherVaga} />
+                <ColunaDivisao divisao="B" clubes={clubes} meuId={perfil?.id ?? null} podeAssumir={podeAssumir} vagaQueSai={vagaQueSai} aoEscolher={escolherVaga} />
               </div>
             </div>
           </>
@@ -228,19 +236,6 @@ export function TelaLobby({ ligaId, aba }: { ligaId: string; aba: 'vagas' | 'jog
         )}
       </div>
 
-      {vagaEscolhida && (
-        <ModalAssumirVaga
-          key={vagaEscolhida.id}
-          vaga={vagaEscolhida}
-          liga={liga}
-          clubes={clubes}
-          aoFechar={() => setVagaEscolhida(null)}
-          aoAssumir={() => {
-            setVagaEscolhida(null)
-            void recarregar()
-          }}
-        />
-      )}
       <Tutor tela={aba === 'vagas' ? 'lobby' : 'jogadores'} />
     </main>
   )
