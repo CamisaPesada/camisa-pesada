@@ -231,3 +231,8 @@
 * Sintoma: o card Proximo Adversario mostrava 38 rodadas (ou 19) para a Serie C, que tem 1a fase de 23 rodadas no formato real.
 * Causa Raiz: a tela calculava `liga.formato === 'turno_unico' ? 19 : 38` direto no componente, do tempo em que toda serie tinha 20 clubes; quando a Serie C virou formato real (24 clubes, turno unico), esse numero ficou para tras.
 * Regra Preventiva: Regra R1b vale tambem para rodadas: toda tela usa `rodadasPrimeiraFase` e `formatoDivisao` de `src/lib/divisoes.ts`. O teste de tela confere o texto da Sede de um clube da Serie C.
+
+### [2026-12-15] - Automacao do GitHub refeita porque nao atualizava o ramo antes de enviar
+* Sintoma: a automacao dos escudos foi cancelada e reiniciada do zero (coleta longa jogada fora), porque o envio final seria recusado: o ramo tinha andado 3 commits enquanto ela rodava.
+* Causa Raiz: o passo de envio usava so `git push`, sem buscar antes o que chegou no ramo durante a execucao; o checkout raso (`fetch-depth: 1`) nem permitiria o `rebase`. O erro so foi visto depois de a automacao ja estar rodando.
+* Regra Preventiva: toda automacao que grava no repositorio faz checkout com `fetch-depth: 0` e envia com `git pull --rebase` + `git push` em ate 3 tentativas. Revisar o passo de envio ANTES do primeiro disparo; e, enquanto uma automacao longa roda, nao mexer no mesmo ramo sem necessidade.
