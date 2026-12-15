@@ -62,6 +62,13 @@ export interface JogadorReal {
   caracteristicas: Caracteristica[]
   /** Craque marcado como "estrela" no patch. */
   estrela: boolean
+  /**
+   * Titular (entra na forca inicial como "destaque"): no patch e a escalacao titular do autor
+   * (campo "Status", 11 por clube); nos elencos da CBF, quem foi titular de verdade em 2026.
+   */
+  destaque: boolean
+  /** Potencial de 0 a 10 (patch: "Hash"); null se o jogador nao estiver no patch. */
+  potencial: number | null
   estimados: CampoEstimado[]
 }
 
@@ -471,4 +478,74 @@ export function siglaAutomatica(nome: string, usadas: ReadonlySet<string>): stri
     if (!usadas.has(s)) return s
   }
   throw new Error(`Sem sigla livre para ${nome}`)
+}
+
+/** Um jogador da base, visto pela regra de repetidos (a mesma pessoa listada em dois clubes). */
+export interface OcorrenciaJogador {
+  nome: string
+  nomeCompleto: string | null
+  /** So entra na comparacao a data exata (a tirada da idade do patch pode coincidir entre pessoas diferentes). */
+  nascimentoExato: string | null
+  artigo: string | null
+  /** Quanto maior, mais certeza de que o jogador esta neste clube hoje (ver `PRIORIDADE_NO_CLUBE`). */
+  prioridade: number
+}
+
+/** Pesos da certeza de que o jogador esta no clube (somados). */
+export const PRIORIDADE_NO_CLUBE = {
+  /** Jogou pelo clube nas sumulas da CBF de 2026 (ou o elenco veio da propria CBF). */
+  sumulaCbf: 4,
+  /** O elenco do clube no patch do Brasfoot tem o jogador. */
+  patch: 2,
+  /** A fonte deu numero de camisa (emprestados costumam vir listados sem numero). */
+  numero: 1,
+} as const
+
+/** Mesma pessoa: mesma data exata de nascimento e mesmo artigo ou nomes que batem com nota >= 2. */
+export function mesmaPessoa(a: OcorrenciaJogador, b: OcorrenciaJogador): boolean {
+  if (!a.nascimentoExato || a.nascimentoExato !== b.nascimentoExato) return false
+  if (a.artigo && a.artigo === b.artigo) return true
+  const nota = (x: OcorrenciaJogador, y: OcorrenciaJogador): number =>
+    Math.max(semelhancaDeNome(x.nome, x.nomeCompleto, y.nome), semelhancaDeNome(x.nome, x.nomeCompleto, y.nomeCompleto ?? ''))
+  return Math.max(nota(a, b), nota(b, a)) >= 2
+}
+
+/**
+ * Indices a remover para que cada pessoa fique em um clube so (paginas velhas e emprestimos fazem o
+ * mesmo jogador aparecer em dois elencos). Fica a ocorrencia de maior prioridade; no empate, a
+ * primeira da lista. Deterministico.
+ */
+export function repetidosParaRemover(lista: readonly OcorrenciaJogador[]): Set<number> {
+  const porData = new Map<string, number[]>()
+  lista.forEach((o, i) => {
+    if (!o.nascimentoExato) return
+    porData.set(o.nascimentoExato, [...(porData.get(o.nascimentoExato) ?? []), i])
+  })
+  const remover = new Set<number>()
+  for (const indices of porData.values()) {
+    if (indices.length < 2) continue
+    // Grupos da mesma pessoa (uniao transitiva, na ordem da lista).
+    const grupo = new Map<number, number>(indices.map((i) => [i, i]))
+    const raiz = (i: number): number => {
+      let r = i
+      while (grupo.get(r) !== r) r = grupo.get(r) as number
+      return r
+    }
+    for (let x = 0; x < indices.length; x++)
+      for (let y = x + 1; y < indices.length; y++) {
+        const [i, k] = [indices[x], indices[y]]
+        if (mesmaPessoa(lista[i], lista[k])) {
+          const [ri, rk] = [raiz(i), raiz(k)]
+          if (ri !== rk) grupo.set(Math.max(ri, rk), Math.min(ri, rk))
+        }
+      }
+    const membros = new Map<number, number[]>()
+    for (const i of indices) membros.set(raiz(i), [...(membros.get(raiz(i)) ?? []), i])
+    for (const m of membros.values()) {
+      if (m.length < 2) continue
+      const fica = m.reduce((melhor, i) => (lista[i].prioridade > lista[melhor].prioridade ? i : melhor), m[0])
+      for (const i of m) if (i !== fica) remover.add(i)
+    }
+  }
+  return remover
 }

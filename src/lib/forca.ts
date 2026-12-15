@@ -13,7 +13,7 @@
 // - Todos os numeros do balanceamento ficam em BALANCEAMENTO_FORCA: ajuste ali.
 // - Evolui ate os 34 anos; declina a partir dos 35 (decisao do dono em 2026-12-14).
 
-import { criarRng, hashSeed, type Rng } from './prng'
+import { criarRng, hashSeed, type Rng } from './prng.ts'
 
 // ---------------------------------------------------------------------------
 // ESTRUTURA DE DADOS

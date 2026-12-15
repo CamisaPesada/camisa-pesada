@@ -18,6 +18,9 @@ import {
   posicaoDoPatch,
   semelhancaDeNome,
   meioGenerico,
+  mesmaPessoa,
+  repetidosParaRemover,
+  type OcorrenciaJogador,
   siglaAutomatica,
   slug,
   type CandidatoPosicao,
@@ -291,5 +294,36 @@ describe('siglaAutomatica', () => {
     expect(b).toBe('UNI')
     expect(c).not.toBe('UNI')
     expect(c).toMatch(/^[A-Z]{3}$/)
+  })
+})
+
+describe('jogador repetido em dois clubes', () => {
+  const o = (nome: string, nascimentoExato: string | null, prioridade: number, extra: Partial<OcorrenciaJogador> = {}): OcorrenciaJogador => ({
+    nome,
+    nomeCompleto: null,
+    nascimentoExato,
+    artigo: null,
+    prioridade,
+    ...extra,
+  })
+
+  it('reconhece a mesma pessoa pelo nome e pela data exata', () => {
+    expect(mesmaPessoa(o('Hulk', '1986-07-25', 0), o('Hulk', '1986-07-25', 0, { nomeCompleto: 'Givanildo Vieira de Sousa' }))).toBe(true)
+    expect(mesmaPessoa(o('Rossi', '1995-08-21', 0, { nomeCompleto: 'Agustin Rossi' }), o('Agustin Rossi', '1995-08-21', 0))).toBe(true)
+  })
+
+  it('nao junta homonimos de datas diferentes nem datas tiradas da idade', () => {
+    expect(mesmaPessoa(o('Vitinho', '2001-07-01', 0), o('Vitinho', '2001-08-02', 0))).toBe(false)
+    expect(mesmaPessoa(o('Vitinho', null, 0), o('Vitinho', null, 0))).toBe(false)
+    expect(mesmaPessoa(o('Pedro Silva', '2000-01-01', 0), o('Joao Souza', '2000-01-01', 0))).toBe(false)
+  })
+
+  it('junta pelo mesmo artigo da Wikipedia mesmo com nomes escritos diferente', () => {
+    expect(mesmaPessoa(o('Tiquinho', '1991-01-17', 0, { artigo: 'Tiquinho Soares' }), o('Francisco Soares', '1991-01-17', 0, { artigo: 'Tiquinho Soares' }))).toBe(true)
+  })
+
+  it('fica so a ocorrencia de maior prioridade e, no empate, a primeira', () => {
+    const lista = [o('Hulk', '1986-07-25', 1), o('Hulk', '1986-07-25', 6), o('Outro', '1986-07-25', 9), o('Mina', '1995-03-28', 1), o('Mina', '1995-03-28', 1)]
+    expect([...repetidosParaRemover(lista)].sort()).toEqual([0, 4])
   })
 })

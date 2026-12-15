@@ -24,6 +24,9 @@ import {
   SIGLAS_DE_PAISES,
   caracteristicaDoPatch,
   casarElencos,
+  repetidosParaRemover,
+  PRIORIDADE_NO_CLUBE,
+  type OcorrenciaJogador,
   nascimentoPelaIdadeDoPatch,
   posicaoCombinaComPatch,
   posicaoDoPatch,
@@ -122,6 +125,8 @@ interface JogadorPatch {
   nacionalidade: string
   caracteristicas: string[]
   estrela: boolean
+  destaque: boolean
+  potencial: number | null
 }
 interface ClubePatch {
   nome: string
@@ -161,6 +166,12 @@ interface Rascunho {
   artigo: string | null
   caracteristicas: Caracteristica[]
   estrela: boolean
+  destaque: boolean
+  potencial: number | null
+  /** Data de nascimento exata dada pela fonte (a tirada da idade do patch nao conta). */
+  nascimentoExato: string | null
+  /** O elenco do clube no patch do Brasfoot tem este jogador. */
+  estaNoPatch: boolean
 }
 
 function campoFicha(ficha: Ficha | undefined, ...nomes: string[]): string {
@@ -222,6 +233,10 @@ function rascunhoWiki(
     artigo: j.artigo ?? null,
     caracteristicas: [],
     estrela: false,
+    destaque: false,
+    potencial: null,
+    nascimentoExato: nascimento,
+    estaNoPatch: false,
   }
 }
 
@@ -231,12 +246,13 @@ function rascunhoCbf(a: AtletaCbf): Rascunho | null {
   const nome = limparNome(a.apelido || a.nome)
   const completo = limparNome(a.nome)
   const gols = a.partidas_ano ? (a.gols_ano ?? 0) / a.partidas_ano : null
+  const nascimento = nascimentoDoTexto(a.nascimento ?? '')
   return {
     nome,
     nomeCompleto: completo !== nome ? completo : null,
     candidato: { posicao: a.goleiro ? 'GOL' : null, grupo: null, numero: a.numero_titular_mais_usado, golsPorJogo: gols },
     secundarias: [],
-    nascimento: nascimentoDoTexto(a.nascimento ?? ''),
+    nascimento,
     idadeSeFaltar:
       a.titular >= REGRAS_BASE_REAL.titularidadesDeTitular ? REGRAS_BASE_REAL.idadeEstimadaTitular : REGRAS_BASE_REAL.idadeEstimadaReserva,
     nacionalidade: null,
@@ -248,10 +264,16 @@ function rascunhoCbf(a: AtletaCbf): Rascunho | null {
     artigo: null,
     caracteristicas: [],
     estrela: false,
+    destaque: a.titular >= REGRAS_BASE_REAL.titularidadesDeTitular,
+    potencial: null,
+    nascimentoExato: nascimento,
+    estaNoPatch: false,
   }
 }
 
 // --- patch do Brasfoot --------------------------------------------------------------------------
+const potencialValido = (n: number | null): number | null => (Number.isInteger(n) && n !== null && n >= 0 && n <= 10 ? n : null)
+
 const caracteristicasDo = (p: JogadorPatch): Caracteristica[] =>
   p.caracteristicas.map(caracteristicaDoPatch).filter((c): c is Caracteristica => c !== null)
 
@@ -276,6 +298,10 @@ function rascunhoPatch(p: JogadorPatch, paisClube: string): Rascunho | null {
     artigo: null,
     caracteristicas,
     estrela: p.estrela,
+    destaque: p.destaque,
+    potencial: potencialValido(p.potencial),
+    nascimentoExato: null,
+    estaNoPatch: true,
   }
 }
 
@@ -300,6 +326,10 @@ function completarComPatch(r: Rascunho, p: JogadorPatch): Rascunho {
     pe: r.pe ?? peDoTexto(p.pe),
     caracteristicas,
     estrela: p.estrela,
+    // Titular de verdade nas sumulas da CBF vale mais que a escalacao do patch
+    destaque: r.fonte === 'cbf' ? r.destaque : p.destaque,
+    potencial: potencialValido(p.potencial),
+    estaNoPatch: true,
   }
 }
 
@@ -395,7 +425,10 @@ const meioGenericoDo = (lista: readonly JogadorWiki[]): Posicao | null => meioGe
 
 const ORDEM_POSICAO: Readonly<Record<Posicao, number>> = { GOL: 0, LAT: 1, ZAG: 2, VOL: 3, MEI: 4, ATA: 5 }
 
-function finalizarElenco(clube: ClubeReal, rascunhos: Rascunho[]): JogadorReal[] {
+/** Cada jogador montado, na mesma ordem de `jogadores`, para a regra de repetidos entre clubes. */
+const ocorrencias: OcorrenciaJogador[] = []
+
+function finalizarElenco(clube: ClubeReal, rascunhos: Rascunho[], escalados: readonly Escalado[] | undefined): JogadorReal[] {
   // Mesmo jogador listado duas vezes no mesmo clube: fica a 1a ocorrencia.
   const vistos = new Set<string>()
   const unicos = rascunhos.filter((r) => {
@@ -404,6 +437,17 @@ function finalizarElenco(clube: ClubeReal, rascunhos: Rascunho[]): JogadorReal[]
     vistos.add(chave)
     return true
   })
+  const jogouEm2026 = new Set(
+    escalados
+      ? casarElencos(
+          unicos,
+          escalados.map((e) => e.apelido || e.nome),
+        )
+          .filter((x) => x.nota >= 2)
+          .map((x) => x.a)
+      : [],
+  )
+  const ocorrenciaDe = new Map<string, OcorrenciaJogador>()
   const posicoes = completarPosicoes(
     unicos.map((r) => r.candidato),
     clube.pais,
@@ -419,6 +463,16 @@ function finalizarElenco(clube: ClubeReal, rascunhos: Rascunho[]): JogadorReal[]
     for (let n = 2; ids.has(id); n++) id = `${base}-${n}`
     ids.add(id)
     const posicao = posicoes[i].posicao
+    ocorrenciaDe.set(id, {
+      nome: r.nome,
+      nomeCompleto: r.nomeCompleto,
+      nascimentoExato: r.nascimentoExato,
+      artigo: r.artigo,
+      prioridade:
+        (r.fonte === 'cbf' || jogouEm2026.has(i) ? PRIORIDADE_NO_CLUBE.sumulaCbf : 0) +
+        (r.estaNoPatch ? PRIORIDADE_NO_CLUBE.patch : 0) +
+        (r.numero !== null ? PRIORIDADE_NO_CLUBE.numero : 0),
+    })
     return {
       id,
       clubeId: clube.id,
@@ -435,10 +489,14 @@ function finalizarElenco(clube: ClubeReal, rascunhos: Rascunho[]): JogadorReal[]
       artigo: r.artigo,
       caracteristicas: r.caracteristicas,
       estrela: r.estrela,
+      destaque: r.destaque,
+      potencial: r.potencial,
       estimados,
     }
   })
-  return jogadores.sort((a, b) => ORDEM_POSICAO[a.posicao] - ORDEM_POSICAO[b.posicao] || (a.numero ?? 999) - (b.numero ?? 999))
+  jogadores.sort((a, b) => ORDEM_POSICAO[a.posicao] - ORDEM_POSICAO[b.posicao] || (a.numero ?? 999) - (b.numero ?? 999))
+  for (const j of jogadores) ocorrencias.push(ocorrenciaDe.get(j.id) as OcorrenciaJogador)
+  return jogadores
 }
 
 // --- montagem ---------------------------------------------------------------------------------
@@ -508,7 +566,7 @@ for (const c of brasil) {
     ...dadosDoClube(doPatch),
   }
   clubes.push(clube)
-  jogadores.push(...finalizarElenco(clube, rascunhos))
+  jogadores.push(...finalizarElenco(clube, rascunhos, escalacoes[c.clube]))
 }
 const nomesNasCopas = [...copasDoBrasil.keys()].filter((n) => !brasil.some((c) => c.clube === n))
 if (nomesNasCopas.length) throw new Error(`Clubes das copas sem correspondencia: ${nomesNasCopas.join(', ')}`)
@@ -534,8 +592,16 @@ for (const c of estrangeiros) {
     ...dadosDoClube(doPatch),
   }
   clubes.push(clube)
-  jogadores.push(...finalizarElenco(clube, rascunhos))
+  jogadores.push(...finalizarElenco(clube, rascunhos, undefined))
 }
+
+// A mesma pessoa em dois clubes (pagina velha ou emprestimo): fica so no clube mais confiavel.
+const repetidos = repetidosParaRemover(ocorrencias)
+const nomeDoClube = new Map(clubes.map((c) => [c.id, c.nome]))
+const removidos = jogadores.filter((_, i) => repetidos.has(i)).map((j) => `${j.nome} (${nomeDoClube.get(j.clubeId)})`)
+const semRepetidos = jogadores.filter((_, i) => !repetidos.has(i))
+jogadores.length = 0
+jogadores.push(...semRepetidos)
 
 const base: BaseReal = {
   versao: 1,
@@ -571,6 +637,7 @@ console.log(
   `com pe: ${jogadores.filter((j) => j.pe).length}, com caracteristicas: ${jogadores.filter((j) => j.caracteristicas.length).length}, ` +
     `elencos do patch: ${clubes.filter((c) => c.fonte === FONTE_PATCH).map((c) => c.nome).join(', ') || 'nenhum'}`,
 )
+console.log(`repetidos em outro clube (removidos ${removidos.length}): ${removidos.join(', ') || 'nenhum'}`)
 for (const c of clubes) {
   const l = porClube.get(c.id) ?? []
   const pos = (['GOL', 'LAT', 'ZAG', 'VOL', 'MEI', 'ATA'] as const).map((p) => l.filter((j) => j.posicao === p).length).join('/')

@@ -1,7 +1,7 @@
 // Confere o arquivo gerado por `ferramentas/montarBaseReal.ts` (nunca editar a mao: Regra R2.8).
 import { describe, expect, it } from 'vitest'
 import { CLUBES_POR_DIVISAO, DIVISOES } from '../lib/divisoes'
-import { CARACTERISTICAS, idadeEm, SIGLAS_DE_PAISES, type BaseReal } from '../lib/baseReal'
+import { CARACTERISTICAS, idadeEm, nascimentoPelaIdadeDoPatch, REGRAS_BASE_REAL, SIGLAS_DE_PAISES, type BaseReal } from '../lib/baseReal'
 import { POSICOES } from '../tipos/dominio'
 import texto from './baseReal.json?raw'
 
@@ -59,6 +59,23 @@ describe('base real', () => {
     expect(brasileiros.every((c) => c.cores !== null && c.nivel !== null)).toBe(true)
   })
 
+  it('cada pessoa esta em um clube so (mesmo artigo da Wikipedia ou mesmo nome e data exata)', () => {
+    const porArtigo = new Map<string, string>()
+    const porNomeEData = new Map<string, string>()
+    for (const j of base.jogadores) {
+      if (j.artigo) {
+        expect(porArtigo.get(j.artigo) ?? j.clubeId, `${j.artigo} em dois clubes`).toBe(j.clubeId)
+        porArtigo.set(j.artigo, j.clubeId)
+      }
+      // So data exata: a tirada da idade do patch (sempre 1o de julho) pode coincidir entre homonimos
+      const ano = Number(j.nascimento.slice(0, 4))
+      if (j.estimados.includes('nascimento') || j.nascimento === nascimentoPelaIdadeDoPatch(REGRAS_BASE_REAL.anoDasIdadesDoPatch - ano)) continue
+      const chave = `${j.nome}|${j.nascimento}`
+      expect(porNomeEData.get(chave) ?? j.clubeId, `${chave} em dois clubes`).toBe(j.clubeId)
+      porNomeEData.set(chave, j.clubeId)
+    }
+  })
+
   it('todo jogador tem dados validos', () => {
     const clubes = new Set(base.clubes.map((c) => c.id))
     for (const j of base.jogadores) {
@@ -72,6 +89,7 @@ describe('base real', () => {
       expect(idade >= 15 && idade <= 48, `${j.id} tem ${idade} anos`).toBe(true)
       expect(j.nacionalidade, j.id).toMatch(/^[A-Z]{3}$/)
       if (j.alturaCm !== null) expect(j.alturaCm >= 150 && j.alturaCm <= 215, j.id).toBe(true)
+      if (j.potencial !== null) expect(Number.isInteger(j.potencial) && j.potencial >= 0 && j.potencial <= 10, j.id).toBe(true)
       expect(j.caracteristicas.length <= 2 && j.caracteristicas.every((c) => CARACTERISTICAS.includes(c)), j.id).toBe(true)
     }
   })

@@ -1,6 +1,8 @@
 # Extrai da planilha DADOS.xlsx (patch de dados do Brasfoot feito por fa, uso autorizado pelo autor)
 # so os clubes que existem na base real, ligados pela tabela `patch_clubes.json` (id do clube -> codigo
 # do clube no patch). Juniores ficam de fora (a base so tem o elenco principal).
+# "Status" (0/1) e "Hash" (0 a 10) sao o destaque e o potencial da especificacao de forca do dono
+# (a planilha anota que o Hash e limitado a 10 para estrelas acima de 8, a mesma regra do potencial).
 # Uso: python3 -I extrair_patch.py <DADOS.xlsx> <patch_clubes.json> <saida patch_brasfoot.json>
 import json, sys
 import openpyxl
@@ -34,7 +36,7 @@ for j in linhas(livro["Jogadores e Atributos"]):
     clubes[ref]["jogadores"].append({
         "nome": j["Nome do jogador"].strip(), "idade": j["Idade"] or None, "posicao": j["Posição"], "pe": j["Lado/pé preferido"],
         "nacionalidade": j["Nacionalidade"], "caracteristicas": [x for x in (texto(j["Característica 1"]), texto(j["Característica 2"])) if x],
-        "estrela": j["Estrela"] == "Sim",
+        "estrela": j["Estrela"] == "Sim", "destaque": j["Status (bruto)"] == 1, "potencial": j["Hash (bruto, 0-10)"],
     })
 faltando = sorted(pedidos - set(clubes))
 if faltando: raise SystemExit(f"Clubes da tabela que nao existem na planilha: {faltando}")
