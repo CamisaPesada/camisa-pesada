@@ -41,6 +41,8 @@ export interface ClubeReal {
   reputacao: number | null
   /** Escudo real em pixel art 32x32 (convertido do arquivo da Wikipedia); null se nao houver. */
   escudo: Escudo | null
+  /** Cidade-sede e coordenadas (clubes brasileiros: Lobby e Mapa do Brasil); null nos estrangeiros. */
+  sede: { cidade: string; lat: number; lng: number } | null
 }
 
 export interface JogadorReal {

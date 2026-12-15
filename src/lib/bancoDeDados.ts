@@ -153,6 +153,7 @@ export function uniformeDoClubeReal(clube: Pick<ClubeReal, 'cores'>): Uniforme {
 /** Tudo o que a tela precisa, montado uma vez quando os dados chegam. */
 export interface BancoMontado {
   base: BaseReal
+  atributos: ArquivoAtributos
   linhas: LinhaJogador[]
   clubesDoGrupo: Readonly<Record<GrupoBanco, ClubeReal[]>>
   clube: (id: string) => ClubeReal | undefined
@@ -179,6 +180,7 @@ export function montarBanco(base: BaseReal, atributos: ArquivoAtributos): BancoM
   }
   return {
     base,
+    atributos,
     linhas,
     clubesDoGrupo,
     clube: (id) => clubes.get(id),

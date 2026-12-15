@@ -169,7 +169,7 @@ create table if not exists public.jogadores (
   constraint jogadores_potencial_valido check (potencial between 40 and 99),
   constraint jogadores_idade_valida check (idade between 15 and 45),
   constraint jogadores_tracos_validos check (tracos <@ array['copero', 'lider', 'irregular', 'canela_vidro']::text[]),
-  constraint jogadores_origem_valida check (origem in ('importado', 'ficticio', 'base', 'ia')),
+  constraint jogadores_origem_valida check (origem in ('importado', 'ficticio', 'base', 'ia', 'real')),
   constraint jogadores_energia_valida check (energia between 0 and 100),
   constraint jogadores_moral_valida check (moral between 0 and 100)
 );
@@ -455,6 +455,21 @@ alter table public.classificacao add constraint classificacao_divisao_valida che
 -- 2026-12-14: Serie C no formato real de 2027 (24 clubes; A e B continuam com 20)
 alter table public.clubes drop constraint if exists clubes_vaga_valida;
 alter table public.clubes add constraint clubes_vaga_valida check (vaga between 1 and 20 or (divisao = 'C' and vaga between 1 and 24));
+-- 2026-12-15: passo 5, clubes e jogadores REAIS (Secao 9 do CLAUDE.md). A liga nasce com os 64
+-- clubes brasileiros reais (real_id = id em src/dados/baseReal.json, forca_real = media dos 11
+-- melhores OVR) e os seus elencos (jogadores.real_id = ficha de atributos congelada; clube_real =
+-- clube de origem na base, usado so para distribuir os elencos).
+alter table public.clubes add column if not exists real_id text;
+alter table public.clubes add column if not exists forca_real smallint;
+alter table public.jogadores add column if not exists real_id text;
+alter table public.jogadores add column if not exists clube_real text;
+alter table public.jogadores drop constraint if exists jogadores_origem_valida;
+alter table public.jogadores add constraint jogadores_origem_valida check (origem in ('importado', 'ficticio', 'base', 'ia', 'real'));
+alter table public.jogadores drop constraint if exists jogadores_real_coerente;
+alter table public.jogadores add constraint jogadores_real_coerente check ((origem = 'real') = (real_id is not null));
+alter table public.clubes drop constraint if exists clubes_forca_real_valida;
+alter table public.clubes add constraint clubes_forca_real_valida check (forca_real is null or forca_real between 1 and 99);
+create unique index if not exists clubes_real_unico on public.clubes (liga_id, real_id) where real_id is not null;
 
 -- ---------------------------------------------------------------------
 -- 8. ATUALIZACAO AUTOMATICA DE atualizado_em
@@ -609,6 +624,7 @@ declare
   v_clube public.clubes;
   v_liga public.ligas;
   v_sigla text := upper(btrim(p_sigla));
+  v_era_real boolean;
 begin
   if v_uid is null or not exists (select 1 from public.perfis where id = v_uid) then
     raise exception 'Entre com seu apelido antes de assumir uma vaga.';
@@ -630,6 +646,18 @@ begin
   end if;
   if exists (select 1 from public.clubes where liga_id = v_clube.liga_id and dono_id = v_uid) then
     raise exception 'Você já comanda um clube nesta liga.';
+  end if;
+  -- Clube real: o amigo entra no lugar do clube real MAIS FRACO da Serie C ainda da IA
+  -- (empate: a maior vaga). Mesma regra de proximoClubeASair em src/lib/ligaReal.ts.
+  v_era_real := v_clube.real_id is not null;
+  if v_era_real and exists (
+    select 1 from public.clubes o
+    where o.liga_id = v_clube.liga_id and o.divisao = 'C' and o.dono_id is null
+      and o.real_id is not null and o.id <> v_clube.id
+      and (coalesce(o.forca_real, 0) < coalesce(v_clube.forca_real, 0)
+        or (coalesce(o.forca_real, 0) = coalesce(v_clube.forca_real, 0) and o.vaga > v_clube.vaga))
+  ) then
+    raise exception 'Os técnicos entram no lugar do clube real mais fraco da Série C. Atualize a tela e tente de novo.';
   end if;
   if char_length(btrim(p_nome)) < 3 or char_length(btrim(p_nome)) > 28 then
     raise exception 'O nome do clube precisa ter entre 3 e 28 caracteres.';
@@ -655,15 +683,57 @@ begin
     uniforme_reserva = p_uniforme_reserva,
     caixa = v_liga.orcamento_inicial,
     forja_concluida = false,
-    arquetipo = null
+    arquetipo = null,
+    -- o clube real sai da liga: o amigo ganha um clube novo (estadio e fundacao proprios)
+    real_id = null,
+    forca_real = null,
+    fundacao = case when v_era_real then extract(year from now())::integer else fundacao end,
+    lema = case when v_era_real then '' else lema end,
+    nome_estadio = case when v_era_real then 'Campo Municipal de ' || btrim(p_cidade) else nome_estadio end
   where id = p_clube
   returning * into v_clube;
+
+  -- O elenco real do clube que saiu vai para o Leilao inicial (jogadores livres)
+  if v_era_real then
+    update public.jogadores set clube_id = null where clube_id = p_clube;
+  end if;
 
   insert into public.extrato_financeiro (liga_id, clube_id, temporada, rodada, tipo, descricao, valor)
   values (v_liga.id, v_clube.id, v_liga.temporada_atual, null, 'orcamento_inicial',
           'Orçamento inicial da diretoria', v_liga.orcamento_inicial);
 
   return v_clube;
+end;
+$$;
+
+-- ---------------------------------------------------------------------
+-- 11b. RPC: ENTREGAR OS ELENCOS REAIS AOS SEUS CLUBES (criacao da liga)
+--  O navegador so grava jogadores LIVRES (policy jogadores_criacao). Esta funcao liga cada
+--  jogador real ao clube real de origem (clube_real = real_id), so para o criador, no lobby e
+--  antes de qualquer amigo assumir uma vaga. Devolve quantos jogadores foram entregues.
+-- ---------------------------------------------------------------------
+create or replace function public.distribuir_elencos_reais(p_liga uuid)
+returns integer
+language plpgsql
+security definer
+set search_path = public
+as $$
+declare
+  v_total integer;
+begin
+  if not public.liga_em_lobby_do_criador(p_liga) then
+    raise exception 'Só o criador da liga, ainda no lobby, monta os elencos reais.';
+  end if;
+  if exists (select 1 from public.clubes where liga_id = p_liga and dono_id is not null) then
+    raise exception 'Os elencos reais são montados antes de qualquer amigo assumir uma vaga.';
+  end if;
+  update public.jogadores j set clube_id = c.id
+  from public.clubes c
+  where j.liga_id = p_liga and c.liga_id = p_liga
+    and j.clube_id is null and j.origem = 'real' and j.clube_real is not null
+    and c.real_id = j.clube_real and c.dono_id is null;
+  get diagnostics v_total = row_count;
+  return v_total;
 end;
 $$;
 
@@ -789,6 +859,8 @@ revoke all on function public.entrar_com_apelido(text, text) from public, anon;
 grant execute on function public.entrar_com_apelido(text, text) to authenticated;
 revoke all on function public.assumir_vaga(uuid, text, text, text, text, double precision, double precision, jsonb, jsonb, jsonb) from public, anon;
 grant execute on function public.assumir_vaga(uuid, text, text, text, text, double precision, double precision, jsonb, jsonb, jsonb) to authenticated;
+revoke all on function public.distribuir_elencos_reais(uuid) from public, anon;
+grant execute on function public.distribuir_elencos_reais(uuid) to authenticated;
 revoke all on function public.eh_membro_liga(uuid) from public, anon;
 grant execute on function public.eh_membro_liga(uuid) to authenticated;
 revoke all on function public.eh_criador_liga(uuid) from public, anon;

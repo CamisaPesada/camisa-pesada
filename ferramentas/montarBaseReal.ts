@@ -524,6 +524,14 @@ const escudoReal = (chave: string): ClubeReal['escudo'] => {
   return { versao: 2, pixels }
 }
 
+// Cidade-sede dos clubes brasileiros (Lobby e Mapa do Brasil): todo clube brasileiro precisa estar la
+const sedes = ler<{ sedes: Record<string, [string, number, number]> }>('sedes_clubes.json').sedes
+const sedeDo = (clube: string): ClubeReal['sede'] => {
+  const s = sedes[clube]
+  if (!s) throw new Error(`Clube sem cidade-sede em dados/coleta/sedes_clubes.json: ${clube}`)
+  return { cidade: s[0], lat: s[1], lng: s[2] }
+}
+
 /** Clube do patch ligado a um clube da base (a tabela tem que cobrir todos os clubes). */
 function clubeNoPatch(id: string): ClubePatch | undefined {
   if (!(id in patchDoClube)) throw new Error(`Clube fora de dados/coleta/patch_clubes.json: ${id}`)
@@ -574,6 +582,7 @@ for (const c of brasil) {
     divisao: c.serie,
     copas: copasDoBrasil.get(c.clube) ?? [],
     escudo: escudoReal(c.clube),
+    sede: sedeDo(c.clube),
     fonte: elencoDoPatch
       ? FONTE_PATCH
       : usarCbf
@@ -606,6 +615,7 @@ for (const c of estrangeiros) {
     copas: [...new Set(c.copas.map((x) => COPA_DA_LISTA[x]))].sort(),
     fonte: `Wikipedia (es): ${c.fonte ?? c.artigo}`,
     escudo: escudoReal(`${c.pais}|${c.clube}`),
+    sede: null,
     ...dadosDoClube(doPatch),
   }
   clubes.push(clube)

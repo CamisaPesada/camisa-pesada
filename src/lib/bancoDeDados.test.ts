@@ -15,7 +15,8 @@ import {
 
 const clube = (id: string, extra: Partial<ClubeReal> = {}): ClubeReal => ({
   id, nome: id, sigla: id.slice(0, 3).toUpperCase(), pais: 'BRA', uf: 'RJ', divisao: 'A', copas: [], fonte: '',
-  cores: { primaria: '#b01818', secundaria: '#101018' }, estadio: null, nivel: 18, reputacao: 4, escudo: null, ...extra,
+  cores: { primaria: '#b01818', secundaria: '#101018' }, estadio: null, nivel: 18, reputacao: 4, escudo: null,
+  sede: { cidade: 'Rio de Janeiro', lat: -22.91, lng: -43.17 }, ...extra,
 })
 const jogador = (id: string, clubeId: string, nome: string, posicao: JogadorReal['posicao'], extra: Partial<JogadorReal> = {}): JogadorReal => ({
   id, clubeId, nome, nomeCompleto: null, posicao, posicoesSecundarias: [], nascimento: '1997-06-20', nacionalidade: 'BRA',
