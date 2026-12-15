@@ -14,7 +14,10 @@ import {
   siglaSugerida,
   sortearEscolhas,
   uniformesProvisorios,
+  PASSO_ARQUETIPO,
   PASSO_RESERVA,
+  PASSOS_FORJA,
+  ULTIMO_PASSO,
   type RascunhoForja,
 } from './forja'
 import { problemaNaIdentidade } from './identidadeClube'
@@ -45,6 +48,11 @@ describe('Rascunho inicial da Forja', () => {
   it('cidade fora da lista cai na capital de SP', () => {
     const r = rascunhoInicial({ ...ctx, clube: { ...vaga, estado: 'XX', cidade: 'Lugar Nenhum' } })
     expect([r.estado, r.cidade]).toEqual(['SP', 'São Paulo'])
+  })
+
+  it('o proprio clube abre com o contrato que ja assinou', () => {
+    const meu = { ...vaga, donoId: 'p1', ehIa: false, arquetipo: 'paizao' as const }
+    expect(rascunhoInicial({ ...ctx, clube: meu }).arquetipo).toBe('paizao')
   })
 
   it('o proprio clube abre com a receita salva', () => {
@@ -107,6 +115,20 @@ describe('Rascunho no navegador (sobrevive ao F5)', () => {
   it('rascunho de antes do Estudio de Uniformes ganha os uniformes do clube', () => {
     const { titular: _t, reserva: _r, ...antigo } = r
     expect(ler(JSON.stringify(antigo))).toEqual({ ...r, ...doClube })
+  })
+
+  it('guarda o contrato escolhido no passo 8 (o ultimo passo)', () => {
+    expect(PASSOS_FORJA[PASSO_ARQUETIPO]).toBe('Arquétipo')
+    expect(ULTIMO_PASSO).toBe(PASSO_ARQUETIPO)
+    expect(r.arquetipo).toBeNull()
+    const escolhido = { ...r, passo: PASSO_ARQUETIPO, arquetipo: 'olheiro' as const }
+    expect(ler(JSON.stringify(escolhido))).toEqual(escolhido)
+  })
+
+  it('rascunho de antes dos Arquetipos (ou com arquetipo que nao existe) volta sem contrato', () => {
+    const { arquetipo: _a, ...antigo } = r
+    expect(ler(JSON.stringify(antigo))).toEqual(r)
+    expect(ler(JSON.stringify({ ...r, arquetipo: 'presidente' }))?.arquetipo).toBeNull()
   })
 
   it('lixo ou versao antiga e ignorado', () => {

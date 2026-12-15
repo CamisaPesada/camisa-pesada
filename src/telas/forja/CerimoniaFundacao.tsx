@@ -1,20 +1,32 @@
-// Cerimonia de Fundacao: o escudo e os uniformes sao revelados com fanfarra 16-bit e fogos de
-// artificio em pixel art nas cores do clube, e o Eurico comenta.
+// Cerimonia de Fundacao: o escudo, os uniformes e o contrato do tecnico sao revelados com fanfarra
+// 16-bit e fogos de artificio em pixel art nas cores do clube, e o Eurico comenta.
 import { Home, Users } from 'lucide-react'
 import { useEffect, useMemo } from 'react'
 import { BonecoPixel } from '../../componentes/BonecoPixel'
 import { CamisaPixel } from '../../componentes/CamisaPixel'
+import { ContratoTecnico } from '../../componentes/ContratoTecnico'
 import { EscudoPixel } from '../../componentes/EscudoPixel'
 import { FogosPixel } from '../../componentes/FogosPixel'
 import { RetratoTutor } from '../../componentes/Tutor'
 import { NOME_TUTOR } from '../../contexto/dicas'
+import { INFO_ARQUETIPO } from '../../lib/arquetipos'
 import type { Aparencia } from '../../lib/boneco'
 import { hashSeed } from '../../lib/prng'
 import { navegar } from '../../lib/rota'
 import { som } from '../../lib/som'
-import type { DadosIdentidade } from '../../tipos/dominio'
+import type { Arquetipo, DadosIdentidade } from '../../tipos/dominio'
 
-export function CerimoniaFundacao({ ligaId, clube, aparencia }: { ligaId: string; clube: DadosIdentidade; aparencia: Aparencia }) {
+/** O que a Forja entrega para a festa. */
+export interface Fundacao {
+  clube: DadosIdentidade
+  aparencia: Aparencia
+  arquetipo: Arquetipo
+  /** Apelido do tecnico, que assina o contrato. */
+  assinatura: string
+}
+
+export function CerimoniaFundacao({ ligaId, fundacao }: { ligaId: string; fundacao: Fundacao }) {
+  const { clube, aparencia, arquetipo, assinatura } = fundacao
   useEffect(() => {
     // a Cerimonia abre do topo (o botao Fundar fica no fim da Forja, com a pagina rolada)
     window.scrollTo(0, 0)
@@ -24,9 +36,8 @@ export function CerimoniaFundacao({ ligaId, clube, aparencia }: { ligaId: string
   const coresFogos = useMemo(() => [...clube.uniformeTitular.cores.slice(0, 2), '#f8d030'], [clube.uniformeTitular])
   const sementeFogos = useMemo(() => hashSeed(clube.nome, clube.sigla, 'fogos'), [clube.nome, clube.sigla])
 
-  const fala2 = clube.lema
-    ? `"${clube.lema}": isso tem que pesar na camisa!`
-    : 'Agora é montar o elenco e honrar essas cores.'
+  const info = INFO_ARQUETIPO[arquetipo]
+  const fala2 = `Com ${info.nome} no comando, ${info.falaEurico}`
 
   return (
     <main className="mx-auto flex min-h-screen max-w-3xl flex-col items-center justify-center gap-6 px-3 py-8 text-center">
@@ -44,6 +55,7 @@ export function CerimoniaFundacao({ ligaId, clube, aparencia }: { ligaId: string
           {clube.sigla} • {clube.cidade}/{clube.estado} • Fundado em {clube.fundacao}
         </p>
         <p className="font-texto text-[15px] text-apagado">Estádio: {clube.nomeEstadio}</p>
+        {clube.lema && <p className="font-texto text-[16px] italic text-celeste">"{clube.lema}"</p>}
         <div className="flex items-end justify-center gap-4 border-t-4 border-dashed border-borda pt-4 sm:gap-6" aria-label="Uniformes do clube">
           <figure className="flex flex-col items-center gap-1">
             <CamisaPixel uniforme={clube.uniformeTitular} escala={3} titulo="Uniforme titular" />
@@ -54,6 +66,9 @@ export function CerimoniaFundacao({ ligaId, clube, aparencia }: { ligaId: string
             <CamisaPixel uniforme={clube.uniformeReserva} escala={3} titulo="Uniforme reserva" />
             <figcaption className="font-texto text-[13px] font-bold text-apagado">Reserva</figcaption>
           </figure>
+        </div>
+        <div className="w-full max-w-md border-t-4 border-dashed border-borda pt-4">
+          <ContratoTecnico arquetipo={arquetipo} escolhido assinatura={assinatura} compacto />
         </div>
       </div>
 

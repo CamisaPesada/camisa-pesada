@@ -4,6 +4,7 @@ import { Lock } from 'lucide-react'
 import { useMemo, useState, type ReactNode } from 'react'
 import { Dica } from '../../componentes/Dica'
 import { JanelaFicha } from '../../componentes/JanelaFicha'
+import { veOcultos } from '../../lib/arquetipos'
 import { bloqueadoPelaTrava, ELENCO_MINIMO, reservaObrigatoria } from '../../lib/economia'
 import { formatarDinheiro, formatarDinheiroCompleto } from '../../lib/formatacao'
 import { INFO_TRACOS } from '../../lib/tracos'
@@ -38,7 +39,7 @@ export function AbaMercado({ clube, liga, elenco, livres }: Props) {
   const precosLivres = useMemo(() => livres.map((j) => j.precoBase).sort((a, b) => a - b), [livres])
   const reserva = reservaObrigatoria(elenco.length, precosLivres)
   const caixaLivre = clube.caixa - reserva
-  const verTracos = clube.arquetipo === 'olheiro'
+  const verTracos = veOcultos(clube.arquetipo)
   const mercadoAberto = liga.status === 'mercado'
 
   const vitrine = livres
@@ -148,7 +149,7 @@ export function AbaMercado({ clube, liga, elenco, livres }: Props) {
           </div>
         )}
       </section>
-      {ficha !== null && <JanelaFicha realId={ficha} aoFechar={() => setFicha(null)} />}
+      {ficha !== null && <JanelaFicha realId={ficha} aoFechar={() => setFicha(null)} verOcultos={verTracos} />}
     </div>
   )
 }

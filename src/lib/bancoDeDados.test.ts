@@ -59,6 +59,8 @@ describe('Banco de Dados', () => {
     expect(l.principais.every((p) => p.valor === 84)).toBe(true)
     expect(l.idade).toBe(29)
     expect(l.valor).toBeGreaterThan(0)
+    // os 4 ocultos ficam prontos para a Visao do Olheiro
+    expect(l.ocultos.map((o) => o.atributo)).toEqual(['potencial', 'regularidade', 'jogosGrandes', 'propensaoALesao'])
     expect(() => linhaDoJogador(jogador('sem-ficha', 'flamengo', 'X', 'ATA'), atributos, base.referenciaIdade)).toThrow()
   })
 

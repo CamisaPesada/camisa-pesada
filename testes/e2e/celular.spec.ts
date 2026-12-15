@@ -29,7 +29,7 @@ test('jogo cabe na tela do celular do login ate a sede', async ({ page }) => {
   await page.locator('#forja-estadio').fill('Estádio do Celular')
   await page.getByRole('button', { name: /Assinar e continuar/ }).click()
   // Todos os passos cabem na tela, inclusive a Bancada do Artista e o Estudio de Uniformes
-  for (const titulo of ['2. Forma', '3. Fundo e cores', '4. Símbolo', '5. Retoques', '6. Uniforme titular', '7. Uniforme reserva']) {
+  for (const titulo of ['2. Forma', '3. Fundo e cores', '4. Símbolo', '5. Retoques', '6. Uniforme titular', '7. Uniforme reserva', '8. Arquétipo']) {
     await expect(page.getByRole('heading', { name: titulo })).toBeVisible()
     await semRolagemLateral(page)
     if (titulo === '5. Retoques') await page.getByRole('application', { name: /Bancada do Artista/ }).tap()
@@ -39,10 +39,16 @@ test('jogo cabe na tela do celular do login ate a sede', async ({ page }) => {
       await page.getByRole('group', { name: 'Padrão da camisa' }).getByRole('button', { name: 'Listras Verticais' }).tap()
       await semRolagemLateral(page)
     }
-    if (titulo !== '7. Uniforme reserva') await page.getByRole('button', { name: /^Avançar/ }).click()
+    if (titulo === '8. Arquétipo') {
+      await page.getByRole('button', { name: 'Contrato de O Negociador' }).tap()
+      await semRolagemLateral(page)
+    } else await page.getByRole('button', { name: /^Avançar/ }).click()
   }
-  await page.getByRole('button', { name: /Fundar o Clube/ }).click()
-  await expect(page.getByText('Cerimônia de Fundação')).toBeVisible()
+  await page.getByRole('button', { name: /Assinar e fundar o clube/ }).click()
+  // o aperto de maos cabe na tela do celular
+  await expect(page.getByRole('dialog', { name: /Aperto de mãos/ })).toBeVisible()
+  await semRolagemLateral(page)
+  await expect(page.getByText('Cerimônia de Fundação')).toBeVisible({ timeout: 10_000 })
   await semRolagemLateral(page)
   await page.getByRole('button', { name: /Ir para a Sede/ }).click()
   await expect(page).toHaveURL(/#\/sede\//)

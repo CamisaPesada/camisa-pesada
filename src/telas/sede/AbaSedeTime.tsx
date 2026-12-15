@@ -5,6 +5,8 @@ import { CamisaPixel } from '../../componentes/CamisaPixel'
 import { Dica } from '../../componentes/Dica'
 import { EscudoPixel } from '../../componentes/EscudoPixel'
 import { Modal } from '../../componentes/Modal'
+import { RetratoArquetipo } from '../../componentes/RetratoArquetipo'
+import { INFO_ARQUETIPO } from '../../lib/arquetipos'
 import { formatoDivisao, rodadasPrimeiraFase } from '../../lib/divisoes'
 import { ELENCO_MINIMO } from '../../lib/economia'
 import { formatarDinheiro } from '../../lib/formatacao'
@@ -21,12 +23,6 @@ interface Props {
   livres: Jogador[]
 }
 
-const NOME_ARQUETIPO = {
-  estrategista: 'O Estrategista',
-  negociador: 'O Negociador',
-  paizao: 'O Paizão',
-  olheiro: 'O Olheiro',
-} as const
 
 function BotaoForja({ clube, liga }: { clube: Clube; liga: LigaResumo }) {
   const situacao = situacaoEdicao(clube, liga)
@@ -77,10 +73,23 @@ function CardIdentidade({ clube, liga }: { clube: Clube; liga: LigaResumo }) {
         <p>
           <span className="text-apagado">Patrocínio:</span> {clube.uniformeTitular.patrocinio}
         </p>
-        <p>
-          <span className="text-apagado">Arquétipo:</span>{' '}
-          {clube.arquetipo ? NOME_ARQUETIPO[clube.arquetipo] : <span className="text-ouro">a definir na Forja do Clube</span>}
-        </p>
+        {clube.arquetipo ? (
+          <div className="flex items-center gap-3 pt-1" aria-label="Arquétipo do técnico">
+            <span className="shrink-0 border-4 border-sombra" style={{ background: INFO_ARQUETIPO[clube.arquetipo].fundo }}>
+              <RetratoArquetipo arquetipo={clube.arquetipo} escala={1} />
+            </span>
+            <span className="min-w-0">
+              <span className="block font-bold">{INFO_ARQUETIPO[clube.arquetipo].nome}</span>
+              <span className="block text-[13px] text-apagado">
+                {INFO_ARQUETIPO[clube.arquetipo].resumo} • {INFO_ARQUETIPO[clube.arquetipo].vale}
+              </span>
+            </span>
+          </div>
+        ) : (
+          <p>
+            <span className="text-apagado">Arquétipo:</span> <span className="text-ouro">a definir na Forja do Clube</span>
+          </p>
+        )}
       </div>
       <BotaoForja clube={clube} liga={liga} />
     </section>

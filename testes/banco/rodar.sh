@@ -19,3 +19,29 @@ for CONCEDER in on off; do
   rodar supabase_schema.sql
   rodar testes/banco/teste_regras.sql
 done
+
+# Atualizacao a partir da main (Regra R3.15) e compatibilidade com o site no ar (Regra R3.17):
+# aplica o schema da main, depois o novo por cima, e confere que toda RPC chamada pelo
+# site da main continua existindo com os mesmos parametros.
+echo "== Atualizacao a partir da main e RPCs do site no ar"
+TMP="$(mktemp -d)"
+# no GitHub Actions o checkout e raso (so o ultimo commit): busca so a ponta da main;
+# num clone completo, busca normal (para nao deixar o historico local raso)
+RASO="$(git rev-parse --is-shallow-repository)"
+if { [ "${RASO}" = true ] && git fetch -q --depth=1 origin main; } || { [ "${RASO}" != true ] && git fetch -q origin main; }; then
+  git show FETCH_HEAD:supabase_schema.sql > "${TMP}/schema_main.sql"
+  git show FETCH_HEAD:src/dados/repoSupabase.ts > "${TMP}/repo_main.ts"
+  python3 testes/banco/rpcs_da_main.py "${TMP}/repo_main.ts" > "${TMP}/conferencia.sql"
+  psql -v ON_ERROR_STOP=1 -q -d postgres -c "drop database if exists ${BANCO}"
+  psql -v ON_ERROR_STOP=1 -q -d postgres -c "create database ${BANCO}"
+  rodar() { psql -v ON_ERROR_STOP=1 -v conceder_tabelas=off -q -d "${BANCO}" -f "$1"; }
+  rodar testes/banco/stub_supabase.sql
+  rodar "${TMP}/schema_main.sql"
+  rodar supabase_schema.sql
+  cat testes/banco/compatibilidade.sql "${TMP}/conferencia.sql" > "${TMP}/tudo.sql"
+  rodar "${TMP}/tudo.sql"
+else
+  echo "Sem acesso a origin/main: teste de atualizacao pulado." >&2
+  exit 1
+fi
+rm -rf "${TMP}"

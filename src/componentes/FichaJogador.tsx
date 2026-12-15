@@ -1,6 +1,6 @@
 // Ficha do jogador real (decisao do dono em 2026-12-15, Opcao A): OVR, melhor funcao, os 6 atributos
 // que mais pesam nela e as caracteristicas como selos. Os 43 atributos continuam no motor.
-import { Star } from 'lucide-react'
+import { Binoculars, Star } from 'lucide-react'
 import { NOME_ATRIBUTO } from '../lib/atributos'
 import type { ClubeReal } from '../lib/baseReal'
 import { NOME_CARACTERISTICA, NOME_PAIS, escudoDoClubeReal, uniformeDoClubeReal, type LinhaJogador } from '../lib/bancoDeDados'
@@ -20,8 +20,21 @@ function classeNota(valor: number): string {
   return 'text-apagado font-bold'
 }
 
-/** `moldura` falso: dentro de uma janela (Modal), que ja e uma caixa. */
-export function FichaJogador({ linha, clube, moldura = true }: { linha: LinhaJogador; clube: ClubeReal; moldura?: boolean }) {
+/**
+ * `moldura` falso: dentro de uma janela (Modal), que ja e uma caixa. `verOcultos`: o arquetipo
+ * Olheiro ve tambem os 4 atributos ocultos (Potencial, Regularidade, Jogos Grandes, Propensao a Lesao).
+ */
+export function FichaJogador({
+  linha,
+  clube,
+  moldura = true,
+  verOcultos = false,
+}: {
+  linha: LinhaJogador
+  clube: ClubeReal
+  moldura?: boolean
+  verOcultos?: boolean
+}) {
   const j = linha.jogador
   return (
     <article className={`${moldura ? 'caixa-rpg' : ''} flex flex-col gap-3`} aria-label={`Ficha de ${j.nome}`}>
@@ -65,6 +78,23 @@ export function FichaJogador({ linha, clube, moldura = true }: { linha: LinhaJog
           </li>
         ))}
       </ul>
+
+      {verOcultos && (
+        <section className="border-4 border-dashed border-borda p-2" aria-label="Visão do Olheiro">
+          <p className="mb-1 flex items-center gap-1 font-texto text-[13px] font-extrabold text-celeste">
+            <Binoculars size={14} strokeWidth={3} /> Visão do Olheiro
+          </p>
+          <ul className="space-y-1.5">
+            {linha.ocultos.map(({ atributo, valor }) => (
+              <li key={atributo} className="flex items-center gap-2 font-texto text-[14px]">
+                <span className="w-32 shrink-0">{NOME_ATRIBUTO[atributo]}</span>
+                <BarraPixel valor={valor} largura={130} />
+                <span className={`w-7 text-right ${classeNota(valor)}`}>{valor}</span>
+              </li>
+            ))}
+          </ul>
+        </section>
+      )}
 
       {j.caracteristicas.length > 0 && (
         <div className="flex flex-wrap gap-2" aria-label="Características">

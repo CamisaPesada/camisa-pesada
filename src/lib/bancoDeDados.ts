@@ -3,7 +3,7 @@
 // principais dessa funcao e as caracteristicas (Secao 9 do CLAUDE.md); os 43 ficam no motor.
 
 import type { Escudo, Uniforme } from '../tipos/dominio'
-import { FUNCOES, atributosPrincipais, fichaDaLista, melhorFuncao, type AtributoVisivel, type Funcao } from './atributos'
+import { ATRIBUTOS_OCULTOS, FUNCOES, atributosPrincipais, fichaDaLista, melhorFuncao, type AtributoVisivel, type Funcao } from './atributos'
 import { idadeEm, type BaseReal, type Caracteristica, type ClubeReal, type JogadorReal } from './baseReal'
 import { precoBasePorOvr } from './economia'
 import { sortearEscudo } from './escudo'
@@ -48,6 +48,8 @@ export interface LinhaJogador {
   valor: number
   /** Os atributos principais da funcao, na ordem de peso (o que o usuario ve). */
   principais: { atributo: AtributoVisivel; valor: number }[]
+  /** Os 4 atributos ocultos (so o arquetipo Olheiro ve na ficha). */
+  ocultos: { atributo: (typeof ATRIBUTOS_OCULTOS)[number]; valor: number }[]
   peRuim: number
 }
 
@@ -70,6 +72,7 @@ export function linhaDoJogador(jogador: JogadorReal, atributos: ArquivoAtributos
     idade: idadeEm(jogador.nascimento, referenciaIdade),
     valor: precoBasePorOvr(melhor.forca),
     principais: atributosPrincipais(melhor.funcao).map((atributo) => ({ atributo, valor: ficha[atributo] })),
+    ocultos: ATRIBUTOS_OCULTOS.map((atributo) => ({ atributo, valor: ficha[atributo] })),
     peRuim: registro.peRuim,
   }
 }

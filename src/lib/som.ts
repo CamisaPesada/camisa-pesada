@@ -135,6 +135,16 @@ export const som = {
     osc.start()
     osc.stop(ctx.currentTime + 0.52)
   },
+  /** Aperto de maos do contrato: vento dos bracos, a batida das maos, 3 balancadas e o sino. */
+  aperto: () => {
+    ruido(0, 0.5, 0.05, 'bandpass', 900)
+    ruido(0.58, 0.09, 0.13, 'lowpass', 1300)
+    nota(196, 0.58, 0.12, 0.07, 'triangle')
+    for (const t of [0.85, 1.2, 1.55]) ruido(t, 0.05, 0.06, 'lowpass', 700)
+    nota(784, 1.8, 0.1, 0.05)
+    nota(988, 1.9, 0.1, 0.05)
+    nota(1319, 2.0, 0.35, 0.06)
+  },
   /** Estouro do fogo com estalinhos depois. */
   estouro: () => {
     ruido(0, 0.4, 0.1, 'lowpass', 900)
