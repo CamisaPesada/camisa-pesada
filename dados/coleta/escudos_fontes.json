@@ -33,5 +33,19 @@
   "arquivo": "Santos Futebol Clube logo (with stars and crown).png",
   "pagina": "https://pt.wikipedia.org/wiki/File:Santos_Futebol_Clube_logo_%28with_stars_and_crown%29.png",
   "imagem": "santos.png"
+ },
+ "Red Bull Bragantino": {
+  "wiki": "pt",
+  "artigo": "Red Bull Bragantino",
+  "arquivo": "RedBullBragantino.png",
+  "pagina": "https://pt.wikipedia.org/wiki/File:RedBullBragantino.png",
+  "imagem": "red-bull-bragantino.png"
+ },
+ "Atlético-MG": {
+  "wiki": "es",
+  "artigo": "Clube Atlético Mineiro",
+  "arquivo": "Clube Atlético Mineiro logo.svg",
+  "pagina": "https://es.wikipedia.org/wiki/File:Clube_Atl%C3%A9tico_Mineiro_logo.svg",
+  "imagem": "atl-tico-mg.svg"
  }
 }
