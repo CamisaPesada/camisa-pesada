@@ -29,6 +29,8 @@ jobs:
     timeout-minutes: 120
     steps:
       - uses: actions/checkout@v7
+        with:
+          fetch-depth: 0  # historico completo: o pull --rebase do fim precisa dele
       - uses: actions/setup-node@v7
         with:
           node-version-file: .nvmrc
