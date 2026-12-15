@@ -56,9 +56,13 @@ coleta, destino = sys.argv[1], sys.argv[2]
 os.makedirs(destino, exist_ok=True)
 alvos = [(c["clube"], "pt" if c.get("wiki", "pt") == "pt" else "es", c["artigo"], None) for c in json.load(open(os.path.join(coleta, "elencos_brasileiros.json")))]
 alvos += [(c["clube"], "es", c["artigo"], c["pais"]) for c in json.load(open(os.path.join(coleta, "elencos_estrangeiros.json"))) if c["jogadores"]]
-# Retoma de onde parou: clubes ja baixados (com a imagem ainda na pasta) nao sao pedidos de novo
+# Retoma de onde parou: clubes ja baixados (com a imagem ainda na pasta) nao sao pedidos de novo.
+# O progresso fica na pasta das imagens (fora do repositorio); o arquivo do projeto so e gravado no fim.
 saida = os.path.join(coleta, "escudos_fontes.json")
-fontes = json.load(open(saida)) if os.path.exists(saida) else {}
+parcial = os.path.join(destino, "escudos_fontes.parcial.json")
+fontes = {}
+for arquivo_fontes in (saida, parcial):
+    if os.path.exists(arquivo_fontes): fontes.update(json.load(open(arquivo_fontes)))
 for clube, wiki, artigo, pais in alvos:
     chave = f"{pais}|{clube}" if pais else clube
     if chave in fontes and os.path.exists(os.path.join(destino, fontes[chave]["imagem"])):
@@ -85,6 +89,6 @@ for clube, wiki, artigo, pais in alvos:
     open(os.path.join(destino, nome), "wb").write(png)
     fontes[chave] = {"wiki": wiki, "artigo": artigo, "arquivo": arquivo, "pagina": pagina, "imagem": nome}
     print(f"{chave:40s} {arquivo}", flush=True)
-    json.dump(fontes, open(saida, "w"), ensure_ascii=False, indent=1)
+    json.dump(fontes, open(parcial, "w"), ensure_ascii=False, indent=1)
 json.dump(fontes, open(saida, "w"), ensure_ascii=False, indent=1)
 print("FIM", flush=True)
