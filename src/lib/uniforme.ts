@@ -11,8 +11,25 @@ export const NOME_PADRAO: Record<PadraoUniforme, string> = {
   listras_horizontais: 'Listras Horizontais',
   dividido: 'Dividido',
   tricolor: 'Tricolor',
+  faixa_peito: 'Faixa no Peito',
+  v_peito: 'V no Peito',
+  listras_finas: 'Listras Finas',
+  quadriculado: 'Quadriculado',
+  degrade: 'Degradê',
+  mangas_contrastantes: 'Mangas e Ombros',
+  listras_diagonais: 'Listras Diagonais',
+  bolinhas: 'Bolinhas',
+  faixa_vertical: 'Faixa Vertical',
+  metade_diagonal: 'Metade Diagonal',
+  cruz_peito: 'Cruz no Peito',
 }
 export const LISTA_PADROES: readonly PadraoUniforme[] = [
+  'liso', 'listras_verticais', 'listras_finas', 'listras_horizontais', 'faixa_diagonal', 'listras_diagonais',
+  'faixa_vertical', 'faixa_peito', 'v_peito', 'cruz_peito', 'dividido', 'metade_diagonal', 'tricolor',
+  'quadriculado', 'bolinhas', 'degrade', 'mangas_contrastantes',
+]
+/** Sorteio dos clubes provisorios: so os 6 padroes originais, para os uniformes ja sorteados nao mudarem (Regra R2). */
+const PADROES_DO_SORTEIO: readonly PadraoUniforme[] = [
   'liso', 'listras_verticais', 'faixa_diagonal', 'listras_horizontais', 'dividido', 'tricolor',
 ]
 export const LISTA_GOLAS: readonly Gola[] = ['redonda', 'v', 'polo']
@@ -28,13 +45,18 @@ export const PATROCINIOS_FICTICIOS: readonly string[] = [
 
 const mod = (n: number, m: number) => ((n % m) + m) % m
 
+/** Matriz de Bayer 4x4 (degrade em pixel art sem cores novas). */
+const BAYER = [0, 8, 2, 10, 12, 4, 14, 6, 3, 11, 1, 9, 15, 7, 13, 5]
+
 /**
  * Cor de um pixel do tronco/mangas conforme o padrao.
- * (x, y) em coordenadas locais da peca; largura = largura da peca;
- * passo = espessura das listras em pixels (2 nos sprites, 3 na camisa 32x32).
+ * (x, y) em coordenadas locais do tronco; largura e altura = tamanho do tronco;
+ * passo = espessura das listras em pixels (2 nos sprites, 3 na camisa 32x32);
+ * manga = o pixel e de manga (padrao "Mangas e Ombros").
  */
-export function corDoPadrao(uniforme: Uniforme, x: number, y: number, largura: number, passo = 2): string {
+export function corDoPadrao(uniforme: Uniforme, x: number, y: number, largura: number, passo = 2, altura = largura, manga = false): string {
   const [p, s, d] = uniforme.cores
+  const centro = (largura - 1) / 2
   switch (uniforme.padrao) {
     case 'liso':
       return p
@@ -52,6 +74,38 @@ export function corDoPadrao(uniforme: Uniforme, x: number, y: number, largura: n
       const faixa = mod(Math.floor(x / passo), 3)
       return faixa === 0 ? p : faixa === 1 ? s : d
     }
+    case 'faixa_peito':
+      return Math.abs(y + 0.5 - altura * 0.3) < Math.max(1, altura * 0.09) ? s : p
+    case 'v_peito': {
+      const linha = (largura / 2 - Math.abs(x - centro)) * 0.6
+      return y >= linha && y < linha + passo ? s : p
+    }
+    case 'listras_finas':
+      return mod(x, 2) === 0 ? p : s
+    case 'quadriculado':
+      return mod(Math.floor(x / passo) + Math.floor(y / passo), 2) === 0 ? p : s
+    case 'degrade': {
+      // Topo e barra lisos; a transicao pontilhada fica so no meio da camisa
+      const t = Math.min(1, Math.max(0, ((y + 0.5) / altura - 0.3) / 0.45))
+      return t > (BAYER[mod(y, 4) * 4 + mod(x, 4)] + 0.5) / 16 ? s : p
+    }
+    case 'mangas_contrastantes':
+      return manga || (y < passo && Math.abs(x - centro) > largura * 0.22) ? s : p
+    case 'listras_diagonais':
+      return mod(Math.floor((x + y) / passo), 2) === 0 ? p : s
+    case 'bolinhas': {
+      const celula = passo * 2
+      const cx = mod(x + (mod(Math.floor(y / celula), 2) === 1 ? passo : 0), celula)
+      const cy = mod(y, celula)
+      const tamanho = Math.max(1, passo - 1)
+      return cx >= 1 && cx < 1 + tamanho && cy >= 1 && cy < 1 + tamanho ? s : p
+    }
+    case 'faixa_vertical':
+      return Math.abs(x - centro) < largura / 7 ? s : p
+    case 'metade_diagonal':
+      return (x + 0.5) / largura + (y + 0.5) / altura > 1 ? s : p
+    case 'cruz_peito':
+      return Math.abs(x - centro) < Math.max(1, largura / 12) || Math.abs(y + 0.5 - altura * 0.3) < Math.max(1, altura / 14) ? s : p
   }
 }
 
@@ -113,7 +167,7 @@ export function camisaParaRgba(uniforme: Uniforme): Uint8ClampedArray<ArrayBuffe
     for (let x = 0; x < N; x++) {
       const r = regiao[y * N + x]
       if (!r) continue
-      let cor = corDoPadrao(uniforme, x - 8, y - 3, 24, 3)
+      let cor = corDoPadrao(uniforme, x - 8, y - 3, 24, 3, 26, r !== 1)
       let luz = 0
       if (r === 1) {
         if (x >= 21) luz -= 0.2
@@ -222,7 +276,7 @@ export function camisaParaRgba(uniforme: Uniforme): Uint8ClampedArray<ArrayBuffe
 /** Uniforme titular a partir das cores do clube. */
 export function sortearUniformeTitular(rng: Rng, cores: [string, string, string]): Uniforme {
   return {
-    padrao: rng.escolher(LISTA_PADROES),
+    padrao: rng.escolher(PADROES_DO_SORTEIO),
     cores,
     gola: rng.escolher(LISTA_GOLAS),
     manga: rng.chance(0.25) ? 'longa' : 'curta',
