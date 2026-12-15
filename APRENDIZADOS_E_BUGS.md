@@ -63,6 +63,7 @@
 14. Permissoes de TABELA sao explicitas no `supabase_schema.sql` (secao 14b): `revoke all` de `anon` e `authenticated`, depois `grant select` para `authenticated` e `insert/delete` so onde existe policy. Nunca depender da opcao "Grant API access to new tables automatically" do painel (deixar DESLIGADA). Toda tabela nova entra na lista de grants e o `testes/banco/rodar.sh` testa com a opcao ligada E desligada.
 15. Mudancas em tabelas que JA existem (constraints, colunas novas) vao na secao "7b. ATUALIZACOES DE BANCOS JA CRIADOS" do `supabase_schema.sql` (`drop constraint if exists` + `add constraint`, `add column if not exists`), porque `create table if not exists` nao altera tabela existente. Antes do envio, testar aplicando o schema da `main` num banco, inserindo dados, e depois aplicando o schema novo por cima.
 16. Toda mudanca no `supabase_schema.sql` exige rodar o SQL no banco de TESTE antes de abrir o link de Previa, e no banco dos amigos logo depois do Merge (o site novo pode depender da regra nova do banco).
+17. Compatibilidade entre o banco e o site no ar: o SQL novo vai para o banco dos amigos ANTES ou DEPOIS do Merge, e nesse intervalo o site antigo continua chamando o banco. Por isso um envio nunca apaga nem muda os parametros de uma funcao RPC que a `main` usa: cria uma funcao NOVA (ou uma versao nova com outro nome) e so remove a antiga num envio seguinte, depois que o site novo estiver no ar. O teste de atualizacao (schema da `main` + schema novo) confere que toda chamada RPC da `main` ainda existe com os mesmos parametros.
 
 ### R4. Deploy continuo GitHub -> Vercel (100% gratuito)
 
@@ -277,3 +278,8 @@
 * Sintoma: o botao vermelho "Apagar para sempre" continuava vermelho e com cara de clicavel mesmo desativado (codigo da liga ainda nao digitado).
 * Causa Raiz: em `src/index.css` a regra `.botao-pixel:disabled` vinha ANTES das cores (`.botao-pixel.verde/.vermelho/.azul/.fantasma`), que tem a mesma especificidade e por isso venciam. Afetava todo botao colorido desativado do jogo.
 * Regra Preventiva: estados (`:disabled`) ficam DEPOIS das variacoes de cor no CSS. Toda tela com botao que pode ficar desativado e conferida em foto com ele desativado.
+
+### [2026-12-15] - Forja do site principal quebrou entre o SQL e o Merge
+* Sintoma: depois que o dono rodou o SQL do Marco 2b no banco oficial, e antes do Merge, o ultimo passo da Forja no site principal falhava ao salvar a identidade do clube.
+* Causa Raiz: o SQL novo apagou a versao de 12 parametros de `salvar_identidade_clube` e criou a de 14 (com os uniformes). O site antigo, ainda no ar, chamava a de 12, que nao existia mais. O teste de atualizacao conferia o banco, mas nao se o site da `main` continuava funcionando com o banco novo.
+* Regra Preventiva: Regra R3.17. Nunca apagar ou mudar os parametros de uma RPC usada pela `main` no mesmo envio: criar uma funcao nova e remover a antiga so depois. O teste de banco confere que as funcoes chamadas pela `main` continuam existindo.
