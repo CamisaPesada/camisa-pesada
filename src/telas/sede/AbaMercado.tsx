@@ -547,7 +547,7 @@ export function AbaMercado({ clube, liga, clubes, jogadores, elenco, online }: P
 
       <button
         type="button"
-        className="botao-pixel fixed bottom-4 left-4 z-30 lg:hidden"
+        className="botao-pixel fixed bottom-24 right-4 z-30 lg:hidden"
         onClick={() => setVerPrancheta(true)}
         aria-label={`Meu time: ${elenco.length} de ${ELENCO_MINIMO}`}
       >

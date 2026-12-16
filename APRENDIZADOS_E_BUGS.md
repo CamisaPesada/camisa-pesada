@@ -308,3 +308,8 @@
 * Sintoma: na foto da Sala, o Zeca recebeu "Bia voltou ao Mercado." quando a Bia entrou pela primeira vez.
 * Causa Raiz: o aviso comparava so a lista de online anterior com a atual; quem aparecia pela primeira vez parecia alguem que voltou.
 * Regra Preventiva: avisos de "voltou" so valem para quem ja tinha sido visto online antes (conjunto de ja vistos); a primeira aparicao nao gera aviso.
+
+### [2026-12-16] - Botao "Meu time" encostava no Botao Guia no celular
+* Sintoma: o teste de celular passou na maquina local, mas falhou na Verificacao do GitHub: o botao flutuante "Meu time" (canto inferior esquerdo) ficava por cima do "Ver meu Elenco" (canto inferior direito).
+* Causa Raiz: dois botoes fixos na mesma linha do rodape com sobra de poucos pixels; com as fontes um pouco mais largas da maquina do GitHub (e em celulares mais estreitos que o iPhone 13) eles se encostam.
+* Regra Preventiva: botoes flutuantes nunca dividem a mesma linha do rodape com o Botao Guia; ficam empilhados acima dele (`bottom-24 right-4`). O teste de celular confere que as caixas dos dois botoes nao se cruzam.
