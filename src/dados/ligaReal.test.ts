@@ -4,7 +4,7 @@ import { montarBanco, type ArquivoAtributos } from '../lib/bancoDeDados'
 import type { BaseReal } from '../lib/baseReal'
 import { CLUBES_POR_DIVISAO, DIVISOES } from '../lib/divisoes'
 import { CLUBE_DO_ESPECIAL, ESTADIOS_ESPECIAIS, NIVEIS_ESPECIAIS } from '../lib/estadio/clubesReais'
-import { LIMITES_JOGADOR_NO_BANCO, montarLigaReal, proximoClubeASair, TRACOS_MAXIMOS } from '../lib/ligaReal'
+import { LIMITES_JOGADOR_NO_BANCO, montarLigaReal, TRACOS_MAXIMOS } from '../lib/ligaReal'
 import type { TracoRPG } from '../tipos/dominio'
 import textoAtributos from './atributosReais.json?raw'
 import textoBase from './baseReal.json?raw'
@@ -83,11 +83,4 @@ describe('liga com os clubes reais', () => {
     expect(montarLigaReal(banco)).toEqual(liga)
   })
 
-  it('o primeiro amigo entra no lugar do clube real mais fraco da Serie C', () => {
-    const clubes = liga.clubes.map((c) => ({ ...c, donoId: null as string | null, realId: c.realId as string | null, forcaReal: c.forcaReal as number | null }))
-    const sai = proximoClubeASair(clubes)
-    const serieC = liga.clubes.filter((c) => c.divisao === 'C')
-    expect(sai?.forcaReal).toBe(Math.min(...serieC.map((c) => c.forcaReal)))
-    expect(sai?.divisao).toBe('C')
-  })
 })

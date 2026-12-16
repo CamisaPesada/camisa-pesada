@@ -2,7 +2,7 @@
 
 ## 1. IDENTIDADE DO JOGO, DIRECAO DE ARTE E STACK 100% GRATUITA
 
-* Nome do Jogo: Camisa Pesada. Logo em pixel art gerado por codigo (`src/lib/logo.ts`): camisa retro de listras verticais vermelhas e brancas, suja de barro, com "CAMISA" em arco acima e "PESADA" em arco abaixo (fonte provisoria Jersey 10, gratuita).
+* Nome do Jogo: Camisa Pesada. Logo em pixel art gerado por codigo (`src/lib/logo.ts`): camisa retro de listras verticais vermelhas e brancas, suja de barro, com "CAMISA" em arco acima e "PESADA" em arco abaixo (fonte provisoria Jersey 10, gratuita). Na tela Minhas Ligas aparece o logo deitado (decisao do dono em 2026-12-16, opcao B): "CAMISA PESADA" reto numa linha, maior, com a camisa com barro a direita.
 * Conceito: Jogo web multiplayer online entre amigos de gestao de futebol com estrutura de RPG de mesa, superior ao Brasfoot e ao Football Manager em ritmo social, identidade visual e imersao. Uso nao comercial entre amigos.
 * Idioma: 100% Portugues do Brasil (interface, textos, narracao, jornais, eventos e comentarios no codigo).
 * Regra de Custo Zero (OBRIGATORIO): Utilizar EXCLUSIVAMENTE plataformas e bibliotecas 100% gratuitas, sem cartao de credito, sem APIs pagas e sem assets pagos:
@@ -102,6 +102,7 @@
   * A Gazeta da Rodada: Capa de jornal pixel art gerada automaticamente apos cada rodada com manchetes sobre goleadas, zebras e contratacoes caras que ainda nao renderam.
   * Coletiva Pre-Jogo (Humano x Humano): Pedra-papel-tesoura psicologico (Provocador, Respeitoso, Mind Games).
 * Tutorial Progressivo e UX Limpa (Anti-Poluicao Visual):
+  * Botoes de proximo passo que pulsam (Ir para a Sede, Ir para o Mercado, Continuar a Forja, Confirmar Alvos e o Botao Guia) so pulsam na primeira vez do tecnico na liga; depois de usados uma vez ficam parados, para diminuir o cansaco visual (decisao do dono em 2026-12-16, `src/lib/pulso.ts`).
   * Recursos avancados ficam ocultos ate o segundo exato em que o jogador precisa deles pela primeira vez.
   * NPC Tutor ("Eurico Melamba", decisao do dono em 2026-12-14): cartola das antigas em pixel art, gordo, de rosto liso (sem barba nem bigode), oculos, suspensorio e charuto aceso soltando fumaca, no canto inferior da tela com baloes curtos de no maximo 2 linhas na primeira abertura de cada tela e botao \[Dispensar Dicas\].
   * Tooltips numericos diretos ao passar o mouse sobre qualquer atributo/item RPG e botao ? (Manual do Cartola) no topo.
@@ -206,7 +207,7 @@ Quando o usuario entra na partida, a interface NUNCA deve ser apenas o campo vaz
 
 * Objetivo final: ligas prontas com times reais e jogadores reais para o usuario visualizar e interagir. So os clubes dos usuarios sao ficticios (criados na Forja do Clube).
 * Clubes das divisoes reais da temporada vigente (na realidade de 2027: Serie A com 20 clubes, Serie B com 20 e Serie C com 24). A Serie C ja segue o formato real; as Series A e B mantem o formato da Secao 2 (pontos corridos + Mata-Mata do G4). Os usuarios SEMPRE comecam na Serie C, sobem para a B e para a A; na Serie A disputam vagas como na realidade (Libertadores e Sul-Americana, em fase posterior, com clubes estrangeiros).
-* Entrada dos usuarios: cada usuario ocupa a vaga de um clube real da Serie C (saem os de menor nivel). Os jogadores reais desses clubes vao para o Leilao inicial (Secao 5 continua valendo integralmente: selecao oculta, leilao ao vivo, trava anti-falencia, minimo de 18). Depois, o mercado tambem permite comprar jogadores dos clubes da IA.
+* Entrada dos usuarios: cada usuario escolhe QUALQUER clube real da Serie C ainda gerido pela IA e o seu clube entra no lugar dele (decisao do dono em 2026-12-16; antes saiam os de menor nivel). Os jogadores reais desses clubes vao para o Leilao inicial (Secao 5 continua valendo integralmente: selecao oculta, leilao ao vivo, trava anti-falencia, minimo de 18). Depois, o mercado tambem permite comprar jogadores dos clubes da IA.
 * Ficha do jogador (0 a 100): 43 atributos.
   * Goleiro (8): Reflexos, Colocacao, Saida do Gol, Defesa de Penalti, Jogo Aereo, Encaixe, Reposicao com as Maos, Jogo com os Pes.
   * Tecnicos (14): Passe Curto, Passe Longo, Cruzamento, Finalizacao, Chute de Longe, Cabeceio, Drible, Dominio, Tecnica, Desarme, Marcacao, Cobranca de Falta, Cobranca de Penalti, Escanteio.

@@ -25,7 +25,6 @@ import {
 } from './escudo'
 import { semAcentos } from './formatacao'
 import { situacaoEdicao } from './identidadeClube'
-import { proximoClubeASair } from './ligaReal'
 import { PALETA_RETRO } from './paleta'
 import { criarRng, hashSeed } from './prng'
 import { lerUniforme } from './uniforme'
@@ -266,7 +265,8 @@ export interface BloqueioForja {
 
 /**
  * Se o tecnico pode abrir a Forja deste clube (null = pode). Mesmas regras do lobby e do banco:
- * editar so o proprio clube (com o limite por temporada) e criar so na vaga livre da Serie C.
+ * editar so o proprio clube (com o limite por temporada) e criar so numa vaga livre da Serie C
+ * (qualquer clube real da Serie C ainda da IA pode ser substituido).
  */
 export function bloqueioDaForja(
   clube: Clube | undefined,
@@ -284,11 +284,5 @@ export function bloqueioDaForja(
   if (meu) return { motivo: `Você já comanda o ${meu.nome} nesta liga.`, irPara: meu }
   if (liga.status !== 'lobby') return { motivo: 'Esta liga já começou: as vagas estão fechadas.', irPara: null }
   if (clube.divisao !== DIVISAO_DE_ENTRADA) return { motivo: `Toda carreira começa na Série ${DIVISAO_DE_ENTRADA}.`, irPara: null }
-  if (clube.realId !== null) {
-    const livre = proximoClubeASair(clubes)
-    if (clube.id !== livre?.id) {
-      return { motivo: livre ? `A vaga livre agora é a do ${livre.nome}.` : 'Não há vaga livre nesta liga.', irPara: livre }
-    }
-  }
   return null
 }

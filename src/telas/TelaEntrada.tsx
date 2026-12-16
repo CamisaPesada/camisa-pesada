@@ -3,7 +3,7 @@ import { Database, DoorOpen, KeyRound, LogOut, Plus, RefreshCw, Trophy, Users } 
 import { useCallback, useEffect, useState, type FormEvent } from 'react'
 import { BotaoTema } from '../componentes/BotaoTema'
 import { Carregando } from '../componentes/Carregando'
-import { LogoCamisaPesada } from '../componentes/LogoCamisaPesada'
+import { LogoCamisaPesada, LogoDeitado } from '../componentes/LogoCamisaPesada'
 import { Modal } from '../componentes/Modal'
 import { Tutor } from '../componentes/Tutor'
 import { useJogo } from '../contexto/useJogo'
@@ -23,28 +23,32 @@ const NOME_STATUS: Record<LigaResumo['status'], string> = {
 }
 
 /**
- * Logo + chamada. No celular fica sempre empilhado (aprovado pelo dono).
- * No computador: "lateral" divide a tela com o login; "compacto" vira uma faixa
- * baixa acima do painel de ligas, para sobrar espaco para o conteudo.
+ * Logo + chamada. "lateral" (antes de entrar): logo em arco, dividindo a tela com o login.
+ * "compacto" (Minhas Ligas): logo deitado, "CAMISA PESADA" numa linha com a camisa a direita
+ * (decisao do dono em 2026-12-16), em escala 1 no celular e 2 do tablet em diante.
  */
 function Logo({ variante }: { variante: 'lateral' | 'compacto' }) {
-  const compacto = variante === 'compacto'
+  if (variante === 'compacto') {
+    return (
+      <header className="mb-6 flex flex-col items-center text-center">
+        <h1 className="sr-only">Camisa Pesada</h1>
+        <div className="flutuar-pixel sm:hidden">
+          <LogoDeitado escala={1} />
+        </div>
+        <div className="flutuar-pixel hidden sm:block">
+          <LogoDeitado escala={2} />
+        </div>
+        <p className="titulo-pixel mt-3 text-[18px] text-celeste sm:text-[24px]">FUTEBOL • RPG • ONLINE ENTRE AMIGOS</p>
+      </header>
+    )
+  }
   return (
-    <header
-      className={`mb-8 flex flex-col items-center text-center ${compacto ? 'lg:mb-6 lg:flex-row lg:justify-center lg:gap-6 lg:text-left' : 'lg:mb-0'}`}
-    >
+    <header className="mb-8 flex flex-col items-center text-center lg:mb-0">
       <h1 className="sr-only">Camisa Pesada</h1>
-      <div className={`flutuar-pixel ${compacto ? 'lg:hidden' : ''}`}>
+      <div className="flutuar-pixel">
         <LogoCamisaPesada escala={2} />
       </div>
-      {compacto && (
-        <div className="flutuar-pixel hidden lg:block">
-          <LogoCamisaPesada escala={1} />
-        </div>
-      )}
-      <p className={`titulo-pixel mt-4 text-[20px] text-celeste sm:text-[30px] ${compacto ? 'lg:mt-0' : ''}`}>
-        FUTEBOL • RPG • ONLINE ENTRE AMIGOS
-      </p>
+      <p className="titulo-pixel mt-4 text-[20px] text-celeste sm:text-[30px]">FUTEBOL • RPG • ONLINE ENTRE AMIGOS</p>
     </header>
   )
 }
