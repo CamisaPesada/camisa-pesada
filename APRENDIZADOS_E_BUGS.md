@@ -323,3 +323,8 @@
 * Sintoma: o novo `testes/banco/teste_economia.sql` parou logo no login, com "PIN incorreto para o apelido \"Edu\"".
 * Causa Raiz: os arquivos de teste do banco rodam em sequencia no MESMO banco; o apelido "Edu" ja tinha sido criado por um teste anterior com outro PIN (apelidos sao unicos, sem diferenciar maiusculas).
 * Regra Preventiva: cada arquivo de teste do banco usa apelidos proprios e longos, com o nome do assunto (ex.: "Edu Economia"), e siglas/codigos de liga que nao existem nos outros arquivos.
+
+### [2026-12-16] - `git pull --rebase` achatou o commit de juncao de dois ramos
+* Sintoma: depois de juntar o ramo do PR #14 no ramo da economia, o envio com `git pull --rebase` trocou o commit de juncao por uma COPIA do commit do PR #14, com outro identificador (o mesmo trabalho aparece duas vezes no historico; os arquivos ficaram identicos).
+* Causa Raiz: `git pull --rebase` reaplica os commits locais um a um e descarta commits de juncao (merge).
+* Regra Preventiva: depois de um merge local, enviar com `git pull --rebase=merges` (ou so `git push` quando o ramo remoto nao mudou). Nunca reescrever o historico ja enviado: se ja achatou, conferir que a arvore de arquivos e a mesma e seguir em frente (o Git junta mudancas identicas sem conflito).
