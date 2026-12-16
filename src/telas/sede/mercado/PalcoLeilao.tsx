@@ -1,11 +1,22 @@
 // Palco do Leilao ao vivo (opcao A "Palco de TV", decisao do dono em 2026-12-16): o jogador sob
 // holofote com o uniforme do clube de origem, cronometro e barra do tempo do servidor, lance atual
 // gigante com o escudo de quem ganha, escudos dos interessados, botao de lance e feed ao lado.
-import { Gavel } from 'lucide-react'
+// Lance automatico: o interessado deixa "cobrir ate $ X" (teto secreto) e o banco cobre sozinho.
+import { Gavel, Zap } from 'lucide-react'
+import { useState } from 'react'
 import { BonecoPixel } from '../../../componentes/BonecoPixel'
 import { EscudoPixel } from '../../../componentes/EscudoPixel'
 import { formatarDinheiro } from '../../../lib/formatacao'
-import { aparenciaDoJogador, incrementoLance, segundosRestantes, TEMPO_MERCADO, UNIFORME_TREINO } from '../../../lib/mercado'
+import {
+  aparenciaDoJogador,
+  arredondarTeto,
+  incrementoLance,
+  MSG_MERCADO,
+  segundosRestantes,
+  TEMPO_MERCADO,
+  tetoAutomaticoValido,
+  UNIFORME_TREINO,
+} from '../../../lib/mercado'
 import type { Clube, Jogador, LanceLeilao, LeilaoMercado } from '../../../tipos/dominio'
 
 export interface LanceDisponivel {
@@ -31,6 +42,11 @@ interface Props {
   aoDarLance: () => void
   caixaLivre: number
   reserva: number
+  /** Relogio parado (Mercado pausado pelo criador): hora da pausa. */
+  pausadaEm: string | null
+  /** Meus tetos secretos de lance automatico: leilaoId -> teto. */
+  meusAutomaticos: Readonly<Record<string, number>>
+  aoDefinirTeto: (leilaoId: string, teto: number | null) => void
 }
 
 function relogio(segundos: number): string {
@@ -41,7 +57,7 @@ export function PalcoLeilao(p: Props) {
   const { leilao, jogador, clubesPorId, meuClube } = p
   const origem = jogador?.clubeId ? (clubesPorId.get(jogador.clubeId) ?? null) : null
   const lider = leilao.liderClubeId ? (clubesPorId.get(leilao.liderClubeId) ?? null) : null
-  const segundos = segundosRestantes(leilao.terminaEm, p.agora)
+  const segundos = segundosRestantes(leilao.terminaEm, p.agora, p.pausadaEm)
   const fracao = Math.min(1, segundos / TEMPO_MERCADO.leilaoAbertura)
   const souInteressado = leilao.interessados.includes(meuClube.id)
   const lancesDeste = p.lances.filter((l) => l.leilaoId === leilao.id)
@@ -138,6 +154,16 @@ export function PalcoLeilao(p: Props) {
           ) : (
             <p className="mt-5 font-texto text-[15px] font-extrabold text-apagado">Você não marcou este jogador: assista ao vivo.</p>
           )}
+          {souInteressado && (
+            <FormLanceAutomatico
+              key={leilao.id}
+              leilao={leilao}
+              precoBase={jogador?.precoBase ?? leilao.lanceAtual}
+              teto={p.meusAutomaticos[leilao.id] ?? null}
+              enviando={p.enviando}
+              aoDefinir={(teto) => p.aoDefinirTeto(leilao.id, teto)}
+            />
+          )}
           <p className="mt-2 font-texto text-[14px] text-apagado">
             Seu caixa livre: {formatarDinheiro(p.caixaLivre)} • reserva travada: {formatarDinheiro(p.reserva)}
           </p>
@@ -155,6 +181,12 @@ export function PalcoLeilao(p: Props) {
                   <li key={l.id} className={`flex items-center gap-2 border-2 border-sombra p-1 ${i === 0 ? 'bg-ouro-vivo text-sombra' : 'bg-painel'}`}>
                     {c && <EscudoPixel escudo={c.escudo} escala={1} titulo={c.nome} />}
                     <span className="font-texto text-[15px] font-extrabold">{c?.sigla ?? '???'}</span>
+                    {l.automatico && (
+                      <span className="flex items-center font-texto text-[12px]" title="Lance automático">
+                        <Zap size={12} strokeWidth={3} aria-hidden />
+                        auto
+                      </span>
+                    )}
                     <span className="ml-auto font-texto text-[15px]">{formatarDinheiro(l.valor)}</span>
                   </li>
                 )
@@ -167,8 +199,18 @@ export function PalcoLeilao(p: Props) {
           ) : (
             <ul className="mt-1 font-texto text-[14px] text-apagado">
               {p.fila.map(({ leilao: l, jogador: j }) => (
-                <li key={l.id}>
+                <li key={l.id} className="py-0.5">
                   {l.ordem}. {j ? `${j.nome} • ${j.posicao} • OVR ${j.overall}` : 'Jogador'}
+                  {l.interessados.includes(meuClube.id) && (
+                    <FormLanceAutomatico
+                      leilao={l}
+                      precoBase={j?.precoBase ?? l.lanceAtual}
+                      teto={p.meusAutomaticos[l.id] ?? null}
+                      enviando={p.enviando}
+                      compacto
+                      aoDefinir={(teto) => p.aoDefinirTeto(l.id, teto)}
+                    />
+                  )}
                 </li>
               ))}
             </ul>
@@ -176,5 +218,63 @@ export function PalcoLeilao(p: Props) {
         </aside>
       </div>
     </section>
+  )
+}
+
+/** "Cobrir ate $ X": o banco da os lances por voce pelo incremento minimo, ate o teto (secreto). */
+function FormLanceAutomatico({
+  leilao,
+  precoBase,
+  teto,
+  enviando,
+  compacto = false,
+  aoDefinir,
+}: {
+  leilao: LeilaoMercado
+  precoBase: number
+  teto: number | null
+  enviando: boolean
+  compacto?: boolean
+  aoDefinir: (teto: number | null) => void
+}) {
+  const sugestao = Math.max(precoBase, leilao.lanceAtual) + 2_000_000
+  const [milhoes, setMilhoes] = useState(() => String(sugestao / 1_000_000).replace('.', ','))
+  const valor = arredondarTeto(Math.round(Number(milhoes.replace(',', '.')) * 1_000_000) || 0)
+  const valido = valor > 0 && tetoAutomaticoValido(leilao, precoBase, valor)
+  if (teto !== null) {
+    return (
+      <div className={`flex flex-wrap items-center justify-center gap-2 ${compacto ? 'mt-1' : 'mt-3'}`}>
+        <span className="flex items-center gap-1 font-texto text-[14px] font-extrabold text-celeste">
+          <Zap size={14} strokeWidth={3} aria-hidden /> Lance automático: cobre até {formatarDinheiro(teto)}
+        </span>
+        <button type="button" className="botao-pixel fantasma !px-2 !py-1" disabled={enviando} onClick={() => aoDefinir(null)}>
+          Desligar
+        </button>
+      </div>
+    )
+  }
+  return (
+    <form
+      className={`flex flex-wrap items-center justify-center gap-2 ${compacto ? 'mt-1' : 'mt-3'}`}
+      onSubmit={(e) => {
+        e.preventDefault()
+        if (valido) aoDefinir(valor)
+      }}
+    >
+      <label className="flex items-center gap-1 font-texto text-[14px] font-extrabold">
+        <Zap size={14} strokeWidth={3} aria-hidden /> Cobrir até $
+        <input
+          className="campo-pixel !w-20 !px-2 !py-1"
+          inputMode="decimal"
+          value={milhoes}
+          onChange={(e) => setMilhoes(e.target.value)}
+          aria-label={compacto ? 'Teto do lance automático deste leilão (em milhões)' : 'Teto do lance automático (em milhões)'}
+        />
+        M
+      </label>
+      <button type="submit" className="botao-pixel fantasma !px-2 !py-1" disabled={enviando || !valido} title={valido ? undefined : MSG_MERCADO.tetoInvalido}>
+        Ligar lance automático
+      </button>
+    </form>
   )
 }

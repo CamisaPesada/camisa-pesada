@@ -2,7 +2,7 @@
 // Regras PURAS e testadas. O modo local (repoLocal) usa estas funcoes direto; as funcoes RPC do
 // supabase_schema.sql (marcar_interesse, avancar_mercado, dar_lance...) repetem as MESMAS regras
 // em SQL. Mudou uma regra aqui? Mude la tambem (os testes de banco conferem os numeros redondos).
-import type { Arquetipo, Divisao, Posicao, Uniforme } from '../tipos/dominio'
+import { POSICOES, type Arquetipo, type Divisao, type Posicao, type Uniforme } from '../tipos/dominio'
 import { BONUS_ARQUETIPO } from './arquetipos'
 import { sortearAparencia, type Aparencia } from './boneco'
 import { semAcentos } from './formatacao'
@@ -25,8 +25,20 @@ export const TEMPO_MERCADO = {
 /** A partir desta rodada o criador pode "Completar e encerrar o Mercado". */
 export const RODADA_PARA_COMPLETAR = 3
 
-/** Composicao alvo de um elenco de 18 (para a IA e o "Completar" escolherem a posicao que mais falta). */
+/** Composicao alvo de um elenco de 18 da IA (a IA completa sempre a posicao que mais falta). */
 export const COMPOSICAO_ELENCO: Readonly<Record<Posicao, number>> = { GOL: 2, ZAG: 4, LAT: 3, VOL: 3, MEI: 3, ATA: 3 }
+
+/**
+ * Minimo por posicao de todo elenco humano (decisao do dono em 2026-12-16, como no futebol real):
+ * 13 obrigatorios; as outras vagas ate 18 sao livres. Sem maximo.
+ */
+export const MINIMO_POSICAO: Readonly<Record<Posicao, number>> = { GOL: 2, ZAG: 3, LAT: 2, VOL: 2, MEI: 2, ATA: 2 }
+
+/** Sala do Mercado: contagem 3, 2, 1 antes da 1a rodada e espera minima para comecar sem quem falta. */
+export const SALA_MERCADO = { contagem: 3, esperaParaComecarSemTodos: 60 } as const
+
+/** Preco usado quando faltam jogadores disponiveis para a reserva (OVR minimo da escala). */
+export const PRECO_RESERVA_FALTANDO = precoBasePorOvr(OVR_MINIMO)
 
 export const MSG_MERCADO = {
   soCriador: 'Só o criador da liga abre o Mercado.',
@@ -40,19 +52,29 @@ export const MSG_MERCADO = {
   rodadaFechada: 'Esta rodada de seleção já fechou.',
   jaConfirmou: 'Você já confirmou os alvos desta rodada.',
   indisponivel: 'Este jogador não está mais disponível.',
-  trava: 'Trava anti-falência: sem caixa para este jogador e para completar os 18.',
+  trava: 'Trava anti-falência: sem caixa para este jogador e para completar os 18 com os mínimos por posição.',
   naoInteressado: 'Só quem marcou interesse neste jogador dá lances.',
   leilaoFechado: 'Este leilão já terminou.',
   jaLidera: 'Você já está ganhando este leilão.',
   lanceMudou: 'Outro técnico cobriu antes de você. Confira o novo valor.',
-  elencoIncompleto: `Você só pode encerrar as compras com ${ELENCO_MINIMO} jogadores ou mais.`,
+  elencoIncompleto: `Você só pode encerrar as compras com ${ELENCO_MINIMO} jogadores ou mais e os mínimos por posição cumpridos.`,
+  naoComecou: 'A rodada ainda não começou: espere todos ficarem prontos.',
+  pausado: 'O Mercado está pausado pelo criador da liga.',
+  soCriadorPausa: 'Só o criador da liga pausa e retoma o Mercado.',
+  naoEstaPausado: 'O Mercado não está pausado.',
+  jaPausado: 'O Mercado já está pausado.',
+  salaFechada: 'A Sala do Mercado já fechou: a 1ª rodada começou.',
+  cedoParaComecar: 'Espere pelo menos 1 minuto na Sala antes de começar sem quem falta.',
+  criadorPronto: 'Clique em "Estou pronto" antes de começar sem quem falta.',
+  tetoInvalido: 'O teto do lance automático precisa ser maior que o lance atual.',
   cedoParaCompletar: `O criador só pode completar e encerrar a partir da ${RODADA_PARA_COMPLETAR}ª rodada.`,
 } as const
 
-/** Item com preco (jogador disponivel). */
+/** Item com preco e posicao (jogador disponivel no Mercado). */
 export interface ComPreco {
   id: string
   preco: number
+  posicao: Posicao
 }
 
 /** O criador pode abrir o Mercado? (mesmas regras de abrir_mercado no banco) */
@@ -88,44 +110,70 @@ export function proximoLance(leilao: { lanceAtual: number; liderClubeId: string 
   return leilao.liderClubeId === null ? precoBase : leilao.lanceAtual + incrementoLance(arquetipo)
 }
 
-/**
- * Reserva obrigatoria para completar o elenco: as `vagas` mais baratas entre os disponiveis
- * (sem contar os ids de `excluir`, que ja estao sendo pagos). Faltando jogadores, usa o
- * menor preco da escala.
- */
-export function reservaDasVagas(vagas: number, disponiveis: readonly ComPreco[], excluir: ReadonlySet<string> = new Set()): number {
-  if (vagas <= 0) return 0
-  const precos = disponiveis.filter((d) => !excluir.has(d.id)).map((d) => d.preco).sort((a, b) => a - b)
-  let total = 0
-  for (let i = 0; i < vagas; i++) total += precos[i] ?? precoBasePorOvr(OVR_MINIMO)
-  return total
+/** Quantos jogadores ainda faltam em cada posicao para cumprir os minimos. */
+export function faltasPorPosicao(posicoes: readonly Posicao[]): Record<Posicao, number> {
+  const falta = { ...MINIMO_POSICAO } as Record<Posicao, number>
+  for (const p of posicoes) falta[p] = Math.max(0, falta[p] - 1)
+  return falta
 }
 
+/** Elenco pronto para o campeonato: 18 ou mais e os minimos por posicao cumpridos. */
+export function elencoCompleto(posicoes: readonly Posicao[]): boolean {
+  const falta = faltasPorPosicao(posicoes)
+  return posicoes.length >= ELENCO_MINIMO && (Object.values(falta) as number[]).every((f) => f === 0)
+}
+
+const porPreco = (a: ComPreco, b: ComPreco) => a.preco - b.preco || (a.id < b.id ? -1 : a.id > b.id ? 1 : 0)
+
 /**
- * Trava anti-falencia: o clube paga `custo` por `novos` jogadores (ids em `excluir`) e ainda precisa
- * caber a reserva para completar os 18 com os mais baratos que sobram.
+ * Reserva obrigatoria (trava anti-falencia): dinheiro para cumprir os minimos de cada posicao com os
+ * mais baratos daquela posicao e, depois, completar ate 18 com os mais baratos que sobrarem. `elenco`
+ * sao as posicoes de quem ja e do clube; `novos` sao os que ele esta pagando agora (contam no elenco e
+ * saem da lista). Faltando jogadores disponiveis, cada vaga vale o menor preco da escala.
  */
-export function cabeNoCaixa(caixa: number, elenco: number, custo: number, novos: readonly string[], disponiveis: readonly ComPreco[]): boolean {
-  const vagas = Math.max(0, ELENCO_MINIMO - elenco - novos.length)
-  return caixa - custo >= reservaDasVagas(vagas, disponiveis, new Set(novos))
+export function reservaDoElenco(elenco: readonly Posicao[], novos: readonly ComPreco[], disponiveis: readonly ComPreco[]): number {
+  const fora = new Set(novos.map((n) => n.id))
+  const falta = faltasPorPosicao([...elenco, ...novos.map((n) => n.posicao)])
+  const restantes = disponiveis.filter((d) => !fora.has(d.id)).sort(porPreco)
+  const usados = new Set<string>()
+  let total = 0
+  let obrigatorias = 0
+  for (const p of POSICOES) {
+    let precisa = falta[p]
+    obrigatorias += precisa
+    for (const d of restantes) {
+      if (precisa === 0) break
+      if (d.posicao !== p) continue
+      total += d.preco
+      usados.add(d.id)
+      precisa--
+    }
+    total += precisa * PRECO_RESERVA_FALTANDO
+  }
+  let livres = Math.max(0, ELENCO_MINIMO - elenco.length - novos.length - obrigatorias)
+  for (const d of restantes) {
+    if (livres === 0) break
+    if (usados.has(d.id)) continue
+    total += d.preco
+    livres--
+  }
+  return total + livres * PRECO_RESERVA_FALTANDO
+}
+
+/** Trava anti-falencia: o clube paga `custo` pelos `novos` e ainda cabe a reserva do resto do elenco. */
+export function cabeNoCaixa(caixa: number, elenco: readonly Posicao[], custo: number, novos: readonly ComPreco[], disponiveis: readonly ComPreco[]): boolean {
+  return caixa - custo >= reservaDoElenco(elenco, novos, disponiveis)
 }
 
 /** Pode marcar mais este jogador? Soma o Preco Base de todos os marcados (pior caso: compra todos). */
-export function podeMarcar(
-  caixa: number,
-  elenco: number,
-  marcados: readonly ComPreco[],
-  novo: ComPreco,
-  disponiveis: readonly ComPreco[],
-): boolean {
+export function podeMarcar(caixa: number, elenco: readonly Posicao[], marcados: readonly ComPreco[], novo: ComPreco, disponiveis: readonly ComPreco[]): boolean {
   const todos = [...marcados.filter((m) => m.id !== novo.id), novo]
-  const custo = todos.reduce((s, m) => s + m.preco, 0)
-  return cabeNoCaixa(caixa, elenco, custo, todos.map((m) => m.id), disponiveis)
+  return cabeNoCaixa(caixa, elenco, todos.reduce((s, m) => s + m.preco, 0), todos, disponiveis)
 }
 
 /** Pode dar este lance? O valor sai do caixa e a reserva do resto do elenco continua garantida. */
-export function podeDarLance(caixa: number, elenco: number, valor: number, jogadorId: string, disponiveis: readonly ComPreco[]): boolean {
-  return cabeNoCaixa(caixa, elenco, valor, [jogadorId], disponiveis)
+export function podeDarLance(caixa: number, elenco: readonly Posicao[], valor: number, jogador: ComPreco, disponiveis: readonly ComPreco[]): boolean {
+  return cabeNoCaixa(caixa, elenco, valor, [jogador], disponiveis)
 }
 
 export interface Interesse {
@@ -176,7 +224,8 @@ export function prazoAposLance(terminaEmMs: number, agoraMs: number): number {
 }
 
 export interface SituacaoHumano {
-  elenco: number
+  /** 18 ou mais e os minimos por posicao cumpridos (elencoCompleto). */
+  completo: boolean
   encerrou: boolean
 }
 
@@ -185,9 +234,9 @@ export function todosConfirmaram(humanos: ReadonlyArray<{ clubeId: string; encer
   return humanos.every((h) => h.encerrou || confirmados.has(h.clubeId))
 }
 
-/** O Mercado fecha quando todos tem 18+ e (todos encerraram ou a rodada terminou sem nenhum interesse). */
+/** O Mercado fecha quando todos estao completos e (todos encerraram ou a rodada terminou sem nenhum interesse). */
 export function mercadoPodeFechar(humanos: readonly SituacaoHumano[], rodadaSemInteresse: boolean): boolean {
-  if (!humanos.every((h) => h.elenco >= ELENCO_MINIMO)) return false
+  if (!humanos.every((h) => h.completo)) return false
   return rodadaSemInteresse || humanos.every((h) => h.encerrou)
 }
 
@@ -213,22 +262,28 @@ export function posicaoQueMaisFalta(contagem: Readonly<Partial<Record<Posicao, n
 }
 
 /** Primeiro jogador (lista ja ordenada) da posicao com mais falta que ainda tem gente livre; sem falta: o primeiro. */
-function indiceDaFalta(contagem: Readonly<Partial<Record<Posicao, number>>>, restantes: readonly JogadorParaCompletar[]): number {
-  const posicoes = (Object.keys(COMPOSICAO_ELENCO) as Posicao[])
-    .map((p, ordem) => ({ p, ordem, falta: COMPOSICAO_ELENCO[p] - (contagem[p] ?? 0) }))
+function indiceDaFalta(
+  contagem: Readonly<Partial<Record<Posicao, number>>>,
+  restantes: readonly JogadorParaCompletar[],
+  alvo: Readonly<Record<Posicao, number>>,
+  soQuemFalta = false,
+): number {
+  const posicoes = POSICOES.map((p, ordem) => ({ p, ordem, falta: alvo[p] - (contagem[p] ?? 0) }))
     .filter((x) => x.falta > 0)
     .sort((a, b) => b.falta - a.falta || a.ordem - b.ordem)
   for (const { p } of posicoes) {
     const idx = restantes.findIndex((j) => j.posicao === p)
     if (idx >= 0) return idx
   }
-  return 0
+  return soQuemFalta ? -1 : 0
 }
 
 /**
- * Escolhe jogadores para completar um elenco ate 18: a cada vaga, a posicao que mais falta
- * (sem ninguem livre nas posicoes que faltam: o primeiro da lista). `criterio` 'melhor' = maior OVR (IA); 'barato' = menor
- * preco (Completar do criador). Empates pelo id. Nao altera as listas recebidas.
+ * Escolhe jogadores para completar um elenco: a cada vaga, a posicao que mais falta (sem ninguem livre
+ * nas posicoes que faltam: o primeiro da lista). 'melhor' (IA) = maior OVR na composicao 2-4-3-3-3-3 ate 18;
+ * 'barato' (Completar do criador) = menor preco, primeiro os minimos por posicao e depois a composicao,
+ * ate o elenco ficar completo (18 e os minimos; passou dos 18, so as posicoes abaixo do minimo).
+ * Empates pelo id. Nao altera as listas recebidas. (Mesma regra de mercado_escolher no banco.)
  */
 export function escolherParaCompletar(
   elenco: readonly Pick<JogadorParaCompletar, 'posicao'>[],
@@ -243,9 +298,14 @@ export function escolherParaCompletar(
       : a.precoBase - b.precoBase || (a.id < b.id ? -1 : 1),
   )
   const escolhidos: JogadorParaCompletar[] = []
+  const faltaMinimo = () => criterio === 'barato' && POSICOES.some((p) => (contagem[p] ?? 0) < MINIMO_POSICAO[p])
   let total = elenco.length
-  while (total < ELENCO_MINIMO && restantes.length > 0) {
-    const idx = indiceDaFalta(contagem, restantes)
+  while ((total < ELENCO_MINIMO || faltaMinimo()) && restantes.length > 0) {
+    // 'barato': primeiro os minimos (passou dos 18, so eles; sem ninguem livre neles, para);
+    // depois, e sempre na IA, a composicao 2-4-3-3-3-3
+    let idx = criterio === 'barato' ? indiceDaFalta(contagem, restantes, MINIMO_POSICAO, true) : -1
+    if (idx < 0 && total >= ELENCO_MINIMO) break
+    if (idx < 0) idx = indiceDaFalta(contagem, restantes, COMPOSICAO_ELENCO)
     const [j] = restantes.splice(idx, 1)
     escolhidos.push(j)
     contagem[j.posicao] = (contagem[j.posicao] ?? 0) + 1
@@ -280,10 +340,68 @@ export function completarElencosIA(clubes: readonly ClubeIAParaCompletar[], livr
   return destino
 }
 
-/** Segundos que faltam (nunca negativo), arredondados para cima, pelo relogio do servidor. */
-export function segundosRestantes(terminaEmIso: string | null, agoraServidorMs: number): number {
+/**
+ * Segundos que faltam (nunca negativo), arredondados para cima, pelo relogio do servidor.
+ * Com o Mercado pausado, o relogio fica parado no instante da pausa.
+ */
+export function segundosRestantes(terminaEmIso: string | null, agoraServidorMs: number, pausadoEmIso: string | null = null): number {
   if (!terminaEmIso) return 0
-  return Math.max(0, Math.ceil((Date.parse(terminaEmIso) - agoraServidorMs) / 1000))
+  const agora = pausadoEmIso ? Math.min(agoraServidorMs, Date.parse(pausadoEmIso)) : agoraServidorMs
+  return Math.max(0, Math.ceil((Date.parse(terminaEmIso) - agora) / 1000))
+}
+
+/** Lance automatico de um interessado: teto secreto e a ordem em que foi definido (desempate). */
+export interface LanceAutomatico {
+  clubeId: string
+  teto: number
+  arquetipo: Arquetipo | null
+  /** Momento (ms) em que o teto foi definido: no empate de teto, quem definiu antes cobre primeiro. */
+  definidoEm: number
+}
+
+/**
+ * Lance automatico ("cobrir ate $ X"): enquanto algum interessado que NAO esta ganhando tiver teto
+ * para o proximo lance (e a trava deixar), o de maior teto cobre pelo incremento minimo. Devolve os
+ * lances na ordem (o banco e o modo local gravam um por um, como lances normais).
+ */
+export function resolverLancesAutomaticos(
+  leilao: { lanceAtual: number; liderClubeId: string | null },
+  precoBase: number,
+  automaticos: readonly LanceAutomatico[],
+  podePagar: (clubeId: string, valor: number) => boolean,
+): Array<{ clubeId: string; valor: number }> {
+  const lances: Array<{ clubeId: string; valor: number }> = []
+  let atual = { ...leilao }
+  for (let passo = 0; passo < 1000; passo++) {
+    const candidatos = automaticos
+      .filter((a) => a.clubeId !== atual.liderClubeId)
+      .map((a) => ({ a, valor: proximoLance(atual, precoBase, a.arquetipo) }))
+      .filter(({ a, valor }) => valor <= a.teto && podePagar(a.clubeId, valor))
+      .sort((x, y) => y.a.teto - x.a.teto || x.a.definidoEm - y.a.definidoEm || (x.a.clubeId < y.a.clubeId ? -1 : 1))
+    const vez = candidatos[0]
+    if (!vez) break
+    lances.push({ clubeId: vez.a.clubeId, valor: vez.valor })
+    atual = { lanceAtual: vez.valor, liderClubeId: vez.a.clubeId }
+  }
+  return lances
+}
+
+/** Teto do lance automatico: arredondado para baixo em $ 50 mil (0 ou negativo = cancelar). */
+export function arredondarTeto(teto: number): number {
+  return Math.max(0, Math.floor(teto / 50_000) * 50_000)
+}
+
+/**
+ * O teto cobre pelo menos o proximo lance? Sem lider (ou na fila), precisa alcancar o Preco Base;
+ * com lider, passar do lance atual. (Mesma regra de definir_lance_automatico no banco.)
+ */
+export function tetoAutomaticoValido(
+  leilao: { status: 'fila' | 'ativo' | 'encerrado'; lanceAtual: number; liderClubeId: string | null },
+  precoBase: number,
+  teto: number,
+): boolean {
+  if (leilao.status === 'fila' || leilao.liderClubeId === null) return teto >= precoBase
+  return teto > leilao.lanceAtual
 }
 
 /** Origem do jogador na vitrine: livre ou o clube da IA de cada serie. */
@@ -297,9 +415,11 @@ export interface FiltroVitrine {
   ordem: 'ovr' | 'preco'
   /** So os marcados por mim nesta rodada. */
   soMarcados: boolean
+  /** So a minha lista de observacao (estrela). */
+  soObservados: boolean
 }
 
-export const FILTRO_VITRINE_PADRAO: FiltroVitrine = { posicao: 'TODOS', origem: 'todos', busca: '', ordem: 'ovr', soMarcados: false }
+export const FILTRO_VITRINE_PADRAO: FiltroVitrine = { posicao: 'TODOS', origem: 'todos', busca: '', ordem: 'ovr', soMarcados: false, soObservados: false }
 
 interface ItemVitrine {
   id: string
@@ -319,6 +439,7 @@ export function filtrarVitrine<T extends ItemVitrine>(
   filtro: FiltroVitrine,
   divisaoDoClube: (clubeId: string) => Divisao | null,
   marcados: ReadonlySet<string> = new Set(),
+  observados: ReadonlySet<string> = new Set(),
 ): T[] {
   const busca = semAcentos(filtro.busca.trim().toLowerCase())
   return lista
@@ -330,6 +451,7 @@ export function filtrarVitrine<T extends ItemVitrine>(
     })
     .filter((j) => busca === '' || semAcentos(j.nome.toLowerCase()).includes(busca))
     .filter((j) => !filtro.soMarcados || marcados.has(j.id))
+    .filter((j) => !filtro.soObservados || observados.has(j.id))
     .sort((a, b) => {
       const dif = filtro.ordem === 'ovr' ? b.overall - a.overall || b.precoBase - a.precoBase : b.precoBase - a.precoBase || b.overall - a.overall
       return dif !== 0 ? dif : a.id < b.id ? -1 : a.id > b.id ? 1 : 0

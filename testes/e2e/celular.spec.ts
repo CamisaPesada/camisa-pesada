@@ -1,6 +1,6 @@
 // Celular (iPhone 13): nada pode vazar para os lados e o tutor nao pode esconder botoes.
 import { expect, test } from '@playwright/test'
-import { canvasDesenhado, dispensarDicas, entrar, semRolagemLateral, vigiarErros } from './ajudantes'
+import { canvasDesenhado, dispensarDicas, entrar, forjarRapido, semRolagemLateral, vigiarErros } from './ajudantes'
 
 test('jogo cabe na tela do celular do login ate a sede', async ({ page }) => {
   const erros = vigiarErros(page)
@@ -72,5 +72,43 @@ test('Banco de Dados cabe no celular: seletor de clube e ficha em janela', async
   const janela = page.getByRole('dialog', { name: 'Ficha do jogador' })
   await expect(janela.getByRole('article', { name: /Ficha de Gustavo Gómez/ })).toBeVisible()
   await semRolagemLateral(page)
+  expect(erros).toEqual([])
+})
+
+test('Mercado cabe no celular: Sala, vitrine e Prancheta em janela pelo botão "Meu time"', async ({ page }) => {
+  test.setTimeout(90_000)
+  const erros = vigiarErros(page)
+  await page.goto('/')
+  await dispensarDicas(page)
+  await entrar(page, 'Celular', '2222')
+  await page.getByRole('button', { name: /Criar Nova Liga/ }).click()
+  await page.getByRole('button', { name: /Criar Liga/ }).click()
+  await expect(page).toHaveURL(/#\/liga\//)
+  await page.getByRole('region', { name: 'Série C' }).getByRole('button', { name: 'Entrar aqui' }).click()
+  await forjarRapido(page, 'Arena do Celular')
+  await page.getByRole('region', { name: 'Largada do Mercado' }).getByRole('button', { name: 'Abrir o Mercado' }).click()
+  await expect(page).toHaveURL(/\/mercado$/)
+  const sala = page.getByRole('region', { name: 'Sala do Mercado' })
+  await expect(sala).toBeVisible()
+  await semRolagemLateral(page)
+  await sala.getByRole('button', { name: 'Estou pronto' }).click()
+  await expect(page.getByRole('heading', { name: 'Seleção Oculta • Rodada #1' })).toBeVisible()
+  await expect(page.getByText('A 1ª rodada começa em')).toHaveCount(0, { timeout: 10_000 })
+  await semRolagemLateral(page)
+
+  // O botao "Meu time" nao fica por cima do Botao Guia e abre a Prancheta dentro da tela
+  const meuTime = page.getByRole('button', { name: /^Meu time: 0 de 18/ })
+  const guia = page.getByRole('button', { name: /Ver meu Elenco/ })
+  const [a, b] = [await meuTime.boundingBox(), await guia.boundingBox()]
+  expect(a && b && (a.x + a.width <= b.x || b.x + b.width <= a.x || a.y + a.height <= b.y || b.y + b.height <= a.y)).toBe(true)
+  await meuTime.click()
+  const janela = page.getByRole('dialog', { name: 'Prancheta do Mercado' })
+  await expect(janela).toBeInViewport()
+  await expect(janela.getByRole('list', { name: 'Mínimos por posição' })).toContainText('GOL 0/2')
+  await semRolagemLateral(page)
+  // Vaga vazia: fecha a janela e a vitrine passa a mostrar a posicao
+  await janela.getByRole('button', { name: 'Procurar Goleiro na vitrine' }).click()
+  await expect(janela).toHaveCount(0)
+  await expect(page.getByRole('button', { name: 'GOL', exact: true })).toHaveAttribute('aria-pressed', 'true')
   expect(erros).toEqual([])
 })

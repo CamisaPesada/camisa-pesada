@@ -1,6 +1,6 @@
 // Manual do Cartola: regras do jogo com numeros exatos (botao "?" no topo).
 import { useState, type ReactNode } from 'react'
-import { RODADA_PARA_COMPLETAR, TEMPO_MERCADO } from '../lib/mercado'
+import { MINIMO_POSICAO, RODADA_PARA_COMPLETAR, SALA_MERCADO, TEMPO_MERCADO } from '../lib/mercado'
 import { INFO_ARQUETIPO, LISTA_ARQUETIPOS } from '../lib/arquetipos'
 import { NOME_TUTOR } from '../contexto/dicas'
 import { CLUBES_POR_DIVISAO, SERIE_C, TOTAL_CLUBES, regraAcessoRebaixamento, rodadasPrimeiraFase } from '../lib/divisoes'
@@ -121,21 +121,46 @@ export function ManualCartola() {
         )}
         {secao === 'mercado' && (
           <>
-            <Topico titulo="Elenco mínimo">{ELENCO_MINIMO} jogadores. Ninguém começa o campeonato com menos.</Topico>
+            <Topico titulo="Elenco mínimo">
+              {ELENCO_MINIMO} jogadores, sem máximo, com os mínimos por posição:{' '}
+              {Object.entries(MINIMO_POSICAO)
+                .map(([pos, n]) => `${n} ${pos}`)
+                .join(', ')}
+              . As outras vagas são livres. Ninguém começa o campeonato sem isso.
+            </Topico>
             <Topico titulo="Quem está à venda">
               Todos os jogadores das Séries A, B e C (livres e dos clubes da IA). No Mercado Inicial a IA não disputa:
               comprar de um clube da IA custa o Preço Base e o clube recebe o dinheiro.
             </Topico>
+            <Topico titulo="Sala do Mercado">
+              Ao abrir o Mercado ninguém compra ainda: todos entram na Sala, veem quem está online (bolinha verde) e clicam em
+              &quot;Estou pronto&quot;. O relógio da 1ª rodada só começa com todos prontos, depois de uma contagem de{' '}
+              {SALA_MERCADO.contagem} segundos igual para todos. Se alguém sumir, o criador pode &quot;Começar sem quem
+              falta&quot; depois de {SALA_MERCADO.esperaParaComecarSemTodos / 60} minuto. Se um técnico cair no meio do
+              Mercado, todos veem o aviso e o criador pode pausar e retomar (o tempo que faltava volta igual para todos).
+            </Topico>
             <Topico titulo="Trava anti-falência (cadeado)">
-              O jogo reserva dinheiro para completar as {ELENCO_MINIMO} vagas com os jogadores mais baratos do Mercado e
-              bloqueia qualquer marcação ou lance que impediria isso.
+              O jogo reserva dinheiro para completar as {ELENCO_MINIMO} vagas e os mínimos por posição com os jogadores
+              mais baratos do Mercado e bloqueia qualquer marcação ou lance que impediria isso (por exemplo: sem goleiro,
+              o dinheiro de 2 goleiros fica guardado).
             </Topico>
             <Topico titulo="Rodadas de mercado">
               Seleção oculta ({TEMPO_MERCADO.selecao / 60} minutos, ou menos se todos confirmarem) → apuração (0
               interessados: segue livre; 1: compra pelo Preço Base; 2+: leilão) → leilão ao vivo (abre pelo Preço Base,{' '}
               {TEMPO_MERCADO.leilaoAbertura}s, volta para {TEMPO_MERCADO.leilaoReset}s a cada lance, mínimo +
               {formatarDinheiro(INCREMENTO_LANCE)}; sem lance, o jogador volta na rodada seguinte) → repete até todos
-              terem {ELENCO_MINIMO}. Da {RODADA_PARA_COMPLETAR}ª rodada em diante, o criador pode completar e encerrar.
+              terem {ELENCO_MINIMO} com os mínimos. Da {RODADA_PARA_COMPLETAR}ª rodada em diante, o criador pode completar
+              e encerrar.
+            </Topico>
+            <Topico titulo="Prancheta do Mercado">
+              Ao lado da vitrine (no celular, botão &quot;Meu time&quot;): o campinho com a formação escolhida e o melhor
+              jogador de cada posição. Alvos marcados aparecem pontilhados. Clique numa vaga vazia para ver só aquela
+              posição. Cada card compara o jogador com o seu titular (&quot;+5 OVR sobre o seu titular&quot;).
+            </Topico>
+            <Topico titulo="Observados e lance automático">
+              A estrela guarda jogadores na sua lista de observação (só no seu navegador); quem não foi comprado volta na
+              rodada seguinte e &quot;Remarcar observados&quot; marca todos de novo. No leilão, o lance automático cobre
+              sozinho pelo lance mínimo até o teto que você escolher (ninguém vê o seu teto), sempre respeitando a trava.
             </Topico>
             <Topico titulo="Mercado contínuo">
               Multa rescisória ({MULTIPLICADOR_MULTA}x o valor de mercado), trocas diretas (jogador + dinheiro) e

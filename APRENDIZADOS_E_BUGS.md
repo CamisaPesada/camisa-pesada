@@ -293,3 +293,18 @@
 * Sintoma: no teste de ponta a ponta, a Bia ganhou o leilao (caixa e elenco certos, rodada #2 aberta), mas o aviso "Vendido!" e o som do martelo nunca apareceram.
 * Causa Raiz: o servidor fecha o ultimo leilao e abre a rodada seguinte na MESMA chamada (`avancar_mercado` roda a maquina de estados ate parar). A foto do Mercado (`estado_mercado`) so trazia os leiloes da rodada atual, entao a tela nunca via o leilao no estado "encerrado": ele simplesmente sumia.
 * Regra Preventiva: quando o servidor avanca varios passos de uma vez, a foto que a tela recebe precisa incluir o resultado do passo que acabou (aqui: leiloes da rodada atual E da anterior, no banco e no modo local). Efeitos de "transicao" (som, aviso) comparam o que ja tinham visto com o que chegou, nunca dependem de enxergar um estado intermediario.
+
+### [2026-12-16] - Relogio do Mercado comecava antes de todos estarem online
+* Sintoma: o dono reprovou o Mercado v1: o prazo da 1a rodada comecava a correr assim que o criador abria o Mercado, entao quem entrava depois tinha menos tempo que os outros e o leilao perdia o sentido.
+* Causa Raiz: `abrir_mercado` criava a rodada 1 ja em "selecao" com `termina_em` fixo. Nao existia o conceito de "todos presentes" (sem Presence) nem de pausa, e o relogio do servidor nao sabia esperar ninguem.
+* Regra Preventiva: todo relogio compartilhado entre amigos comeca por um evento que inclui TODOS (Sala do Mercado: todos prontos, com contagem igual para todos), tem saida para quem sumiu (criador comeca sem quem falta depois de 1 minuto) e pode ser pausado pelo criador (ao retomar, todos os prazos andam o tempo que ficou parado). As confirmacoes usadas como "pronto" na Sala sao apagadas quando a rodada comeca, para nao virarem "alvos confirmados".
+
+### [2026-12-16] - Completar elenco com o mais barato dava 3 goleiros e nenhum atacante
+* Sintoma: no teste de banco, "Completar e encerrar o Mercado" completou os 18 de um clube com 3 goleiros e sem os minimos de ataque.
+* Causa Raiz: a escolha "mais barato que cabe" olhava so o preco, sem posicao; a reserva da trava tambem contava 18 jogadores quaisquer, entao o dinheiro guardado nao bastava para as posicoes que faltavam.
+* Regra Preventiva: toda escolha automatica de elenco (completar, IA, reserva da trava) segue a ordem: 1) posicoes abaixo do minimo; 2) composicao de referencia (2-4-3-3-3-3); 3) qualquer posicao. Banco (`mercado_escolher`, `mercado_reserva_clube`) e modo local (`escolherParaCompletar`, `reservaDoElenco`) usam a mesma regra, conferida por teste nos dois.
+
+### [2026-12-16] - Aviso "voltou ao Mercado" para quem nunca tinha saido
+* Sintoma: na foto da Sala, o Zeca recebeu "Bia voltou ao Mercado." quando a Bia entrou pela primeira vez.
+* Causa Raiz: o aviso comparava so a lista de online anterior com a atual; quem aparecia pela primeira vez parecia alguem que voltou.
+* Regra Preventiva: avisos de "voltou" so valem para quem ja tinha sido visto online antes (conjunto de ja vistos); a primeira aparicao nao gera aviso.

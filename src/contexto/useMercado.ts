@@ -17,9 +17,9 @@ export interface DadosMercado {
   recarregar: () => void
 }
 
-/** Prazo que o servidor precisa vencer agora: fim da selecao ou do leilao ativo. */
+/** Prazo que o servidor precisa vencer agora: fim da selecao ou do leilao ativo (nada na Sala nem pausado). */
 export function proximoPrazo(estado: EstadoMercado | null): string | null {
-  if (!estado?.rodada) return null
+  if (!estado?.rodada || estado.rodada.pausadaEm) return null
   if (estado.rodada.status === 'selecao') return estado.rodada.terminaEm
   if (estado.rodada.status === 'leilao') return estado.leiloes.find((l) => l.status === 'ativo')?.terminaEm ?? null
   return null

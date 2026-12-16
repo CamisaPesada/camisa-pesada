@@ -1,11 +1,12 @@
 // Mercado Inicial no MODO LOCAL de teste: a mesma maquina de estados das funcoes RPC do
 // supabase_schema.sql (abrir_mercado, marcar_interesse, avancar_mercado, dar_lance...), escrita
 // com as regras puras de src/lib/mercado.ts. O relogio e o do navegador (no Supabase, o do banco).
-import { ELENCO_MINIMO } from '../lib/economia'
 import {
   apurarInteresses,
+  arredondarTeto,
   cabeNoCaixa,
   completarElencosIA,
+  elencoCompleto,
   escolherParaCompletar,
   mercadoPodeFechar,
   MSG_MERCADO,
@@ -14,12 +15,15 @@ import {
   prazoAposLance,
   precoCompraDireta,
   proximoLance,
+  resolverLancesAutomaticos,
   RODADA_PARA_COMPLETAR,
+  SALA_MERCADO,
   TEMPO_MERCADO,
+  tetoAutomaticoValido,
   todosConfirmaram,
   type ComPreco,
 } from '../lib/mercado'
-import type { Clube, Divisao, EstadoMercado, Jogador, LanceLeilao, LeilaoMercado, Liga, RodadaMercado } from '../tipos/dominio'
+import type { Clube, Divisao, EstadoMercado, Jogador, LanceLeilao, LeilaoMercado, Liga, Posicao, RodadaMercado } from '../tipos/dominio'
 import { gerarId } from './repositorio'
 
 export interface MercadoLocal {
@@ -28,6 +32,8 @@ export interface MercadoLocal {
   confirmacoes: Array<{ rodadaId: string; clubeId: string }>
   leiloes: LeilaoMercado[]
   lances: LanceLeilao[]
+  /** Tetos secretos de lance automatico (bancos antigos nao tem). */
+  automaticos?: Array<{ leilaoId: string; clubeId: string; teto: number; definidoEm: number }>
 }
 
 export interface BaseMercadoLocal {
@@ -39,9 +45,10 @@ export interface BaseMercadoLocal {
 
 const ORDEM_DIVISAO: Record<Divisao, number> = { A: 0, B: 1, C: 2 }
 
-function mercadoDe(base: BaseMercadoLocal): MercadoLocal {
+function mercadoDe(base: BaseMercadoLocal): MercadoLocal & { automaticos: NonNullable<MercadoLocal['automaticos']> } {
   base.mercado ??= { rodadas: [], interesses: [], confirmacoes: [], leiloes: [], lances: [] }
-  return base.mercado
+  base.mercado.automaticos ??= []
+  return base.mercado as MercadoLocal & { automaticos: NonNullable<MercadoLocal['automaticos']> }
 }
 
 function ligaDe(base: BaseMercadoLocal, ligaId: string): Liga {
@@ -64,16 +71,17 @@ function rodadaAtual(base: BaseMercadoLocal, ligaId: string): RodadaMercado | nu
 const ehHumano = (base: BaseMercadoLocal, clubeId: string | null): boolean =>
   clubeId !== null && base.clubes.some((c) => c.id === clubeId && c.donoId !== null)
 
-const tamanhoElenco = (base: BaseMercadoLocal, clubeId: string): number => base.jogadores.filter((j) => j.clubeId === clubeId).length
+const posicoesDoElenco = (base: BaseMercadoLocal, clubeId: string): Posicao[] =>
+  base.jogadores.filter((j) => j.clubeId === clubeId).map((j) => j.posicao)
 
 function disponiveis(base: BaseMercadoLocal, ligaId: string): Jogador[] {
   return base.jogadores.filter((j) => j.ligaId === ligaId && !ehHumano(base, j.clubeId))
 }
 
-const comPreco = (js: readonly Jogador[]): ComPreco[] => js.map((j) => ({ id: j.id, preco: j.precoBase }))
+const comPreco = (j: Jogador): ComPreco => ({ id: j.id, preco: j.precoBase, posicao: j.posicao })
 
-function cabe(base: BaseMercadoLocal, clube: Clube, custo: number, novos: string[]): boolean {
-  return cabeNoCaixa(clube.caixa, tamanhoElenco(base, clube.id), custo, novos, comPreco(disponiveis(base, clube.ligaId)))
+function cabe(base: BaseMercadoLocal, clube: Clube, custo: number, novos: Jogador[]): boolean {
+  return cabeNoCaixa(clube.caixa, posicoesDoElenco(base, clube.id), custo, novos.map(comPreco), disponiveis(base, clube.ligaId).map(comPreco))
 }
 
 function transferir(base: BaseMercadoLocal, jogador: Jogador, comprador: Clube, preco: number): void {
@@ -83,9 +91,19 @@ function transferir(base: BaseMercadoLocal, jogador: Jogador, comprador: Clube, 
   if (vendedor) vendedor.caixa += preco
 }
 
-function selecaoAberta(rodada: RodadaMercado | null, agora: number): rodada is RodadaMercado {
-  return rodada !== null && rodada.status === 'selecao' && rodada.terminaEm !== null && agora < Date.parse(rodada.terminaEm)
+const iso = (ms: number) => new Date(ms).toISOString()
+
+/** A rodada aceita marcacoes e confirmacoes agora? (mesma ordem de mercado_checar_selecao no banco) */
+function checarSelecao(rodada: RodadaMercado | null, agora: number): asserts rodada is RodadaMercado {
+  if (!rodada) throw new Error(MSG_MERCADO.rodadaFechada)
+  if (rodada.status === 'espera') throw new Error(MSG_MERCADO.naoComecou)
+  if (rodada.status !== 'selecao') throw new Error(MSG_MERCADO.rodadaFechada)
+  if (rodada.pausadaEm) throw new Error(MSG_MERCADO.pausado)
+  if (rodada.comecaEm && agora < Date.parse(rodada.comecaEm)) throw new Error(MSG_MERCADO.naoComecou)
+  if (rodada.terminaEm === null || agora >= Date.parse(rodada.terminaEm)) throw new Error(MSG_MERCADO.rodadaFechada)
 }
+
+const rodadaDoLeilao = (base: BaseMercadoLocal, leilao: LeilaoMercado) => mercadoDe(base).rodadas.find((r) => r.id === leilao.rodadaId) ?? null
 
 function novaRodada(base: BaseMercadoLocal, liga: Liga, agora: number): void {
   const m = mercadoDe(base)
@@ -96,9 +114,42 @@ function novaRodada(base: BaseMercadoLocal, liga: Liga, agora: number): void {
     temporada: liga.temporadaAtual,
     numero,
     status: 'selecao',
-    terminaEm: new Date(agora + TEMPO_MERCADO.selecao * 1000).toISOString(),
+    abertaEm: iso(agora),
+    comecaEm: iso(agora),
+    terminaEm: iso(agora + TEMPO_MERCADO.selecao * 1000),
+    pausadaEm: null,
     resumo: null,
   })
+}
+
+/** Sala do Mercado -> 1a rodada: contagem 3, 2, 1 igual para todos; os prontos da Sala saem. */
+function iniciarSala(base: BaseMercadoLocal, rodada: RodadaMercado, agora: number): void {
+  const m = mercadoDe(base)
+  m.confirmacoes = m.confirmacoes.filter((c) => c.rodadaId !== rodada.id)
+  rodada.status = 'selecao'
+  rodada.comecaEm = iso(agora + SALA_MERCADO.contagem * 1000)
+  rodada.terminaEm = iso(agora + (SALA_MERCADO.contagem + TEMPO_MERCADO.selecao) * 1000)
+}
+
+/** Lances automaticos: o banco cobre pelos tetos secretos, sempre respeitando a trava. */
+function resolverAutomaticos(base: BaseMercadoLocal, leilao: LeilaoMercado, agora: number): void {
+  if (leilao.status !== 'ativo' || leilao.terminaEm === null || agora >= Date.parse(leilao.terminaEm)) return
+  const m = mercadoDe(base)
+  const jogador = base.jogadores.find((j) => j.id === leilao.jogadorId)
+  if (!jogador) return
+  const automaticos = m.automaticos
+    .filter((a) => a.leilaoId === leilao.id)
+    .map((a) => ({ ...a, arquetipo: base.clubes.find((c) => c.id === a.clubeId)?.arquetipo ?? null }))
+  const podePagar = (clubeId: string, valor: number) => {
+    const clube = base.clubes.find((c) => c.id === clubeId)
+    return clube !== undefined && cabe(base, clube, valor, [jogador])
+  }
+  for (const lance of resolverLancesAutomaticos(leilao, jogador.precoBase, automaticos, podePagar)) {
+    leilao.lanceAtual = lance.valor
+    leilao.liderClubeId = lance.clubeId
+    leilao.terminaEm = iso(prazoAposLance(Date.parse(leilao.terminaEm), agora))
+    m.lances.push({ id: gerarId(), leilaoId: leilao.id, clubeId: lance.clubeId, valor: lance.valor, criadoEm: iso(agora), automatico: true })
+  }
 }
 
 function fechar(base: BaseMercadoLocal, liga: Liga): void {
@@ -123,7 +174,66 @@ export function abrirMercado(base: BaseMercadoLocal, ligaId: string, perfilId: s
   if (humanos.some((c) => !c.forjaConcluida)) throw new Error(MSG_MERCADO.forjaPendente)
   liga.status = 'mercado'
   for (const c of humanos) c.encerrouCompras = false
-  novaRodada(base, liga, agora)
+  // a liga entra na Sala do Mercado: rodada 1 sem relogio ate todos ficarem prontos
+  mercadoDe(base).rodadas.push({
+    id: gerarId(),
+    ligaId,
+    temporada: liga.temporadaAtual,
+    numero: 1,
+    status: 'espera',
+    abertaEm: iso(agora),
+    comecaEm: null,
+    terminaEm: null,
+    pausadaEm: null,
+    resumo: null,
+  })
+}
+
+export function marcarPronto(base: BaseMercadoLocal, ligaId: string, pronto: boolean, perfilId: string | null, agora: number): void {
+  const clube = meuClube(base, ligaId, perfilId)
+  const rodada = rodadaAtual(base, ligaId)
+  if (!rodada || rodada.status !== 'espera') throw new Error(MSG_MERCADO.salaFechada)
+  const m = mercadoDe(base)
+  m.confirmacoes = m.confirmacoes.filter((c) => !(c.rodadaId === rodada.id && c.clubeId === clube.id))
+  if (pronto) m.confirmacoes.push({ rodadaId: rodada.id, clubeId: clube.id })
+  const prontos = new Set(m.confirmacoes.filter((c) => c.rodadaId === rodada.id).map((c) => c.clubeId))
+  const humanos = base.clubes.filter((c) => c.ligaId === ligaId && c.donoId !== null)
+  if (humanos.every((h) => prontos.has(h.id))) iniciarSala(base, rodada, agora)
+}
+
+export function comecarSemQuemFalta(base: BaseMercadoLocal, ligaId: string, perfilId: string | null, agora: number): void {
+  const liga = ligaDe(base, ligaId)
+  if (liga.criadorId !== perfilId) throw new Error(MSG_MERCADO.soCriador)
+  const rodada = rodadaAtual(base, ligaId)
+  if (liga.status !== 'mercado' || !rodada || rodada.status !== 'espera') throw new Error(MSG_MERCADO.salaFechada)
+  const meu = meuClube(base, ligaId, perfilId)
+  if (!mercadoDe(base).confirmacoes.some((c) => c.rodadaId === rodada.id && c.clubeId === meu.id)) throw new Error(MSG_MERCADO.criadorPronto)
+  if (agora < Date.parse(rodada.abertaEm) + SALA_MERCADO.esperaParaComecarSemTodos * 1000) throw new Error(MSG_MERCADO.cedoParaComecar)
+  iniciarSala(base, rodada, agora)
+}
+
+export function pausarMercado(base: BaseMercadoLocal, ligaId: string, perfilId: string | null, agora: number): void {
+  const liga = ligaDe(base, ligaId)
+  if (liga.criadorId !== perfilId) throw new Error(MSG_MERCADO.soCriadorPausa)
+  const rodada = rodadaAtual(base, ligaId)
+  if (liga.status !== 'mercado' || !rodada || (rodada.status !== 'selecao' && rodada.status !== 'leilao')) throw new Error(MSG_MERCADO.naoComecou)
+  if (rodada.pausadaEm) throw new Error(MSG_MERCADO.jaPausado)
+  rodada.pausadaEm = iso(agora)
+}
+
+export function retomarMercado(base: BaseMercadoLocal, ligaId: string, perfilId: string | null, agora: number): void {
+  const liga = ligaDe(base, ligaId)
+  if (liga.criadorId !== perfilId) throw new Error(MSG_MERCADO.soCriadorPausa)
+  const rodada = rodadaAtual(base, ligaId)
+  if (!rodada?.pausadaEm) throw new Error(MSG_MERCADO.naoEstaPausado)
+  const inicio = Date.parse(rodada.pausadaEm)
+  const pausa = agora - inicio
+  const somar = (t: string | null) => (t === null ? null : iso(Date.parse(t) + pausa))
+  // a contagem 3, 2, 1 so anda se a pausa caiu durante ela
+  if (rodada.comecaEm && Date.parse(rodada.comecaEm) > inicio) rodada.comecaEm = somar(rodada.comecaEm)
+  rodada.terminaEm = somar(rodada.terminaEm)
+  rodada.pausadaEm = null
+  for (const l of mercadoDe(base).leiloes) if (l.rodadaId === rodada.id && l.status === 'ativo') l.terminaEm = somar(l.terminaEm)
 }
 
 export function marcarInteresse(base: BaseMercadoLocal, jogadorId: string, marcar: boolean, perfilId: string | null, agora: number): void {
@@ -131,7 +241,7 @@ export function marcarInteresse(base: BaseMercadoLocal, jogadorId: string, marca
   if (!jogador) throw new Error(MSG_MERCADO.indisponivel)
   const clube = meuClube(base, jogador.ligaId, perfilId)
   const rodada = rodadaAtual(base, jogador.ligaId)
-  if (!selecaoAberta(rodada, agora)) throw new Error(MSG_MERCADO.rodadaFechada)
+  checarSelecao(rodada, agora)
   const m = mercadoDe(base)
   if (m.confirmacoes.some((c) => c.rodadaId === rodada.id && c.clubeId === clube.id)) throw new Error(MSG_MERCADO.jaConfirmou)
   const meus = m.interesses.filter((i) => i.rodadaId === rodada.id && i.clubeId === clube.id)
@@ -140,9 +250,8 @@ export function marcarInteresse(base: BaseMercadoLocal, jogadorId: string, marca
     return
   }
   if (ehHumano(base, jogador.clubeId)) throw new Error(MSG_MERCADO.indisponivel)
-  const marcados = comPreco(base.jogadores.filter((j) => meus.some((i) => i.jogadorId === j.id)))
-  const novo = { id: jogador.id, preco: jogador.precoBase }
-  if (!podeMarcar(clube.caixa, tamanhoElenco(base, clube.id), marcados, novo, comPreco(disponiveis(base, clube.ligaId)))) {
+  const marcados = base.jogadores.filter((j) => meus.some((i) => i.jogadorId === j.id)).map(comPreco)
+  if (!podeMarcar(clube.caixa, posicoesDoElenco(base, clube.id), marcados, comPreco(jogador), disponiveis(base, clube.ligaId).map(comPreco))) {
     throw new Error(MSG_MERCADO.trava)
   }
   if (!meus.some((i) => i.jogadorId === jogadorId)) m.interesses.push({ rodadaId: rodada.id, clubeId: clube.id, jogadorId })
@@ -154,7 +263,7 @@ export function avancarMercado(base: BaseMercadoLocal, ligaId: string, agora: nu
   const m = mercadoDe(base)
   for (let passo = 0; passo < 500 && liga.status === 'mercado'; passo++) {
     const rodada = rodadaAtual(base, ligaId)
-    if (!rodada) return
+    if (!rodada || rodada.status === 'espera' || rodada.pausadaEm) return
     const humanos = base.clubes.filter((c) => c.ligaId === ligaId && c.donoId !== null)
 
     if (rodada.status === 'selecao') {
@@ -171,7 +280,7 @@ export function avancarMercado(base: BaseMercadoLocal, ligaId: string, agora: nu
         const comprador = base.clubes.find((c) => c.id === d.clubeId)
         if (!j || !comprador || ehHumano(base, j.clubeId)) continue
         const valor = precoCompraDireta(j.precoBase, comprador.arquetipo)
-        if (!cabe(base, comprador, valor, [j.id])) continue
+        if (!cabe(base, comprador, valor, [j])) continue
         transferir(base, j, comprador, valor)
         diretas++
       }
@@ -201,7 +310,7 @@ export function avancarMercado(base: BaseMercadoLocal, ligaId: string, agora: nu
         if (ativo.terminaEm !== null && agora < Date.parse(ativo.terminaEm)) return
         const lider = base.clubes.find((c) => c.id === ativo.liderClubeId)
         const j = base.jogadores.find((x) => x.id === ativo.jogadorId)
-        if (lider && j && cabe(base, lider, ativo.lanceAtual, [j.id])) {
+        if (lider && j && cabe(base, lider, ativo.lanceAtual, [j])) {
           transferir(base, j, lider, ativo.lanceAtual)
           ativo.vencedorClubeId = lider.id
         }
@@ -213,11 +322,13 @@ export function avancarMercado(base: BaseMercadoLocal, ligaId: string, agora: nu
         proximo.status = 'ativo'
         proximo.liderClubeId = null
         proximo.lanceAtual = base.jogadores.find((j) => j.id === proximo.jogadorId)?.precoBase ?? proximo.lanceAtual
-        proximo.terminaEm = new Date(agora + TEMPO_MERCADO.leilaoAbertura * 1000).toISOString()
+        proximo.terminaEm = iso(agora + TEMPO_MERCADO.leilaoAbertura * 1000)
+        // quem deixou lance automatico ja cobre (abre pelo Preco Base)
+        resolverAutomaticos(base, proximo, agora)
         return
       }
       rodada.status = 'concluida'
-      const situacao = humanos.map((h) => ({ elenco: tamanhoElenco(base, h.id), encerrou: h.encerrouCompras }))
+      const situacao = humanos.map((h) => ({ completo: elencoCompleto(posicoesDoElenco(base, h.id)), encerrou: h.encerrouCompras }))
       if (mercadoPodeFechar(situacao, (rodada.resumo?.interesses ?? 0) === 0)) fechar(base, liga)
       else novaRodada(base, liga, agora)
       return
@@ -229,7 +340,7 @@ export function avancarMercado(base: BaseMercadoLocal, ligaId: string, agora: nu
 export function confirmarAlvos(base: BaseMercadoLocal, ligaId: string, perfilId: string | null, agora: number): void {
   const clube = meuClube(base, ligaId, perfilId)
   const rodada = rodadaAtual(base, ligaId)
-  if (!selecaoAberta(rodada, agora)) throw new Error(MSG_MERCADO.rodadaFechada)
+  checarSelecao(rodada, agora)
   const m = mercadoDe(base)
   if (!m.confirmacoes.some((c) => c.rodadaId === rodada.id && c.clubeId === clube.id)) m.confirmacoes.push({ rodadaId: rodada.id, clubeId: clube.id })
   avancarMercado(base, ligaId, agora)
@@ -238,27 +349,50 @@ export function confirmarAlvos(base: BaseMercadoLocal, ligaId: string, perfilId:
 export function darLance(base: BaseMercadoLocal, leilaoId: string, valor: number, perfilId: string | null, agora: number): void {
   const leilao = mercadoDe(base).leiloes.find((l) => l.id === leilaoId)
   if (!leilao) throw new Error(MSG_MERCADO.leilaoFechado)
-  const rodada = mercadoDe(base).rodadas.find((r) => r.id === leilao.rodadaId)
+  const rodada = rodadaDoLeilao(base, leilao)
   const clube = perfilId ? base.clubes.find((c) => c.ligaId === rodada?.ligaId && c.donoId === perfilId) : undefined
   if (!clube || !leilao.interessados.includes(clube.id)) throw new Error(MSG_MERCADO.naoInteressado)
+  if (rodada?.pausadaEm) throw new Error(MSG_MERCADO.pausado)
   if (leilao.status !== 'ativo' || leilao.terminaEm === null || agora >= Date.parse(leilao.terminaEm)) throw new Error(MSG_MERCADO.leilaoFechado)
   if (leilao.liderClubeId === clube.id) throw new Error(MSG_MERCADO.jaLidera)
   const jogador = base.jogadores.find((j) => j.id === leilao.jogadorId)
   if (!jogador) throw new Error(MSG_MERCADO.indisponivel)
   if (valor !== proximoLance(leilao, jogador.precoBase, clube.arquetipo)) throw new Error(MSG_MERCADO.lanceMudou)
-  if (!podeDarLance(clube.caixa, tamanhoElenco(base, clube.id), valor, jogador.id, comPreco(disponiveis(base, clube.ligaId)))) {
+  if (!podeDarLance(clube.caixa, posicoesDoElenco(base, clube.id), valor, comPreco(jogador), disponiveis(base, clube.ligaId).map(comPreco))) {
     throw new Error(MSG_MERCADO.trava)
   }
   leilao.lanceAtual = valor
   leilao.liderClubeId = clube.id
-  leilao.terminaEm = new Date(prazoAposLance(Date.parse(leilao.terminaEm), agora)).toISOString()
-  mercadoDe(base).lances.push({ id: gerarId(), leilaoId, clubeId: clube.id, valor, criadoEm: new Date(agora).toISOString() })
+  leilao.terminaEm = iso(prazoAposLance(Date.parse(leilao.terminaEm), agora))
+  mercadoDe(base).lances.push({ id: gerarId(), leilaoId, clubeId: clube.id, valor, criadoEm: iso(agora), automatico: false })
+  resolverAutomaticos(base, leilao, agora)
+}
+
+/** Lance automatico: "cobrir ate $ X" (teto secreto). 0 ou null cancela. */
+export function definirLanceAutomatico(base: BaseMercadoLocal, leilaoId: string, teto: number | null, perfilId: string | null, agora: number): void {
+  const m = mercadoDe(base)
+  const leilao = m.leiloes.find((l) => l.id === leilaoId)
+  if (!leilao) throw new Error(MSG_MERCADO.leilaoFechado)
+  const rodada = rodadaDoLeilao(base, leilao)
+  const clube = perfilId ? base.clubes.find((c) => c.ligaId === rodada?.ligaId && c.donoId === perfilId) : undefined
+  if (!clube || !leilao.interessados.includes(clube.id)) throw new Error(MSG_MERCADO.naoInteressado)
+  if (leilao.status === 'encerrado' || (leilao.status === 'ativo' && (leilao.terminaEm === null || agora >= Date.parse(leilao.terminaEm)))) {
+    throw new Error(MSG_MERCADO.leilaoFechado)
+  }
+  if (rodada?.pausadaEm) throw new Error(MSG_MERCADO.pausado)
+  const valor = arredondarTeto(teto ?? 0)
+  m.automaticos = m.automaticos.filter((a) => !(a.leilaoId === leilaoId && a.clubeId === clube.id))
+  if (valor === 0) return
+  const precoBase = base.jogadores.find((j) => j.id === leilao.jogadorId)?.precoBase ?? 0
+  if (!tetoAutomaticoValido(leilao, precoBase, valor)) throw new Error(MSG_MERCADO.tetoInvalido)
+  m.automaticos.push({ leilaoId, clubeId: clube.id, teto: valor, definidoEm: agora })
+  resolverAutomaticos(base, leilao, agora)
 }
 
 export function encerrarCompras(base: BaseMercadoLocal, ligaId: string, perfilId: string | null, agora: number): void {
   const clube = meuClube(base, ligaId, perfilId)
   if (ligaDe(base, ligaId).status !== 'mercado') throw new Error(MSG_MERCADO.rodadaFechada)
-  if (tamanhoElenco(base, clube.id) < ELENCO_MINIMO) throw new Error(MSG_MERCADO.elencoIncompleto)
+  if (!elencoCompleto(posicoesDoElenco(base, clube.id))) throw new Error(MSG_MERCADO.elencoIncompleto)
   clube.encerrouCompras = true
   avancarMercado(base, ligaId, agora)
 }
@@ -280,7 +414,7 @@ export function completarEEncerrar(base: BaseMercadoLocal, ligaId: string, perfi
     const elenco = base.jogadores.filter((j) => j.clubeId === clube.id)
     for (const escolhido of escolherParaCompletar(elenco, opcoes, 'barato')) {
       const j = base.jogadores.find((x) => x.id === escolhido.id)
-      if (!j || !cabe(base, clube, j.precoBase, [j.id])) break
+      if (!j || !cabe(base, clube, j.precoBase, [j])) break
       transferir(base, j, clube, j.precoBase)
     }
   }
@@ -304,8 +438,18 @@ export function estadoMercado(base: BaseMercadoLocal, ligaId: string, perfilId: 
     agora: new Date(agora).toISOString(),
     rodada,
     leiloes,
-    lances: m.lances.filter((l) => ids.has(l.leilaoId)).sort((a, b) => (a.criadoEm < b.criadoEm ? 1 : -1)).slice(0, 30),
+    lances: m.lances
+      .filter((l) => ids.has(l.leilaoId))
+      .sort((a, b) => (a.criadoEm < b.criadoEm ? 1 : a.criadoEm > b.criadoEm ? -1 : b.valor - a.valor))
+      .slice(0, 30),
     confirmados: rodada ? m.confirmacoes.filter((c) => c.rodadaId === rodada.id).map((c) => c.clubeId) : [],
     meusInteresses: rodada && meu ? m.interesses.filter((i) => i.rodadaId === rodada.id && i.clubeId === meu.id).map((i) => i.jogadorId) : [],
+    meusAutomaticos: Object.fromEntries(
+      meu && rodada
+        ? m.automaticos
+            .filter((a) => a.clubeId === meu.id && leiloes.some((l) => l.id === a.leilaoId && l.rodadaId === rodada.id))
+            .map((a) => [a.leilaoId, a.teto])
+        : [],
+    ),
   }
 }

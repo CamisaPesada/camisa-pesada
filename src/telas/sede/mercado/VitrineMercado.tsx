@@ -1,13 +1,15 @@
 // Vitrine do Mercado: filtros (posicao, origem, nome, ordem) e os cards dos jogadores disponiveis.
 // Na Selecao Oculta cada card tem o botao de marcar interesse (borda verde = marcado,
 // cinza com cadeado = bloqueado pela trava anti-falencia). Fora dela, so para estudar os alvos.
-import { Check, Lock, Search } from 'lucide-react'
+// Cada card compara o jogador com o titular da posicao e tem a estrela da lista de observacao.
+import { Check, Lock, Search, Star } from 'lucide-react'
 import { useMemo, useState } from 'react'
 import { Dica } from '../../../componentes/Dica'
 import { EscudoPixel } from '../../../componentes/EscudoPixel'
 import { JanelaFicha } from '../../../componentes/JanelaFicha'
 import { formatarDinheiro, formatarDinheiroCompleto } from '../../../lib/formatacao'
-import { FILTRO_VITRINE_PADRAO, filtrarVitrine, type FiltroVitrine, type OrigemVitrine } from '../../../lib/mercado'
+import { filtrarVitrine, type FiltroVitrine, type OrigemVitrine } from '../../../lib/mercado'
+import { textoComparacao, type Comparacao } from '../../../lib/prancheta'
 import { INFO_TRACOS } from '../../../lib/tracos'
 import { NOME_POSICAO, POSICOES, type Clube, type Jogador } from '../../../tipos/dominio'
 
@@ -20,6 +22,16 @@ interface Props {
   disponiveis: Jogador[]
   clubesPorId: ReadonlyMap<string, Clube>
   verTracos: boolean
+  /** Filtro controlado pela aba (a Prancheta tambem muda a posicao). */
+  filtro: FiltroVitrine
+  aoMudarFiltro: (f: FiltroVitrine) => void
+  /** Comparacao com o titular da posicao (Prancheta). */
+  comparar?: (j: Jogador) => Comparacao
+  /** Lista de observacao (estrela, guardada no navegador). */
+  observacao?: {
+    observados: ReadonlySet<string>
+    alternar: (j: Jogador) => void
+  }
   /** Sem esta funcao a vitrine e so para estudar (Mercado fechado ou rodada sem selecao). */
   marcacao?: {
     marcados: ReadonlySet<string>
@@ -40,25 +52,25 @@ const ORIGENS: ReadonlyArray<[OrigemVitrine, string]> = [
   ['C', 'Clubes da Série C'],
 ]
 
-export function VitrineMercado({ disponiveis, clubesPorId, verTracos, marcacao }: Props) {
-  const [filtro, setFiltro] = useState<FiltroVitrine>(FILTRO_VITRINE_PADRAO)
+export function VitrineMercado({ disponiveis, clubesPorId, verTracos, filtro, aoMudarFiltro, comparar, observacao, marcacao }: Props) {
   const [limite, setLimite] = useState(POR_PAGINA)
   const [ficha, setFicha] = useState<string | null>(null)
   const marcados = marcacao?.marcados
+  const observados = observacao?.observados
 
   const lista = useMemo(
-    () => filtrarVitrine(disponiveis, filtro, (id) => clubesPorId.get(id)?.divisao ?? null, marcados),
-    [disponiveis, filtro, clubesPorId, marcados],
+    () => filtrarVitrine(disponiveis, filtro, (id) => clubesPorId.get(id)?.divisao ?? null, marcados, observados),
+    [disponiveis, filtro, clubesPorId, marcados, observados],
   )
 
   // Mudou o filtro: volta para a primeira pagina
   const mudar = (parcial: Partial<FiltroVitrine>) => {
-    setFiltro((f) => ({ ...f, ...parcial }))
+    aoMudarFiltro({ ...filtro, ...parcial })
     setLimite(POR_PAGINA)
   }
 
   return (
-    <section className="caixa-rpg" aria-label="Vitrine do Mercado">
+    <section className="caixa-rpg scroll-mt-4" aria-label="Vitrine do Mercado" id="vitrine-mercado">
       <div className="mb-3 flex flex-wrap items-center gap-1">
         {(['TODOS', ...POSICOES] as const).map((p) => (
           <button key={p} type="button" className="aba-pixel !border-b-4" aria-pressed={filtro.posicao === p} onClick={() => mudar({ posicao: p })}>
@@ -73,6 +85,16 @@ export function VitrineMercado({ disponiveis, clubesPorId, verTracos, marcacao }
             onClick={() => mudar({ soMarcados: !filtro.soMarcados })}
           >
             <Check size={12} strokeWidth={4} /> Meus alvos ({marcacao.marcados.size})
+          </button>
+        )}
+        {observacao && (
+          <button
+            type="button"
+            className="aba-pixel inline-flex items-center gap-1 !border-b-4"
+            aria-pressed={filtro.soObservados}
+            onClick={() => mudar({ soObservados: !filtro.soObservados })}
+          >
+            <Star size={12} strokeWidth={3} /> Observados ({observacao.observados.size})
           </button>
         )}
       </div>
@@ -121,6 +143,8 @@ export function VitrineMercado({ disponiveis, clubesPorId, verTracos, marcacao }
                 origem={j.clubeId ? (clubesPorId.get(j.clubeId) ?? null) : null}
                 verTracos={verTracos}
                 marcacao={marcacao}
+                comparacao={comparar?.(j) ?? null}
+                observacao={observacao}
                 aoVerFicha={setFicha}
               />
             ))}
@@ -142,14 +166,21 @@ function CardJogador({
   origem,
   verTracos,
   marcacao,
+  comparacao,
+  observacao,
   aoVerFicha,
 }: {
   jogador: Jogador
   origem: Clube | null
   verTracos: boolean
   marcacao: Props['marcacao']
+  comparacao: Comparacao | null
+  observacao: Props['observacao']
   aoVerFicha: (realId: string) => void
 }) {
+  const observado = observacao?.observados.has(j.id) ?? false
+  const textoComp = comparacao ? textoComparacao(comparacao) : null
+  const corComp = comparacao?.tipo === 'melhora' ? 'text-gramado' : comparacao?.tipo === 'vaga' ? 'text-ouro' : 'text-apagado'
   const situacao = marcacao?.situacao(j) ?? 'livre'
   const travado = situacao === 'travado'
   const marcado = situacao === 'marcado'
@@ -159,13 +190,24 @@ function CardJogador({
     <Dica
       texto={
         travado
-          ? `Bloqueado pela trava anti-falência: com ${j.nome} você ficaria sem dinheiro para completar 18 atletas.`
+          ? `Bloqueado pela trava anti-falência: com ${j.nome} você ficaria sem dinheiro para completar 18 atletas com os mínimos por posição.`
           : `Preço base ${formatarDinheiroCompleto(j.precoBase)} • salário ${formatarDinheiro(j.salario)} por rodada.`
       }
     >
       <article className={`relative flex w-full flex-col border-4 p-2 ${moldura}`} aria-label={j.nome}>
-        {travado && <Lock size={14} className="absolute right-2 top-2 text-apagado" aria-label="Bloqueado" />}
-        {marcado && <Check size={18} strokeWidth={4} className="absolute right-2 top-2 text-gramado" aria-label="Marcado" />}
+        {travado && <Lock size={14} className="absolute right-9 top-3 text-apagado" aria-label="Bloqueado" />}
+        {marcado && <Check size={18} strokeWidth={4} className="absolute right-9 top-2 text-gramado" aria-label="Marcado" />}
+        {observacao && (
+          <button
+            type="button"
+            className={`absolute right-1 top-1 p-1 ${observado ? 'text-ouro' : 'text-apagado'}`}
+            aria-pressed={observado}
+            aria-label={observado ? `Deixar de observar ${j.nome}` : `Observar ${j.nome}`}
+            onClick={() => observacao.alternar(j)}
+          >
+            <Star size={18} strokeWidth={3} fill={observado ? 'currentColor' : 'none'} />
+          </button>
+        )}
         <p className="titulo-pixel text-[30px] leading-none text-ouro">{j.overall}</p>
         <p className="truncate font-texto text-[15px] font-extrabold">{j.nome}</p>
         <p className="font-texto text-[13px] text-apagado">
@@ -184,6 +226,7 @@ function CardJogador({
           )}
         </p>
         <p className="font-texto text-[15px] font-extrabold text-gramado">{formatarDinheiro(j.precoBase)}</p>
+        {textoComp && <p className={`font-texto text-[12px] font-extrabold ${corComp}`}>{textoComp}</p>}
         <p className="font-texto text-[12px] text-apagado">
           {verTracos ? (j.tracos.length > 0 ? j.tracos.map((t) => INFO_TRACOS[t].nome).join(', ') : 'Sem traços') : 'Traços: ???'}
         </p>

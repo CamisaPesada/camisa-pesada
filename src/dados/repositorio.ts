@@ -56,8 +56,22 @@ export interface Repositorio {
   darLance(leilaoId: string, valor: number): Promise<void>
   encerrarCompras(ligaId: string): Promise<void>
   completarEEncerrarMercado(ligaId: string): Promise<void>
+  /** Sala do Mercado: "Estou pronto" (ou desfaz). Com todos prontos, a 1a rodada comeca (3, 2, 1). */
+  marcarPronto(ligaId: string, pronto: boolean): Promise<void>
+  /** Criador, pronto, depois de 1 minuto na Sala: comeca sem quem falta. */
+  comecarSemQuemFalta(ligaId: string): Promise<void>
+  /** Criador: para e retoma o relogio da rodada e do leilao. */
+  pausarMercado(ligaId: string): Promise<void>
+  retomarMercado(ligaId: string): Promise<void>
+  /** Lance automatico: "cobrir ate $ X" (teto secreto); null ou 0 cancela. */
+  definirLanceAutomatico(leilaoId: string, teto: number | null): Promise<void>
   /** Assina mudancas do Mercado (rodadas, confirmacoes, leiloes e lances). */
   ouvirMercado(ligaId: string, aoMudar: () => void): () => void
+  /**
+   * Quem esta com o jogo aberto nesta liga agora (ids dos perfis). Supabase Realtime Presence;
+   * no modo local, as abas do navegador. Retorna a funcao para sair.
+   */
+  ouvirPresenca(ligaId: string, perfilId: string, aoMudar: (online: string[]) => void): () => void
 }
 
 const ALFABETO_CODIGO = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789'

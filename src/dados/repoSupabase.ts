@@ -217,7 +217,10 @@ interface LinhaRodada {
   temporada: number
   numero: number
   status: RodadaMercado['status']
+  aberta_em: string
+  comeca_em: string | null
   termina_em: string | null
+  pausada_em: string | null
   resumo: Partial<ResumoApuracao> | null
 }
 interface LinhaLeilao {
@@ -238,6 +241,7 @@ interface LinhaLance {
   clube_id: string
   valor: number
   criado_em: string
+  automatico: boolean | null
 }
 interface LinhaEstadoMercado {
   agora: string
@@ -246,6 +250,7 @@ interface LinhaEstadoMercado {
   lances: LinhaLance[]
   confirmados: string[]
   meus_interesses: string[]
+  meus_automaticos: Record<string, number | string> | null
 }
 
 function estadoMercadoDoBanco(e: LinhaEstadoMercado): EstadoMercado {
@@ -259,7 +264,10 @@ function estadoMercadoDoBanco(e: LinhaEstadoMercado): EstadoMercado {
           temporada: r.temporada,
           numero: r.numero,
           status: r.status,
+          abertaEm: r.aberta_em,
+          comecaEm: r.comeca_em ?? null,
           terminaEm: r.termina_em,
+          pausadaEm: r.pausada_em ?? null,
           resumo:
             r.resumo && typeof r.resumo.interesses === 'number'
               ? { interesses: r.resumo.interesses, diretas: Number(r.resumo.diretas ?? 0), disputas: Number(r.resumo.disputas ?? 0) }
@@ -278,9 +286,17 @@ function estadoMercadoDoBanco(e: LinhaEstadoMercado): EstadoMercado {
       terminaEm: l.termina_em,
       vencedorClubeId: l.vencedor_clube_id,
     })),
-    lances: e.lances.map((l) => ({ id: l.id, leilaoId: l.leilao_id, clubeId: l.clube_id, valor: Number(l.valor), criadoEm: l.criado_em })),
+    lances: e.lances.map((l) => ({
+      id: l.id,
+      leilaoId: l.leilao_id,
+      clubeId: l.clube_id,
+      valor: Number(l.valor),
+      criadoEm: l.criado_em,
+      automatico: l.automatico === true,
+    })),
     confirmados: e.confirmados ?? [],
     meusInteresses: e.meus_interesses ?? [],
+    meusAutomaticos: Object.fromEntries(Object.entries(e.meus_automaticos ?? {}).map(([id, teto]) => [id, Number(teto)])),
   }
 }
 
@@ -602,6 +618,46 @@ export function criarRepoSupabase(): Repositorio {
     async completarEEncerrarMercado(ligaId) {
       const { error } = await sb.rpc('completar_e_encerrar_mercado', { p_liga: ligaId })
       if (error) throw erroAmigavel(error)
+    },
+
+    async marcarPronto(ligaId, pronto) {
+      const { error } = await sb.rpc('marcar_pronto', { p_liga: ligaId, p_pronto: pronto })
+      if (error) throw erroAmigavel(error)
+    },
+
+    async comecarSemQuemFalta(ligaId) {
+      const { error } = await sb.rpc('comecar_sem_quem_falta', { p_liga: ligaId })
+      if (error) throw erroAmigavel(error)
+    },
+
+    async pausarMercado(ligaId) {
+      const { error } = await sb.rpc('pausar_mercado', { p_liga: ligaId })
+      if (error) throw erroAmigavel(error)
+    },
+
+    async retomarMercado(ligaId) {
+      const { error } = await sb.rpc('retomar_mercado', { p_liga: ligaId })
+      if (error) throw erroAmigavel(error)
+    },
+
+    async definirLanceAutomatico(leilaoId, teto) {
+      const { error } = await sb.rpc('definir_lance_automatico', { p_leilao: leilaoId, p_teto: teto ?? 0 })
+      if (error) throw erroAmigavel(error)
+    },
+
+    ouvirPresenca(ligaId, perfilId, aoMudar) {
+      // Supabase Realtime Presence (gratuito): cada tela aberta "marca presenca" com o id do perfil
+      const canal = sb.channel(`presenca-${ligaId}`, { config: { presence: { key: perfilId } } })
+      const avisar = () => aoMudar(Object.keys(canal.presenceState()))
+      canal
+        .on('presence', { event: 'sync' }, avisar)
+        .subscribe((status) => {
+          if (status === 'SUBSCRIBED') void canal.track({ desde: new Date().toISOString() })
+        })
+      return () => {
+        void canal.untrack()
+        void sb.removeChannel(canal)
+      }
     },
 
     ouvirMercado(ligaId, aoMudar) {

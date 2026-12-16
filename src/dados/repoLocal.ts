@@ -53,6 +53,49 @@ canal?.addEventListener('message', (evento: MessageEvent<{ ligaId: string }>) =>
   ouvintes.get(evento.data.ligaId)?.forEach((fn) => fn())
 })
 
+// Presenca no modo local: cada ABA aberta avisa "estou aqui" a cada 2 s pelo BroadcastChannel;
+// quem nao avisa ha mais de 5 s saiu (fechou a aba ou caiu).
+const CANAL_PRESENCA = 'camisapesada_local_presenca'
+const PULSO_PRESENCA_MS = 2000
+const VALIDADE_PRESENCA_MS = 5000
+
+function ouvirPresencaLocal(ligaId: string, perfilId: string, aoMudar: (online: string[]) => void): () => void {
+  if (typeof BroadcastChannel === 'undefined') {
+    aoMudar([perfilId])
+    return () => undefined
+  }
+  const canalPresenca = new BroadcastChannel(CANAL_PRESENCA)
+  const vistos = new Map<string, number>()
+  let ultimo = ''
+  const avisar = () => {
+    const agora = Date.now()
+    const online = [perfilId, ...[...vistos].filter(([id, t]) => id !== perfilId && agora - t < VALIDADE_PRESENCA_MS).map(([id]) => id)].sort()
+    const chave = online.join(',')
+    if (chave !== ultimo) {
+      ultimo = chave
+      aoMudar(online)
+    }
+  }
+  const pulsar = (saiu = false) => canalPresenca.postMessage({ ligaId, perfilId, saiu })
+  canalPresenca.addEventListener('message', (evento: MessageEvent<{ ligaId: string; perfilId: string; saiu: boolean }>) => {
+    if (evento.data.ligaId !== ligaId) return
+    if (evento.data.saiu) vistos.delete(evento.data.perfilId)
+    else vistos.set(evento.data.perfilId, Date.now())
+    avisar()
+  })
+  const intervalo = window.setInterval(() => {
+    pulsar()
+    avisar()
+  }, PULSO_PRESENCA_MS)
+  pulsar()
+  avisar()
+  return () => {
+    window.clearInterval(intervalo)
+    pulsar(true)
+    canalPresenca.close()
+  }
+}
+
 function avisarMudanca(ligaId: string): void {
   ouvintes.get(ligaId)?.forEach((fn) => fn())
   canal?.postMessage({ ligaId })
@@ -430,9 +473,30 @@ export function criarRepoLocal(): Repositorio {
     async completarEEncerrarMercado(ligaId) {
       mudarMercado(ligaId, (b) => mercadoLocal.completarEEncerrar(b, ligaId, perfilDaSessao()))
     },
+    async marcarPronto(ligaId, pronto) {
+      mudarMercado(ligaId, (b) => mercadoLocal.marcarPronto(b, ligaId, pronto, perfilDaSessao(), Date.now()))
+    },
+    async comecarSemQuemFalta(ligaId) {
+      mudarMercado(ligaId, (b) => mercadoLocal.comecarSemQuemFalta(b, ligaId, perfilDaSessao(), Date.now()))
+    },
+    async pausarMercado(ligaId) {
+      mudarMercado(ligaId, (b) => mercadoLocal.pausarMercado(b, ligaId, perfilDaSessao(), Date.now()))
+    },
+    async retomarMercado(ligaId) {
+      mudarMercado(ligaId, (b) => mercadoLocal.retomarMercado(b, ligaId, perfilDaSessao(), Date.now()))
+    },
+    async definirLanceAutomatico(leilaoId, teto) {
+      const b = lerBanco()
+      const rodadaId = b.mercado?.leiloes.find((l) => l.id === leilaoId)?.rodadaId
+      const ligaId = b.mercado?.rodadas.find((r) => r.id === rodadaId)?.ligaId ?? ''
+      mudarMercado(ligaId, (x) => mercadoLocal.definirLanceAutomatico(x, leilaoId, teto, perfilDaSessao(), Date.now()))
+    },
     ouvirMercado(ligaId, aoMudar) {
       // no modo local o mesmo aviso cobre a liga e o Mercado
       return this.ouvirLiga(ligaId, aoMudar)
+    },
+    ouvirPresenca(ligaId, perfilId, aoMudar) {
+      return ouvirPresencaLocal(ligaId, perfilId, aoMudar)
     },
   }
 }

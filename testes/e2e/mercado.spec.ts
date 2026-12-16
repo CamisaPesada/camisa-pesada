@@ -1,12 +1,13 @@
-// Mercado Inicial (Marco 3) no computador: dois amigos, Selecao Oculta, compra direta,
-// Palco do Leilao ao vivo entre duas abas e a trava anti-falencia.
+// Mercado Inicial (Marco 3) no computador: dois amigos, Sala do Mercado (todos prontos antes do
+// relogio), Prancheta, Selecao Oculta, compra direta, Palco do Leilao ao vivo com lance automatico,
+// pausa do criador, aviso de desconexao e a trava anti-falencia.
 import { expect, test, type Page } from '@playwright/test'
 import { dispensarDicas, entrar, forjarRapido, vigiarErros } from './ajudantes'
 
 const cardDe = (pagina: Page, nome: string) => pagina.getByRole('region', { name: 'Vitrine do Mercado' }).getByRole('article', { name: nome, exact: true })
 
-test('Mercado Inicial: selecao oculta, compra direta, leilao ao vivo e trava', async ({ context, page }) => {
-  test.setTimeout(150_000)
+test('Mercado Inicial: sala, prancheta, selecao oculta, leilao com lance automatico, pausa e trava', async ({ context, page }) => {
+  test.setTimeout(180_000)
   const erros = vigiarErros(page, 'Zeca')
 
   // --- Zeca cria a liga e funda o clube ---
@@ -48,17 +49,40 @@ test('Mercado Inicial: selecao oculta, compra direta, leilao ao vivo e trava', a
   // Bia nao e a criadora: so ve o aviso de quem da a largada
   await expect(bia.getByText(/O Mercado abre quando Zeca der a largada/)).toBeVisible()
 
-  // --- Zeca abre o Mercado: as vagas fecham e todos vao para a Selecao Oculta ---
+  // --- Zeca abre o Mercado: as vagas fecham e todos entram na Sala do Mercado (sem relogio) ---
   await expect(abrir).toBeEnabled()
   await abrir.click()
   await expect(page).toHaveURL(/\/mercado$/)
-  await expect(page.getByRole('heading', { name: 'Seleção Oculta • Rodada #1' })).toBeVisible()
-  await expect(page.getByText(/^[45]:\d\d$/)).toBeVisible()
+  const sala = page.getByRole('region', { name: 'Sala do Mercado' })
+  await expect(sala).toBeVisible()
+  await expect(page.getByRole('heading', { name: /Seleção Oculta/ })).toHaveCount(0)
   await expect(bia.getByText('O Mercado Inicial está aberto!', { exact: false })).toBeVisible()
   await bia.getByRole('button', { name: 'Ir para o Mercado' }).click()
+  const salaBia = bia.getByRole('region', { name: 'Sala do Mercado' })
+  await expect(salaBia).toBeVisible()
+  // Presenca: cada um ve o outro online
+  await expect(sala.getByRole('listitem', { name: /online, esperando/ })).toHaveCount(2, { timeout: 10_000 })
+  // Zeca fica pronto; o relogio ainda nao corre e o "comecar sem quem falta" espera 1 minuto
+  await sala.getByRole('button', { name: 'Estou pronto' }).click()
+  await expect(sala.getByText(/Esperando 1 técnico/)).toBeVisible()
+  await expect(sala.getByRole('button', { name: /Começar sem quem falta \(em/ })).toBeDisabled()
+  await expect(salaBia.getByRole('button', { name: /Começar sem quem falta/ })).toHaveCount(0)
+  // Bia fica pronta: contagem 3, 2, 1 igual para os dois e a 1a rodada comeca
+  await salaBia.getByRole('button', { name: 'Estou pronto' }).click()
+  await expect(page.getByRole('heading', { name: 'Seleção Oculta • Rodada #1' })).toBeVisible()
   await expect(bia.getByRole('heading', { name: 'Seleção Oculta • Rodada #1' })).toBeVisible()
+  await expect(page.getByText(/^[45]:\d\d$/)).toBeVisible({ timeout: 10_000 })
+  await expect(page.getByText('A 1ª rodada começa em')).toHaveCount(0, { timeout: 10_000 })
+
+  // Prancheta ao lado: campinho vazio, minimos por posicao e vaga vazia que filtra a vitrine
+  const prancheta = page.getByRole('region', { name: 'Prancheta do Mercado' })
+  await expect(prancheta.getByRole('list', { name: 'Mínimos por posição' })).toContainText('GOL 0/2')
+  await prancheta.getByRole('button', { name: 'Procurar Goleiro na vitrine' }).click()
+  await expect(page.getByRole('button', { name: 'GOL', exact: true })).toHaveAttribute('aria-pressed', 'true')
+  await expect(page.getByRole('region', { name: 'Vitrine do Mercado' }).getByRole('article').first()).toContainText('Vaga aberta no seu time')
 
   // Trava anti-falencia (nao pode): o mais caro do Brasil nao cabe nos $ 70M com a reserva dos 18
+  await page.getByRole('button', { name: 'TODOS', exact: true }).click()
   await page.getByLabel('Ordenar').selectOption('preco')
   const maisCaro = page.getByRole('region', { name: 'Vitrine do Mercado' }).getByRole('article').first()
   await expect(maisCaro.getByRole('button', { name: /^Marcar / })).toBeDisabled()
@@ -78,6 +102,14 @@ test('Mercado Inicial: selecao oculta, compra direta, leilao ao vivo e trava', a
     await expect(cardDe(page, nome).getByRole('button', { name: `Desmarcar ${nome}` })).toHaveAttribute('aria-pressed', 'true')
   }
   await expect(page.getByText(/Alvos marcados: 2/)).toBeVisible()
+  // os alvos aparecem pontilhados nas vagas de ataque da prancheta
+  await expect(prancheta.locator('[title*="alvo marcado"]')).toHaveCount(2)
+
+  // Lista de observacao: a estrela guarda no navegador
+  const observado = (await cards.nth(2).getAttribute('aria-label')) ?? ''
+  await cardDe(page, observado).getByRole('button', { name: `Observar ${observado}` }).click()
+  await expect(page.getByRole('button', { name: /Observados \(1\)/ })).toBeVisible()
+  await expect(page.getByRole('button', { name: /Remarcar observados \(1\)/ })).toBeVisible()
 
   // Segredo: a Bia nao ve as marcacoes do Zeca
   await bia.getByPlaceholder('Buscar pelo nome').fill(disputado)
@@ -111,9 +143,17 @@ test('Mercado Inicial: selecao oculta, compra direta, leilao ao vivo e trava', a
   await expect(palcoBia.getByText('Você está ganhando')).toBeVisible()
   await expect(palco.getByRole('list', { name: 'Lances ao vivo' }).getByRole('listitem')).toHaveCount(2)
 
-  // Martelo: ninguem cobre e a Bia leva
-  await expect(bia.getByText(new RegExp(`Vendido! ${disputado} vai para o seu clube`))).toBeVisible({ timeout: 20_000 })
-  await expect(page.getByText(new RegExp(`Vendido! ${disputado} vai para`))).toBeVisible()
+  // Lance automatico do Zeca: o banco cobre sozinho pelo incremento minimo (teto secreto)
+  await palco.getByRole('button', { name: 'Ligar lance automático' }).click()
+  await expect(palco.getByText(/Lance automático: cobre até/)).toBeVisible()
+  await expect(palco.getByText('Você está ganhando')).toBeVisible()
+  await expect(palco.getByRole('list', { name: 'Lances ao vivo' }).getByRole('listitem')).toHaveCount(3)
+  await expect(palco.getByRole('list', { name: 'Lances ao vivo' }).getByRole('listitem').first()).toContainText('auto')
+  await expect(palcoBia.getByText(/Lance automático: cobre até/)).toHaveCount(0)
+
+  // Martelo: a Bia nao cobre e o Zeca leva
+  await expect(page.getByText(new RegExp(`Vendido! ${disputado} vai para o seu clube`))).toBeVisible({ timeout: 20_000 })
+  await expect(bia.getByText(new RegExp(`Vendido! ${disputado} vai para`))).toBeVisible()
 
   // --- Rodada #2 abre sozinha (ninguem tem 18) com os elencos atualizados ---
   await expect(page.getByRole('heading', { name: 'Seleção Oculta • Rodada #2' })).toBeVisible()
@@ -122,10 +162,25 @@ test('Mercado Inicial: selecao oculta, compra direta, leilao ao vivo e trava', a
   await expect(cardDe(page, disputado)).toHaveCount(0)
   await page.getByRole('tab', { name: '1. Sede & Time' }).click()
   await expect(page.getByText('Resumo do Elenco')).toBeVisible()
-  await expect(page.getByText('1/18', { exact: true })).toBeVisible()
+  await expect(page.getByText('2/18', { exact: true })).toBeVisible()
   // Ainda na rodada 2: o criador so pode completar e encerrar a partir da 3a
   await page.getByRole('tab', { name: '2. Mercado' }).click()
   await expect(page.getByRole('button', { name: 'Completar e encerrar o Mercado' })).toHaveCount(0)
+  // os dois atacantes do Zeca ja sao titulares na prancheta
+  await expect(prancheta.getByRole('list', { name: 'Mínimos por posição' })).toContainText('ATA 2/2')
+
+  // Pausa do criador: o relogio para para todos e ninguem confirma
+  await page.getByRole('button', { name: 'Pausar o Mercado' }).click()
+  await expect(bia.getByText(/Mercado pausado pelo criador da liga/)).toBeVisible()
+  await expect(bia.getByRole('button', { name: 'Confirmar Alvos da Rodada' })).toBeDisabled()
+  await page.getByRole('button', { name: 'Retomar o Mercado' }).click()
+  await expect(bia.getByText(/Mercado pausado pelo criador da liga/)).toHaveCount(0)
+  await expect(bia.getByRole('button', { name: 'Confirmar Alvos da Rodada' })).toBeEnabled()
 
   expect([...erros, ...errosBia]).toEqual([])
+
+  // Bia fecha o jogo: o Zeca ve que ela desconectou
+  await bia.close()
+  await expect(page.getByText(/Desconectado: Bia/)).toBeVisible({ timeout: 15_000 })
+  expect(erros).toEqual([])
 })

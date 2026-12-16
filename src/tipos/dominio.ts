@@ -233,7 +233,8 @@ export interface DadosVaga {
 }
 
 /** Mercado Inicial por rodadas (Secao 5; regras em src/lib/mercado.ts). */
-export type StatusRodadaMercado = 'selecao' | 'apuracao' | 'leilao' | 'concluida'
+/** 'espera' = Sala do Mercado (rodada 1 antes de todos ficarem prontos, sem relogio). */
+export type StatusRodadaMercado = 'espera' | 'selecao' | 'apuracao' | 'leilao' | 'concluida'
 
 export interface ResumoApuracao {
   /** Total de interesses marcados na rodada (0 = rodada sem interesse). */
@@ -248,8 +249,14 @@ export interface RodadaMercado {
   temporada: number
   numero: number
   status: StatusRodadaMercado
+  /** Quando a rodada (ou a Sala do Mercado) abriu. */
+  abertaEm: string
+  /** Fim da contagem 3, 2, 1: antes disso ninguem marca (relogio do servidor). */
+  comecaEm: string | null
   /** Fim da selecao oculta (relogio do servidor). */
   terminaEm: string | null
+  /** Pausado pelo criador desde esta hora (null = correndo). */
+  pausadaEm: string | null
   resumo: ResumoApuracao | null
 }
 
@@ -272,6 +279,8 @@ export interface LanceLeilao {
   clubeId: string
   valor: number
   criadoEm: string
+  /** Dado pelo lance automatico ("cobrir ate $ X"). */
+  automatico: boolean
 }
 
 /** Foto do Mercado para a tela: a hora do servidor e SO os interesses do proprio clube. */
@@ -281,6 +290,9 @@ export interface EstadoMercado {
   leiloes: LeilaoMercado[]
   /** Lances da rodada, do mais novo para o mais antigo (ate 30). */
   lances: LanceLeilao[]
+  /** Na Sala do Mercado: os prontos; na selecao: quem confirmou os alvos. */
   confirmados: string[]
   meusInteresses: string[]
+  /** Meus tetos de lance automatico (secretos): leilaoId -> teto. */
+  meusAutomaticos: Record<string, number>
 }
