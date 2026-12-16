@@ -148,6 +148,8 @@ export interface Clube {
   mantoSagrado: boolean
   pressaoArquibancada: boolean
   rituaisUsados: string[]
+  /** Mercado Inicial: o tecnico (com 18+) clicou em "Encerrar Minhas Compras". */
+  encerrouCompras: boolean
 }
 
 /** Linha crua vinda do CSV/JSON do usuario. */
@@ -228,4 +230,57 @@ export interface DadosVaga {
   escudo: Escudo
   uniformeTitular: Uniforme
   uniformeReserva: Uniforme
+}
+
+/** Mercado Inicial por rodadas (Secao 5; regras em src/lib/mercado.ts). */
+export type StatusRodadaMercado = 'selecao' | 'apuracao' | 'leilao' | 'concluida'
+
+export interface ResumoApuracao {
+  /** Total de interesses marcados na rodada (0 = rodada sem interesse). */
+  interesses: number
+  diretas: number
+  disputas: number
+}
+
+export interface RodadaMercado {
+  id: string
+  ligaId: string
+  temporada: number
+  numero: number
+  status: StatusRodadaMercado
+  /** Fim da selecao oculta (relogio do servidor). */
+  terminaEm: string | null
+  resumo: ResumoApuracao | null
+}
+
+export interface LeilaoMercado {
+  id: string
+  rodadaId: string
+  jogadorId: string
+  ordem: number
+  status: 'fila' | 'ativo' | 'encerrado'
+  interessados: string[]
+  lanceAtual: number
+  liderClubeId: string | null
+  terminaEm: string | null
+  vencedorClubeId: string | null
+}
+
+export interface LanceLeilao {
+  id: string
+  leilaoId: string
+  clubeId: string
+  valor: number
+  criadoEm: string
+}
+
+/** Foto do Mercado para a tela: a hora do servidor e SO os interesses do proprio clube. */
+export interface EstadoMercado {
+  agora: string
+  rodada: RodadaMercado | null
+  leiloes: LeilaoMercado[]
+  /** Lances da rodada, do mais novo para o mais antigo (ate 30). */
+  lances: LanceLeilao[]
+  confirmados: string[]
+  meusInteresses: string[]
 }

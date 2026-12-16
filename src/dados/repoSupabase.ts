@@ -10,8 +10,10 @@ import type {
   DadosVaga,
   Divisao,
   Escudo,
+  EstadoMercado,
   FormatoLiga,
   Jogador,
+  LeilaoMercado,
   LigaResumo,
   NovaLiga,
   NovoJogador,
@@ -19,6 +21,8 @@ import type {
   Perfil,
   Posicao,
   ReceitaEscudo,
+  ResumoApuracao,
+  RodadaMercado,
   StatusLiga,
   TracoRPG,
   Uniforme,
@@ -84,6 +88,7 @@ interface LinhaClube {
   manto_sagrado: boolean
   pressao_arquibancada: boolean
   rituais_usados: string[] | null
+  encerrou_compras: boolean | null
   dono?: { apelido: string } | null
 }
 
@@ -164,6 +169,7 @@ function clubeDoBanco(c: LinhaClube): Clube {
     mantoSagrado: c.manto_sagrado,
     pressaoArquibancada: c.pressao_arquibancada,
     rituaisUsados: c.rituais_usados ?? [],
+    encerrouCompras: c.encerrou_compras ?? false,
   }
 }
 
@@ -204,6 +210,80 @@ function jogadorDoBanco(j: LinhaJogador): Jogador {
 }
 
 /** Traduz erros tecnicos do Supabase para mensagens claras em portugues. */
+// ---- Mercado: estado_mercado devolve as linhas em snake_case; a conversao fica so aqui (Regra R5.3) ----
+interface LinhaRodada {
+  id: string
+  liga_id: string
+  temporada: number
+  numero: number
+  status: RodadaMercado['status']
+  termina_em: string | null
+  resumo: Partial<ResumoApuracao> | null
+}
+interface LinhaLeilao {
+  id: string
+  rodada_id: string
+  jogador_id: string
+  ordem: number
+  status: LeilaoMercado['status']
+  interessados: string[]
+  lance_atual: number
+  lider_clube_id: string | null
+  termina_em: string | null
+  vencedor_clube_id: string | null
+}
+interface LinhaLance {
+  id: string
+  leilao_id: string
+  clube_id: string
+  valor: number
+  criado_em: string
+}
+interface LinhaEstadoMercado {
+  agora: string
+  rodada: LinhaRodada | null
+  leiloes: LinhaLeilao[]
+  lances: LinhaLance[]
+  confirmados: string[]
+  meus_interesses: string[]
+}
+
+function estadoMercadoDoBanco(e: LinhaEstadoMercado): EstadoMercado {
+  const r = e.rodada
+  return {
+    agora: e.agora,
+    rodada: r
+      ? {
+          id: r.id,
+          ligaId: r.liga_id,
+          temporada: r.temporada,
+          numero: r.numero,
+          status: r.status,
+          terminaEm: r.termina_em,
+          resumo:
+            r.resumo && typeof r.resumo.interesses === 'number'
+              ? { interesses: r.resumo.interesses, diretas: Number(r.resumo.diretas ?? 0), disputas: Number(r.resumo.disputas ?? 0) }
+              : null,
+        }
+      : null,
+    leiloes: e.leiloes.map((l) => ({
+      id: l.id,
+      rodadaId: l.rodada_id,
+      jogadorId: l.jogador_id,
+      ordem: l.ordem,
+      status: l.status,
+      interessados: l.interessados ?? [],
+      lanceAtual: Number(l.lance_atual),
+      liderClubeId: l.lider_clube_id,
+      terminaEm: l.termina_em,
+      vencedorClubeId: l.vencedor_clube_id,
+    })),
+    lances: e.lances.map((l) => ({ id: l.id, leilaoId: l.leilao_id, clubeId: l.clube_id, valor: Number(l.valor), criadoEm: l.criado_em })),
+    confirmados: e.confirmados ?? [],
+    meusInteresses: e.meus_interesses ?? [],
+  }
+}
+
 function erroAmigavel(erro: PostgrestError | Error | { message: string }): Error {
   const msg = erro.message ?? String(erro)
   if (/anonymous sign-ins are disabled/i.test(msg)) {
@@ -481,6 +561,64 @@ export function criarRepoSupabase(): Repositorio {
         .select('id')
       if (error) throw erroAmigavel(error)
       return (data ?? []).length
+    },
+
+    async abrirMercado(ligaId) {
+      const { error } = await sb.rpc('abrir_mercado', { p_liga: ligaId })
+      if (error) throw erroAmigavel(error)
+    },
+
+    async estadoMercado(ligaId) {
+      const { data, error } = await sb.rpc('estado_mercado', { p_liga: ligaId })
+      if (error) throw erroAmigavel(error)
+      return estadoMercadoDoBanco(data as LinhaEstadoMercado)
+    },
+
+    async marcarInteresse(jogadorId, marcar) {
+      const { error } = await sb.rpc('marcar_interesse', { p_jogador: jogadorId, p_marcar: marcar })
+      if (error) throw erroAmigavel(error)
+    },
+
+    async confirmarAlvos(ligaId) {
+      const { error } = await sb.rpc('confirmar_alvos', { p_liga: ligaId })
+      if (error) throw erroAmigavel(error)
+    },
+
+    async avancarMercado(ligaId) {
+      const { error } = await sb.rpc('avancar_mercado', { p_liga: ligaId })
+      if (error) throw erroAmigavel(error)
+    },
+
+    async darLance(leilaoId, valor) {
+      const { error } = await sb.rpc('dar_lance', { p_leilao: leilaoId, p_valor: valor })
+      if (error) throw erroAmigavel(error)
+    },
+
+    async encerrarCompras(ligaId) {
+      const { error } = await sb.rpc('encerrar_compras', { p_liga: ligaId })
+      if (error) throw erroAmigavel(error)
+    },
+
+    async completarEEncerrarMercado(ligaId) {
+      const { error } = await sb.rpc('completar_e_encerrar_mercado', { p_liga: ligaId })
+      if (error) throw erroAmigavel(error)
+    },
+
+    ouvirMercado(ligaId, aoMudar) {
+      // lances chegam rapido: debounce curto para o relogio e o feed nao atrasarem
+      const aviso = comDebounce(aoMudar, 80)
+      const filtro = `liga_id=eq.${ligaId}`
+      const canal = sb
+        .channel(`mercado-${ligaId}`)
+        .on('postgres_changes', { event: '*', schema: 'public', table: 'mercado_rodadas', filter: filtro }, aviso.disparar)
+        .on('postgres_changes', { event: '*', schema: 'public', table: 'mercado_confirmacoes', filter: filtro }, aviso.disparar)
+        .on('postgres_changes', { event: '*', schema: 'public', table: 'leiloes', filter: filtro }, aviso.disparar)
+        .on('postgres_changes', { event: '*', schema: 'public', table: 'leilao_lances', filter: filtro }, aviso.disparar)
+        .subscribe()
+      return () => {
+        aviso.cancelar()
+        void sb.removeChannel(canal)
+      }
     },
 
     ouvirLiga(ligaId, aoMudar) {

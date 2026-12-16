@@ -6,6 +6,7 @@ import type {
   Clube,
   DadosIdentidade,
   DadosVaga,
+  EstadoMercado,
   Jogador,
   Liga,
   LigaResumo,
@@ -43,6 +44,20 @@ export interface Repositorio {
   limparJogadoresLivres(ligaId: string): Promise<number>
   /** Assina mudancas da liga (clubes, jogadores, status). Retorna a funcao de cancelamento. */
   ouvirLiga(ligaId: string, aoMudar: () => void): () => void
+  // ---- Mercado Inicial e Leilao ao vivo (regras em lib/mercado; funcoes RPC no banco) ----
+  /** So o criador, no lobby, com todos os tecnicos de Forja pronta: fecha as vagas e abre a rodada 1. */
+  abrirMercado(ligaId: string): Promise<void>
+  /** Foto do Mercado (hora do servidor, rodada, leiloes, lances e os MEUS interesses). */
+  estadoMercado(ligaId: string): Promise<EstadoMercado>
+  marcarInteresse(jogadorId: string, marcar: boolean): Promise<void>
+  confirmarAlvos(ligaId: string): Promise<void>
+  /** Pede para o servidor avancar o que o relogio dele ja venceu (idempotente). */
+  avancarMercado(ligaId: string): Promise<void>
+  darLance(leilaoId: string, valor: number): Promise<void>
+  encerrarCompras(ligaId: string): Promise<void>
+  completarEEncerrarMercado(ligaId: string): Promise<void>
+  /** Assina mudancas do Mercado (rodadas, confirmacoes, leiloes e lances). */
+  ouvirMercado(ligaId: string, aoMudar: () => void): () => void
 }
 
 const ALFABETO_CODIGO = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789'

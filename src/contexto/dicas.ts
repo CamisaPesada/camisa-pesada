@@ -22,7 +22,7 @@ export const DICAS: Record<TelaDica, readonly [string, string]> = {
   forja: ['Aqui nasce o seu clube! Vá passo a passo:', 'nome, forma, cores, símbolo e, se quiser, retoques a mão.'],
   jogadores: ['Cole o CSV/JSON ou gere 120 atletas de teste.', 'Preço e salário saem direto do OVR.'],
   sede_time: ['Esta é a sua Sede. O botão amarelo piscando', 'sempre mostra o próximo passo.'],
-  sede_mercado: ['Elenco mínimo: 18 atletas. O cadeado guarda', 'dinheiro para você nunca ficar sem time.'],
+  sede_mercado: ['Marque em segredo: 1 interessado compra direto,', '2 ou mais vão a leilão. O cadeado guarda o dinheiro dos 18.'],
   sede_liga: ['Faixa verde: G4 (Séries A e B) ou 8 primeiros (C).', 'Faixa vermelha: Z4 (A e B) ou 2 últimos (C).'],
   sede_estadio: ['Todo mundo começa no Alçapão de 4.000 lugares.', 'Bilheteria e prêmios pagam as reformas.'],
   banco: ['Aqui estão os clubes e craques de verdade.', 'Clique num clube e num jogador para ver a ficha.'],

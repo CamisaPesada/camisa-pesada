@@ -145,6 +145,20 @@ export const som = {
     nota(988, 1.9, 0.1, 0.05)
     nota(1319, 2.0, 0.35, 0.06)
   },
+  /** Leilao: alguem deu um lance (plim curto). */
+  lance: () => {
+    nota(1047, 0, 0.05, 0.05)
+    nota(1568, 0.05, 0.09, 0.045)
+  },
+  /** Leilao: tique do relogio nos ultimos segundos. */
+  tique: () => nota(1760, 0, 0.03, 0.035, 'square'),
+  /** Leilao: batida do martelo de madeira (vendido!). */
+  martelo: () => {
+    ruido(0, 0.12, 0.16, 'lowpass', 600)
+    nota(110, 0, 0.14, 0.09, 'triangle')
+    ruido(0.16, 0.08, 0.08, 'lowpass', 900)
+    nota(147, 0.16, 0.1, 0.05, 'triangle')
+  },
   /** Estouro do fogo com estalinhos depois. */
   estouro: () => {
     ruido(0, 0.4, 0.1, 'lowpass', 900)

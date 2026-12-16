@@ -15,6 +15,7 @@ import {
   proximoLance,
   reservaDasVagas,
   segundosRestantes,
+  situacaoLargada,
   TEMPO_MERCADO,
   todosConfirmaram,
   type JogadorParaCompletar,
@@ -184,5 +185,18 @@ describe('relogio do servidor', () => {
     expect(segundosRestantes('2026-12-16T12:00:07.200Z', agora)).toBe(8)
     expect(segundosRestantes('2026-12-16T11:59:00Z', agora)).toBe(0)
     expect(segundosRestantes(null, agora)).toBe(0)
+  })
+})
+
+describe('largada do Mercado', () => {
+  it('so abre com tecnicos e todas as Forjas prontas', () => {
+    expect(situacaoLargada([{ nome: 'IA', donoId: null, forjaConcluida: false }])).toMatchObject({ pode: false, pendentes: [] })
+    expect(
+      situacaoLargada([
+        { nome: 'Bia FC', donoId: 'b', forjaConcluida: true },
+        { nome: 'Edu FC', donoId: 'e', forjaConcluida: false },
+      ]),
+    ).toEqual({ pode: false, motivo: 'Todos os técnicos precisam terminar a Forja do Clube antes de abrir o Mercado.', pendentes: ['Edu FC'] })
+    expect(situacaoLargada([{ nome: 'Bia FC', donoId: 'b', forjaConcluida: true }])).toEqual({ pode: true, motivo: null, pendentes: [] })
   })
 })

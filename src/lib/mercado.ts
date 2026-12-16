@@ -51,6 +51,19 @@ export interface ComPreco {
   preco: number
 }
 
+/** O criador pode abrir o Mercado? (mesmas regras de abrir_mercado no banco) */
+export function situacaoLargada(clubes: ReadonlyArray<{ nome: string; donoId: string | null; forjaConcluida: boolean }>): {
+  pode: boolean
+  motivo: string | null
+  pendentes: string[]
+} {
+  const humanos = clubes.filter((c) => c.donoId !== null)
+  const pendentes = humanos.filter((c) => !c.forjaConcluida).map((c) => c.nome)
+  if (humanos.length === 0) return { pode: false, motivo: MSG_MERCADO.semTecnicos, pendentes }
+  if (pendentes.length > 0) return { pode: false, motivo: MSG_MERCADO.forjaPendente, pendentes }
+  return { pode: true, motivo: null, pendentes }
+}
+
 /** Dono do jogador para o Mercado: clube humano nao vende; livre e clube da IA vendem. */
 export function disponivelNoMercado(clubeId: string | null, clubeEhHumano: (id: string) => boolean): boolean {
   return clubeId === null || !clubeEhHumano(clubeId)

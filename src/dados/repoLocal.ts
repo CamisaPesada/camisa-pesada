@@ -11,6 +11,8 @@ import { MSG_CODIGO, MSG_CRIADOR_NAO_SAI, MSG_SEM_CLUBE, MSG_SO_CRIADOR, codigoC
 import { MAX_PATROCINIO, lerUniforme } from '../lib/uniforme'
 import type { Clube, Jogador, Liga, LigaResumo, NovaLiga, Perfil } from '../tipos/dominio'
 import { carregarBanco } from './bancoReal'
+import * as mercadoLocal from './mercadoLocal'
+import type { MercadoLocal } from './mercadoLocal'
 import { comDebounce, gerarCodigoLiga, gerarId, type Repositorio } from './repositorio'
 
 // v2 (passo 5): clubes e jogadores reais (realId/forcaReal). Os dados de teste da v1 ficam para tras.
@@ -27,6 +29,8 @@ interface BancoLocal {
   ligas: Liga[]
   clubes: Clube[]
   jogadores: Jogador[]
+  /** Mercado Inicial (criado na primeira abertura; bancos antigos nao tem). */
+  mercado?: MercadoLocal
 }
 
 function lerBanco(): BancoLocal {
@@ -52,6 +56,14 @@ canal?.addEventListener('message', (evento: MessageEvent<{ ligaId: string }>) =>
 function avisarMudanca(ligaId: string): void {
   ouvintes.get(ligaId)?.forEach((fn) => fn())
   canal?.postMessage({ ligaId })
+}
+
+/** Le, muda o Mercado e grava de uma vez (como uma transacao); avisa as outras abas. */
+function mudarMercado(ligaId: string, mudar: (banco: BancoLocal) => void): void {
+  const banco = lerBanco()
+  mudar(banco)
+  gravarBanco(banco)
+  avisarMudanca(ligaId)
 }
 
 function resumir(banco: BancoLocal, liga: Liga): LigaResumo {
@@ -160,6 +172,7 @@ export function criarRepoLocal(): Repositorio {
         mantoSagrado: false,
         pressaoArquibancada: false,
         rituaisUsados: [],
+        encerrouCompras: false,
       }))
       const idDoClubeReal = new Map(clubes.map((c) => [c.realId, c.id]))
       const jogadores: Jogador[] = real.jogadores.map(({ clubeReal, ...j }) => ({
@@ -386,6 +399,40 @@ export function criarRepoLocal(): Repositorio {
         aviso.cancelar()
         ouvintes.get(ligaId)?.delete(aviso.disparar)
       }
+    },
+
+    // ---- Mercado Inicial (mesmas regras das funcoes RPC; relogio do navegador) ----
+    async abrirMercado(ligaId) {
+      mudarMercado(ligaId, (b) => mercadoLocal.abrirMercado(b, ligaId, perfilDaSessao(), Date.now()))
+    },
+    async estadoMercado(ligaId) {
+      return mercadoLocal.estadoMercado(lerBanco(), ligaId, perfilDaSessao(), Date.now())
+    },
+    async marcarInteresse(jogadorId, marcar) {
+      const ligaId = lerBanco().jogadores.find((j) => j.id === jogadorId)?.ligaId ?? ''
+      mudarMercado(ligaId, (b) => mercadoLocal.marcarInteresse(b, jogadorId, marcar, perfilDaSessao(), Date.now()))
+    },
+    async confirmarAlvos(ligaId) {
+      mudarMercado(ligaId, (b) => mercadoLocal.confirmarAlvos(b, ligaId, perfilDaSessao(), Date.now()))
+    },
+    async avancarMercado(ligaId) {
+      mudarMercado(ligaId, (b) => mercadoLocal.avancarMercado(b, ligaId, Date.now()))
+    },
+    async darLance(leilaoId, valor) {
+      const b = lerBanco()
+      const rodadaId = b.mercado?.leiloes.find((l) => l.id === leilaoId)?.rodadaId
+      const ligaId = b.mercado?.rodadas.find((r) => r.id === rodadaId)?.ligaId ?? ''
+      mudarMercado(ligaId, (x) => mercadoLocal.darLance(x, leilaoId, valor, perfilDaSessao(), Date.now()))
+    },
+    async encerrarCompras(ligaId) {
+      mudarMercado(ligaId, (b) => mercadoLocal.encerrarCompras(b, ligaId, perfilDaSessao(), Date.now()))
+    },
+    async completarEEncerrarMercado(ligaId) {
+      mudarMercado(ligaId, (b) => mercadoLocal.completarEEncerrar(b, ligaId, perfilDaSessao()))
+    },
+    ouvirMercado(ligaId, aoMudar) {
+      // no modo local o mesmo aviso cobre a liga e o Mercado
+      return this.ouvirLiga(ligaId, aoMudar)
     },
   }
 }
