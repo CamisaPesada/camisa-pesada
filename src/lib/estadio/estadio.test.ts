@@ -134,3 +134,22 @@ describe('os 7 estadios com desenho proprio', () => {
     expect(diferentes(sem, desenharEstadio(vista, { ...especial('maracana'), clima: { tempo: 'chuva', horario: 'noite' } }))).toBeGreaterThan(5000)
   })
 })
+
+describe('fachadas retas dos especiais nao tem vao', () => {
+  // Bug de 2026-12-16: a fachada de Sao Januario tinha um vao entre o bloco do portao e a ala direita
+  // e mostrava as arvores do fundo. Por dentro da fachada, o desenho nao pode depender da regiao
+  // (o cenario do fundo nunca aparece).
+  it.each(['saoJanuario', 'oba', 'neoQuimica', 'arenaMrv'] as const)('%s: a faixa da fachada e igual em todas as regioes', (e) => {
+    const p: ParametrosEstadio = { ...base, niveis: NIVEIS_ESPECIAIS[e], nome: NOME_ESTADIO_ESPECIAL[e], especial: e }
+    const sudeste = desenharEstadio('postal', { ...p, regiao: 'Sudeste' })
+    for (const regiao of REGIOES) {
+      const outra = desenharEstadio('postal', { ...p, regiao })
+      for (const y of [125, 135, 145]) {
+        for (let x = 32; x < 288; x++) {
+          const i = (y * LARGURA_ESTADIO + x) * 4
+          expect([outra[i], outra[i + 1], outra[i + 2]], `${regiao} x=${x} y=${y}`).toEqual([sudeste[i], sudeste[i + 1], sudeste[i + 2]])
+        }
+      }
+    }
+  })
+})

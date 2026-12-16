@@ -293,6 +293,8 @@ function saoJanuario(c: Contexto): Fachada {
   const parede = '#f0e8d4'
   const sombra = '#d4c8a8'
   const moldura = '#a89878'
+  // fachada simetrica no meio da tela: as alas encostam nas torres do bloco central (sem vao)
+  const M = L / 2
   // a arquibancada aparece por tras, acima dos telhados
   for (let y = CHAO - 70; y < CHAO - 52; y += 3) {
     c.t.ret(30, y, 260, 2, '#b4b4ba')
@@ -300,7 +302,7 @@ function saoJanuario(c: Contexto): Fachada {
     for (let x = 31; x < 289; x += 2) if (c.rng.chance(0.6)) c.t.px(x, y, corTorcedor(c.rng, c.cores))
   }
   // alas laterais
-  for (const [x, w] of [[24, 96], [200, 96]] as const) {
+  for (const [x, w] of [[M - 136, 96], [M + 40, 96]] as const) {
     c.t.ret(x, CHAO - 44, w, 44, parede)
     c.t.ret(x + w - 3, CHAO - 44, 3, 44, sombra)
     c.t.ret(x, CHAO - 44, w, 2, '#fbf6ea')
@@ -312,12 +314,12 @@ function saoJanuario(c: Contexto): Fachada {
     telhado(c.t, x, w, CHAO - 44)
   }
   // bloco central mais alto, com fronton, a cruz e as duas torres
-  const cx0 = CENTRO - 40
+  const cx0 = M - 40
   const cw = 80
   c.t.ret(cx0, CHAO - 62, cw, 62, parede)
   c.t.ret(cx0 + cw - 3, CHAO - 62, 3, 62, sombra)
-  for (let i = 0; i < 12; i++) c.t.ret(CENTRO - 22 + i * 2, CHAO - 74 + i, 44 - i * 4 > 0 ? 44 - i * 4 : 1, 1, i === 0 ? moldura : parede)
-  cruzPatee(c.t, CENTRO, CHAO - 66)
+  for (let i = 0; i < 12; i++) c.t.ret(M - 22 + i * 2, CHAO - 74 + i, 44 - i * 4 > 0 ? 44 - i * 4 : 1, 1, i === 0 ? moldura : parede)
+  cruzPatee(c.t, M, CHAO - 66)
   for (const tx of [cx0 - 6, cx0 + cw - 6]) {
     c.t.ret(tx, CHAO - 74, 12, 74, parede)
     c.t.ret(tx + 9, CHAO - 74, 3, 74, sombra)
@@ -325,10 +327,10 @@ function saoJanuario(c: Contexto): Fachada {
     for (let i = 0; i < 4; i++) c.t.ret(tx - 1 + i, CHAO - 78 + i, 14 - i * 2, 1, '#b84a2a')
   }
   c.t.ret(cx0, CHAO - 52, cw, 9, '#f8f2e2')
-  letreiroCentral(c.t, c.nome, CENTRO, CHAO - 50, '#14121a', cw - 6, 1)
+  letreiroCentral(c.t, c.nome, M, CHAO - 50, '#14121a', cw - 6, 1)
   // portao em arco, com o campo ao fundo
-  arco(c.t, CENTRO - 13, CHAO - 34, 26, 34, '#5a4a3a', moldura)
-  vaoDoPortao(c.t, CENTRO - 10, CHAO - 20, 20, 20, c.nGram, c.regiao)
+  arco(c.t, M - 13, CHAO - 34, 26, 34, '#5a4a3a', moldura)
+  vaoDoPortao(c.t, M - 10, CHAO - 20, 20, 20, c.nGram, c.regiao)
   for (let ax = cx0 + 6; ax < cx0 + cw - 8; ax += 56) arco(c.t, ax, CHAO - 38, 8, 14, '#3a3a44', moldura)
   return { x0: 18, x1: 302, topo: CHAO - 78 }
 }

@@ -283,3 +283,8 @@
 * Sintoma: depois que o dono rodou o SQL do Marco 2b no banco oficial, e antes do Merge, o ultimo passo da Forja no site principal falhava ao salvar a identidade do clube.
 * Causa Raiz: o SQL novo apagou a versao de 12 parametros de `salvar_identidade_clube` e criou a de 14 (com os uniformes). O site antigo, ainda no ar, chamava a de 12, que nao existia mais. O teste de atualizacao conferia o banco, mas nao se o site da `main` continuava funcionando com o banco novo.
 * Regra Preventiva: Regra R3.17. Nunca apagar ou mudar os parametros de uma RPC usada pela `main` no mesmo envio: criar uma funcao nova e remover a antiga so depois. O teste de banco confere que as funcoes chamadas pela `main` continuam existindo.
+
+### [2026-12-16] - Vao na fachada de Sao Januario mostrava arvores do fundo
+* Sintoma: no Cartao-postal de Sao Januario (Banco de Dados), aparecia um corte entre o bloco do portao e a ala direita, com arvores e grama do fundo no meio do predio.
+* Causa Raiz: em `especialPostal.ts` as alas foram posicionadas pensando no meio da tela (x = 160), mas o bloco do portao usava `CENTRO` (x = 128, o centro das fachadas genericas, que deixam espaco para o anexo do CT). Duas referencias de centro na mesma fachada abriram um buraco de 32 px do lado direito.
+* Regra Preventiva: cada fachada usa UMA referencia de centro (constante local) e calcula todas as pecas (bloco central, torres, alas) a partir dela, encostando uma na outra. Teste automatico: dentro da faixa da fachada, o desenho tem que ser identico em todas as regioes (o cenario do fundo nunca pode aparecer por um vao).
