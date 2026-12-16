@@ -3,6 +3,7 @@ import { describe, expect, it } from 'vitest'
 import { montarBanco, type ArquivoAtributos } from '../lib/bancoDeDados'
 import type { BaseReal } from '../lib/baseReal'
 import { CLUBES_POR_DIVISAO, DIVISOES } from '../lib/divisoes'
+import { CLUBE_DO_ESPECIAL, ESTADIOS_ESPECIAIS, NIVEIS_ESPECIAIS } from '../lib/estadio/clubesReais'
 import { LIMITES_JOGADOR_NO_BANCO, montarLigaReal, proximoClubeASair, TRACOS_MAXIMOS } from '../lib/ligaReal'
 import type { TracoRPG } from '../tipos/dominio'
 import textoAtributos from './atributosReais.json?raw'
@@ -20,6 +21,15 @@ describe('liga com os clubes reais', () => {
       expect(daDivisao.map((c) => c.vaga)).toEqual(Array.from({ length: CLUBES_POR_DIVISAO[d] }, (_, i) => i + 1))
       const forcas = daDivisao.map((c) => c.forcaReal)
       expect(forcas).toEqual([...forcas].sort((a, b) => b - a))
+    }
+  })
+
+  it('cada clube real tem o seu estadio (niveis 1 a 5) e os 7 especiais estao na liga', () => {
+    for (const c of liga.clubes) for (const v of Object.values(c.estadio)) expect(v, c.nome).toBeGreaterThanOrEqual(1)
+    for (const c of liga.clubes) for (const v of Object.values(c.estadio)) expect(v, c.nome).toBeLessThanOrEqual(5)
+    for (const e of ESTADIOS_ESPECIAIS) {
+      const dono = liga.clubes.find((c) => c.realId === CLUBE_DO_ESPECIAL[e])
+      expect(dono?.estadio, e).toEqual(NIVEIS_ESPECIAIS[e])
     }
   })
 

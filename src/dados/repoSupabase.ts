@@ -342,6 +342,10 @@ export function criarRepoSupabase(): Repositorio {
         escudo: c.escudo,
         uniforme_titular: c.uniformeTitular,
         uniforme_reserva: c.uniformeReserva,
+        estadio_arquibancada: c.estadio.arquibancada,
+        estadio_gramado: c.estadio.gramado,
+        estadio_ct: c.estadio.ct,
+        estadio_iluminacao: c.estadio.iluminacao,
       }))
       const { error: erroClubes } = await sb.from('clubes').insert(clubes)
       if (erroClubes) throw await desfazer(erroClubes)

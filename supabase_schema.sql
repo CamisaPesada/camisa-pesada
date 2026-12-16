@@ -754,7 +754,12 @@ begin
     forca_real = null,
     fundacao = case when v_era_real then extract(year from now())::integer else fundacao end,
     lema = case when v_era_real then '' else lema end,
-    nome_estadio = case when v_era_real then 'Campo Municipal de ' || btrim(p_cidade) else nome_estadio end
+    nome_estadio = case when v_era_real then 'Campo Municipal de ' || btrim(p_cidade) else nome_estadio end,
+    -- Igualdade inicial: todo tecnico comeca no estadio nivel 1, mesmo no lugar de um clube real
+    estadio_arquibancada = 1,
+    estadio_gramado = 1,
+    estadio_ct = 1,
+    estadio_iluminacao = 1
   where id = p_clube
   returning * into v_clube;
 
@@ -1091,8 +1096,10 @@ drop policy if exists ligas_exclusao on public.ligas;
 create policy ligas_exclusao on public.ligas for delete to authenticated
   using (criador_id = auth.uid() and status = 'lobby');
 
--- clubes: o criador da liga gera os 64 clubes IA no lobby (sem dono, sem dinheiro, estadio nivel 1);
--- assumir uma vaga e feito pela RPC assumir_vaga
+-- clubes: o criador da liga gera os 64 clubes IA no lobby (sem dono, sem dinheiro). Clube ficticio
+-- nasce com estadio nivel 1; clube REAL nasce com os niveis do estadio real (1 a 5, regra de
+-- src/lib/estadio/clubesReais.ts, decisao do dono em 2026-12-15). Quem assume a vaga de um clube real
+-- volta ao nivel 1 (assumir_vaga). Assumir uma vaga e feito pela RPC assumir_vaga.
 drop policy if exists clubes_leitura on public.clubes;
 create policy clubes_leitura on public.clubes for select to authenticated using (true);
 drop policy if exists clubes_criacao on public.clubes;
@@ -1100,7 +1107,8 @@ create policy clubes_criacao on public.clubes for insert to authenticated
   with check (
     public.liga_em_lobby_do_criador(liga_id)
     and dono_id is null and eh_ia and caixa = 0
-    and estadio_arquibancada = 1 and estadio_gramado = 1 and estadio_ct = 1 and estadio_iluminacao = 1
+    and (real_id is not null
+      or (estadio_arquibancada = 1 and estadio_gramado = 1 and estadio_ct = 1 and estadio_iluminacao = 1))
   );
 drop policy if exists clubes_edicao on public.clubes;
 

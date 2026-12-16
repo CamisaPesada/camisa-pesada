@@ -113,7 +113,7 @@ describe('obras do estadio', () => {
 
   it('o laboratorio comeca no estadio atual, de dia e com sol, sem mexer no original', () => {
     const cfg = configInicialLaboratorio('Norte', niveis1)
-    expect(cfg).toEqual({ regiao: 'Norte', niveis: niveis1, obra: null, clima: { tempo: 'sol', horario: 'dia' } })
+    expect(cfg).toEqual({ regiao: 'Norte', niveis: niveis1, obra: null, clima: { tempo: 'sol', horario: 'dia' }, especial: null })
     expect(cfg.niveis).not.toBe(niveis1)
   })
 })

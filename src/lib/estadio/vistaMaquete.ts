@@ -7,6 +7,7 @@ import { CENARIOS, desenharArvore, type Regiao } from './cenario'
 import { ALTURA_ESTADIO, LARGURA_ESTADIO, PELES_TORCIDA, corTorcedor, desenharAndaime, nivelSeguro, type ParametrosEstadio } from './comum'
 import { CX, CY, PISTA, caixa, coresDe, mundo, proj } from './iso'
 import { desenharCidade, naRua } from './cidadeMaquete'
+import { desenharEspecialMaquete, pontoDoAnel } from './especialMaquete'
 import { Tela, type Ponto } from './tela'
 
 /** Chao da regiao com textura leve e caminhos de terra. */
@@ -447,6 +448,29 @@ export function desenharMaquete(p: ParametrosEstadio): Uint8ClampedArray<ArrayBu
   desenharFundoRegional(t, rng, p.regiao)
   desenharCidade(t, rng, p.regiao, nArq, cores, 'fundo')
   arvoresDosCantos(t, rng, p.regiao)
+
+  if (p.especial) {
+    desenharEspecialMaquete(t, p.especial, cores, 'fundo')
+    desenharCampo(t, nGram, p.regiao)
+    desenharBeira(t, 5, cores)
+    desenharTraves(t)
+    desenharEspecialMaquete(t, p.especial, cores, 'frente')
+    desenharCidade(t, rng, p.regiao, nArq, cores, 'frente')
+    const ctEsp = desenharCT(t, nCt, p.regiao, cores)
+    if (p.obra) {
+      const centro = (c: Ponto, w: number, h: number) => [c[0] - w / 2, c[1] - h / 2, w, h] as const
+      const area: Record<string, readonly [number, number, number, number]> = {
+        arquibancada: centro(pontoDoAnel(p.especial, 255, 20), 72, 30),
+        gramado: centro(proj(CX / 2, CY / 2), 80, 26),
+        ct: centro(proj(ctEsp.bx + ctEsp.dx / 2, ctEsp.by + ctEsp.dy / 2, ctEsp.dz / 2), 34, 26),
+        iluminacao: centro(pontoDoAnel(p.especial, 315, 30), 20, 40),
+      }
+      const [ax, ay, aw, ah] = area[p.obra]
+      desenharAndaime(t, ax, ay, aw, ah)
+    }
+    for (const [x, y] of [[296, 176], [316, 160]] as const) desenharArvore(t, rng.escolher(CENARIOS[p.regiao].arvores), x, y, 3)
+    return t.dados
+  }
 
   const lances = lancesDoNivel(nArq)
   const prof = (l: Lance | null) => PISTA + (l?.fileiras ?? 0) * PROF_FILEIRA + 3

@@ -4,23 +4,13 @@
 import { ajustarCor } from '../paleta'
 import { criarRng, hashSeed, type Rng } from '../prng'
 import { CENARIOS, desenharArvore, desenharCeuLimpo, desenharHorizonte, fileiraDeArvores, type Regiao } from './cenario'
-import { ALTURA_ESTADIO, LARGURA_ESTADIO, PELES_TORCIDA, corTorcedor, desenharAndaime, nivelSeguro, type ParametrosEstadio } from './comum'
-import { Tela, larguraLetreiro, textoParaLetreiro } from './tela'
+import { PELES_TORCIDA, corTorcedor, desenharAndaime, nivelSeguro, type ParametrosEstadio } from './comum'
+import { desenharFachadaEspecial } from './especialPostal'
+import { A, CENTRO, CHAO, HORIZONTE, L, letreiroCentral, vaoDoPortao, type Fachada } from './postalComum'
+import { Tela } from './tela'
 
-const L = LARGURA_ESTADIO
-const A = ALTURA_ESTADIO
-const HORIZONTE = 98
-/** Linha do chao da fachada (pe do muro). */
-const CHAO = 150
-const CENTRO = 128
 const LARGURA_FACHADA = [0, 150, 170, 192, 212, 232]
 const ALTURA_FACHADA = [0, 26, 36, 50, 62, 72]
-
-interface Fachada {
-  x0: number
-  x1: number
-  topo: number
-}
 
 function desenharCeu(t: Tela, regiao: Regiao) {
   desenharCeuLimpo(t, regiao, HORIZONTE)
@@ -51,26 +41,6 @@ function desenharChao(t: Tela, rng: Rng, regiao: Regiao) {
   t.ret(0, CHAO + 12, L, A - CHAO - 12, '#4a4a54')
   for (let x = 6; x < L; x += 28) t.ret(x, CHAO + 21, 14, 2, '#e8e8e8')
   for (let i = 0; i < 30; i++) t.px(rng.inteiro(0, L - 1), rng.inteiro(CHAO + 13, A - 1), '#3a3a44')
-}
-
-/** O campo visto pelo portao: cor do gramado conforme o nivel. */
-function vaoDoPortao(t: Tela, x: number, y: number, w: number, h: number, nivelGramado: number, regiao: Regiao) {
-  const ruim = nivelGramado <= 2
-  for (let yy = y; yy < y + h; yy++) {
-    for (let xx = x; xx < x + w; xx++) {
-      const rel = (yy - y) / h
-      if (rel < 0.35) {
-        t.px(xx, yy, '#5a5e70') // arquibancada do outro lado, ao longe
-        if ((xx + yy) % 3 === 0) t.px(xx, yy, '#8a8e9e')
-        continue
-      }
-      const faixa = Math.floor((xx - x) / 4) % 2 === 0
-      let cor = ruim ? (faixa ? '#6aa040' : '#5a8e36') : nivelGramado === 5 ? (faixa ? '#48c058' : '#36aa48') : faixa ? '#44ac4a' : '#389a40'
-      if (ruim && (xx * 7 + yy * 5) % (nivelGramado === 1 ? 5 : 9) === 0) cor = CENARIOS[regiao].terra[0]
-      t.px(xx, yy, cor)
-    }
-  }
-  t.ret(x, y + Math.round(h * 0.35), w, 1, '#f4f4f4')
 }
 
 function portao(t: Tela, x: number, y: number, w: number, h: number, nivelGramado: number, regiao: Regiao, cor: string) {
@@ -138,30 +108,6 @@ function arquibancadaPorCima(t: Tela, rng: Rng, n: number, f: Fachada, cores: re
       t.px(x1, y, '#4a2a14')
     }
   }
-}
-
-/** Nome do estadio cabendo na largura (corta com reticencias se precisar). */
-function nomeQueCabe(nome: string, larguraMax: number, escala: number): string {
-  let t = textoParaLetreiro(nome)
-  while (t.length > 1 && larguraLetreiro(t) * escala > larguraMax) t = t.slice(0, -1).trimEnd()
-  return t
-}
-
-/**
- * Nome centralizado. Se nao couber na escala pedida, tenta a escala menor antes de cortar letras.
- * Com `fundo`, desenha uma placa do tamanho do texto. Devolve a largura usada.
- */
-function letreiroCentral(t: Tela, nome: string, cx: number, y: number, cor: string, larguraMax: number, escala: number, fundo?: string, sombra?: string): number {
-  let k = escala
-  while (k > 1 && larguraLetreiro(nome) * k > larguraMax) k--
-  const texto = nomeQueCabe(nome, larguraMax, k)
-  const w = larguraLetreiro(texto) * k
-  const x = Math.round(cx - w / 2)
-  const yy = y + (escala - k) * 2
-  if (fundo) t.ret(x - 3, yy - 2, w + 6, 5 * k + 4, fundo)
-  if (sombra) t.letreiro(texto, x + 1, yy + 1, sombra, k)
-  t.letreiro(texto, x, yy, cor, k)
-  return w
 }
 
 function fachada(t: Tela, rng: Rng, n: number, p: ParametrosEstadio, nGram: number, cores: readonly string[]): Fachada {
@@ -346,6 +292,24 @@ export function desenharPostal(p: ParametrosEstadio): Uint8ClampedArray<ArrayBuf
   desenharChao(t, rng, p.regiao)
   fileiraDeArvores(t, rng, p.regiao, 0, L, HORIZONTE + 12, 1, 18)
   fileiraDeArvores(t, rng, p.regiao, 0, L, HORIZONTE + 30, 2, 30)
+  if (p.especial) {
+    const f = desenharFachadaEspecial(p.especial, { t, rng, nome: p.nome, cores, nGram, regiao: p.regiao })
+    const arvores = CENARIOS[p.regiao].arvores
+    desenharArvore(t, rng.escolher(arvores), 8, CHAO + 2, 3)
+    desenharArvore(t, rng.escolher(arvores), L - 10, CHAO + 2, 3)
+    torcedores(t, rng, 5, cores)
+    if (p.obra) {
+      const area: Record<string, readonly [number, number, number, number]> = {
+        arquibancada: [CENTRO - 50, f.topo + 4, 100, CHAO - f.topo - 8],
+        gramado: [CENTRO - 22, CHAO - 26, 44, 26],
+        ct: [L - 60, CHAO - 40, 50, 40],
+        iluminacao: [f.x0 + 10, f.topo, 46, 46],
+      }
+      const [ax, ay, aw, ah] = area[p.obra]
+      desenharAndaime(t, ax, ay, aw, ah)
+    }
+    return t.dados
+  }
   const caixaFachada: Fachada = {
     x0: Math.round(CENTRO - LARGURA_FACHADA[nArq] / 2),
     x1: Math.round(CENTRO + LARGURA_FACHADA[nArq] / 2),

@@ -4,6 +4,7 @@ import { ajustarCor } from '../paleta'
 import { criarRng, hashSeed, type Rng } from '../prng'
 import { CENARIOS, desenharCeuLimpo, desenharHorizonte, fileiraDeArvores, type Regiao } from './cenario'
 import { ALTURA_ESTADIO, LARGURA_ESTADIO, PELES_TORCIDA, corTorcedor, desenharAndaime, nivelSeguro, type ParametrosEstadio } from './comum'
+import { desenharArquibancadaEspecial } from './especialPanorama'
 import { Tela } from './tela'
 
 const L = LARGURA_ESTADIO
@@ -364,9 +365,15 @@ export function desenharPanorama(p: ParametrosEstadio): Uint8ClampedArray<ArrayB
   desenharCeu(t, p.regiao)
   desenharFundo(t, rng, p.regiao)
   desenharCT(t, nCt, cores, p.regiao)
-  const arq = desenharArquibancada(t, rng, nArq, cores)
-  if (nArq === 5) desenharTelao(t, arq.topo, cores)
-  desenharRefletores(t, nLuz, (x) => (x >= arq.x0 && x < arq.x1 ? arq.topo : BASE_ARQ))
+  let arq: { topo: number; x0: number; x1: number }
+  if (p.especial) {
+    // estadio com desenho proprio: a arquibancada ja vem com a cobertura e as luzes dele
+    arq = desenharArquibancadaEspecial(p.especial, { t, rng, cores, base: BASE_ARQ, largura: L })
+  } else {
+    arq = desenharArquibancada(t, rng, nArq, cores)
+    if (nArq === 5) desenharTelao(t, arq.topo, cores)
+    desenharRefletores(t, nLuz, (x) => (x >= arq.x0 && x < arq.x1 ? arq.topo : BASE_ARQ))
+  }
   desenharPlacas(t, cores)
   desenharGramado(t, rng, nGram)
   desenharLinhas(t)
