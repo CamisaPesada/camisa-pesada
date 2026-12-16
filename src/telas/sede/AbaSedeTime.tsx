@@ -1,4 +1,5 @@
 // Aba 1 da Sede: identidade do clube, proximo adversario, Gazeta, Sala de Trofeus e resumo do elenco.
+import { AvisoVermelho } from '../../componentes/AvisoVermelho'
 import { CalendarDays, Hammer, Newspaper, Trophy } from 'lucide-react'
 import { useState } from 'react'
 import { CamisaPixel } from '../../componentes/CamisaPixel'
@@ -254,6 +255,7 @@ export function AbaSedeTime({ clube, liga, clubes, elenco, livres }: Props) {
         <SalaDeTrofeus clube={clube} />
       </div>
       <div className="space-y-6">
+        <AvisoVermelho caixa={clube.caixa} rodadasNoVermelho={clube.rodadasNoVermelho} />
         <CardProximoAdversario clube={clube} liga={liga} clubes={clubes} />
         <CardGazeta clube={clube} liga={liga} clubes={clubes} livres={livres} />
         <ResumoElenco clube={clube} elenco={elenco} />

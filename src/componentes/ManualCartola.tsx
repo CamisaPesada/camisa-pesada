@@ -15,6 +15,22 @@ import {
   salarioPorRodada,
 } from '../lib/economia'
 import { formatarDinheiro, formatarNumero } from '../lib/formatacao'
+import { SETORES_ESTADIO } from '../lib/estadio/comum'
+import { DURACAO_OBRA_RODADAS, NOME_SETOR } from '../lib/estadio/obras'
+import {
+  COTA_TV_RODADA,
+  CUSTO_OBRA,
+  FATOR_VENDA_FORCADA,
+  JUROS_ATRASO,
+  OCUPACAO_ESTADIO,
+  PLANO,
+  PLANOS_EMPRESTIMO,
+  PRECO_INGRESSO,
+  PREMIACAO,
+  RODADAS_ATE_VENDA_FORCADA,
+  custoAteOMaximo,
+  limiteEmprestimo,
+} from '../lib/financas'
 import { INFO_TRACOS } from '../lib/tracos'
 import type { TracoRPG } from '../tipos/dominio'
 import { Modal } from './Modal'
@@ -116,6 +132,46 @@ export function ManualCartola() {
             <Topico titulo="Salários">
               1,5% do preço base por rodada disputada, descontados após cada jogo. Bilheteria + cota da liga compensam (a
               Série A recebe o dobro da cota da B, que recebe o dobro da C).
+            </Topico>
+            <Topico titulo="Receitas por rodada">
+              <table className="tabela-pixel mt-2">
+                <thead>
+                  <tr>
+                    <th>Série</th>
+                    <th>Cota de TV</th>
+                    <th>Ingresso</th>
+                    <th>Ocupação</th>
+                    <th>Premiação (1º ao 4º)</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {(['C', 'B', 'A'] as const).map((d) => (
+                    <tr key={d}>
+                      <td>{d}</td>
+                      <td>{formatarDinheiro(COTA_TV_RODADA[d])}</td>
+                      <td>$ {PRECO_INGRESSO[d]}</td>
+                      <td>{Math.round(OCUPACAO_ESTADIO[d] * 100)}%</td>
+                      <td>{PREMIACAO[d].map(formatarDinheiro).join(' / ')}</td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+              <p className="mt-2">
+                Tudo é por rodada: a cota entra em todo jogo e a bilheteria só nos jogos em casa (capacidade × ocupação × ingresso). Em
+                turno único a temporada tem menos rodadas, então o estádio máximo leva mais temporadas.
+              </p>
+            </Topico>
+            <Topico titulo="Banco">
+              Com a temporada em andamento (nunca antes nem durante o Mercado Inicial), um empréstimo por vez de até 10 rodadas de
+              cota ({(['C', 'B', 'A'] as const).map((d) => `Série ${d}: ${formatarDinheiro(limiteEmprestimo(d))}`).join(', ')}). Planos:{' '}
+              {PLANOS_EMPRESTIMO.map((p) => `${PLANO[p].nome} (${PLANO[p].parcelas} rodadas, +${Math.round(PLANO[p].juros * 100)}%)`).join(', ')}.
+              As parcelas saem a cada rodada; quitar antes paga só o que falta.
+            </Topico>
+            <Topico titulo="Caixa no vermelho">
+              Sem compras, obras ou empréstimo; juros de atraso de {Math.round(JUROS_ATRASO * 100)}% por rodada sobre o valor negativo.
+              Depois de {RODADAS_ATE_VENDA_FORCADA} rodadas seguidas no vermelho, o banco vende o jogador mais caro que não quebra os
+              mínimos do elenco por {Math.round(FATOR_VENDA_FORCADA * 100)}% do Preço Base (e de novo a cada {RODADAS_ATE_VENDA_FORCADA}). Se
+              só restarem os 18, a moral do time cai a cada rodada até o caixa voltar ao azul.
             </Topico>
           </>
         )}
@@ -225,6 +281,19 @@ export function ManualCartola() {
                   intimidação (Caldeirão).
                 </li>
               </ul>
+            </Topico>
+            <Topico titulo="Obras">
+              Só com o campeonato rolando, uma por vez, pagas na hora e prontas em {DURACAO_OBRA_RODADAS} rodadas (na obra da arquibancada o
+              público cai 25%). Custo para chegar ao nível 2 / 3 / 4 / 5:
+              <ul className="mt-1 space-y-1">
+                {SETORES_ESTADIO.map((setor) => (
+                  <li key={setor}>
+                    <span className="text-celeste">{NOME_SETOR[setor]}:</span> {CUSTO_OBRA[setor].slice(2).map(formatarDinheiro).join(' / ')}
+                  </li>
+                ))}
+              </ul>
+              Tudo no máximo custa {formatarDinheiro(custoAteOMaximo({ arquibancada: 1, gramado: 1, ct: 1, iluminacao: 1 }))}: a meta é
+              chegar lá depois de 2 a 3 temporadas na Série A.
             </Topico>
           </>
         )}

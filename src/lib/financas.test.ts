@@ -1,0 +1,283 @@
+import { describe, expect, it } from 'vitest'
+import { salarioPorRodada } from './economia'
+import { avancarObra, DURACAO_OBRA_RODADAS, type ObraEmAndamento } from './estadio/obras'
+import { SETORES_ESTADIO } from './estadio/comum'
+import {
+  bilheteria,
+  compradorDaVendaForcada,
+  folhaSalarial,
+  previsaoDaRodada,
+  problemaParaComecarObra,
+  resumoDoExtrato,
+  COTA_TV_RODADA,
+  cotaTv,
+  CUSTO_OBRA,
+  custoAteOMaximo,
+  custoProximaObra,
+  jogadorParaVendaForcada,
+  limiteEmprestimo,
+  pagarParcela,
+  premiacao,
+  problemaNoEmprestimo,
+  processarRodadaFinanceira,
+  rodadasAteVendaForcada,
+  simularEmprestimo,
+  valoresEmprestimo,
+  valorVendaForcada,
+  MSG_FINANCAS,
+  type DadosDaRodada,
+  type JogadorDoElenco,
+  type SituacaoFinanceira,
+} from './financas'
+import type { Divisao, NivelEstadio, Posicao } from '../tipos/dominio'
+
+const M = 1_000_000
+const NIVEL_1: NivelEstadio = { arquibancada: 1, gramado: 1, ct: 1, iluminacao: 1 }
+
+/** Elenco com os minimos (2 GOL, 3 ZAG, 2 LAT, 2 VOL, 2 MEI, 2 ATA) + extras. */
+function elenco(extras: ReadonlyArray<[Posicao, number]> = []): JogadorDoElenco[] {
+  const base: Array<[Posicao, number]> = [
+    ['GOL', 2 * M], ['GOL', 1 * M], ['ZAG', 3 * M], ['ZAG', 2 * M], ['ZAG', 1 * M], ['LAT', 2 * M], ['LAT', 1 * M],
+    ['VOL', 2 * M], ['VOL', 1 * M], ['MEI', 9 * M], ['MEI', 1 * M], ['ATA', 8 * M], ['ATA', 1 * M],
+    ['ZAG', 1 * M], ['LAT', 1 * M], ['VOL', 1 * M], ['MEI', 1 * M], ['ATA', 1 * M],
+  ]
+  return [...base, ...extras].map(([posicao, precoBase], i) => ({ id: `j${String(i).padStart(2, '0')}`, nome: `Jogador ${i}`, posicao, precoBase }))
+}
+
+const rodada = (d: Partial<DadosDaRodada> = {}): DadosDaRodada => ({
+  divisao: 'C', emCasa: false, noturno: false, niveis: NIVEL_1, obra: null, folhaSalarial: 500_000, elenco: elenco(), ...d,
+})
+const situacao = (s: Partial<SituacaoFinanceira> = {}): SituacaoFinanceira => ({ caixa: 0, moral: 70, emprestimo: null, rodadasNoVermelho: 0, ...s })
+
+describe('receitas', () => {
+  it('cota de TV dobra a cada divisao e o jogo noturno rende +5% por nivel de iluminacao', () => {
+    expect(COTA_TV_RODADA).toEqual({ C: 1 * M, B: 2 * M, A: 4 * M })
+    expect(cotaTv('A', true, 5)).toBe(4.8 * M)
+    expect(cotaTv('A', false, 5)).toBe(4 * M)
+    expect(cotaTv('C', true, 1)).toBe(1 * M)
+  })
+  it('bilheteria = publico x ocupacao x ingresso, com 25% a menos na obra da arquibancada', () => {
+    expect(bilheteria('C', 1, null)).toBe(72_000) // 4.000 x 60% x $ 30
+    expect(bilheteria('A', 5, null)).toBe(3_200_000) // 50.000 x 80% x $ 80
+    expect(bilheteria('A', 5, { setor: 'arquibancada', rodadasRestantes: 1 })).toBe(2_400_000)
+    expect(bilheteria('A', 5, { setor: 'gramado', rodadasRestantes: 1 })).toBe(3_200_000)
+  })
+  it('premiacao so do 1o ao 4o', () => {
+    expect(premiacao('A', 1)).toBe(40 * M)
+    expect(premiacao('B', 4)).toBe(3 * M)
+    expect(premiacao('C', 5)).toBe(0)
+    expect(premiacao('C', 0)).toBe(0)
+  })
+})
+
+describe('obras', () => {
+  it('custo crescente por nivel e $ 175M para levar tudo ao maximo', () => {
+    expect(custoAteOMaximo(NIVEL_1)).toBe(175 * M)
+    expect(custoProximaObra(NIVEL_1, 'arquibancada')).toBe(3 * M)
+    expect(custoProximaObra({ ...NIVEL_1, gramado: 4 }, 'gramado')).toBe(20 * M)
+    expect(custoProximaObra({ ...NIVEL_1, ct: 5 }, 'ct')).toBeNull()
+    for (const s of SETORES_ESTADIO) for (let n = 3; n <= 5; n++) expect(CUSTO_OBRA[s][n]).toBeGreaterThan(CUSTO_OBRA[s][n - 1])
+  })
+})
+
+describe('banco', () => {
+  it('limite = 10 rodadas de cota; valores de $ 0,5M em $ 0,5M', () => {
+    expect(limiteEmprestimo('C')).toBe(10 * M)
+    expect(limiteEmprestimo('A')).toBe(40 * M)
+    const v = valoresEmprestimo('C')
+    expect(v[0]).toBe(1 * M)
+    expect(v.at(-1)).toBe(10 * M)
+    expect(v).toHaveLength(19)
+  })
+  it('3 planos: curto +5% em 5, medio +12% em 10, longo +30% em 20', () => {
+    expect(simularEmprestimo(10 * M, 'curto')).toMatchObject({ total: 10.5 * M, parcela: 2.1 * M, parcelasRestantes: 5 })
+    expect(simularEmprestimo(10 * M, 'medio')).toMatchObject({ total: 11.2 * M, parcela: 1.12 * M, parcelasRestantes: 10 })
+    expect(simularEmprestimo(10 * M, 'longo')).toMatchObject({ total: 13 * M, parcela: 650_000, parcelasRestantes: 20 })
+  })
+  it('as parcelas somam exatamente o total (a ultima fecha a conta)', () => {
+    for (const plano of ['curto', 'medio', 'longo'] as const) {
+      let e: ReturnType<typeof simularEmprestimo> | null = simularEmprestimo(3.5 * M, plano)
+      const total = e.total
+      let pago = 0
+      let vezes = 0
+      while (e) {
+        const r = pagarParcela(e)
+        pago += r.pago
+        vezes++
+        e = r.emprestimo
+      }
+      expect(pago).toBe(total)
+      expect(vezes).toBeLessThanOrEqual(simularEmprestimo(3.5 * M, plano).parcelasRestantes)
+    }
+  })
+  it('pode: na temporada, caixa positivo, sem outro emprestimo e dentro do limite', () => {
+    const ok = { temporadaEmAndamento: true, caixa: 0, divisao: 'C' as Divisao, emprestimo: null, valor: 5 * M }
+    expect(problemaNoEmprestimo(ok)).toBeNull()
+    expect(problemaNoEmprestimo({ ...ok, temporadaEmAndamento: false })).toBe(MSG_FINANCAS.foraDaTemporada)
+    expect(problemaNoEmprestimo({ ...ok, caixa: -1 })).toBe(MSG_FINANCAS.vermelho)
+    expect(problemaNoEmprestimo({ ...ok, emprestimo: simularEmprestimo(M, 'curto') })).toBe(MSG_FINANCAS.jaTemEmprestimo)
+    expect(problemaNoEmprestimo({ ...ok, valor: 10.5 * M })).toBe(MSG_FINANCAS.acimaDoLimite)
+    expect(problemaNoEmprestimo({ ...ok, valor: 1_250_000 })).toBe(MSG_FINANCAS.valorInvalido)
+    expect(problemaNoEmprestimo({ ...ok, valor: 500_000 })).toBe(MSG_FINANCAS.valorInvalido)
+  })
+})
+
+describe('venda forcada', () => {
+  it('vende o mais caro que nao quebra os minimos nem o elenco de 18', () => {
+    // 18 exatos: ninguem sai
+    expect(jogadorParaVendaForcada(elenco())).toBeNull()
+    // Com 1 extra, o meia de $ 9M pode sair (sobram 3 MEI); o atacante de $ 8M tambem
+    const e = elenco([['GOL', 20 * M]])
+    // O goleiro de $ 20M e o mais caro e ha 3 goleiros: ele sai
+    expect(jogadorParaVendaForcada(e)?.precoBase).toBe(20 * M)
+    expect(jogadorParaVendaForcada(elenco([['LAT', 1 * M]]))?.precoBase).toBe(9 * M)
+  })
+  it('nunca vende quem esta no minimo da posicao', () => {
+    const soMinimos: JogadorDoElenco[] = elenco().filter((j) => j.posicao !== 'MEI').concat([
+      { id: 'm1', nome: 'Craque', posicao: 'MEI', precoBase: 50 * M },
+      { id: 'm2', nome: 'Meia', posicao: 'MEI', precoBase: 1 * M },
+      { id: 'x1', nome: 'Extra', posicao: 'ZAG', precoBase: 1 * M },
+      { id: 'x2', nome: 'Extra 2', posicao: 'ATA', precoBase: 2 * M },
+    ])
+    expect(soMinimos.length).toBeGreaterThan(18)
+    expect(jogadorParaVendaForcada(soMinimos)?.nome).toBe('Jogador 11')
+  })
+  it('paga 75% do Preco Base', () => {
+    expect(valorVendaForcada(20 * M)).toBe(15 * M)
+  })
+})
+
+describe('rodada', () => {
+  it('em casa: + cota + bilheteria - salarios - parcela', () => {
+    const e = simularEmprestimo(5 * M, 'curto')
+    const r = processarRodadaFinanceira(situacao({ caixa: 2 * M, emprestimo: e }), rodada({ emCasa: true }))
+    expect(r.lancamentos.map((l) => l.tipo)).toEqual(['cota_tv', 'bilheteria', 'salarios', 'parcela'])
+    expect(r.situacao.caixa).toBe(2 * M + 1 * M + 72_000 - 500_000 - e.parcela)
+    expect(r.situacao.emprestimo?.parcelasRestantes).toBe(4)
+    expect(r.lancamentos.find((l) => l.tipo === 'parcela')?.descricao).toBe('Parcela 1/5 do empréstimo')
+  })
+  it('fora de casa nao tem bilheteria', () => {
+    const r = processarRodadaFinanceira(situacao(), rodada())
+    expect(r.lancamentos.some((l) => l.tipo === 'bilheteria')).toBe(false)
+  })
+  it('no vermelho: juros de 3% por rodada e venda forcada na 3a rodada seguida', () => {
+    const d = rodada({ folhaSalarial: 3 * M, elenco: elenco([['ATA', 20 * M]]) })
+    let s = situacao({ caixa: 0 })
+    const r1 = processarRodadaFinanceira(s, d) // 0 + 1 - 3 = -2M -> juros 60k
+    expect(r1.situacao.caixa).toBe(-2 * M - 60_000)
+    expect(r1.situacao.rodadasNoVermelho).toBe(1)
+    expect(r1.vendido).toBeNull()
+    expect(rodadasAteVendaForcada(1)).toBe(2)
+    s = processarRodadaFinanceira(r1.situacao, d).situacao
+    expect(s.rodadasNoVermelho).toBe(2)
+    const r3 = processarRodadaFinanceira(s, d)
+    expect(r3.vendido?.precoBase).toBe(20 * M)
+    expect(r3.lancamentos.at(-1)).toMatchObject({ tipo: 'venda_forcada', valor: 15 * M })
+    // A venda tirou o caixa do vermelho: a contagem zera
+    expect(r3.situacao.caixa).toBeGreaterThanOrEqual(0)
+    expect(r3.situacao.rodadasNoVermelho).toBe(0)
+    expect(r3.situacao.moral).toBe(70)
+  })
+  it('sem ninguem para vender, a moral cai toda rodada no vermelho', () => {
+    const r = processarRodadaFinanceira(situacao({ caixa: -5 * M, rodadasNoVermelho: 2 }), rodada())
+    expect(r.vendido).toBeNull()
+    expect(r.situacao.moral).toBe(65)
+    expect(r.situacao.rodadasNoVermelho).toBe(3)
+  })
+  it('saindo do vermelho a contagem zera e a moral nao cai', () => {
+    const r = processarRodadaFinanceira(situacao({ caixa: -100_000, rodadasNoVermelho: 2 }), rodada({ folhaSalarial: 0 }))
+    expect(r.situacao.caixa).toBe(900_000)
+    expect(r.situacao.rodadasNoVermelho).toBe(0)
+    expect(r.situacao.moral).toBe(70)
+  })
+})
+
+describe('simulacao C -> B -> A (meta: estadio maximo depois de 2 a 3 temporadas na Serie A)', () => {
+  // Trajetoria tipica: sobe da C pela 2a fase (29 jogos), sobe da B em 4o e fica no meio da A,
+  // reforcando o elenco a cada temporada. A diretoria guarda 6 rodadas de salario antes de cada obra.
+  function carreira(rodadasPorTemporada: number) {
+    let caixa = 5 * M
+    let niveis: NivelEstadio = { ...NIVEL_1 }
+    let obra: ObraEmAndamento | null = null
+    const temporadas: Array<{ divisao: Divisao; rodadas: number; valorElenco: number; colocacao: number; reforco: number }> = [
+      { divisao: 'C', rodadas: 29, valorElenco: 65 * M, colocacao: 3, reforco: 0 },
+      { divisao: 'B', rodadas: rodadasPorTemporada, valorElenco: 90 * M, colocacao: 4, reforco: 25 * M },
+    ]
+    for (let t = 1; t <= 8; t++) temporadas.push({ divisao: 'A', rodadas: rodadasPorTemporada, valorElenco: 130 * M, colocacao: 8, reforco: t === 1 ? 40 * M : 15 * M })
+    const maximoNaTemporada: number[] = []
+    for (const temp of temporadas) {
+      const salario = salarioPorRodada(temp.valorElenco)
+      for (let r = 0; r < temp.rodadas; r++) {
+        const res = processarRodadaFinanceira(
+          { caixa, moral: 70, emprestimo: null, rodadasNoVermelho: 0 },
+          { divisao: temp.divisao, emCasa: r % 2 === 0, noturno: false, niveis, obra, folhaSalarial: salario, elenco: [] },
+        )
+        caixa = res.situacao.caixa
+        ;({ niveis, obra } = avancarObra(niveis, obra))
+        if (!obra) {
+          for (const setor of SETORES_ESTADIO) {
+            const custo = custoProximaObra(niveis, setor)
+            if (custo !== null && caixa - custo >= salario * 6) {
+              caixa -= custo
+              obra = { setor, rodadasRestantes: DURACAO_OBRA_RODADAS }
+              break
+            }
+          }
+        }
+      }
+      caixa += premiacao(temp.divisao, temp.colocacao) - temp.reforco
+      maximoNaTemporada.push(custoAteOMaximo(niveis) === 0 && !obra ? 1 : 0)
+    }
+    // Temporada (contando so a Serie A) em que o estadio ficou completo
+    const indice = maximoNaTemporada.indexOf(1)
+    return indice < 0 ? Infinity : indice - 1
+  }
+  it('turno e returno: estadio maximo na 2a ou 3a temporada da Serie A', () => {
+    const t = carreira(38)
+    expect(t).toBeGreaterThanOrEqual(2)
+    expect(t).toBeLessThanOrEqual(3)
+  })
+  it('turno unico: as contas sao por rodada, entao leva mais temporadas (mas chega)', () => {
+    const t = carreira(19)
+    expect(t).toBeGreaterThan(3)
+    expect(t).toBeLessThanOrEqual(8)
+  })
+})
+
+describe('telas', () => {
+  it('previsao da rodada: em casa soma a bilheteria; a parcela sai nas duas', () => {
+    const e = simularEmprestimo(5 * M, 'curto')
+    const p = previsaoDaRodada('C', NIVEL_1, null, 900_000, e)
+    expect(p).toEqual({ cota: 1 * M, bilheteria: 72_000, salarios: 900_000, parcela: e.parcela, saldoFora: 100_000 - e.parcela, saldoEmCasa: 172_000 - e.parcela })
+  })
+  it('resumo do extrato por grupo, na ordem da tela', () => {
+    const r = resumoDoExtrato([
+      { tipo: 'salarios', valor: -500_000 },
+      { tipo: 'orcamento_inicial', valor: 70 * M },
+      { tipo: 'leilao', valor: -10 * M },
+      { tipo: 'compra', valor: -5 * M },
+      { tipo: 'cota_tv', valor: 1 * M },
+      { tipo: 'cota_tv', valor: 1 * M },
+      { tipo: 'desconhecido', valor: 1 },
+    ])
+    expect(r).toEqual([
+      { rotulo: 'Orçamento inicial da diretoria', valor: 70 * M },
+      { rotulo: 'Mercado (compras e vendas)', valor: -15 * M },
+      { rotulo: 'Cota de TV', valor: 2 * M },
+      { rotulo: 'Salários', valor: -500_000 },
+      { rotulo: 'Outros', valor: 1 },
+    ])
+  })
+  it('folha do Negociador e 10% menor; obra so com caixa', () => {
+    expect(folhaSalarial([300_000, 200_000], null)).toBe(500_000)
+    expect(folhaSalarial([300_000, 200_000], 'negociador')).toBe(450_000)
+    expect(problemaParaComecarObra('temporada', NIVEL_1, null, 'arquibancada', 3 * M)).toBeNull()
+    expect(problemaParaComecarObra('temporada', NIVEL_1, null, 'arquibancada', 2.95 * M)).toBe(MSG_FINANCAS.semDinheiroObra)
+    expect(problemaParaComecarObra('temporada', NIVEL_1, null, 'arquibancada', -1)).toBe(MSG_FINANCAS.vermelho)
+    expect(problemaParaComecarObra('mercado', NIVEL_1, null, 'arquibancada', 99 * M)).toMatch(/campeonato começar/)
+  })
+  it('a IA de elenco menor recebe o jogador da venda forcada', () => {
+    expect(compradorDaVendaForcada([{ id: 'a', vaga: 1, jogadores: 20 }, { id: 'b', vaga: 3, jogadores: 18 }, { id: 'c', vaga: 2, jogadores: 18 }])?.id).toBe('c')
+    expect(compradorDaVendaForcada([])).toBeNull()
+  })
+})

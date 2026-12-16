@@ -29,6 +29,7 @@ const vaga = {
   uniformeReserva: {} as Clube['uniformeReserva'], arquetipo: null, forjaConcluida: false, identidadeEditadaTemporada: null,
   receitaEscudo: null, estadio: { arquibancada: 1, gramado: 1, ct: 1, iluminacao: 1 }, caixa: 0, moral: 70, entrosamento: 30,
   formacao: '4-4-2', postura: 'equilibrado', mantoSagrado: false, pressaoArquibancada: false, rituaisUsados: [], encerrouCompras: false,
+  obra: null, emprestimo: null, rodadasNoVermelho: 0,
 } satisfies Clube
 const ctx = { seedLiga: 42, perfilId: 'p1', apelido: 'Zeca', siglasUsadas: new Set(['ZFC']), anoAtual: 2026 }
 

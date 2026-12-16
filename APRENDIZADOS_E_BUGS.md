@@ -318,3 +318,8 @@
 * Sintoma: na foto do celular, as listas de faixa de OVR e preço mostravam "até qualque" e "de qualque", cortados.
 * Causa Raiz: as duas listas de cada faixa dividem a linha com o rótulo numa tela de 390 px; o texto da opção vazia ("de qualquer"/"até qualquer") era maior que a metade da linha.
 * Regra Preventiva: opções vazias de listas lado a lado usam textos curtos ("mín."/"máx."), e no celular as listas dividem a linha por igual (`flex-1 min-w-0`) com o rótulo de largura fixa. Toda fileira nova de filtros é conferida em foto no celular antes do envio.
+
+### [2026-12-16] - Teste do banco da Economia falhou com "PIN incorreto para o apelido Edu"
+* Sintoma: o novo `testes/banco/teste_economia.sql` parou logo no login, com "PIN incorreto para o apelido \"Edu\"".
+* Causa Raiz: os arquivos de teste do banco rodam em sequencia no MESMO banco; o apelido "Edu" ja tinha sido criado por um teste anterior com outro PIN (apelidos sao unicos, sem diferenciar maiusculas).
+* Regra Preventiva: cada arquivo de teste do banco usa apelidos proprios e longos, com o nome do assunto (ex.: "Edu Economia"), e siglas/codigos de liga que nao existem nos outros arquivos.

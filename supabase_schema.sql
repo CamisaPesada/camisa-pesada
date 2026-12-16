@@ -505,6 +505,42 @@ alter table public.mercado_rodadas add column if not exists comeca_em timestampt
 alter table public.mercado_rodadas add column if not exists pausada_em timestamptz;
 alter table public.leilao_lances add column if not exists automatico boolean not null default false;
 drop function if exists public.mercado_reserva(uuid, integer, uuid[]);
+-- 2026-12-16: Marco 3b, Economia (decisoes do dono). Obra em andamento (setor + rodadas que faltam),
+-- emprestimo do Banco (um por vez: plano, valor, total com juros, parcela, parcelas e saldo), rodadas
+-- seguidas no vermelho (venda forcada a cada 3) e os novos lancamentos do extrato. A tabela
+-- financas_rodadas garante que cada rodada e cobrada uma vez so.
+alter table public.clubes add column if not exists obra_setor text;
+alter table public.clubes add column if not exists obra_rodadas_restantes smallint not null default 0;
+alter table public.clubes add column if not exists rodadas_no_vermelho smallint not null default 0;
+alter table public.clubes add column if not exists emprestimo_plano text;
+alter table public.clubes add column if not exists emprestimo_valor bigint not null default 0;
+alter table public.clubes add column if not exists emprestimo_total bigint not null default 0;
+alter table public.clubes add column if not exists emprestimo_parcela bigint not null default 0;
+alter table public.clubes add column if not exists emprestimo_parcelas_restantes smallint not null default 0;
+alter table public.clubes add column if not exists emprestimo_saldo bigint not null default 0;
+alter table public.clubes drop constraint if exists clubes_obra_valida;
+alter table public.clubes add constraint clubes_obra_valida check (
+  (obra_setor is null and obra_rodadas_restantes = 0)
+  or (obra_setor in ('arquibancada', 'gramado', 'ct', 'iluminacao') and obra_rodadas_restantes between 1 and 2));
+alter table public.clubes drop constraint if exists clubes_emprestimo_valido;
+alter table public.clubes add constraint clubes_emprestimo_valido check (
+  (emprestimo_plano is null and emprestimo_saldo = 0 and emprestimo_parcelas_restantes = 0)
+  or (emprestimo_plano in ('curto', 'medio', 'longo') and emprestimo_saldo > 0 and emprestimo_parcelas_restantes > 0));
+alter table public.clubes drop constraint if exists clubes_vermelho_valido;
+alter table public.clubes add constraint clubes_vermelho_valido check (rodadas_no_vermelho >= 0);
+alter table public.extrato_financeiro drop constraint if exists extrato_tipo_valido;
+alter table public.extrato_financeiro add constraint extrato_tipo_valido check (tipo in (
+  'orcamento_inicial', 'bilheteria', 'cota_tv', 'premiacao', 'salarios', 'viagem',
+  'compra', 'venda', 'leilao', 'multa_rescisoria', 'troca', 'estadio', 'ritual', 'peneira', 'outros',
+  'emprestimo', 'parcela', 'quitacao', 'juros', 'venda_forcada'));
+create table if not exists public.financas_rodadas (
+  liga_id uuid not null references public.ligas (id) on delete cascade,
+  temporada integer not null,
+  rodada integer not null,
+  processada_em timestamptz not null default now(),
+  primary key (liga_id, temporada, rodada)
+);
+alter table public.financas_rodadas enable row level security;
 
 -- ---------------------------------------------------------------------
 -- 8. ATUALIZACAO AUTOMATICA DE atualizado_em
@@ -2026,6 +2062,393 @@ end;
 $$;
 
 -- ---------------------------------------------------------------------
+-- 11f. ECONOMIA DA TEMPORADA (Marco 3b; decisoes do dono em 2026-12-16)
+--  Tudo POR RODADA. Mesmos numeros e mensagens de src/lib/financas.ts (o teste de banco confere).
+--  * Cota de TV por rodada: C $ 1M, B $ 2M, A $ 4M (jogo noturno: +5% por nivel de iluminacao acima do 1).
+--  * Bilheteria so em casa: capacidade (x0,75 na obra da arquibancada) x ocupacao (C 60%, B 70%,
+--    A 80%) x ingresso (C $ 30, B $ 50, A $ 80).
+--  * Salarios: soma do elenco (o Negociador paga 10% menos).
+--  * Obras: custo para chegar ao nivel 2/3/4/5 (arquibancada 3/8/18/35M; os outros 2/5/10/20M),
+--    pagas na hora, 2 rodadas, uma por vez, so com a temporada em andamento e fora do vermelho.
+--  * Banco: ate 10 rodadas de cota, um emprestimo por vez, 3 planos (curto 5 rodadas +5%, medio
+--    10 rodadas +12%, longo 20 rodadas +30%); quitar antes paga so o saldo.
+--  * Vermelho: sem compras, obras ou emprestimo; juros de atraso de 3% por rodada; a cada 3 rodadas
+--    seguidas o banco vende o jogador mais caro que nao quebra os minimos nem os 18 (75% do Preco
+--    Base) para um clube da IA da mesma divisao; sem ninguem para vender, a moral cai 5 por rodada.
+-- ---------------------------------------------------------------------
+create or replace function public.financas_cota(p_divisao text, p_noturno boolean, p_iluminacao integer)
+returns bigint
+language sql
+immutable
+as $$
+  select case when p_noturno
+    then round((case p_divisao when 'A' then 4000000 when 'B' then 2000000 else 1000000 end)
+               * (1 + greatest(0, least(5, p_iluminacao) - 1) * 0.05) / 1000.0)::bigint * 1000
+    else (case p_divisao when 'A' then 4000000 when 'B' then 2000000 else 1000000 end)::bigint end
+$$;
+
+create or replace function public.financas_bilheteria(p_divisao text, p_arquibancada integer, p_obra_arquibancada boolean)
+returns bigint
+language sql
+immutable
+as $$
+  with cap as (
+    select (array[4000, 9000, 18000, 32000, 50000])[greatest(1, least(5, p_arquibancada))]::numeric as c
+  ), pub as (
+    select case when p_obra_arquibancada then round(c * 0.75) else c end as p from cap
+  )
+  select round(round(p * (case p_divisao when 'A' then 0.8 when 'B' then 0.7 else 0.6 end))
+               * (case p_divisao when 'A' then 80 when 'B' then 50 else 30 end) / 1000.0)::bigint * 1000
+  from pub
+$$;
+
+create or replace function public.financas_custo_obra(p_setor text, p_nivel_destino integer)
+returns bigint
+language sql
+immutable
+as $$
+  select case
+    when p_nivel_destino not between 2 and 5 then null
+    when p_setor = 'arquibancada' then (array[0, 3000000, 8000000, 18000000, 35000000])[p_nivel_destino]
+    else (array[0, 2000000, 5000000, 10000000, 20000000])[p_nivel_destino]
+  end::bigint
+$$;
+
+create or replace function public.financas_nivel(p_clube public.clubes, p_setor text)
+returns integer
+language sql
+immutable
+as $$
+  select case p_setor
+    when 'arquibancada' then p_clube.estadio_arquibancada
+    when 'gramado' then p_clube.estadio_gramado
+    when 'ct' then p_clube.estadio_ct
+    when 'iluminacao' then p_clube.estadio_iluminacao
+  end
+$$;
+
+-- Comeca uma obra: paga na hora e leva 2 rodadas (problemaParaComecarObra no modo local).
+create or replace function public.iniciar_obra(p_clube uuid, p_setor text)
+returns public.clubes
+language plpgsql
+security definer
+set search_path = public
+as $$
+declare
+  v_uid uuid := auth.uid();
+  v_clube public.clubes;
+  v_liga public.ligas;
+  v_nivel integer;
+  v_custo bigint;
+  v_nome text;
+begin
+  select * into v_clube from public.clubes where id = p_clube for update;
+  if v_uid is null or v_clube.id is null then
+    raise exception 'Clube não encontrado.';
+  end if;
+  if v_clube.dono_id is distinct from v_uid then
+    raise exception 'Só o técnico do clube decide as obras.';
+  end if;
+  if p_setor is null or p_setor not in ('arquibancada', 'gramado', 'ct', 'iluminacao') then
+    raise exception 'Setor do estádio inválido.';
+  end if;
+  select * into v_liga from public.ligas where id = v_clube.liga_id;
+  if v_liga.status not in ('temporada', 'mata_mata') then
+    raise exception 'Obras liberadas quando o campeonato começar: o caixa de agora é do Leilão.';
+  end if;
+  if v_clube.obra_setor is not null then
+    raise exception 'Já existe uma obra em andamento: é uma obra por vez.';
+  end if;
+  v_nivel := public.financas_nivel(v_clube, p_setor);
+  if v_nivel >= 5 then
+    raise exception 'Este setor já está no nível máximo.';
+  end if;
+  if v_clube.caixa < 0 then
+    raise exception 'Caixa no vermelho: sem compras, obras ou empréstimo até sair do vermelho.';
+  end if;
+  v_custo := public.financas_custo_obra(p_setor, v_nivel + 1);
+  if v_clube.caixa < v_custo then
+    raise exception 'Caixa insuficiente para esta obra.';
+  end if;
+  v_nome := case p_setor when 'arquibancada' then 'Arquibancadas' when 'gramado' then 'Gramado'
+                         when 'ct' then 'CT & DM' else 'Iluminação' end;
+  update public.clubes set caixa = caixa - v_custo, obra_setor = p_setor, obra_rodadas_restantes = 2
+  where id = p_clube returning * into v_clube;
+  insert into public.extrato_financeiro (liga_id, clube_id, temporada, rodada, tipo, descricao, valor)
+  values (v_liga.id, p_clube, v_liga.temporada_atual, v_liga.rodada_atual, 'estadio',
+          'Obra: ' || v_nome || ' (nível ' || (v_nivel + 1) || ')', -v_custo);
+  return v_clube;
+end;
+$$;
+
+-- Pega um emprestimo no Banco (problemaNoEmprestimo e simularEmprestimo no modo local).
+create or replace function public.pegar_emprestimo(p_clube uuid, p_plano text, p_valor bigint)
+returns public.clubes
+language plpgsql
+security definer
+set search_path = public
+as $$
+declare
+  v_uid uuid := auth.uid();
+  v_clube public.clubes;
+  v_liga public.ligas;
+  v_parcelas integer;
+  v_juros numeric;
+  v_total bigint;
+  v_parcela bigint;
+  v_limite bigint;
+begin
+  select * into v_clube from public.clubes where id = p_clube for update;
+  if v_uid is null or v_clube.id is null then
+    raise exception 'Clube não encontrado.';
+  end if;
+  if v_clube.dono_id is distinct from v_uid then
+    raise exception 'Só o técnico do clube vai ao Banco.';
+  end if;
+  select * into v_liga from public.ligas where id = v_clube.liga_id;
+  if v_liga.status not in ('temporada', 'mata_mata') then
+    raise exception 'O Banco só abre com a temporada em andamento (nunca antes nem durante o Mercado Inicial).';
+  end if;
+  if v_clube.caixa < 0 then
+    raise exception 'Caixa no vermelho: sem compras, obras ou empréstimo até sair do vermelho.';
+  end if;
+  if v_clube.emprestimo_plano is not null then
+    raise exception 'Já existe um empréstimo em aberto: é um por vez.';
+  end if;
+  if p_plano is null or p_plano not in ('curto', 'medio', 'longo') then
+    raise exception 'Plano de empréstimo inválido.';
+  end if;
+  if p_valor is null or p_valor < 1000000 or p_valor % 500000 <> 0 then
+    raise exception 'Valor inválido para o empréstimo.';
+  end if;
+  v_limite := public.financas_cota(v_clube.divisao, false, 1) * 10;
+  if p_valor > v_limite then
+    raise exception 'Acima do limite do Banco para a sua divisão.';
+  end if;
+  v_parcelas := case p_plano when 'curto' then 5 when 'medio' then 10 else 20 end;
+  v_juros := case p_plano when 'curto' then 0.05 when 'medio' then 0.12 else 0.30 end;
+  v_total := round(p_valor * (1 + v_juros) / 50000.0)::bigint * 50000;
+  v_parcela := ceil(v_total::numeric / v_parcelas / 1000.0)::bigint * 1000;
+  update public.clubes set
+    caixa = caixa + p_valor,
+    emprestimo_plano = p_plano, emprestimo_valor = p_valor, emprestimo_total = v_total,
+    emprestimo_parcela = v_parcela, emprestimo_parcelas_restantes = v_parcelas, emprestimo_saldo = v_total
+  where id = p_clube returning * into v_clube;
+  insert into public.extrato_financeiro (liga_id, clube_id, temporada, rodada, tipo, descricao, valor)
+  values (v_liga.id, p_clube, v_liga.temporada_atual, v_liga.rodada_atual, 'emprestimo',
+          'Empréstimo do Banco (plano ' || case p_plano when 'curto' then 'Curto' when 'medio' then 'Médio' else 'Longo' end || ')', p_valor);
+  return v_clube;
+end;
+$$;
+
+-- Quita o emprestimo antes do prazo: paga so o saldo que falta.
+create or replace function public.quitar_emprestimo(p_clube uuid)
+returns public.clubes
+language plpgsql
+security definer
+set search_path = public
+as $$
+declare
+  v_uid uuid := auth.uid();
+  v_clube public.clubes;
+  v_liga public.ligas;
+  v_saldo bigint;
+begin
+  select * into v_clube from public.clubes where id = p_clube for update;
+  if v_uid is null or v_clube.id is null then
+    raise exception 'Clube não encontrado.';
+  end if;
+  if v_clube.dono_id is distinct from v_uid then
+    raise exception 'Só o técnico do clube vai ao Banco.';
+  end if;
+  if v_clube.emprestimo_plano is null then
+    raise exception 'Não há empréstimo em aberto.';
+  end if;
+  v_saldo := v_clube.emprestimo_saldo;
+  if v_clube.caixa < v_saldo then
+    raise exception 'Caixa insuficiente para quitar o empréstimo agora.';
+  end if;
+  select * into v_liga from public.ligas where id = v_clube.liga_id;
+  update public.clubes set
+    caixa = caixa - v_saldo,
+    emprestimo_plano = null, emprestimo_valor = 0, emprestimo_total = 0,
+    emprestimo_parcela = 0, emprestimo_parcelas_restantes = 0, emprestimo_saldo = 0
+  where id = p_clube returning * into v_clube;
+  insert into public.extrato_financeiro (liga_id, clube_id, temporada, rodada, tipo, descricao, valor)
+  values (v_liga.id, p_clube, v_liga.temporada_atual, v_liga.rodada_atual, 'quitacao', 'Empréstimo quitado', -v_saldo);
+  return v_clube;
+end;
+$$;
+
+-- Fecha as contas da rodada de TODOS os clubes dos tecnicos da liga (processarRodadaFinanceira).
+-- Quem esta em casa e se o jogo e noturno vem das partidas da rodada. Uma vez so por rodada.
+-- So o motor de rodadas (Marco 5) chama, por dentro: o navegador nao tem permissao.
+create or replace function public.processar_financas_rodada(p_liga uuid, p_rodada integer)
+returns void
+language plpgsql
+security definer
+set search_path = public
+as $$
+declare
+  v_liga public.ligas;
+  v_clube public.clubes;
+  v_partida public.partidas;
+  v_caixa bigint;
+  v_valor bigint;
+  v_total_parcelas integer;
+  v_numero integer;
+  v_vermelho integer;
+  v_moral integer;
+  v_vendido public.jogadores;
+  v_comprador uuid;
+  v_obra_setor text;
+  v_obra_restantes integer;
+  v_novo_nivel integer;
+begin
+  select * into v_liga from public.ligas where id = p_liga for update;
+  if v_liga.id is null then
+    raise exception 'Liga não encontrada.';
+  end if;
+  insert into public.financas_rodadas (liga_id, temporada, rodada) values (p_liga, v_liga.temporada_atual, p_rodada)
+  on conflict do nothing;
+  if not found then
+    return;
+  end if;
+  for v_clube in
+    select * from public.clubes where liga_id = p_liga and dono_id is not null order by divisao, vaga for update
+  loop
+    v_caixa := v_clube.caixa;
+    select * into v_partida from public.partidas
+    where liga_id = p_liga and temporada = v_liga.temporada_atual and rodada = p_rodada
+      and (mandante_id = v_clube.id or visitante_id = v_clube.id)
+    limit 1;
+    -- + cota de TV
+    v_valor := public.financas_cota(v_clube.divisao, coalesce(v_partida.noturno, false), v_clube.estadio_iluminacao);
+    v_caixa := v_caixa + v_valor;
+    insert into public.extrato_financeiro (liga_id, clube_id, temporada, rodada, tipo, descricao, valor)
+    values (p_liga, v_clube.id, v_liga.temporada_atual, p_rodada, 'cota_tv',
+            case when coalesce(v_partida.noturno, false) then 'Cota de TV (jogo noturno)' else 'Cota de TV' end, v_valor);
+    -- + bilheteria (so em casa)
+    if v_partida.mandante_id = v_clube.id then
+      v_valor := public.financas_bilheteria(v_clube.divisao, v_clube.estadio_arquibancada, v_clube.obra_setor = 'arquibancada');
+      v_caixa := v_caixa + v_valor;
+      insert into public.extrato_financeiro (liga_id, clube_id, temporada, rodada, tipo, descricao, valor)
+      values (p_liga, v_clube.id, v_liga.temporada_atual, p_rodada, 'bilheteria', 'Bilheteria', v_valor);
+    end if;
+    -- - salarios (o Negociador paga 10% menos)
+    select coalesce(sum(salario), 0) into v_valor from public.jogadores where clube_id = v_clube.id;
+    if v_clube.arquetipo = 'negociador' then
+      v_valor := round(v_valor * 0.9);
+    end if;
+    if v_valor > 0 then
+      v_caixa := v_caixa - v_valor;
+      insert into public.extrato_financeiro (liga_id, clube_id, temporada, rodada, tipo, descricao, valor)
+      values (p_liga, v_clube.id, v_liga.temporada_atual, p_rodada, 'salarios', 'Salários da rodada', -v_valor);
+    end if;
+    -- - parcela do emprestimo (a ultima e o saldo)
+    if v_clube.emprestimo_plano is not null then
+      v_total_parcelas := case v_clube.emprestimo_plano when 'curto' then 5 when 'medio' then 10 else 20 end;
+      v_numero := v_total_parcelas - v_clube.emprestimo_parcelas_restantes + 1;
+      v_valor := case when v_clube.emprestimo_parcelas_restantes <= 1 then v_clube.emprestimo_saldo
+                      else least(v_clube.emprestimo_parcela, v_clube.emprestimo_saldo) end;
+      v_caixa := v_caixa - v_valor;
+      insert into public.extrato_financeiro (liga_id, clube_id, temporada, rodada, tipo, descricao, valor)
+      values (p_liga, v_clube.id, v_liga.temporada_atual, p_rodada, 'parcela',
+              'Parcela ' || v_numero || '/' || v_total_parcelas || ' do empréstimo', -v_valor);
+      if v_clube.emprestimo_saldo - v_valor <= 0 or v_clube.emprestimo_parcelas_restantes <= 1 then
+        update public.clubes set emprestimo_plano = null, emprestimo_valor = 0, emprestimo_total = 0,
+          emprestimo_parcela = 0, emprestimo_parcelas_restantes = 0, emprestimo_saldo = 0
+        where id = v_clube.id;
+      else
+        update public.clubes set emprestimo_saldo = emprestimo_saldo - v_valor,
+          emprestimo_parcelas_restantes = emprestimo_parcelas_restantes - 1
+        where id = v_clube.id;
+      end if;
+    end if;
+    -- Vermelho: juros de atraso e venda forcada a cada 3 rodadas seguidas
+    v_vermelho := 0;
+    v_moral := v_clube.moral;
+    if v_caixa < 0 then
+      v_valor := ceil(-v_caixa * 0.03 / 1000.0)::bigint * 1000;
+      v_caixa := v_caixa - v_valor;
+      insert into public.extrato_financeiro (liga_id, clube_id, temporada, rodada, tipo, descricao, valor)
+      values (p_liga, v_clube.id, v_liga.temporada_atual, p_rodada, 'juros', 'Juros de atraso (3%)', -v_valor);
+      v_vermelho := v_clube.rodadas_no_vermelho + 1;
+      -- O mais caro que nao quebra os minimos por posicao nem deixa o elenco abaixo de 18
+      select j.* into v_vendido from public.jogadores j
+      where j.clube_id = v_clube.id
+        and (select count(*) from public.jogadores t where t.clube_id = v_clube.id) > 18
+        and (select count(*) from public.jogadores t where t.clube_id = v_clube.id and t.posicao = j.posicao)
+            > case j.posicao when 'ZAG' then 3 else 2 end
+      order by j.preco_base desc, j.id
+      limit 1;
+      if v_vendido.id is null then
+        v_moral := greatest(0, v_moral - 5);
+      elsif v_vermelho % 3 = 0 then
+        select c.id into v_comprador from public.clubes c
+        where c.liga_id = p_liga and c.dono_id is null and c.divisao = v_clube.divisao
+        order by (select count(*) from public.jogadores t where t.clube_id = c.id), c.vaga
+        limit 1;
+        v_valor := round(v_vendido.preco_base * 0.75 / 50000.0)::bigint * 50000;
+        update public.jogadores set clube_id = v_comprador where id = v_vendido.id;
+        v_caixa := v_caixa + v_valor;
+        insert into public.extrato_financeiro (liga_id, clube_id, temporada, rodada, tipo, descricao, valor)
+        values (p_liga, v_clube.id, v_liga.temporada_atual, p_rodada, 'venda_forcada',
+                'Venda forçada pelo banco: ' || v_vendido.nome, v_valor);
+        if v_caixa >= 0 then
+          v_vermelho := 0;
+        end if;
+      end if;
+    end if;
+    -- A obra anda uma rodada; acabando, o setor sobe 1 nivel
+    v_obra_setor := v_clube.obra_setor;
+    v_obra_restantes := greatest(0, v_clube.obra_rodadas_restantes - 1);
+    if v_obra_setor is not null and v_obra_restantes = 0 then
+      v_novo_nivel := least(5, public.financas_nivel(v_clube, v_obra_setor) + 1);
+      update public.clubes set
+        estadio_arquibancada = case when v_obra_setor = 'arquibancada' then v_novo_nivel else estadio_arquibancada end,
+        estadio_gramado = case when v_obra_setor = 'gramado' then v_novo_nivel else estadio_gramado end,
+        estadio_ct = case when v_obra_setor = 'ct' then v_novo_nivel else estadio_ct end,
+        estadio_iluminacao = case when v_obra_setor = 'iluminacao' then v_novo_nivel else estadio_iluminacao end
+      where id = v_clube.id;
+      v_obra_setor := null;
+    end if;
+    update public.clubes set caixa = v_caixa, moral = v_moral, rodadas_no_vermelho = v_vermelho,
+      obra_setor = v_obra_setor, obra_rodadas_restantes = case when v_obra_setor is null then 0 else v_obra_restantes end
+    where id = v_clube.id;
+  end loop;
+end;
+$$;
+
+-- Premiacao do fim da temporada (1o ao 4o da divisao). So o motor de temporadas chama.
+create or replace function public.financas_premiar(p_clube uuid, p_colocacao integer)
+returns bigint
+language plpgsql
+security definer
+set search_path = public
+as $$
+declare
+  v_clube public.clubes;
+  v_liga public.ligas;
+  v_premio bigint;
+begin
+  select * into v_clube from public.clubes where id = p_clube for update;
+  select * into v_liga from public.ligas where id = v_clube.liga_id;
+  if v_clube.id is null or p_colocacao not between 1 and 4 then
+    return 0;
+  end if;
+  v_premio := (case v_clube.divisao
+    when 'A' then array[40000000, 25000000, 15000000, 10000000]
+    when 'B' then array[12000000, 8000000, 5000000, 3000000]
+    else array[6000000, 4000000, 2000000, 2000000] end)[p_colocacao];
+  update public.clubes set caixa = caixa + v_premio where id = p_clube;
+  insert into public.extrato_financeiro (liga_id, clube_id, temporada, rodada, tipo, descricao, valor)
+  values (v_liga.id, p_clube, v_liga.temporada_atual, null, 'premiacao', 'Premiação: ' || p_colocacao || 'º lugar', v_premio);
+  return v_premio;
+end;
+$$;
+
+-- ---------------------------------------------------------------------
 -- 12. VIEW DE RESUMO DAS LIGAS (lobby e lista de ligas abertas)
 -- ---------------------------------------------------------------------
 create or replace view public.ligas_resumo
@@ -2193,6 +2616,19 @@ revoke all on function public.mercado_escolher_na_posicao(uuid, uuid, text, text
 revoke all on function public.mercado_transferir(uuid, uuid, bigint, text) from public, anon, authenticated;
 revoke all on function public.mercado_fechar(uuid) from public, anon, authenticated;
 revoke all on function public.mercado_nova_rodada(uuid) from public, anon, authenticated;
+-- Economia (Marco 3b): o navegador chama obra e Banco; o fechamento da rodada e a premiacao sao do motor
+revoke all on function public.iniciar_obra(uuid, text) from public, anon;
+grant execute on function public.iniciar_obra(uuid, text) to authenticated;
+revoke all on function public.pegar_emprestimo(uuid, text, bigint) from public, anon;
+grant execute on function public.pegar_emprestimo(uuid, text, bigint) to authenticated;
+revoke all on function public.quitar_emprestimo(uuid) from public, anon;
+grant execute on function public.quitar_emprestimo(uuid) to authenticated;
+revoke all on function public.processar_financas_rodada(uuid, integer) from public, anon, authenticated;
+revoke all on function public.financas_premiar(uuid, integer) from public, anon, authenticated;
+revoke all on function public.financas_cota(text, boolean, integer) from public, anon, authenticated;
+revoke all on function public.financas_bilheteria(text, integer, boolean) from public, anon, authenticated;
+revoke all on function public.financas_custo_obra(text, integer) from public, anon, authenticated;
+revoke all on function public.financas_nivel(public.clubes, text) from public, anon, authenticated;
 revoke all on function public.sair_da_liga(uuid) from public, anon;
 grant execute on function public.sair_da_liga(uuid) to authenticated;
 revoke all on function public.definir_arquetipo(uuid, text) from public, anon;

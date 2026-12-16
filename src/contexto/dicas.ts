@@ -24,6 +24,6 @@ export const DICAS: Record<TelaDica, readonly [string, string]> = {
   sede_time: ['Esta é a sua Sede. O botão amarelo piscando', 'sempre mostra o próximo passo.'],
   sede_mercado: ['Na Sala, todos clicam em "Estou pronto". Depois, marque em', 'segredo: 1 interessado compra direto, 2 ou mais vão a leilão.'],
   sede_liga: ['Faixa verde: G4 (Séries A e B) ou 8 primeiros (C).', 'Faixa vermelha: Z4 (A e B) ou 2 últimos (C).'],
-  sede_estadio: ['Todo mundo começa no Alçapão de 4.000 lugares.', 'Bilheteria e prêmios pagam as reformas.'],
+  sede_estadio: ['Todo mundo começa no Alçapão de 4.000 lugares.', 'Obras e Banco abrem depois do Mercado.'],
   banco: ['Aqui estão os clubes e craques de verdade.', 'Clique num clube e num jogador para ver a ficha.'],
 }
