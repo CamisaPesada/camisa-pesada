@@ -171,7 +171,7 @@ function ModalCriarLiga({ aberto, aoFechar }: { aberto: boolean; aoFechar: () =>
 
       <span className="rotulo-pixel">Orçamento inicial (igual para todos)</span>
       <div className="mb-6 grid grid-cols-4 gap-2">
-        {[50_000_000, 100_000_000, 150_000_000, 200_000_000].map((valor) => (
+        {[50_000_000, ORCAMENTO_PADRAO, 100_000_000, 150_000_000].map((valor) => (
           <button
             key={valor}
             type="button"

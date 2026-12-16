@@ -6,6 +6,7 @@ import { Tutor } from '../../componentes/Tutor'
 import type { TelaDica } from '../../contexto/dicas'
 import { useJogo } from '../../contexto/useJogo'
 import { useDadosLiga } from '../../contexto/useDadosLiga'
+import { usePresenca } from '../../contexto/usePresenca'
 import { navegar, type AbaSede } from '../../lib/rota'
 import { som } from '../../lib/som'
 import { AbaEstadioCaixa } from './AbaEstadioCaixa'
@@ -26,6 +27,9 @@ export function TelaSede({ ligaId, aba }: { ligaId: string; aba: AbaSede }) {
   const { perfil } = useJogo()
   const { liga, clubes, jogadores, carregando, erro } = useDadosLiga(ligaId)
   const clube = clubes.find((c) => perfil && c.donoId === perfil.id) ?? null
+  // Presenca na liga enquanto o Mercado esta aberto (Sala do Mercado e "Fulano desconectou"),
+  // em qualquer aba da Sede: quem esta olhando o elenco continua online
+  const online = usePresenca(ligaId, liga?.status === 'mercado')
 
   // Sem clube nesta liga: volta para o lobby para assumir uma vaga
   useEffect(() => {
@@ -82,7 +86,7 @@ export function TelaSede({ ligaId, aba }: { ligaId: string; aba: AbaSede }) {
         </div>
         <div className="border-4 border-sombra bg-noite-2/60 p-3 sm:p-5">
           {aba === 'time' && <AbaSedeTime clube={clube} liga={liga} clubes={clubes} elenco={elenco} livres={livres} />}
-          {aba === 'mercado' && <AbaMercado clube={clube} liga={liga} elenco={elenco} livres={livres} />}
+          {aba === 'mercado' && <AbaMercado clube={clube} liga={liga} clubes={clubes} jogadores={jogadores} elenco={elenco} online={online} />}
           {aba === 'liga' && <AbaLigaMapa clube={clube} liga={liga} clubes={clubes} />}
           {aba === 'estadio' && <AbaEstadioCaixa clube={clube} liga={liga} />}
         </div>

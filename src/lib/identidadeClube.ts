@@ -70,9 +70,9 @@ export function problemaNaIdentidade(dados: DadosIdentidade, siglasUsadas: Reado
   return null
 }
 
-/** Escudo e identidade sao livres ate o campeonato comecar (lobby e mercado inicial). */
-export function edicaoLivre(status: StatusLiga): boolean {
-  return status === 'lobby' || status === 'mercado'
+/** Edicao livre ate a 1a rodada do campeonato: lobby, Mercado Inicial e pre-temporada (rodada 0). */
+export function edicaoLivre(liga: { status: StatusLiga; rodadaAtual: number }): boolean {
+  return liga.status === 'lobby' || liga.status === 'mercado' || (liga.status === 'temporada' && liga.rodadaAtual === 0)
 }
 
 export type SituacaoEdicao =
@@ -82,9 +82,9 @@ export type SituacaoEdicao =
 /** Se o tecnico pode mudar a identidade agora (com o campeonato rolando: 1 vez por temporada). */
 export function situacaoEdicao(
   clube: Pick<Clube, 'identidadeEditadaTemporada'>,
-  liga: { status: StatusLiga; temporadaAtual: number },
+  liga: { status: StatusLiga; temporadaAtual: number; rodadaAtual: number },
 ): SituacaoEdicao {
-  if (edicaoLivre(liga.status)) return { pode: true, livre: true }
+  if (edicaoLivre(liga)) return { pode: true, livre: true }
   if (clube.identidadeEditadaTemporada === liga.temporadaAtual) {
     return { pode: false, motivo: 'Você já mudou a identidade nesta temporada. A próxima mudança libera na temporada que vem.' }
   }

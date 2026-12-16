@@ -84,17 +84,19 @@ describe('Identidade do clube (mesmas regras do banco)', () => {
 
 describe('Quando pode mudar a identidade', () => {
   it('livre no lobby e no mercado inicial', () => {
-    expect(edicaoLivre('lobby')).toBe(true)
-    expect(edicaoLivre('mercado')).toBe(true)
-    expect(edicaoLivre('temporada')).toBe(false)
-    expect(situacaoEdicao({ identidadeEditadaTemporada: 1 }, { status: 'mercado', temporadaAtual: 1 })).toEqual({ pode: true, livre: true })
+    expect(edicaoLivre({ status: 'lobby', rodadaAtual: 0 })).toBe(true)
+    expect(edicaoLivre({ status: 'mercado', rodadaAtual: 0 })).toBe(true)
+    // pre-temporada (Mercado fechado, 1a rodada ainda nao jogada): continua livre
+    expect(edicaoLivre({ status: 'temporada', rodadaAtual: 0 })).toBe(true)
+    expect(edicaoLivre({ status: 'temporada', rodadaAtual: 1 })).toBe(false)
+    expect(situacaoEdicao({ identidadeEditadaTemporada: 1 }, { status: 'mercado', temporadaAtual: 1, rodadaAtual: 0 })).toEqual({ pode: true, livre: true })
   })
 
   it('com o campeonato rolando: 1 vez por temporada', () => {
-    expect(situacaoEdicao({ identidadeEditadaTemporada: null }, { status: 'temporada', temporadaAtual: 1 })).toEqual({ pode: true, livre: false })
-    const gasta = situacaoEdicao({ identidadeEditadaTemporada: 1 }, { status: 'mata_mata', temporadaAtual: 1 })
+    expect(situacaoEdicao({ identidadeEditadaTemporada: null }, { status: 'temporada', temporadaAtual: 1, rodadaAtual: 1 })).toEqual({ pode: true, livre: false })
+    const gasta = situacaoEdicao({ identidadeEditadaTemporada: 1 }, { status: 'mata_mata', temporadaAtual: 1, rodadaAtual: 20 })
     expect(gasta.pode).toBe(false)
-    expect(situacaoEdicao({ identidadeEditadaTemporada: 1 }, { status: 'temporada', temporadaAtual: 2 }).pode).toBe(true)
+    expect(situacaoEdicao({ identidadeEditadaTemporada: 1 }, { status: 'temporada', temporadaAtual: 2, rodadaAtual: 1 }).pode).toBe(true)
   })
 
   it('mudanca de cidade e detectada', () => {

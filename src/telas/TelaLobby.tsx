@@ -16,6 +16,7 @@ import { navegar } from '../lib/rota'
 import { som } from '../lib/som'
 import type { Clube, Divisao, LigaResumo } from '../tipos/dominio'
 import { AdminJogadores } from './AdminJogadores'
+import { LargadaMercado } from './LargadaMercado'
 import { SaidaDaLiga } from './SaidaDaLiga'
 
 interface PropsColuna {
@@ -206,6 +207,7 @@ export function TelaLobby({ ligaId, aba }: { ligaId: string; aba: 'vagas' | 'jog
       <div className="border-4 border-sombra bg-noite-2/60 p-3 sm:p-5">
         {aba === 'vagas' ? (
           <>
+            <LargadaMercado liga={liga} clubes={clubes} meuClube={meuClube} souCriador={souCriador} />
             {podeAssumir && (
               <p className="mb-4 font-texto text-[15px] text-ouro">
                 {vagaQueSai

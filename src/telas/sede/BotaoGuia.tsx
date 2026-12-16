@@ -27,12 +27,17 @@ function proximaAcao({ liga, clube, souCriador, elenco, abaAtual }: Props): Acao
     if (souCriador && liga.totalJogadores === 0) {
       return { texto: 'Importar Jogadores', executar: () => navegar({ tela: 'lobby', ligaId: liga.id, aba: 'jogadores' }) }
     }
+    // O criador da a largada do Mercado Inicial no Lobby (LargadaMercado)
+    if (souCriador && abaAtual === 'mercado') {
+      return { texto: 'Abrir o Mercado', executar: () => navegar({ tela: 'lobby', ligaId: liga.id, aba: 'vagas' }) }
+    }
     if (abaAtual !== 'mercado' && liga.totalJogadores > 0) {
       return { texto: 'Estudar o Mercado', executar: () => navegar({ tela: 'sede', ligaId: liga.id, aba: 'mercado' }) }
     }
     return { texto: 'Ver Lobby da Liga', executar: () => navegar({ tela: 'lobby', ligaId: liga.id, aba: 'vagas' }) }
   }
-  if (elenco.length < ELENCO_MINIMO) {
+  if (liga.status === 'mercado' || elenco.length < ELENCO_MINIMO) {
+    if (abaAtual === 'mercado') return { texto: 'Ver meu Elenco', executar: () => navegar({ tela: 'sede', ligaId: liga.id, aba: 'time' }) }
     return { texto: 'Ir para o Mercado', executar: () => navegar({ tela: 'sede', ligaId: liga.id, aba: 'mercado' }) }
   }
   return { texto: 'Ver Tabela', executar: () => navegar({ tela: 'sede', ligaId: liga.id, aba: 'liga' }) }

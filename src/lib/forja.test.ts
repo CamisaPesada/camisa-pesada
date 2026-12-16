@@ -28,7 +28,7 @@ const vaga = {
   nomeEstadio: 'Estádio Real', escudo: { versao: 2, pixels: '.'.repeat(1024) }, uniformeTitular: {} as Clube['uniformeTitular'],
   uniformeReserva: {} as Clube['uniformeReserva'], arquetipo: null, forjaConcluida: false, identidadeEditadaTemporada: null,
   receitaEscudo: null, estadio: { arquibancada: 1, gramado: 1, ct: 1, iluminacao: 1 }, caixa: 0, moral: 70, entrosamento: 30,
-  formacao: '4-4-2', postura: 'equilibrado', mantoSagrado: false, pressaoArquibancada: false, rituaisUsados: [],
+  formacao: '4-4-2', postura: 'equilibrado', mantoSagrado: false, pressaoArquibancada: false, rituaisUsados: [], encerrouCompras: false,
 } satisfies Clube
 const ctx = { seedLiga: 42, perfilId: 'p1', apelido: 'Zeca', siglasUsadas: new Set(['ZFC']), anoAtual: 2026 }
 
@@ -152,7 +152,7 @@ describe('Sigla sugerida', () => {
 })
 
 describe('Quem pode abrir a Forja', () => {
-  const lobby = { status: 'lobby' as const, temporadaAtual: 1 }
+  const lobby = { status: 'lobby' as const, temporadaAtual: 1, rodadaAtual: 0 }
   const fraco = { ...vaga, id: 'fraco', vaga: 24, forcaReal: 40 }
   const forte = { ...vaga, id: 'forte', vaga: 1, forcaReal: 70 }
   const clubes = [forte, fraco]
@@ -170,7 +170,7 @@ describe('Quem pode abrir a Forja', () => {
   })
 
   it('liga comecada: vaga fechada; o proprio clube so muda 1 vez por temporada', () => {
-    const rolando = { status: 'temporada' as const, temporadaAtual: 3 }
+    const rolando = { status: 'temporada' as const, temporadaAtual: 3, rodadaAtual: 5 }
     expect(bloqueioDaForja(fraco, clubes, rolando, 'p1')?.motivo).toMatch(/já começou/)
     expect(bloqueioDaForja({ ...fraco, donoId: 'p1' }, clubes, rolando, 'p1')).toBeNull()
     expect(bloqueioDaForja({ ...fraco, donoId: 'p1', identidadeEditadaTemporada: 3 }, clubes, rolando, 'p1')?.motivo).toMatch(/temporada/)

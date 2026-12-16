@@ -288,3 +288,33 @@
 * Sintoma: no Cartao-postal de Sao Januario (Banco de Dados), aparecia um corte entre o bloco do portao e a ala direita, com arvores e grama do fundo no meio do predio.
 * Causa Raiz: em `especialPostal.ts` as alas foram posicionadas pensando no meio da tela (x = 160), mas o bloco do portao usava `CENTRO` (x = 128, o centro das fachadas genericas, que deixam espaco para o anexo do CT). Duas referencias de centro na mesma fachada abriram um buraco de 32 px do lado direito.
 * Regra Preventiva: cada fachada usa UMA referencia de centro (constante local) e calcula todas as pecas (bloco central, torres, alas) a partir dela, encostando uma na outra. Teste automatico: dentro da faixa da fachada, o desenho tem que ser identico em todas as regioes (o cenario do fundo nunca pode aparecer por um vao).
+
+### [2026-12-16] - Aviso de "Vendido!" e martelo nao apareciam no ultimo leilao da rodada
+* Sintoma: no teste de ponta a ponta, a Bia ganhou o leilao (caixa e elenco certos, rodada #2 aberta), mas o aviso "Vendido!" e o som do martelo nunca apareceram.
+* Causa Raiz: o servidor fecha o ultimo leilao e abre a rodada seguinte na MESMA chamada (`avancar_mercado` roda a maquina de estados ate parar). A foto do Mercado (`estado_mercado`) so trazia os leiloes da rodada atual, entao a tela nunca via o leilao no estado "encerrado": ele simplesmente sumia.
+* Regra Preventiva: quando o servidor avanca varios passos de uma vez, a foto que a tela recebe precisa incluir o resultado do passo que acabou (aqui: leiloes da rodada atual E da anterior, no banco e no modo local). Efeitos de "transicao" (som, aviso) comparam o que ja tinham visto com o que chegou, nunca dependem de enxergar um estado intermediario.
+
+### [2026-12-16] - Relogio do Mercado comecava antes de todos estarem online
+* Sintoma: o dono reprovou o Mercado v1: o prazo da 1a rodada comecava a correr assim que o criador abria o Mercado, entao quem entrava depois tinha menos tempo que os outros e o leilao perdia o sentido.
+* Causa Raiz: `abrir_mercado` criava a rodada 1 ja em "selecao" com `termina_em` fixo. Nao existia o conceito de "todos presentes" (sem Presence) nem de pausa, e o relogio do servidor nao sabia esperar ninguem.
+* Regra Preventiva: todo relogio compartilhado entre amigos comeca por um evento que inclui TODOS (Sala do Mercado: todos prontos, com contagem igual para todos), tem saida para quem sumiu (criador comeca sem quem falta depois de 1 minuto) e pode ser pausado pelo criador (ao retomar, todos os prazos andam o tempo que ficou parado). As confirmacoes usadas como "pronto" na Sala sao apagadas quando a rodada comeca, para nao virarem "alvos confirmados".
+
+### [2026-12-16] - Completar elenco com o mais barato dava 3 goleiros e nenhum atacante
+* Sintoma: no teste de banco, "Completar e encerrar o Mercado" completou os 18 de um clube com 3 goleiros e sem os minimos de ataque.
+* Causa Raiz: a escolha "mais barato que cabe" olhava so o preco, sem posicao; a reserva da trava tambem contava 18 jogadores quaisquer, entao o dinheiro guardado nao bastava para as posicoes que faltavam.
+* Regra Preventiva: toda escolha automatica de elenco (completar, IA, reserva da trava) segue a ordem: 1) posicoes abaixo do minimo; 2) composicao de referencia (2-4-3-3-3-3); 3) qualquer posicao. Banco (`mercado_escolher`, `mercado_reserva_clube`) e modo local (`escolherParaCompletar`, `reservaDoElenco`) usam a mesma regra, conferida por teste nos dois.
+
+### [2026-12-16] - Aviso "voltou ao Mercado" para quem nunca tinha saido
+* Sintoma: na foto da Sala, o Zeca recebeu "Bia voltou ao Mercado." quando a Bia entrou pela primeira vez.
+* Causa Raiz: o aviso comparava so a lista de online anterior com a atual; quem aparecia pela primeira vez parecia alguem que voltou.
+* Regra Preventiva: avisos de "voltou" so valem para quem ja tinha sido visto online antes (conjunto de ja vistos); a primeira aparicao nao gera aviso.
+
+### [2026-12-16] - Botao "Meu time" encostava no Botao Guia no celular
+* Sintoma: o teste de celular passou na maquina local, mas falhou na Verificacao do GitHub: o botao flutuante "Meu time" (canto inferior esquerdo) ficava por cima do "Ver meu Elenco" (canto inferior direito).
+* Causa Raiz: dois botoes fixos na mesma linha do rodape com sobra de poucos pixels; com as fontes um pouco mais largas da maquina do GitHub (e em celulares mais estreitos que o iPhone 13) eles se encostam.
+* Regra Preventiva: botoes flutuantes nunca dividem a mesma linha do rodape com o Botao Guia; ficam empilhados acima dele (`bottom-24 right-4`). O teste de celular confere que as caixas dos dois botoes nao se cruzam.
+
+### [2026-12-16] - Texto "até qualquer" cortado nos filtros da vitrine no celular
+* Sintoma: na foto do celular, as listas de faixa de OVR e preço mostravam "até qualque" e "de qualque", cortados.
+* Causa Raiz: as duas listas de cada faixa dividem a linha com o rótulo numa tela de 390 px; o texto da opção vazia ("de qualquer"/"até qualquer") era maior que a metade da linha.
+* Regra Preventiva: opções vazias de listas lado a lado usam textos curtos ("mín."/"máx."), e no celular as listas dividem a linha por igual (`flex-1 min-w-0`) com o rótulo de largura fixa. Toda fileira nova de filtros é conferida em foto no celular antes do envio.

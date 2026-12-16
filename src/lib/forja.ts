@@ -271,7 +271,7 @@ export interface BloqueioForja {
 export function bloqueioDaForja(
   clube: Clube | undefined,
   clubes: readonly Clube[],
-  liga: Pick<Liga, 'status' | 'temporadaAtual'>,
+  liga: Pick<Liga, 'status' | 'temporadaAtual' | 'rodadaAtual'>,
   perfilId: string,
 ): BloqueioForja | null {
   if (!clube) return { motivo: 'Esta vaga não existe nesta liga.', irPara: null }
