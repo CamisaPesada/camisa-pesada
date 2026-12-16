@@ -34,12 +34,12 @@ test('criar liga, importar jogadores, assumir vagas e navegar pela sede', async 
   for (const [serie, vagas] of [['A', 20], ['B', 20], ['C', 24]] as const) {
     await expect(page.getByRole('region', { name: `Série ${serie}` }).getByRole('listitem')).toHaveCount(vagas)
   }
-  // Clubes reais (passo 5): o amigo so entra no lugar do clube real mais fraco da Serie C
+  // Clubes reais (passo 5): o amigo escolhe QUALQUER clube real da Serie C para substituir
   await expect(page.getByRole('region', { name: 'Série A' }).getByText('Flamengo', { exact: true })).toBeVisible()
   await expect(page.getByRole('region', { name: 'Série A' }).getByRole('button', { name: /Entrar aqui|Assumir/ })).toHaveCount(0)
   await expect(page.getByRole('region', { name: 'Série B' }).getByRole('button', { name: /Entrar aqui|Assumir/ })).toHaveCount(0)
-  await expect(page.getByRole('region', { name: 'Série C' }).getByRole('button', { name: 'Entrar aqui' })).toHaveCount(1)
-  await expect(page.getByText(/o clube real mais fraco da Série C/)).toBeVisible()
+  await expect(page.getByRole('region', { name: 'Série C' }).getByRole('button', { name: 'Entrar aqui' })).toHaveCount(24)
+  await expect(page.getByText(/escolha o clube real que o seu vai substituir/)).toBeVisible()
   const atletasNoBanco = async () => Number((await page.getByText(/\d+ atletas no banco/).textContent())?.match(/(\d+) atletas no banco/)?.[1])
   const atletasReais = await atletasNoBanco()
   expect(atletasReais).toBeGreaterThan(1500)
@@ -61,12 +61,12 @@ test('criar liga, importar jogadores, assumir vagas e navegar pela sede', async 
   await botaoImportar.click()
   await expect(page.getByText(`${atletasReais + novos} atletas no banco`, { exact: false })).toBeVisible()
 
-  // --- Entrar no lugar do clube real mais fraco da Serie C ---
+  // --- Entrar no lugar de um clube real da Serie C (o 2o da lista, para provar a escolha livre) ---
   await page.getByRole('tab', { name: /Vagas da Liga/ }).click()
   const serieC = page.getByRole('region', { name: 'Série C' })
-  const clubeQueSai = (await serieC.getByRole('listitem').filter({ has: page.getByRole('button', { name: 'Entrar aqui' }) }).locator('span.truncate').textContent())?.trim() ?? ''
+  const clubeQueSai = (await serieC.getByRole('listitem').filter({ has: page.getByRole('button', { name: 'Entrar aqui' }) }).nth(1).locator('span.truncate').textContent())?.trim() ?? ''
   expect(clubeQueSai.length).toBeGreaterThan(1)
-  await serieC.getByRole('button', { name: 'Entrar aqui' }).click()
+  await serieC.getByRole('button', { name: 'Entrar aqui' }).nth(1).click()
 
   // --- Forja do Clube: passo 1 (nome e cidade) assina o contrato ---
   await expect(page).toHaveURL(/#\/forja\//)
@@ -181,7 +181,7 @@ test('criar liga, importar jogadores, assumir vagas e navegar pela sede', async 
   await page.getByRole('button', { name: /Ver o Lobby/ }).click()
   await expect(page.getByText('Você', { exact: true })).toBeVisible()
   await expect(serieC.getByText('Tubarões da Ilha', { exact: true })).toBeVisible()
-  // O clube real saiu da liga e o proximo mais fraco passa a ser a vaga dos amigos
+  // O clube real saiu da liga; quem ja tem clube nao ve mais ENTRAR AQUI
   await expect(serieC.getByText(clubeQueSai, { exact: true })).toHaveCount(0)
   await expect(serieC.getByRole('button', { name: 'Entrar aqui' })).toHaveCount(0)
 
@@ -193,7 +193,10 @@ test('criar liga, importar jogadores, assumir vagas e navegar pela sede', async 
   await amiga.locator('#codigo').fill(codigo)
   await amiga.getByRole('button', { name: 'Entrar na liga pelo código' }).click()
   await expect(amiga).toHaveURL(/#\/liga\//)
-  await amiga.getByRole('region', { name: 'Série C' }).getByRole('button', { name: 'Entrar aqui' }).click()
+  const serieCAmiga = amiga.getByRole('region', { name: 'Série C' })
+  const clubeQueSaiAmiga = (await serieCAmiga.getByRole('listitem').filter({ has: amiga.getByRole('button', { name: 'Entrar aqui' }) }).first().locator('span.truncate').textContent())?.trim() ?? ''
+  expect(clubeQueSaiAmiga.length).toBeGreaterThan(1)
+  await serieCAmiga.getByRole('button', { name: 'Entrar aqui' }).first().click()
   await expect(amiga).toHaveURL(/#\/forja\//)
   await amiga.locator('#forja-estadio').fill('Alçapão da Bia')
   await amiga.getByRole('button', { name: /Assinar e continuar/ }).click()
@@ -235,7 +238,9 @@ test('criar liga, importar jogadores, assumir vagas e navegar pela sede', async 
       // O Olheiro ve os atributos ocultos na ficha
       await expect(janela.getByLabel('Visão do Olheiro')).toBeVisible()
       await expect(janela.getByText('Potencial')).toBeVisible()
-      await expect(janela.getByText(clubeQueSai, { exact: false }).first()).toBeVisible()
+      // O jogador livre veio de um dos dois clubes reais que sairam (o meu ou o da Bia)
+      const origens = new RegExp(`${clubeQueSai}|${clubeQueSaiAmiga}`)
+      await expect(janela.getByText(origens).first()).toBeVisible()
       await page.keyboard.press('Escape')
       await expect(janela).toHaveCount(0)
     }

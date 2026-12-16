@@ -32,7 +32,7 @@ export function PassoIdentidade({ r, atualizar, siglasUsadas, cidadeFixa, clubeQ
     <div className="space-y-4">
       {clubeQueSai && (
         <p className="border-4 border-sombra bg-ouro-vivo p-3 font-texto text-[14px] font-bold text-sombra">
-          Seu clube entra no lugar do {clubeQueSai.nome}, o clube real mais fraco da Série C. Os jogadores dele vão para o Leilão.
+          Seu clube entra no lugar do {clubeQueSai.nome}, que sai da Série C. Os jogadores dele vão para o Leilão.
         </p>
       )}
 

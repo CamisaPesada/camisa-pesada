@@ -5,7 +5,7 @@
 import { MSG_ARQ_CLUBE, problemaNoArquetipo } from '../lib/arquetipos'
 import { DIVISAO_DE_ENTRADA } from '../lib/divisoes'
 import { edicaoLivre, escudoValido, mudouDeCidade, normalizarIdentidade, problemaNaIdentidade, situacaoEdicao } from '../lib/identidadeClube'
-import { montarLigaReal, proximoClubeASair } from '../lib/ligaReal'
+import { montarLigaReal } from '../lib/ligaReal'
 import { hashSeed, novaSeedAleatoria } from '../lib/prng'
 import { MSG_CODIGO, MSG_CRIADOR_NAO_SAI, MSG_SEM_CLUBE, MSG_SO_CRIADOR, codigoConfere, saidaDaLiga } from '../lib/saidaLiga'
 import { MAX_PATROCINIO, lerUniforme } from '../lib/uniforme'
@@ -300,9 +300,6 @@ export function criarRepoLocal(): Repositorio {
       if (clube.donoId) throw new Error('Outro técnico acabou de assumir esta vaga. Escolha outra.')
       if (clube.divisao !== DIVISAO_DE_ENTRADA) throw new Error('Os técnicos começam na Série C: escolha uma vaga da Série C.')
       if (banco.clubes.some((c) => c.ligaId === liga.id && c.donoId === uid)) throw new Error('Você já comanda um clube nesta liga.')
-      if (clube.realId !== null && proximoClubeASair(banco.clubes.filter((c) => c.ligaId === liga.id)) !== clube) {
-        throw new Error('Os técnicos entram no lugar do clube real mais fraco da Série C. Atualize a tela e tente de novo.')
-      }
       const nome = dados.nome.trim()
       if (nome.length < 3 || nome.length > 28) throw new Error('O nome do clube precisa ter entre 3 e 28 caracteres.')
       const sigla = dados.sigla.trim().toUpperCase()

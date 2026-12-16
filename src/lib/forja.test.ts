@@ -158,15 +158,16 @@ describe('Quem pode abrir a Forja', () => {
   const forte = { ...vaga, id: 'forte', vaga: 1, forcaReal: 70 }
   const clubes = [forte, fraco]
 
-  it('so a vaga real mais fraca da Serie C fica livre', () => {
+  it('qualquer clube real da Serie C ainda da IA pode ser substituido (o mais forte tambem)', () => {
     expect(bloqueioDaForja(fraco, clubes, lobby, 'p1')).toBeNull()
-    expect(bloqueioDaForja(forte, clubes, lobby, 'p1')?.irPara?.id).toBe('fraco')
+    expect(bloqueioDaForja(forte, clubes, lobby, 'p1')).toBeNull()
   })
 
   it('quem ja tem clube vai para a Forja do proprio clube', () => {
     const meu = { ...fraco, donoId: 'p1' }
     expect(bloqueioDaForja(meu, [forte, meu], lobby, 'p1')).toBeNull()
     expect(bloqueioDaForja(forte, [forte, meu], lobby, 'p1')?.irPara?.id).toBe('fraco')
+    expect(bloqueioDaForja(forte, [forte, meu], lobby, 'p1')?.motivo).toMatch(/Você já comanda/)
     expect(bloqueioDaForja(meu, [forte, meu], lobby, 'p2')?.motivo).toMatch(/já tem técnico/)
   })
 
