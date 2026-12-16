@@ -66,7 +66,12 @@ export function VitrineMercado({ disponiveis, clubesPorId, verTracos, marcacao }
           </button>
         ))}
         {marcacao && (
-          <button type="button" className="aba-pixel !border-b-4" aria-pressed={filtro.soMarcados} onClick={() => mudar({ soMarcados: !filtro.soMarcados })}>
+          <button
+            type="button"
+            className="aba-pixel inline-flex items-center gap-1 !border-b-4"
+            aria-pressed={filtro.soMarcados}
+            onClick={() => mudar({ soMarcados: !filtro.soMarcados })}
+          >
             <Check size={12} strokeWidth={4} /> Meus alvos ({marcacao.marcados.size})
           </button>
         )}

@@ -40,7 +40,7 @@ interface Props {
 function Indicador({ titulo, valor, dica, cor = 'text-texto', icone }: { titulo: string; valor: string; dica: string; cor?: string; icone?: ReactNode }) {
   return (
     <Dica texto={dica}>
-      <span className="flex min-w-[140px] flex-col border-4 border-sombra bg-noite-2 px-3 py-2">
+      <span className="flex h-full w-full flex-col border-4 border-sombra bg-noite-2 px-3 py-2 sm:min-w-[140px]">
         <span className="titulo-pixel flex items-center gap-1 text-[20px] text-apagado">
           {icone}
           {titulo}
@@ -174,7 +174,7 @@ export function AbaMercado({ clube, liga, clubes, jogadores, elenco }: Props) {
   return (
     <div className="space-y-6">
       <section className="caixa-rpg">
-        <div className="flex flex-wrap gap-3">
+        <div className="grid grid-cols-2 gap-2 sm:flex sm:flex-wrap sm:gap-3">
           <Indicador
             titulo="Rodada de Mercado"
             valor={rodada ? `#${rodada.numero}` : liga.status === 'lobby' ? 'Fechado' : 'Encerrado'}

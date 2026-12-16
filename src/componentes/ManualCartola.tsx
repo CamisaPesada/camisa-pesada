@@ -1,5 +1,6 @@
 // Manual do Cartola: regras do jogo com numeros exatos (botao "?" no topo).
 import { useState, type ReactNode } from 'react'
+import { RODADA_PARA_COMPLETAR, TEMPO_MERCADO } from '../lib/mercado'
 import { INFO_ARQUETIPO, LISTA_ARQUETIPOS } from '../lib/arquetipos'
 import { NOME_TUTOR } from '../contexto/dicas'
 import { CLUBES_POR_DIVISAO, SERIE_C, TOTAL_CLUBES, regraAcessoRebaixamento, rodadasPrimeiraFase } from '../lib/divisoes'
@@ -121,14 +122,20 @@ export function ManualCartola() {
         {secao === 'mercado' && (
           <>
             <Topico titulo="Elenco mínimo">{ELENCO_MINIMO} jogadores. Ninguém começa o campeonato com menos.</Topico>
+            <Topico titulo="Quem está à venda">
+              Todos os jogadores das Séries A, B e C (livres e dos clubes da IA). No Mercado Inicial a IA não disputa:
+              comprar de um clube da IA custa o Preço Base e o clube recebe o dinheiro.
+            </Topico>
             <Topico titulo="Trava anti-falência (cadeado)">
-              O jogo reserva dinheiro para completar as {ELENCO_MINIMO} vagas pelo menor preço da liga e bloqueia
-              qualquer lance que impediria isso.
+              O jogo reserva dinheiro para completar as {ELENCO_MINIMO} vagas com os jogadores mais baratos do Mercado e
+              bloqueia qualquer marcação ou lance que impediria isso.
             </Topico>
             <Topico titulo="Rodadas de mercado">
-              Seleção oculta → apuração (0 interessados: segue livre; 1: compra pelo preço base; 2+: leilão) → leilão ao
-              vivo (15s, volta para 8s a cada lance, mínimo +{formatarDinheiro(INCREMENTO_LANCE)}) → repete até todos
-              terem {ELENCO_MINIMO}.
+              Seleção oculta ({TEMPO_MERCADO.selecao / 60} minutos, ou menos se todos confirmarem) → apuração (0
+              interessados: segue livre; 1: compra pelo Preço Base; 2+: leilão) → leilão ao vivo (abre pelo Preço Base,{' '}
+              {TEMPO_MERCADO.leilaoAbertura}s, volta para {TEMPO_MERCADO.leilaoReset}s a cada lance, mínimo +
+              {formatarDinheiro(INCREMENTO_LANCE)}; sem lance, o jogador volta na rodada seguinte) → repete até todos
+              terem {ELENCO_MINIMO}. Da {RODADA_PARA_COMPLETAR}ª rodada em diante, o criador pode completar e encerrar.
             </Topico>
             <Topico titulo="Mercado contínuo">
               Multa rescisória ({MULTIPLICADOR_MULTA}x o valor de mercado), trocas diretas (jogador + dinheiro) e

@@ -222,8 +222,14 @@ test('criar liga, importar jogadores, assumir vagas e navegar pela sede', async 
     await expect(page).toHaveURL(new RegExp(`/${rota}$`))
     await expect(page.getByRole('tab', { name: aba })).toHaveAttribute('aria-selected', 'true')
     if (rota === 'mercado') {
-      // O elenco real do clube que saiu esta no Leilao, com a ficha de cada jogador
-      await page.getByRole('button', { name: /^Ver a ficha de / }).first().click()
+      // O Mercado mostra todos os jogadores das Series A, B e C; o elenco real do clube que saiu
+      // esta entre os livres, com a ficha de cada jogador
+      await expect(page.getByLabel('Origem')).toHaveValue('todos')
+      await page.getByLabel('Origem').selectOption('livres')
+      // Os 120 ficticios importados (sem ficha real) vem primeiro: a vitrine mostra 40 de cada vez
+      const fichas = page.getByRole('button', { name: /^Ver a ficha de / })
+      while ((await fichas.count()) === 0) await page.getByRole('button', { name: /^Mostrar mais/ }).click()
+      await fichas.first().click()
       const janela = page.getByRole('dialog', { name: 'Ficha do jogador' })
       await expect(janela.getByLabel('Atributos principais da função')).toBeVisible()
       // O Olheiro ve os atributos ocultos na ficha

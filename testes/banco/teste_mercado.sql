@@ -133,6 +133,11 @@ select teste.afirmar((select caixa from public.clubes where sigla = 'MIA') = 455
 select teste.afirmar((select caixa from public.clubes where sigla = 'FAB') = 70000000, 'Fabi perdeu e nao pagou nada');
 select teste.afirmar((select count(*) from public.extrato_financeiro where tipo in ('compra', 'leilao', 'venda')) = 3, 'Extrato com compra, leilao e venda');
 select teste.afirmar((select status from public.mercado_rodadas where numero = 2) = 'selecao', 'Rodada 2 aberta');
+-- a rodada 2 abriu na mesma chamada: a foto do Mercado ainda mostra o leilao vendido da rodada 1 (martelo na tela)
+select teste.afirmar(
+  (select bool_or(l ->> 'status' = 'encerrado' and l ->> 'vencedor_clube_id' = (select id::text from public.clubes where sigla = 'GIL'))
+   from jsonb_array_elements(public.estado_mercado((select id from public.ligas where codigo = 'MER234')) -> 'leiloes') l),
+  'estado_mercado traz o leilao vendido da rodada anterior');
 select teste.esperar_erro($$select public.encerrar_compras((select id from public.ligas where codigo = 'MER234'))$$, '18 jogadores ou mais');
 
 -- 7. Negociador: compra direta por 95% do Preco Base
