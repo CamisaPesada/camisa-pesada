@@ -41,3 +41,23 @@ export async function canvasDesenhado(pagina: Page, rotulo: string): Promise<voi
   })
   expect(pixels).toBeGreaterThan(100)
 }
+
+/**
+ * Forja rapida para testes que nao sao da Forja: assina o passo 1 com o nome sorteado,
+ * passa pelos passos 2 a 7 com as escolhas prontas, assina um contrato e volta ao Lobby.
+ */
+export async function forjarRapido(pagina: Page, estadio: string, contrato = 'O Estrategista'): Promise<void> {
+  await expect(pagina).toHaveURL(/#\/forja\//)
+  await pagina.locator('#forja-estadio').fill(estadio)
+  await pagina.getByRole('button', { name: /Assinar e continuar/ }).click()
+  for (const passo of ['2. Forma', '3. Fundo e cores', '4. Símbolo', '5. Retoques', '6. Uniforme titular', '7. Uniforme reserva']) {
+    await expect(pagina.getByRole('heading', { name: passo })).toBeVisible()
+    await pagina.getByRole('button', { name: /^Avançar/ }).click()
+  }
+  await expect(pagina.getByRole('heading', { name: '8. Arquétipo' })).toBeVisible()
+  await pagina.getByRole('button', { name: `Contrato de ${contrato}` }).click()
+  await pagina.getByRole('button', { name: /Assinar e fundar o clube/ }).click()
+  await expect(pagina.getByText('Cerimônia de Fundação')).toBeVisible({ timeout: 10_000 })
+  await pagina.getByRole('button', { name: /Ver o Lobby/ }).click()
+  await expect(pagina).toHaveURL(/#\/liga\//)
+}

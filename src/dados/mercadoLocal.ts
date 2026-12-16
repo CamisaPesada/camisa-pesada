@@ -291,7 +291,14 @@ export function estadoMercado(base: BaseMercadoLocal, ligaId: string, perfilId: 
   const rodada = rodadaAtual(base, ligaId)
   const m = mercadoDe(base)
   const meu = perfilId ? base.clubes.find((c) => c.ligaId === ligaId && c.donoId === perfilId) : undefined
-  const leiloes = rodada ? m.leiloes.filter((l) => l.rodadaId === rodada.id).sort((a, b) => a.ordem - b.ordem) : []
+  // Rodada atual E a anterior (mesma regra do estado_mercado no banco): o resultado do ultimo
+  // leilao continua visivel depois que a rodada seguinte abre
+  const numeroDa = new Map(
+    m.rodadas.filter((r) => r.ligaId === ligaId && rodada && r.temporada === rodada.temporada && r.numero >= rodada.numero - 1).map((r) => [r.id, r.numero]),
+  )
+  const leiloes = m.leiloes
+    .filter((l) => numeroDa.has(l.rodadaId))
+    .sort((a, b) => (numeroDa.get(a.rodadaId) ?? 0) - (numeroDa.get(b.rodadaId) ?? 0) || a.ordem - b.ordem)
   const ids = new Set(leiloes.map((l) => l.id))
   return {
     agora: new Date(agora).toISOString(),

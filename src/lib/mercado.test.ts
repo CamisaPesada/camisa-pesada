@@ -1,7 +1,12 @@
 import { describe, expect, it } from 'vitest'
 import { ELENCO_MINIMO, precoBasePorOvr } from './economia'
+import { lerUniforme } from './uniforme'
 import {
+  aparenciaDoJogador,
   apurarInteresses,
+  FILTRO_VITRINE_PADRAO,
+  filtrarVitrine,
+  UNIFORME_TREINO,
   cabeNoCaixa,
   completarElencosIA,
   escolherParaCompletar,
@@ -198,5 +203,34 @@ describe('largada do Mercado', () => {
       ]),
     ).toEqual({ pode: false, motivo: 'Todos os técnicos precisam terminar a Forja do Clube antes de abrir o Mercado.', pendentes: ['Edu FC'] })
     expect(situacaoLargada([{ nome: 'Bia FC', donoId: 'b', forjaConcluida: true }])).toEqual({ pode: true, motivo: null, pendentes: [] })
+  })
+})
+
+describe('vitrine do Mercado', () => {
+  const lista = [
+    { id: 'j1', nome: 'Léo Jardim', posicao: 'GOL' as const, overall: 80, precoBase: 18_000_000, clubeId: 'vasco' },
+    { id: 'j2', nome: 'Leonardo', posicao: 'ATA' as const, overall: 70, precoBase: 6_000_000, clubeId: null },
+    { id: 'j3', nome: 'Bruno', posicao: 'ATA' as const, overall: 70, precoBase: 6_500_000, clubeId: 'remo' },
+    { id: 'j0', nome: 'Caio', posicao: 'ZAG' as const, overall: 70, precoBase: 6_500_000, clubeId: 'remo' },
+  ]
+  const divisao = (id: string) => (id === 'vasco' ? 'A' : id === 'remo' ? 'B' : null)
+
+  it('filtra por posicao, origem e nome sem acento', () => {
+    expect(filtrarVitrine(lista, { ...FILTRO_VITRINE_PADRAO, posicao: 'ATA' }, divisao).map((j) => j.id)).toEqual(['j3', 'j2'])
+    expect(filtrarVitrine(lista, { ...FILTRO_VITRINE_PADRAO, origem: 'livres' }, divisao).map((j) => j.id)).toEqual(['j2'])
+    expect(filtrarVitrine(lista, { ...FILTRO_VITRINE_PADRAO, origem: 'A' }, divisao).map((j) => j.id)).toEqual(['j1'])
+    expect(filtrarVitrine(lista, { ...FILTRO_VITRINE_PADRAO, origem: 'C' }, divisao)).toEqual([])
+    expect(filtrarVitrine(lista, { ...FILTRO_VITRINE_PADRAO, busca: '  LEO ' }, divisao).map((j) => j.id)).toEqual(['j1', 'j2'])
+  })
+
+  it('ordena com desempate estavel e mostra so os marcados quando pedido', () => {
+    expect(filtrarVitrine(lista, FILTRO_VITRINE_PADRAO, divisao).map((j) => j.id)).toEqual(['j1', 'j0', 'j3', 'j2'])
+    expect(filtrarVitrine(lista, { ...FILTRO_VITRINE_PADRAO, ordem: 'preco' }, divisao).map((j) => j.id)).toEqual(['j1', 'j0', 'j3', 'j2'])
+    expect(filtrarVitrine(lista, { ...FILTRO_VITRINE_PADRAO, soMarcados: true }, divisao, new Set(['j2'])).map((j) => j.id)).toEqual(['j2'])
+  })
+
+  it('jogador livre veste o uniforme de treino e cada atleta tem sempre o mesmo rosto', () => {
+    expect(lerUniforme(UNIFORME_TREINO)).toEqual(UNIFORME_TREINO)
+    expect(aparenciaDoJogador('j1')).toEqual(aparenciaDoJogador('j1'))
   })
 })

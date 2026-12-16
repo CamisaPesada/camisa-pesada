@@ -82,7 +82,7 @@ export function TelaSede({ ligaId, aba }: { ligaId: string; aba: AbaSede }) {
         </div>
         <div className="border-4 border-sombra bg-noite-2/60 p-3 sm:p-5">
           {aba === 'time' && <AbaSedeTime clube={clube} liga={liga} clubes={clubes} elenco={elenco} livres={livres} />}
-          {aba === 'mercado' && <AbaMercado clube={clube} liga={liga} elenco={elenco} livres={livres} />}
+          {aba === 'mercado' && <AbaMercado clube={clube} liga={liga} clubes={clubes} jogadores={jogadores} elenco={elenco} />}
           {aba === 'liga' && <AbaLigaMapa clube={clube} liga={liga} clubes={clubes} />}
           {aba === 'estadio' && <AbaEstadioCaixa clube={clube} liga={liga} />}
         </div>

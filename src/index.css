@@ -188,6 +188,10 @@ body {
     box-shadow: 0 0 0 4px var(--sombra);
     padding: 12px;
   }
+  /* Palco do Leilao (opcao A): cone de luz do holofote sobre o jogador */
+  .holofote-palco {
+    clip-path: polygon(40% 0, 60% 0, 100% 100%, 0 100%);
+  }
   .caixa-papel {
     background: var(--papel);
     color: var(--tinta);

@@ -1602,13 +1602,20 @@ begin
   return jsonb_build_object(
     'agora', clock_timestamp(),
     'rodada', case when v_rodada.id is null then null else to_jsonb(v_rodada) end,
-    'leiloes', coalesce((select jsonb_agg(to_jsonb(l) order by l.ordem) from public.leiloes l where l.rodada_id = v_rodada.id), '[]'::jsonb),
+    -- leiloes da rodada atual E da anterior: quando o ultimo leilao fecha, o servidor ja abre a
+    -- rodada seguinte, e a tela ainda precisa ver o resultado (martelo e aviso de "Vendido!")
+    'leiloes', coalesce((
+      select jsonb_agg(to_jsonb(l) order by r.numero, l.ordem)
+      from public.leiloes l
+      join public.mercado_rodadas r on r.id = l.rodada_id
+      where r.liga_id = p_liga and r.temporada = v_rodada.temporada and r.numero >= v_rodada.numero - 1), '[]'::jsonb),
     'lances', coalesce((
       select jsonb_agg(to_jsonb(x) order by x.criado_em desc)
       from (
         select b.* from public.leilao_lances b
         join public.leiloes l on l.id = b.leilao_id
-        where l.rodada_id = v_rodada.id
+        join public.mercado_rodadas r on r.id = l.rodada_id
+        where r.liga_id = p_liga and r.temporada = v_rodada.temporada and r.numero >= v_rodada.numero - 1
         order by b.criado_em desc limit 30
       ) x), '[]'::jsonb),
     'confirmados', coalesce((select jsonb_agg(m.clube_id) from public.mercado_confirmacoes m where m.rodada_id = v_rodada.id), '[]'::jsonb),

@@ -288,3 +288,8 @@
 * Sintoma: no Cartao-postal de Sao Januario (Banco de Dados), aparecia um corte entre o bloco do portao e a ala direita, com arvores e grama do fundo no meio do predio.
 * Causa Raiz: em `especialPostal.ts` as alas foram posicionadas pensando no meio da tela (x = 160), mas o bloco do portao usava `CENTRO` (x = 128, o centro das fachadas genericas, que deixam espaco para o anexo do CT). Duas referencias de centro na mesma fachada abriram um buraco de 32 px do lado direito.
 * Regra Preventiva: cada fachada usa UMA referencia de centro (constante local) e calcula todas as pecas (bloco central, torres, alas) a partir dela, encostando uma na outra. Teste automatico: dentro da faixa da fachada, o desenho tem que ser identico em todas as regioes (o cenario do fundo nunca pode aparecer por um vao).
+
+### [2026-12-16] - Aviso de "Vendido!" e martelo nao apareciam no ultimo leilao da rodada
+* Sintoma: no teste de ponta a ponta, a Bia ganhou o leilao (caixa e elenco certos, rodada #2 aberta), mas o aviso "Vendido!" e o som do martelo nunca apareceram.
+* Causa Raiz: o servidor fecha o ultimo leilao e abre a rodada seguinte na MESMA chamada (`avancar_mercado` roda a maquina de estados ate parar). A foto do Mercado (`estado_mercado`) so trazia os leiloes da rodada atual, entao a tela nunca via o leilao no estado "encerrado": ele simplesmente sumia.
+* Regra Preventiva: quando o servidor avanca varios passos de uma vez, a foto que a tela recebe precisa incluir o resultado do passo que acabou (aqui: leiloes da rodada atual E da anterior, no banco e no modo local). Efeitos de "transicao" (som, aviso) comparam o que ja tinham visto com o que chegou, nunca dependem de enxergar um estado intermediario.

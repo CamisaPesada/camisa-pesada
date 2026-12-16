@@ -2,8 +2,12 @@
 // Regras PURAS e testadas. O modo local (repoLocal) usa estas funcoes direto; as funcoes RPC do
 // supabase_schema.sql (marcar_interesse, avancar_mercado, dar_lance...) repetem as MESMAS regras
 // em SQL. Mudou uma regra aqui? Mude la tambem (os testes de banco conferem os numeros redondos).
-import type { Arquetipo, Divisao, Posicao } from '../tipos/dominio'
+import type { Arquetipo, Divisao, Posicao, Uniforme } from '../tipos/dominio'
 import { BONUS_ARQUETIPO } from './arquetipos'
+import { sortearAparencia, type Aparencia } from './boneco'
+import { semAcentos } from './formatacao'
+import { PALETA_RETRO } from './paleta'
+import { criarRng, hashSeed } from './prng'
 import { arredondarDinheiro, ELENCO_MINIMO, INCREMENTO_LANCE, OVR_MINIMO, precoBasePorOvr } from './economia'
 
 /** Tempos do Mercado (em segundos), todos medidos pelo relogio do SERVIDOR. */
@@ -280,4 +284,70 @@ export function completarElencosIA(clubes: readonly ClubeIAParaCompletar[], livr
 export function segundosRestantes(terminaEmIso: string | null, agoraServidorMs: number): number {
   if (!terminaEmIso) return 0
   return Math.max(0, Math.ceil((Date.parse(terminaEmIso) - agoraServidorMs) / 1000))
+}
+
+/** Origem do jogador na vitrine: livre ou o clube da IA de cada serie. */
+export type OrigemVitrine = 'todos' | 'livres' | Divisao
+
+export interface FiltroVitrine {
+  posicao: Posicao | 'TODOS'
+  origem: OrigemVitrine
+  /** Parte do nome (sem diferenciar acentos e maiusculas). */
+  busca: string
+  ordem: 'ovr' | 'preco'
+  /** So os marcados por mim nesta rodada. */
+  soMarcados: boolean
+}
+
+export const FILTRO_VITRINE_PADRAO: FiltroVitrine = { posicao: 'TODOS', origem: 'todos', busca: '', ordem: 'ovr', soMarcados: false }
+
+interface ItemVitrine {
+  id: string
+  nome: string
+  posicao: Posicao
+  overall: number
+  precoBase: number
+  clubeId: string | null
+}
+
+/**
+ * Vitrine do Mercado: aplica os filtros e ordena (OVR ou preco, do maior para o menor; empate pelo id,
+ * para a lista nao pular de lugar quando chega um aviso do banco).
+ */
+export function filtrarVitrine<T extends ItemVitrine>(
+  lista: readonly T[],
+  filtro: FiltroVitrine,
+  divisaoDoClube: (clubeId: string) => Divisao | null,
+  marcados: ReadonlySet<string> = new Set(),
+): T[] {
+  const busca = semAcentos(filtro.busca.trim().toLowerCase())
+  return lista
+    .filter((j) => filtro.posicao === 'TODOS' || j.posicao === filtro.posicao)
+    .filter((j) => {
+      if (filtro.origem === 'todos') return true
+      if (filtro.origem === 'livres') return j.clubeId === null
+      return j.clubeId !== null && divisaoDoClube(j.clubeId) === filtro.origem
+    })
+    .filter((j) => busca === '' || semAcentos(j.nome.toLowerCase()).includes(busca))
+    .filter((j) => !filtro.soMarcados || marcados.has(j.id))
+    .sort((a, b) => {
+      const dif = filtro.ordem === 'ovr' ? b.overall - a.overall || b.precoBase - a.precoBase : b.precoBase - a.precoBase || b.overall - a.overall
+      return dif !== 0 ? dif : a.id < b.id ? -1 : a.id > b.id ? 1 : 0
+    })
+}
+
+/** Uniforme de treino (cinza e branco) para quem esta livre, sem clube, no Palco do Leilao. */
+export const UNIFORME_TREINO: Uniforme = {
+  padrao: 'liso',
+  cores: [PALETA_RETRO[3], PALETA_RETRO[2], PALETA_RETRO[0]],
+  gola: 'redonda',
+  manga: 'curta',
+  patrocinio: '',
+  calcao: 1,
+  meiao: 1,
+}
+
+/** Rosto e cabelo do jogador no Palco: sempre os mesmos para o mesmo atleta (sem Math.random, R2.1). */
+export function aparenciaDoJogador(jogadorId: string): Aparencia {
+  return sortearAparencia(criarRng(hashSeed('aparencia-jogador', jogadorId)))
 }
