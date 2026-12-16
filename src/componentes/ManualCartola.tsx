@@ -9,6 +9,7 @@ import {
   ELENCO_MINIMO,
   INCREMENTO_LANCE,
   MULTIPLICADOR_MULTA,
+  ORCAMENTO_PADRAO,
   precoBasePorOvr,
   salarioPorRodada,
 } from '../lib/economia'
@@ -89,7 +90,7 @@ export function ManualCartola() {
         {secao === 'economia' && (
           <>
             <Topico titulo="Orçamento igualitário">
-              Todo clube humano começa com o mesmo orçamento (padrão {formatarDinheiro(100_000_000)}).
+              Todo clube humano começa com o mesmo orçamento (padrão {formatarDinheiro(ORCAMENTO_PADRAO)}).
             </Topico>
             <Topico titulo="Preço base pelo OVR (curva exponencial)">
               <table className="tabela-pixel mt-2">

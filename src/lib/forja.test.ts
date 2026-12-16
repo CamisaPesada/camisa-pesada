@@ -152,7 +152,7 @@ describe('Sigla sugerida', () => {
 })
 
 describe('Quem pode abrir a Forja', () => {
-  const lobby = { status: 'lobby' as const, temporadaAtual: 1 }
+  const lobby = { status: 'lobby' as const, temporadaAtual: 1, rodadaAtual: 0 }
   const fraco = { ...vaga, id: 'fraco', vaga: 24, forcaReal: 40 }
   const forte = { ...vaga, id: 'forte', vaga: 1, forcaReal: 70 }
   const clubes = [forte, fraco]
@@ -170,7 +170,7 @@ describe('Quem pode abrir a Forja', () => {
   })
 
   it('liga comecada: vaga fechada; o proprio clube so muda 1 vez por temporada', () => {
-    const rolando = { status: 'temporada' as const, temporadaAtual: 3 }
+    const rolando = { status: 'temporada' as const, temporadaAtual: 3, rodadaAtual: 5 }
     expect(bloqueioDaForja(fraco, clubes, rolando, 'p1')?.motivo).toMatch(/já começou/)
     expect(bloqueioDaForja({ ...fraco, donoId: 'p1' }, clubes, rolando, 'p1')).toBeNull()
     expect(bloqueioDaForja({ ...fraco, donoId: 'p1', identidadeEditadaTemporada: 3 }, clubes, rolando, 'p1')?.motivo).toMatch(/temporada/)

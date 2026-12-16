@@ -134,7 +134,7 @@ function Forja({ liga, clube, clubes, perfil, aoAssinar, aoFundar }: PropsForja)
 
   const dono = clube.donoId === perfil.id || assinou
   const passo = dono ? r.passo : 0
-  const livre = edicaoLivre(liga.status)
+  const livre = edicaoLivre(liga)
   const jaFundado = clube.forjaConcluida
 
   useEffect(() => {

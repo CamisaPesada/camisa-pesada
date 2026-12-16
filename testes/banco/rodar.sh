@@ -18,6 +18,7 @@ for CONCEDER in on off; do
   echo "Schema aplicado. Aplicando de novo para provar que e idempotente..."
   rodar supabase_schema.sql
   rodar testes/banco/teste_regras.sql
+  rodar testes/banco/teste_mercado.sql
 done
 
 # Atualizacao a partir da main (Regra R3.15) e compatibilidade com o site no ar (Regra R3.17):

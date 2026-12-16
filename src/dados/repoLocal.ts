@@ -322,7 +322,7 @@ export function criarRepoLocal(): Repositorio {
       const problema = problemaNaIdentidade(dados, siglas, new Date().getFullYear())
       if (problema) throw new Error(problema)
       const situacao = situacaoEdicao(clube, liga)
-      const livre = edicaoLivre(liga.status)
+      const livre = edicaoLivre(liga)
       if (!livre && mudouDeCidade(clube, dados)) throw new Error('A cidade do clube não muda depois que o campeonato começa.')
       if (!situacao.pode) throw new Error(situacao.motivo)
       const d = normalizarIdentidade(dados)

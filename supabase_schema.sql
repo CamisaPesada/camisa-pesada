@@ -478,6 +478,11 @@ alter table public.clubes add column if not exists escudo_receita jsonb;
 -- 2026-12-15: Marco 2b, Estudio de Uniformes. salvar_identidade_clube passou a receber os 2
 -- uniformes: a assinatura antiga (12 parametros) sai para nao sobrar uma versao sem validacao.
 drop function if exists public.salvar_identidade_clube(uuid, text, text, text, text, double precision, double precision, integer, text, text, jsonb, jsonb);
+-- 2026-12-16: Marco 3, Mercado Inicial. Orcamento padrao de $ 70M (decisao do dono) e prazo da
+-- rodada de selecao pelo relogio do banco (5 minutos).
+alter table public.ligas alter column orcamento_inicial set default 70000000;
+alter table public.mercado_rodadas add column if not exists termina_em timestamptz;
+alter table public.clubes add column if not exists encerrou_compras boolean not null default false;
 
 -- ---------------------------------------------------------------------
 -- 8. ATUALIZACAO AUTOMATICA DE atualizado_em
@@ -861,7 +866,8 @@ begin
     raise exception 'Uniforme inválido: confira as cores e o patrocínio (até 24 letras).';
   end if;
 
-  v_livre := v_liga.status in ('lobby', 'mercado');
+  -- livre ate a 1a rodada: lobby, Mercado Inicial e pre-temporada (mesma regra de edicaoLivre)
+  v_livre := v_liga.status in ('lobby', 'mercado') or (v_liga.status = 'temporada' and v_liga.rodada_atual = 0);
   if not v_livre then
     if v_estado <> v_clube.estado or v_cidade <> v_clube.cidade then
       raise exception 'A cidade do clube não muda depois que o campeonato começa.';
@@ -1035,6 +1041,585 @@ end;
 $$;
 
 -- ---------------------------------------------------------------------
+-- 11e. RPC: MERCADO INICIAL POR RODADAS + LEILAO AO VIVO (Marco 3; decisoes de 2026-12-16)
+--  Mesmas regras e mensagens de src/lib/mercado.ts (modo local). Resumo:
+--   * Disponivel = jogador livre ou de clube da IA (os usuarios tem prioridade; a IA nao disputa).
+--   * Selecao oculta de 5 minutos (ou ate todos confirmarem); trava anti-falencia ja na marcacao.
+--   * Apuracao: 1 interessado = compra direta (Negociador paga 95%); 2+ = fila do leilao.
+--   * Leilao: abre pelo Preco Base, 15s; cada lance devolve o relogio para pelo menos 8s;
+--     +$ 0,5M (Negociador +$ 0,25M). Sem lance em 15s: o jogador volta na rodada seguinte.
+--   * O relogio e o do BANCO (clock_timestamp): qualquer tela chama avancar_mercado quando o
+--     tempo acaba e o banco so avanca o que realmente venceu (idempotente).
+--   * Fecha com todos em 18+ e (todos encerraram ou rodada sem interesse); a IA completa os
+--     elencos com os livres que sobraram e a liga vai para a pre-temporada (status 'temporada').
+-- ---------------------------------------------------------------------
+
+-- Reserva para completar o elenco: as p_vagas mais baratas entre os disponiveis (sem p_excluir).
+-- Faltando jogadores, cada vaga vale o menor preco da escala ($ 900 mil = OVR 50).
+create or replace function public.mercado_reserva(p_liga uuid, p_vagas integer, p_excluir uuid[])
+returns bigint
+language sql
+stable
+security definer
+set search_path = public
+as $$
+  select coalesce(sum(preco), 0) + greatest(0, p_vagas - count(*)) * 900000
+  from (
+    select j.preco_base as preco
+    from public.jogadores j
+    left join public.clubes d on d.id = j.clube_id
+    where j.liga_id = p_liga
+      and (j.clube_id is null or d.dono_id is null)
+      and not (j.id = any (coalesce(p_excluir, '{}')))
+    order by j.preco_base, j.id
+    limit greatest(p_vagas, 0)
+  ) baratos;
+$$;
+
+-- Trava anti-falencia (cabeNoCaixa): paga p_custo por p_novos e ainda cabe a reserva das vagas restantes.
+create or replace function public.mercado_cabe(p_clube uuid, p_custo bigint, p_novos uuid[])
+returns boolean
+language plpgsql
+stable
+security definer
+set search_path = public
+as $$
+declare
+  v_clube public.clubes;
+  v_elenco integer;
+  v_vagas integer;
+begin
+  select * into v_clube from public.clubes where id = p_clube;
+  select count(*) into v_elenco from public.jogadores where clube_id = p_clube;
+  v_vagas := greatest(0, 18 - v_elenco - coalesce(cardinality(p_novos), 0));
+  return v_clube.caixa - p_custo >= public.mercado_reserva(v_clube.liga_id, v_vagas, p_novos);
+end;
+$$;
+
+-- Proximo jogador para completar um elenco (escolherParaCompletar): a posicao que mais falta na
+-- composicao 2-4-3-3-3-3 que ainda tem gente; 'melhor' = maior OVR, 'barato' = menor preco; empate pelo id.
+create or replace function public.mercado_escolher(p_liga uuid, p_clube uuid, p_criterio text, p_so_livres boolean)
+returns uuid
+language plpgsql
+stable
+security definer
+set search_path = public
+as $$
+declare
+  v_pos text;
+  v_id uuid;
+begin
+  for v_pos in
+    select c.pos
+    from (values ('GOL', 2, 1), ('ZAG', 4, 2), ('LAT', 3, 3), ('VOL', 3, 4), ('MEI', 3, 5), ('ATA', 3, 6)) as c(pos, alvo, ordem)
+    cross join lateral (select count(*) as tem from public.jogadores j where j.clube_id = p_clube and j.posicao = c.pos) e
+    where c.alvo - e.tem > 0
+    order by c.alvo - e.tem desc, c.ordem
+  loop
+    select j.id into v_id
+    from public.jogadores j
+    left join public.clubes d on d.id = j.clube_id
+    where j.liga_id = p_liga and j.posicao = v_pos
+      and (j.clube_id is null or (not p_so_livres and d.dono_id is null and d.id <> p_clube))
+    order by case when p_criterio = 'melhor' then -j.overall::bigint else j.preco_base end, j.id
+    limit 1;
+    if v_id is not null then
+      return v_id;
+    end if;
+  end loop;
+  select j.id into v_id
+  from public.jogadores j
+  left join public.clubes d on d.id = j.clube_id
+  where j.liga_id = p_liga
+    and (j.clube_id is null or (not p_so_livres and d.dono_id is null and d.id <> p_clube))
+  order by case when p_criterio = 'melhor' then -j.overall::bigint else j.preco_base end, j.id
+  limit 1;
+  return v_id;
+end;
+$$;
+
+-- Transfere um jogador para p_comprador pagando p_preco (o clube da IA que vende recebe).
+create or replace function public.mercado_transferir(p_jogador uuid, p_comprador uuid, p_preco bigint, p_tipo text)
+returns void
+language plpgsql
+security definer
+set search_path = public
+as $$
+declare
+  v_jog public.jogadores;
+  v_liga public.ligas;
+  v_vendedor uuid;
+begin
+  select * into v_jog from public.jogadores where id = p_jogador for update;
+  select * into v_liga from public.ligas where id = v_jog.liga_id;
+  v_vendedor := v_jog.clube_id;
+  update public.jogadores set clube_id = p_comprador where id = p_jogador;
+  if p_preco > 0 then
+    update public.clubes set caixa = caixa - p_preco where id = p_comprador;
+    insert into public.extrato_financeiro (liga_id, clube_id, temporada, rodada, tipo, descricao, valor)
+    values (v_liga.id, p_comprador, v_liga.temporada_atual, null, p_tipo,
+            case when p_tipo = 'leilao' then 'Leilão: ' else 'Contratação: ' end || v_jog.nome, -p_preco);
+    if v_vendedor is not null then
+      update public.clubes set caixa = caixa + p_preco where id = v_vendedor;
+      insert into public.extrato_financeiro (liga_id, clube_id, temporada, rodada, tipo, descricao, valor)
+      values (v_liga.id, v_vendedor, v_liga.temporada_atual, null, 'venda', 'Venda: ' || v_jog.nome, p_preco);
+    end if;
+  end if;
+end;
+$$;
+
+-- Fecha o Mercado: a IA completa ate 18 com os livres (Serie A -> C, pela vaga) e a liga vai
+-- para a pre-temporada. So chamada por dentro (avancar e completar), com a liga travada.
+create or replace function public.mercado_fechar(p_liga uuid)
+returns void
+language plpgsql
+security definer
+set search_path = public
+as $$
+declare
+  v_clube record;
+  v_jog uuid;
+begin
+  for v_clube in
+    select c.id from public.clubes c
+    where c.liga_id = p_liga and c.dono_id is null
+    order by case c.divisao when 'A' then 0 when 'B' then 1 else 2 end, c.vaga
+  loop
+    while (select count(*) from public.jogadores where clube_id = v_clube.id) < 18 loop
+      v_jog := public.mercado_escolher(p_liga, v_clube.id, 'melhor', true);
+      exit when v_jog is null;
+      update public.jogadores set clube_id = v_clube.id where id = v_jog;
+    end loop;
+  end loop;
+  update public.mercado_rodadas set status = 'concluida', concluida_em = coalesce(concluida_em, now())
+  where liga_id = p_liga and status <> 'concluida';
+  update public.ligas set status = 'temporada' where id = p_liga;
+end;
+$$;
+
+-- Abre a rodada de selecao seguinte (5 minutos).
+create or replace function public.mercado_nova_rodada(p_liga uuid)
+returns void
+language plpgsql
+security definer
+set search_path = public
+as $$
+declare
+  v_liga public.ligas;
+  v_numero integer;
+begin
+  select * into v_liga from public.ligas where id = p_liga;
+  select coalesce(max(numero), 0) + 1 into v_numero
+  from public.mercado_rodadas where liga_id = p_liga and temporada = v_liga.temporada_atual;
+  insert into public.mercado_rodadas (liga_id, temporada, numero, status, termina_em)
+  values (p_liga, v_liga.temporada_atual, v_numero, 'selecao', clock_timestamp() + interval '300 seconds');
+end;
+$$;
+
+create or replace function public.abrir_mercado(p_liga uuid)
+returns void
+language plpgsql
+security definer
+set search_path = public
+as $$
+declare
+  v_uid uuid := auth.uid();
+  v_liga public.ligas;
+begin
+  select * into v_liga from public.ligas where id = p_liga for update;
+  if v_uid is null or v_liga.id is null then
+    raise exception 'Liga não encontrada.';
+  end if;
+  if v_liga.criador_id <> v_uid then
+    raise exception 'Só o criador da liga abre o Mercado.';
+  end if;
+  if v_liga.status <> 'lobby' then
+    raise exception 'O Mercado já foi aberto.';
+  end if;
+  if not exists (select 1 from public.clubes where liga_id = p_liga and dono_id is not null) then
+    raise exception 'Ninguém assumiu uma vaga ainda: chame os amigos antes de abrir o Mercado.';
+  end if;
+  if exists (select 1 from public.clubes where liga_id = p_liga and dono_id is not null and not forja_concluida) then
+    raise exception 'Todos os técnicos precisam terminar a Forja do Clube antes de abrir o Mercado.';
+  end if;
+  update public.ligas set status = 'mercado' where id = p_liga;
+  update public.clubes set encerrou_compras = false where liga_id = p_liga;
+  perform public.mercado_nova_rodada(p_liga);
+end;
+$$;
+
+create or replace function public.marcar_interesse(p_jogador uuid, p_marcar boolean)
+returns void
+language plpgsql
+security definer
+set search_path = public
+as $$
+declare
+  v_uid uuid := auth.uid();
+  v_jog public.jogadores;
+  v_clube public.clubes;
+  v_rodada public.mercado_rodadas;
+  v_marcados uuid[];
+  v_custo bigint;
+begin
+  select * into v_jog from public.jogadores where id = p_jogador;
+  if v_uid is null or v_jog.id is null then
+    raise exception 'Este jogador não está mais disponível.';
+  end if;
+  -- espera uma apuracao em andamento terminar (avancar_mercado trava a liga)
+  perform 1 from public.ligas where id = v_jog.liga_id for share;
+  select * into v_clube from public.clubes where liga_id = v_jog.liga_id and dono_id = v_uid for update;
+  if v_clube.id is null then
+    raise exception 'Você não comanda um clube nesta liga.';
+  end if;
+  select * into v_rodada from public.mercado_rodadas
+  where liga_id = v_jog.liga_id order by temporada desc, numero desc limit 1;
+  if v_rodada.id is null or v_rodada.status <> 'selecao' or clock_timestamp() >= v_rodada.termina_em then
+    raise exception 'Esta rodada de seleção já fechou.';
+  end if;
+  if exists (select 1 from public.mercado_confirmacoes where rodada_id = v_rodada.id and clube_id = v_clube.id) then
+    raise exception 'Você já confirmou os alvos desta rodada.';
+  end if;
+  if not coalesce(p_marcar, false) then
+    delete from public.mercado_interesses where rodada_id = v_rodada.id and clube_id = v_clube.id and jogador_id = p_jogador;
+    return;
+  end if;
+  if v_jog.clube_id is not null
+     and exists (select 1 from public.clubes d where d.id = v_jog.clube_id and d.dono_id is not null) then
+    raise exception 'Este jogador não está mais disponível.';
+  end if;
+  select coalesce(array_agg(i.jogador_id), '{}'), coalesce(sum(j.preco_base), 0)
+  into v_marcados, v_custo
+  from public.mercado_interesses i
+  join public.jogadores j on j.id = i.jogador_id
+  where i.rodada_id = v_rodada.id and i.clube_id = v_clube.id and i.jogador_id <> p_jogador;
+  if not public.mercado_cabe(v_clube.id, v_custo + v_jog.preco_base, v_marcados || p_jogador) then
+    raise exception 'Trava anti-falência: sem caixa para este jogador e para completar os 18.';
+  end if;
+  insert into public.mercado_interesses (liga_id, rodada_id, clube_id, jogador_id)
+  values (v_jog.liga_id, v_rodada.id, v_clube.id, p_jogador)
+  on conflict (rodada_id, clube_id, jogador_id) do nothing;
+end;
+$$;
+
+-- Maquina de estados do Mercado. Idempotente: so faz o que o relogio do banco ja venceu.
+create or replace function public.avancar_mercado(p_liga uuid)
+returns void
+language plpgsql
+security definer
+set search_path = public
+as $$
+declare
+  v_liga public.ligas;
+  v_rodada public.mercado_rodadas;
+  v_leilao public.leiloes;
+  v_int record;
+  v_disp record;
+  v_ordem integer;
+  v_preco bigint;
+  v_total integer;
+  v_diretas integer;
+  v_passos integer := 0;
+begin
+  if auth.uid() is null or not public.eh_membro_liga(p_liga) then
+    raise exception 'Você não participa desta liga.';
+  end if;
+  select * into v_liga from public.ligas where id = p_liga for update;
+  loop
+    v_passos := v_passos + 1;
+    exit when v_passos > 500;
+    select * into v_liga from public.ligas where id = p_liga;
+    exit when v_liga.status <> 'mercado';
+    select * into v_rodada from public.mercado_rodadas
+    where liga_id = p_liga order by temporada desc, numero desc limit 1;
+    exit when v_rodada.id is null;
+
+    if v_rodada.status = 'selecao' then
+      -- fecha no fim do tempo ou quando todos que ainda compram confirmaram
+      if clock_timestamp() < v_rodada.termina_em and exists (
+        select 1 from public.clubes c
+        where c.liga_id = p_liga and c.dono_id is not null and not c.encerrou_compras
+          and not exists (select 1 from public.mercado_confirmacoes m where m.rodada_id = v_rodada.id and m.clube_id = c.id)
+      ) then
+        exit;
+      end if;
+      -- APURACAO: compras diretas (ordem do id do jogador)
+      select count(*) into v_total from public.mercado_interesses where rodada_id = v_rodada.id;
+      v_diretas := 0;
+      for v_int in
+        select i.jogador_id, min(i.clube_id::text)::uuid as clube_id
+        from public.mercado_interesses i
+        where i.rodada_id = v_rodada.id
+        group by i.jogador_id
+        having count(*) = 1
+        order by i.jogador_id
+      loop
+        select j.id, j.preco_base, j.clube_id, c.arquetipo, d.dono_id as dono_atual
+        into v_disp
+        from public.jogadores j
+        join public.clubes c on c.id = v_int.clube_id
+        left join public.clubes d on d.id = j.clube_id
+        where j.id = v_int.jogador_id;
+        continue when v_disp.clube_id is not null and v_disp.dono_atual is not null;
+        v_preco := case when v_disp.arquetipo = 'negociador'
+                        then (round(v_disp.preco_base * 0.95 / 50000.0) * 50000)::bigint
+                        else v_disp.preco_base end;
+        continue when not public.mercado_cabe(v_int.clube_id, v_preco, array[v_int.jogador_id]);
+        perform public.mercado_transferir(v_int.jogador_id, v_int.clube_id, v_preco, 'compra');
+        v_diretas := v_diretas + 1;
+      end loop;
+      -- fila do leilao: o mais caro primeiro (empate: id do jogador)
+      v_ordem := 0;
+      for v_int in
+        select i.jogador_id, array_agg(i.clube_id order by i.clube_id) as interessados, max(j.preco_base) as preco
+        from public.mercado_interesses i
+        join public.jogadores j on j.id = i.jogador_id
+        where i.rodada_id = v_rodada.id
+        group by i.jogador_id
+        having count(*) > 1
+        order by max(j.preco_base) desc, i.jogador_id
+      loop
+        v_ordem := v_ordem + 1;
+        insert into public.leiloes (liga_id, rodada_id, jogador_id, ordem, status, interessados, lance_atual)
+        values (p_liga, v_rodada.id, v_int.jogador_id, v_ordem, 'fila', v_int.interessados, v_int.preco);
+      end loop;
+      update public.mercado_rodadas set status = 'leilao',
+        resumo = jsonb_build_object('interesses', v_total, 'diretas', v_diretas, 'disputas', v_ordem)
+      where id = v_rodada.id;
+      continue;
+    end if;
+
+    if v_rodada.status = 'leilao' then
+      select * into v_leilao from public.leiloes
+      where rodada_id = v_rodada.id and status = 'ativo' order by ordem limit 1 for update;
+      if v_leilao.id is not null then
+        exit when clock_timestamp() < v_leilao.termina_em;
+        -- martelo: vende ao lider se a trava ainda deixar (senao o jogador fica disponivel)
+        if v_leilao.lider_clube_id is not null
+           and public.mercado_cabe(v_leilao.lider_clube_id, v_leilao.lance_atual, array[v_leilao.jogador_id]) then
+          perform public.mercado_transferir(v_leilao.jogador_id, v_leilao.lider_clube_id, v_leilao.lance_atual, 'leilao');
+          update public.leiloes set status = 'encerrado', vencedor_clube_id = v_leilao.lider_clube_id where id = v_leilao.id;
+        else
+          update public.leiloes set status = 'encerrado' where id = v_leilao.id;
+        end if;
+        continue;
+      end if;
+      select * into v_leilao from public.leiloes
+      where rodada_id = v_rodada.id and status = 'fila' order by ordem limit 1 for update;
+      if v_leilao.id is not null then
+        update public.leiloes set status = 'ativo', lider_clube_id = null,
+          lance_atual = (select preco_base from public.jogadores where id = v_leilao.jogador_id),
+          termina_em = clock_timestamp() + interval '15 seconds'
+        where id = v_leilao.id;
+        exit;
+      end if;
+      -- rodada concluida: fecha o Mercado ou abre a proxima
+      update public.mercado_rodadas set status = 'concluida', concluida_em = now() where id = v_rodada.id;
+      if not exists (
+        select 1 from public.clubes c
+        where c.liga_id = p_liga and c.dono_id is not null
+          and (select count(*) from public.jogadores j where j.clube_id = c.id) < 18
+      ) and (
+        coalesce((v_rodada.resumo ->> 'interesses')::integer, 0) = 0
+        or not exists (select 1 from public.clubes c where c.liga_id = p_liga and c.dono_id is not null and not c.encerrou_compras)
+      ) then
+        perform public.mercado_fechar(p_liga);
+      else
+        perform public.mercado_nova_rodada(p_liga);
+      end if;
+      exit;
+    end if;
+    exit;
+  end loop;
+end;
+$$;
+
+create or replace function public.confirmar_alvos(p_liga uuid)
+returns void
+language plpgsql
+security definer
+set search_path = public
+as $$
+declare
+  v_uid uuid := auth.uid();
+  v_clube public.clubes;
+  v_rodada public.mercado_rodadas;
+begin
+  select * into v_clube from public.clubes where liga_id = p_liga and dono_id = v_uid;
+  if v_uid is null or v_clube.id is null then
+    raise exception 'Você não comanda um clube nesta liga.';
+  end if;
+  perform 1 from public.ligas where id = p_liga for share;
+  select * into v_rodada from public.mercado_rodadas
+  where liga_id = p_liga order by temporada desc, numero desc limit 1;
+  if v_rodada.id is null or v_rodada.status <> 'selecao' or clock_timestamp() >= v_rodada.termina_em then
+    raise exception 'Esta rodada de seleção já fechou.';
+  end if;
+  insert into public.mercado_confirmacoes (rodada_id, clube_id, liga_id)
+  values (v_rodada.id, v_clube.id, p_liga)
+  on conflict (rodada_id, clube_id) do nothing;
+  perform public.avancar_mercado(p_liga);
+end;
+$$;
+
+create or replace function public.dar_lance(p_leilao uuid, p_valor bigint)
+returns void
+language plpgsql
+security definer
+set search_path = public
+as $$
+declare
+  v_uid uuid := auth.uid();
+  v_leilao public.leiloes;
+  v_clube public.clubes;
+  v_base bigint;
+  v_minimo bigint;
+begin
+  select * into v_leilao from public.leiloes where id = p_leilao for update;
+  if v_uid is null or v_leilao.id is null then
+    raise exception 'Este leilão já terminou.';
+  end if;
+  select * into v_clube from public.clubes where liga_id = v_leilao.liga_id and dono_id = v_uid;
+  if v_clube.id is null or not (v_clube.id = any (v_leilao.interessados)) then
+    raise exception 'Só quem marcou interesse neste jogador dá lances.';
+  end if;
+  if v_leilao.status <> 'ativo' or clock_timestamp() >= v_leilao.termina_em then
+    raise exception 'Este leilão já terminou.';
+  end if;
+  if v_leilao.lider_clube_id = v_clube.id then
+    raise exception 'Você já está ganhando este leilão.';
+  end if;
+  select preco_base into v_base from public.jogadores where id = v_leilao.jogador_id;
+  v_minimo := case when v_leilao.lider_clube_id is null then v_base
+                   else v_leilao.lance_atual + case when v_clube.arquetipo = 'negociador' then 250000 else 500000 end end;
+  if p_valor is distinct from v_minimo then
+    raise exception 'Outro técnico cobriu antes de você. Confira o novo valor.';
+  end if;
+  if not public.mercado_cabe(v_clube.id, p_valor, array[v_leilao.jogador_id]) then
+    raise exception 'Trava anti-falência: sem caixa para este jogador e para completar os 18.';
+  end if;
+  update public.leiloes set
+    lance_atual = p_valor,
+    lider_clube_id = v_clube.id,
+    termina_em = greatest(termina_em, clock_timestamp() + interval '8 seconds')
+  where id = p_leilao;
+  insert into public.leilao_lances (liga_id, leilao_id, clube_id, valor)
+  values (v_leilao.liga_id, p_leilao, v_clube.id, p_valor);
+end;
+$$;
+
+create or replace function public.encerrar_compras(p_liga uuid)
+returns void
+language plpgsql
+security definer
+set search_path = public
+as $$
+declare
+  v_uid uuid := auth.uid();
+  v_clube public.clubes;
+  v_liga public.ligas;
+begin
+  select * into v_clube from public.clubes where liga_id = p_liga and dono_id = v_uid for update;
+  if v_uid is null or v_clube.id is null then
+    raise exception 'Você não comanda um clube nesta liga.';
+  end if;
+  select * into v_liga from public.ligas where id = p_liga;
+  if v_liga.status <> 'mercado' then
+    raise exception 'Esta rodada de seleção já fechou.';
+  end if;
+  if (select count(*) from public.jogadores where clube_id = v_clube.id) < 18 then
+    raise exception 'Você só pode encerrar as compras com 18 jogadores ou mais.';
+  end if;
+  update public.clubes set encerrou_compras = true where id = v_clube.id;
+  perform public.avancar_mercado(p_liga);
+end;
+$$;
+
+create or replace function public.completar_e_encerrar_mercado(p_liga uuid)
+returns void
+language plpgsql
+security definer
+set search_path = public
+as $$
+declare
+  v_uid uuid := auth.uid();
+  v_liga public.ligas;
+  v_rodada public.mercado_rodadas;
+  v_clube record;
+  v_jog uuid;
+  v_preco bigint;
+begin
+  select * into v_liga from public.ligas where id = p_liga for update;
+  if v_uid is null or v_liga.id is null then
+    raise exception 'Liga não encontrada.';
+  end if;
+  if v_liga.criador_id <> v_uid then
+    raise exception 'Só o criador da liga pode completar e encerrar o Mercado.';
+  end if;
+  if v_liga.status <> 'mercado' then
+    raise exception 'Esta rodada de seleção já fechou.';
+  end if;
+  select * into v_rodada from public.mercado_rodadas
+  where liga_id = p_liga order by temporada desc, numero desc limit 1;
+  if v_rodada.numero < 3 then
+    raise exception 'O criador só pode completar e encerrar a partir da 3ª rodada.';
+  end if;
+  -- leiloes ainda abertos terminam sem venda (os jogadores voltam a ficar disponiveis)
+  update public.leiloes set status = 'encerrado' where liga_id = p_liga and status in ('fila', 'ativo');
+  for v_clube in
+    select c.id from public.clubes c where c.liga_id = p_liga and c.dono_id is not null order by c.divisao, c.vaga
+  loop
+    while (select count(*) from public.jogadores where clube_id = v_clube.id) < 18 loop
+      v_jog := public.mercado_escolher(p_liga, v_clube.id, 'barato', false);
+      exit when v_jog is null;
+      select preco_base into v_preco from public.jogadores where id = v_jog;
+      exit when not public.mercado_cabe(v_clube.id, v_preco, array[v_jog]);
+      perform public.mercado_transferir(v_jog, v_clube.id, v_preco, 'compra');
+    end loop;
+  end loop;
+  perform public.mercado_fechar(p_liga);
+end;
+$$;
+
+-- Estado do Mercado para a tela (com a hora do banco e SO os interesses do proprio clube).
+create or replace function public.estado_mercado(p_liga uuid)
+returns jsonb
+language plpgsql
+security definer
+set search_path = public
+as $$
+declare
+  v_uid uuid := auth.uid();
+  v_rodada public.mercado_rodadas;
+  v_meu uuid;
+begin
+  if v_uid is null or not public.eh_membro_liga(p_liga) then
+    raise exception 'Você não participa desta liga.';
+  end if;
+  select id into v_meu from public.clubes where liga_id = p_liga and dono_id = v_uid;
+  select * into v_rodada from public.mercado_rodadas
+  where liga_id = p_liga order by temporada desc, numero desc limit 1;
+  return jsonb_build_object(
+    'agora', clock_timestamp(),
+    'rodada', case when v_rodada.id is null then null else to_jsonb(v_rodada) end,
+    'leiloes', coalesce((select jsonb_agg(to_jsonb(l) order by l.ordem) from public.leiloes l where l.rodada_id = v_rodada.id), '[]'::jsonb),
+    'lances', coalesce((
+      select jsonb_agg(to_jsonb(x) order by x.criado_em desc)
+      from (
+        select b.* from public.leilao_lances b
+        join public.leiloes l on l.id = b.leilao_id
+        where l.rodada_id = v_rodada.id
+        order by b.criado_em desc limit 30
+      ) x), '[]'::jsonb),
+    'confirmados', coalesce((select jsonb_agg(m.clube_id) from public.mercado_confirmacoes m where m.rodada_id = v_rodada.id), '[]'::jsonb),
+    'meus_interesses', coalesce((
+      select jsonb_agg(i.jogador_id) from public.mercado_interesses i
+      where i.rodada_id = v_rodada.id and i.clube_id = v_meu), '[]'::jsonb)
+  );
+end;
+$$;
+
+-- ---------------------------------------------------------------------
 -- 12. VIEW DE RESUMO DAS LIGAS (lobby e lista de ligas abertas)
 -- ---------------------------------------------------------------------
 create or replace view public.ligas_resumo
@@ -1127,12 +1712,9 @@ create policy jogadores_exclusao on public.jogadores for delete to authenticated
 drop policy if exists interesses_leitura on public.mercado_interesses;
 create policy interesses_leitura on public.mercado_interesses for select to authenticated
   using (exists (select 1 from public.clubes c where c.id = clube_id and c.dono_id = auth.uid()));
+-- marcar e desmarcar so pela funcao marcar_interesse (trava anti-falencia e prazo da rodada)
 drop policy if exists interesses_criacao on public.mercado_interesses;
-create policy interesses_criacao on public.mercado_interesses for insert to authenticated
-  with check (exists (select 1 from public.clubes c where c.id = clube_id and c.dono_id = auth.uid()));
 drop policy if exists interesses_exclusao on public.mercado_interesses;
-create policy interesses_exclusao on public.mercado_interesses for delete to authenticated
-  using (exists (select 1 from public.clubes c where c.id = clube_id and c.dono_id = auth.uid()));
 
 -- Demais tabelas da liga: SOMENTE leitura para logados. A escrita sera feita pelas
 -- funcoes RPC de cada marco (mercado, leilao, partidas, temporadas), nunca direto.
@@ -1165,6 +1747,29 @@ revoke all on function public.escudo_valido(jsonb) from public, anon;
 grant execute on function public.escudo_valido(jsonb) to authenticated;
 revoke all on function public.uniforme_valido(jsonb) from public, anon;
 grant execute on function public.uniforme_valido(jsonb) to authenticated;
+-- Mercado (Marco 3): o navegador chama so estas; as auxiliares ficam fechadas
+revoke all on function public.abrir_mercado(uuid) from public, anon;
+grant execute on function public.abrir_mercado(uuid) to authenticated;
+revoke all on function public.marcar_interesse(uuid, boolean) from public, anon;
+grant execute on function public.marcar_interesse(uuid, boolean) to authenticated;
+revoke all on function public.confirmar_alvos(uuid) from public, anon;
+grant execute on function public.confirmar_alvos(uuid) to authenticated;
+revoke all on function public.avancar_mercado(uuid) from public, anon;
+grant execute on function public.avancar_mercado(uuid) to authenticated;
+revoke all on function public.dar_lance(uuid, bigint) from public, anon;
+grant execute on function public.dar_lance(uuid, bigint) to authenticated;
+revoke all on function public.encerrar_compras(uuid) from public, anon;
+grant execute on function public.encerrar_compras(uuid) to authenticated;
+revoke all on function public.completar_e_encerrar_mercado(uuid) from public, anon;
+grant execute on function public.completar_e_encerrar_mercado(uuid) to authenticated;
+revoke all on function public.estado_mercado(uuid) from public, anon;
+grant execute on function public.estado_mercado(uuid) to authenticated;
+revoke all on function public.mercado_reserva(uuid, integer, uuid[]) from public, anon, authenticated;
+revoke all on function public.mercado_cabe(uuid, bigint, uuid[]) from public, anon, authenticated;
+revoke all on function public.mercado_escolher(uuid, uuid, text, boolean) from public, anon, authenticated;
+revoke all on function public.mercado_transferir(uuid, uuid, bigint, text) from public, anon, authenticated;
+revoke all on function public.mercado_fechar(uuid) from public, anon, authenticated;
+revoke all on function public.mercado_nova_rodada(uuid) from public, anon, authenticated;
 revoke all on function public.sair_da_liga(uuid) from public, anon;
 grant execute on function public.sair_da_liga(uuid) to authenticated;
 revoke all on function public.definir_arquetipo(uuid, text) from public, anon;
@@ -1200,9 +1805,9 @@ grant select on
   public.ligas_resumo
 to authenticated;
 
--- Escrita direta somente onde existe policy de INSERT/DELETE (montagem do lobby
--- e interesses secretos do mercado). Nenhum UPDATE direto: so por RPC.
-grant insert, delete on public.ligas, public.clubes, public.jogadores, public.mercado_interesses to authenticated;
+-- Escrita direta somente onde existe policy de INSERT/DELETE (montagem do lobby).
+-- Interesses do mercado, lances e todo UPDATE: so por RPC.
+grant insert, delete on public.ligas, public.clubes, public.jogadores to authenticated;
 -- perfis_segredos: nenhuma permissao de proposito (somente funcoes security definer)
 
 -- ---------------------------------------------------------------------
