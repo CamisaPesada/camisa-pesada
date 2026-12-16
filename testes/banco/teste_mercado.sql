@@ -82,9 +82,10 @@ set role authenticated;
 select teste.como('00000000-0000-0000-0000-0000000000f1');
 select public.comecar_sem_quem_falta((select id from public.ligas where codigo = 'MER234'));
 select teste.afirmar(
-  (select status = 'selecao' and comeca_em > now() and termina_em > now() + interval '300 seconds'
+  (select status = 'selecao' and comeca_em > now() and termina_em > now() + interval '900 seconds'
+     and termina_em <= now() + interval '904 seconds'
    from public.mercado_rodadas where numero = 1),
-  'Rodada 1: contagem de 3 segundos e 5 minutos de selecao');
+  'Rodada 1: contagem de 3 segundos e 15 minutos de selecao');
 select teste.afirmar((select count(*) from public.mercado_confirmacoes) = 0, 'Os prontos da Sala nao contam como alvos confirmados');
 select teste.esperar_erro($$select public.marcar_interesse((select id from public.jogadores where nome = 'Craque'), true)$$, 'ainda não começou');
 select teste.esperar_erro($$select public.marcar_pronto((select id from public.ligas where codigo = 'MER234'), true)$$, 'Sala do Mercado já fechou');
@@ -218,6 +219,10 @@ select teste.afirmar((select caixa from public.clubes where sigla = 'MIA') = 460
 select teste.afirmar((select caixa from public.clubes where sigla = 'GIL') = 64000000, 'Gil perdeu o leilao e so pagou a compra direta');
 select teste.afirmar((select count(*) from public.extrato_financeiro where tipo in ('compra', 'leilao', 'venda')) = 3, 'Extrato com compra, leilao e venda');
 select teste.afirmar((select status from public.mercado_rodadas where numero = 2) = 'selecao', 'Rodada 2 aberta');
+select teste.afirmar(
+  (select termina_em > now() + interval '290 seconds' and termina_em <= now() + interval '301 seconds'
+   from public.mercado_rodadas where numero = 2),
+  'Rodada 2 em diante: 5 minutos de selecao');
 -- a rodada 2 abriu na mesma chamada: a foto do Mercado ainda mostra o leilao vendido da rodada 1 (martelo na tela)
 select teste.afirmar(
   (select bool_or(l ->> 'status' = 'encerrado' and l ->> 'vencedor_clube_id' = (select id::text from public.clubes where sigla = 'FAB'))

@@ -20,12 +20,13 @@ import {
   faltasPorPosicao,
   MSG_MERCADO,
   podeDarLance,
-  podeMarcar,
+  testadorDeMarcacao,
   proximoLance,
   reservaDoElenco,
   RODADA_PARA_COMPLETAR,
   segundosRestantes,
   TEMPO_MERCADO,
+  duracaoSelecao,
   type ComPreco,
   type FiltroVitrine,
 } from '../../lib/mercado'
@@ -149,7 +150,7 @@ export function AbaMercado({ clube, liga, clubes, jogadores, elenco, online }: P
     guardar(chaveFormacao(clube.id), f)
   }
   const procurar = (p: Posicao) => {
-    setFiltro((f) => ({ ...f, posicao: p, soMarcados: false, soObservados: false }))
+    setFiltro((f) => ({ ...f, posicoes: [p], soMarcados: false, soObservados: false }))
     setVerPrancheta(false)
     document.getElementById('vitrine-mercado')?.scrollIntoView({ behavior: 'smooth', block: 'start' })
   }
@@ -190,10 +191,16 @@ export function AbaMercado({ clube, liga, clubes, jogadores, elenco, online }: P
     [marcados, jogadoresPorId],
   )
   const custoMarcados = marcadosComPreco.reduce((s, m) => s + m.preco, 0)
+  // Trava anti-falencia de toda a vitrine (cadeados e "So quem cabe no caixa"): ordena uma vez so
+  const cabeMarcar = useMemo(
+    () => testadorDeMarcacao(clube.caixa, posicoesElenco, marcadosComPreco, disponiveisComPreco),
+    [clube.caixa, posicoesElenco, marcadosComPreco, disponiveisComPreco],
+  )
   const situacao = (j: Jogador): SituacaoCard => {
     if (marcados.has(j.id)) return 'marcado'
-    return podeMarcar(clube.caixa, posicoesElenco, marcadosComPreco, comPreco(j), disponiveisComPreco) ? 'livre' : 'travado'
+    return cabeMarcar(comPreco(j)) ? 'livre' : 'travado'
   }
+  const cabeNaVitrine = useCallback((j: Jogador) => marcados.has(j.id) || cabeMarcar(comPreco(j)), [marcados, cabeMarcar])
   const bloqueioMarcacao = clube.encerrouCompras
     ? 'Você encerrou as compras. Acompanhe os leilões e o fim do Mercado.'
     : pausado
@@ -314,7 +321,7 @@ export function AbaMercado({ clube, liga, clubes, jogadores, elenco, online }: P
               <Indicador
                 titulo={pausado ? 'Pausado' : 'Tempo'}
                 valor={mmss(segundosSelecao)}
-                dica={`Cada rodada de seleção dura ${TEMPO_MERCADO.selecao / 60} minutos, ou acaba antes quando todos confirmam os alvos.`}
+                dica={`A 1ª rodada de seleção dura ${TEMPO_MERCADO.selecaoPrimeira / 60} minutos e as outras ${TEMPO_MERCADO.selecao / 60}; acaba antes quando todos confirmam os alvos.`}
                 cor={pausado ? 'text-celeste' : segundosSelecao <= 30 ? 'text-perigo' : 'text-texto'}
                 icone={pausado ? <Pause size={12} /> : <Clock size={12} />}
               />
@@ -536,6 +543,7 @@ export function AbaMercado({ clube, liga, clubes, jogadores, elenco, online }: P
             verTracos={verTracos}
             filtro={filtro}
             aoMudarFiltro={setFiltro}
+            cabe={cabeNaVitrine}
             comparar={(j) => comparacaoComTitular(j, escalacao)}
             observacao={{ observados, alternar: alternarObservado }}
             marcacao={emSelecao ? { marcados, aguardando, situacao, alternar: (j) => void alternar(j), bloqueio: bloqueioMarcacao } : undefined}
@@ -674,7 +682,7 @@ function useSonsDoMercado(
     }
     if (estado.rodada && estado.rodada.id !== antes.rodada && estado.rodada.status === 'selecao') {
       som.dica()
-      avisar(`Rodada de Mercado #${estado.rodada.numero} aberta: ${TEMPO_MERCADO.selecao / 60} minutos para marcar os alvos.`)
+      avisar(`Rodada de Mercado #${estado.rodada.numero} aberta: ${duracaoSelecao(estado.rodada.numero) / 60} minutos para marcar os alvos.`)
     }
   }, [estado, jogadores, clubes, meuClubeId, avisar])
 

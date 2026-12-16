@@ -12,7 +12,9 @@ import { arredondarDinheiro, ELENCO_MINIMO, INCREMENTO_LANCE, OVR_MINIMO, precoB
 
 /** Tempos do Mercado (em segundos), todos medidos pelo relogio do SERVIDOR. */
 export const TEMPO_MERCADO = {
-  /** Selecao Oculta: cada rodada dura 5 minutos (ou acaba antes, se todos confirmarem). */
+  /** Selecao Oculta: a 1a rodada dura 15 minutos (tempo de montar o time com calma). */
+  selecaoPrimeira: 900,
+  /** Selecao Oculta: da 2a rodada em diante, 5 minutos (ou acaba antes, se todos confirmarem). */
   selecao: 300,
   /** Leilao: relogio inicial. */
   leilaoAbertura: 15,
@@ -21,6 +23,11 @@ export const TEMPO_MERCADO = {
   /** Martelo (som) nos ultimos segundos. */
   martelo: 3,
 } as const
+
+/** Duracao (segundos) da Selecao Oculta da rodada N: 15 minutos na 1a, 5 nas demais. */
+export function duracaoSelecao(numeroRodada: number): number {
+  return numeroRodada <= 1 ? TEMPO_MERCADO.selecaoPrimeira : TEMPO_MERCADO.selecao
+}
 
 /** A partir desta rodada o criador pode "Completar e encerrar o Mercado". */
 export const RODADA_PARA_COMPLETAR = 3
@@ -132,9 +139,14 @@ const porPreco = (a: ComPreco, b: ComPreco) => a.preco - b.preco || (a.id < b.id
  * saem da lista). Faltando jogadores disponiveis, cada vaga vale o menor preco da escala.
  */
 export function reservaDoElenco(elenco: readonly Posicao[], novos: readonly ComPreco[], disponiveis: readonly ComPreco[]): number {
+  return reservaOrdenada(elenco, novos, [...disponiveis].sort(porPreco))
+}
+
+/** Mesma conta de `reservaDoElenco`, com os disponiveis ja ordenados por preco (sem ordenar de novo). */
+function reservaOrdenada(elenco: readonly Posicao[], novos: readonly ComPreco[], ordenados: readonly ComPreco[]): number {
   const fora = new Set(novos.map((n) => n.id))
   const falta = faltasPorPosicao([...elenco, ...novos.map((n) => n.posicao)])
-  const restantes = disponiveis.filter((d) => !fora.has(d.id)).sort(porPreco)
+  const restantes = ordenados.filter((d) => !fora.has(d.id))
   const usados = new Set<string>()
   let total = 0
   let obrigatorias = 0
@@ -169,6 +181,23 @@ export function cabeNoCaixa(caixa: number, elenco: readonly Posicao[], custo: nu
 export function podeMarcar(caixa: number, elenco: readonly Posicao[], marcados: readonly ComPreco[], novo: ComPreco, disponiveis: readonly ComPreco[]): boolean {
   const todos = [...marcados.filter((m) => m.id !== novo.id), novo]
   return cabeNoCaixa(caixa, elenco, todos.reduce((s, m) => s + m.preco, 0), todos, disponiveis)
+}
+
+/**
+ * `podeMarcar` para a vitrine inteira de uma vez (filtro "So quem cabe no caixa" e cadeados dos cards):
+ * ordena os disponiveis uma unica vez em vez de uma vez por jogador.
+ */
+export function testadorDeMarcacao(
+  caixa: number,
+  elenco: readonly Posicao[],
+  marcados: readonly ComPreco[],
+  disponiveis: readonly ComPreco[],
+): (novo: ComPreco) => boolean {
+  const ordenados = [...disponiveis].sort(porPreco)
+  return (novo) => {
+    const todos = [...marcados.filter((m) => m.id !== novo.id), novo]
+    return caixa - todos.reduce((s, m) => s + m.preco, 0) >= reservaOrdenada(elenco, todos, ordenados)
+  }
 }
 
 /** Pode dar este lance? O valor sai do caixa e a reserva do resto do elenco continua garantida. */
@@ -408,18 +437,56 @@ export function tetoAutomaticoValido(
 export type OrigemVitrine = 'todos' | 'livres' | Divisao
 
 export interface FiltroVitrine {
-  posicao: Posicao | 'TODOS'
+  /** Posicoes escolhidas (pode juntar varias, ex.: ZAG + LAT); vazio = todas. */
+  posicoes: readonly Posicao[]
   origem: OrigemVitrine
   /** Parte do nome (sem diferenciar acentos e maiusculas). */
   busca: string
-  ordem: 'ovr' | 'preco'
+  /** Faixa de OVR (inclusive); null = sem limite. */
+  ovrMin: number | null
+  ovrMax: number | null
+  /** Faixa de Preco Base em reais (inclusive); null = sem limite. */
+  precoMin: number | null
+  precoMax: number | null
+  /** So quem cabe no caixa agora (respeitando a trava anti-falencia). */
+  soQueCabe: boolean
+  ordem: 'ovr' | 'preco' | 'barato'
   /** So os marcados por mim nesta rodada. */
   soMarcados: boolean
   /** So a minha lista de observacao (estrela). */
   soObservados: boolean
 }
 
-export const FILTRO_VITRINE_PADRAO: FiltroVitrine = { posicao: 'TODOS', origem: 'todos', busca: '', ordem: 'ovr', soMarcados: false, soObservados: false }
+export const FILTRO_VITRINE_PADRAO: FiltroVitrine = {
+  posicoes: [],
+  origem: 'todos',
+  busca: '',
+  ovrMin: null,
+  ovrMax: null,
+  precoMin: null,
+  precoMax: null,
+  soQueCabe: false,
+  ordem: 'ovr',
+  soMarcados: false,
+  soObservados: false,
+}
+
+/** Liga/desliga uma posicao no filtro (o botao TODOS limpa a escolha). */
+export function alternarPosicaoFiltro(posicoes: readonly Posicao[], p: Posicao | 'TODOS'): Posicao[] {
+  if (p === 'TODOS') return []
+  return posicoes.includes(p) ? posicoes.filter((x) => x !== p) : [...posicoes, p]
+}
+
+/** Quantos filtros (alem da posicao e da ordem) estao ligados: mostra o botao "Limpar filtros". */
+export function filtrosAtivos(f: FiltroVitrine): number {
+  return (
+    [f.ovrMin, f.ovrMax, f.precoMin, f.precoMax].filter((v) => v !== null).length +
+    (f.origem !== 'todos' ? 1 : 0) +
+    (f.busca.trim() !== '' ? 1 : 0) +
+    (f.soQueCabe ? 1 : 0) +
+    (f.posicoes.length > 0 ? 1 : 0)
+  )
+}
 
 interface ItemVitrine {
   id: string
@@ -431,8 +498,9 @@ interface ItemVitrine {
 }
 
 /**
- * Vitrine do Mercado: aplica os filtros e ordena (OVR ou preco, do maior para o menor; empate pelo id,
- * para a lista nao pular de lugar quando chega um aviso do banco).
+ * Vitrine do Mercado: aplica os filtros e ordena (OVR ou preco do maior para o menor, ou "mais barato
+ * primeiro"; empate pelo id, para a lista nao pular de lugar quando chega um aviso do banco).
+ * `cabe` diz se o jogador cabe no caixa (trava anti-falencia); sem ela, "so quem cabe" nao filtra.
  */
 export function filtrarVitrine<T extends ItemVitrine>(
   lista: readonly T[],
@@ -440,10 +508,15 @@ export function filtrarVitrine<T extends ItemVitrine>(
   divisaoDoClube: (clubeId: string) => Divisao | null,
   marcados: ReadonlySet<string> = new Set(),
   observados: ReadonlySet<string> = new Set(),
+  cabe?: (j: T) => boolean,
 ): T[] {
   const busca = semAcentos(filtro.busca.trim().toLowerCase())
+  const { ovrMin, ovrMax, precoMin, precoMax } = filtro
   return lista
-    .filter((j) => filtro.posicao === 'TODOS' || j.posicao === filtro.posicao)
+    .filter((j) => filtro.posicoes.length === 0 || filtro.posicoes.includes(j.posicao))
+    .filter((j) => (ovrMin === null || j.overall >= ovrMin) && (ovrMax === null || j.overall <= ovrMax))
+    .filter((j) => (precoMin === null || j.precoBase >= precoMin) && (precoMax === null || j.precoBase <= precoMax))
+    .filter((j) => !filtro.soQueCabe || !cabe || cabe(j))
     .filter((j) => {
       if (filtro.origem === 'todos') return true
       if (filtro.origem === 'livres') return j.clubeId === null
@@ -453,7 +526,12 @@ export function filtrarVitrine<T extends ItemVitrine>(
     .filter((j) => !filtro.soMarcados || marcados.has(j.id))
     .filter((j) => !filtro.soObservados || observados.has(j.id))
     .sort((a, b) => {
-      const dif = filtro.ordem === 'ovr' ? b.overall - a.overall || b.precoBase - a.precoBase : b.precoBase - a.precoBase || b.overall - a.overall
+      const dif =
+        filtro.ordem === 'ovr'
+          ? b.overall - a.overall || b.precoBase - a.precoBase
+          : filtro.ordem === 'preco'
+            ? b.precoBase - a.precoBase || b.overall - a.overall
+            : a.precoBase - b.precoBase || b.overall - a.overall
       return dif !== 0 ? dif : a.id < b.id ? -1 : a.id > b.id ? 1 : 0
     })
 }

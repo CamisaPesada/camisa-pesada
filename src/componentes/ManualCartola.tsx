@@ -145,12 +145,18 @@ export function ManualCartola() {
               o dinheiro de 2 goleiros fica guardado).
             </Topico>
             <Topico titulo="Rodadas de mercado">
-              Seleção oculta ({TEMPO_MERCADO.selecao / 60} minutos, ou menos se todos confirmarem) → apuração (0
+              Seleção oculta ({TEMPO_MERCADO.selecaoPrimeira / 60} minutos na 1ª rodada e {TEMPO_MERCADO.selecao / 60} nas
+              outras, ou menos se todos confirmarem) → apuração (0
               interessados: segue livre; 1: compra pelo Preço Base; 2+: leilão) → leilão ao vivo (abre pelo Preço Base,{' '}
               {TEMPO_MERCADO.leilaoAbertura}s, volta para {TEMPO_MERCADO.leilaoReset}s a cada lance, mínimo +
               {formatarDinheiro(INCREMENTO_LANCE)}; sem lance, o jogador volta na rodada seguinte) → repete até todos
               terem {ELENCO_MINIMO} com os mínimos. Da {RODADA_PARA_COMPLETAR}ª rodada em diante, o criador pode completar
               e encerrar.
+            </Topico>
+            <Topico titulo="Filtros da vitrine">
+              Junte várias posições (ex.: ZAG + LAT), escolha a faixa de OVR e a faixa de preço, filtre pela origem ou pelo
+              nome e ligue &quot;Só quem cabe no caixa&quot; para esconder quem a trava bloqueia. Ordene por OVR, pelo mais
+              caro ou pelo mais barato. &quot;Limpar filtros&quot; volta tudo ao normal.
             </Topico>
             <Topico titulo="Prancheta do Mercado">
               Ao lado da vitrine (no celular, botão &quot;Meu time&quot;): o campinho com a formação escolhida e o melhor

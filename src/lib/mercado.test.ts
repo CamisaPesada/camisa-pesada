@@ -6,7 +6,10 @@ import {
   aparenciaDoJogador,
   apurarInteresses,
   FILTRO_VITRINE_PADRAO,
+  alternarPosicaoFiltro,
+  duracaoSelecao,
   filtrarVitrine,
+  filtrosAtivos,
   UNIFORME_TREINO,
   cabeNoCaixa,
   completarElencosIA,
@@ -15,6 +18,7 @@ import {
   mercadoPodeFechar,
   podeDarLance,
   podeMarcar,
+  testadorDeMarcacao,
   posicaoQueMaisFalta,
   prazoAposLance,
   precoCompraDireta,
@@ -114,6 +118,17 @@ describe('trava anti-falencia', () => {
     expect(podeMarcar(70 * M, [], marcados, { id: 'y', preco: 25 * M, posicao: 'ATA' }, baratos)).toBe(false) // 55 + 16
     // remarcar o mesmo jogador nao conta duas vezes
     expect(podeMarcar(70 * M, [], marcados, { id: 'x', preco: 30 * M, posicao: 'MEI' }, baratos)).toBe(true)
+  })
+
+  it('o testador da vitrine responde igual a podeMarcar para cada jogador (pode e nao pode)', () => {
+    const vitrine = [...disp(30, 1 * M), ...disp(10, 9 * M).map((d) => ({ ...d, id: `caro-${d.id}` })), { id: 'craque', preco: 45 * M, posicao: 'ATA' as const }]
+    const marcados = [{ id: 'craque', preco: 45 * M, posicao: 'ATA' as const }]
+    const elenco: Posicao[] = ['ZAG', 'LAT']
+    const testa = testadorDeMarcacao(66 * M, elenco, marcados, vitrine)
+    const respostas = vitrine.map((j) => testa(j))
+    expect(respostas).toEqual(vitrine.map((j) => podeMarcar(66 * M, elenco, marcados, j, vitrine)))
+    expect(respostas).toContain(true)
+    expect(respostas).toContain(false)
   })
 
   it('o 4o atacante pode travar se faltar dinheiro para os goleiros', () => {
@@ -340,16 +355,46 @@ describe('vitrine do Mercado', () => {
   const divisao = (id: string) => (id === 'vasco' ? 'A' : id === 'remo' ? 'B' : null)
 
   it('filtra por posicao, origem e nome sem acento', () => {
-    expect(filtrarVitrine(lista, { ...FILTRO_VITRINE_PADRAO, posicao: 'ATA' }, divisao).map((j) => j.id)).toEqual(['j3', 'j2'])
+    expect(filtrarVitrine(lista, { ...FILTRO_VITRINE_PADRAO, posicoes: ['ATA'] }, divisao).map((j) => j.id)).toEqual(['j3', 'j2'])
+    expect(filtrarVitrine(lista, { ...FILTRO_VITRINE_PADRAO, posicoes: ['ATA', 'GOL'] }, divisao).map((j) => j.id)).toEqual(['j1', 'j3', 'j2'])
     expect(filtrarVitrine(lista, { ...FILTRO_VITRINE_PADRAO, origem: 'livres' }, divisao).map((j) => j.id)).toEqual(['j2'])
     expect(filtrarVitrine(lista, { ...FILTRO_VITRINE_PADRAO, origem: 'A' }, divisao).map((j) => j.id)).toEqual(['j1'])
     expect(filtrarVitrine(lista, { ...FILTRO_VITRINE_PADRAO, origem: 'C' }, divisao)).toEqual([])
     expect(filtrarVitrine(lista, { ...FILTRO_VITRINE_PADRAO, busca: '  LEO ' }, divisao).map((j) => j.id)).toEqual(['j1', 'j2'])
   })
 
+  it('filtra por faixa de OVR, faixa de preco e por quem cabe no caixa (pode e nao pode)', () => {
+    const ids = (f: Partial<typeof FILTRO_VITRINE_PADRAO>, cabe?: (j: (typeof lista)[number]) => boolean) =>
+      filtrarVitrine(lista, { ...FILTRO_VITRINE_PADRAO, ...f }, divisao, new Set(), new Set(), cabe).map((j) => j.id)
+    expect(ids({ ovrMin: 75 })).toEqual(['j1'])
+    expect(ids({ ovrMax: 70 })).toEqual(['j0', 'j3', 'j2'])
+    expect(ids({ ovrMin: 71, ovrMax: 79 })).toEqual([])
+    expect(ids({ precoMax: 6_000_000 })).toEqual(['j2'])
+    expect(ids({ precoMin: 6_500_000, precoMax: 6_500_000 })).toEqual(['j0', 'j3'])
+    const soBaratos = (j: (typeof lista)[number]) => j.precoBase < 10_000_000
+    expect(ids({ soQueCabe: true }, soBaratos)).toEqual(['j0', 'j3', 'j2'])
+    expect(ids({ soQueCabe: false }, soBaratos)).toEqual(['j1', 'j0', 'j3', 'j2'])
+  })
+
+  it('posicoes se juntam no filtro, TODOS limpa e conta os filtros ligados', () => {
+    expect(alternarPosicaoFiltro([], 'ZAG')).toEqual(['ZAG'])
+    expect(alternarPosicaoFiltro(['ZAG'], 'LAT')).toEqual(['ZAG', 'LAT'])
+    expect(alternarPosicaoFiltro(['ZAG', 'LAT'], 'ZAG')).toEqual(['LAT'])
+    expect(alternarPosicaoFiltro(['ZAG', 'LAT'], 'TODOS')).toEqual([])
+    expect(filtrosAtivos(FILTRO_VITRINE_PADRAO)).toBe(0)
+    expect(filtrosAtivos({ ...FILTRO_VITRINE_PADRAO, ovrMin: 60, precoMax: 5_000_000, posicoes: ['GOL'], soQueCabe: true })).toBe(4)
+  })
+
+  it('1a rodada de selecao dura 15 minutos e as outras 5', () => {
+    expect(duracaoSelecao(1)).toBe(900)
+    expect(duracaoSelecao(2)).toBe(300)
+    expect(duracaoSelecao(7)).toBe(300)
+  })
+
   it('ordena com desempate estavel e mostra so os marcados quando pedido', () => {
     expect(filtrarVitrine(lista, FILTRO_VITRINE_PADRAO, divisao).map((j) => j.id)).toEqual(['j1', 'j0', 'j3', 'j2'])
     expect(filtrarVitrine(lista, { ...FILTRO_VITRINE_PADRAO, ordem: 'preco' }, divisao).map((j) => j.id)).toEqual(['j1', 'j0', 'j3', 'j2'])
+    expect(filtrarVitrine(lista, { ...FILTRO_VITRINE_PADRAO, ordem: 'barato' }, divisao).map((j) => j.id)).toEqual(['j2', 'j0', 'j3', 'j1'])
     expect(filtrarVitrine(lista, { ...FILTRO_VITRINE_PADRAO, soMarcados: true }, divisao, new Set(['j2'])).map((j) => j.id)).toEqual(['j2'])
     expect(filtrarVitrine(lista, { ...FILTRO_VITRINE_PADRAO, soObservados: true }, divisao, new Set(), new Set(['j1'])).map((j) => j.id)).toEqual(['j1'])
   })

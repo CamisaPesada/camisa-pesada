@@ -1299,7 +1299,7 @@ begin
 end;
 $$;
 
--- Abre a rodada de selecao seguinte (5 minutos, comecando agora).
+-- Abre a rodada de selecao seguinte (5 minutos, comecando agora; a 1a rodada nasce na Sala do Mercado).
 create or replace function public.mercado_nova_rodada(p_liga uuid)
 returns void
 language plpgsql
@@ -1318,7 +1318,8 @@ begin
 end;
 $$;
 
--- Sala do Mercado -> 1a rodada: contagem de 3 segundos igual para todos e 5 minutos de selecao.
+-- Sala do Mercado -> 1a rodada: contagem de 3 segundos igual para todos e 15 minutos de selecao
+-- (a 1a rodada e a de montar o time com calma; as seguintes tem 5 minutos).
 -- As confirmacoes da Sala (os "prontos") saem, para a rodada comecar sem ninguem confirmado.
 create or replace function public.mercado_iniciar_sala(p_rodada uuid)
 returns void
@@ -1330,7 +1331,7 @@ begin
   delete from public.mercado_confirmacoes where rodada_id = p_rodada;
   update public.mercado_rodadas set status = 'selecao',
     comeca_em = clock_timestamp() + interval '3 seconds',
-    termina_em = clock_timestamp() + interval '303 seconds'
+    termina_em = clock_timestamp() + interval '903 seconds'
   where id = p_rodada;
 end;
 $$;

@@ -34,7 +34,7 @@ export function LargadaMercado({ liga, clubes, meuClube, souCriador }: { liga: L
     try {
       await repo.abrirMercado(liga.id)
       som.fanfarra()
-      avisar('Mercado aberto! A 1ª rodada de seleção já está valendo (5 minutos).', 'sucesso')
+      avisar('Mercado aberto! Todos para a Sala do Mercado: o relógio da 1ª rodada (15 minutos) só começa quando todos estiverem prontos.', 'sucesso')
       navegar({ tela: 'sede', ligaId: liga.id, aba: 'mercado' })
     } catch (e) {
       som.erro()
@@ -49,7 +49,7 @@ export function LargadaMercado({ liga, clubes, meuClube, souCriador }: { liga: L
       <h2 className="titulo-pixel text-[30px] text-ouro">Mercado Inicial</h2>
       <p className="font-texto text-[15px] text-apagado">
         {souCriador
-          ? 'Quando todos os amigos terminarem a Forja, abra o Mercado. As vagas fecham e começa a 1ª rodada de seleção.'
+          ? 'Quando todos os amigos terminarem a Forja, abra o Mercado. As vagas fecham e todos entram na Sala do Mercado; a 1ª rodada começa quando todos estiverem prontos.'
           : `O Mercado abre quando ${liga.criadorApelido} der a largada, depois que todos terminarem a Forja.`}
       </p>
       {humanos.length > 0 && (

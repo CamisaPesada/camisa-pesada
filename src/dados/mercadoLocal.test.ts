@@ -89,7 +89,7 @@ describe('Mercado no modo local (mesmo roteiro do banco)', () => {
     expect(estadoMercado(b, 'L', 'fabi', S).rodada).toMatchObject({
       status: 'selecao',
       comecaEm: '2026-12-16T12:01:04.000Z',
-      terminaEm: '2026-12-16T12:06:04.000Z',
+      terminaEm: '2026-12-16T12:16:04.000Z', // 1a rodada: 15 minutos
     })
     expect(estadoMercado(b, 'L', 'fabi', S).confirmados).toEqual([])
     expect(() => marcarInteresse(b, 'craque', true, 'fabi', S - 1000)).toThrow('ainda não começou')
@@ -115,7 +115,7 @@ describe('Mercado no modo local (mesmo roteiro do banco)', () => {
     expect(estadoMercado(b, 'L', 'fabi', S + 400_000).rodada?.status).toBe('selecao')
     retomarMercado(b, 'L', 'fabi', S + 70_000)
     // 60 s pausado: o prazo anda 60 s
-    expect(estadoMercado(b, 'L', 'fabi', S + 70_000).rodada).toMatchObject({ pausadaEm: null, terminaEm: '2026-12-16T12:07:04.000Z' })
+    expect(estadoMercado(b, 'L', 'fabi', S + 70_000).rodada).toMatchObject({ pausadaEm: null, terminaEm: '2026-12-16T12:17:04.000Z' })
 
     // nada avanca antes do tempo e sem todos confirmarem
     const R = S + 71_000
@@ -163,6 +163,8 @@ describe('Mercado no modo local (mesmo roteiro do banco)', () => {
     expect(c(b, 'MIA').caixa).toBe(46 * M)
     expect(c(b, 'GIL').caixa).toBe(64 * M)
     expect(estadoMercado(b, 'L', 'fabi', R + 21_000).rodada).toMatchObject({ numero: 2, status: 'selecao' })
+    // da 2a rodada em diante, 5 minutos
+    expect(Date.parse(estadoMercado(b, 'L', 'fabi', R + 21_000).rodada?.terminaEm ?? '')).toBe(R + 21_000 + 300_000)
     expect(() => encerrarCompras(b, 'L', 'fabi', R + 21_000)).toThrow('18 jogadores ou mais')
 
     // Negociador
@@ -195,24 +197,24 @@ describe('Mercado no modo local (mesmo roteiro do banco)', () => {
     const S = T0 + 3000
     marcarInteresse(b, 'craque', true, 'fabi', S)
     marcarInteresse(b, 'craque', true, 'gil', S)
-    // o tempo da selecao acaba sem confirmacao: apura do mesmo jeito
-    avancarMercado(b, 'L', S + 300_000)
-    avancarMercado(b, 'L', S + 315_000)
+    // os 15 minutos da 1a rodada acabam sem confirmacao: apura do mesmo jeito
+    avancarMercado(b, 'L', S + 900_000)
+    avancarMercado(b, 'L', S + 915_000)
     expect(j(b, 'craque').clubeId).toBe('MIA')
-    const r2 = estadoMercado(b, 'L', 'fabi', S + 315_000).rodada
+    const r2 = estadoMercado(b, 'L', 'fabi', S + 915_000).rodada
     expect(r2?.numero).toBe(2)
 
     // os dois compram 18 livres cada (3 por posicao, compra direta), depois uma rodada vazia fecha
     const livres = b.jogadores.filter((x) => x.clubeId === null && x.precoBase === 900_000)
-    livres.slice(0, 18).forEach((x) => marcarInteresse(b, x.id, true, 'fabi', S + 316_000))
-    livres.slice(18, 36).forEach((x) => marcarInteresse(b, x.id, true, 'gil', S + 316_000))
-    confirmarAlvos(b, 'L', 'fabi', S + 316_000)
-    confirmarAlvos(b, 'L', 'gil', S + 316_000)
+    livres.slice(0, 18).forEach((x) => marcarInteresse(b, x.id, true, 'fabi', S + 916_000))
+    livres.slice(18, 36).forEach((x) => marcarInteresse(b, x.id, true, 'gil', S + 916_000))
+    confirmarAlvos(b, 'L', 'fabi', S + 916_000)
+    confirmarAlvos(b, 'L', 'gil', S + 916_000)
     expect(elenco(b, 'FAB')).toHaveLength(18)
     expect(b.ligas[0].status).toBe('mercado')
-    encerrarCompras(b, 'L', 'fabi', S + 317_000)
+    encerrarCompras(b, 'L', 'fabi', S + 917_000)
     expect(b.ligas[0].status).toBe('mercado')
-    avancarMercado(b, 'L', S + 317_000 + 300_000)
+    avancarMercado(b, 'L', S + 917_000 + 300_000)
     expect(b.ligas[0].status).toBe('temporada')
     // a IA da Serie C (sem elenco) foi completada com os livres que sobraram
     expect(elenco(b, 'MCC')).toHaveLength(18)

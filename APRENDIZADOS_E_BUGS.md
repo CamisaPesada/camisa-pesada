@@ -313,3 +313,8 @@
 * Sintoma: o teste de celular passou na maquina local, mas falhou na Verificacao do GitHub: o botao flutuante "Meu time" (canto inferior esquerdo) ficava por cima do "Ver meu Elenco" (canto inferior direito).
 * Causa Raiz: dois botoes fixos na mesma linha do rodape com sobra de poucos pixels; com as fontes um pouco mais largas da maquina do GitHub (e em celulares mais estreitos que o iPhone 13) eles se encostam.
 * Regra Preventiva: botoes flutuantes nunca dividem a mesma linha do rodape com o Botao Guia; ficam empilhados acima dele (`bottom-24 right-4`). O teste de celular confere que as caixas dos dois botoes nao se cruzam.
+
+### [2026-12-16] - Texto "até qualquer" cortado nos filtros da vitrine no celular
+* Sintoma: na foto do celular, as listas de faixa de OVR e preço mostravam "até qualque" e "de qualque", cortados.
+* Causa Raiz: as duas listas de cada faixa dividem a linha com o rótulo numa tela de 390 px; o texto da opção vazia ("de qualquer"/"até qualquer") era maior que a metade da linha.
+* Regra Preventiva: opções vazias de listas lado a lado usam textos curtos ("mín."/"máx."), e no celular as listas dividem a linha por igual (`flex-1 min-w-0`) com o rótulo de largura fixa. Toda fileira nova de filtros é conferida em foto no celular antes do envio.

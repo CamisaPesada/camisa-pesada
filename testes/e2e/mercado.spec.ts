@@ -71,7 +71,8 @@ test('Mercado Inicial: sala, prancheta, selecao oculta, leilao com lance automat
   await salaBia.getByRole('button', { name: 'Estou pronto' }).click()
   await expect(page.getByRole('heading', { name: 'Seleção Oculta • Rodada #1' })).toBeVisible()
   await expect(bia.getByRole('heading', { name: 'Seleção Oculta • Rodada #1' })).toBeVisible()
-  await expect(page.getByText(/^[45]:\d\d$/)).toBeVisible({ timeout: 10_000 })
+  // 1a rodada: 15 minutos
+  await expect(page.getByText(/^1[45]:\d\d$/)).toBeVisible({ timeout: 10_000 })
   await expect(page.getByText('A 1ª rodada começa em')).toHaveCount(0, { timeout: 10_000 })
 
   // Prancheta ao lado: campinho vazio, minimos por posicao e vaga vazia que filtra a vitrine
@@ -87,7 +88,27 @@ test('Mercado Inicial: sala, prancheta, selecao oculta, leilao com lance automat
   const maisCaro = page.getByRole('region', { name: 'Vitrine do Mercado' }).getByRole('article').first()
   await expect(maisCaro.getByRole('button', { name: /^Marcar / })).toBeDisabled()
   await expect(maisCaro.getByText('Sem caixa')).toBeVisible()
+  // "So quem cabe no caixa": o mais caro que sobra pode ser marcado
+  await page.getByRole('button', { name: 'Só quem cabe no caixa' }).click()
+  await expect(maisCaro.getByRole('button', { name: /^Marcar / })).toBeEnabled()
   await page.getByLabel('Ordenar').selectOption('ovr')
+
+  // Filtros de OVR e preco (nenhum craque de OVR 85+ custa ate $ 1M) e "Limpar filtros"
+  const vitrine = page.getByRole('region', { name: 'Vitrine do Mercado' })
+  await page.getByLabel('OVR mínimo').selectOption('85')
+  await expect(vitrine.getByRole('article').first()).toBeVisible()
+  await page.getByLabel('Preço máximo').selectOption(String(1_000_000))
+  await expect(vitrine.getByText(/Nenhum jogador com esses filtros/)).toBeVisible()
+  await vitrine.getByRole('button', { name: 'Limpar filtros (3)' }).click()
+  await expect(page.getByRole('button', { name: 'Só quem cabe no caixa' })).toHaveAttribute('aria-pressed', 'false')
+  await expect(vitrine.getByRole('button', { name: /Limpar filtros/ })).toHaveCount(0)
+  // varias posicoes juntas: GOL + ZAG; TODOS limpa
+  await page.getByRole('button', { name: 'GOL', exact: true }).click()
+  await page.getByRole('button', { name: 'ZAG', exact: true }).click()
+  await expect(page.getByRole('button', { name: 'GOL', exact: true })).toHaveAttribute('aria-pressed', 'true')
+  await expect(page.getByRole('button', { name: 'ZAG', exact: true })).toHaveAttribute('aria-pressed', 'true')
+  await expect(page.getByRole('button', { name: 'TODOS', exact: true })).toHaveAttribute('aria-pressed', 'false')
+  await page.getByRole('button', { name: 'TODOS', exact: true }).click()
 
   // Dois atacantes da Serie C: o 1o os dois querem (leilao), o 2o so o Zeca (compra direta)
   await page.getByRole('button', { name: 'ATA', exact: true }).click()

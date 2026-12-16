@@ -6,6 +6,7 @@ import {
   arredondarTeto,
   cabeNoCaixa,
   completarElencosIA,
+  duracaoSelecao,
   elencoCompleto,
   escolherParaCompletar,
   mercadoPodeFechar,
@@ -116,19 +117,19 @@ function novaRodada(base: BaseMercadoLocal, liga: Liga, agora: number): void {
     status: 'selecao',
     abertaEm: iso(agora),
     comecaEm: iso(agora),
-    terminaEm: iso(agora + TEMPO_MERCADO.selecao * 1000),
+    terminaEm: iso(agora + duracaoSelecao(numero) * 1000),
     pausadaEm: null,
     resumo: null,
   })
 }
 
-/** Sala do Mercado -> 1a rodada: contagem 3, 2, 1 igual para todos; os prontos da Sala saem. */
+/** Sala do Mercado -> 1a rodada: contagem 3, 2, 1 igual para todos e 15 minutos; os prontos da Sala saem. */
 function iniciarSala(base: BaseMercadoLocal, rodada: RodadaMercado, agora: number): void {
   const m = mercadoDe(base)
   m.confirmacoes = m.confirmacoes.filter((c) => c.rodadaId !== rodada.id)
   rodada.status = 'selecao'
   rodada.comecaEm = iso(agora + SALA_MERCADO.contagem * 1000)
-  rodada.terminaEm = iso(agora + (SALA_MERCADO.contagem + TEMPO_MERCADO.selecao) * 1000)
+  rodada.terminaEm = iso(agora + (SALA_MERCADO.contagem + duracaoSelecao(rodada.numero)) * 1000)
 }
 
 /** Lances automaticos: o banco cobre pelos tetos secretos, sempre respeitando a trava. */
