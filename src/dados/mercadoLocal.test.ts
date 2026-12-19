@@ -31,6 +31,7 @@ function clube(id: string, divisao: Clube['divisao'], vaga: number, donoId: stri
     arquetipo: null, forjaConcluida: true, identidadeEditadaTemporada: null, receitaEscudo: null,
     estadio: { arquibancada: 1, gramado: 1, ct: 1, iluminacao: 1 }, caixa: donoId ? 70 * M : 0, moral: 70, entrosamento: 30,
     formacao: '4-4-2', postura: 'equilibrado', mantoSagrado: false, pressaoArquibancada: false, rituaisUsados: [], encerrouCompras: false,
+  obra: null, emprestimo: null, rodadasNoVermelho: 0,
   }
 }
 

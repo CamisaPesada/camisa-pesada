@@ -19,6 +19,8 @@ for CONCEDER in on off; do
   rodar supabase_schema.sql
   rodar testes/banco/teste_regras.sql
   rodar testes/banco/teste_mercado.sql
+  rodar testes/banco/teste_economia.sql
+  rodar testes/banco/teste_temporada.sql
 done
 
 # Atualizacao a partir da main (Regra R3.15) e compatibilidade com o site no ar (Regra R3.17):

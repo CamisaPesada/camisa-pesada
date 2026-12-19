@@ -47,7 +47,7 @@ export function EstadioPixel({ niveis, regiao, cores, nome, vista, obra = null, 
       pixels={pixels}
       escala={escala}
       fluido
-      titulo={`Ilustração do estádio: vista ${NOME_VISTA[vista].letra}, ${NOME_VISTA[vista].nome}`}
+      titulo={`Ilustração do estádio: vista ${NOME_VISTA[vista].letra}, ${NOME_VISTA[vista].nome}${obra ? ' (em obra, com andaimes)' : ''}`}
       className="block border-4 border-sombra"
     />
   )

@@ -109,6 +109,39 @@ export interface NivelEstadio {
   iluminacao: number
 }
 
+/** Obra do estadio em andamento (regras em lib/estadio/obras e lib/financas). */
+export interface ObraClube {
+  setor: keyof NivelEstadio
+  rodadasRestantes: number
+}
+
+export type PlanoEmprestimo = 'curto' | 'medio' | 'longo'
+
+/** Emprestimo do Banco em aberto (um por vez; regras em lib/financas). */
+export interface EmprestimoClube {
+  plano: PlanoEmprestimo
+  /** Valor que entrou no caixa. */
+  valor: number
+  /** Valor + juros: o que sera pago no total. */
+  total: number
+  /** Parcela por rodada (a ultima pode ser menor). */
+  parcela: number
+  parcelasRestantes: number
+  /** Quanto ainda falta pagar (quitar antes paga so isto). */
+  saldo: number
+}
+
+/** Linha do extrato financeiro do clube (positivo = entrada, negativo = saida). */
+export interface LancamentoExtrato {
+  id: string
+  temporada: number
+  rodada: number | null
+  tipo: string
+  descricao: string
+  valor: number
+  criadoEm: string
+}
+
 export interface Clube {
   id: string
   ligaId: string
@@ -141,6 +174,12 @@ export interface Clube {
   receitaEscudo: ReceitaEscudo | null
   estadio: NivelEstadio
   caixa: number
+  /** Obra do estadio em andamento (null = nenhuma). */
+  obra: ObraClube | null
+  /** Emprestimo do Banco em aberto (null = nenhum). */
+  emprestimo: EmprestimoClube | null
+  /** Rodadas seguidas com o caixa negativo (a cada 3, venda forcada). */
+  rodadasNoVermelho: number
   moral: number
   entrosamento: number
   formacao: string
@@ -150,6 +189,55 @@ export interface Clube {
   rituaisUsados: string[]
   /** Mercado Inicial: o tecnico (com 18+) clicou em "Encerrar Minhas Compras". */
   encerrouCompras: boolean
+  /** Prancheta salva no banco (JSON cru; lerPrancheta em lib/motor/amistoso corrige). Vazio = nunca salvou. */
+  prancheta?: unknown
+}
+
+/** Situacao de um jogo do calendario (o banco guarda mais estados para a partida online futura). */
+export type StatusPartida = 'agendada' | 'pre_jogo' | 'em_andamento' | 'intervalo' | 'encerrada'
+
+/** Gol guardado no jogo encerrado (regras em lib/temporada/classificacao). */
+export interface GolDaPartida {
+  minuto: number
+  time: 0 | 1
+  jogadorId: string
+  nome: string
+  assistenciaId: string | null
+}
+
+/** Jogo do calendario da temporada (regras em lib/temporada). */
+export interface Partida {
+  id: string
+  ligaId: string
+  temporada: number
+  rodada: number
+  divisao: Divisao
+  mandanteId: string
+  visitanteId: string
+  /** Seed do jogo (Regra R2): o mesmo jogo em qualquer navegador. */
+  seed: number
+  status: StatusPartida
+  golsMandante: number
+  golsVisitante: number
+  gols: GolDaPartida[]
+  noturno: boolean
+  /** Jogado sem tecnico no comando (IA x IA, ou pela Prancheta e o Auxiliar). */
+  automatico: boolean
+  mvpNome: string | null
+  mvpNota: number | null
+}
+
+/** O que a tela manda guardar quando um jogo termina. */
+export interface ResultadoParaGravar {
+  golsMandante: number
+  golsVisitante: number
+  gols: GolDaPartida[]
+  noturno: boolean
+  automatico: boolean
+  mvpNome: string | null
+  mvpNota: number | null
+  /** Comandos do tecnico com o passo em que entraram (o jogo pode ser refeito igual). */
+  comandos: unknown[]
 }
 
 /** Linha crua vinda do CSV/JSON do usuario. */
