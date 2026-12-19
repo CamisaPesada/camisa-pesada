@@ -261,6 +261,11 @@ export function ManualCartola() {
               até {REGRAS_MERCADO_IA.idadeMaxima} anos, de outro clube da IA da mesma divisão ou de baixo, pelo Preço Base. A aba Vai e vem
               da IA do Mercado mostra quem foi para onde: o rival da IA pode chegar mais forte.
             </Topico>
+            <Topico titulo="Lado de campo (E, D, E/D)">
+              Ao lado da posição aparece o lado em que o jogador real joga: E (esquerda), D (direita) ou E/D (os dois). O selo cheio é o
+              lado que a fonte diz (ficha e texto do artigo da Wikipédia, elencos com lateral-direito e lateral-esquerdo). O selo
+              tracejado com ~ é um palpite pelo pé preferido, para quem nenhuma fonte diz o lado. Goleiro não tem lado.
+            </Topico>
           </>
         )}
         {secao === 'partida' && (

@@ -18,6 +18,8 @@ export interface JogadorPartida {
   energia: number
   /** Penaltis anteriores (dossie). */
   historicoPenaltis?: HistoricoPenaltis
+  /** Jogador real: id na base real (so para a tela mostrar o lado de campo; o motor nao usa). */
+  realId?: string | null
 }
 
 /** Regras do Auxiliar Tecnico (quando o tecnico nao esta assistindo, ou para ajudar ao vivo). */

@@ -10,6 +10,7 @@ import { formatarDinheiro } from '../../../lib/formatacao'
 import { incrementoMinimoLance } from '../../../lib/arquetipos'
 import { INCREMENTO_LANCE } from '../../../lib/economia'
 import { NOME_POSICAO, type Clube, type Jogador, type LeilaoDividaInfo, type LigaResumo } from '../../../tipos/dominio'
+import { SeloLado } from '../../../componentes/SeloLado'
 
 const STATUS_COM_LANCE: readonly string[] = ['temporada', 'mata_mata', 'entre_temporadas']
 
@@ -64,7 +65,7 @@ export function LeilaoDivida({ liga, clube, clubesPorId, jogadores, leiloes, rec
                   {vendedor && <CamisaPixel uniforme={vendedor.uniformeTitular} escala={2} titulo={`Camisa do ${vendedor.nome}`} />}
                   <div className="min-w-0 flex-1 font-texto text-tinta">
                     <p className="truncate text-[16px] font-extrabold">{j?.nome ?? 'Jogador'}</p>
-                    <p className="text-[12px]">{j ? `${NOME_POSICAO[j.posicao]} • ${j.idade} anos` : ''}</p>
+                    <p className="text-[12px]">{j && (<>{NOME_POSICAO[j.posicao]}<SeloLado realId={j.realId} /> • {j.idade} anos</>)}</p>
                     <p className="text-[12px]">Lance mínimo: {formatarDinheiro(l.precoMinimo)}</p>
                   </div>
                   <span className="titulo-pixel !text-[40px] leading-none !text-tinta" title="OVR">

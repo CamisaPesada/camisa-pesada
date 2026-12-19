@@ -7,6 +7,7 @@ import { ELENCO_MINIMO } from '../../../lib/economia'
 import { MINIMO_POSICAO } from '../../../lib/mercado'
 import { LISTA_FORMACOES, type Escalacao, type Formacao, type VagaEscalada } from '../../../lib/prancheta'
 import { NOME_POSICAO, POSICOES, type Posicao } from '../../../tipos/dominio'
+import { PosicaoComLado } from '../../../componentes/SeloLado'
 
 interface Props {
   escalacao: Escalacao
@@ -122,7 +123,7 @@ export function PranchetaMercado({ escalacao, doElenco, alvos, totalElenco, aoMu
               key={j.id}
               className={`flex items-center gap-2 border-2 px-1 font-texto text-[13px] ${alvo ? 'border-dashed border-ouro text-apagado' : 'border-sombra bg-painel'}`}
             >
-              <span className="w-8 font-extrabold">{j.posicao}</span>
+              <span className="w-[4.75rem] shrink-0 font-extrabold"><PosicaoComLado posicao={j.posicao} realId={j.realId} /></span>
               <span className="truncate">{j.nome}</span>
               {alvo && <span className="text-[11px]">(alvo)</span>}
               <span className="ml-auto font-extrabold">{j.overall}</span>

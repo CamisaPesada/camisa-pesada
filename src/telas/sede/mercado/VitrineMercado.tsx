@@ -20,6 +20,7 @@ import {
 import { textoComparacao, type Comparacao } from '../../../lib/prancheta'
 import { INFO_TRACOS } from '../../../lib/tracos'
 import { POSICOES, type Clube, type Jogador } from '../../../tipos/dominio'
+import { PosicaoComLado } from '../../../componentes/SeloLado'
 
 /** Quantos cards aparecem de cada vez (a lista completa tem quase 2 mil jogadores). */
 const POR_PAGINA = 40
@@ -322,7 +323,7 @@ function CardJogador({
         <p className="titulo-pixel text-[30px] leading-none text-ouro">{j.overall}</p>
         <p className="truncate font-texto text-[15px] font-extrabold">{j.nome}</p>
         <p className="font-texto text-[13px] text-apagado">
-          {j.posicao} • {j.idade} anos
+          <PosicaoComLado posicao={j.posicao} realId={j.realId} /> • {j.idade} anos
         </p>
         <p className="flex items-center gap-1 truncate font-texto text-[13px] text-apagado">
           {origem ? (

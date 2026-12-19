@@ -242,6 +242,8 @@ export interface EmCampoPublico {
   nota: number
   gols: number
   familiaridade: number
+  /** Jogador real: id na base real (a tela mostra o lado de campo). */
+  realId: string | null
   /** Ponto do jogador no campo absoluto (para desenhar). */
   ponto: Ponto
 }
@@ -1596,7 +1598,7 @@ export function criarMotor(times: [TimePartida, TimePartida], ctx: ContextoParti
 
   const publico = (p: EmCampo): EmCampoPublico => ({
     id: p.j.id, nome: p.j.nome, posicao: p.j.posicao, vaga: p.vaga, energia: Math.round(p.energia), amarelos: p.amarelos,
-    expulso: p.expulso, lesionado: p.lesionado, nota: Math.round(limitar(p.nota, 3, 10) * 10) / 10, gols: p.gols, familiaridade: p.fam, ponto: pontoDe(p),
+    expulso: p.expulso, lesionado: p.lesionado, nota: Math.round(limitar(p.nota, 3, 10) * 10) / 10, gols: p.gols, familiaridade: p.fam, realId: p.j.realId ?? null, ponto: pontoDe(p),
   })
 
   const desempenho = (p: EmCampo): DesempenhoJogador => {

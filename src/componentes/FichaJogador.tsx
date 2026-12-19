@@ -9,6 +9,7 @@ import { NOME_POSICAO } from '../tipos/dominio'
 import { BarraPixel } from './BarraPixel'
 import { CamisaPixel } from './CamisaPixel'
 import { EscudoPixel } from './EscudoPixel'
+import { SeloLado } from './SeloLado'
 
 const NOME_PE = { direito: 'Direito', esquerdo: 'Esquerdo', ambos: 'Ambos' } as const
 
@@ -59,6 +60,7 @@ export function FichaJogador({
       <div className="flex flex-wrap gap-2">
         <span className="selo-pixel" title={NOME_POSICAO[j.posicao]}>
           {j.posicao}
+          <SeloLado realId={j.id} />
         </span>
         <span className="selo-pixel">{linha.nomeFuncao}</span>
         {j.estrela && (

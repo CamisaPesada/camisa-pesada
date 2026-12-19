@@ -4,6 +4,7 @@ import { useLeiloesDivida } from '../../contexto/useLeiloesDivida'
 import { formatarDinheiro } from '../../lib/formatacao'
 import { navegar } from '../../lib/rota'
 import type { Clube, Jogador, LigaResumo } from '../../tipos/dominio'
+import { PosicaoComLado } from '../../componentes/SeloLado'
 
 export function AvisoLeilaoDivida({ liga, clube, clubes, jogadores }: { liga: LigaResumo; clube: Clube; clubes: readonly Clube[]; jogadores: readonly Jogador[] }) {
   const { leiloes } = useLeiloesDivida(liga.id, `${liga.temporadaAtual}:${liga.rodadaAtual}`)
@@ -21,7 +22,13 @@ export function AvisoLeilaoDivida({ liga, clube, clubes, jogadores }: { liga: Li
           const lider = l.liderClubeId ? clubes.find((c) => c.id === l.liderClubeId) : undefined
           return (
             <li key={l.id}>
-              <strong>{j?.nome ?? 'Jogador'}</strong> {j ? `(${j.posicao}, OVR ${j.overall})` : ''} do {l.vendedorId === clube.id ? 'seu clube' : (vendedor?.nome ?? '?')}:{' '}
+              <strong>{j?.nome ?? 'Jogador'}</strong>{' '}
+          {j && (
+            <>
+              (<PosicaoComLado posicao={j.posicao} realId={j.realId} />, OVR {j.overall})
+            </>
+          )}{' '}
+          do {l.vendedorId === clube.id ? 'seu clube' : (vendedor?.nome ?? '?')}:{' '}
               {lider ? `${lider.id === clube.id ? 'você lidera' : `${lider.nome} lidera`} com ${formatarDinheiro(l.lanceAtual)}` : `lance mínimo ${formatarDinheiro(l.precoMinimo)}`}
             </li>
           )

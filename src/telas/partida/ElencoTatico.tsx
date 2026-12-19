@@ -8,6 +8,7 @@ import { forcaNaVaga } from '../../lib/motor/partida'
 import type { JogadorPartida } from '../../lib/motor/tipos'
 import { atributosDeBolaParada, resumoDoJogador } from '../../lib/resumoJogador'
 import { NOME_POSICAO, POSICOES, type Posicao } from '../../tipos/dominio'
+import { PosicaoComLado } from '../../componentes/SeloLado'
 
 /** Cor do numero (classes de texto do tema, legiveis no Dia e na Noite). */
 function classeNota(valor: number): string {
@@ -60,7 +61,7 @@ export function ListaDoElenco({ titulo, linhas, selecionado, aoClicar, comEnergi
                 aria-label={`${j.nome}, ${NOME_POSICAO[j.posicao]}${vaga ? ` jogando de ${NOME_POSICAO[vaga]}` : ''}, força ${forca}`}
                 title={`${j.nome} • ${r.nomeFuncao}${vaga && vaga !== j.posicao ? ` • de ${NOME_POSICAO[vaga]} (${NOME_FAMILIARIDADE[fam]})` : ''}`}
               >
-                <span className="w-8 shrink-0 font-extrabold">{vaga ?? j.posicao}</span>
+                <span className="w-[4.1rem] shrink-0 font-extrabold"><PosicaoComLado posicao={vaga ?? j.posicao} realId={j.realId} /></span>
                 <span className="min-w-0 flex-1 truncate">
                   {j.nome}
                   {vaga && vaga !== j.posicao && <span className="ml-1 text-[11px] text-apagado">({j.posicao})</span>}

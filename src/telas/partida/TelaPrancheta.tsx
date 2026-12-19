@@ -23,6 +23,7 @@ import { COR_FAMILIARIDADE, nomeCurto } from '../../lib/campinho'
 import { som } from '../../lib/som'
 import { condicaoDe, motivoFora, REGRAS_CONDICAO } from '../../lib/temporada/condicao'
 import { NOME_POSICAO, type Clube } from '../../tipos/dominio'
+import { PosicaoComLado, SeloLado } from '../../componentes/SeloLado'
 
 interface PropsCampinho {
   titulares: readonly JogadorPartida[]
@@ -58,6 +59,7 @@ function CampinhoTatico({ titulares, tatica, planoA, selecionado, aoClicar }: Pr
           >
             <span className="flex items-baseline gap-1 leading-none">
               <span className="font-texto text-[10px] font-extrabold">{vaga.posicao}</span>
+              <SeloLado realId={j.realId} className="selo-lado-mini" />
               <span className="titulo-pixel text-[18px]">{forca}</span>
             </span>
             <span className="w-full truncate font-texto text-[10px] font-extrabold leading-tight">{nomeCurto(j.nome)}</span>
@@ -205,6 +207,7 @@ interface AvisoCondicao {
   id: string
   nome: string
   posicao: string
+  realId: string | null
   texto: string
   fora: boolean
 }
@@ -319,7 +322,7 @@ function Conteudo({ clube, elencoBase, avisos }: { clube: Clube; elencoBase: rea
               <ul className="mt-1 space-y-1 font-texto text-[13px]">
                 {avisos.map((a) => (
                   <li key={a.id} className={`flex items-center gap-1.5 border-2 px-1 py-0.5 ${a.fora ? 'border-perigo bg-perigo/10' : 'border-sombra bg-painel'}`}>
-                    <span className="w-8 shrink-0 font-extrabold">{a.posicao}</span>
+                    <span className="w-[4.75rem] shrink-0 font-extrabold"><PosicaoComLado posicao={a.posicao} realId={a.realId} /></span>
                     <span className="min-w-0 flex-1 truncate">{a.nome}</span>
                     <span className={a.fora ? 'font-extrabold text-perigo-escuro' : 'text-apagado'}>{a.texto}</span>
                   </li>
@@ -383,8 +386,8 @@ export function TelaPrancheta({ ligaId }: { ligaId: string }) {
             .flatMap((j) => {
               const c = condicaoDe(j)
               const motivo = motivoFora(c)
-              if (motivo) return [{ id: j.id, nome: j.nome, posicao: j.posicao, texto: motivo, fora: true }]
-              if (c.amarelosAcumulados === REGRAS_CONDICAO.amarelosParaSuspensao - 1) return [{ id: j.id, nome: j.nome, posicao: j.posicao, texto: 'Pendurado: o próximo amarelo suspende', fora: false }]
+              if (motivo) return [{ id: j.id, nome: j.nome, posicao: j.posicao, realId: j.realId, texto: motivo, fora: true }]
+              if (c.amarelosAcumulados === REGRAS_CONDICAO.amarelosParaSuspensao - 1) return [{ id: j.id, nome: j.nome, posicao: j.posicao, realId: j.realId, texto: 'Pendurado: o próximo amarelo suspende', fora: false }]
               return []
             })
             .sort((a, b) => Number(b.fora) - Number(a.fora))

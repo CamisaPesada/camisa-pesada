@@ -18,6 +18,7 @@ import {
   UNIFORME_TREINO,
 } from '../../../lib/mercado'
 import type { Clube, Jogador, LanceLeilao, LeilaoMercado } from '../../../tipos/dominio'
+import { PosicaoComLado } from '../../../componentes/SeloLado'
 
 export interface LanceDisponivel {
   valor: number
@@ -103,7 +104,7 @@ export function PalcoLeilao(p: Props) {
               <div className="titulo-pixel text-[40px] leading-none">{jogador?.nome ?? 'Jogador'}</div>
               {jogador && (
                 <div className="font-texto text-[16px] text-apagado">
-                  {jogador.posicao} • {jogador.idade} anos • {origem ? `ex-${origem.nome}` : 'livre'}
+                  <PosicaoComLado posicao={jogador.posicao} realId={jogador.realId} /> • {jogador.idade} anos • {origem ? `ex-${origem.nome}` : 'livre'}
                 </div>
               )}
               {jogador && (

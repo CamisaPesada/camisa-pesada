@@ -26,6 +26,7 @@ import { som } from '../../../lib/som'
 import { NOME_POSICAO, POSICOES, type Clube, type Jogador, type LigaResumo, type Posicao } from '../../../tipos/dominio'
 import { LeilaoDivida } from './LeilaoDivida'
 import { VaiEVemIA } from './VaiEVemIA'
+import { PosicaoComLado } from '../../../componentes/SeloLado'
 
 type Aba = 'contratar' | 'elenco' | 'multa' | 'trocas' | 'peneira' | 'divida' | 'ia'
 const ABAS: ReadonlyArray<{ id: Aba; nome: string; icone: typeof UserPlus }> = [
@@ -50,7 +51,7 @@ interface Props {
 function LinhaJogador({ j, extra, acao }: { j: Jogador; extra?: string; acao: React.ReactNode }) {
   return (
     <li className="flex flex-wrap items-center gap-2 border-2 border-sombra bg-painel px-2 py-1 font-texto text-[13px]">
-      <span className="w-8 shrink-0 font-extrabold">{j.posicao}</span>
+      <span className="w-[4.75rem] shrink-0 font-extrabold"><PosicaoComLado posicao={j.posicao} realId={j.realId} /></span>
       <span className="min-w-0 flex-1 truncate">
         {j.nome} <span className="text-apagado">• {j.idade} anos</span>
         {extra && <span className="ml-1 text-[12px] text-apagado">• {extra}</span>}
@@ -399,7 +400,7 @@ function Trocas({ liga, clube, clubes, jogadores, enviando, executar }: { liga: 
                   <li key={j.id}>
                     <label className={`flex cursor-pointer items-center gap-2 border-2 px-1 py-0.5 font-texto text-[13px] ${marcados.includes(j.id) ? 'border-ouro-vivo bg-ouro-vivo/25' : 'border-sombra bg-painel'}`}>
                       <input type="checkbox" checked={marcados.includes(j.id)} onChange={() => alternar(marcados, definir, j.id)} />
-                      <span className="w-8 font-extrabold">{j.posicao}</span>
+                      <span className="w-[4.75rem] shrink-0 font-extrabold"><PosicaoComLado posicao={j.posicao} realId={j.realId} /></span>
                       <span className="flex-1 truncate">{j.nome}</span>
                       <span className="font-extrabold">{j.overall}</span>
                     </label>
