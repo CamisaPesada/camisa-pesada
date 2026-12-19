@@ -733,18 +733,9 @@ begin
   if exists (select 1 from public.clubes where liga_id = v_clube.liga_id and dono_id = v_uid) then
     raise exception 'Você já comanda um clube nesta liga.';
   end if;
-  -- Clube real: o amigo entra no lugar do clube real MAIS FRACO da Serie C ainda da IA
-  -- (empate: a maior vaga). Mesma regra de proximoClubeASair em src/lib/ligaReal.ts.
+  -- Clube real: o amigo escolhe QUALQUER clube real da Serie C ainda da IA para substituir
+  -- (decisao do dono em 2026-12-16); o elenco desse clube vai para o Leilao.
   v_era_real := v_clube.real_id is not null;
-  if v_era_real and exists (
-    select 1 from public.clubes o
-    where o.liga_id = v_clube.liga_id and o.divisao = 'C' and o.dono_id is null
-      and o.real_id is not null and o.id <> v_clube.id
-      and (coalesce(o.forca_real, 0) < coalesce(v_clube.forca_real, 0)
-        or (coalesce(o.forca_real, 0) = coalesce(v_clube.forca_real, 0) and o.vaga > v_clube.vaga))
-  ) then
-    raise exception 'Os técnicos entram no lugar do clube real mais fraco da Série C. Atualize a tela e tente de novo.';
-  end if;
   if char_length(btrim(p_nome)) < 3 or char_length(btrim(p_nome)) > 28 then
     raise exception 'O nome do clube precisa ter entre 3 e 28 caracteres.';
   end if;
