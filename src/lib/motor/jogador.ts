@@ -131,3 +131,17 @@ export function formaDoDia(seedPartida: number, jogadorId: string, regularidade:
 
 /** Pontos de atributo que a forma do dia vale no extremo (+1 ou -1). */
 export const PONTOS_POR_FORMA = 5
+
+/**
+ * Ficha real depois da evolucao (virada de temporada): o OVR guardado na liga mudou e a ficha
+ * congelada (Regra R2.9) nao muda. Os atributos visiveis andam a diferenca, para o jogador render em
+ * campo o OVR novo; os ocultos ficam como estao.
+ */
+export function fichaEvoluida(ficha: FichaAtributos, posicao: Posicao, overallNaLiga: number): FichaAtributos {
+  const delta = overallNaLiga - ovr(ficha, posicao)
+  if (delta === 0) return ficha
+  const nova = { ...ficha }
+  for (const a of VISIVEIS) nova[a] = Math.max(ATRIBUTO_MINIMO, Math.min(ATRIBUTO_MAXIMO, ficha[a] + delta))
+  return nova
+}
+

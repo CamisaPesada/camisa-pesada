@@ -15,8 +15,10 @@ import { UF_POR_SIGLA } from '../../lib/geografia'
 import { situacaoEdicao } from '../../lib/identidadeClube'
 import { novaSeedAleatoria } from '../../lib/prng'
 import { navegar } from '../../lib/rota'
-import { NOME_POSICAO, POSICOES, type Clube, type Jogador, type LigaResumo, type Partida } from '../../tipos/dominio'
+import { NOME_POSICAO, POSICOES, type Clube, type Jogador, type LigaResumo, type Partida, type TipoTrofeu, type Trofeu } from '../../tipos/dominio'
 import type { RodadaNaTela } from '../../contexto/useRodada'
+import { TacaPixel } from '../../componentes/TacaPixel'
+import { CardFimTemporada } from './CardFimTemporada'
 import { CardRodada } from './CardRodada'
 
 interface Props {
@@ -28,6 +30,7 @@ interface Props {
   partidas: readonly Partida[]
   rodada: RodadaNaTela
   souCriador: boolean
+  trofeus: readonly Trofeu[]
 }
 
 
@@ -186,31 +189,53 @@ function CardGazeta(props: { clube: Clube; liga: LigaResumo; clubes: Clube[]; li
   )
 }
 
-function SalaDeTrofeus({ clube }: { clube: Clube }) {
+const ORDEM_TROFEU: Readonly<Record<TipoTrofeu, number>> = { campeao: 0, vice: 1, terceiro: 2, quarto: 3, acesso: 4 }
+
+function Prateleira({ titulo, trofeus, vazio }: { titulo: string; trofeus: readonly Trofeu[]; vazio: string }) {
+  return (
+    <div className="mb-4 last:mb-0">
+      <div className="flex min-h-20 flex-wrap items-end justify-center gap-x-5 gap-y-2 px-2">
+        {trofeus.length === 0 ? (
+          <p className="pb-2 text-center font-texto text-[14px] text-[#d8b890]">{vazio}</p>
+        ) : (
+          trofeus.map((t) => (
+            <span key={t.id} className="flex flex-col items-center gap-1">
+              <TacaPixel tipo={t.tipo} escala={3} titulo={`${t.descricao} (temporada ${t.temporada})`} />
+              <span className="font-texto text-[11px] font-bold text-papel">T{t.temporada} • Série {t.divisao}</span>
+            </span>
+          ))
+        )}
+      </div>
+      <div className="h-3 border-y-4 border-[#1e1008] bg-[#8a5a30]" />
+      <p className="pt-1 text-center font-texto text-[12px] text-[#d8b890]">{titulo}</p>
+    </div>
+  )
+}
+
+function SalaDeTrofeus({ clube, trofeus }: { clube: Clube; trofeus: readonly Trofeu[] }) {
   const [aberta, setAberta] = useState(false)
+  const meus = trofeus
+    .filter((t) => t.clubeId === clube.id)
+    .sort((a, b) => a.temporada - b.temporada || ORDEM_TROFEU[a.tipo] - ORDEM_TROFEU[b.tipo])
+  const tacas = meus.filter((t) => t.tipo !== 'acesso')
+  const acessos = meus.filter((t) => t.tipo === 'acesso')
+  const titulos = meus.filter((t) => t.tipo === 'campeao').length
   return (
     <>
       <button type="button" className="botao-pixel grande w-full" onClick={() => setAberta(true)}>
-        <Trophy size={18} strokeWidth={3} /> Sala de Troféus
+        <Trophy size={18} strokeWidth={3} /> Sala de Troféus{meus.length > 0 ? ` (${meus.length})` : ''}
       </button>
       <Modal aberto={aberta} titulo={`Sala de Troféus — ${clube.sigla}`} aoFechar={() => setAberta(false)} largura="lg">
+        {meus.length > 0 && (
+          <p className="mb-3 font-texto text-[15px]">
+            {titulos > 0 ? `${titulos} ${titulos === 1 ? 'título' : 'títulos'}` : 'Nenhum título ainda'} • {acessos.length} {acessos.length === 1 ? 'acesso' : 'acessos'} •{' '}
+            {tacas.length - titulos} {tacas.length - titulos === 1 ? 'pódio' : 'pódios'}
+          </p>
+        )}
         <div className="border-4 border-sombra bg-[#3a2414] p-4">
-          {[0, 1, 2].map((prateleira) => (
-            <div key={prateleira} className="mb-4 last:mb-0">
-              <div className="flex h-20 items-end justify-center gap-6">
-                {prateleira === 1 ? (
-                  <p className="pb-2 text-center font-texto text-[15px] text-papel">
-                    Estante vazia. A história do {clube.nome} começa agora.
-                  </p>
-                ) : (
-                  <span className="pb-2 font-texto text-[13px] text-[#a87850]">
-                    {prateleira === 0 ? 'Taças de campeão' : 'Camisas aposentadas dos ídolos'}
-                  </span>
-                )}
-              </div>
-              <div className="h-3 border-y-4 border-[#1e1008] bg-[#8a5a30]" />
-            </div>
-          ))}
+          <Prateleira titulo="Taças (campeão, vice, 3º e 4º)" trofeus={tacas} vazio={`Estante vazia. A história do ${clube.nome} começa agora.`} />
+          <Prateleira titulo="Troféus de acesso" trofeus={acessos} vazio="O primeiro acesso ainda vai chegar." />
+          <Prateleira titulo="Camisas aposentadas dos ídolos" trofeus={[]} vazio="Os ídolos do clube vão aparecer aqui." />
         </div>
       </Modal>
     </>
@@ -313,16 +338,18 @@ function ResumoElenco({ clube, elenco }: { clube: Clube; elenco: Jogador[] }) {
   )
 }
 
-export function AbaSedeTime({ clube, liga, clubes, elenco, livres, partidas, rodada, souCriador }: Props) {
+export function AbaSedeTime({ clube, liga, clubes, elenco, livres, partidas, rodada, souCriador, trofeus }: Props) {
   return (
     <div className="grid gap-6 lg:grid-cols-[320px_1fr]">
       <div className="space-y-6">
         <CardIdentidade clube={clube} liga={liga} />
-        <SalaDeTrofeus clube={clube} />
+        <SalaDeTrofeus clube={clube} trofeus={trofeus} />
       </div>
       <div className="space-y-6">
         <AvisoVermelho caixa={clube.caixa} rodadasNoVermelho={clube.rodadasNoVermelho} />
-        {liga.status === 'temporada' ? (
+        {liga.status === 'entre_temporadas' ? (
+          <CardFimTemporada clube={clube} liga={liga} clubes={clubes} elenco={elenco} partidas={partidas} trofeus={trofeus} souCriador={souCriador} />
+        ) : liga.status === 'temporada' ? (
           <CardRodada clube={clube} liga={liga} clubes={clubes} partidas={partidas} rodada={rodada} souCriador={souCriador} />
         ) : (
           <CardProximoAdversario clube={clube} liga={liga} clubes={clubes} />

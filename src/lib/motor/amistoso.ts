@@ -7,7 +7,7 @@ import { lerRegiao } from '../estadio/cenario'
 import { bonusMandante, sortearClima, type Clima } from '../estadio/clima'
 import { FORMACOES, type Formacao } from '../prancheta'
 import { escalarNaFormacao, melhorFormacao, type JogadorDisponivel } from './escalacao'
-import { fichaSintetica } from './jogador'
+import { fichaEvoluida, fichaSintetica } from './jogador'
 import { TATICA_PADRAO, lerTatica, type Tatica } from './tatica'
 import { uniformesParecidos } from '../uniforme'
 import { AUXILIAR_PADRAO, type Auxiliar, type Batedores, type ContextoPartida, type JogadorPartida, type RegraTroca, type TimePartida } from './tipos'
@@ -74,7 +74,9 @@ export function lerPrancheta(valor: unknown): Prancheta {
 
 /** Jogador da liga pronto para o motor (fichas reais congeladas; os outros ganham ficha sintetica). */
 export function jogadorParaPartida(j: Jogador, fichasReais: ReadonlyMap<string, FichaAtributos>): JogadorPartida {
-  const ficha = (j.realId ? fichasReais.get(j.realId) : undefined) ?? fichaSintetica(j.id, j.posicao, j.overall)
+  const real = j.realId ? fichasReais.get(j.realId) : undefined
+  // Real: a ficha congelada, andando o que o OVR mudou nas viradas de temporada
+  const ficha = real ? fichaEvoluida(real, j.posicao, j.overall) : fichaSintetica(j.id, j.posicao, j.overall)
   return { id: j.id, nome: j.nome, posicao: j.posicao, ficha, tracos: j.tracos, energia: 100 }
 }
 

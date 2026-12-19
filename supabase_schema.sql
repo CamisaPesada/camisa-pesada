@@ -576,6 +576,39 @@ alter table public.clubes drop constraint if exists clubes_prancheta_valida;
 alter table public.clubes add constraint clubes_prancheta_valida
   check (prancheta is null or (jsonb_typeof(prancheta) = 'object' and octet_length(prancheta::text) <= 8000));
 
+-- 2026-12-19: Marco 5d, Fim de temporada (decisoes do dono em 2026-12-19). 2a fase da Serie C em
+-- grupos (fase 'segunda_fase' + grupo), mata-mata em ida e volta com penaltis no jogo de volta,
+-- aposentadoria marcada pelo tecnico (vai_aposentar), quem ja esta pronto para a temporada nova
+-- (pronto_temporada) e o castigo da Serie D no extrato. Acesso e rebaixamento trocam a divisao e a
+-- vaga de 2 clubes: a vaga unica vira constraint adiavel (checada no fim da troca).
+alter table public.partidas drop constraint if exists partidas_fase_valida;
+alter table public.partidas add constraint partidas_fase_valida check (fase in ('pontos_corridos', 'segunda_fase', 'semifinal', 'final'));
+alter table public.partidas add column if not exists grupo smallint;
+alter table public.partidas add column if not exists penaltis_mandante smallint;
+alter table public.partidas add column if not exists penaltis_visitante smallint;
+alter table public.partidas drop constraint if exists partidas_grupo_valido;
+alter table public.partidas add constraint partidas_grupo_valido check ((fase = 'segunda_fase') = (grupo is not null) and (grupo is null or grupo between 1 and 2));
+alter table public.partidas drop constraint if exists partidas_penaltis_validos;
+alter table public.partidas add constraint partidas_penaltis_validos check (
+  (penaltis_mandante is null and penaltis_visitante is null)
+  or (penaltis_mandante between 0 and 40 and penaltis_visitante between 0 and 40 and penaltis_mandante <> penaltis_visitante));
+alter table public.jogadores add column if not exists vai_aposentar boolean not null default false;
+alter table public.clubes add column if not exists pronto_temporada integer;
+alter table public.extrato_financeiro drop constraint if exists extrato_tipo_valido;
+alter table public.extrato_financeiro add constraint extrato_tipo_valido check (tipo in (
+  'orcamento_inicial', 'bilheteria', 'cota_tv', 'premiacao', 'salarios', 'viagem',
+  'compra', 'venda', 'leilao', 'multa_rescisoria', 'troca', 'estadio', 'ritual', 'peneira', 'outros',
+  'emprestimo', 'parcela', 'quitacao', 'juros', 'venda_forcada', 'castigo'));
+create unique index if not exists trofeus_unico on public.trofeus (liga_id, temporada, divisao, tipo, clube_id);
+do $$
+begin
+  if not exists (select 1 from pg_constraint where conname = 'clubes_vaga_unica' and conrelid = 'public.clubes'::regclass) then
+    drop index if exists public.clubes_vaga_unica;
+    alter table public.clubes add constraint clubes_vaga_unica unique (liga_id, divisao, vaga) deferrable initially immediate;
+  end if;
+end;
+$$;
+
 -- ---------------------------------------------------------------------
 -- 8. ATUALIZACAO AUTOMATICA DE atualizado_em
 -- ---------------------------------------------------------------------
@@ -2700,7 +2733,44 @@ as $$
     and jsonb_typeof(coalesce(p -> 'comandos', '[]'::jsonb)) = 'array'
     and jsonb_array_length(coalesce(p -> 'comandos', '[]'::jsonb)) <= 300
     and (p -> 'mvpNota' is null or jsonb_typeof(p -> 'mvpNota') = 'null'
-         or (jsonb_typeof(p -> 'mvpNota') = 'number' and (p ->> 'mvpNota')::numeric between 0 and 10));
+         or (jsonb_typeof(p -> 'mvpNota') = 'number' and (p ->> 'mvpNota')::numeric between 0 and 10))
+    and (p -> 'penaltis' is null or jsonb_typeof(p -> 'penaltis') = 'null'
+         or (jsonb_typeof(p -> 'penaltis') = 'array' and jsonb_array_length(p -> 'penaltis') = 2
+             and jsonb_typeof(p -> 'penaltis' -> 0) = 'number' and jsonb_typeof(p -> 'penaltis' -> 1) = 'number'
+             and (p -> 'penaltis' ->> 0)::numeric between 0 and 40 and (p -> 'penaltis' ->> 0)::numeric = trunc((p -> 'penaltis' ->> 0)::numeric)
+             and (p -> 'penaltis' ->> 1)::numeric between 0 and 40 and (p -> 'penaltis' ->> 1)::numeric = trunc((p -> 'penaltis' ->> 1)::numeric)
+             and (p -> 'penaltis' ->> 0)::numeric <> (p -> 'penaltis' ->> 1)::numeric));
+$$;
+
+-- Penaltis que valem no registro (penaltisDoRegistro em fases.ts): so na volta do mata-mata com o
+-- placar somado empatado, e ai sao obrigatorios; fora disso ficam nulos.
+create or replace function public.temporada_penaltis(p_volta public.partidas, p_resultado jsonb)
+returns smallint[]
+language plpgsql
+stable
+security definer
+set search_path = public
+as $$
+declare
+  v_ida public.partidas;
+begin
+  if p_volta.fase not in ('semifinal', 'final') then
+    return null;
+  end if;
+  select * into v_ida from public.partidas
+  where liga_id = p_volta.liga_id and temporada = p_volta.temporada and divisao = p_volta.divisao and fase = p_volta.fase
+    and rodada = p_volta.rodada - 1 and mandante_id = p_volta.visitante_id and visitante_id = p_volta.mandante_id;
+  if v_ida.id is null or v_ida.status <> 'encerrada' then
+    return null;
+  end if;
+  if (p_resultado ->> 'golsMandante')::integer + v_ida.gols_visitante <> (p_resultado ->> 'golsVisitante')::integer + v_ida.gols_mandante then
+    return null;
+  end if;
+  if jsonb_typeof(p_resultado -> 'penaltis') is distinct from 'array' then
+    raise exception 'Empate no placar somado: o jogo de volta precisa dos pênaltis.';
+  end if;
+  return array[(p_resultado -> 'penaltis' ->> 0)::smallint, (p_resultado -> 'penaltis' ->> 1)::smallint];
+end;
 $$;
 
 -- Fim do jogo de um tecnico. Quem pode gravar: um dos dois tecnicos do jogo; o criador da liga
@@ -2719,6 +2789,7 @@ declare
   v_dono_v uuid;
   v_ilum integer;
   v_auto boolean;
+  v_pen smallint[];
 begin
   if auth.uid() is null then
     raise exception 'Entre com seu apelido antes de jogar.';
@@ -2751,10 +2822,13 @@ begin
   if not public.temporada_resultado_valido(p_resultado) then
     raise exception 'Resultado inválido.';
   end if;
+  v_pen := public.temporada_penaltis(v_p, p_resultado);
   update public.partidas set
     status = 'encerrada',
     gols_mandante = (p_resultado ->> 'golsMandante')::smallint,
     gols_visitante = (p_resultado ->> 'golsVisitante')::smallint,
+    penaltis_mandante = v_pen[1],
+    penaltis_visitante = v_pen[2],
     eventos = coalesce(p_resultado -> 'gols', '[]'::jsonb),
     comandos = coalesce(p_resultado -> 'comandos', '[]'::jsonb),
     automatico = v_auto,
@@ -2783,6 +2857,7 @@ declare
   v_p public.partidas;
   v_m public.clubes;
   v_v public.clubes;
+  v_pen smallint[];
 begin
   if auth.uid() is null or not public.eh_membro_liga(p_liga) then
     raise exception 'Só quem joga nesta liga fecha a rodada.';
@@ -2812,10 +2887,13 @@ begin
       raise exception 'Resultado inválido.';
     end if;
     continue when v_p.status = 'encerrada';
+    v_pen := public.temporada_penaltis(v_p, v_item -> 'resultado');
     update public.partidas set
       status = 'encerrada',
       gols_mandante = (v_item -> 'resultado' ->> 'golsMandante')::smallint,
       gols_visitante = (v_item -> 'resultado' ->> 'golsVisitante')::smallint,
+      penaltis_mandante = v_pen[1],
+      penaltis_visitante = v_pen[2],
       eventos = coalesce(v_item -> 'resultado' -> 'gols', '[]'::jsonb),
       automatico = true,
       noturno = coalesce((v_item -> 'resultado' ->> 'noturno')::boolean, false)
@@ -2836,6 +2914,8 @@ begin
   end loop;
   perform public.processar_financas_rodada(p_liga, p_rodada);
   update public.ligas set rodada_atual = p_rodada + 1 where id = p_liga;
+  -- Marco 5d: fases finais, trofeus, premiacao e o fim da temporada
+  perform public.temporada_avancar_fases(p_liga);
   return p_rodada + 1;
 end;
 $$;
@@ -2851,6 +2931,586 @@ begin
   loop
     perform public.temporada_gerar_calendario(v_liga);
   end loop;
+end;
+$$;
+
+-- ---------------------------------------------------------------------
+-- 11h. FIM DE TEMPORADA: FASES FINAIS, TROFEUS, PREMIACAO E VIRADA (Marco 5d, construido por Claude
+--      em 2026-12-19; decisoes do dono em 2026-12-19; regras puras em src/lib/temporada/fases.ts e
+--      virada.ts, que fazem a MESMA conta)
+--  * Serie C: os 8 melhores da 1a fase em 2 grupos de 4 (1o, 4o, 5o e 8o x 2o, 3o, 6o e 7o), ida e
+--    volta; os 2 primeiros de cada grupo sobem e os lideres fazem a final (ida e volta).
+--  * Series A e B: Mata-Mata do G4 (1o x 4o e 2o x 3o, depois a final), ida e volta. A melhor
+--    campanha decide em casa; empate no placar somado vai para os penaltis no jogo de volta.
+--  * Cada divisao que termina a final ganha os trofeus e a premiacao (financas_premiar); quando todas
+--    terminam, a liga fica 'entre_temporadas' ate o criador comecar a temporada nova (virar_temporada).
+-- ---------------------------------------------------------------------
+-- Tabela de uma fase (classificar em classificacao.ts): pontos, vitorias, saldo, gols pro, confronto
+-- direto (so entre 2 empatados em tudo) e por fim o nome; na 2a fase, a campanha da 1a fase antes do nome.
+create or replace function public.temporada_tabela(p_liga uuid, p_temporada integer, p_divisao text, p_fase text, p_grupo integer)
+returns table (clube_id uuid, posicao integer, pontos integer, vitorias integer, saldo integer, gols_pro integer)
+language plpgsql
+stable
+security definer
+set search_path = public
+as $$
+declare
+  v_campanha uuid[] := '{}';
+begin
+  if p_fase = 'segunda_fase' then
+    select coalesce(array_agg(t.clube_id order by t.posicao), '{}') into v_campanha
+    from public.temporada_tabela(p_liga, p_temporada, p_divisao, 'pontos_corridos', null) t;
+  end if;
+  return query
+  with ids as (
+    select c.id, c.nome from public.clubes c
+    where c.liga_id = p_liga
+      and ((p_fase = 'pontos_corridos' and c.divisao = p_divisao)
+        or (p_fase <> 'pontos_corridos' and c.id in (
+          select x.mandante_id from public.partidas x
+          where x.liga_id = p_liga and x.temporada = p_temporada and x.divisao = p_divisao and x.fase = p_fase and x.grupo is not distinct from p_grupo
+          union
+          select x.visitante_id from public.partidas x
+          where x.liga_id = p_liga and x.temporada = p_temporada and x.divisao = p_divisao and x.fase = p_fase and x.grupo is not distinct from p_grupo)))
+  ),
+  jogos as (
+    select x.mandante_id, x.visitante_id, x.gols_mandante, x.gols_visitante from public.partidas x
+    where x.liga_id = p_liga and x.temporada = p_temporada and x.divisao = p_divisao and x.fase = p_fase
+      and (p_grupo is null or x.grupo = p_grupo) and x.status = 'encerrada'
+      and x.mandante_id in (select i.id from ids i) and x.visitante_id in (select i.id from ids i)
+  ),
+  lados as (
+    select j.mandante_id as clube, j.visitante_id as rival, j.gols_mandante::integer as pro, j.gols_visitante::integer as contra from jogos j
+    union all
+    select j.visitante_id, j.mandante_id, j.gols_visitante::integer, j.gols_mandante::integer from jogos j
+  ),
+  linhas as (
+    select i.id, i.nome,
+      coalesce(sum(case when l.pro > l.contra then 3 when l.pro = l.contra then 1 else 0 end), 0)::integer as pts,
+      (count(*) filter (where l.pro > l.contra))::integer as vit,
+      coalesce(sum(l.pro - l.contra), 0)::integer as sg,
+      coalesce(sum(l.pro), 0)::integer as gp
+    from ids i left join lados l on l.clube = i.id
+    group by i.id, i.nome
+  ),
+  empate as (
+    select k.*, count(*) over (partition by k.pts, k.vit, k.sg, k.gp) as n from linhas k
+  ),
+  final as (
+    select e.*,
+      case when e.n = 2 then coalesce((
+        select sum(case when l.pro > l.contra then 3 when l.pro = l.contra then 1 else 0 end)
+        from lados l join linhas o on o.id = l.rival
+        where l.clube = e.id and o.id <> e.id and o.pts = e.pts and o.vit = e.vit and o.sg = e.sg and o.gp = e.gp), 0)
+      else 0 end as h2h,
+      coalesce(array_position(v_campanha, e.id), 99) as campanha
+    from empate e
+  )
+  select f.id, (row_number() over (order by f.pts desc, f.vit desc, f.sg desc, f.gp desc, f.h2h desc, f.campanha, f.nome, f.id))::integer,
+    f.pts, f.vit, f.sg, f.gp
+  from final f
+  order by 2;
+end;
+$$;
+
+-- Quem passa no confronto de ida e volta (vencedorDoConfronto): placar somado, depois os penaltis da
+-- volta; sem penaltis gravados num empate, a melhor campanha (o mandante da volta).
+create or replace function public.temporada_vencedor(p_ida public.partidas, p_volta public.partidas)
+returns uuid
+language sql
+immutable
+set search_path = public
+as $$
+  select case
+    when p_volta.gols_mandante + p_ida.gols_visitante > p_volta.gols_visitante + p_ida.gols_mandante then p_volta.mandante_id
+    when p_volta.gols_mandante + p_ida.gols_visitante < p_volta.gols_visitante + p_ida.gols_mandante then p_volta.visitante_id
+    when p_volta.penaltis_mandante is not null and p_volta.penaltis_mandante < p_volta.penaltis_visitante then p_volta.visitante_id
+    else p_volta.mandante_id end;
+$$;
+
+-- Vencedores (ou perdedores) dos confrontos de uma fase de mata-mata, na ordem da campanha.
+create or replace function public.temporada_confrontos(p_liga uuid, p_temporada integer, p_divisao text, p_fase text, p_vencedores boolean)
+returns uuid[]
+language plpgsql
+stable
+security definer
+set search_path = public
+as $$
+declare
+  v_primeira integer;
+  v_ida public.partidas;
+  v_volta public.partidas;
+  v_passou uuid;
+  v_lista uuid[] := '{}';
+begin
+  select min(rodada) into v_primeira from public.partidas
+  where liga_id = p_liga and temporada = p_temporada and divisao = p_divisao and fase = p_fase;
+  for v_ida in
+    select * from public.partidas
+    where liga_id = p_liga and temporada = p_temporada and divisao = p_divisao and fase = p_fase and rodada = v_primeira
+    order by mandante_id
+  loop
+    select * into v_volta from public.partidas
+    where liga_id = p_liga and temporada = p_temporada and divisao = p_divisao and fase = p_fase
+      and rodada = v_ida.rodada + 1 and mandante_id = v_ida.visitante_id and visitante_id = v_ida.mandante_id;
+    continue when v_volta.id is null;
+    v_passou := public.temporada_vencedor(v_ida, v_volta);
+    v_lista := v_lista || case when p_vencedores then v_passou
+      when v_passou = v_volta.mandante_id then v_volta.visitante_id else v_volta.mandante_id end;
+  end loop;
+  return v_lista;
+end;
+$$;
+
+-- Um jogo de fase final (a seed sai da liga, como no calendario)
+create or replace function public.temporada_novo_jogo(p_liga public.ligas, p_rodada integer, p_divisao text, p_fase text, p_grupo integer, p_mandante uuid, p_visitante uuid)
+returns void
+language sql
+security definer
+set search_path = public
+as $$
+  insert into public.partidas (liga_id, temporada, rodada, divisao, fase, grupo, mandante_id, visitante_id, seed)
+  values (p_liga.id, p_liga.temporada_atual, p_rodada, p_divisao, p_fase, p_grupo, p_mandante, p_visitante,
+          abs(hashtext(p_liga.seed::text || ':' || p_liga.temporada_atual || ':' || p_divisao || ':' || p_fase || ':' || p_rodada || ':' || p_mandante::text)::bigint));
+$$;
+
+-- Ida e volta: a ida na casa da pior campanha, a volta na casa da melhor.
+create or replace function public.temporada_ida_e_volta(p_liga public.ligas, p_rodada integer, p_divisao text, p_fase text, p_melhor uuid, p_pior uuid)
+returns void
+language plpgsql
+security definer
+set search_path = public
+as $$
+begin
+  perform public.temporada_novo_jogo(p_liga, p_rodada, p_divisao, p_fase, null, p_pior, p_melhor);
+  perform public.temporada_novo_jogo(p_liga, p_rodada + 1, p_divisao, p_fase, null, p_melhor, p_pior);
+end;
+$$;
+
+-- A divisao terminou a final (ou nao tem jogos)? (divisaoConcluida)
+create or replace function public.temporada_divisao_concluida(p_liga uuid, p_temporada integer, p_divisao text)
+returns boolean
+language sql
+stable
+security definer
+set search_path = public
+as $$
+  select not exists (select 1 from public.partidas where liga_id = p_liga and temporada = p_temporada and divisao = p_divisao)
+    or ((select count(*) from public.partidas where liga_id = p_liga and temporada = p_temporada and divisao = p_divisao and fase = 'final') = 2
+        and not exists (select 1 from public.partidas where liga_id = p_liga and temporada = p_temporada and divisao = p_divisao and fase = 'final' and status <> 'encerrada'));
+$$;
+
+-- Jogos da proxima fase de uma divisao quando a fase atual terminou (jogosDaProximaFase).
+-- Devolve quantos jogos criou (0: a divisao ainda joga, ja fez a final ou esta incompleta).
+create or replace function public.temporada_proxima_fase(p_liga uuid, p_divisao text)
+returns integer
+language plpgsql
+security definer
+set search_path = public
+as $$
+declare
+  v_liga public.ligas;
+  v_rodada integer;
+  v_tab uuid[];
+  v_lideres uuid[];
+  v_venc uuid[];
+  v_g integer;
+  v_roda uuid[];
+  v_r integer;
+  v_i integer;
+  v_m uuid;
+  v_v uuid;
+begin
+  select * into v_liga from public.ligas where id = p_liga;
+  if not exists (select 1 from public.partidas where liga_id = p_liga and temporada = v_liga.temporada_atual and divisao = p_divisao)
+     or exists (select 1 from public.partidas where liga_id = p_liga and temporada = v_liga.temporada_atual and divisao = p_divisao and status <> 'encerrada')
+     or exists (select 1 from public.partidas where liga_id = p_liga and temporada = v_liga.temporada_atual and divisao = p_divisao and fase = 'final') then
+    return 0;
+  end if;
+  select max(rodada) + 1 into v_rodada from public.partidas where liga_id = p_liga and temporada = v_liga.temporada_atual and divisao = p_divisao;
+  select coalesce(array_agg(t.clube_id order by t.posicao), '{}') into v_tab
+  from public.temporada_tabela(p_liga, v_liga.temporada_atual, p_divisao, 'pontos_corridos', null) t;
+
+  if p_divisao = 'C' then
+    if exists (select 1 from public.partidas where liga_id = p_liga and temporada = v_liga.temporada_atual and divisao = 'C' and fase = 'segunda_fase') then
+      select array_agg(t.clube_id order by g) into v_lideres
+      from generate_series(1, 2) g
+      cross join lateral public.temporada_tabela(p_liga, v_liga.temporada_atual, 'C', 'segunda_fase', g) t
+      where t.posicao = 1;
+      if coalesce(array_length(v_lideres, 1), 0) < 2 then
+        return 0;
+      end if;
+      if coalesce(array_position(v_tab, v_lideres[1]), 99) <= coalesce(array_position(v_tab, v_lideres[2]), 99) then
+        perform public.temporada_ida_e_volta(v_liga, v_rodada, 'C', 'final', v_lideres[1], v_lideres[2]);
+      else
+        perform public.temporada_ida_e_volta(v_liga, v_rodada, 'C', 'final', v_lideres[2], v_lideres[1]);
+      end if;
+      return 2;
+    end if;
+    if coalesce(array_length(v_tab, 1), 0) < 8 then
+      return 0;
+    end if;
+    -- Grupos: ida pelo metodo do circulo na ordem da campanha e a volta com o mando trocado (6 rodadas)
+    for v_g in 1 .. 2 loop
+      v_roda := case v_g when 1 then array[v_tab[1], v_tab[4], v_tab[5], v_tab[8]] else array[v_tab[2], v_tab[3], v_tab[6], v_tab[7]] end;
+      for v_r in 0 .. 2 loop
+        for v_i in 0 .. 1 loop
+          if (v_i = 0 and v_r % 2 = 0) or (v_i > 0 and v_i % 2 = 0) then
+            v_m := v_roda[v_i + 1];
+            v_v := v_roda[4 - v_i];
+          else
+            v_m := v_roda[4 - v_i];
+            v_v := v_roda[v_i + 1];
+          end if;
+          perform public.temporada_novo_jogo(v_liga, v_rodada + v_r, 'C', 'segunda_fase', v_g, v_m, v_v);
+          perform public.temporada_novo_jogo(v_liga, v_rodada + 3 + v_r, 'C', 'segunda_fase', v_g, v_v, v_m);
+        end loop;
+        v_roda := array[v_roda[1], v_roda[4]] || v_roda[2:3];
+      end loop;
+    end loop;
+    return 24;
+  end if;
+
+  if exists (select 1 from public.partidas where liga_id = p_liga and temporada = v_liga.temporada_atual and divisao = p_divisao and fase = 'semifinal') then
+    v_venc := public.temporada_confrontos(p_liga, v_liga.temporada_atual, p_divisao, 'semifinal', true);
+    if coalesce(array_length(v_venc, 1), 0) < 2 then
+      return 0;
+    end if;
+    if coalesce(array_position(v_tab, v_venc[1]), 99) <= coalesce(array_position(v_tab, v_venc[2]), 99) then
+      perform public.temporada_ida_e_volta(v_liga, v_rodada, p_divisao, 'final', v_venc[1], v_venc[2]);
+    else
+      perform public.temporada_ida_e_volta(v_liga, v_rodada, p_divisao, 'final', v_venc[2], v_venc[1]);
+    end if;
+    return 2;
+  end if;
+  if coalesce(array_length(v_tab, 1), 0) < 4 then
+    return 0;
+  end if;
+  perform public.temporada_ida_e_volta(v_liga, v_rodada, p_divisao, 'semifinal', v_tab[1], v_tab[4]);
+  perform public.temporada_ida_e_volta(v_liga, v_rodada, p_divisao, 'semifinal', v_tab[2], v_tab[3]);
+  return 4;
+end;
+$$;
+
+-- Podio, acesso e rebaixamento de uma divisao que terminou a final (resultadoDaDivisao).
+-- {"podio": [...], "sobem": [...], "caem": [...], "serieD": [...]} (listas vazias se nao terminou).
+create or replace function public.temporada_resultado(p_liga uuid, p_temporada integer, p_divisao text)
+returns jsonb
+language plpgsql
+stable
+security definer
+set search_path = public
+as $$
+declare
+  v_vazio jsonb := jsonb_build_object('podio', '[]'::jsonb, 'sobem', '[]'::jsonb, 'caem', '[]'::jsonb, 'serieD', '[]'::jsonb);
+  v_tab uuid[];
+  v_n integer;
+  v_campeao uuid;
+  v_final uuid[];
+  v_vice uuid;
+  v_g1 uuid[];
+  v_g2 uuid[];
+  v_vices uuid[];
+  v_perd uuid[];
+begin
+  if not exists (select 1 from public.partidas where liga_id = p_liga and temporada = p_temporada and divisao = p_divisao)
+     or not public.temporada_divisao_concluida(p_liga, p_temporada, p_divisao) then
+    return v_vazio;
+  end if;
+  select coalesce(array_agg(t.clube_id order by t.posicao), '{}') into v_tab
+  from public.temporada_tabela(p_liga, p_temporada, p_divisao, 'pontos_corridos', null) t;
+  v_n := coalesce(array_length(v_tab, 1), 0);
+  v_final := public.temporada_confrontos(p_liga, p_temporada, p_divisao, 'final', true);
+  if coalesce(array_length(v_final, 1), 0) = 0 then
+    return v_vazio;
+  end if;
+  v_campeao := v_final[1];
+  v_vice := (public.temporada_confrontos(p_liga, p_temporada, p_divisao, 'final', false))[1];
+
+  if p_divisao = 'C' then
+    select coalesce(array_agg(t.clube_id order by t.posicao), '{}') into v_g1 from public.temporada_tabela(p_liga, p_temporada, 'C', 'segunda_fase', 1) t;
+    select coalesce(array_agg(t.clube_id order by t.posicao), '{}') into v_g2 from public.temporada_tabela(p_liga, p_temporada, 'C', 'segunda_fase', 2) t;
+    -- 3o e 4o: os vices dos grupos, pela campanha no grupo e depois na 1a fase
+    select coalesce(array_agg(t.clube_id order by t.pontos desc, t.vitorias desc, t.saldo desc, t.gols_pro desc, coalesce(array_position(v_tab, t.clube_id), 99)), '{}')
+    into v_vices
+    from generate_series(1, 2) g
+    cross join lateral public.temporada_tabela(p_liga, p_temporada, 'C', 'segunda_fase', g) t
+    where t.posicao = 2;
+    return jsonb_build_object(
+      'podio', to_jsonb(array[v_campeao, v_vice] || v_vices),
+      'sobem', to_jsonb(v_g1[1:2] || v_g2[1:2]),
+      'caem', '[]'::jsonb,
+      'serieD', to_jsonb(case when v_n >= 2 then v_tab[v_n - 1:v_n] else v_tab end));
+  end if;
+
+  select coalesce(array_agg(x order by coalesce(array_position(v_tab, x), 99)), '{}') into v_perd
+  from unnest(public.temporada_confrontos(p_liga, p_temporada, p_divisao, 'semifinal', false)) x;
+  return jsonb_build_object(
+    'podio', to_jsonb(array[v_campeao, v_vice] || v_perd),
+    'sobem', case when p_divisao = 'B' then to_jsonb(v_tab[1:4]) else '[]'::jsonb end,
+    'caem', to_jsonb(case when v_n >= 4 then v_tab[v_n - 3:v_n] else v_tab end),
+    'serieD', '[]'::jsonb);
+end;
+$$;
+
+-- Depois de fechar a rodada (concluir_rodada): fases novas, trofeus e premiacao de quem terminou a
+-- final e, com todas as divisoes encerradas, o fim da temporada.
+create or replace function public.temporada_avancar_fases(p_liga uuid)
+returns void
+language plpgsql
+security definer
+set search_path = public
+as $$
+declare
+  v_liga public.ligas;
+  v_div text;
+  v_r jsonb;
+  v_i integer;
+  v_clube uuid;
+  v_tipos text[] := array['campeao', 'vice', 'terceiro', 'quarto'];
+  v_nomes text[] := array['Campeão', 'Vice-campeão', '3º lugar', '4º lugar'];
+begin
+  select * into v_liga from public.ligas where id = p_liga;
+  foreach v_div in array array['A', 'B', 'C'] loop
+    perform public.temporada_proxima_fase(p_liga, v_div);
+    continue when exists (select 1 from public.trofeus where liga_id = p_liga and temporada = v_liga.temporada_atual and divisao = v_div);
+    continue when not exists (select 1 from public.partidas where liga_id = p_liga and temporada = v_liga.temporada_atual and divisao = v_div);
+    continue when not public.temporada_divisao_concluida(p_liga, v_liga.temporada_atual, v_div);
+    v_r := public.temporada_resultado(p_liga, v_liga.temporada_atual, v_div);
+    for v_i in 1 .. jsonb_array_length(v_r -> 'podio') loop
+      v_clube := (v_r -> 'podio' ->> (v_i - 1))::uuid;
+      insert into public.trofeus (liga_id, clube_id, temporada, tipo, divisao, descricao)
+      values (p_liga, v_clube, v_liga.temporada_atual, v_tipos[v_i], v_div, v_nomes[v_i] || ' da Série ' || v_div);
+      if exists (select 1 from public.clubes where id = v_clube and dono_id is not null) then
+        perform public.financas_premiar(v_clube, v_i);
+      end if;
+    end loop;
+    for v_clube in select (jsonb_array_elements_text(v_r -> 'sobem'))::uuid loop
+      insert into public.trofeus (liga_id, clube_id, temporada, tipo, divisao, descricao)
+      values (p_liga, v_clube, v_liga.temporada_atual, 'acesso', v_div, 'Acesso da Série ' || v_div);
+    end loop;
+  end loop;
+  if public.temporada_divisao_concluida(p_liga, v_liga.temporada_atual, 'A')
+     and public.temporada_divisao_concluida(p_liga, v_liga.temporada_atual, 'B')
+     and public.temporada_divisao_concluida(p_liga, v_liga.temporada_atual, 'C')
+     and not exists (select 1 from public.partidas where liga_id = p_liga and temporada = v_liga.temporada_atual and status <> 'encerrada') then
+    update public.ligas set status = 'entre_temporadas' where id = p_liga;
+  end if;
+end;
+$$;
+
+-- Variacao do OVR na virada (evolucaoDoOvr em virada.ts): jovens crescem ate o Potencial, de 25 a 34
+-- fica estavel ou sobe 1, a partir dos 35 cai (idade - 34) e mais 0 ou 1. OVR entre 40 e 99.
+create or replace function public.temporada_evolucao(p_idade integer, p_overall integer, p_potencial integer, p_sorteio double precision)
+returns integer
+language plpgsql
+immutable
+set search_path = public
+as $$
+declare
+  v_s double precision := least(greatest(p_sorteio, 0), 0.999999);
+  v_min integer;
+  v_max integer;
+  v_delta integer;
+begin
+  if p_idade >= 35 then
+    v_delta := -(p_idade - 34) - floor(v_s * 2)::integer;
+  else
+    v_min := case when p_idade <= 21 then 2 when p_idade <= 24 then 1 else 0 end;
+    v_max := case when p_idade <= 21 then 4 when p_idade <= 24 then 3 else 1 end;
+    v_delta := v_min + floor(v_s * (v_max - v_min + 1))::integer;
+    v_delta := greatest(0, least(v_delta, p_potencial - p_overall));
+  end if;
+  return greatest(40, least(99, p_overall + v_delta)) - p_overall;
+end;
+$$;
+
+-- Preco Base pelo OVR (precoBasePorOvr em economia.ts): curva log-linear entre as ancoras,
+-- arredondada para multiplos de $ 50.000.
+create or replace function public.temporada_preco_base(p_ovr integer)
+returns bigint
+language sql
+immutable
+set search_path = public
+as $$
+  select (round((exp(ln(a.p1) + (least(95, greatest(50, p_ovr)) - a.o1)::double precision / (a.o2 - a.o1) * (ln(a.p2) - ln(a.p1))) / 50000)::numeric) * 50000)::bigint
+  from (values (50, 900000::double precision, 55, 1500000::double precision), (55, 1500000, 70, 6000000), (70, 6000000, 80, 18000000),
+               (80, 18000000, 88, 40000000), (88, 40000000, 92, 55000000), (92, 55000000, 95, 70000000)) as a(o1, p1, o2, p2)
+  where least(95, greatest(50, p_ovr)) between a.o1 and a.o2
+  order by a.o1
+  limit 1;
+$$;
+
+-- O tecnico marca (ou desmarca) um veterano do proprio elenco para se aposentar na virada.
+create or replace function public.marcar_aposentadoria(p_jogador uuid, p_aposentar boolean)
+returns void
+language plpgsql
+security definer
+set search_path = public
+as $$
+declare
+  v_j public.jogadores;
+  v_status text;
+begin
+  if auth.uid() is null then
+    raise exception 'Entre com seu apelido antes de jogar.';
+  end if;
+  select j.* into v_j from public.jogadores j join public.clubes c on c.id = j.clube_id
+  where j.id = p_jogador and c.dono_id = auth.uid() for update of j;
+  if v_j.id is null then
+    raise exception 'Só o técnico do clube decide quem se aposenta.';
+  end if;
+  select status into v_status from public.ligas where id = v_j.liga_id;
+  if v_status is distinct from 'entre_temporadas' then
+    raise exception 'A aposentadoria é decidida no fim da temporada.';
+  end if;
+  if v_j.idade < 34 then
+    raise exception 'Só jogadores de 34 anos ou mais podem se aposentar.';
+  end if;
+  update public.jogadores set vai_aposentar = coalesce(p_aposentar, false) where id = p_jogador;
+end;
+$$;
+
+-- O tecnico avisa que esta pronto para a temporada nova.
+create or replace function public.confirmar_virada(p_liga uuid)
+returns void
+language plpgsql
+security definer
+set search_path = public
+as $$
+declare
+  v_liga public.ligas;
+begin
+  select * into v_liga from public.ligas where id = p_liga;
+  if auth.uid() is null or v_liga.id is null
+     or not exists (select 1 from public.clubes where liga_id = p_liga and dono_id = auth.uid()) then
+    raise exception 'Só quem joga nesta liga fecha a rodada.';
+  end if;
+  if v_liga.status <> 'entre_temporadas' then
+    raise exception 'A temporada ainda não terminou.';
+  end if;
+  update public.clubes set pronto_temporada = v_liga.temporada_atual + 1 where liga_id = p_liga and dono_id = auth.uid();
+end;
+$$;
+
+-- Virada (virarTemporada em temporadaLocal.ts): historico, aposentadorias, +1 ano e evolucao,
+-- acesso e rebaixamento (troca de divisao e vaga), castigo da Serie D, a IA completa os elencos com
+-- os livres e a temporada nova comeca com o calendario sorteado. So o criador da liga.
+create or replace function public.virar_temporada(p_liga uuid)
+returns integer
+language plpgsql
+security definer
+set search_path = public
+as $$
+declare
+  v_liga public.ligas;
+  v_res jsonb := '{}'::jsonb;
+  v_div text;
+  v_cima text;
+  v_baixo text;
+  v_i integer;
+  v_desce public.clubes;
+  v_sobe public.clubes;
+  v_clube public.clubes;
+  v_multa bigint;
+  v_ia record;
+  v_jog uuid;
+  v_art jsonb;
+begin
+  select * into v_liga from public.ligas where id = p_liga for update;
+  if auth.uid() is null or v_liga.id is null or v_liga.criador_id is distinct from auth.uid() then
+    raise exception 'Só o criador da liga começa a temporada nova.';
+  end if;
+  if v_liga.status <> 'entre_temporadas' then
+    raise exception 'A temporada ainda não terminou.';
+  end if;
+  foreach v_div in array array['A', 'B', 'C'] loop
+    v_res := v_res || jsonb_build_object(v_div, public.temporada_resultado(p_liga, v_liga.temporada_atual, v_div));
+  end loop;
+
+  -- Historico de campeoes (com o artilheiro da temporada)
+  select jsonb_build_object('nome', a.nome, 'clube_id', a.clube, 'gols', a.gols) into v_art
+  from (
+    select g ->> 'jogadorId' as jogador, max(g ->> 'nome') as nome,
+      (array_agg(case when (g ->> 'time') = '0' then p.mandante_id else p.visitante_id end order by p.rodada desc))[1] as clube,
+      count(*) as gols
+    from public.partidas p
+    cross join lateral jsonb_array_elements(case when jsonb_typeof(p.eventos) = 'array' then p.eventos else '[]'::jsonb end) g
+    where p.liga_id = p_liga and p.temporada = v_liga.temporada_atual and p.status = 'encerrada'
+    group by g ->> 'jogadorId'
+    order by count(*) desc, max(g ->> 'nome')
+    limit 1) a;
+  insert into public.temporadas_historico (liga_id, temporada, campeao_a_id, campeao_b_id, artilheiro, resumo)
+  values (p_liga, v_liga.temporada_atual, (v_res -> 'A' -> 'podio' ->> 0)::uuid, (v_res -> 'B' -> 'podio' ->> 0)::uuid, v_art, v_res)
+  on conflict (liga_id, temporada) do nothing;
+
+  -- Aposentadorias: as marcadas pelos tecnicos e as da IA (37+ ou 34+ com OVR abaixo de 60)
+  delete from public.jogadores j
+  where j.liga_id = p_liga
+    and case when exists (select 1 from public.clubes c where c.id = j.clube_id and c.dono_id is not null)
+      then j.vai_aposentar and j.idade >= 34
+      else j.idade >= 37 or (j.idade >= 34 and j.overall < 60) end;
+
+  -- +1 ano e evolucao (sorteio pela seed da liga, temporada e jogador; Regra R2)
+  with novo as (
+    select j.id, j.overall + public.temporada_evolucao(j.idade, j.overall, j.potencial,
+      (abs(hashtext(v_liga.seed::text || ':evolucao:' || v_liga.temporada_atual || ':' || j.id::text)::bigint) % 1000000)::double precision / 1000000) as ovr
+    from public.jogadores j where j.liga_id = p_liga
+  )
+  update public.jogadores j set
+    idade = least(45, j.idade + 1),
+    overall = n.ovr,
+    potencial = greatest(j.potencial, n.ovr),
+    preco_base = public.temporada_preco_base(n.ovr),
+    valor_mercado = public.temporada_preco_base(n.ovr),
+    salario = greatest(10000, round(public.temporada_preco_base(n.ovr) * 0.015 / 1000) * 1000),
+    vai_aposentar = false
+  from novo n where n.id = j.id;
+
+  -- Acesso e rebaixamento: quem cai troca de divisao e de vaga com quem sobe
+  set constraints public.clubes_vaga_unica deferred;
+  foreach v_cima in array array['A', 'B'] loop
+    v_baixo := case v_cima when 'A' then 'B' else 'C' end;
+    for v_i in 0 .. least(jsonb_array_length(v_res -> v_cima -> 'caem'), jsonb_array_length(v_res -> v_baixo -> 'sobem')) - 1 loop
+      select * into v_desce from public.clubes where id = (v_res -> v_cima -> 'caem' ->> v_i)::uuid for update;
+      select * into v_sobe from public.clubes where id = (v_res -> v_baixo -> 'sobem' ->> v_i)::uuid for update;
+      update public.clubes set divisao = v_sobe.divisao, vaga = v_sobe.vaga where id = v_desce.id;
+      update public.clubes set divisao = v_desce.divisao, vaga = v_desce.vaga where id = v_sobe.id;
+    end loop;
+  end loop;
+  set constraints public.clubes_vaga_unica immediate;
+
+  -- Serie D: ficam na C; o clube de tecnico perde 30% do caixa positivo e a moral cai para 30
+  for v_clube in
+    select c.* from public.clubes c
+    where c.id in (select (jsonb_array_elements_text(v_res -> 'C' -> 'serieD'))::uuid) and c.dono_id is not null
+    for update
+  loop
+    v_multa := case when v_clube.caixa > 0 then (round(v_clube.caixa * 0.3 / 50000) * 50000)::bigint else 0 end;
+    update public.clubes set caixa = caixa - v_multa, moral = 30 where id = v_clube.id;
+    if v_multa > 0 then
+      insert into public.extrato_financeiro (liga_id, clube_id, temporada, rodada, tipo, descricao, valor)
+      values (p_liga, v_clube.id, v_liga.temporada_atual, null, 'castigo', 'Castigo da Série D (30% do caixa)', -v_multa);
+    end if;
+  end loop;
+
+  -- A IA completa os elencos com os livres (como no fim do Mercado: A, depois B, depois C)
+  for v_ia in
+    select c.id from public.clubes c
+    where c.liga_id = p_liga and c.dono_id is null
+    order by case c.divisao when 'A' then 0 when 'B' then 1 else 2 end, c.vaga
+  loop
+    while (select count(*) from public.jogadores where clube_id = v_ia.id) < 18 loop
+      v_jog := public.mercado_escolher(p_liga, v_ia.id, 'melhor', true);
+      exit when v_jog is null;
+      update public.jogadores set clube_id = v_ia.id where id = v_jog;
+    end loop;
+  end loop;
+
+  update public.clubes set pronto_temporada = null where liga_id = p_liga;
+  update public.ligas set temporada_atual = temporada_atual + 1, rodada_atual = 0, status = 'temporada' where id = p_liga;
+  perform public.temporada_gerar_calendario(p_liga);
+  return v_liga.temporada_atual + 1;
 end;
 $$;
 
@@ -3048,6 +3708,25 @@ revoke all on function public.temporada_gerar_calendario(uuid) from public, anon
 revoke all on function public.temporada_chave_sorteio(integer, bigint) from public, anon, authenticated;
 revoke all on function public.temporada_moral_depois(integer, integer, integer, text) from public, anon, authenticated;
 revoke all on function public.temporada_resultado_valido(jsonb) from public, anon, authenticated;
+-- Marco 5d: fim de temporada (so as 3 acoes do tecnico ficam abertas; o resto e interno)
+revoke all on function public.temporada_penaltis(public.partidas, jsonb) from public, anon, authenticated;
+revoke all on function public.temporada_tabela(uuid, integer, text, text, integer) from public, anon, authenticated;
+revoke all on function public.temporada_vencedor(public.partidas, public.partidas) from public, anon, authenticated;
+revoke all on function public.temporada_confrontos(uuid, integer, text, text, boolean) from public, anon, authenticated;
+revoke all on function public.temporada_novo_jogo(public.ligas, integer, text, text, integer, uuid, uuid) from public, anon, authenticated;
+revoke all on function public.temporada_ida_e_volta(public.ligas, integer, text, text, uuid, uuid) from public, anon, authenticated;
+revoke all on function public.temporada_divisao_concluida(uuid, integer, text) from public, anon, authenticated;
+revoke all on function public.temporada_proxima_fase(uuid, text) from public, anon, authenticated;
+revoke all on function public.temporada_resultado(uuid, integer, text) from public, anon, authenticated;
+revoke all on function public.temporada_avancar_fases(uuid) from public, anon, authenticated;
+revoke all on function public.temporada_evolucao(integer, integer, integer, double precision) from public, anon, authenticated;
+revoke all on function public.temporada_preco_base(integer) from public, anon, authenticated;
+revoke all on function public.marcar_aposentadoria(uuid, boolean) from public, anon;
+grant execute on function public.marcar_aposentadoria(uuid, boolean) to authenticated;
+revoke all on function public.confirmar_virada(uuid) from public, anon;
+grant execute on function public.confirmar_virada(uuid) to authenticated;
+revoke all on function public.virar_temporada(uuid) from public, anon;
+grant execute on function public.virar_temporada(uuid) to authenticated;
 revoke all on function public.sair_da_liga(uuid) from public, anon;
 grant execute on function public.sair_da_liga(uuid) to authenticated;
 revoke all on function public.definir_arquetipo(uuid, text) from public, anon;
