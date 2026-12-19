@@ -481,6 +481,10 @@ body {
 .entrar-pixel {
   animation: entrar-pixel 200ms steps(4) both;
 }
+/* Aviso que so aparece se a espera demorar (sincronia com o outro tecnico): sem piscar a cada lance */
+.aparecer-devagar {
+  animation: entrar-pixel 200ms steps(4) 900ms both;
+}
 
 @keyframes carimbar {
   from { transform: rotate(-10deg) scale(1.8); opacity: 0; }
@@ -502,7 +506,8 @@ body {
   .pulso-pixel,
   .flutuar-pixel,
   .piscar-pixel,
-  .entrar-pixel {
+  .entrar-pixel,
+  .aparecer-devagar {
     animation: none;
   }
 }

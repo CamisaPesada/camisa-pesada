@@ -481,6 +481,11 @@
 * Causa Raiz: os testes achavam o codigo pelo primeiro `header button span.titulo-pixel`; o selo novo da marca (`MarcaJogo`) tambem e um botao no cabecalho com um `span.titulo-pixel`, e veio antes. Alem disso, o fechador automatico do aviso de boas-vindas (`addLocatorHandler`) fechava o aviso antes do teste que confere o texto dele.
 * Regra Preventiva: elemento novo de cabecalho nao repete a estrutura que um teste usa para achar outro (o selo usa `strong`); prefira seletores por papel e nome acessivel. Teste que confere um aviso desliga o fechador automatico (`entrar(..., { fecharBoasVindas: false })`).
 
+### [2026-12-19] - Commit gravado com erro de tipos no teste novo
+* Sintoma: `npx tsc -b` reprovou o teste novo da sincronia (zona de penalti inventada e `private` no construtor, proibido pelo `erasableSyntaxOnly`), mas o commit saiu mesmo assim.
+* Causa Raiz: a conferencia e o `git commit` estavam no mesmo comando separados por `;` (o commit roda mesmo com a conferencia falhando); o teste usava um valor de zona escrito de cabeca e "propriedades de parametro" no construtor da classe.
+* Regra Preventiva: conferencia e commit sempre ligados por `&&` (o commit so roda com tudo verde); valores de tipos uniao (zonas, posturas) vem do tipo do motor, nunca de cabeca; classes declaram os campos e atribuem no construtor (sem `private x` nos parametros, Regra R5.2).
+
 ### [2026-12-19] - Falta sem adversario por perto e bote atravessando o campo
 * Sintoma: na transmissao o jogador caia "sofrendo falta" com o rival mais perto a ate 21 m, e no bote o marcador percorria 20 a 39 m num piscar (saltos de mais de 1 m por quadro em 877 quadros de 3 jogos); a bola de reposicao rolava sozinha ate 20 m.
 * Causa Raiz: o motor escolhe quem comete a falta/da o bote pela forca, sem saber onde o boneco esta; a coreografia derrubava a vitima depois de 0,6 s mesmo sem contato e acelerava o marcador o quanto fosse preciso para chegar em ate 1,1 s.

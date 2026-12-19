@@ -222,7 +222,7 @@ export const MSG_TEMPORADA = {
   jogoNaoEncontrado: 'Jogo não encontrado.',
   jogoDaIA: 'Jogo da IA: o placar sai quando a rodada fecha.',
   soTecnicos: 'Só os técnicos do jogo registram o resultado.',
-  amigosPelaPrancheta: 'Jogo entre amigos é pela Prancheta (a partida ao vivo entre amigos ainda não chegou).',
+  amigosPelaPrancheta: 'Jogo entre amigos é ao vivo (os dois entram em campo) ou pela Prancheta.',
   jaTerminou: 'Este jogo já terminou.',
   foraDaRodada: 'Este jogo não é da rodada atual.',
   resultadoInvalido: 'Resultado inválido.',

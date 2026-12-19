@@ -38,6 +38,7 @@ import type {
   Uniforme,
 } from '../tipos/dominio'
 import { carregarBanco } from './bancoReal'
+import { lerRespostaAoVivo } from '../lib/motor/sincronia'
 import { comDebounce, gerarCodigoLiga, type Repositorio } from './repositorio'
 import { obterSupabase } from './supabaseCliente'
 
@@ -740,6 +741,38 @@ export function criarRepoSupabase(): Repositorio {
       return () => {
         aviso.cancelar()
         void sb.removeChannel(canal)
+      }
+    },
+
+    async aoVivoEntrar(partidaId, versao) {
+      const { data, error } = await sb.rpc('ao_vivo_entrar', { p_partida: partidaId, p_versao: versao })
+      if (error) throw erroAmigavel(error)
+      return lerRespostaAoVivo(data)
+    },
+
+    async aoVivoSincronizar(partidaId, comandos, selar, desde) {
+      const { data, error } = await sb.rpc('ao_vivo_sincronizar', { p_partida: partidaId, p_comandos: comandos, p_selar: selar, p_desde: desde })
+      if (error) throw erroAmigavel(error)
+      return lerRespostaAoVivo(data)
+    },
+
+    async aoVivoAssumirAusente(partidaId) {
+      const { data, error } = await sb.rpc('ao_vivo_assumir_ausente', { p_partida: partidaId })
+      if (error) throw erroAmigavel(error)
+      return lerRespostaAoVivo(data)
+    },
+
+    ouvirAoVivo(partidaId, aoMudar) {
+      // Broadcast do Realtime (gratuito, sem tabela): so acorda a consulta do outro navegador
+      const canal = sb.channel(`ao-vivo-${partidaId}`, { config: { broadcast: { self: false } } })
+      canal.on('broadcast', { event: 'mudou' }, () => aoMudar()).subscribe()
+      return {
+        avisar: () => {
+          void canal.send({ type: 'broadcast', event: 'mudou', payload: {} })
+        },
+        parar: () => {
+          void sb.removeChannel(canal)
+        },
       }
     },
 

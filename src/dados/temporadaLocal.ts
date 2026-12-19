@@ -11,6 +11,7 @@ import { divisaoConcluida, jogosDaProximaFase, penaltisDoRegistro, resultadoDaDi
 import { ESPERA_SALA_MS, ESPERA_SEM_QUEM_FALTA_MS, MSG_SALA, MSG_TEMPORADA, moralDepoisDoJogo, resultadoValido } from '../lib/temporada/rodada'
 import { castigoSerieD, iaAposenta, jogadorDepoisDaVirada, podeAposentar, REGRAS_VIRADA } from '../lib/temporada/virada'
 import type { Clube, Divisao, Jogador, LancamentoExtrato, Liga, Partida, ResultadoParaGravar, SalaDaRodada, TipoTrofeu, Trofeu } from '../tipos/dominio'
+import { jogoFoiAoVivo, type JogoAoVivoLocal } from './aoVivoLocal'
 import { gerarId } from './repositorio'
 
 export interface BaseTemporadaLocal {
@@ -24,6 +25,8 @@ export interface BaseTemporadaLocal {
   trofeus?: Trofeu[]
   /** Salas da Rodada (Hora marcada para todos; bancos antigos nao tem: rodada sem sala ja comecou). */
   salasRodada?: SalaLocal[]
+  /** Jogos ao vivo entre amigos (ordens e fronteiras de cada lado; aoVivoLocal.ts). */
+  aoVivo?: JogoAoVivoLocal[]
 }
 
 export interface SalaLocal {
@@ -96,7 +99,7 @@ export function registrarPartida(base: BaseTemporadaLocal, partidaId: string, r:
   const donoV = visitante?.donoId ?? null
   if (!donoM && !donoV) throw new Error(MSG_TEMPORADA.jogoDaIA)
   if (uid !== donoM && uid !== donoV && !(liga?.criadorId === uid && r.automatico)) throw new Error(MSG_TEMPORADA.soTecnicos)
-  if (donoM && donoV && !r.automatico) throw new Error(MSG_TEMPORADA.amigosPelaPrancheta)
+  if (donoM && donoV && !r.automatico && !jogoFoiAoVivo(base, partidaId)) throw new Error(MSG_TEMPORADA.amigosPelaPrancheta)
   if (p.status === 'encerrada') throw new Error(MSG_TEMPORADA.jaTerminou)
   if (!liga || liga.status !== 'temporada' || p.temporada !== liga.temporadaAtual || p.rodada !== liga.rodadaAtual) throw new Error(MSG_TEMPORADA.foraDaRodada)
   if (!rodadaComecou(base, liga, Date.now())) throw new Error(MSG_TEMPORADA.rodadaNaoComecou)
@@ -132,6 +135,11 @@ function pendentesDaRodada(base: BaseTemporadaLocal, liga: Liga): string[] {
 }
 
 /** Sala sem registro (rodada aberta antes desta regra) conta como comecada. */
+/** A rodada atual ja comecou (ao vivo entre amigos so entra depois disso). */
+export function rodadaJaComecou(base: BaseTemporadaLocal, liga: Liga): boolean {
+  return rodadaComecou(base, liga, Date.now())
+}
+
 function rodadaComecou(base: BaseTemporadaLocal, liga: Liga, agora: number): boolean {
   const sala = salaDe(base, liga)
   return !sala || (sala.comecaEm !== null && sala.comecaEm <= agora)

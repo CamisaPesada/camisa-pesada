@@ -10,7 +10,8 @@ import { Tutor } from '../../componentes/Tutor'
 import { useDadosLiga } from '../../contexto/useDadosLiga'
 import { useFichasReais } from '../../contexto/useFichasReais'
 import { useJogo } from '../../contexto/useJogo'
-import { usePartidaAoVivo, type Velocidade } from '../../contexto/usePartidaAoVivo'
+import { usePartidaAoVivo, type OpcoesSincronia, type Velocidade } from '../../contexto/usePartidaAoVivo'
+import { textoDeEspera } from '../../lib/motor/sincronia'
 import { usePrancheta } from '../../contexto/usePrancheta'
 import type { CenarioPartida } from '../../lib/desenhoPartida'
 import { lerRegiao } from '../../lib/estadio/cenario'
@@ -164,6 +165,8 @@ interface PropsAoVivo {
   aoTerminar?: (resultado: ResultadoPartida, comandos: ReadonlyArray<{ passo: number; comando: Comando }>) => void
   /** Rodape do Pos-jogo (o campeonato mostra se o resultado foi gravado). */
   rodapePosJogo?: ReactNode
+  /** Jogo ao vivo entre amigos (os dois comandam; lib/motor/sincronia.ts). */
+  sincronia?: OpcoesSincronia
 }
 
 function OrdemBatedores({ ordem, nomes, aoConfirmar }: { ordem: readonly string[]; nomes: ReadonlyMap<string, string>; aoConfirmar: (o: string[]) => void }) {
@@ -245,7 +248,7 @@ function PlacarDisputa({ disputa, siglas, cores, nomes, humano }: { disputa: Dis
   )
 }
 
-export function AoVivo({ times, clubes, uniformes, ctx, chave, humano, aoSair, aoRevanche, aoNovoJogo, rotulo = 'Amistoso', soAssistir = false, ritmoFixo = false, aoTerminar, rodapePosJogo }: PropsAoVivo) {
+export function AoVivo({ times, clubes, uniformes, ctx, chave, humano, aoSair, aoRevanche, aoNovoJogo, rotulo = 'Amistoso', soAssistir = false, ritmoFixo = false, aoTerminar, rodapePosJogo, sincronia }: PropsAoVivo) {
   const [trocasAbertas, setTrocasAbertas] = useState(false)
   const [revelando, setRevelando] = useState<Evento | null>(null)
   const [ordemEntregue, setOrdemEntregue] = useState(false)
@@ -267,12 +270,26 @@ export function AoVivo({ times, clubes, uniformes, ctx, chave, humano, aoSair, a
     return soAssistir && p?.tipo !== 'apito' ? null : p
   }, [humano, soAssistir])
   const pararEm = useCallback((m: Motor) => pendenciaAgora(m) !== null, [pendenciaAgora])
-  // A revelacao do penalti segura o proximo passo; a janela de trocas pausa ate a animacao
-  const jogo = usePartidaAoVivo(times, ctx, chave, humano, pararEm, revelando !== null, trocasAbertas)
+  // Cobranca pedida pelo tecnico: o passo que vier com as escolhas do duelo vira a revelacao
+  const cobrou = useRef(false)
+  const aoPassar = useCallback((novos: readonly Evento[]) => {
+    if (!cobrou.current) return
+    const e = [...novos].reverse().find((x) => x.escolhasPenalti)
+    if (!e) return
+    cobrou.current = false
+    setRevelando(e)
+  }, [])
+  // A revelacao do penalti segura o proximo passo; a janela de trocas pausa ate a animacao (no jogo
+  // entre amigos ninguem pausa: a troca vale no proximo lance)
+  const jogo = usePartidaAoVivo(times, ctx, chave, humano, pararEm, revelando !== null, trocasAbertas && !ritmoFixo, aoPassar, sincronia)
+  const sinc = jogo.sincronia
   const { motor, ultimos, revelados, emLance, emReplay, avancar, tv } = jogo
   const estado = motor.estado()
   // O tecnico so decide depois que o lance termina de passar na tela
-  const pendencia = emLance ? null : pendenciaAgora(motor)
+  // Esperando o outro tecnico fechar o lance: nada para decidir ate o passo ser jogado
+  const pendencia = emLance || sinc?.esperando ? null : pendenciaAgora(motor)
+  const outroLado: Lado = humano === 0 ? 1 : 0
+  const motivoEspera = sinc?.esperando && !emLance ? (pendenciaAgora(motor)?.tipo ?? 'lance') : null
   const fichas = useMemo(() => new Map<string, JogadorPartida>([...times[0].titulares, ...times[0].reservas, ...times[1].titulares, ...times[1].reservas].map((j) => [j.id, j])), [times])
   const nomes = useMemo(() => new Map([...fichas.values()].map((j) => [j.id, j.nome])), [fichas])
 
@@ -318,10 +335,9 @@ export function AoVivo({ times, clubes, uniformes, ctx, chave, humano, aoSair, a
   }, [])
 
   const cobrar = useCallback(() => {
+    cobrou.current = true
     avancar()
-    const ultimo = [...motor.eventos()].reverse().find((e) => e.escolhasPenalti)
-    if (ultimo) setRevelando(ultimo)
-  }, [avancar, motor])
+  }, [avancar])
 
   const cenario: CenarioPartida = useMemo(
     () => ({ clima: ctx.clima, gramado: ctx.gramado, seed: ctx.seed, cores: [[uniformes[0].cores[0], uniformes[0].cores[1]], [uniformes[1].cores[0], uniformes[1].cores[1]]] }),
@@ -460,7 +476,7 @@ export function AoVivo({ times, clubes, uniformes, ctx, chave, humano, aoSair, a
           >
             <Radar size={12} aria-hidden /> Radar
           </button>
-          {jogo.temReplay && (
+          {jogo.temReplay && !ritmoFixo && (
             <button
               type="button"
               className="botao-pixel fantasma ml-auto !px-2 !py-1 !text-[12px]"
@@ -498,6 +514,11 @@ export function AoVivo({ times, clubes, uniformes, ctx, chave, humano, aoSair, a
             {!gol && balao && (
               <p className="entrar-pixel pointer-events-none absolute left-1/2 top-3 -translate-x-1/2 border-4 border-sombra bg-papel px-2 font-texto text-[14px] font-extrabold text-tinta">{BALAO[balao.tipo]}</p>
             )}
+            {motivoEspera && (
+              <p role="status" className="aparecer-devagar pointer-events-none absolute left-1/2 top-1/2 max-w-[90%] -translate-x-1/2 -translate-y-1/2 border-4 border-sombra bg-papel px-3 py-2 text-center font-texto text-[15px] font-extrabold text-tinta">
+                {textoDeEspera(siglas[outroLado], motivoEspera === 'ordem' ? 'lance' : motivoEspera)}
+              </p>
+            )}
             {pendencia?.tipo === 'apito' && (
               <div className="absolute inset-0 flex flex-col items-center justify-center gap-2 bg-black/45 p-2 text-center">
                 <p className="titulo-pixel text-[34px] text-white drop-shadow-[3px_3px_0_#000]">
@@ -510,6 +531,8 @@ export function AoVivo({ times, clubes, uniformes, ctx, chave, humano, aoSair, a
                       ? `${efeitoDoClima(ctx.clima)} Empatou? Decide nos pênaltis!`
                       : soAssistir
                         ? `${efeitoDoClima(ctx.clima)} Vale 3 pontos! Os dois times jogam pela Prancheta e o Auxiliar Técnico.`
+                        : sincronia
+                          ? `${efeitoDoClima(ctx.clima)} Vale 3 pontos! Os dois técnicos comandam ao vivo: o jogo começa quando os dois entrarem em campo.`
                         : `${efeitoDoClima(ctx.clima)} Vale 3 pontos!`}
                 </p>
                 <button type="button" className="botao-pixel verde grande pulso-pixel" onClick={() => jogo.avancar()}>
@@ -560,6 +583,28 @@ export function AoVivo({ times, clubes, uniformes, ctx, chave, humano, aoSair, a
             )}
           </TransmissaoAoVivo>
           {ferramentasDeTeste && <LaboratorioTransmissao visual={laboratorio} aoMudar={setLaboratorio} />}
+          {sinc && (sinc.foraDoComando || sinc.outroAusente || sinc.versaoDiferente || sinc.erro || sinc.adiadas > 0) && (
+            <div className="caixa-rpg space-y-2 !p-2" aria-label="Jogo ao vivo entre técnicos">
+              {sinc.foraDoComando && (
+                <div className="flex flex-wrap items-center gap-2">
+                  <p className="flex-1 font-texto text-[14px] font-bold text-perigo">Você demorou e o Auxiliar Técnico assumiu o seu time.</p>
+                  <button type="button" className="botao-pixel verde" onClick={sinc.voltarAoComando}>
+                    Voltar ao comando
+                  </button>
+                </div>
+              )}
+              {sinc.outroAusente && (
+                <p className="font-texto text-[14px]">
+                  O técnico do <strong>{siglas[outroLado]}</strong> sumiu: o Auxiliar Técnico dele está no comando. Se ele voltar, retoma dali.
+                </p>
+              )}
+              {sinc.versaoDiferente && (
+                <p className="font-texto text-[14px] font-bold text-perigo">Vocês estão com versões diferentes do jogo: os dois precisam recarregar a página (F5) para o jogo ficar igual.</p>
+              )}
+              {sinc.adiadas > 0 && <p className="font-texto text-[13px] text-apagado">Sua ordem vale no próximo lance.</p>}
+              {sinc.erro && !sinc.foraDoComando && <p className="font-texto text-[13px] text-perigo">{sinc.erro} Tentando de novo...</p>}
+            </div>
+          )}
           {aviso && (
             <p role="alert" className="border-4 border-perigo-vivo bg-papel px-2 py-1 font-texto text-[14px] font-bold text-tinta">
               {aviso}

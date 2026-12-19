@@ -23,6 +23,7 @@ import type { Clube, Jogador, LancamentoExtrato, Liga, LigaResumo, NovaLiga, Par
 import { carregarBanco } from './bancoReal'
 import * as mercadoLocal from './mercadoLocal'
 import * as temporadaLocal from './temporadaLocal'
+import { assumirAusenteAoVivo, entrarAoVivo, sincronizarAoVivo } from './aoVivoLocal'
 import type { MercadoLocal } from './mercadoLocal'
 import { comDebounce, gerarCodigoLiga, gerarId, type Repositorio } from './repositorio'
 
@@ -642,6 +643,30 @@ export function criarRepoLocal(): Repositorio {
     },
     ouvirSalaDaRodada(ligaId, aoMudar) {
       return this.ouvirLiga(ligaId, aoMudar)
+    },
+    async aoVivoEntrar(partidaId, versao) {
+      const banco = lerBanco()
+      const r = entrarAoVivo(banco, partidaId, versao, perfilDaSessao(), (liga) => temporadaLocal.rodadaJaComecou(banco, liga))
+      gravarBanco(banco)
+      return r
+    },
+    async aoVivoSincronizar(partidaId, comandos, selar, desde) {
+      const banco = lerBanco()
+      const r = sincronizarAoVivo(banco, partidaId, comandos, selar, desde, perfilDaSessao())
+      gravarBanco(banco)
+      return r
+    },
+    async aoVivoAssumirAusente(partidaId) {
+      const banco = lerBanco()
+      const r = assumirAusenteAoVivo(banco, partidaId, perfilDaSessao())
+      gravarBanco(banco)
+      return r
+    },
+    ouvirAoVivo(partidaId, aoMudar) {
+      if (typeof BroadcastChannel === 'undefined') return { avisar: () => undefined, parar: () => undefined }
+      const c = new BroadcastChannel(`camisapesada_local_ao_vivo_${partidaId}`)
+      c.onmessage = () => aoMudar()
+      return { avisar: () => c.postMessage('mudou'), parar: () => c.close() }
     },
     async listarTrofeus(ligaId) {
       return (lerBanco().trofeus ?? []).filter((t) => t.ligaId === ligaId).map((t) => ({ ...t }))

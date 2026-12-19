@@ -1,6 +1,8 @@
 // Contrato unico de acesso a dados. Duas implementacoes:
 //  * repoSupabase: modo oficial (online, multiplayer, Realtime gratuito)
 //  * repoLocal: modo de teste sem chaves (localStorage + BroadcastChannel entre abas)
+import type { RespostaAoVivo } from './aoVivoLocal'
+import type { Comando } from '../lib/motor/tipos'
 import type {
   Arquetipo,
   Clube,
@@ -107,6 +109,15 @@ export interface Repositorio {
   comecarRodadaSemQuemFalta(ligaId: string): Promise<void>
   /** Assina a Sala da Rodada. Retorna a funcao de cancelamento. */
   ouvirSalaDaRodada(ligaId: string, aoMudar: () => void): () => void
+  // ---- Partida ao vivo entre amigos (regras em lib/motor/sincronia; funcoes ao_vivo_* no banco) ----
+  /** Entra (ou volta) no jogo ao vivo: devolve o lado, as fronteiras e todas as ordens ja dadas. */
+  aoVivoEntrar(partidaId: string, versao: string): Promise<RespostaAoVivo>
+  /** Manda ordens (valem no passo seguinte a fronteira), fecha a fronteira e devolve as ordens desde um passo. */
+  aoVivoSincronizar(partidaId: string, comandos: readonly Comando[], selar: number | null, desde: number): Promise<RespostaAoVivo>
+  /** O outro sumiu: o Auxiliar assume o time dele (o banco confere o tempo sem sinal). */
+  aoVivoAssumirAusente(partidaId: string): Promise<RespostaAoVivo>
+  /** Aviso rapido entre os dois navegadores ("mandei ordem", "fechei o passo"): so acorda a consulta. */
+  ouvirAoVivo(partidaId: string, aoMudar: () => void): { avisar: () => void; parar: () => void }
   // ---- Fim de temporada ----
   /** Trofeus de todas as temporadas da liga (Sala de Trofeus e Historico de Campeoes). */
   listarTrofeus(ligaId: string): Promise<Trofeu[]>

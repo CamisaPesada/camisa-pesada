@@ -2787,8 +2787,8 @@ end;
 $$;
 
 -- Fim do jogo de um tecnico. Quem pode gravar: um dos dois tecnicos do jogo; o criador da liga
--- pode gravar pelo amigo que nao jogou (pela Prancheta). Jogo entre dois amigos e sempre pela
--- Prancheta (automatico), porque a partida ao vivo entre amigos ainda nao existe.
+-- pode gravar pelo amigo que nao jogou (pela Prancheta). Jogo entre dois amigos vale ao vivo (com a
+-- linha em partidas_ao_vivo: os dois entraram em campo) ou pela Prancheta (automatico).
 create or replace function public.registrar_partida(p_partida uuid, p_resultado jsonb)
 returns public.partidas
 language plpgsql
@@ -2823,8 +2823,9 @@ begin
       raise exception 'Só os técnicos do jogo registram o resultado.';
     end if;
   end if;
-  if v_dono_m is not null and v_dono_v is not null and not v_auto then
-    raise exception 'Jogo entre amigos é pela Prancheta (a partida ao vivo entre amigos ainda não chegou).';
+  if v_dono_m is not null and v_dono_v is not null and not v_auto
+     and not exists (select 1 from public.partidas_ao_vivo where partida_id = p_partida) then
+    raise exception 'Jogo entre amigos é ao vivo (os dois entram em campo) ou pela Prancheta.';
   end if;
   if v_p.status = 'encerrada' then
     raise exception 'Este jogo já terminou.';
@@ -3751,6 +3752,280 @@ as $$
 $$;
 
 -- ---------------------------------------------------------------------
+-- 11j. PARTIDA AO VIVO ENTRE AMIGOS (pedido do dono em 2026-12-19; regras puras em
+--      src/lib/motor/sincronia.ts, que fazem a MESMA conta)
+-- ---------------------------------------------------------------------
+-- Os dois navegadores rodam o mesmo motor (deterministico): o banco so guarda as ordens de cada
+-- tecnico com o passo em que valem e a "fronteira" de cada lado (ate que passo ele ja mandou tudo).
+-- Ordem nova vale no passo seguinte a fronteira de quem manda; ninguem joga o passo k antes das
+-- duas fronteiras chegarem em k. Quem some vira "ausente" (o Auxiliar assume) e pode voltar.
+-- As escolhas do duelo de penalti so aparecem para o outro depois que os dois fecharam o passo.
+-- Tabelas sem policy de leitura: tudo passa pelas funcoes abaixo.
+create table if not exists public.partidas_ao_vivo (
+  partida_id uuid primary key references public.partidas (id) on delete cascade,
+  liga_id uuid not null references public.ligas (id) on delete cascade,
+  fronteira_mandante integer not null default -1,
+  fronteira_visitante integer not null default -1,
+  ausente_mandante boolean not null default false,
+  ausente_visitante boolean not null default false,
+  versao_mandante text,
+  versao_visitante text,
+  sinal_mandante timestamptz,
+  sinal_visitante timestamptz,
+  fechou_mandante timestamptz,
+  fechou_visitante timestamptz,
+  criado_em timestamptz not null default now(),
+  constraint partidas_ao_vivo_fronteiras check (fronteira_mandante between -1 and 2000 and fronteira_visitante between -1 and 2000)
+);
+create table if not exists public.partida_comandos (
+  id bigint generated always as identity primary key,
+  partida_id uuid not null references public.partidas (id) on delete cascade,
+  lado smallint not null,
+  passo integer not null,
+  comando jsonb not null,
+  criado_em timestamptz not null default now(),
+  constraint partida_comandos_lado_valido check (lado in (0, 1)),
+  constraint partida_comandos_passo_valido check (passo between 0 and 2000),
+  constraint partida_comandos_forma check (jsonb_typeof(comando) = 'object' and octet_length(comando::text) <= 2000)
+);
+create index if not exists partida_comandos_passo_idx on public.partida_comandos (partida_id, passo);
+alter table public.partidas_ao_vivo enable row level security;
+alter table public.partida_comandos enable row level security;
+
+-- Lado de quem pede no jogo (0 = mandante, 1 = visitante; null = nao e tecnico do jogo).
+create or replace function public.ao_vivo_lado(p_partida public.partidas)
+returns smallint
+language sql
+stable
+security definer
+set search_path = public
+as $$
+  select case
+    when auth.uid() is null then null
+    when (select dono_id from public.clubes where id = p_partida.mandante_id) = auth.uid() then 0::smallint
+    when (select dono_id from public.clubes where id = p_partida.visitante_id) = auth.uid() then 1::smallint
+  end;
+$$;
+
+-- Foto do jogo para quem pergunta: fronteiras, ausentes, versoes, tempo sem sinal e as ordens a
+-- partir de um passo (as secretas do outro so quando o passo ja foi fechado pelos dois).
+create or replace function public.ao_vivo_foto(v public.partidas_ao_vivo, p_lado smallint, p_desde integer)
+returns jsonb
+language sql
+stable
+security definer
+set search_path = public
+as $$
+  select jsonb_build_object(
+    'fronteiras', jsonb_build_array(v.fronteira_mandante, v.fronteira_visitante),
+    'ausentes', jsonb_build_array(v.ausente_mandante, v.ausente_visitante),
+    'versoes', jsonb_build_array(v.versao_mandante, v.versao_visitante),
+    'semSinal', jsonb_build_array(extract(epoch from clock_timestamp() - v.sinal_mandante), extract(epoch from clock_timestamp() - v.sinal_visitante)),
+    'parado', jsonb_build_array(extract(epoch from clock_timestamp() - v.fechou_mandante), extract(epoch from clock_timestamp() - v.fechou_visitante)),
+    'comandos', coalesce((
+      select jsonb_agg(jsonb_build_object('id', c.id, 'lado', c.lado, 'passo', c.passo, 'comando', c.comando) order by c.id)
+      from public.partida_comandos c
+      where c.partida_id = v.partida_id and c.passo >= greatest(coalesce(p_desde, 0), 0)
+        and (c.lado = p_lado
+          or (c.comando ->> 'tipo') not in ('penalti_batedor', 'penalti_goleiro')
+          or c.passo <= least(
+            case when v.ausente_mandante then 2147483647 else v.fronteira_mandante end,
+            case when v.ausente_visitante then 2147483647 else v.fronteira_visitante end))
+    ), '[]'::jsonb)
+  );
+$$;
+
+-- Entrar (ou voltar) no jogo ao vivo. Quem estava ausente retoma o comando a partir do passo em
+-- que o outro esta (o que passou foi do Auxiliar).
+create or replace function public.ao_vivo_entrar(p_partida uuid, p_versao text)
+returns jsonb
+language plpgsql
+security definer
+set search_path = public
+as $$
+declare
+  v_p public.partidas;
+  v_liga public.ligas;
+  v_lado smallint;
+  v public.partidas_ao_vivo;
+begin
+  if auth.uid() is null then
+    raise exception 'Entre com seu apelido antes de jogar.';
+  end if;
+  select * into v_p from public.partidas where id = p_partida for update;
+  if v_p.id is null then
+    raise exception 'Jogo não encontrado.';
+  end if;
+  v_lado := public.ao_vivo_lado(v_p);
+  if v_lado is null then
+    raise exception 'Só os técnicos do jogo entram em campo.';
+  end if;
+  if exists (select 1 from public.clubes where id in (v_p.mandante_id, v_p.visitante_id) and dono_id is null) then
+    raise exception 'O jogo ao vivo sincronizado é só entre dois técnicos.';
+  end if;
+  if v_p.status = 'encerrada' then
+    raise exception 'Este jogo já terminou.';
+  end if;
+  select * into v_liga from public.ligas where id = v_p.liga_id;
+  if v_liga.status <> 'temporada' or v_p.temporada <> v_liga.temporada_atual or v_p.rodada <> v_liga.rodada_atual then
+    raise exception 'Este jogo não é da rodada atual.';
+  end if;
+  if not public.rodada_comecou(v_p.liga_id, v_p.temporada, v_p.rodada) then
+    raise exception 'A rodada ainda não começou: todos clicam em "Estou pronto" na Sala da Rodada.';
+  end if;
+  insert into public.partidas_ao_vivo (partida_id, liga_id) values (p_partida, v_p.liga_id) on conflict do nothing;
+  select * into v from public.partidas_ao_vivo where partida_id = p_partida for update;
+  if v_lado = 0 then
+    update public.partidas_ao_vivo set
+      versao_mandante = left(coalesce(p_versao, ''), 60),
+      sinal_mandante = clock_timestamp(),
+      fronteira_mandante = case when ausente_mandante then greatest(fronteira_mandante, fronteira_visitante) else fronteira_mandante end,
+      ausente_mandante = false
+    where partida_id = p_partida returning * into v;
+  else
+    update public.partidas_ao_vivo set
+      versao_visitante = left(coalesce(p_versao, ''), 60),
+      sinal_visitante = clock_timestamp(),
+      fronteira_visitante = case when ausente_visitante then greatest(fronteira_visitante, fronteira_mandante) else fronteira_visitante end,
+      ausente_visitante = false
+    where partida_id = p_partida returning * into v;
+  end if;
+  return public.ao_vivo_foto(v, v_lado, 0) || jsonb_build_object('lado', v_lado);
+end;
+$$;
+
+-- Conversa do navegador com o banco: manda as ordens novas (valem no passo seguinte a fronteira),
+-- fecha a fronteira (p_selar, um passo por vez) e devolve a foto a partir de p_desde. Sem ordens e
+-- sem fechar, e so o sinal de vida.
+create or replace function public.ao_vivo_sincronizar(p_partida uuid, p_comandos jsonb, p_selar integer, p_desde integer)
+returns jsonb
+language plpgsql
+security definer
+set search_path = public
+as $$
+declare
+  v_p public.partidas;
+  v_lado smallint;
+  v public.partidas_ao_vivo;
+  v_fronteira integer;
+  v_item jsonb;
+  v_qtd integer;
+  v_passo integer := null;
+begin
+  if auth.uid() is null then
+    raise exception 'Entre com seu apelido antes de jogar.';
+  end if;
+  select * into v_p from public.partidas where id = p_partida;
+  v_lado := case when v_p.id is null then null else public.ao_vivo_lado(v_p) end;
+  if v_lado is null then
+    raise exception 'Só os técnicos do jogo entram em campo.';
+  end if;
+  select * into v from public.partidas_ao_vivo where partida_id = p_partida for update;
+  if v.partida_id is null then
+    raise exception 'Entre em campo antes de mandar ordens.';
+  end if;
+  if (v_lado = 0 and v.ausente_mandante) or (v_lado = 1 and v.ausente_visitante) then
+    raise exception 'O Auxiliar assumiu o seu time: entre de novo no jogo para voltar ao comando.';
+  end if;
+  v_fronteira := case when v_lado = 0 then v.fronteira_mandante else v.fronteira_visitante end;
+  if jsonb_typeof(coalesce(p_comandos, '[]'::jsonb)) <> 'array' or jsonb_array_length(coalesce(p_comandos, '[]'::jsonb)) > 10 then
+    raise exception 'Ordens inválidas.';
+  end if;
+  if jsonb_array_length(coalesce(p_comandos, '[]'::jsonb)) > 0 then
+    if v_p.status = 'encerrada' then
+      raise exception 'Este jogo já terminou.';
+    end if;
+    v_passo := v_fronteira + 1;
+    select count(*) into v_qtd from public.partida_comandos where partida_id = p_partida and lado = v_lado and passo = v_passo;
+    if v_qtd + jsonb_array_length(p_comandos) > 20 then
+      raise exception 'Ordens demais no mesmo lance.';
+    end if;
+    for v_item in select * from jsonb_array_elements(p_comandos) loop
+      if jsonb_typeof(v_item) <> 'object' or octet_length(v_item::text) > 2000
+         or coalesce(v_item ->> 'tipo', '') not in ('substituir', 'tatica', 'plano', 'carta', 'prelecao', 'penalti_batedor', 'penalti_goleiro',
+           'ordem_penaltis', 'mind_game', 'trocar_posicao', 'batedores', 'marcacao_individual')
+         or jsonb_typeof(v_item -> 'time') is distinct from 'number' or (v_item ->> 'time')::numeric <> v_lado then
+        raise exception 'Ordem inválida.';
+      end if;
+      insert into public.partida_comandos (partida_id, lado, passo, comando) values (p_partida, v_lado, v_passo, v_item);
+    end loop;
+  end if;
+  if p_selar is not null then
+    if p_selar > v_fronteira + 1 then
+      raise exception 'Lance fora de ordem.';
+    end if;
+    if p_selar > v_fronteira then
+      if v_lado = 0 then
+        update public.partidas_ao_vivo set fronteira_mandante = p_selar, fechou_mandante = clock_timestamp() where partida_id = p_partida;
+      else
+        update public.partidas_ao_vivo set fronteira_visitante = p_selar, fechou_visitante = clock_timestamp() where partida_id = p_partida;
+      end if;
+    end if;
+  end if;
+  if v_lado = 0 then
+    update public.partidas_ao_vivo set sinal_mandante = clock_timestamp() where partida_id = p_partida returning * into v;
+  else
+    update public.partidas_ao_vivo set sinal_visitante = clock_timestamp() where partida_id = p_partida returning * into v;
+  end if;
+  return public.ao_vivo_foto(v, v_lado, p_desde) || jsonb_build_object('lado', v_lado, 'passoDosComandos', v_passo);
+end;
+$$;
+
+-- O outro sumiu (45 s sem sinal) ou esta parado ha 90 s no mesmo lance enquanto voce espera: o
+-- Auxiliar assume o time dele e o jogo segue. Ele volta ao comando com ao_vivo_entrar.
+create or replace function public.ao_vivo_assumir_ausente(p_partida uuid)
+returns jsonb
+language plpgsql
+security definer
+set search_path = public
+as $$
+declare
+  v_p public.partidas;
+  v_lado smallint;
+  v public.partidas_ao_vivo;
+  v_sinal timestamptz;
+  v_dele integer;
+  v_minha integer;
+  v_fechei timestamptz;
+begin
+  if auth.uid() is null then
+    raise exception 'Entre com seu apelido antes de jogar.';
+  end if;
+  select * into v_p from public.partidas where id = p_partida;
+  v_lado := case when v_p.id is null then null else public.ao_vivo_lado(v_p) end;
+  if v_lado is null then
+    raise exception 'Só os técnicos do jogo entram em campo.';
+  end if;
+  select * into v from public.partidas_ao_vivo where partida_id = p_partida for update;
+  if v.partida_id is null then
+    raise exception 'Entre em campo antes de mandar ordens.';
+  end if;
+  if (v_lado = 0 and v.ausente_visitante) or (v_lado = 1 and v.ausente_mandante) then
+    return public.ao_vivo_foto(v, v_lado, 2147483647) || jsonb_build_object('lado', v_lado);
+  end if;
+  if v_lado = 0 then
+    v_sinal := v.sinal_visitante; v_dele := v.fronteira_visitante; v_minha := v.fronteira_mandante; v_fechei := v.fechou_mandante;
+  else
+    v_sinal := v.sinal_mandante; v_dele := v.fronteira_mandante; v_minha := v.fronteira_visitante; v_fechei := v.fechou_visitante;
+  end if;
+  if not (
+    coalesce(v_sinal, v.criado_em) < clock_timestamp() - interval '45 seconds'
+    or (v_minha > v_dele and v_fechei < clock_timestamp() - interval '90 seconds')
+  ) then
+    raise exception 'O outro técnico ainda está no jogo.';
+  end if;
+  -- Ordens dele que ainda nao valiam (passo nao fechado) caem: o Auxiliar comanda dali em diante
+  delete from public.partida_comandos where partida_id = p_partida and lado = 1 - v_lado and passo > v_dele;
+  if v_lado = 0 then
+    update public.partidas_ao_vivo set ausente_visitante = true where partida_id = p_partida returning * into v;
+  else
+    update public.partidas_ao_vivo set ausente_mandante = true where partida_id = p_partida returning * into v;
+  end if;
+  return public.ao_vivo_foto(v, v_lado, 2147483647) || jsonb_build_object('lado', v_lado);
+end;
+$$;
+
+-- ---------------------------------------------------------------------
 -- 12. VIEW DE RESUMO DAS LIGAS (lobby e lista de ligas abertas)
 -- ---------------------------------------------------------------------
 create or replace view public.ligas_resumo
@@ -3975,6 +4250,15 @@ revoke all on function public.marcar_pronto_rodada(uuid, boolean) from public, a
 grant execute on function public.marcar_pronto_rodada(uuid, boolean) to authenticated;
 revoke all on function public.comecar_rodada_sem_quem_falta(uuid) from public, anon;
 grant execute on function public.comecar_rodada_sem_quem_falta(uuid) to authenticated;
+-- Partida ao vivo entre amigos: entrar, sincronizar e assumir quem sumiu
+revoke all on function public.ao_vivo_lado(public.partidas) from public, anon, authenticated;
+revoke all on function public.ao_vivo_foto(public.partidas_ao_vivo, smallint, integer) from public, anon, authenticated;
+revoke all on function public.ao_vivo_entrar(uuid, text) from public, anon;
+grant execute on function public.ao_vivo_entrar(uuid, text) to authenticated;
+revoke all on function public.ao_vivo_sincronizar(uuid, jsonb, integer, integer) from public, anon;
+grant execute on function public.ao_vivo_sincronizar(uuid, jsonb, integer, integer) to authenticated;
+revoke all on function public.ao_vivo_assumir_ausente(uuid) from public, anon;
+grant execute on function public.ao_vivo_assumir_ausente(uuid) to authenticated;
 revoke all on function public.sair_da_liga(uuid) from public, anon;
 grant execute on function public.sair_da_liga(uuid) to authenticated;
 revoke all on function public.definir_arquetipo(uuid, text) from public, anon;
@@ -4015,6 +4299,8 @@ to authenticated;
 grant insert, delete on public.ligas, public.clubes, public.jogadores to authenticated;
 -- perfis_segredos: nenhuma permissao de proposito (somente funcoes security definer)
 -- leilao_lances_automaticos: nenhuma permissao de proposito (teto secreto; somente funcoes security definer)
+-- partidas_ao_vivo e partida_comandos: nenhuma permissao de proposito (escolhas secretas do penalti;
+-- somente as funcoes ao_vivo_*)
 
 -- ---------------------------------------------------------------------
 -- 15. REALTIME GRATUITO (WebSockets) — tabelas que emitem eventos
