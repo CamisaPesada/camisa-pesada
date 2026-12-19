@@ -1,6 +1,6 @@
 // Aba 1 da Sede: identidade do clube, proximo adversario, Gazeta, Sala de Trofeus e resumo do elenco.
 import { AvisoVermelho } from '../../componentes/AvisoVermelho'
-import { CalendarDays, Hammer, Newspaper, Trophy } from 'lucide-react'
+import { CalendarDays, ClipboardList, Hammer, Newspaper, Swords, Target, Trophy } from 'lucide-react'
 import { useState } from 'react'
 import { CamisaPixel } from '../../componentes/CamisaPixel'
 import { Dica } from '../../componentes/Dica'
@@ -13,6 +13,7 @@ import { ELENCO_MINIMO } from '../../lib/economia'
 import { formatarDinheiro } from '../../lib/formatacao'
 import { UF_POR_SIGLA } from '../../lib/geografia'
 import { situacaoEdicao } from '../../lib/identidadeClube'
+import { novaSeedAleatoria } from '../../lib/prng'
 import { navegar } from '../../lib/rota'
 import { NOME_POSICAO, POSICOES, type Clube, type Jogador, type LigaResumo } from '../../tipos/dominio'
 
@@ -211,6 +212,66 @@ function SalaDeTrofeus({ clube }: { clube: Clube }) {
   )
 }
 
+function CardJogoTreino({ clube, liga, clubes }: { clube: Clube; liga: LigaResumo; clubes: Clube[] }) {
+  // Adversarios: a propria serie primeiro (os mais fortes em cima), depois as outras
+  const opcoes = clubes
+    .filter((c) => c.id !== clube.id)
+    .sort((a, b) => Number(b.divisao === clube.divisao) - Number(a.divisao === clube.divisao) || a.divisao.localeCompare(b.divisao) || (b.forcaReal ?? 0) - (a.forcaReal ?? 0))
+  const [rivalId, setRivalId] = useState(opcoes[0]?.id ?? '')
+  const [mando, setMando] = useState<'casa' | 'fora'>('casa')
+  const rival = clubes.find((c) => c.id === rivalId)
+  return (
+    <section className="caixa-rpg" aria-label="Prancheta e amistoso">
+      <h3 className="titulo-pixel mb-2 flex items-center gap-2 text-[20px] text-ouro">
+        <ClipboardList size={14} /> Prancheta & Jogo-treino
+      </h3>
+      <p className="mb-3 font-texto text-[14px]">
+        Monte 3 planos táticos, escolha os batedores e as regras do Auxiliar. Depois teste tudo num amistoso ao vivo contra qualquer clube da liga
+        (não vale pontos nem dinheiro).
+      </p>
+      <div className="flex flex-wrap items-end gap-2">
+        <button type="button" className="botao-pixel azul" onClick={() => navegar({ tela: 'prancheta', ligaId: liga.id })}>
+          <ClipboardList size={14} strokeWidth={3} /> Prancheta Tática
+        </button>
+        <label className="flex min-w-[200px] flex-1 flex-col gap-1 font-texto text-[13px] font-extrabold">
+          Adversário
+          <select className="campo-pixel !py-1" value={rivalId} onChange={(e) => setRivalId(e.target.value)} aria-label="Adversário do amistoso">
+            {opcoes.map((c) => (
+              <option key={c.id} value={c.id}>
+                {c.nome} (Série {c.divisao}{c.forcaReal ? ` • força ${Math.round(c.forcaReal)}` : ''}{c.donoId ? ' • amigo' : ''})
+              </option>
+            ))}
+          </select>
+        </label>
+        <div className="flex gap-1" role="group" aria-label="Mando do amistoso">
+          <button type="button" className="aba-pixel !text-[13px]" aria-pressed={mando === 'casa'} onClick={() => setMando('casa')}>
+            Em casa
+          </button>
+          <button type="button" className="aba-pixel !text-[13px]" aria-pressed={mando === 'fora'} onClick={() => setMando('fora')}>
+            Fora
+          </button>
+        </div>
+        <button
+          type="button"
+          className="botao-pixel verde"
+          disabled={!rival}
+          onClick={() => rival && navegar({ tela: 'amistoso', ligaId: liga.id, rivalId: rival.id, seed: novaSeedAleatoria(), mando, soPenaltis: false })}
+        >
+          <Swords size={14} strokeWidth={3} /> Jogar amistoso
+        </button>
+        <button
+          type="button"
+          className="botao-pixel"
+          disabled={!rival}
+          onClick={() => rival && navegar({ tela: 'amistoso', ligaId: liga.id, rivalId: rival.id, seed: novaSeedAleatoria(), mando, soPenaltis: true })}
+        >
+          <Target size={14} strokeWidth={3} /> Treino de pênaltis
+        </button>
+      </div>
+    </section>
+  )
+}
+
 function ResumoElenco({ clube, elenco }: { clube: Clube; elenco: Jogador[] }) {
   const folha = elenco.reduce((s, j) => s + j.salario, 0)
   const media = elenco.length ? Math.round(elenco.reduce((s, j) => s + j.overall, 0) / elenco.length) : 0
@@ -257,6 +318,7 @@ export function AbaSedeTime({ clube, liga, clubes, elenco, livres }: Props) {
       <div className="space-y-6">
         <AvisoVermelho caixa={clube.caixa} rodadasNoVermelho={clube.rodadasNoVermelho} />
         <CardProximoAdversario clube={clube} liga={liga} clubes={clubes} />
+        <CardJogoTreino clube={clube} liga={liga} clubes={clubes} />
         <CardGazeta clube={clube} liga={liga} clubes={clubes} livres={livres} />
         <ResumoElenco clube={clube} elenco={elenco} />
       </div>

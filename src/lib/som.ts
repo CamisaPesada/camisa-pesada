@@ -1,5 +1,5 @@
 // Audio 16-bit procedural via Web Audio API (sem arquivos externos).
-// Marco 1: sons de interface. Apito, trave, gol e martelo do leilao entram nos proximos marcos.
+// Sons de interface, leilao, fogos e da partida (apito, trave, gol e torcida).
 
 const CHAVE_MUDO = 'camisapesada_mudo'
 let contexto: AudioContext | null = null
@@ -159,6 +159,30 @@ export const som = {
     ruido(0.16, 0.08, 0.08, 'lowpass', 900)
     nota(147, 0.16, 0.1, 0.05, 'triangle')
   },
+  /** Apito do arbitro: `vezes` silvos curtos (3 = fim de jogo). */
+  apito: (vezes = 1) => {
+    for (let i = 0; i < vezes; i++) {
+      const t = i * 0.32
+      nota(2490, t, i === vezes - 1 ? 0.42 : 0.2, 0.035, 'square')
+      nota(2640, t + 0.01, i === vezes - 1 ? 0.4 : 0.18, 0.02, 'square')
+      ruido(t, 0.2, 0.02, 'bandpass', 2600)
+    }
+  },
+  /** Explosao do gol: rede, torcida e o "GOOOL" de fanfarra curta. */
+  gol: () => {
+    ruido(0, 0.18, 0.09, 'lowpass', 500)
+    ruido(0.1, 1.6, 0.07, 'bandpass', 1100)
+    for (const [f, t, d] of [[523, 0.1, 0.12], [659, 0.22, 0.12], [784, 0.34, 0.12], [1047, 0.46, 0.5]] as const) nota(f, t, d, 0.06)
+    nota(131, 0.1, 0.8, 0.1, 'triangle')
+  },
+  /** Bola na trave: o "plem" metalico. */
+  trave: () => {
+    nota(1568, 0, 0.35, 0.05, 'triangle')
+    nota(2093, 0, 0.25, 0.03, 'square')
+    ruido(0, 0.06, 0.05, 'highpass', 3000)
+  },
+  /** Grito curto da torcida (defesa dificil, chance perdida). */
+  torcida: () => ruido(0, 0.7, 0.05, 'bandpass', 900),
   /** Estouro do fogo com estalinhos depois. */
   estouro: () => {
     ruido(0, 0.4, 0.1, 'lowpass', 900)
