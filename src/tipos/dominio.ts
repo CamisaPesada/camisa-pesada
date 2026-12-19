@@ -318,8 +318,37 @@ export interface Jogador extends NovoJogador {
   suspensoRodadas?: number
   amarelosAcumulados?: number
   /** Temporada em que o contrato foi renovado (ou chegou pela multa): protegido da multa rescisoria nela. */
-  protegidoTemporada?: number | null
+  protegidoTemporada?: number | null  /** Temporadas completas no clube atual (zera quando troca de clube; use temporadasNoClubeAtual). */
+  temporadasNoClube?: number
+  /** Modo local: clube em que a contagem de temporadas foi feita (no banco, um gatilho zera a contagem). */
+  clubeDaContagem?: string
+  /** Legado escolhido para o idolo que vai se aposentar (4+ temporadas no clube). */
+  legadoEscolha?: TipoLegado | null
 }
+
+export type TipoLegado = 'camisa_aposentada' | 'auxiliar_tecnico'
+
+/** Idolo do Legado (Sala de Trofeus; o Auxiliar Tecnico da bonus na posicao dele). */
+export interface IdoloLegado {
+  id: string
+  clubeId: string
+  nome: string
+  posicao: Posicao
+  numeroCamisa: number | null
+  temporadas: number
+  tipo: TipoLegado
+  temporada: number
+}
+
+export type OrigemRivalidade = 'mata_mata' | 'leilao' | 'disputa_acirrada'
+
+/** Rivalidade organica (classico): dobra a bilheteria e esquenta o jogo. */
+export interface Rivalidade {
+  clubeAId: string
+  clubeBId: string
+  origem: OrigemRivalidade
+}
+
 
 /** Clube gerado (IA ou vaga) antes de ir para o banco. */
 export interface NovoClube {

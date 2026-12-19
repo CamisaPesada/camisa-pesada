@@ -92,12 +92,15 @@ export function useRodada(
 
   const jogarPelaPrancheta = useCallback(
     async (jogos: readonly Partida[]) => {
-      if (!fichas) return
+      if (!fichas || !liga) return
       setOcupado(true)
       setErro(null)
       try {
+        const [rivalidades, legado] = await Promise.all([repo.listarRivalidades(liga.id), repo.listarLegado(liga.id)])
         for (const p of jogos) {
-          const r = jogoPelaPranchetaDe(p, (id) => porId.get(id), elenco, partidas)
+          // Pre-jogo (viagem, rituais, coletiva): a bola ja rolou, entao os dois lados estao abertos
+          const preparos = await repo.preparosDoJogo(p.id)
+          const r = jogoPelaPranchetaDe(p, (id) => porId.get(id), elenco, partidas, { preparos, rivalidades, legado })
           if (r) await repo.registrarPartida(p.id, r)
         }
       } catch (e) {
@@ -106,7 +109,7 @@ export function useRodada(
         setOcupado(false)
       }
     },
-    [repo, fichas, porId, elenco, partidas],
+    [repo, liga, fichas, porId, elenco, partidas],
   )
 
   // Fecha sozinha quando o ultimo tecnico termina (uma tentativa por rodada neste navegador)

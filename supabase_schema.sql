@@ -2382,6 +2382,7 @@ declare
   v_obra_setor text;
   v_obra_restantes integer;
   v_novo_nivel integer;
+  v_custo record;
 begin
   select * into v_liga from public.ligas where id = p_liga for update;
   if v_liga.id is null then
@@ -2436,9 +2437,14 @@ begin
     -- + bilheteria (so em casa)
     if v_partida.mandante_id = v_clube.id then
       v_valor := public.financas_bilheteria(v_clube.divisao, v_clube.estadio_arquibancada, v_clube.obra_setor = 'arquibancada');
+      -- Marco 6: classico (rivalidade) dobra a bilheteria
+      if public.sao_rivais(p_liga, v_partida.mandante_id, v_partida.visitante_id) then
+        v_valor := v_valor * 2;
+      end if;
       v_caixa := v_caixa + v_valor;
       insert into public.extrato_financeiro (liga_id, clube_id, temporada, rodada, tipo, descricao, valor)
-      values (p_liga, v_clube.id, v_liga.temporada_atual, p_rodada, 'bilheteria', 'Bilheteria', v_valor);
+      values (p_liga, v_clube.id, v_liga.temporada_atual, p_rodada, 'bilheteria',
+              case when public.sao_rivais(p_liga, v_partida.mandante_id, v_partida.visitante_id) then 'Bilheteria (clássico)' else 'Bilheteria' end, v_valor);
     end if;
     -- - salarios (o Negociador paga 10% menos)
     select coalesce(sum(salario), 0) into v_valor from public.jogadores where clube_id = v_clube.id;
@@ -2449,6 +2455,14 @@ begin
       v_caixa := v_caixa - v_valor;
       insert into public.extrato_financeiro (liga_id, clube_id, temporada, rodada, tipo, descricao, valor)
       values (p_liga, v_clube.id, v_liga.temporada_atual, p_rodada, 'salarios', 'Salários da rodada', -v_valor);
+    end if;
+    -- Marco 6: - viagem (visitante a 100 km ou mais) e - Bicho Dobrado (custosDoPreJogo em preJogo.ts)
+    if v_partida.id is not null then
+      for v_custo in select * from public.pre_jogo_custos(v_partida.id, v_clube.id) loop
+        v_caixa := v_caixa - v_custo.valor;
+        insert into public.extrato_financeiro (liga_id, clube_id, temporada, rodada, tipo, descricao, valor)
+        values (p_liga, v_clube.id, v_liga.temporada_atual, p_rodada, v_custo.tipo, v_custo.descricao, -v_custo.valor);
+      end loop;
     end if;
     -- - parcela do emprestimo (a ultima e o saldo)
     if v_clube.emprestimo_plano is not null then
@@ -3020,6 +3034,8 @@ begin
   update public.ligas set rodada_atual = p_rodada + 1 where id = p_liga;
   -- Marco 5d: fases finais, trofeus, premiacao e o fim da temporada
   perform public.temporada_avancar_fases(p_liga);
+  -- Marco 6: confrontos de mata-mata e disputas de leilao viram classicos
+  perform public.rivalidades_atualizar(p_liga);
   return p_rodada + 1;
 end;
 $$;
@@ -3471,7 +3487,9 @@ begin
   if v_j.idade < 34 then
     raise exception 'Só jogadores de 34 anos ou mais podem se aposentar.';
   end if;
-  update public.jogadores set vai_aposentar = coalesce(p_aposentar, false) where id = p_jogador;
+  update public.jogadores set vai_aposentar = coalesce(p_aposentar, false),
+    legado_escolha = case when coalesce(p_aposentar, false) then legado_escolha end
+  where id = p_jogador;
 end;
 $$;
 
@@ -3548,6 +3566,13 @@ begin
   values (p_liga, v_liga.temporada_atual, (v_res -> 'A' -> 'podio' ->> 0)::uuid, (v_res -> 'B' -> 'podio' ->> 0)::uuid, v_art, v_res)
   on conflict (liga_id, temporada) do nothing;
 
+  -- Marco 6: Legado de Idolos (4 temporadas ou mais no clube, contando a que terminou)
+  insert into public.legado_idolos (liga_id, clube_id, jogador_id, nome, posicao, numero_camisa, temporadas, jogos, gols, tipo, bonus_overall, temporada)
+  select p_liga, j.clube_id, null, j.nome, j.posicao, j.numero_camisa, j.temporadas_no_clube + 1, j.jogos_temporada, j.gols_temporada,
+    j.legado_escolha, case when j.legado_escolha = 'auxiliar_tecnico' then 2 else 0 end, v_liga.temporada_atual
+  from public.jogadores j join public.clubes c on c.id = j.clube_id and c.dono_id is not null
+  where j.liga_id = p_liga and j.vai_aposentar and j.idade >= 34 and j.legado_escolha is not null and j.temporadas_no_clube + 1 >= 4;
+
   -- Aposentadorias: as marcadas pelos tecnicos e as da IA (37+ ou 34+ com OVR abaixo de 60)
   delete from public.jogadores j
   where j.liga_id = p_liga
@@ -3569,6 +3594,8 @@ begin
     valor_mercado = public.temporada_preco_base(n.ovr),
     salario = greatest(10000, round(public.temporada_preco_base(n.ovr) * 0.015 / 1000) * 1000),
     vai_aposentar = false,
+    legado_escolha = null,
+    temporadas_no_clube = j.temporadas_no_clube + case when j.clube_id is not null then 1 else 0 end,
     -- Temporada nova: energia cheia, lesoes curadas, cartoes e suspensoes zerados
     energia = 100,
     lesao_rodadas = 0,
@@ -4561,6 +4588,308 @@ end;
 $$;
 
 -- ---------------------------------------------------------------------
+-- 11l. PRE-JOGO RPG, CLASSICOS E LEGADO DE IDOLOS (Marco 6, proposta de Claude para o dono conferir;
+--      regras puras em src/lib/temporada/preJogo.ts, que faz a MESMA conta)
+--  * partida_preparos: viagem, ritual e coletiva de cada clube, secretos ate a bola rolar (RLS sem
+--    politica: so as funcoes leem). Cada ritual vale 1 vez por temporada.
+--  * Custos cobrados em processar_financas_rodada (pre_jogo_custos): viagem do visitante a 100 km ou
+--    mais (quem nao escolheu vai de voo comercial) e o Bicho Dobrado.
+--  * Rivalidades nascem sozinhas: confronto de mata-mata e disputa de leilao (os dois deram 3 lances
+--    ou mais no mesmo jogador). Classico dobra a bilheteria e aumenta os cartoes.
+--  * Legado: quem jogou 4 temporadas ou mais no clube e se aposenta pode ter a camisa aposentada ou
+--    virar Auxiliar Tecnico (+2 nos jogadores da posicao dele).
+-- ---------------------------------------------------------------------
+create table if not exists public.partida_preparos (
+  partida_id uuid not null references public.partidas (id) on delete cascade,
+  clube_id uuid not null references public.clubes (id) on delete cascade,
+  liga_id uuid not null references public.ligas (id) on delete cascade,
+  temporada integer not null,
+  transporte text,
+  ritual text,
+  coletiva text,
+  atualizado_em timestamptz not null default now(),
+  primary key (partida_id, clube_id),
+  constraint preparos_transporte_valido check (transporte is null or transporte in ('onibus', 'comercial', 'fretado')),
+  constraint preparos_ritual_valido check (ritual is null or ritual in ('bicho_dobrado', 'treino_secreto', 'caldeirao')),
+  constraint preparos_coletiva_valida check (coletiva is null or coletiva in ('provocador', 'respeitoso', 'mind_games'))
+);
+create unique index if not exists partida_preparos_ritual_unico on public.partida_preparos (clube_id, temporada, ritual) where ritual is not null;
+alter table public.partida_preparos enable row level security;
+
+alter table public.jogadores add column if not exists legado_escolha text;
+alter table public.jogadores drop constraint if exists jogadores_legado_valido;
+alter table public.jogadores add constraint jogadores_legado_valido
+  check (legado_escolha is null or legado_escolha in ('camisa_aposentada', 'auxiliar_tecnico'));
+
+-- Trocou de clube: a contagem de temporadas no clube recomeca.
+create or replace function public.jogadores_zerar_temporadas_no_clube()
+returns trigger
+language plpgsql
+set search_path = public
+as $$
+begin
+  if new.clube_id is distinct from old.clube_id then
+    new.temporadas_no_clube := 0;
+    new.legado_escolha := null;
+  end if;
+  return new;
+end;
+$$;
+drop trigger if exists jogadores_temporadas_no_clube on public.jogadores;
+create trigger jogadores_temporadas_no_clube before update of clube_id on public.jogadores
+for each row execute function public.jogadores_zerar_temporadas_no_clube();
+
+-- Distancia entre as sedes em km (distanciaKm: haversine arredondado).
+create or replace function public.pre_jogo_km(p_a uuid, p_b uuid)
+returns integer
+language sql
+stable
+set search_path = public
+as $$
+  select round(2 * 6371 * asin(least(1, sqrt(
+    power(sin(radians(b.lat - a.lat) / 2), 2) + cos(radians(a.lat)) * cos(radians(b.lat)) * power(sin(radians(b.lng - a.lng) / 2), 2)))))::integer
+  from public.clubes a, public.clubes b where a.id = p_a and b.id = p_b;
+$$;
+
+-- custoViagem: fixo + por km, em multiplos de $ 10 mil; abaixo de 100 km nao ha viagem.
+create or replace function public.pre_jogo_custo_viagem(p_transporte text, p_km integer)
+returns bigint
+language sql
+immutable
+as $$
+  select case when p_km < 100 then 0::bigint else
+    (round((case p_transporte when 'onibus' then 20000 + 30 * p_km::numeric when 'fretado' then 600000 + 400 * p_km::numeric
+                              else 150000 + 150 * p_km::numeric end) / 10000) * 10000)::bigint end;
+$$;
+
+create or replace function public.pre_jogo_custo_bicho(p_divisao text)
+returns bigint
+language sql
+immutable
+as $$
+  select case p_divisao when 'A' then 1200000 when 'B' then 600000 else 300000 end::bigint;
+$$;
+
+create or replace function public.sao_rivais(p_liga uuid, p_a uuid, p_b uuid)
+returns boolean
+language sql
+stable
+security definer
+set search_path = public
+as $$
+  select p_a is not null and p_b is not null and exists (
+    select 1 from public.rivalidades r
+    where r.liga_id = p_liga and r.clube_a_id = least(p_a, p_b) and r.clube_b_id = greatest(p_a, p_b));
+$$;
+
+-- O que o clube paga pela partida (custosDoPreJogo).
+create or replace function public.pre_jogo_custos(p_partida uuid, p_clube uuid)
+returns table (tipo text, descricao text, valor bigint)
+language plpgsql
+stable
+security definer
+set search_path = public
+as $$
+declare
+  v_p public.partidas;
+  v_prep public.partida_preparos;
+  v_km integer;
+  v_t text;
+begin
+  select * into v_p from public.partidas where id = p_partida;
+  if v_p.id is null then
+    return;
+  end if;
+  select * into v_prep from public.partida_preparos where partida_id = p_partida and clube_id = p_clube;
+  if v_p.visitante_id = p_clube then
+    v_km := public.pre_jogo_km(v_p.mandante_id, v_p.visitante_id);
+    if v_km >= 100 then
+      v_t := coalesce(v_prep.transporte, 'comercial');
+      tipo := 'viagem';
+      descricao := 'Viagem: ' || case v_t when 'onibus' then 'Ônibus interestadual' when 'fretado' then 'Voo fretado' else 'Voo comercial' end
+        || ' (' || v_km || ' km)';
+      valor := public.pre_jogo_custo_viagem(v_t, v_km);
+      return next;
+    end if;
+  end if;
+  if v_prep.ritual = 'bicho_dobrado' then
+    tipo := 'ritual';
+    descricao := 'Ritual: Bicho Dobrado';
+    valor := public.pre_jogo_custo_bicho(v_p.divisao);
+    return next;
+  end if;
+end;
+$$;
+
+-- O tecnico escolhe viagem, ritual e coletiva da partida da rodada (antes da bola rolar).
+create or replace function public.preparo_salvar(p_partida uuid, p_transporte text, p_ritual text, p_coletiva text)
+returns void
+language plpgsql
+security definer
+set search_path = public
+as $$
+declare
+  v_p public.partidas;
+  v_liga public.ligas;
+  v_meu public.clubes;
+  v_rival public.clubes;
+begin
+  if auth.uid() is null then
+    raise exception 'Entre com seu apelido antes de jogar.';
+  end if;
+  select * into v_p from public.partidas where id = p_partida;
+  if v_p.id is null then
+    raise exception 'Partida não encontrada.';
+  end if;
+  select * into v_meu from public.clubes where id in (v_p.mandante_id, v_p.visitante_id) and dono_id = auth.uid() for update;
+  if v_meu.id is null then
+    raise exception 'Só os técnicos da partida preparam o jogo.';
+  end if;
+  select * into v_rival from public.clubes where id in (v_p.mandante_id, v_p.visitante_id) and id <> v_meu.id;
+  select * into v_liga from public.ligas where id = v_p.liga_id;
+  if v_liga.status <> 'temporada' or v_p.temporada <> v_liga.temporada_atual or v_p.rodada <> v_liga.rodada_atual
+     or v_p.status = 'encerrada' or public.rodada_comecou(v_p.liga_id, v_p.temporada, v_p.rodada) then
+    raise exception 'O pré-jogo fecha quando a bola rola.';
+  end if;
+  if p_transporte is not null and (p_transporte not in ('onibus', 'comercial', 'fretado')
+     or v_p.visitante_id <> v_meu.id or public.pre_jogo_km(v_p.mandante_id, v_p.visitante_id) < 100) then
+    raise exception 'Só o visitante que viaja escolhe o transporte.';
+  end if;
+  if p_ritual is not null and p_ritual not in ('bicho_dobrado', 'treino_secreto', 'caldeirao') then
+    raise exception 'Ritual inválido.';
+  end if;
+  if p_ritual = 'caldeirao' and v_p.mandante_id <> v_meu.id then
+    raise exception 'O Caldeirão Lotado só vale em casa.';
+  end if;
+  if p_ritual is not null and exists (
+    select 1 from public.partida_preparos x
+    where x.clube_id = v_meu.id and x.temporada = v_p.temporada and x.ritual = p_ritual and x.partida_id <> p_partida) then
+    raise exception 'Cada ritual vale 1 vez por temporada e este já foi usado.';
+  end if;
+  if p_ritual = 'bicho_dobrado' and v_meu.caixa < public.pre_jogo_custo_bicho(v_p.divisao) then
+    raise exception 'Sem caixa para pagar o Bicho Dobrado.';
+  end if;
+  if p_coletiva is not null and (p_coletiva not in ('provocador', 'respeitoso', 'mind_games') or v_rival.dono_id is null) then
+    raise exception 'A coletiva só existe contra outro técnico.';
+  end if;
+  insert into public.partida_preparos (partida_id, clube_id, liga_id, temporada, transporte, ritual, coletiva)
+  values (p_partida, v_meu.id, v_p.liga_id, v_p.temporada, p_transporte, p_ritual, p_coletiva)
+  on conflict (partida_id, clube_id) do update set
+    transporte = excluded.transporte, ritual = excluded.ritual, coletiva = excluded.coletiva, atualizado_em = now();
+end;
+$$;
+
+-- Preparos da partida: o meu sempre; o do rival so depois que a bola rola (ou o jogo acabou).
+-- rival_formacao: o olheiro ve a formacao do rival, menos com Treino Secreto (null).
+create or replace function public.preparos_do_jogo(p_partida uuid)
+returns jsonb
+language plpgsql
+stable
+security definer
+set search_path = public
+as $$
+declare
+  v_p public.partidas;
+  v_meu uuid;
+  v_rival public.clubes;
+  v_aberto boolean;
+  v_m jsonb;
+  v_v jsonb;
+  v_secreto boolean;
+begin
+  select * into v_p from public.partidas where id = p_partida;
+  if auth.uid() is null or v_p.id is null or not public.eh_membro_liga(v_p.liga_id) then
+    raise exception 'Partida não encontrada.';
+  end if;
+  select id into v_meu from public.clubes where id in (v_p.mandante_id, v_p.visitante_id) and dono_id = auth.uid();
+  v_aberto := v_p.status = 'encerrada' or public.rodada_comecou(v_p.liga_id, v_p.temporada, v_p.rodada);
+  select jsonb_build_object('transporte', x.transporte, 'ritual', x.ritual, 'coletiva', x.coletiva) into v_m
+  from public.partida_preparos x where x.partida_id = p_partida and x.clube_id = v_p.mandante_id
+    and (v_aberto or x.clube_id = v_meu);
+  select jsonb_build_object('transporte', x.transporte, 'ritual', x.ritual, 'coletiva', x.coletiva) into v_v
+  from public.partida_preparos x where x.partida_id = p_partida and x.clube_id = v_p.visitante_id
+    and (v_aberto or x.clube_id = v_meu);
+  select * into v_rival from public.clubes where id in (v_p.mandante_id, v_p.visitante_id) and id is distinct from v_meu
+  order by (id = v_p.visitante_id) desc limit 1;
+  select exists (select 1 from public.partida_preparos x where x.partida_id = p_partida and x.clube_id = v_rival.id and x.ritual = 'treino_secreto')
+  into v_secreto;
+  return jsonb_build_object(
+    'mandante', v_m,
+    'visitante', v_v,
+    'aberto', v_aberto,
+    'rival_formacao', case when v_secreto and not v_aberto then null
+                           else coalesce(v_rival.prancheta ->> 'formacao', v_rival.formacao) end,
+    'rituais_usados', coalesce((select jsonb_agg(x.ritual) from public.partida_preparos x
+                                where x.clube_id = v_meu and x.temporada = v_p.temporada and x.ritual is not null
+                                  and x.partida_id <> p_partida), '[]'::jsonb));
+end;
+$$;
+
+-- Rivalidades organicas: confronto de mata-mata e disputa de leilao (3 lances ou mais dos dois).
+create or replace function public.rivalidades_atualizar(p_liga uuid)
+returns void
+language plpgsql
+security definer
+set search_path = public
+as $$
+begin
+  insert into public.rivalidades (liga_id, clube_a_id, clube_b_id, origem)
+  select distinct p_liga, least(p.mandante_id, p.visitante_id), greatest(p.mandante_id, p.visitante_id), 'mata_mata'
+  from public.partidas p
+  where p.liga_id = p_liga and p.fase in ('semifinal', 'final')
+    and exists (select 1 from public.clubes c where c.id in (p.mandante_id, p.visitante_id) and c.dono_id is not null)
+  on conflict on constraint rivalidades_par_unico do nothing;
+  insert into public.rivalidades (liga_id, clube_a_id, clube_b_id, origem)
+  select distinct p_liga, a.clube_id, b.clube_id, 'leilao'
+  from (select l.leilao_id, l.clube_id from public.leilao_lances l join public.clubes c on c.id = l.clube_id and c.dono_id is not null
+        where l.liga_id = p_liga group by l.leilao_id, l.clube_id having count(*) >= 3) a
+  join (select l.leilao_id, l.clube_id from public.leilao_lances l join public.clubes c on c.id = l.clube_id and c.dono_id is not null
+        where l.liga_id = p_liga group by l.leilao_id, l.clube_id having count(*) >= 3) b
+    on b.leilao_id = a.leilao_id and a.clube_id < b.clube_id
+  on conflict on constraint rivalidades_par_unico do nothing;
+end;
+$$;
+
+-- O tecnico escolhe o Legado de um idolo que vai se aposentar (null desfaz).
+create or replace function public.escolher_legado(p_jogador uuid, p_escolha text)
+returns void
+language plpgsql
+security definer
+set search_path = public
+as $$
+declare
+  v_j public.jogadores;
+  v_status text;
+begin
+  if auth.uid() is null then
+    raise exception 'Entre com seu apelido antes de jogar.';
+  end if;
+  select j.* into v_j from public.jogadores j join public.clubes c on c.id = j.clube_id
+  where j.id = p_jogador and c.dono_id = auth.uid() for update of j;
+  if v_j.id is null then
+    raise exception 'Só o técnico do clube decide o legado.';
+  end if;
+  select status into v_status from public.ligas where id = v_j.liga_id;
+  if v_status is distinct from 'entre_temporadas' then
+    raise exception 'O legado é decidido no fim da temporada.';
+  end if;
+  if p_escolha is not null and p_escolha not in ('camisa_aposentada', 'auxiliar_tecnico') then
+    raise exception 'Escolha de legado inválida.';
+  end if;
+  if p_escolha is not null and (not v_j.vai_aposentar or v_j.temporadas_no_clube + 1 < 4) then
+    raise exception 'Só ídolos com 4 temporadas ou mais no clube, marcados para se aposentar, ganham legado.';
+  end if;
+  if p_escolha = 'auxiliar_tecnico' and exists (
+    select 1 from public.legado_idolos l where l.clube_id = v_j.clube_id and l.tipo = 'auxiliar_tecnico' and l.posicao = v_j.posicao
+    union all
+    select 1 from public.jogadores o where o.clube_id = v_j.clube_id and o.id <> v_j.id and o.legado_escolha = 'auxiliar_tecnico' and o.posicao = v_j.posicao) then
+    raise exception 'O clube já tem um Auxiliar Técnico ídolo nesta posição.';
+  end if;
+  update public.jogadores set legado_escolha = p_escolha where id = p_jogador;
+end;
+$$;
+
+-- ---------------------------------------------------------------------
 -- 12. VIEW DE RESUMO DAS LIGAS (lobby e lista de ligas abertas)
 -- ---------------------------------------------------------------------
 create or replace view public.ligas_resumo
@@ -4796,6 +5125,15 @@ grant execute on function public.virar_temporada(uuid) to authenticated;
 revoke all on function public.rodada_sala_abrir() from public, anon, authenticated;
 revoke all on function public.rodada_tecnicos_pendentes(uuid) from public, anon, authenticated;
 revoke all on function public.rodada_comecou(uuid, integer, integer) from public, anon, authenticated;
+revoke all on function public.pre_jogo_custos(uuid, uuid) from public, anon, authenticated;
+revoke all on function public.rivalidades_atualizar(uuid) from public, anon, authenticated;
+revoke all on function public.sao_rivais(uuid, uuid, uuid) from public, anon, authenticated;
+revoke all on function public.preparo_salvar(uuid, text, text, text) from public, anon;
+grant execute on function public.preparo_salvar(uuid, text, text, text) to authenticated;
+revoke all on function public.preparos_do_jogo(uuid) from public, anon;
+grant execute on function public.preparos_do_jogo(uuid) to authenticated;
+revoke all on function public.escolher_legado(uuid, text) from public, anon;
+grant execute on function public.escolher_legado(uuid, text) to authenticated;
 revoke all on function public.rodada_marcar_inicio(public.ligas) from public, anon, authenticated;
 revoke all on function public.sala_da_rodada(uuid) from public, anon;
 grant execute on function public.sala_da_rodada(uuid) to authenticated;

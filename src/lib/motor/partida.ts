@@ -17,6 +17,7 @@
 // forma do dia (Regularidade, Irregular), moral, entrosamento, familiaridade com a posicao, mando,
 // clima, gramado, tracos RPG, cartas de Grito Tatico e prelecao do intervalo.
 // Deterministico (Regra R2): mesma seed + mesmos comandos nos mesmos minutos = mesmo jogo.
+import { BICHO_DOBRADO } from '../temporada/preJogo'
 import type { Posicao } from '../../tipos/dominio'
 import { FUNCOES_DA_POSICAO, forcaNaFuncao, type AtributoVisivel } from '../atributos'
 import { climaForte } from '../estadio/clima'
@@ -534,6 +535,8 @@ export function criarMotor(times: [TimePartida, TimePartida], ctx: ContextoParti
     }
     if (ctx.importancia !== 'normal') v += (p.j.ficha.jogosGrandes - 50) / 10
     if (ATRIBUTOS_FISICOS.has(a)) v += B.gramadoFisico[ctx.gramado] ?? 0
+    // Ritual Bicho Dobrado: o elenco voa no 1o tempo
+    if (ctx.bichoDobrado?.[p.time] && metade() === 0 && BICHO_DOBRADO.atributos.includes(a)) v *= 1 + BICHO_DOBRADO.bonus
     // Anular craque: o melhor do rival fica marcado de perto
     if (cartaAtiva(outro(p.time), 'anular_craque') && craqueAnulado[outro(p.time)] === p.j.id) v -= B.carta.anular
     // Marcacao individual: o marcado joga com alguem colado nele o jogo todo
@@ -718,7 +721,8 @@ export function criarMotor(times: [TimePartida, TimePartida], ctx: ContextoParti
 
   const cartao = (faltoso: EmCampo, chanceExtra = 1) => {
     const l = faltoso.time
-    const agr = faltoso.j.ficha.agressividade / 60
+    // Classico: nervos a flor da pele, o juiz puxa mais cartao (+20%)
+    const agr = (faltoso.j.ficha.agressividade / 60) * (ctx.importancia === 'classico' ? 1.2 : 1)
     if (rng.chance(B.falta.vermelhoDireto * agr)) {
       expulsar(faltoso, 'vermelho')
       return

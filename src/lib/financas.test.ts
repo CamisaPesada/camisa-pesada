@@ -323,3 +323,18 @@ describe('leilao da divida', () => {
     expect(resolverLeilaoDivida(aberto({ lanceAtual: 16 * M, liderClubeId: 'edu' }), 15 * M)).toEqual({ resultado: 'livre' })
   })
 })
+
+describe('classico e pre-jogo nas contas da rodada', () => {
+  it('classico dobra a bilheteria e a viagem sai do caixa', () => {
+    const s = { caixa: 10_000_000, moral: 70, emprestimo: null, rodadasNoVermelho: 0 }
+    const niveis = { arquibancada: 1, gramado: 1, ct: 1, iluminacao: 1 }
+    const d = { divisao: 'C' as const, emCasa: true, noturno: false, niveis, obra: null, folhaSalarial: 0, elenco: [] }
+    const normal = processarRodadaFinanceira(s, d)
+    const classico = processarRodadaFinanceira(s, { ...d, classico: true })
+    const renda = (r: typeof normal) => r.lancamentos.find((l) => l.tipo === 'bilheteria')?.valor ?? 0
+    expect(renda(classico)).toBe(2 * renda(normal))
+    expect(classico.lancamentos.find((l) => l.tipo === 'bilheteria')?.descricao).toBe('Bilheteria (clássico)')
+    const viajou = processarRodadaFinanceira(s, { ...d, emCasa: false, custosPreJogo: [{ tipo: 'viagem', descricao: 'Viagem', valor: 300_000 }] })
+    expect(viajou.lancamentos.find((l) => l.tipo === 'viagem')?.valor).toBe(-300_000)
+  })
+})

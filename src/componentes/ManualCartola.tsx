@@ -1,5 +1,6 @@
 // Manual do Cartola: regras do jogo com numeros exatos (botao "?" no topo).
 import { MORAL_RESULTADO } from '../lib/temporada/rodada'
+import { LISTA_RITUAIS, RITUAIS, custoBicho } from '../lib/temporada/preJogo'
 import { useState, type ReactNode } from 'react'
 import { MINIMO_POSICAO, RODADA_PARA_COMPLETAR, SALA_MERCADO, TEMPO_MERCADO } from '../lib/mercado'
 import { INFO_ARQUETIPO, LISTA_ARQUETIPOS } from '../lib/arquetipos'
@@ -400,10 +401,31 @@ export function ManualCartola() {
                 ))}
               </ul>
             </Topico>
-            <Topico titulo="Mística">
-              Manto Sagrado: 4 vitórias seguidas com o uniforme reserva = +2 de moral fora de casa até perder. Pressão
-              da Arquibancada: 3 derrotas seguidas em casa. Rituais (1x por temporada): Bicho Dobrado, Treino Secreto e
-              Caldeirão Lotado.
+            <Topico titulo="Pré-jogo: viagem">
+              Fora de casa, a 100 km ou mais, o card da rodada mostra a rota no Mapa do Brasil. Ônibus: barato, -3 de
+              energia (-8 acima de 800 km). Voo comercial (padrão): -2. Voo fretado: caro, sem desgaste e +5 de moral.
+              O custo sai do caixa quando a rodada fecha. Em 35% das viagens sai uma carta de estrada (foguetório,
+              resenha, festa na saída, atraso, feijoada do roupeiro).
+            </Topico>
+            <Topico titulo="Rituais (1 vez cada por temporada)">
+              <ul className="space-y-1">
+                {LISTA_RITUAIS.map((r) => (
+                  <li key={r}>
+                    <span className="text-celeste">{RITUAIS[r].nome}:</span> {RITUAIS[r].efeito}
+                    {r === 'bicho_dobrado' && ` Série C ${formatarDinheiro(custoBicho('C'))}, B ${formatarDinheiro(custoBicho('B'))}, A ${formatarDinheiro(custoBicho('A'))}.`}
+                  </li>
+                ))}
+              </ul>
+            </Topico>
+            <Topico titulo="Coletiva contra amigo">
+              Pedra-papel-tesoura psicológico: Provocador vence Respeitoso, Respeitoso vence Mind Games e Mind Games vence
+              Provocador. Quem ganha leva +3 de moral no jogo; quem perde, -3. As escolhas ficam secretas até a bola rolar.
+            </Topico>
+            <Topico titulo="Clássicos e Legado">
+              Mata-mata com técnico e disputa de leilão (os dois deram 3 lances ou mais pelo mesmo jogador) criam
+              rivalidades para sempre: bilheteria em dobro para o mandante, mais cartões e o banner CLÁSSICO. No fim da
+              temporada, o ídolo que se aposenta com 4 temporadas ou mais no clube pode ter a camisa aposentada (Sala de
+              Troféus) ou virar Auxiliar Técnico (+2 nos jogadores da posição dele, para sempre).
             </Topico>
           </>
         )}

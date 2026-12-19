@@ -90,6 +90,8 @@ export interface ContextoPartida {
   decisao: { prorrogacao: boolean; penaltis: boolean; agregado: [number, number] } | null
   /** Treino de penaltis: o jogo comeca direto na disputa. */
   soPenaltis?: boolean
+  /** Ritual Bicho Dobrado de cada lado: +4% em velocidade, aceleracao e finalizacao no 1o tempo. */
+  bichoDobrado?: [boolean, boolean]
 }
 
 export type CartaTatica = 'blitz' | 'cera' | 'chuveirinho' | 'anular_craque'

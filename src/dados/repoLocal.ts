@@ -21,10 +21,11 @@ import {
   problemaParaComecarObra,
   simularEmprestimo,
 } from '../lib/financas'
-import type { Clube, Jogador, LancamentoExtrato, Liga, LigaResumo, NovaLiga, Partida, Perfil, Trofeu } from '../tipos/dominio'
+import type { Clube, IdoloLegado, Jogador, LancamentoExtrato, Liga, LigaResumo, NovaLiga, Partida, Perfil, Rivalidade, Trofeu } from '../tipos/dominio'
 import { carregarBanco } from './bancoReal'
 import * as mercadoLocal from './mercadoLocal'
 import * as temporadaLocal from './temporadaLocal'
+import * as preJogoLocal from './preJogoLocal'
 import { assumirAusenteAoVivo, entrarAoVivo, sincronizarAoVivo } from './aoVivoLocal'
 import type { MercadoLocal } from './mercadoLocal'
 import { comDebounce, gerarCodigoLiga, gerarId, type Repositorio } from './repositorio'
@@ -58,6 +59,10 @@ interface BancoLocal {
   /** Mercado durante e entre temporadas (Marco 6; bancos antigos nao tem). */
   propostasTroca?: PropostaTroca[]
   peneiras?: mercadoAberto.PeneiraLocal[]
+  /** Pre-jogo RPG, classicos e Legado (Marco 6; bancos antigos nao tem). */
+  preparos?: temporadaLocal.PreparoLocal[]
+  rivalidades?: Array<Rivalidade & { ligaId: string }>
+  legado?: Array<IdoloLegado & { ligaId: string }>
 }
 
 function lerBanco(): BancoLocal {
@@ -730,6 +735,29 @@ export function criarRepoLocal(): Repositorio {
       gravarBanco(banco)
       const j = banco.jogadores.find((x) => x.id === jogadorId)
       if (j) avisarMudanca(j.ligaId)
+    },
+    async escolherLegado(jogadorId, escolha) {
+      const banco = lerBanco()
+      preJogoLocal.escolherLegadoLocal(banco, jogadorId, escolha, perfilDaSessao())
+      gravarBanco(banco)
+      const j = banco.jogadores.find((x) => x.id === jogadorId)
+      if (j) avisarMudanca(j.ligaId)
+    },
+    async listarLegado(ligaId) {
+      return (lerBanco().legado ?? []).filter((l) => l.ligaId === ligaId).map(({ ligaId: _liga, ...l }) => l)
+    },
+    async listarRivalidades(ligaId) {
+      return (lerBanco().rivalidades ?? []).filter((r) => r.ligaId === ligaId).map((r) => ({ clubeAId: r.clubeAId, clubeBId: r.clubeBId, origem: r.origem }))
+    },
+    async preparosDoJogo(partidaId) {
+      return preJogoLocal.preparosDoJogoLocal(lerBanco(), partidaId, perfilDaSessao())
+    },
+    async salvarPreparo(partidaId, preparo) {
+      const banco = lerBanco()
+      preJogoLocal.salvarPreparoLocal(banco, partidaId, preparo, perfilDaSessao())
+      gravarBanco(banco)
+      const p = banco.partidas?.find((x) => x.id === partidaId)
+      if (p) avisarMudanca(p.ligaId)
     },
     async confirmarVirada(ligaId) {
       const banco = lerBanco()

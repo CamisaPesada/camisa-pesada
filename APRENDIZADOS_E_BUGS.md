@@ -500,3 +500,8 @@
 * Sintoma: o teste da partida esperava "Trocas restantes: 4" no vestiario e encontrou 3.
 * Causa Raiz: o passo novo da Prancheta ao vivo (arrastar um reserva no Campinho e confirmar) ja gasta uma substituicao antes do intervalo.
 * Regra Preventiva: ao acrescentar um passo num teste de tela longo, procurar adiante no mesmo teste os contadores que ele muda (trocas, cargas, paradas) e ajustar com um comentario dizendo de onde veio a diferenca.
+
+### [2026-12-19] - Pre-jogo secreto e o relogio do navegador adiantado
+* Sintoma: (prevenido antes de acontecer) no classico ao vivo, cada navegador monta os times com os preparos (viagem, ritual, coletiva) dos dois lados; se um deles perguntasse ao banco um instante antes da hora marcada, receberia o preparo do rival escondido e montaria um jogo diferente do outro (placares diferentes nas duas telas).
+* Causa Raiz: a Sala da Rodada libera a tela pelo relogio do navegador, mas `preparos_do_jogo` so revela o lado do rival pela hora do banco (`rodada_comecou`). Relogios diferentes por alguns segundos bastam para os dois lados verem coisas diferentes.
+* Regra Preventiva: tudo que entra no motor do jogo sincronizado precisa ser IGUAL nos dois navegadores. Dado secreto ate o apito so e usado quando o banco diz `aberto: true`; antes disso a tela espera e pergunta de novo (`useExtrasDoPreJogo`, 10 tentativas de 1,5 s) e, se nao abrir, mostra erro com "Tentar de novo" em vez de montar o jogo pela metade.

@@ -11,7 +11,8 @@ import { divisaoConcluida, jogosDaProximaFase, penaltisDoRegistro, resultadoDaDi
 import { ESPERA_SALA_MS, ESPERA_SEM_QUEM_FALTA_MS, MSG_SALA, MSG_TEMPORADA, moralDepoisDoJogo, resultadoValido } from '../lib/temporada/rodada'
 import { aplicarCondicaoDaRodada, CONDICAO_INICIAL, condicaoValida } from '../lib/temporada/condicao'
 import { castigoSerieD, iaAposenta, jogadorDepoisDaVirada, podeAposentar, REGRAS_VIRADA } from '../lib/temporada/virada'
-import type { Clube, Divisao, Jogador, LancamentoExtrato, Liga, Partida, ResultadoParaGravar, SalaDaRodada, TipoTrofeu, Trofeu } from '../tipos/dominio'
+import { custosDoPreJogo, distanciaKm, novasRivalidades, podeTerLegado, saoRivais, temporadasNoClubeAtual, type PreparoDoClube } from '../lib/temporada/preJogo'
+import type { Clube, Divisao, IdoloLegado, Jogador, LancamentoExtrato, Liga, Partida, ResultadoParaGravar, Rivalidade, SalaDaRodada, TipoTrofeu, Trofeu } from '../tipos/dominio'
 import { jogoAoVivoRolando, jogoFoiAoVivo, type JogoAoVivoLocal } from './aoVivoLocal'
 import { gerarId } from './repositorio'
 
@@ -28,6 +29,19 @@ export interface BaseTemporadaLocal {
   salasRodada?: SalaLocal[]
   /** Jogos ao vivo entre amigos (ordens e fronteiras de cada lado; aoVivoLocal.ts). */
   aoVivo?: JogoAoVivoLocal[]
+  /** Pre-jogo RPG (Marco 6; bancos antigos nao tem): escolhas secretas de cada clube por partida. */
+  preparos?: PreparoLocal[]
+  rivalidades?: Array<Rivalidade & { ligaId: string }>
+  legado?: Array<IdoloLegado & { ligaId: string }>
+  /** Lances do Mercado Inicial (disputas de leilao viram rivalidade). */
+  mercado?: { lances: ReadonlyArray<{ leilaoId: string; clubeId: string }> }
+}
+
+export interface PreparoLocal extends PreparoDoClube {
+  partidaId: string
+  clubeId: string
+  ligaId: string
+  temporada: number
 }
 
 export interface SalaLocal {
@@ -211,6 +225,18 @@ function fecharContas(base: BaseTemporadaLocal, liga: Liga, rodada: number): voi
   for (const clube of base.clubes.filter((c) => c.ligaId === liga.id && c.donoId)) {
     const jogo = base.partidas?.find((p) => p.ligaId === liga.id && p.temporada === liga.temporadaAtual && p.rodada === rodada && (p.mandanteId === clube.id || p.visitanteId === clube.id))
     const elenco = base.jogadores.filter((j) => j.clubeId === clube.id)
+    const rival = jogo ? base.clubes.find((c) => c.id === (jogo.mandanteId === clube.id ? jogo.visitanteId : jogo.mandanteId)) : undefined
+    const mandante = jogo?.mandanteId === clube.id ? clube : rival
+    const visitante = jogo?.mandanteId === clube.id ? rival : clube
+    const custosPreJogo =
+      jogo && mandante && visitante
+        ? custosDoPreJogo({
+            visitante: jogo.visitanteId === clube.id,
+            km: distanciaKm(mandante, visitante),
+            divisao: jogo.divisao,
+            preparo: base.preparos?.find((x) => x.partidaId === jogo.id && x.clubeId === clube.id) ?? null,
+          })
+        : []
     const r = processarRodadaFinanceira(
       { caixa: clube.caixa, moral: clube.moral, emprestimo: clube.emprestimo ?? null, rodadasNoVermelho: clube.rodadasNoVermelho ?? 0 },
       {
@@ -221,6 +247,8 @@ function fecharContas(base: BaseTemporadaLocal, liga: Liga, rodada: number): voi
         obra: clube.obra ?? null,
         folhaSalarial: folhaSalarial(elenco.map((j) => j.salario), clube.arquetipo),
         elenco: elenco.map((j) => ({ id: j.id, nome: j.nome, posicao: j.posicao, precoBase: j.precoBase })),
+        classico: !!jogo && saoRivais((base.rivalidades ?? []).filter((x) => x.ligaId === liga.id), jogo.mandanteId, jogo.visitanteId),
+        custosPreJogo,
       },
     )
     clube.caixa = r.situacao.caixa
@@ -285,8 +313,19 @@ export function concluirRodada(
   fecharContas(base, liga, rodada)
   liga.rodadaAtual = rodada + 1
   avancarFases(base, liga)
+  atualizarRivalidades(base, liga)
   abrirSala(base, liga)
   return liga.rodadaAtual
+}
+
+/** Confrontos de mata-mata e disputas de leilao viram classicos (rivalidades_atualizar no banco). */
+function atualizarRivalidades(base: BaseTemporadaLocal, liga: Liga): void {
+  const humanos = new Set(base.clubes.filter((c) => c.ligaId === liga.id && c.donoId).map((c) => c.id))
+  const daLiga = (base.rivalidades ??= []).filter((r) => r.ligaId === liga.id)
+  const partidas = (base.partidas ?? []).filter((p) => p.ligaId === liga.id)
+  const clubesDaLiga = new Set(base.clubes.filter((c) => c.ligaId === liga.id).map((c) => c.id))
+  const lances = (base.mercado?.lances ?? []).filter((l) => clubesDaLiga.has(l.clubeId))
+  for (const r of novasRivalidades(partidas, lances, humanos, daLiga)) base.rivalidades.push({ ...r, ligaId: liga.id })
 }
 
 // ---------------------------------------------------------------- fases finais e fim de temporada
@@ -353,6 +392,7 @@ export function marcarAposentadoria(base: BaseTemporadaLocal, jogadorId: string,
   if (liga?.status !== 'entre_temporadas') throw new Error(MSG_TEMPORADA.aposentarSoNoFim)
   if (!podeAposentar(j.idade)) throw new Error(MSG_TEMPORADA.aposentarSoVeterano)
   j.vaiAposentar = aposentar
+  if (!aposentar) j.legadoEscolha = null
 }
 
 /** O tecnico avisa que esta pronto para a temporada nova. */
@@ -378,6 +418,23 @@ export function virarTemporada(base: BaseTemporadaLocal, ligaId: string, uid: st
   const porId = new Map(clubes.map((c) => [c.id, c]))
   const resultados = resultadosDaTemporada(base, liga)
 
+  // Legado de Idolos (4 temporadas ou mais no clube, contando a que terminou)
+  for (const j of base.jogadores.filter((x) => x.ligaId === ligaId && x.legadoEscolha && podeTerLegado(x))) {
+    const c = j.clubeId ? porId.get(j.clubeId) : undefined
+    if (!c?.donoId || !j.legadoEscolha) continue
+    ;(base.legado ??= []).push({
+      id: gerarId(),
+      ligaId,
+      clubeId: c.id,
+      nome: j.nome,
+      posicao: j.posicao,
+      numeroCamisa: null,
+      temporadas: temporadasNoClubeAtual(j) + 1,
+      tipo: j.legadoEscolha,
+      temporada: liga.temporadaAtual,
+    })
+  }
+
   // Aposentadorias: as marcadas pelos tecnicos e as da IA
   const sai = new Set(
     base.jogadores
@@ -392,8 +449,12 @@ export function virarTemporada(base: BaseTemporadaLocal, ligaId: string, uid: st
 
   // +1 ano e evolucao
   for (const j of base.jogadores.filter((x) => x.ligaId === ligaId)) {
+    const temporadas = j.clubeId ? temporadasNoClubeAtual(j) + 1 : 0
     Object.assign(j, jogadorDepoisDaVirada(j, sorteioDaEvolucao(liga.seed, liga.temporadaAtual, j.id)), CONDICAO_INICIAL)
     j.vaiAposentar = false
+    j.legadoEscolha = null
+    j.temporadasNoClube = temporadas
+    j.clubeDaContagem = j.clubeId ?? undefined
   }
 
   // Acesso e rebaixamento: quem cai troca de divisao e de vaga com quem sobe

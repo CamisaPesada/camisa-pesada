@@ -14,6 +14,7 @@ import { som } from '../../lib/som'
 import { jogoDeIda, rotuloDoJogo } from '../../lib/temporada/fases'
 import { proximoJogo, tipoDeJogo, ultimaRodada } from '../../lib/temporada/rodada'
 import type { Clube, LigaResumo, Partida } from '../../tipos/dominio'
+import { PainelPreJogo } from './PainelPreJogo'
 import { SalaDaRodadaPainel } from './SalaDaRodada'
 
 interface Props {
@@ -125,9 +126,11 @@ export function CardRodada({ clube, liga, clubes, partidas, rodada, souCriador, 
     corpo = <p className="font-texto text-[15px] text-apagado">Carregando o calendário...</p>
   } else if (meuJogo && meuJogo.status !== 'encerrada') {
     const amigos = tipoDeJogo(meuJogo, humanos) === 'amigos'
+    const rivalDoJogo = porId.get(meuJogo.mandanteId === clube.id ? meuJogo.visitanteId : meuJogo.mandanteId)
     corpo = (
       <div className="space-y-3">
         <Confronto partida={meuJogo} clube={clube} porId={porId} />
+        {rivalDoJogo && !sala.comecou && meuJogo.rodada === liga.rodadaAtual && <PainelPreJogo partida={meuJogo} clube={clube} rival={rivalDoJogo} />}
         {naSala ? (
           <>
             {!amigos && <FaseDoJogo partida={meuJogo} partidas={partidas} porId={porId} />}

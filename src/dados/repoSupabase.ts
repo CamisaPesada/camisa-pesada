@@ -23,6 +23,7 @@ import type {
   NovaLiga,
   NovoJogador,
   OrigemJogador,
+  OrigemRivalidade,
   Partida,
   Perfil,
   PlanoEmprestimo,
@@ -34,10 +35,12 @@ import type {
   SalaDaRodada,
   StatusLiga,
   StatusPartida,
+  TipoLegado,
   TipoTrofeu,
   TracoRPG,
   Uniforme,
 } from '../tipos/dominio'
+import { lerPreparosDoJogo } from '../lib/temporada/preJogo'
 import { carregarBanco } from './bancoReal'
 import { lerRespostaAoVivo } from '../lib/motor/sincronia'
 import { comDebounce, gerarCodigoLiga, type Repositorio } from './repositorio'
@@ -136,6 +139,8 @@ interface LinhaJogador {
   suspenso_rodadas?: number | null
   cartoes_amarelos?: number | null
   protegido_temporada?: number | null
+  temporadas_no_clube?: number | null
+  legado_escolha?: TipoLegado | null
 }
 
 function ligaDoBanco(l: LinhaLiga): LigaResumo {
@@ -267,6 +272,17 @@ function partidaDoBanco(p: LinhaPartida): Partida {
   }
 }
 
+interface LinhaLegado {
+  id: string
+  clube_id: string
+  nome: string
+  posicao: Posicao
+  numero_camisa: number | null
+  temporadas: number
+  tipo: TipoLegado
+  temporada: number
+}
+
 interface LinhaTrofeu {
   id: string
   liga_id: string
@@ -336,6 +352,8 @@ function jogadorDoBanco(j: LinhaJogador): Jogador {
     suspensoRodadas: j.suspenso_rodadas ?? 0,
     amarelosAcumulados: j.cartoes_amarelos ?? 0,
     protegidoTemporada: j.protegido_temporada ?? null,
+    temporadasNoClube: j.temporadas_no_clube ?? 0,
+    legadoEscolha: j.legado_escolha ?? null,
   }
 }
 
@@ -891,6 +909,34 @@ export function criarRepoSupabase(): Repositorio {
       if (error) throw erroAmigavel(error)
     },
 
+    async escolherLegado(jogadorId, escolha) {
+      const { error } = await sb.rpc('escolher_legado', { p_jogador: jogadorId, p_escolha: escolha })
+      if (error) throw erroAmigavel(error)
+    },
+
+    async listarLegado(ligaId) {
+      const { data, error } = await sb.from('legado_idolos').select('id, clube_id, nome, posicao, numero_camisa, temporadas, tipo, temporada').eq('liga_id', ligaId).order('temporada')
+      if (error) throw erroAmigavel(error)
+      return (data as LinhaLegado[]).map((l) => ({ id: l.id, clubeId: l.clube_id, nome: l.nome, posicao: l.posicao, numeroCamisa: l.numero_camisa, temporadas: l.temporadas, tipo: l.tipo, temporada: l.temporada }))
+    },
+
+    async listarRivalidades(ligaId) {
+      const { data, error } = await sb.from('rivalidades').select('clube_a_id, clube_b_id, origem').eq('liga_id', ligaId)
+      if (error) throw erroAmigavel(error)
+      return (data as Array<{ clube_a_id: string; clube_b_id: string; origem: OrigemRivalidade }>).map((r) => ({ clubeAId: r.clube_a_id, clubeBId: r.clube_b_id, origem: r.origem }))
+    },
+
+    async preparosDoJogo(partidaId) {
+      const { data, error } = await sb.rpc('preparos_do_jogo', { p_partida: partidaId })
+      if (error) throw erroAmigavel(error)
+      return lerPreparosDoJogo(data)
+    },
+
+    async salvarPreparo(partidaId, preparo) {
+      const { error } = await sb.rpc('preparo_salvar', { p_partida: partidaId, p_transporte: preparo.transporte, p_ritual: preparo.ritual, p_coletiva: preparo.coletiva })
+      if (error) throw erroAmigavel(error)
+    },
+
     async confirmarVirada(ligaId) {
       const { error } = await sb.rpc('confirmar_virada', { p_liga: ligaId })
       if (error) throw erroAmigavel(error)
@@ -924,7 +970,7 @@ export function criarRepoSupabase(): Repositorio {
       for (let inicio = 0; ; inicio += TAMANHO_PAGINA) {
         const { data, error } = await sb
           .from('jogadores')
-          .select('id, liga_id, clube_id, nome, posicao, overall, potencial, idade, tracos, preco_base, salario, valor_mercado, origem, real_id, vai_aposentar, energia, lesao_rodadas, suspenso_rodadas, cartoes_amarelos, protegido_temporada')
+          .select('id, liga_id, clube_id, nome, posicao, overall, potencial, idade, tracos, preco_base, salario, valor_mercado, origem, real_id, vai_aposentar, energia, lesao_rodadas, suspenso_rodadas, cartoes_amarelos, protegido_temporada, temporadas_no_clube, legado_escolha')
           .eq('liga_id', ligaId)
           .order('overall', { ascending: false })
           .order('id')

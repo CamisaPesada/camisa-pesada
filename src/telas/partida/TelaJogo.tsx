@@ -3,7 +3,7 @@
 // lance a lance; quem some fica com o Auxiliar Tecnico. Ao apito final o resultado vai para o banco.
 // Antes do apito inicial vale a Sala da Rodada: com mais de um tecnico na rodada, todos clicam em
 // "Estou pronto" e os jogos comecam juntos (sozinho, o clique em "Comecar o jogo" ja basta).
-import { ArrowLeft, CheckCircle2, Play, RotateCcw } from 'lucide-react'
+import { ArrowLeft, CheckCircle2, Flame, Play, RotateCcw } from 'lucide-react'
 import { useCallback, useEffect, useState } from 'react'
 import { Carregando } from '../../componentes/Carregando'
 import { EscudoPixel } from '../../componentes/EscudoPixel'
@@ -13,6 +13,7 @@ import { useFichasReais } from '../../contexto/useFichasReais'
 import { useJogo } from '../../contexto/useJogo'
 import { usePartidas } from '../../contexto/usePartidas'
 import { usePrancheta } from '../../contexto/usePrancheta'
+import { useExtrasDoPreJogo } from '../../contexto/usePreJogo'
 import { VERSAO_DO_JOGO } from '../../contexto/usePartidaAoVivo'
 import type { RespostaAoVivo } from '../../dados/aoVivoLocal'
 import { useSalaDaRodada } from '../../contexto/useSalaDaRodada'
@@ -21,6 +22,7 @@ import { jogadorParaPartida } from '../../lib/motor/amistoso'
 import type { Comando, Lado, ResultadoPartida } from '../../lib/motor/tipos'
 import { navegar } from '../../lib/rota'
 import { decisaoDoJogo, jogoDeIda, rotuloDoJogo } from '../../lib/temporada/fases'
+import type { ExtrasDoPreJogo } from '../../lib/temporada/preJogo'
 import { montarJogoOficial, pranchetaDoClube, registroDoMotor } from '../../lib/temporada/rodada'
 import type { Clube, Jogador, Partida } from '../../tipos/dominio'
 import { SalaDaRodadaPainel } from '../sede/SalaDaRodada'
@@ -36,6 +38,8 @@ interface PropsMontado {
   meu: Clube
   jogadores: readonly Jogador[]
   fichas: ReadonlyMap<string, FichaAtributos>
+  /** Viagem, rituais, coletiva, classico e idolos (lidos depois do apito, iguais para os dois). */
+  extras: ExtrasDoPreJogo
 }
 
 /** Rotulo do placar de TV; na volta do mata-mata lembra o placar da ida (o que vale e o somado). */
@@ -48,7 +52,7 @@ function rotuloComIda(partida: Partida, todas: readonly Partida[], clubes: reado
 }
 
 /** Monta o jogo uma vez: atualizacoes da liga durante a partida nao mexem nos times. */
-function JogoOficialMontado({ partida, todas, clubes, meu, jogadores, fichas }: PropsMontado) {
+function JogoOficialMontado({ partida, todas, clubes, meu, jogadores, fichas, extras }: PropsMontado) {
   const { repo } = useJogo()
   const [minhaPrancheta] = usePrancheta(meu)
   const humano: Lado = clubes[0].id === meu.id ? 0 : 1
@@ -77,7 +81,7 @@ function JogoOficialMontado({ partida, todas, clubes, meu, jogadores, fichas }: 
     const elenco = (c: Clube) => jogadores.filter((j) => j.clubeId === c.id).map((j) => jogadorParaPartida(j, fichas, 'oficial'))
     const prancheta = (l: Lado) => (amigos ? pranchetaDoClube(clubes[l]) : l === humano ? minhaPrancheta : null)
     return {
-      ...montarJogoOficial(partida, clubes, [elenco(clubes[0]), elenco(clubes[1])], [prancheta(0), prancheta(1)], decisaoDoJogo(partida, todas)),
+      ...montarJogoOficial(partida, clubes, [elenco(clubes[0]), elenco(clubes[1])], [prancheta(0), prancheta(1)], decisaoDoJogo(partida, todas), extras),
       clubes,
       rotulo: rotuloComIda(partida, todas, clubes),
     }
@@ -139,7 +143,9 @@ function JogoOficialMontado({ partida, todas, clubes, meu, jogadores, fichas }: 
   }
   const sincronia = amigos && entrada && 'ok' in entrada ? { repo, partidaId: partida.id, inicial: entrada.ok } : undefined
   return (
-    <AoVivo
+    <>
+      <AvisosDoPreJogo avisos={montado.avisos} />
+      <AoVivo
       times={montado.times}
       ctx={montado.ctx}
       uniformes={montado.uniformes}
@@ -153,6 +159,21 @@ function JogoOficialMontado({ partida, todas, clubes, meu, jogadores, fichas }: 
       aoTerminar={gravar}
       rodapePosJogo={rodape}
     />
+    </>
+  )
+}
+
+/** O que aconteceu antes do apito: classico, carta de estrada, rituais e coletiva. */
+function AvisosDoPreJogo({ avisos }: { avisos: readonly string[] }) {
+  if (avisos.length === 0) return null
+  return (
+    <ul className="caixa-rpg aparecer-devagar space-y-1 !py-2 font-texto text-[14px]">
+      {avisos.map((a) => (
+        <li key={a} className={`flex items-start gap-2 ${a.startsWith('CLÁSSICO') ? 'font-bold text-perigo' : ''}`}>
+          <Flame size={14} strokeWidth={3} className="mt-0.5 shrink-0" /> {a}
+        </li>
+      ))}
+    </ul>
   )
 }
 
@@ -186,8 +207,10 @@ export function TelaJogo({ ligaId, partidaId }: { ligaId: string; partidaId: str
   const { fichas, erro: erroFichas } = useFichasReais()
   const { partidas, carregando: carregandoJogos, erro: erroJogos } = usePartidas(ligaId, liga ? liga.temporadaAtual : null)
   // Guarda o jogo da primeira leitura: quando o resultado chega pelo tempo real a partida nao some da tela
-  const [emCampo, setEmCampo] = useState<{ partida: Partida; todas: readonly Partida[]; clubes: [Clube, Clube] } | null>(null)
+  const [emCampo, setEmCampo] = useState<{ partida: Partida; todas: readonly Partida[]; clubes: [Clube, Clube]; extras: ExtrasDoPreJogo } | null>(null)
   const sala = useSalaDaRodada(ligaId, liga?.status === 'temporada' && !emCampo, `${liga?.temporadaAtual ?? 0}:${liga?.rodadaAtual ?? 0}`)
+  const [tentativa, setTentativa] = useState(0)
+  const preJogo = useExtrasDoPreJogo(ligaId, partidaId, sala.comecou && !emCampo, tentativa)
 
   if (carregando || (liga && carregandoJogos) || (!fichas && !erroFichas)) return <Carregando texto="Entrando em campo" />
   const falha = erro ?? erroFichas ?? erroJogos
@@ -202,7 +225,7 @@ export function TelaJogo({ ligaId, partidaId }: { ligaId: string; partidaId: str
           <button type="button" className="botao-pixel fantasma !px-2 !py-1" onClick={() => navegar({ tela: 'sede', ligaId, aba: 'time' })}>
             <ArrowLeft size={12} strokeWidth={3} /> Voltar para a Sede
           </button>
-          <JogoOficialMontado partida={emCampo.partida} todas={emCampo.todas} clubes={emCampo.clubes} meu={meu} jogadores={jogadores} fichas={fichas} />
+          <JogoOficialMontado partida={emCampo.partida} todas={emCampo.todas} clubes={emCampo.clubes} meu={meu} jogadores={jogadores} fichas={fichas} extras={emCampo.extras} />
         </main>
         <Tutor tela="partida" />
       </div>
@@ -246,7 +269,20 @@ export function TelaJogo({ ligaId, partidaId }: { ligaId: string; partidaId: str
       </main>
     )
   }
+  if (preJogo.tipo === 'carregando') return <Carregando texto="Lendo a súmula do pré-jogo" />
+  if (preJogo.tipo === 'erro') {
+    return (
+      <main className="flex min-h-screen items-center justify-center p-4">
+        <div className="caixa-rpg max-w-md space-y-3 text-center">
+          <p className="font-texto text-[15px] font-bold text-perigo">{preJogo.msg}</p>
+          <button type="button" className="botao-pixel" onClick={() => setTentativa((t) => t + 1)}>
+            <RotateCcw size={12} strokeWidth={3} /> Tentar de novo
+          </button>
+        </div>
+      </main>
+    )
+  }
   // Primeira leitura valida: congela o jogo (setState durante a renderizacao, padrao do React para estado derivado)
-  setEmCampo({ partida, todas: partidas, clubes: [m, v] })
+  setEmCampo({ partida, todas: partidas, clubes: [m, v], extras: preJogo.extras })
   return <Carregando texto="Entrando em campo" />
 }

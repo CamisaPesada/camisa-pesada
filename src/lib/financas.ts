@@ -301,7 +301,7 @@ export function folhaSalarial(salarios: readonly number[], arquetipo: Arquetipo 
   return salarioComArquetipo(salarios.reduce((a, b) => a + b, 0), arquetipo)
 }
 
-export type TipoLancamento = 'cota_tv' | 'bilheteria' | 'salarios' | 'parcela' | 'juros' | 'venda_forcada'
+export type TipoLancamento = 'cota_tv' | 'bilheteria' | 'salarios' | 'viagem' | 'ritual' | 'parcela' | 'juros' | 'venda_forcada'
 
 export interface Lancamento {
   tipo: TipoLancamento
@@ -326,6 +326,10 @@ export interface DadosDaRodada {
   /** Folha da rodada ja com o bonus do Negociador. */
   folhaSalarial: number
   elenco: readonly JogadorDoElenco[]
+  /** Classico (rivalidade): a bilheteria dobra (Secao 6). */
+  classico?: boolean
+  /** Viagem e Bicho Dobrado da rodada (custosDoPreJogo), ja com o valor positivo a pagar. */
+  custosPreJogo?: ReadonlyArray<{ tipo: 'viagem' | 'ritual'; descricao: string; valor: number }>
 }
 
 export interface ResultadoRodada {
@@ -334,6 +338,9 @@ export interface ResultadoRodada {
   /** Jogador que o banco tirou do elenco nesta rodada (vai ao Leilao da Divida). */
   vendido: JogadorDoElenco | null
 }
+
+/** Classico em casa: a bilheteria dobra. */
+export const FATOR_BILHETERIA_CLASSICO = 2
 
 /**
  * Fecha as contas de uma rodada: + cota de TV, + bilheteria (em casa), - salarios, - parcela.
@@ -352,8 +359,12 @@ export function processarRodadaFinanceira(s: SituacaoFinanceira, d: DadosDaRodad
     caixa += l.valor
   }
   lancar({ tipo: 'cota_tv', descricao: d.noturno ? 'Cota de TV (jogo noturno)' : 'Cota de TV', valor: cotaTv(d.divisao, d.noturno, d.niveis.iluminacao) })
-  if (d.emCasa) lancar({ tipo: 'bilheteria', descricao: 'Bilheteria', valor: bilheteria(d.divisao, d.niveis.arquibancada, d.obra) })
+  if (d.emCasa) {
+    const renda = bilheteria(d.divisao, d.niveis.arquibancada, d.obra) * (d.classico ? FATOR_BILHETERIA_CLASSICO : 1)
+    lancar({ tipo: 'bilheteria', descricao: d.classico ? 'Bilheteria (clássico)' : 'Bilheteria', valor: renda })
+  }
   lancar({ tipo: 'salarios', descricao: 'Salários da rodada', valor: -d.folhaSalarial })
+  for (const c of d.custosPreJogo ?? []) lancar({ tipo: c.tipo, descricao: c.descricao, valor: -c.valor })
   if (emprestimo) {
     const total = PLANO[emprestimo.plano].parcelas
     const numero = total - emprestimo.parcelasRestantes + 1
@@ -417,7 +428,9 @@ const GRUPOS_EXTRATO: ReadonlyArray<{ rotulo: string; tipos: readonly string[] }
   { rotulo: 'Parcelas e quitação', tipos: ['parcela', 'quitacao'] },
   { rotulo: 'Juros de atraso', tipos: ['juros'] },
   { rotulo: 'Vendas forçadas pelo banco', tipos: ['venda_forcada'] },
-  { rotulo: 'Outros', tipos: ['viagem', 'ritual', 'peneira', 'outros'] },
+  { rotulo: 'Viagens e rituais', tipos: ['viagem', 'ritual'] },
+  { rotulo: 'Peneira da Base', tipos: ['peneira'] },
+  { rotulo: 'Outros', tipos: ['outros'] },
 ]
 
 /** Soma o extrato por grupo (so os grupos com movimento). Tipo desconhecido cai em "Outros". */

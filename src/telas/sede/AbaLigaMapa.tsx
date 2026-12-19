@@ -417,7 +417,7 @@ export function AbaLigaMapa({ clube, liga, clubes, partidas, trofeus }: Props) {
           </table>
         </div>
         <p className="mt-3 font-texto text-[13px] text-apagado">
-          Nomes em azul = clubes de amigos. Desempate: vitórias, saldo, gols pró, confronto direto e ordem alfabética. O Mapa do Brasil com as rotas de viagem chega com as viagens.
+          Nomes em azul = clubes de amigos. Desempate: vitórias, saldo, gols pró, confronto direto e ordem alfabética. A rota de cada viagem aparece no Mapa do Brasil do pré-jogo, no card da rodada.
         </p>
       </section>
       <div className="space-y-6">

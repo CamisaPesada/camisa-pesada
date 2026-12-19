@@ -4,12 +4,14 @@
 import type { NivelPeneira, PeneiraDoClube, PropostaTroca } from '../lib/mercadoAberto'
 import type { RespostaAoVivo } from './aoVivoLocal'
 import type { Comando } from '../lib/motor/tipos'
+import type { PreparoDoClube, PreparosDoJogo } from '../lib/temporada/preJogo'
 import type {
   Arquetipo,
   Clube,
   DadosIdentidade,
   DadosVaga,
   EstadoMercado,
+  IdoloLegado,
   Jogador,
   LancamentoExtrato,
   Liga,
@@ -21,7 +23,9 @@ import type {
   Perfil,
   PlanoEmprestimo,
   ResultadoParaGravar,
+  Rivalidade,
   SalaDaRodada,
+  TipoLegado,
   Trofeu,
 } from '../tipos/dominio'
 
@@ -141,6 +145,16 @@ export interface Repositorio {
   listarTrofeus(ligaId: string): Promise<Trofeu[]>
   /** Fim de temporada: o tecnico marca (ou desmarca) um veterano (34+) do proprio elenco para se aposentar. */
   marcarAposentadoria(jogadorId: string, aposentar: boolean): Promise<void>
+  /** Fim de temporada: o Legado do idolo que se aposenta (camisa aposentada ou Auxiliar Tecnico; null desfaz). */
+  escolherLegado(jogadorId: string, escolha: TipoLegado | null): Promise<void>
+  /** Idolos do Legado da liga (Sala de Trofeus e bonus do Auxiliar Tecnico). */
+  listarLegado(ligaId: string): Promise<IdoloLegado[]>
+  // ---- Pre-jogo RPG (Marco 6) ----
+  /** Classicos da liga (rivalidades organicas). */
+  listarRivalidades(ligaId: string): Promise<Rivalidade[]>
+  /** Viagem, ritual e coletiva da partida: o meu sempre, o do rival so depois do apito. */
+  preparosDoJogo(partidaId: string): Promise<PreparosDoJogo>
+  salvarPreparo(partidaId: string, preparo: PreparoDoClube): Promise<void>
   /** Fim de temporada: o tecnico avisa que esta pronto para a temporada nova. */
   confirmarVirada(ligaId: string): Promise<void>
   /** Criador: comeca a temporada nova (aposentadorias, evolucao, acesso/rebaixamento, calendario). */
