@@ -318,3 +318,38 @@
 * Sintoma: na foto do celular, as listas de faixa de OVR e preço mostravam "até qualque" e "de qualque", cortados.
 * Causa Raiz: as duas listas de cada faixa dividem a linha com o rótulo numa tela de 390 px; o texto da opção vazia ("de qualquer"/"até qualquer") era maior que a metade da linha.
 * Regra Preventiva: opções vazias de listas lado a lado usam textos curtos ("mín."/"máx."), e no celular as listas dividem a linha por igual (`flex-1 min-w-0`) com o rótulo de largura fixa. Toda fileira nova de filtros é conferida em foto no celular antes do envio.
+
+### [2026-12-16] - Teste do banco da Economia falhou com "PIN incorreto para o apelido Edu"
+* Sintoma: o novo `testes/banco/teste_economia.sql` parou logo no login, com "PIN incorreto para o apelido \"Edu\"".
+* Causa Raiz: os arquivos de teste do banco rodam em sequencia no MESMO banco; o apelido "Edu" ja tinha sido criado por um teste anterior com outro PIN (apelidos sao unicos, sem diferenciar maiusculas).
+* Regra Preventiva: cada arquivo de teste do banco usa apelidos proprios e longos, com o nome do assunto (ex.: "Edu Economia"), e siglas/codigos de liga que nao existem nos outros arquivos.
+
+### [2026-12-16] - `git pull --rebase` achatou o commit de juncao de dois ramos
+* Sintoma: depois de juntar o ramo do PR #14 no ramo da economia, o envio com `git pull --rebase` trocou o commit de juncao por uma COPIA do commit do PR #14, com outro identificador (o mesmo trabalho aparece duas vezes no historico; os arquivos ficaram identicos).
+* Causa Raiz: `git pull --rebase` reaplica os commits locais um a um e descarta commits de juncao (merge).
+* Regra Preventiva: depois de um merge local, enviar com `git pull --rebase=merges` (ou so `git push` quando o ramo remoto nao mudou). Nunca reescrever o historico ja enviado: se ja achatou, conferir que a arvore de arquivos e a mesma e seguir em frente (o Git junta mudancas identicas sem conflito).
+
+### [2026-12-19] - Teste da escalacao esperava sempre a posicao natural, mas o motor estava certo
+* Sintoma: o teste "escala cada um na sua posicao" falhou no 4-2-3-1: um atacante "competente" de meia rendia 61,8 na vaga de MEI contra 61,0 do meia reserva, e o motor escolheu o atacante.
+* Causa Raiz: o teste assumia uma regra que o jogo nao tem (natural sempre ganha). A regra real e "quem rende mais na vaga", com a familiaridade ja descontada no rendimento.
+* Regra Preventiva: testes de escolha automatica usam elencos parelhos quando querem conferir a posicao natural, e um teste separado confere o caso do improvisado que rende mais. Antes de "corrigir" o motor por causa de um teste, conferir os numeros do caso.
+
+### [2026-12-19] - Funcoes auxiliares exportadas de arquivo .tsx da partida
+* Sintoma: o oxlint (react-refresh) reclamou de `corEnergia` e `corNota` exportadas junto com componentes.
+* Causa Raiz: helpers de estilo nasceram dentro de `PainelTime.tsx` e passaram a ser usados por outras telas.
+* Regra Preventiva (R5.6): arquivo .tsx exporta so componentes; helpers compartilhados vao para um .ts vizinho (`src/telas/partida/estilos.ts`).
+
+### [2026-12-19] - setState dentro de efeito na tela da partida
+* Sintoma: o oxlint (`react/set-state-in-effect`) barrou dois efeitos da partida: um que marcava "precisa entregar a ordem dos batedores" e outro que montava os times quando os dados chegavam.
+* Causa Raiz: estado que pode ser DERIVADO do motor (disputa sem cobrancas e ordem ainda nao entregue) e estado que so precisa ser criado UMA vez estavam sendo copiados para o React via efeito, o que tambem causa um desenho extra com o valor velho.
+* Regra Preventiva: o que da para calcular do estado atual e calculado no render; o que precisa nascer uma vez com dados assincronos nasce num componente filho com `useState(() => ...)` preguicoso, montado so quando os dados existem.
+
+### [2026-12-19] - Goleiro com a mesma cor do time visitante e selects esticados no Auxiliar
+* Sintoma: nas fotos da partida, o goleiro do mandante vestia amarelo igual ao uniforme do visitante; na Prancheta, as listas do Auxiliar ocupavam a linha inteira e empurravam os textos.
+* Causa Raiz: a cor do goleiro era fixa; a classe `campo-pixel` tem `width: 100%`, feita para formularios em coluna.
+* Regra Preventiva: cores de goleiro (e de qualquer coisa que precise se destacar dos dois times) sao escolhidas pela maior distancia de cor para os uniformes do jogo (`coresDosGoleiros`). Listas dentro de uma frase usam `campo-pixel !w-auto`.
+
+### [2026-12-19] - Teste de calibracao do motor estourou o tempo so na Verificacao do GitHub
+* Sintoma: localmente todos os testes passaram, mas na Verificacao do PR #16 o teste "Retranca sofre menos gols e Tudo ou Nada faz e sofre mais" parou com "Test timed out in 5000ms".
+* Causa Raiz: os testes de calibracao simulam centenas de partidas completas; a maquina do GitHub e mais lenta e passou do limite padrao de 5 s do vitest.
+* Regra Preventiva: testes que simulam muitos jogos declaram o proprio tempo limite (`{ timeout: 60_000 }` no describe ou no it). Teste de velocidade com limite apertado so com folga para a maquina do GitHub.

@@ -15,6 +15,7 @@ import { hashSeed } from '../../lib/prng'
 import { navegar } from '../../lib/rota'
 import { som } from '../../lib/som'
 import type { Arquetipo, DadosIdentidade } from '../../tipos/dominio'
+import { usePulso } from '../../contexto/usePulso'
 
 /** O que a Forja entrega para a festa. */
 export interface Fundacao {
@@ -26,6 +27,7 @@ export interface Fundacao {
 }
 
 export function CerimoniaFundacao({ ligaId, fundacao }: { ligaId: string; fundacao: Fundacao }) {
+  const pulsoSede = usePulso(ligaId, 'ir_sede')
   const { clube, aparencia, arquetipo, assinatura } = fundacao
   useEffect(() => {
     // a Cerimonia abre do topo (o botao Fundar fica no fim da Forja, com a pagina rolada)
@@ -87,7 +89,14 @@ export function CerimoniaFundacao({ ligaId, fundacao }: { ligaId: string; fundac
       </div>
 
       <div className="flex flex-wrap justify-center gap-3">
-        <button type="button" className="botao-pixel grande verde pulso-pixel" onClick={() => navegar({ tela: 'sede', ligaId, aba: 'time' })}>
+        <button
+          type="button"
+          className={`botao-pixel grande verde ${pulsoSede.classe}`}
+          onClick={() => {
+            pulsoSede.usar()
+            navegar({ tela: 'sede', ligaId, aba: 'time' })
+          }}
+        >
           <Home size={18} strokeWidth={3} /> Ir para a Sede
         </button>
         <button type="button" className="botao-pixel fantasma" onClick={() => navegar({ tela: 'lobby', ligaId, aba: 'vagas' })}>

@@ -1,0 +1,234 @@
+// Amistoso (jogo-treino) e Prancheta: liga os dados da liga (clubes, jogadores, fichas) ao motor.
+// Regras puras e deterministicas; a tela so carrega as fichas e guarda a prancheta no navegador.
+import type { Clube, Jogador, Posicao } from '../../tipos/dominio'
+import type { FichaAtributos } from '../atributos'
+import { regiaoDaUf } from '../cidades'
+import { lerRegiao } from '../estadio/cenario'
+import { bonusMandante, sortearClima, type Clima } from '../estadio/clima'
+import { FORMACOES, type Formacao } from '../prancheta'
+import { escalarNaFormacao, melhorFormacao, type JogadorDisponivel } from './escalacao'
+import { fichaSintetica } from './jogador'
+import { TATICA_PADRAO, lerTatica, type Tatica } from './tatica'
+import { AUXILIAR_PADRAO, type Auxiliar, type Batedores, type ContextoPartida, type JogadorPartida, type RegraTroca, type TimePartida } from './tipos'
+
+// ---------------------------------------------------------------- prancheta salva
+
+export const PLANOS_NA_PRANCHETA = 3
+export const NOME_PLANO = ['Plano A', 'Plano B', 'Plano C'] as const
+
+/** O que o tecnico monta na Prancheta (3 planos, os 11 do plano A, batedores e o Auxiliar). */
+export interface Prancheta {
+  planos: [Tatica, Tatica, Tatica]
+  /** Ids dos 11 titulares na ordem das vagas do plano A (null = escalacao automatica). */
+  titulares: string[] | null
+  batedores: Batedores
+  auxiliar: Auxiliar
+}
+
+export const PRANCHETA_PADRAO: Prancheta = {
+  planos: [
+    TATICA_PADRAO,
+    { ...TATICA_PADRAO, postura: 'ofensivo', marcacao: 'pressao_alta' },
+    { ...TATICA_PADRAO, postura: 'defensivo', linha: 'baixa', estilo: 'contra_ataque' },
+  ],
+  titulares: null,
+  batedores: { capitao: null, penalti: null, falta: null, escanteio: null },
+  auxiliar: AUXILIAR_PADRAO,
+}
+
+export const chavePrancheta = (clubeId: string) => `camisapesada_prancheta_${clubeId}`
+
+const texto = (v: unknown): string | null => (typeof v === 'string' && v.length > 0 && v.length < 80 ? v : null)
+const numero = (v: unknown, min: number, max: number, padrao: number): number =>
+  typeof v === 'number' && Number.isFinite(v) ? Math.min(max, Math.max(min, Math.round(v))) : padrao
+
+/** Le a prancheta salva no navegador; qualquer campo estranho volta ao padrao (Regra R3). */
+export function lerPrancheta(valor: unknown): Prancheta {
+  const o = (typeof valor === 'object' && valor !== null ? valor : {}) as Record<string, unknown>
+  const planos = Array.isArray(o.planos) ? o.planos : []
+  const b = (typeof o.batedores === 'object' && o.batedores !== null ? o.batedores : {}) as Record<string, unknown>
+  const a = (typeof o.auxiliar === 'object' && o.auxiliar !== null ? o.auxiliar : {}) as Record<string, unknown>
+  const trocas: RegraTroca[] = (Array.isArray(a.trocas) ? a.trocas : []).slice(0, 3).flatMap((r: unknown) => {
+    const x = (typeof r === 'object' && r !== null ? r : {}) as Record<string, unknown>
+    const condicao = x.condicao === 'perdendo' || x.condicao === 'empatando' || x.condicao === 'vencendo' ? x.condicao : null
+    if (!condicao) return []
+    return [{ minuto: numero(x.minuto, 1, 89, 60), condicao, plano: numero(x.plano, 0, PLANOS_NA_PRANCHETA - 1, 1) }]
+  })
+  const titulares = Array.isArray(o.titulares) && o.titulares.length === 11 && o.titulares.every((id) => texto(id)) ? (o.titulares as string[]) : null
+  return {
+    planos: [0, 1, 2].map((i) => (planos[i] ? lerTatica(planos[i]) : PRANCHETA_PADRAO.planos[i])) as Prancheta['planos'],
+    titulares: titulares && new Set(titulares).size === 11 ? titulares : null,
+    batedores: { capitao: texto(b.capitao), penalti: texto(b.penalti), falta: texto(b.falta), escanteio: texto(b.escanteio) },
+    auxiliar: {
+      substituirCansados: typeof a.substituirCansados === 'boolean' ? a.substituirCansados : AUXILIAR_PADRAO.substituirCansados,
+      limiteEnergia: numero(a.limiteEnergia, 40, 70, AUXILIAR_PADRAO.limiteEnergia),
+      pouparAmarelados: typeof a.pouparAmarelados === 'boolean' ? a.pouparAmarelados : AUXILIAR_PADRAO.pouparAmarelados,
+      maxSubstituicoes: numero(a.maxSubstituicoes, 0, 5, AUXILIAR_PADRAO.maxSubstituicoes),
+      trocas,
+    },
+  }
+}
+
+// ---------------------------------------------------------------- elenco do jogo
+
+/** Jogador da liga pronto para o motor (fichas reais congeladas; os outros ganham ficha sintetica). */
+export function jogadorParaPartida(j: Jogador, fichasReais: ReadonlyMap<string, FichaAtributos>): JogadorPartida {
+  const ficha = (j.realId ? fichasReais.get(j.realId) : undefined) ?? fichaSintetica(j.id, j.posicao, j.overall)
+  return { id: j.id, nome: j.nome, posicao: j.posicao, ficha, tracos: j.tracos, energia: 100 }
+}
+
+/** O minimo para montar 11 e um banco em qualquer formacao (5-4-1 pede 3 ZAG e 2 LAT, 3-5-2 pede 3 MEI). */
+const MINIMO_JOGO: Readonly<Record<Posicao, number>> = { GOL: 2, ZAG: 4, LAT: 3, VOL: 3, MEI: 3, ATA: 3 }
+export const OVR_GAROTO_DA_BASE = 50
+
+/**
+ * Elenco curto (antes do Mercado, ou com lesoes) completa com Garotos da Base: assim o amistoso
+ * sempre acontece, e o tecnico ve na hora o buraco que precisa tapar no Mercado.
+ */
+export function completarComABase(clubeId: string, elenco: readonly JogadorPartida[]): JogadorPartida[] {
+  const lista = [...elenco]
+  let n = 1
+  for (const [posicao, minimo] of Object.entries(MINIMO_JOGO) as [Posicao, number][]) {
+    for (let falta = minimo - lista.filter((j) => j.posicao === posicao).length; falta > 0; falta--) {
+      const id = `base-${clubeId}-${posicao}-${n}`
+      lista.push({ id, nome: `Garoto da Base ${n}`, posicao, ficha: fichaSintetica(id, posicao, OVR_GAROTO_DA_BASE), tracos: [], energia: 100 })
+      n++
+    }
+  }
+  return lista
+}
+
+/** Medias do elenco que a leitura do plano usa (passe, velocidade, jogo aereo e resistencia). */
+export function perfilDoElenco(jogadores: readonly JogadorPartida[]) {
+  const linha = jogadores.filter((j) => j.posicao !== 'GOL')
+  const media = (f: (x: FichaAtributos) => number) => (linha.length ? Math.round(linha.reduce((s, j) => s + f(j.ficha), 0) / linha.length) : 0)
+  return {
+    passe: media((x) => (x.passeCurto + x.visaoDeJogo + x.dominio) / 3),
+    velocidade: media((x) => (x.velocidade + x.aceleracao) / 2),
+    aereo: media((x) => (x.cabeceio + x.impulsao + x.forcaFisica) / 3),
+    resistencia: media((x) => x.resistencia),
+  }
+}
+
+/** A IA le o proprio elenco e escolhe o estilo que ele sabe jogar (e a melhor formacao). */
+export function taticaDaIA(elenco: readonly JogadorPartida[], forcaPropria: number, forcaRival: number): Tatica {
+  const p = perfilDoElenco(elenco)
+  const formacao = melhorFormacao(elenco)
+  const melhor = Math.max(p.passe, p.velocidade, p.aereo)
+  const estilo: Tatica['estilo'] = melhor === p.passe ? 'posse' : melhor === p.velocidade ? 'contra_ataque' : 'pelas_pontas'
+  const dif = forcaPropria - forcaRival
+  const postura: Tatica['postura'] = dif >= 6 ? 'ofensivo' : dif <= -6 ? 'defensivo' : 'equilibrado'
+  return {
+    formacao,
+    postura,
+    estilo,
+    marcacao: p.resistencia >= 66 && dif >= -3 ? 'pressao_alta' : 'normal',
+    linha: estilo === 'contra_ataque' || postura === 'defensivo' ? 'baixa' : 'media',
+    foco: estilo === 'pelas_pontas' ? 'pontas' : 'equilibrado',
+  }
+}
+
+/** Os 11 do plano A: a escalacao salva quando ainda vale (todos no elenco), senao a automatica. */
+export function titularesDaPrancheta(elenco: readonly JogadorDisponivel[], prancheta: Prancheta): { titulares: JogadorPartida[]; reservas: JogadorPartida[] } {
+  const formacao: Formacao = prancheta.planos[0].formacao
+  const porId = new Map(elenco.filter((j) => !j.indisponivel).map((j) => [j.id, j]))
+  const salvos = prancheta.titulares?.map((id) => porId.get(id))
+  if (salvos && salvos.every((j): j is JogadorDisponivel => j !== undefined)) {
+    const usados = new Set(salvos.map((j) => j.id))
+    const resto = escalarNaFormacao(elenco.filter((j) => !usados.has(j.id)), formacao)
+    // O banco: os que sobraram, com um goleiro reserva primeiro
+    const reservas = [...resto.titulares, ...resto.reservas]
+    const gol = reservas.find((j) => j.posicao === 'GOL')
+    const banco = gol ? [gol, ...reservas.filter((j) => j !== gol)] : reservas
+    return { titulares: salvos, reservas: banco.slice(0, 9) }
+  }
+  const { titulares, reservas } = escalarNaFormacao(elenco, formacao)
+  return { titulares, reservas }
+}
+
+// ---------------------------------------------------------------- cores e contexto
+
+const rgb = (hex: string) => [1, 3, 5].map((i) => parseInt(hex.slice(i, i + 2), 16) || 0)
+/** Distancia entre duas cores (0 a ~441). Abaixo de 110 as camisas se confundem em campo. */
+export function distanciaCor(a: string, b: string): number {
+  const [r1, g1, b1] = rgb(a)
+  const [r2, g2, b2] = rgb(b)
+  return Math.hypot(r1 - r2, g1 - g2, b1 - b2)
+}
+export const DISTANCIA_MINIMA_CAMISAS = 110
+
+/** Mandante joga de titular; o visitante troca para o reserva se as camisas se confundirem. */
+export function uniformesDoJogo(mandante: Clube, visitante: Clube) {
+  const casa = mandante.uniformeTitular
+  const fora = distanciaCor(casa.cores[0], visitante.uniformeTitular.cores[0]) < DISTANCIA_MINIMA_CAMISAS ? visitante.uniformeReserva : visitante.uniformeTitular
+  return [casa, fora] as const
+}
+
+/** Contexto do jogo no estadio do mandante: clima sorteado pela regiao e gramado do estadio. */
+export function contextoDoAmistoso(seed: number, mandante: Clube, penaltisSeEmpatar: boolean, soPenaltis = false): ContextoPartida {
+  const regiao = lerRegiao(regiaoDaUf(mandante.estado))
+  return {
+    seed,
+    clima: sortearClima(seed, regiao, mandante.estadio.iluminacao),
+    gramado: mandante.estadio.gramado,
+    bonusMandante: bonusMandante(),
+    importancia: 'normal',
+    naZonaDeRebaixamento: [false, false],
+    decisao: penaltisSeEmpatar || soPenaltis ? { prorrogacao: false, penaltis: true, agregado: [0, 0] } : null,
+    soPenaltis,
+  }
+}
+
+/** Monta o time para o motor. */
+export function montarTime(clube: Clube, elenco: readonly JogadorPartida[], opcoes: { prancheta: Prancheta | null; controle: 'humano' | 'ia'; forcaRival: number; uniforme: { cores: readonly string[] } }): TimePartida {
+  const completo = completarComABase(clube.id, elenco)
+  let planos: Tatica[]
+  let titulares: JogadorPartida[]
+  let reservas: JogadorPartida[]
+  if (opcoes.prancheta) {
+    planos = [...opcoes.prancheta.planos]
+    ;({ titulares, reservas } = titularesDaPrancheta(completo, opcoes.prancheta))
+  } else {
+    const formacao = melhorFormacao(completo)
+    const escalados = escalarNaFormacao(completo, formacao)
+    const forca = escalados.total / 11
+    const tatica = taticaDaIA(completo, forca, opcoes.forcaRival)
+    ;({ titulares, reservas } = escalarNaFormacao(completo, tatica.formacao))
+    planos = [tatica, { ...tatica, postura: 'ofensivo' }, { ...tatica, postura: 'defensivo' }]
+  }
+  return {
+    clubeId: clube.id,
+    nome: clube.nome,
+    sigla: clube.sigla,
+    cor: opcoes.uniforme.cores[0],
+    corSecundaria: opcoes.uniforme.cores[1],
+    arquetipo: clube.arquetipo,
+    moral: clube.moral,
+    entrosamento: clube.entrosamento,
+    planos,
+    titulares,
+    reservas,
+    batedores: opcoes.prancheta?.batedores ?? PRANCHETA_PADRAO.batedores,
+    auxiliar: opcoes.prancheta?.auxiliar ?? AUXILIAR_PADRAO,
+    controle: opcoes.controle,
+  }
+}
+
+/** Forca media dos 11 que a escalacao automatica poria em campo (para a IA calibrar a postura). */
+export function forcaEstimada(clubeId: string, elenco: readonly JogadorPartida[]): number {
+  const completo = completarComABase(clubeId, elenco)
+  const f = melhorFormacao(completo)
+  return escalarNaFormacao(completo, f).total / FORMACOES[f].length
+}
+
+/** Efeito do clima no jogo, para a dica do placar. */
+export function efeitoDoClima(clima: Clima): string {
+  const partes: string[] = []
+  if (clima.tempo === 'chuva') partes.push('Chuva: passes -2, goleiros -1; o estilo de posse sofre.')
+  if (clima.tempo === 'chuvaPesada') partes.push('Chuva pesada: passes -4, goleiros -3, posse muito prejudicada e pênaltis mais difíceis; o visitante cansa 10% mais.')
+  if (clima.tempo === 'neblina') partes.push('Neblina: passes -1 e lançamentos longos -4; o visitante cansa 10% mais.')
+  if (clima.tempo === 'sol' && clima.horario === 'dia') partes.push('Sol forte: todo mundo cansa 8% mais rápido.')
+  if (clima.horario === 'noite') partes.push('Jogo sob refletores.')
+  if (partes.length === 0) partes.push('Clima neutro: nada muda.')
+  return partes.join(' ')
+}

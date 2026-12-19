@@ -4,6 +4,7 @@ import { navegar, type AbaSede } from '../../lib/rota'
 import { som } from '../../lib/som'
 import type { Clube, Jogador, LigaResumo } from '../../tipos/dominio'
 import { ELENCO_MINIMO } from '../../lib/economia'
+import { usePulso } from '../../contexto/usePulso'
 
 interface Props {
   liga: LigaResumo
@@ -45,12 +46,15 @@ function proximaAcao({ liga, clube, souCriador, elenco, abaAtual }: Props): Acao
 
 export function BotaoGuia(props: Props) {
   const acao = proximaAcao(props)
+  // Pulsa so na primeira vez de cada proximo passo nesta liga (menos cansaco visual)
+  const pulso = usePulso(props.liga.id, `guia:${acao.texto}`)
   return (
     <button
       type="button"
-      className="botao-pixel grande pulso-pixel fixed bottom-4 right-4 z-30 !text-[15px] sm:!text-[19px]"
+      className={`botao-pixel grande ${pulso.classe} fixed bottom-4 right-4 z-30 !text-[15px] sm:!text-[19px]`}
       onClick={() => {
         som.confirmar()
+        pulso.usar()
         acao.executar()
       }}
     >
