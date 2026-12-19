@@ -349,6 +349,37 @@ export interface Rivalidade {
   origem: OrigemRivalidade
 }
 
+export type StatusLeilaoDivida = 'aberto' | 'vendido' | 'sem_lances'
+
+/** Leilao da Divida: o jogador que o banco tirou do clube no vermelho, em leilao entre os amigos. */
+export interface LeilaoDividaInfo {
+  id: string
+  ligaId: string
+  temporada: number
+  rodadaAberta: number
+  jogadorId: string
+  vendedorId: string
+  precoMinimo: number
+  /** 0 = ninguem deu lance ainda. */
+  lanceAtual: number
+  liderClubeId: string | null
+  status: StatusLeilaoDivida
+}
+
+/** Vai e vem da IA: negocio entre dois clubes da IA depois de uma rodada (lib/mercadoIA.ts). */
+export interface TransferenciaIA {
+  id: string
+  temporada: number
+  rodada: number
+  jogadorId: string
+  jogadorNome: string
+  posicao: Posicao
+  overall: number
+  deId: string
+  paraId: string
+  valor: number
+}
+
 
 /** Clube gerado (IA ou vaga) antes de ir para o banco. */
 export interface NovoClube {

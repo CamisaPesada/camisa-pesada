@@ -1,10 +1,10 @@
 // Temporada no MODO LOCAL de teste: espelha as funcoes temporada_gerar_calendario, registrar_partida
 // e concluir_rodada do supabase_schema.sql (mesmas regras e mensagens), sobre o banco do navegador.
-// Diferenca conhecida: no modo local o jogador da venda forcada fica livre na hora (sem o Leilao da
-// Divida entre os amigos, que so existe no banco online).
+// O Leilao da Divida (leilaoDividaLocal.ts) e o Vai e vem da IA (lib/mercadoIA.ts) tambem rodam aqui.
 import { DIVISOES } from '../lib/divisoes'
 import { folhaSalarial, premiacao, processarRodadaFinanceira } from '../lib/financas'
 import { completarElencosIA } from '../lib/mercado'
+import { negociosDaIA } from '../lib/mercadoIA'
 import { hashSeed } from '../lib/prng'
 import { calendarioDaTemporada } from '../lib/temporada/calendario'
 import { divisaoConcluida, jogosDaProximaFase, penaltisDoRegistro, resultadoDaDivisao, trocasDaVirada, type JogoDeFase, type ResultadoDaDivisao } from '../lib/temporada/fases'
@@ -12,11 +12,16 @@ import { ESPERA_SALA_MS, ESPERA_SEM_QUEM_FALTA_MS, MSG_SALA, MSG_TEMPORADA, mora
 import { aplicarCondicaoDaRodada, CONDICAO_INICIAL, condicaoValida } from '../lib/temporada/condicao'
 import { castigoSerieD, iaAposenta, jogadorDepoisDaVirada, podeAposentar, REGRAS_VIRADA } from '../lib/temporada/virada'
 import { custosDoPreJogo, distanciaKm, novasRivalidades, podeTerLegado, saoRivais, temporadasNoClubeAtual, type PreparoDoClube } from '../lib/temporada/preJogo'
-import type { Clube, Divisao, IdoloLegado, Jogador, LancamentoExtrato, Liga, Partida, ResultadoParaGravar, Rivalidade, SalaDaRodada, TipoTrofeu, Trofeu } from '../tipos/dominio'
+import type { Clube, Divisao, IdoloLegado, Jogador, LancamentoExtrato, Liga, Partida, ResultadoParaGravar, Rivalidade, SalaDaRodada, TipoTrofeu, TransferenciaIA, Trofeu } from '../tipos/dominio'
+import { abrirLeilaoDividaLocal, fecharLeiloesDividaLocal, type LeilaoDividaLocal } from './leilaoDividaLocal'
 import { jogoAoVivoRolando, jogoFoiAoVivo, type JogoAoVivoLocal } from './aoVivoLocal'
 import { gerarId } from './repositorio'
 
 export interface BaseTemporadaLocal {
+  /** Leiloes da Divida (bancos antigos nao tem). */
+  leiloesDivida?: LeilaoDividaLocal[]
+  /** Vai e vem da IA (bancos antigos nao tem). */
+  transferenciasIA?: Array<TransferenciaIA & { ligaId: string }>
   ligas: Liga[]
   clubes: Clube[]
   jogadores: Jogador[]
@@ -221,6 +226,8 @@ function fecharContas(base: BaseTemporadaLocal, liga: Liga, rodada: number): voi
   const feitas = (base.financasRodadas ??= [])
   if (feitas.includes(chave)) return
   feitas.push(chave)
+  // Fecha os Leiloes da Divida abertos nas rodadas anteriores (antes das contas, como no banco)
+  fecharLeiloesDividaLocal(base, liga, rodada)
   const extrato = (base.extrato ??= [])
   for (const clube of base.clubes.filter((c) => c.ligaId === liga.id && c.donoId)) {
     const jogo = base.partidas?.find((p) => p.ligaId === liga.id && p.temporada === liga.temporadaAtual && p.rodada === rodada && (p.mandanteId === clube.id || p.visitanteId === clube.id))
@@ -259,8 +266,12 @@ function fecharContas(base: BaseTemporadaLocal, liga: Liga, rodada: number): voi
       extrato.push({ id: gerarId(), clubeId: clube.id, temporada: liga.temporadaAtual, rodada, tipo: l.tipo, descricao: l.descricao, valor: l.valor, criadoEm: new Date().toISOString() })
     }
     if (r.vendido) {
+      // O banco adiantou 75% e o jogador sai do elenco para o Leilao da Divida entre os amigos
       const j = base.jogadores.find((x) => x.id === r.vendido?.id)
-      if (j) j.clubeId = null
+      if (j) {
+        j.clubeId = null
+        abrirLeilaoDividaLocal(base, liga, rodada, j, clube.id)
+      }
     }
     // A obra anda uma rodada; acabando, o setor sobe 1 nivel
     if (clube.obra) {
@@ -270,6 +281,32 @@ function fecharContas(base: BaseTemporadaLocal, liga: Liga, rodada: number): voi
         clube.obra = null
       } else clube.obra = { ...clube.obra, rodadasRestantes: restantes }
     }
+  }
+}
+
+/** Vai e vem da IA depois da rodada (mercado_ia_rodada no banco; regras em lib/mercadoIA.ts). */
+function negociarIA(base: BaseTemporadaLocal, liga: Liga, rodada: number): void {
+  const ias = base.clubes.filter((c) => c.ligaId === liga.id && !c.donoId)
+  const negocios = negociosDaIA(
+    liga.seed,
+    liga.temporadaAtual,
+    rodada,
+    ias.map((c) => ({
+      id: c.id,
+      divisao: c.divisao as Divisao,
+      caixa: c.caixa,
+      jogadores: base.jogadores.filter((j) => j.clubeId === c.id).map((j) => ({ id: j.id, nome: j.nome, posicao: j.posicao, overall: j.overall, idade: j.idade, precoBase: j.precoBase })),
+    })),
+  )
+  for (const n of negocios) {
+    const j = base.jogadores.find((x) => x.id === n.jogadorId)
+    const de = base.clubes.find((c) => c.id === n.deId)
+    const para = base.clubes.find((c) => c.id === n.paraId)
+    if (!j || !de || !para) continue
+    j.clubeId = para.id
+    para.caixa -= n.valor
+    de.caixa += n.valor
+    ;(base.transferenciasIA ??= []).push({ id: gerarId(), ligaId: liga.id, temporada: liga.temporadaAtual, rodada, jogadorId: j.id, jogadorNome: j.nome, posicao: j.posicao, overall: j.overall, deId: de.id, paraId: para.id, valor: n.valor })
   }
 }
 
@@ -311,6 +348,7 @@ export function concluirRodada(
     daRodada,
   )
   fecharContas(base, liga, rodada)
+  negociarIA(base, liga, rodada)
   liga.rodadaAtual = rodada + 1
   avancarFases(base, liga)
   atualizarRivalidades(base, liga)
@@ -417,6 +455,9 @@ export function virarTemporada(base: BaseTemporadaLocal, ligaId: string, uid: st
   const clubes = base.clubes.filter((c) => c.ligaId === ligaId)
   const porId = new Map(clubes.map((c) => [c.id, c]))
   const resultados = resultadosDaTemporada(base, liga)
+
+  // Os Leiloes da Divida ainda abertos fecham antes da virada (a IA nao pega quem esta em leilao)
+  fecharLeiloesDividaLocal(base, liga, null)
 
   // Legado de Idolos (4 temporadas ou mais no clube, contando a que terminou)
   for (const j of base.jogadores.filter((x) => x.ligaId === ligaId && x.legadoEscolha && podeTerLegado(x))) {

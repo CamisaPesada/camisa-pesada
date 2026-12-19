@@ -1,4 +1,5 @@
 // Manual do Cartola: regras do jogo com numeros exatos (botao "?" no topo).
+import { REGRAS_MERCADO_IA } from '../lib/mercadoIA'
 import { MORAL_RESULTADO } from '../lib/temporada/rodada'
 import { LISTA_RITUAIS, RITUAIS, custoBicho } from '../lib/temporada/preJogo'
 import { useState, type ReactNode } from 'react'
@@ -196,7 +197,8 @@ export function ManualCartola() {
               Preço Base e leva o jogador ao Leilão da Dívida entre os amigos, aberto até a rodada seguinte (lance mínimo: esses{' '}
               {Math.round(FATOR_VENDA_FORCADA * 100)}%). O maior lance leva, e o que passar dos {Math.round(FATOR_VENDA_FORCADA * 100)}% vai
               para o clube endividado. Sem lances, o jogador fica livre no mercado. Se só restarem os 18, a moral do time cai a cada
-              rodada até o caixa voltar ao azul.
+              rodada até o caixa voltar ao azul. Os lances ficam na aba Leilão da Dívida do Mercado (a Sede avisa quando abre um);
+              vale lance também entre as temporadas, e o que ainda estiver aberto fecha na virada.
             </Topico>
           </>
         )}
@@ -252,6 +254,12 @@ export function ManualCartola() {
             <Topico titulo="Mercado contínuo">
               Multa rescisória ({MULTIPLICADOR_MULTA}x o valor de mercado), trocas diretas (jogador + dinheiro) e
               Peneira da Base (1x por temporada, 3 cartas de jovens de 17 a 19 anos).
+            </Topico>
+            <Topico titulo="Vai e vem da IA">
+              Quando a rodada fecha, os clubes da IA negociam entre si (até {REGRAS_MERCADO_IA.negociosPorRodada} negócios por rodada):
+              quem tem caixa reforça a posição mais fraca com um jogador pelo menos {REGRAS_MERCADO_IA.ganhoMinimoOvr} de OVR melhor, de
+              até {REGRAS_MERCADO_IA.idadeMaxima} anos, de outro clube da IA da mesma divisão ou de baixo, pelo Preço Base. A aba Vai e vem
+              da IA do Mercado mostra quem foi para onde: o rival da IA pode chegar mais forte.
             </Topico>
           </>
         )}

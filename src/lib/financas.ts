@@ -230,9 +230,11 @@ export function precoMinimoLeilaoDivida(precoBase: number): number {
 }
 
 export const MSG_LEILAO_DIVIDA = {
+  naoEncontrado: 'Leilão não encontrado.',
+  soTecnico: 'Só o técnico do clube dá lance.',
   encerrado: 'Este leilão da dívida já terminou.',
   vendedor: 'O clube endividado não pode dar lance no próprio jogador.',
-  foraDaTemporada: 'O leilão da dívida só corre com a temporada em andamento.',
+  foraDaTemporada: 'O leilão da dívida só corre com a temporada em andamento (ou entre as temporadas).',
   vermelho: 'Caixa no vermelho: sem lances até sair do vermelho.',
   jaLidera: 'Você já tem o maior lance.',
   abaixoDoMinimo: 'Lance abaixo do mínimo.',

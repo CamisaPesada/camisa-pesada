@@ -21,7 +21,8 @@ import {
   problemaParaComecarObra,
   simularEmprestimo,
 } from '../lib/financas'
-import type { Clube, IdoloLegado, Jogador, LancamentoExtrato, Liga, LigaResumo, NovaLiga, Partida, Perfil, Rivalidade, Trofeu } from '../tipos/dominio'
+import type { Clube, IdoloLegado, Jogador, LancamentoExtrato, Liga, LigaResumo, NovaLiga, Partida, Perfil, Rivalidade, TransferenciaIA, Trofeu } from '../tipos/dominio'
+import { darLanceDividaLocal, type LeilaoDividaLocal } from './leilaoDividaLocal'
 import { carregarBanco } from './bancoReal'
 import * as mercadoLocal from './mercadoLocal'
 import * as temporadaLocal from './temporadaLocal'
@@ -63,6 +64,9 @@ interface BancoLocal {
   preparos?: temporadaLocal.PreparoLocal[]
   rivalidades?: Array<Rivalidade & { ligaId: string }>
   legado?: Array<IdoloLegado & { ligaId: string }>
+  /** Leilao da Divida e Vai e vem da IA (bancos antigos nao tem). */
+  leiloesDivida?: LeilaoDividaLocal[]
+  transferenciasIA?: Array<TransferenciaIA & { ligaId: string }>
 }
 
 function lerBanco(): BancoLocal {
@@ -701,6 +705,23 @@ export function criarRepoLocal(): Repositorio {
     },
     async escolherNaPeneira(ligaId, indice) {
       mudarMercadoAberto((b, uid) => mercadoAberto.escolherNaPeneiraLocal(b, ligaId, indice, uid))
+    },
+    async listarLeiloesDivida(ligaId) {
+      return (lerBanco().leiloesDivida ?? [])
+        .filter((l) => l.ligaId === ligaId)
+        .sort((a, b) => (a.criadoEm < b.criadoEm ? 1 : a.criadoEm > b.criadoEm ? -1 : 0))
+        .slice(0, 20)
+        .map(({ criadoEm: _criado, ...l }) => l)
+    },
+    async darLanceDivida(leilaoId, clubeId, valor) {
+      mudarMercadoAberto((b, uid) => darLanceDividaLocal(b, leilaoId, clubeId, valor, uid))
+    },
+    async listarTransferenciasIA(ligaId) {
+      return (lerBanco().transferenciasIA ?? [])
+        .filter((t) => t.ligaId === ligaId)
+        .slice(-30)
+        .reverse()
+        .map(({ ligaId: _liga, ...t }) => t)
     },
     async aoVivoEntrar(partidaId, versao) {
       const banco = lerBanco()

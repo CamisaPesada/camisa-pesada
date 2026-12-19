@@ -13,6 +13,7 @@ import type {
   EstadoMercado,
   IdoloLegado,
   Jogador,
+  LeilaoDividaInfo,
   LancamentoExtrato,
   Liga,
   LigaResumo,
@@ -26,6 +27,7 @@ import type {
   Rivalidade,
   SalaDaRodada,
   TipoLegado,
+  TransferenciaIA,
   Trofeu,
 } from '../tipos/dominio'
 
@@ -140,6 +142,12 @@ export interface Repositorio {
   peneiraDaTemporada(ligaId: string): Promise<PeneiraDoClube | null>
   abrirPeneira(ligaId: string, nivel: NivelPeneira): Promise<PeneiraDoClube>
   escolherNaPeneira(ligaId: string, indice: number): Promise<void>
+  /** Leiloes da Divida da liga (os 20 mais recentes, abertos e encerrados), o mais novo primeiro. */
+  listarLeiloesDivida(ligaId: string): Promise<LeilaoDividaInfo[]>
+  /** Lance no Leilao da Divida (regras em problemaNoLanceDivida; fecha quando a rodada seguinte fecha). */
+  darLanceDivida(leilaoId: string, clubeId: string, valor: number): Promise<void>
+  /** Vai e vem da IA: os 30 negocios mais recentes entre clubes da IA, o mais novo primeiro. */
+  listarTransferenciasIA(ligaId: string): Promise<TransferenciaIA[]>
   // ---- Fim de temporada ----
   /** Trofeus de todas as temporadas da liga (Sala de Trofeus e Historico de Campeoes). */
   listarTrofeus(ligaId: string): Promise<Trofeu[]>

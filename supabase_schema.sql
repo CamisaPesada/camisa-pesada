@@ -2377,8 +2377,6 @@ declare
   v_vermelho integer;
   v_moral integer;
   v_vendido public.jogadores;
-  v_leilao public.leiloes_divida;
-  v_lider_caixa bigint;
   v_obra_setor text;
   v_obra_restantes integer;
   v_novo_nivel integer;
@@ -2393,33 +2391,8 @@ begin
   if not found then
     return;
   end if;
-  -- Fecha os Leiloes da Divida abertos nas rodadas anteriores (resolverLeilaoDivida): o lider paga
-  -- o lance e o endividado recebe o que passou do minimo; sem lider (ou sem o dinheiro), fica livre.
-  for v_leilao in
-    select * from public.leiloes_divida
-    where liga_id = p_liga and status = 'aberto'
-      and (temporada < v_liga.temporada_atual or rodada_aberta < p_rodada)
-    order by criado_em, id for update
-  loop
-    select caixa into v_lider_caixa from public.clubes where id = v_leilao.lider_clube_id for update;
-    if v_leilao.lider_clube_id is not null and v_leilao.lance_atual > 0 and v_lider_caixa >= v_leilao.lance_atual then
-      select * into v_vendido from public.jogadores where id = v_leilao.jogador_id;
-      update public.jogadores set clube_id = v_leilao.lider_clube_id where id = v_leilao.jogador_id;
-      update public.clubes set caixa = caixa - v_leilao.lance_atual where id = v_leilao.lider_clube_id;
-      insert into public.extrato_financeiro (liga_id, clube_id, temporada, rodada, tipo, descricao, valor)
-      values (p_liga, v_leilao.lider_clube_id, v_liga.temporada_atual, p_rodada, 'compra',
-              'Leilão da dívida: ' || v_vendido.nome, -v_leilao.lance_atual);
-      if v_leilao.lance_atual > v_leilao.preco_minimo then
-        update public.clubes set caixa = caixa + (v_leilao.lance_atual - v_leilao.preco_minimo) where id = v_leilao.vendedor_id;
-        insert into public.extrato_financeiro (liga_id, clube_id, temporada, rodada, tipo, descricao, valor)
-        values (p_liga, v_leilao.vendedor_id, v_liga.temporada_atual, p_rodada, 'venda_forcada',
-                'Leilão da dívida (acima dos 75%): ' || v_vendido.nome, v_leilao.lance_atual - v_leilao.preco_minimo);
-      end if;
-      update public.leiloes_divida set status = 'vendido', encerrado_em = now() where id = v_leilao.id;
-    else
-      update public.leiloes_divida set status = 'sem_lances', encerrado_em = now() where id = v_leilao.id;
-    end if;
-  end loop;
+  -- Fecha os Leiloes da Divida abertos nas rodadas anteriores (leiloes_divida_fechar, secao 11m)
+  perform public.leiloes_divida_fechar(p_liga, p_rodada);
   for v_clube in
     select * from public.clubes where liga_id = p_liga and dono_id is not null order by divisao, vaga for update
   loop
@@ -2566,8 +2539,8 @@ begin
     raise exception 'Este leilão da dívida já terminou.';
   end if;
   select * into v_liga from public.ligas where id = v_leilao.liga_id;
-  if v_liga.status not in ('temporada', 'mata_mata') then
-    raise exception 'O leilão da dívida só corre com a temporada em andamento.';
+  if v_liga.status not in ('temporada', 'mata_mata', 'entre_temporadas') then
+    raise exception 'O leilão da dívida só corre com a temporada em andamento (ou entre as temporadas).';
   end if;
   if v_clube.id = v_leilao.vendedor_id then
     raise exception 'O clube endividado não pode dar lance no próprio jogador.';
@@ -3031,6 +3004,8 @@ begin
   -- Marco 6: energia, lesoes e suspensoes passam para a proxima rodada
   perform public.condicao_depois_da_rodada(p_liga, p_rodada);
   perform public.processar_financas_rodada(p_liga, p_rodada);
+  -- Marco 6: vai e vem da IA (negocios entre os clubes da IA, secao 11m)
+  perform public.mercado_ia_rodada(p_liga, p_rodada);
   update public.ligas set rodada_atual = p_rodada + 1 where id = p_liga;
   -- Marco 5d: fases finais, trofeus, premiacao e o fim da temporada
   perform public.temporada_avancar_fases(p_liga);
@@ -3546,6 +3521,8 @@ begin
   if v_liga.status <> 'entre_temporadas' then
     raise exception 'A temporada ainda não terminou.';
   end if;
+  -- Os Leiloes da Divida ainda abertos fecham antes da virada (a IA nao pega quem esta em leilao)
+  perform public.leiloes_divida_fechar(p_liga, null);
   foreach v_div in array array['A', 'B', 'C'] loop
     v_res := v_res || jsonb_build_object(v_div, public.temporada_resultado(p_liga, v_liga.temporada_atual, v_div));
   end loop;
@@ -4890,6 +4867,138 @@ end;
 $$;
 
 -- ---------------------------------------------------------------------
+-- 11m. LEILAO DA DIVIDA (FECHAMENTO) E VAI E VEM DA IA (Marco 6, pedido do dono em 2026-12-19;
+--      numeros propostos por Claude para o dono conferir; regras puras em src/lib/financas.ts e
+--      src/lib/mercadoIA.ts, que fazem a MESMA conta; modo local em src/dados/leilaoDividaLocal.ts e
+--      temporadaLocal.ts)
+-- ---------------------------------------------------------------------
+-- Fecha os Leiloes da Divida abertos antes desta rodada (p_rodada null = todos, na virada da
+-- temporada): o lider paga o lance e o endividado recebe o que passou do minimo (resolverLeilaoDivida);
+-- sem lider (ou sem o dinheiro), o jogador fica livre no mercado.
+create or replace function public.leiloes_divida_fechar(p_liga uuid, p_rodada integer)
+returns void
+language plpgsql
+security definer
+set search_path = public
+as $$
+declare
+  v_liga public.ligas;
+  v_leilao public.leiloes_divida;
+  v_lider_caixa bigint;
+  v_nome text;
+begin
+  select * into v_liga from public.ligas where id = p_liga;
+  for v_leilao in
+    select * from public.leiloes_divida
+    where liga_id = p_liga and status = 'aberto'
+      and (p_rodada is null or temporada < v_liga.temporada_atual or rodada_aberta < p_rodada)
+    order by criado_em, id for update
+  loop
+    v_lider_caixa := null;
+    select caixa into v_lider_caixa from public.clubes where id = v_leilao.lider_clube_id for update;
+    if v_leilao.lider_clube_id is not null and v_leilao.lance_atual > 0 and v_lider_caixa >= v_leilao.lance_atual then
+      select nome into v_nome from public.jogadores where id = v_leilao.jogador_id;
+      update public.jogadores set clube_id = v_leilao.lider_clube_id where id = v_leilao.jogador_id;
+      update public.clubes set caixa = caixa - v_leilao.lance_atual where id = v_leilao.lider_clube_id;
+      insert into public.extrato_financeiro (liga_id, clube_id, temporada, rodada, tipo, descricao, valor)
+      values (p_liga, v_leilao.lider_clube_id, v_liga.temporada_atual, p_rodada, 'compra',
+              'Leilão da dívida: ' || v_nome, -v_leilao.lance_atual);
+      if v_leilao.lance_atual > v_leilao.preco_minimo then
+        update public.clubes set caixa = caixa + (v_leilao.lance_atual - v_leilao.preco_minimo) where id = v_leilao.vendedor_id;
+        insert into public.extrato_financeiro (liga_id, clube_id, temporada, rodada, tipo, descricao, valor)
+        values (p_liga, v_leilao.vendedor_id, v_liga.temporada_atual, p_rodada, 'venda_forcada',
+                'Leilão da dívida (acima dos 75%): ' || v_nome, v_leilao.lance_atual - v_leilao.preco_minimo);
+      end if;
+      update public.leiloes_divida set status = 'vendido', encerrado_em = now() where id = v_leilao.id;
+    else
+      update public.leiloes_divida set status = 'sem_lances', encerrado_em = now() where id = v_leilao.id;
+    end if;
+  end loop;
+end;
+$$;
+
+-- Vai e vem da IA: o historico dos negocios entre os clubes da IA (leitura para todos os logados)
+create table if not exists public.transferencias_ia (
+  id uuid primary key default gen_random_uuid(),
+  liga_id uuid not null references public.ligas (id) on delete cascade,
+  temporada integer not null,
+  rodada integer not null,
+  jogador_id uuid references public.jogadores (id) on delete set null,
+  jogador_nome text not null,
+  posicao text not null,
+  overall integer not null,
+  de_id uuid not null references public.clubes (id) on delete cascade,
+  para_id uuid not null references public.clubes (id) on delete cascade,
+  valor bigint not null,
+  criado_em timestamptz not null default now()
+);
+create index if not exists transferencias_ia_liga_idx on public.transferencias_ia (liga_id, criado_em desc);
+alter table public.transferencias_ia enable row level security;
+
+-- negociosDaIA (src/lib/mercadoIA.ts): ate 3 negocios por rodada; cada clube em no maximo 1; os
+-- compradores sao sorteados pela seed (temporada, rodada e clube); o comprador tem caixa e menos de 30
+-- jogadores e reforca a posicao do pior titular com o melhor jogador (ate 33 anos, 3 de OVR acima do
+-- titular, cabendo no caixa pelo Preco Base) de outro clube da IA da mesma divisao ou de baixo, que
+-- continua com 18 e os minimos. Empate: o mais barato, depois o id. So chamada por concluir_rodada.
+create or replace function public.mercado_ia_rodada(p_liga uuid, p_rodada integer)
+returns void
+language plpgsql
+security definer
+set search_path = public
+as $$
+declare
+  v_liga public.ligas;
+  v_comprador public.clubes;
+  v_ocupados uuid[] := '{}';
+  v_negocios integer := 0;
+  v_pos text;
+  v_titular integer;
+  v_alvo record;
+begin
+  select * into v_liga from public.ligas where id = p_liga;
+  for v_comprador in
+    select c.* from public.clubes c
+    where c.liga_id = p_liga and c.dono_id is null
+    order by hashtext(v_liga.seed::text || ':mercado_ia:' || v_liga.temporada_atual || ':' || p_rodada || ':' || c.id::text), c.id
+  loop
+    exit when v_negocios >= 3;
+    continue when v_comprador.id = any(v_ocupados);
+    select caixa into v_comprador.caixa from public.clubes where id = v_comprador.id;
+    continue when v_comprador.caixa <= 0;
+    continue when (select count(*) from public.jogadores where clube_id = v_comprador.id) >= 30;
+    -- Posicao mais fraca: a do pior titular (empate pela ordem GOL, ZAG, LAT, VOL, MEI, ATA)
+    select p.pos, coalesce(max(j.overall), 0) into v_pos, v_titular
+    from unnest(array['GOL', 'ZAG', 'LAT', 'VOL', 'MEI', 'ATA']) with ordinality as p(pos, ordem)
+    left join public.jogadores j on j.clube_id = v_comprador.id and j.posicao = p.pos
+    group by p.pos, p.ordem
+    order by coalesce(max(j.overall), 0), p.ordem
+    limit 1;
+    select j.id, j.nome, j.overall, s.id as vendedor, (round(j.preco_base / 50000.0) * 50000)::bigint as preco
+    into v_alvo
+    from public.jogadores j
+    join public.clubes s on s.id = j.clube_id
+    where s.liga_id = p_liga and s.dono_id is null and s.id <> v_comprador.id and not (s.id = any(v_ocupados))
+      and (case s.divisao when 'A' then 0 when 'B' then 1 else 2 end) >= (case v_comprador.divisao when 'A' then 0 when 'B' then 1 else 2 end)
+      and j.posicao = v_pos and j.idade <= 33 and j.overall >= v_titular + 3
+      and (round(j.preco_base / 50000.0) * 50000)::bigint <= v_comprador.caixa
+      and (select count(*) from public.jogadores t where t.clube_id = s.id) > 18
+      and (select count(*) from public.jogadores t where t.clube_id = s.id and t.posicao = v_pos)
+          > case v_pos when 'ZAG' then 3 else 2 end
+    order by j.overall desc, (round(j.preco_base / 50000.0) * 50000)::bigint, j.id::text
+    limit 1;
+    continue when v_alvo.id is null;
+    update public.jogadores set clube_id = v_comprador.id, titular = false where id = v_alvo.id;
+    update public.clubes set caixa = caixa - v_alvo.preco where id = v_comprador.id;
+    update public.clubes set caixa = caixa + v_alvo.preco where id = v_alvo.vendedor;
+    insert into public.transferencias_ia (liga_id, temporada, rodada, jogador_id, jogador_nome, posicao, overall, de_id, para_id, valor)
+    values (p_liga, v_liga.temporada_atual, p_rodada, v_alvo.id, v_alvo.nome, v_pos, v_alvo.overall, v_alvo.vendedor, v_comprador.id, v_alvo.preco);
+    v_ocupados := v_ocupados || v_comprador.id || v_alvo.vendedor;
+    v_negocios := v_negocios + 1;
+  end loop;
+end;
+$$;
+
+-- ---------------------------------------------------------------------
 -- 12. VIEW DE RESUMO DAS LIGAS (lobby e lista de ligas abertas)
 -- ---------------------------------------------------------------------
 create or replace view public.ligas_resumo
@@ -4998,7 +5107,7 @@ begin
     'mercado_rodadas', 'mercado_confirmacoes', 'leiloes', 'leilao_lances', 'propostas_troca',
     'peneiras_base', 'partidas', 'classificacao', 'extrato_financeiro', 'rivalidades',
     'gazeta_manchetes', 'trofeus', 'legado_idolos', 'temporadas_historico', 'leiloes_divida',
-    'rodadas_sala', 'rodada_prontos'
+    'rodadas_sala', 'rodada_prontos', 'transferencias_ia'
   ] loop
     execute format('drop policy if exists %I on public.%I', t || '_leitura', t);
     execute format('create policy %I on public.%I for select to authenticated using (true)', t || '_leitura', t);
@@ -5127,6 +5236,8 @@ revoke all on function public.rodada_tecnicos_pendentes(uuid) from public, anon,
 revoke all on function public.rodada_comecou(uuid, integer, integer) from public, anon, authenticated;
 revoke all on function public.pre_jogo_custos(uuid, uuid) from public, anon, authenticated;
 revoke all on function public.rivalidades_atualizar(uuid) from public, anon, authenticated;
+revoke all on function public.leiloes_divida_fechar(uuid, integer) from public, anon, authenticated;
+revoke all on function public.mercado_ia_rodada(uuid, integer) from public, anon, authenticated;
 revoke all on function public.sao_rivais(uuid, uuid, uuid) from public, anon, authenticated;
 revoke all on function public.preparo_salvar(uuid, text, text, text) from public, anon;
 grant execute on function public.preparo_salvar(uuid, text, text, text) to authenticated;
@@ -5182,7 +5293,8 @@ grant select on
   public.leiloes, public.leilao_lances, public.propostas_troca, public.peneiras_base,
   public.partidas, public.classificacao, public.extrato_financeiro, public.rivalidades,
   public.gazeta_manchetes, public.trofeus, public.legado_idolos, public.temporadas_historico,
-  public.leiloes_divida, public.rodadas_sala, public.rodada_prontos, public.ligas_resumo
+  public.leiloes_divida, public.rodadas_sala, public.rodada_prontos, public.ligas_resumo,
+  public.transferencias_ia
 to authenticated;
 
 -- Escrita direta somente onde existe policy de INSERT/DELETE (montagem do lobby).

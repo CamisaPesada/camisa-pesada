@@ -1,11 +1,12 @@
 // Mercado durante e entre temporadas (Secao 5 e 7.4 da constituicao): abas Contratar, Meu elenco
 // (vender e renovar), Multa rescisoria, Trocas diretas e Peneira da Base. Regras em
 // lib/mercadoAberto.ts; o banco confere tudo de novo (mercado_aberto_*, troca_* e peneira_*).
-import { ArrowLeftRight, BadgeDollarSign, FileSignature, HandCoins, Search, Sparkles, Sprout, UserPlus } from 'lucide-react'
+import { ArrowLeftRight, BadgeDollarSign, FileSignature, Gavel, HandCoins, Repeat, Search, Sparkles, Sprout, UserPlus } from 'lucide-react'
 import { useCallback, useEffect, useMemo, useState } from 'react'
 import { Dica } from '../../../componentes/Dica'
 import { EscudoPixel } from '../../../componentes/EscudoPixel'
 import { useJogo } from '../../../contexto/useJogo'
+import { useLeiloesDivida } from '../../../contexto/useLeiloesDivida'
 import { formatarDinheiro } from '../../../lib/formatacao'
 import { precoCompraDireta } from '../../../lib/mercado'
 import {
@@ -23,14 +24,18 @@ import {
 } from '../../../lib/mercadoAberto'
 import { som } from '../../../lib/som'
 import { NOME_POSICAO, POSICOES, type Clube, type Jogador, type LigaResumo, type Posicao } from '../../../tipos/dominio'
+import { LeilaoDivida } from './LeilaoDivida'
+import { VaiEVemIA } from './VaiEVemIA'
 
-type Aba = 'contratar' | 'elenco' | 'multa' | 'trocas' | 'peneira'
+type Aba = 'contratar' | 'elenco' | 'multa' | 'trocas' | 'peneira' | 'divida' | 'ia'
 const ABAS: ReadonlyArray<{ id: Aba; nome: string; icone: typeof UserPlus }> = [
   { id: 'contratar', nome: 'Contratar', icone: UserPlus },
   { id: 'elenco', nome: 'Vender e renovar', icone: FileSignature },
   { id: 'multa', nome: 'Multa rescisória (2,5x)', icone: BadgeDollarSign },
   { id: 'trocas', nome: 'Trocas diretas', icone: ArrowLeftRight },
   { id: 'peneira', nome: 'Peneira da Base', icone: Sprout },
+  { id: 'divida', nome: 'Leilão da Dívida', icone: Gavel },
+  { id: 'ia', nome: 'Vai e vem da IA', icone: Repeat },
 ]
 
 const mensagem = (e: unknown, padrao: string) => (e instanceof Error ? e.message : padrao)
@@ -66,6 +71,9 @@ export function MercadoAberto({ liga, clube, clubes, jogadores }: Props) {
   const clubesPorId = useMemo(() => new Map(clubes.map((c) => [c.id, c])), [clubes])
   const elenco = useMemo(() => jogadores.filter((j) => j.clubeId === clube.id).sort((a, b) => POSICOES.indexOf(a.posicao) - POSICOES.indexOf(b.posicao) || b.overall - a.overall), [jogadores, clube.id])
   const posicoes = useMemo(() => elenco.map((j) => j.posicao), [elenco])
+  const { leiloes, recarregar } = useLeiloesDivida(liga.id, `${liga.temporadaAtual}:${liga.rodadaAtual}:${clube.caixa}:${elenco.length}`)
+  const emLeilao = useMemo(() => new Set(leiloes.filter((l) => l.status === 'aberto').map((l) => l.jogadorId)), [leiloes])
+  const leiloesAbertos = emLeilao.size
 
   const executar = async (acao: () => Promise<unknown>, sucesso: string) => {
     setEnviando(true)
@@ -99,6 +107,7 @@ export function MercadoAberto({ liga, clube, clubes, jogadores }: Props) {
           <button key={id} type="button" role="tab" aria-selected={aba === id} className="aba-pixel" onClick={() => setAba(id)}>
             <Icone size={14} className="mr-1 inline" />
             {nome}
+            {id === 'divida' && leiloesAbertos > 0 && <span className="ml-1 bg-perigo-escuro px-1 text-white">{leiloesAbertos}</span>}
           </button>
         ))}
       </nav>
@@ -115,23 +124,25 @@ export function MercadoAberto({ liga, clube, clubes, jogadores }: Props) {
         </div>
       )}
 
-      {aba === 'contratar' && <Contratar clube={clube} jogadores={jogadores} clubesPorId={clubesPorId} enviando={enviando} pedir={pedir} />}
+      {aba === 'contratar' && <Contratar clube={clube} jogadores={jogadores} clubesPorId={clubesPorId} emLeilao={emLeilao} enviando={enviando} pedir={pedir} />}
       {aba === 'elenco' && <MeuElenco liga={liga} elenco={elenco} posicoes={posicoes} enviando={enviando} pedir={pedir} />}
       {aba === 'multa' && <Multa liga={liga} clube={clube} jogadores={jogadores} clubesPorId={clubesPorId} enviando={enviando} pedir={pedir} />}
       {aba === 'trocas' && <Trocas liga={liga} clube={clube} clubes={clubes} jogadores={jogadores} enviando={enviando} executar={executar} />}
       {aba === 'peneira' && <Peneira liga={liga} clube={clube} enviando={enviando} executar={executar} />}
+      {aba === 'divida' && <LeilaoDivida liga={liga} clube={clube} clubesPorId={clubesPorId} jogadores={jogadores} leiloes={leiloes} recarregar={recarregar} enviando={enviando} executar={executar} />}
+      {aba === 'ia' && <VaiEVemIA ligaId={liga.id} rodadaAtual={liga.rodadaAtual} clubesPorId={clubesPorId} />}
     </section>
   )
 
 }
 
-function Contratar({ clube, jogadores, clubesPorId, enviando, pedir }: { clube: Clube; jogadores: readonly Jogador[]; clubesPorId: Map<string, Clube>; enviando: boolean; pedir: (t: string, a: () => Promise<unknown>, s: string) => void }) {
+function Contratar({ clube, jogadores, clubesPorId, emLeilao, enviando, pedir }: { clube: Clube; jogadores: readonly Jogador[]; clubesPorId: Map<string, Clube>; emLeilao: ReadonlySet<string>; enviando: boolean; pedir: (t: string, a: () => Promise<unknown>, s: string) => void }) {
   const { repo } = useJogo()
   const [posicao, setPosicao] = useState<Posicao | 'TODOS'>('TODOS')
   const [busca, setBusca] = useState('')
   const [origem, setOrigem] = useState<'livres' | 'ia'>('livres')
   const lista = jogadores
-    .filter((j) => (origem === 'livres' ? j.clubeId === null : !!j.clubeId && !clubesPorId.get(j.clubeId)?.donoId))
+    .filter((j) => (origem === 'livres' ? j.clubeId === null && !emLeilao.has(j.id) : !!j.clubeId && !clubesPorId.get(j.clubeId)?.donoId))
     .filter((j) => (posicao === 'TODOS' || j.posicao === posicao) && j.nome.toLowerCase().includes(busca.trim().toLowerCase()))
     .sort((a, b) => b.overall - a.overall)
     .slice(0, 40)

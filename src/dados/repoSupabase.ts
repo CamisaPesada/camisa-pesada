@@ -33,6 +33,7 @@ import type {
   ResumoApuracao,
   RodadaMercado,
   SalaDaRodada,
+  StatusLeilaoDivida,
   StatusLiga,
   StatusPartida,
   TipoLegado,
@@ -45,6 +46,32 @@ import { carregarBanco } from './bancoReal'
 import { lerRespostaAoVivo } from '../lib/motor/sincronia'
 import { comDebounce, gerarCodigoLiga, type Repositorio } from './repositorio'
 import { obterSupabase } from './supabaseCliente'
+
+interface LinhaLeilaoDivida {
+  id: string
+  liga_id: string
+  temporada: number
+  rodada_aberta: number
+  jogador_id: string
+  vendedor_id: string
+  preco_minimo: number | string
+  lance_atual: number | string
+  lider_clube_id: string | null
+  status: StatusLeilaoDivida
+}
+
+interface LinhaTransferenciaIA {
+  id: string
+  temporada: number
+  rodada: number
+  jogador_id: string
+  jogador_nome: string
+  posicao: Posicao
+  overall: number
+  de_id: string
+  para_id: string
+  valor: number | string
+}
 
 const TAMANHO_LOTE = 500
 const TAMANHO_PAGINA = 1000
@@ -866,6 +893,55 @@ export function criarRepoSupabase(): Repositorio {
       if (error) throw erroAmigavel(error)
     },
 
+    async listarLeiloesDivida(ligaId) {
+      const { data, error } = await sb
+        .from('leiloes_divida')
+        .select('id, liga_id, temporada, rodada_aberta, jogador_id, vendedor_id, preco_minimo, lance_atual, lider_clube_id, status')
+        .eq('liga_id', ligaId)
+        .order('criado_em', { ascending: false })
+        .limit(20)
+      if (error) throw erroAmigavel(error)
+      return (data as LinhaLeilaoDivida[]).map((l) => ({
+        id: l.id,
+        ligaId: l.liga_id,
+        temporada: l.temporada,
+        rodadaAberta: l.rodada_aberta,
+        jogadorId: l.jogador_id,
+        vendedorId: l.vendedor_id,
+        precoMinimo: Number(l.preco_minimo),
+        lanceAtual: Number(l.lance_atual),
+        liderClubeId: l.lider_clube_id,
+        status: l.status,
+      }))
+    },
+
+    async darLanceDivida(leilaoId, clubeId, valor) {
+      const { error } = await sb.rpc('lance_leilao_divida', { p_leilao: leilaoId, p_clube: clubeId, p_valor: valor })
+      if (error) throw erroAmigavel(error)
+    },
+
+    async listarTransferenciasIA(ligaId) {
+      const { data, error } = await sb
+        .from('transferencias_ia')
+        .select('id, temporada, rodada, jogador_id, jogador_nome, posicao, overall, de_id, para_id, valor')
+        .eq('liga_id', ligaId)
+        .order('criado_em', { ascending: false })
+        .limit(30)
+      if (error) throw erroAmigavel(error)
+      return (data as LinhaTransferenciaIA[]).map((t) => ({
+        id: t.id,
+        temporada: t.temporada,
+        rodada: t.rodada,
+        jogadorId: t.jogador_id,
+        jogadorNome: t.jogador_nome,
+        posicao: t.posicao,
+        overall: t.overall,
+        deId: t.de_id,
+        paraId: t.para_id,
+        valor: Number(t.valor),
+      }))
+    },
+
     async aoVivoEntrar(partidaId, versao) {
       const { data, error } = await sb.rpc('ao_vivo_entrar', { p_partida: partidaId, p_versao: versao })
       if (error) throw erroAmigavel(error)
@@ -1111,6 +1187,7 @@ export function criarRepoSupabase(): Repositorio {
         .on('postgres_changes', { event: '*', schema: 'public', table: 'ligas', filter: `id=eq.${ligaId}` }, aviso.disparar)
         .on('postgres_changes', { event: '*', schema: 'public', table: 'clubes', filter: `liga_id=eq.${ligaId}` }, aviso.disparar)
         .on('postgres_changes', { event: '*', schema: 'public', table: 'jogadores', filter: `liga_id=eq.${ligaId}` }, aviso.disparar)
+        .on('postgres_changes', { event: '*', schema: 'public', table: 'leiloes_divida', filter: `liga_id=eq.${ligaId}` }, aviso.disparar)
         .subscribe()
       return () => {
         aviso.cancelar()

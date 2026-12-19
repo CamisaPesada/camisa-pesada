@@ -1,5 +1,6 @@
 // Aba 1 da Sede: identidade do clube, proximo adversario, Gazeta, Sala de Trofeus e resumo do elenco.
 import { AvisoVermelho } from '../../componentes/AvisoVermelho'
+import { AvisoLeilaoDivida } from './AvisoLeilaoDivida'
 import { CalendarDays, ClipboardList, Hammer, Swords, Target, Trophy } from 'lucide-react'
 import { useEffect, useState } from 'react'
 import { CamisaPixel } from '../../componentes/CamisaPixel'
@@ -348,6 +349,7 @@ export function AbaSedeTime({ clube, liga, clubes, elenco, livres, partidas, rod
       </div>
       <div className="space-y-6">
         <AvisoVermelho caixa={clube.caixa} rodadasNoVermelho={clube.rodadasNoVermelho} />
+        {liga.status !== 'lobby' && liga.status !== 'mercado' && <AvisoLeilaoDivida liga={liga} clube={clube} clubes={clubes} jogadores={[...elenco, ...livres]} />}
         {liga.status === 'entre_temporadas' ? (
           <CardFimTemporada clube={clube} liga={liga} clubes={clubes} elenco={elenco} partidas={partidas} trofeus={trofeus} souCriador={souCriador} />
         ) : liga.status === 'temporada' ? (

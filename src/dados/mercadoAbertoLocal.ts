@@ -21,6 +21,7 @@ import {
 } from '../lib/mercadoAberto'
 import type { Clube, Jogador, LancamentoExtrato, Liga, Partida } from '../tipos/dominio'
 import { gerarId } from './repositorio'
+import { emLeilaoDivida, type LeilaoDividaLocal } from './leilaoDividaLocal'
 
 export interface PeneiraLocal extends PeneiraDoClube {
   ligaId: string
@@ -35,6 +36,7 @@ export interface BaseMercadoAbertoLocal {
   extrato?: Array<LancamentoExtrato & { clubeId: string }>
   propostasTroca?: PropostaTroca[]
   peneiras?: PeneiraLocal[]
+  leiloesDivida?: LeilaoDividaLocal[]
 }
 
 type RodadaComecou = (liga: Liga) => boolean
@@ -90,6 +92,7 @@ export function comprarNoMercadoAberto(base: BaseMercadoAbertoLocal, jogadorId: 
   const clube = meuClube(base, j.ligaId, uid)
   const dono = j.clubeId ? base.clubes.find((c) => c.id === j.clubeId) : undefined
   if (dono?.donoId) throw new Error(MSG.naoDisponivel)
+  if (emLeilaoDivida(base, j.id)) throw new Error(MSG.noLeilaoDivida)
   if (clube.caixa < 0) throw new Error(MSG.noVermelho)
   const preco = dono ? precoCompraIA(j.precoBase, clube.arquetipo) : precoCompraDireta(j.precoBase, clube.arquetipo)
   if (dono && !elencoContinuaCompleto(posicoesDe(base, dono.id), [j.posicao])) throw new Error(MSG.iaFicariaIncompleta)
