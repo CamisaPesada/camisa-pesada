@@ -18,11 +18,13 @@ interface Props {
   rotulo: string
   /** Radar no rodape (campo inteiro visto de cima); null esconde. */
   radar: CoresRadar | null
+  /** Jogador que o tecnico quer achar em campo (anel, seta e destaque no radar). */
+  destaque: string | null
   children?: ReactNode
 }
 
 /** Desenha o radar no canvas pequeno, acertando a resolucao ao tamanho na tela. */
-function pintarRadar(canvas: HTMLCanvasElement | null, q: QuadroTransmissao, cores: CoresRadar | null) {
+function pintarRadar(canvas: HTMLCanvasElement | null, q: QuadroTransmissao, cores: CoresRadar | null, destaque: string | null) {
   if (!canvas || !cores) return
   const ctx = canvas.getContext('2d')
   if (!ctx) return
@@ -33,10 +35,10 @@ function pintarRadar(canvas: HTMLCanvasElement | null, q: QuadroTransmissao, cor
     canvas.width = w
     canvas.height = h
   }
-  desenharRadar(ctx, q, cores, w, h)
+  desenharRadar(ctx, q, cores, w, h, destaque)
 }
 
-export function TransmissaoAoVivo({ config, cenario2D, camera, desenhoRef, rotulo, radar, children }: Props) {
+export function TransmissaoAoVivo({ config, cenario2D, camera, desenhoRef, rotulo, radar, destaque, children }: Props) {
   const caixa = useRef<HTMLDivElement>(null)
   const gl = useRef<HTMLCanvasElement>(null)
   const sobre = useRef<HTMLCanvasElement>(null)
@@ -45,10 +47,12 @@ export function TransmissaoAoVivo({ config, cenario2D, camera, desenhoRef, rotul
   const [modo2D, setModo2D] = useState(() => !webglDisponivel())
   const cameraAtual = useRef(camera)
   const radarAtual = useRef(radar)
+  const destaqueAtual = useRef(destaque)
   const somRef = useRef<((q: QuadroTransmissao, dt: number) => void) | null>(null)
   useEffect(() => {
     cameraAtual.current = camera
     radarAtual.current = radar
+    destaqueAtual.current = destaque
   })
 
   // Som da arquibancada: murmurio continuo que cresce quando a bola chega perto do gol (publico pelo estadio)
@@ -98,8 +102,9 @@ export function TransmissaoAoVivo({ config, cenario2D, camera, desenhoRef, rotul
         obs.observe(div)
         let quadros = 0
         desenhoRef.current = (q, dt) => {
+          cena.destacar(destaqueAtual.current)
           cena.desenhar(q, cameraAtual.current, dt)
-          pintarRadar(radarTela.current, q, radarAtual.current)
+          pintarRadar(radarTela.current, q, radarAtual.current, destaqueAtual.current)
           somRef.current?.(q, dt)
           quadros++
           if (quadros % 30 === 1) div.dataset.quadros = String(quadros)

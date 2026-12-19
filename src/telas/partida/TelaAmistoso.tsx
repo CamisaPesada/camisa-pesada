@@ -67,6 +67,9 @@ const COR_EVENTO: Partial<Record<TipoEvento, string>> = {
   cobranca: 'border-l-8 border-ouro-vivo font-bold',
 }
 
+/** Lances que ganham a legenda de TV no pe da transmissao (o gol tem o banner proprio). */
+const LEGENDA: ReadonlySet<TipoEvento> = new Set<TipoEvento>(['defesa', 'fora', 'trave', 'bloqueio', 'chance', 'falta_perigosa', 'amarelo', 'vermelho', 'penalti', 'penalti_perdido', 'lesao', 'substituicao', 'impedimento', 'escanteio'])
+
 /**
  * Faixa de lance no alto do campo (Secao 7.6). Trave, defesa, falta, impedimento e penalti aparecem
  * como balao dentro da propria cena, em cima do lance; aqui ficam os que nao tem balao na cena.
@@ -237,6 +240,13 @@ function AoVivo({ times, clubes, uniformes, ctx, chave, humano, aoSair, aoRevanc
   const [aviso, setAviso] = useState<string | null>(null)
   const [camera, setCamera] = useState<ModoCamera>('tv')
   const [comRadar, setComRadar] = useState(radarLigado)
+  // Jogador que o tecnico tocou no painel: fica destacado em campo por alguns segundos
+  const [destaque, setDestaque] = useState<{ id: string; vez: number } | null>(null)
+  useEffect(() => {
+    if (!destaque) return
+    const id = window.setTimeout(() => setDestaque(null), 6000)
+    return () => window.clearTimeout(id)
+  }, [destaque])
   const [laboratorio, setLaboratorio] = useState<VisualLaboratorio>(() => ({ estadio: clubes[0].estadio, regiao: lerRegiao(regiaoDaUf(clubes[0].estado)), clima: ctx.clima }))
   const pararEm = useCallback((m: Motor) => pendenciaDe(m, humano) !== null, [humano])
   // A revelacao do penalti segura o proximo passo; a janela de trocas pausa ate a animacao
@@ -319,6 +329,7 @@ function AoVivo({ times, clubes, uniformes, ctx, chave, humano, aoSair, aoRevanc
 
   const gol = revelados.find((e) => e.tipo === 'gol')
   const balao = [...revelados].reverse().find((e) => BALAO[e.tipo])
+  const legenda = emReplay ? null : ([...revelados].reverse().find((e) => LEGENDA.has(e.tipo)) ?? null)
   const eventos = motor.eventos()
   const narracao = eventos.filter((e) => !ocultos.has(e)).reverse().slice(0, 60)
   const siglas: [string, string] = [times[0].sigla, times[1].sigla]
@@ -429,13 +440,23 @@ function AoVivo({ times, clubes, uniformes, ctx, chave, humano, aoSair, aoRevanc
       <div className="grid gap-3 lg:grid-cols-[1fr_330px]">
         <div className="space-y-3">
           {/* 2. Campo (transmissao 2.5D) */}
-          <TransmissaoAoVivo config={configCena} cenario2D={cenario} camera={emReplay ? 'bola' : camera} desenhoRef={jogo.desenhoRef} radar={coresRadar} rotulo={`Campo: ${siglas[0]} ${placar[0]} x ${placar[1]} ${siglas[1]}`}>
+          <TransmissaoAoVivo config={configCena} cenario2D={cenario} camera={emReplay ? 'bola' : camera} desenhoRef={jogo.desenhoRef} radar={coresRadar} destaque={destaque?.id ?? null} rotulo={`Campo: ${siglas[0]} ${placar[0]} x ${placar[1]} ${siglas[1]}`}>
             {emReplay && <span className="titulo-pixel pointer-events-none absolute right-2 top-2 bg-perigo-vivo px-2 text-[22px] text-white drop-shadow-[2px_2px_0_#000]">REPLAY</span>}
             {gol && !emReplay && (
               <div className="pointer-events-none absolute inset-0 flex flex-col items-center justify-center bg-black/25">
                 <p className="titulo-pixel entrar-pixel text-[64px] leading-none text-ouro-vivo drop-shadow-[4px_4px_0_#000] sm:text-[96px]">GOOOOL!</p>
                 <p className="bg-sombra px-2 font-texto text-[16px] font-extrabold text-white">{gol.texto}</p>
               </div>
+            )}
+            {!gol && legenda && (
+              <p
+                key={`${legenda.minuto}-${legenda.texto}`}
+                className="entrar-pixel pointer-events-none absolute bottom-1 left-1/2 max-w-[94%] -translate-x-1/2 truncate border-2 border-sombra bg-sombra/85 px-2 py-0.5 font-texto text-[12px] font-bold text-white sm:text-[13px]"
+                aria-hidden
+              >
+                <span className="mr-1 text-ouro-vivo">{relogio(legenda.minuto, legenda.acrescimo)}</span>
+                {legenda.texto}
+              </p>
             )}
             {!gol && balao && (
               <p className="entrar-pixel pointer-events-none absolute left-1/2 top-3 -translate-x-1/2 border-4 border-sombra bg-papel px-2 font-texto text-[14px] font-extrabold text-tinta">{BALAO[balao.tipo]}</p>
@@ -541,7 +562,7 @@ function AoVivo({ times, clubes, uniformes, ctx, chave, humano, aoSair, aoRevanc
         {disputaVisivel && estado.fase === 'penaltis' ? (
           <PlacarDisputa disputa={disputaVisivel} siglas={siglas} cores={[uniformes[0].cores[0], uniformes[1].cores[0]]} nomes={nomes} humano={humano} />
         ) : (
-          <PainelTime motor={motor} lado={humano} comandar={jogo.comandar} aoAbrirTrocas={setTrocasAbertas} avisar={avisar} emCampoVisivel={jogo.numeros.emCampo[humano]} />
+          <PainelTime motor={motor} lado={humano} comandar={jogo.comandar} aoAbrirTrocas={setTrocasAbertas} avisar={avisar} emCampoVisivel={jogo.numeros.emCampo[humano]} aoDestacar={(id) => setDestaque((d) => ({ id, vez: (d?.vez ?? 0) + 1 }))} />
         )}
       </div>
       {pendencia?.tipo === 'vestiario' && (

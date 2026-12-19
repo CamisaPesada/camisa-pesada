@@ -1,6 +1,6 @@
 // Amistoso (jogo-treino) e Prancheta: liga os dados da liga (clubes, jogadores, fichas) ao motor.
 // Regras puras e deterministicas; a tela so carrega as fichas e guarda a prancheta no navegador.
-import type { Clube, Jogador, Posicao } from '../../tipos/dominio'
+import type { Clube, Jogador, Posicao, Uniforme } from '../../tipos/dominio'
 import type { FichaAtributos } from '../atributos'
 import { regiaoDaUf } from '../cidades'
 import { lerRegiao } from '../estadio/cenario'
@@ -9,6 +9,7 @@ import { FORMACOES, type Formacao } from '../prancheta'
 import { escalarNaFormacao, melhorFormacao, type JogadorDisponivel } from './escalacao'
 import { fichaSintetica } from './jogador'
 import { TATICA_PADRAO, lerTatica, type Tatica } from './tatica'
+import { uniformesParecidos } from '../uniforme'
 import { AUXILIAR_PADRAO, type Auxiliar, type Batedores, type ContextoPartida, type JogadorPartida, type RegraTroca, type TimePartida } from './tipos'
 
 // ---------------------------------------------------------------- prancheta salva
@@ -160,7 +161,14 @@ export const DISTANCIA_MINIMA_CAMISAS = 110
 /** Mandante joga de titular; o visitante troca para o reserva se as camisas se confundirem. */
 export function uniformesDoJogo(mandante: Clube, visitante: Clube) {
   const casa = mandante.uniformeTitular
-  const fora = distanciaCor(casa.cores[0], visitante.uniformeTitular.cores[0]) < DISTANCIA_MINIMA_CAMISAS ? visitante.uniformeReserva : visitante.uniformeTitular
+  // Choque: cor principal parecida, ou as mesmas duas cores trocadas num padrao meio a meio (listras azul e branco x branco e azul)
+  const choca = (u: Uniforme) => distanciaCor(casa.cores[0], u.cores[0]) < DISTANCIA_MINIMA_CAMISAS || uniformesParecidos(casa, u)
+  let fora = visitante.uniformeTitular
+  if (choca(fora)) {
+    const reserva = visitante.uniformeReserva
+    // Se o reserva tambem choca, fica o que mais se distingue pela cor principal
+    fora = !choca(reserva) || distanciaCor(casa.cores[0], reserva.cores[0]) >= distanciaCor(casa.cores[0], fora.cores[0]) ? reserva : fora
+  }
   return [casa, fora] as const
 }
 

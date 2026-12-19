@@ -47,7 +47,7 @@ export function desenharCampoRadar(ctx: CanvasRenderingContext2D, x: number, y: 
 }
 
 /** Desenha o radar ao vivo: campo, 22 jogadores (o time do tecnico com anel), arbitro e bola. */
-export function desenharRadar(ctx: CanvasRenderingContext2D, q: QuadroTransmissao, cores: CoresRadar, w: number, h: number) {
+export function desenharRadar(ctx: CanvasRenderingContext2D, q: QuadroTransmissao, cores: CoresRadar, w: number, h: number, destaque: string | null = null) {
   ctx.clearRect(0, 0, w, h)
   const borda = Math.max(2, Math.round(w / 90))
   const cx = borda
@@ -77,6 +77,13 @@ export function desenharRadar(ctx: CanvasRenderingContext2D, q: QuadroTransmissa
     if (j.goleiro) {
       ctx.fillStyle = j.time === cores.humano ? '#ffffff' : '#111111'
       ctx.fillRect(p.x - raio * 0.3, p.y - raio * 0.3, raio * 0.6, raio * 0.6)
+    }
+    if (j.id === destaque) {
+      ctx.beginPath()
+      ctx.arc(p.x, p.y, raio * 2.6, 0, Math.PI * 2)
+      ctx.strokeStyle = '#ffd23f'
+      ctx.lineWidth = Math.max(1.5, raio / 1.6)
+      ctx.stroke()
     }
     if (j.id === q.portador) {
       ctx.beginPath()

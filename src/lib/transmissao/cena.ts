@@ -189,6 +189,7 @@ export class CenaTransmissao {
   private arbitro: Boneco
   private assistentes: Assistente[] = []
   /** Os 2 tecnicos na area tecnica, na frente do banco de cada time. */
+  private destaque: string | null = null
   private tecnicos: { boneco: Boneco; x: number; base: number; dir: 1 | -1; passada: number }[] = []
   private bola: Sprite
   private bolaTextura: CanvasTexture
@@ -680,6 +681,11 @@ export class CenaTransmissao {
   }
 
   /** Desenha o quadro. `dt` em segundos (tempo de tela, ja com a velocidade), so para camera e torcida. */
+  /** Jogador que o tecnico pediu para achar em campo (anel e seta; seta na borda se estiver fora da tela). */
+  destacar(id: string | null) {
+    this.destaque = id
+  }
+
   desenhar(q: QuadroTransmissao, modo: ModoCamera, dt: number) {
     this.tempo += dt
     this.ultimoQuadro = q
@@ -923,6 +929,7 @@ export class CenaTransmissao {
         c.fillRect(Math.round(cabeca.x + 6 * k), Math.round(cabeca.y), Math.round(4 * k), Math.round(6 * k))
       }
     }
+    if (this.destaque) this.desenharDestaque(c, q, this.destaque, W, H)
     // Nome do portador da bola
     const dono = q.portador ? q.jogadores.find((j) => j.id === q.portador) : null
     if (dono) {
@@ -994,6 +1001,91 @@ export class CenaTransmissao {
       c.textBaseline = 'middle'
       c.fillText(q.balao.texto, x + pad, y + h / 2 + k)
     }
+  }
+
+  private desenharDestaque(c: CanvasRenderingContext2D, q: QuadroTransmissao, id: string, W: number, H: number) {
+    const j = q.jogadores.find((x) => x.id === id)
+    if (!j) return
+    const k = this.dpr
+    const s = this.escalaBoneco
+    const pulso = 0.5 + 0.5 * Math.sin(performance.now() / 160)
+    const pe = this.naTela(j.x, 0, j.z)
+    const topo = this.naTela(j.x, ALTURA_SPRITE * s + 0.6, j.z)
+    const nome = this.cfg.nomes.get(id) ?? ''
+    const margem = 24 * k
+    const dentro = pe.visivel && pe.x > margem && pe.x < W - margem && topo.y > margem && pe.y < H - margem
+    c.save()
+    c.font = `900 ${Math.round(12 * k)}px Nunito, sans-serif`
+    c.textBaseline = 'middle'
+    const etiqueta = (x: number, y: number) => {
+      const w = Math.ceil(c.measureText(nome).width) + Math.round(10 * k)
+      const h = Math.round(18 * k)
+      const bx = Math.round(limitar(x - w / 2, 2, W - w - 2))
+      const by = Math.round(limitar(y - h, 2, H - h - 2))
+      c.fillStyle = '#101014'
+      c.fillRect(bx - k, by - k, w + 2 * k, h + 2 * k)
+      c.fillStyle = '#ffd23f'
+      c.fillRect(bx, by, w, h)
+      c.fillStyle = '#101014'
+      c.fillText(nome, bx + 5 * k, by + h / 2 + k)
+    }
+    if (dentro) {
+      // Anel pulsando nos pes e seta sobre a cabeca
+      c.strokeStyle = '#ffd23f'
+      c.lineWidth = Math.max(2, Math.round(3 * k))
+      c.beginPath()
+      c.ellipse(pe.x, pe.y, (12 + 4 * pulso) * k, (5 + 1.5 * pulso) * k, 0, 0, Math.PI * 2)
+      c.stroke()
+      const ay = topo.y - 4 * k - pulso * 4 * k
+      c.fillStyle = '#101014'
+      c.beginPath()
+      c.moveTo(topo.x - 8 * k, ay - 9 * k)
+      c.lineTo(topo.x + 8 * k, ay - 9 * k)
+      c.lineTo(topo.x, ay + 2 * k)
+      c.closePath()
+      c.fill()
+      c.fillStyle = '#ffd23f'
+      c.beginPath()
+      c.moveTo(topo.x - 5.5 * k, ay - 7.5 * k)
+      c.lineTo(topo.x + 5.5 * k, ay - 7.5 * k)
+      c.lineTo(topo.x, ay - 0.5 * k)
+      c.closePath()
+      c.fill()
+      etiqueta(topo.x, ay - 11 * k)
+    } else {
+      // Fora da tela: seta na borda apontando para ele
+      const cx = W / 2
+      const cy = H / 2
+      let dx = pe.x - cx
+      let dy = pe.y - cy
+      if (!pe.visivel) {
+        dx = -dx
+        dy = -dy
+      }
+      const ang = Math.atan2(dy, dx)
+      const r = Math.min((W / 2 - margem) / Math.max(1e-6, Math.abs(Math.cos(ang))), (H / 2 - margem) / Math.max(1e-6, Math.abs(Math.sin(ang))))
+      const ex = cx + Math.cos(ang) * r
+      const ey = cy + Math.sin(ang) * r
+      c.translate(ex, ey)
+      c.rotate(ang)
+      c.fillStyle = '#101014'
+      c.beginPath()
+      c.moveTo(12 * k, 0)
+      c.lineTo(-8 * k, -10 * k)
+      c.lineTo(-8 * k, 10 * k)
+      c.closePath()
+      c.fill()
+      c.fillStyle = '#ffd23f'
+      c.beginPath()
+      c.moveTo(8 * k, 0)
+      c.lineTo(-5.5 * k, -7 * k)
+      c.lineTo(-5.5 * k, 7 * k)
+      c.closePath()
+      c.fill()
+      c.setTransform(1, 0, 0, 1, 0, 0)
+      etiqueta(ex, ey - 14 * k)
+    }
+    c.restore()
   }
 
   /** Visao Tatica: faixa do bloco do time do tecnico, da linha defensiva ao jogador mais avancado. */

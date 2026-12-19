@@ -404,3 +404,8 @@
 * Sintoma: um `npx prettier --write` trocou o estilo de 600 linhas de teste (ponto e virgula, quebras).
 * Causa Raiz: o projeto nao usa prettier; o npx baixou a ferramenta e aplicou o padrao dela.
 * Regra Preventiva: so rodar as ferramentas que estao no `package.json` (oxlint, tsc, vitest, playwright). Se um arquivo for reformatado por engano, voltar com `git checkout` antes de seguir.
+
+### [2026-12-19] - Times com as mesmas listras trocadas se confundiam na transmissao
+* Sintoma: num amistoso, um time de listras branco e azul enfrentou outro de listras azul e branco; em campo nao dava para saber quem era quem.
+* Causa Raiz: `uniformesDoJogo` so comparava a cor principal das camisas (branco x azul passava), sem a regra das cores trocadas nos padroes meio a meio que a Forja ja usava.
+* Regra Preventiva: o choque de camisas usa a mesma regra da Forja (`uniformesParecidos`) alem da cor principal, com teste. Qualquer regra de "parecido" mora num lugar so e e reaproveitada.
