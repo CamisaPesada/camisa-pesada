@@ -24,6 +24,8 @@ interface Props {
   emCampoVisivel?: ReadonlyArray<Readonly<EmCampoPublico>>
   /** Tocar no nome destaca o jogador na transmissao. */
   aoDestacar?: (id: string) => void
+  /** Jogo pela Prancheta (amigos x amigos): o tecnico so assiste; o Auxiliar Tecnico comanda. */
+  somenteLeitura?: boolean
 }
 
 export function JanelaTrocas({ motor, lado, comandar, aberta, aoFechar, avisar }: { motor: Motor; lado: Lado; comandar: Props['comandar']; aberta: boolean; aoFechar: () => void; avisar: Props['avisar'] }) {
@@ -130,7 +132,7 @@ export function JanelaTrocas({ motor, lado, comandar, aberta, aoFechar, avisar }
   )
 }
 
-export function PainelTime({ motor, lado, comandar, aoAbrirTrocas, avisar, emCampoVisivel, aoDestacar }: Props) {
+export function PainelTime({ motor, lado, comandar, aoAbrirTrocas, avisar, emCampoVisivel, aoDestacar, somenteLeitura = false }: Props) {
   const [trocas, setTrocas] = useState(false)
   const tatica = motor.tatica(lado)
   // A lista segue a transmissao (o cartao e a nota aparecem quando o lance chega neles)
@@ -181,10 +183,19 @@ export function PainelTime({ motor, lado, comandar, aoAbrirTrocas, avisar, emCam
             </li>
           ))}
         </ul>
-        <button type="button" className="botao-pixel azul mt-2 w-full" onClick={() => abrir(true)} disabled={fase === 'encerrada' || fase === 'penaltis'}>
-          <Repeat size={14} strokeWidth={3} /> Substituir / Formação ({motor.substituicoesRestantes(lado)})
-        </button>
+        {!somenteLeitura && (
+          <button type="button" className="botao-pixel azul mt-2 w-full" onClick={() => abrir(true)} disabled={fase === 'encerrada' || fase === 'penaltis'}>
+            <Repeat size={14} strokeWidth={3} /> Substituir / Formação ({motor.substituicoesRestantes(lado)})
+          </button>
+        )}
       </div>
+      {somenteLeitura && (
+        <p className="border-4 border-dashed border-sombra p-2 font-texto text-[13px]">
+          Jogo pela Prancheta: o seu Auxiliar Técnico comanda (troca quem cansou e muda de plano pelas regras dele). Agora: {tatica.formacao} • {NOME_POSTURA[tatica.postura]}
+        </p>
+      )}
+      {!somenteLeitura && (
+        <>
 
       <div>
         <h3 className="font-texto text-[14px] font-extrabold">Postura</h3>
@@ -244,6 +255,8 @@ export function PainelTime({ motor, lado, comandar, aoAbrirTrocas, avisar, emCam
         </div>
       </div>
       <JanelaTrocas motor={motor} lado={lado} comandar={comandar} aberta={trocas} aoFechar={() => abrir(false)} avisar={avisar} />
+        </>
+      )}
     </aside>
   )
 }

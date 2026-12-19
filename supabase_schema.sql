@@ -563,6 +563,19 @@ create table if not exists public.leiloes_divida (
 create index if not exists leiloes_divida_liga_idx on public.leiloes_divida (liga_id, status);
 alter table public.leiloes_divida enable row level security;
 
+-- 2026-12-19: Marco 5c, Temporada (calendario, jogos valendo pontos e rodadas). O jogo guarda os
+-- comandos do tecnico (o jogo pode ser refeito igual pela seed), se foi jogado sem tecnico no
+-- comando (IA x IA ou pela Prancheta) e o nome do Craque do Jogo. A Prancheta vai para o banco:
+-- o jogo entre dois amigos e o de quem nao jogou usam a Prancheta de cada um.
+alter table public.partidas add column if not exists comandos jsonb not null default '[]'::jsonb;
+alter table public.partidas add column if not exists automatico boolean not null default false;
+alter table public.partidas add column if not exists mvp_nome text;
+create unique index if not exists partidas_jogo_unico on public.partidas (liga_id, temporada, fase, rodada, mandante_id);
+alter table public.clubes add column if not exists prancheta jsonb;
+alter table public.clubes drop constraint if exists clubes_prancheta_valida;
+alter table public.clubes add constraint clubes_prancheta_valida
+  check (prancheta is null or (jsonb_typeof(prancheta) = 'object' and octet_length(prancheta::text) <= 8000));
+
 -- ---------------------------------------------------------------------
 -- 8. ATUALIZACAO AUTOMATICA DE atualizado_em
 -- ---------------------------------------------------------------------
@@ -1344,6 +1357,8 @@ begin
   update public.mercado_rodadas set status = 'concluida', concluida_em = coalesce(concluida_em, now()), pausada_em = null
   where liga_id = p_liga and status <> 'concluida';
   update public.ligas set status = 'temporada' where id = p_liga;
+  -- Marco 5c: com o Mercado fechado, o calendario da temporada nasce e a rodada 1 comeca
+  perform public.temporada_gerar_calendario(p_liga);
 end;
 $$;
 
@@ -2548,6 +2563,298 @@ end;
 $$;
 
 -- ---------------------------------------------------------------------
+-- 11g. TEMPORADA: CALENDARIO, JOGOS VALENDO PONTOS E RODADAS (Marco 5c, construido por Claude em
+--      2026-12-19 a pedido do dono; regras puras em src/lib/temporada/)
+--  * Calendario: todos contra todos pelo metodo do circulo (calendario.ts faz a MESMA conta).
+--  * O jogo do tecnico roda no navegador (motor deterministico pela seed) e o resultado chega por
+--    registrar_partida. Jogo entre dois amigos e o de quem nao jogou: pela Prancheta (automatico).
+--  * IA x IA: a formula rapida roda no navegador de quem fecha a rodada (concluir_rodada), que
+--    tambem muda a moral pelo resultado, fecha as contas da rodada e abre a seguinte.
+-- ---------------------------------------------------------------------
+-- Posicao do clube no sorteio da tabela (chaveDoSorteio em calendario.ts)
+create or replace function public.temporada_chave_sorteio(p_vaga integer, p_seed bigint)
+returns bigint
+language sql
+immutable
+set search_path = public
+as $$
+  select (p_vaga::bigint * (1 + ((abs(p_seed) % 100002) * 48271) % 100002) + 7919) % 100003;
+$$;
+
+-- Moral depois do jogo (moralDepoisDoJogo em rodada.ts): vitoria +4, empate 0, derrota -6
+-- (o Paizao perde so a metade), sempre entre 0 e 100.
+create or replace function public.temporada_moral_depois(p_moral integer, p_pro integer, p_contra integer, p_arquetipo text)
+returns integer
+language sql
+immutable
+set search_path = public
+as $$
+  select greatest(0, least(100, p_moral + case
+    when p_pro > p_contra then 4
+    when p_pro = p_contra then 0
+    when p_arquetipo = 'paizao' then -3
+    else -6 end));
+$$;
+
+-- Gera os jogos de pontos corridos da temporada atual (uma vez so) e abre a rodada 1.
+create or replace function public.temporada_gerar_calendario(p_liga uuid)
+returns integer
+language plpgsql
+security definer
+set search_path = public
+as $$
+declare
+  v_liga public.ligas;
+  v_div text;
+  v_ids uuid[];
+  v_roda uuid[];
+  v_n integer;
+  v_turno integer;
+  v_returno boolean;
+  v_r integer;
+  v_i integer;
+  v_m uuid;
+  v_v uuid;
+  v_criados integer := 0;
+begin
+  select * into v_liga from public.ligas where id = p_liga for update;
+  if v_liga.id is null then
+    raise exception 'Liga não encontrada.';
+  end if;
+  if exists (select 1 from public.partidas where liga_id = p_liga and temporada = v_liga.temporada_atual) then
+    return 0;
+  end if;
+  foreach v_div in array array['A', 'B', 'C'] loop
+    select array_agg(c.id order by public.temporada_chave_sorteio(c.vaga, v_liga.seed), c.vaga) into v_ids
+    from public.clubes c where c.liga_id = p_liga and c.divisao = v_div;
+    v_n := coalesce(array_length(v_ids, 1), 0);
+    -- Liga de verdade tem 20, 20 e 24; divisao incompleta (liga de teste) fica sem jogos, sem travar o Mercado
+    continue when v_n < 2 or v_n % 2 <> 0;
+    v_turno := v_n - 1;
+    -- Serie C: 1a fase em turno unico; A e B pelo formato da liga
+    v_returno := v_div <> 'C' and v_liga.formato = 'turno_returno';
+    v_roda := v_ids;
+    for v_r in 0 .. v_turno - 1 loop
+      for v_i in 0 .. v_n / 2 - 1 loop
+        if (v_i = 0 and v_r % 2 = 0) or (v_i > 0 and v_i % 2 = 0) then
+          v_m := v_roda[v_i + 1];
+          v_v := v_roda[v_n - v_i];
+        else
+          v_m := v_roda[v_n - v_i];
+          v_v := v_roda[v_i + 1];
+        end if;
+        insert into public.partidas (liga_id, temporada, rodada, divisao, mandante_id, visitante_id, seed)
+        values (p_liga, v_liga.temporada_atual, v_r + 1, v_div, v_m, v_v,
+                abs(hashtext(v_liga.seed::text || ':' || v_liga.temporada_atual || ':' || v_div || ':' || (v_r + 1) || ':' || v_m::text)::bigint));
+        v_criados := v_criados + 1;
+        if v_returno then
+          insert into public.partidas (liga_id, temporada, rodada, divisao, mandante_id, visitante_id, seed)
+          values (p_liga, v_liga.temporada_atual, v_r + 1 + v_turno, v_div, v_v, v_m,
+                  abs(hashtext(v_liga.seed::text || ':' || v_liga.temporada_atual || ':' || v_div || ':' || (v_r + 1 + v_turno) || ':' || v_v::text)::bigint));
+          v_criados := v_criados + 1;
+        end if;
+      end loop;
+      v_roda := array[v_roda[1], v_roda[v_n]] || v_roda[2:v_n - 1];
+    end loop;
+  end loop;
+  update public.ligas set rodada_atual = greatest(rodada_atual, 1) where id = p_liga;
+  return v_criados;
+end;
+$$;
+
+-- Prancheta do tecnico (lerPrancheta em lib/motor/amistoso.ts le e corrige no navegador)
+create or replace function public.salvar_prancheta(p_clube uuid, p_prancheta jsonb)
+returns void
+language plpgsql
+security definer
+set search_path = public
+as $$
+begin
+  if auth.uid() is null then
+    raise exception 'Entre com seu apelido antes de mexer na prancheta.';
+  end if;
+  if p_prancheta is null or jsonb_typeof(p_prancheta) <> 'object' or octet_length(p_prancheta::text) > 8000 then
+    raise exception 'Prancheta inválida.';
+  end if;
+  update public.clubes set prancheta = p_prancheta where id = p_clube and dono_id = auth.uid();
+  if not found then
+    raise exception 'Só o técnico do clube mexe na prancheta.';
+  end if;
+end;
+$$;
+
+-- Confere o placar e a lista de gols de um resultado (usado pelos dois RPCs abaixo).
+create or replace function public.temporada_resultado_valido(p jsonb)
+returns boolean
+language sql
+immutable
+set search_path = public
+as $$
+  select jsonb_typeof(p) = 'object'
+    and octet_length(p::text) <= 20000
+    and jsonb_typeof(p -> 'golsMandante') = 'number' and jsonb_typeof(p -> 'golsVisitante') = 'number'
+    and (p ->> 'golsMandante')::numeric between 0 and 30 and (p ->> 'golsVisitante')::numeric = trunc((p ->> 'golsVisitante')::numeric)
+    and (p ->> 'golsVisitante')::numeric between 0 and 30 and (p ->> 'golsMandante')::numeric = trunc((p ->> 'golsMandante')::numeric)
+    and jsonb_typeof(coalesce(p -> 'gols', '[]'::jsonb)) = 'array'
+    and jsonb_array_length(coalesce(p -> 'gols', '[]'::jsonb)) = (p ->> 'golsMandante')::integer + (p ->> 'golsVisitante')::integer
+    and jsonb_typeof(coalesce(p -> 'comandos', '[]'::jsonb)) = 'array'
+    and jsonb_array_length(coalesce(p -> 'comandos', '[]'::jsonb)) <= 300
+    and (p -> 'mvpNota' is null or jsonb_typeof(p -> 'mvpNota') = 'null'
+         or (jsonb_typeof(p -> 'mvpNota') = 'number' and (p ->> 'mvpNota')::numeric between 0 and 10));
+$$;
+
+-- Fim do jogo de um tecnico. Quem pode gravar: um dos dois tecnicos do jogo; o criador da liga
+-- pode gravar pelo amigo que nao jogou (pela Prancheta). Jogo entre dois amigos e sempre pela
+-- Prancheta (automatico), porque a partida ao vivo entre amigos ainda nao existe.
+create or replace function public.registrar_partida(p_partida uuid, p_resultado jsonb)
+returns public.partidas
+language plpgsql
+security definer
+set search_path = public
+as $$
+declare
+  v_p public.partidas;
+  v_liga public.ligas;
+  v_dono_m uuid;
+  v_dono_v uuid;
+  v_ilum integer;
+  v_auto boolean;
+begin
+  if auth.uid() is null then
+    raise exception 'Entre com seu apelido antes de jogar.';
+  end if;
+  select * into v_p from public.partidas where id = p_partida for update;
+  if v_p.id is null then
+    raise exception 'Jogo não encontrado.';
+  end if;
+  select * into v_liga from public.ligas where id = v_p.liga_id;
+  select dono_id, estadio_iluminacao into v_dono_m, v_ilum from public.clubes where id = v_p.mandante_id;
+  select dono_id into v_dono_v from public.clubes where id = v_p.visitante_id;
+  if v_dono_m is null and v_dono_v is null then
+    raise exception 'Jogo da IA: o placar sai quando a rodada fecha.';
+  end if;
+  v_auto := coalesce((p_resultado ->> 'automatico')::boolean, false);
+  if auth.uid() is distinct from v_dono_m and auth.uid() is distinct from v_dono_v then
+    if not (public.eh_criador_liga(v_p.liga_id) and v_auto) then
+      raise exception 'Só os técnicos do jogo registram o resultado.';
+    end if;
+  end if;
+  if v_dono_m is not null and v_dono_v is not null and not v_auto then
+    raise exception 'Jogo entre amigos é pela Prancheta (a partida ao vivo entre amigos ainda não chegou).';
+  end if;
+  if v_p.status = 'encerrada' then
+    raise exception 'Este jogo já terminou.';
+  end if;
+  if v_liga.status <> 'temporada' or v_p.temporada <> v_liga.temporada_atual or v_p.rodada <> v_liga.rodada_atual then
+    raise exception 'Este jogo não é da rodada atual.';
+  end if;
+  if not public.temporada_resultado_valido(p_resultado) then
+    raise exception 'Resultado inválido.';
+  end if;
+  update public.partidas set
+    status = 'encerrada',
+    gols_mandante = (p_resultado ->> 'golsMandante')::smallint,
+    gols_visitante = (p_resultado ->> 'golsVisitante')::smallint,
+    eventos = coalesce(p_resultado -> 'gols', '[]'::jsonb),
+    comandos = coalesce(p_resultado -> 'comandos', '[]'::jsonb),
+    automatico = v_auto,
+    noturno = coalesce((p_resultado ->> 'noturno')::boolean, false) and v_ilum >= 2,
+    mvp_nome = left(p_resultado ->> 'mvpNome', 60),
+    mvp_nota = (p_resultado ->> 'mvpNota')::numeric(3, 1),
+    jogada_em = now()
+  where id = p_partida
+  returning * into v_p;
+  return v_p;
+end;
+$$;
+
+-- Fecha a rodada: grava os IA x IA que o navegador calculou, muda a moral de todos pelo resultado,
+-- fecha as contas da rodada (processar_financas_rodada) e abre a seguinte. Qualquer amigo da liga
+-- pode fechar quando os jogos dos tecnicos terminaram; chamar de novo nao faz nada (idempotente).
+create or replace function public.concluir_rodada(p_liga uuid, p_rodada integer, p_resultados jsonb)
+returns integer
+language plpgsql
+security definer
+set search_path = public
+as $$
+declare
+  v_liga public.ligas;
+  v_item jsonb;
+  v_p public.partidas;
+  v_m public.clubes;
+  v_v public.clubes;
+begin
+  if auth.uid() is null or not public.eh_membro_liga(p_liga) then
+    raise exception 'Só quem joga nesta liga fecha a rodada.';
+  end if;
+  select * into v_liga from public.ligas where id = p_liga for update;
+  if v_liga.status <> 'temporada' then
+    raise exception 'A temporada não está em andamento.';
+  end if;
+  if p_rodada < v_liga.rodada_atual then
+    return v_liga.rodada_atual;
+  end if;
+  if p_rodada > v_liga.rodada_atual then
+    raise exception 'Esta rodada ainda não começou.';
+  end if;
+  if jsonb_typeof(coalesce(p_resultados, '[]'::jsonb)) <> 'array' or jsonb_array_length(coalesce(p_resultados, '[]'::jsonb)) > 40 then
+    raise exception 'Resultados inválidos.';
+  end if;
+  for v_item in select * from jsonb_array_elements(coalesce(p_resultados, '[]'::jsonb)) loop
+    select * into v_p from public.partidas where id = (v_item ->> 'partidaId')::uuid for update;
+    if v_p.id is null or v_p.liga_id <> p_liga or v_p.temporada <> v_liga.temporada_atual or v_p.rodada <> p_rodada then
+      raise exception 'Resultado de um jogo que não é desta rodada.';
+    end if;
+    if exists (select 1 from public.clubes c where c.id in (v_p.mandante_id, v_p.visitante_id) and c.dono_id is not null) then
+      raise exception 'Jogo de técnico não entra no fechamento da rodada.';
+    end if;
+    if not public.temporada_resultado_valido(v_item -> 'resultado') then
+      raise exception 'Resultado inválido.';
+    end if;
+    continue when v_p.status = 'encerrada';
+    update public.partidas set
+      status = 'encerrada',
+      gols_mandante = (v_item -> 'resultado' ->> 'golsMandante')::smallint,
+      gols_visitante = (v_item -> 'resultado' ->> 'golsVisitante')::smallint,
+      eventos = coalesce(v_item -> 'resultado' -> 'gols', '[]'::jsonb),
+      automatico = true,
+      noturno = coalesce((v_item -> 'resultado' ->> 'noturno')::boolean, false)
+        and (select estadio_iluminacao from public.clubes where id = v_p.mandante_id) >= 2,
+      jogada_em = now()
+    where id = v_p.id;
+  end loop;
+  if exists (select 1 from public.partidas where liga_id = p_liga and temporada = v_liga.temporada_atual
+             and rodada = p_rodada and status <> 'encerrada') then
+    raise exception 'Ainda faltam jogos nesta rodada.';
+  end if;
+  -- Moral pelo resultado (todos os clubes que jogaram)
+  for v_p in select * from public.partidas where liga_id = p_liga and temporada = v_liga.temporada_atual and rodada = p_rodada loop
+    select * into v_m from public.clubes where id = v_p.mandante_id for update;
+    select * into v_v from public.clubes where id = v_p.visitante_id for update;
+    update public.clubes set moral = public.temporada_moral_depois(v_m.moral, v_p.gols_mandante, v_p.gols_visitante, v_m.arquetipo) where id = v_m.id;
+    update public.clubes set moral = public.temporada_moral_depois(v_v.moral, v_p.gols_visitante, v_p.gols_mandante, v_v.arquetipo) where id = v_v.id;
+  end loop;
+  perform public.processar_financas_rodada(p_liga, p_rodada);
+  update public.ligas set rodada_atual = p_rodada + 1 where id = p_liga;
+  return p_rodada + 1;
+end;
+$$;
+
+-- Ligas que fecharam o Mercado antes do Marco 5c ganham o calendario agora (uma vez so)
+do $$
+declare
+  v_liga uuid;
+begin
+  for v_liga in
+    select l.id from public.ligas l
+    where l.status = 'temporada' and not exists (select 1 from public.partidas p where p.liga_id = l.id and p.temporada = l.temporada_atual)
+  loop
+    perform public.temporada_gerar_calendario(v_liga);
+  end loop;
+end;
+$$;
+
+-- ---------------------------------------------------------------------
 -- 12. VIEW DE RESUMO DAS LIGAS (lobby e lista de ligas abertas)
 -- ---------------------------------------------------------------------
 create or replace view public.ligas_resumo
@@ -2730,6 +3037,17 @@ revoke all on function public.financas_cota(text, boolean, integer) from public,
 revoke all on function public.financas_bilheteria(text, integer, boolean) from public, anon, authenticated;
 revoke all on function public.financas_custo_obra(text, integer) from public, anon, authenticated;
 revoke all on function public.financas_nivel(public.clubes, text) from public, anon, authenticated;
+-- Temporada (Marco 5c): o navegador grava o jogo, a prancheta e fecha a rodada; o calendario e interno
+revoke all on function public.salvar_prancheta(uuid, jsonb) from public, anon;
+grant execute on function public.salvar_prancheta(uuid, jsonb) to authenticated;
+revoke all on function public.registrar_partida(uuid, jsonb) from public, anon;
+grant execute on function public.registrar_partida(uuid, jsonb) to authenticated;
+revoke all on function public.concluir_rodada(uuid, integer, jsonb) from public, anon;
+grant execute on function public.concluir_rodada(uuid, integer, jsonb) to authenticated;
+revoke all on function public.temporada_gerar_calendario(uuid) from public, anon, authenticated;
+revoke all on function public.temporada_chave_sorteio(integer, bigint) from public, anon, authenticated;
+revoke all on function public.temporada_moral_depois(integer, integer, integer, text) from public, anon, authenticated;
+revoke all on function public.temporada_resultado_valido(jsonb) from public, anon, authenticated;
 revoke all on function public.sair_da_liga(uuid) from public, anon;
 grant execute on function public.sair_da_liga(uuid) to authenticated;
 revoke all on function public.definir_arquetipo(uuid, text) from public, anon;

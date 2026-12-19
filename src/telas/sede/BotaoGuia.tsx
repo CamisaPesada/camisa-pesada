@@ -2,7 +2,7 @@
 import { ChevronRight } from 'lucide-react'
 import { navegar, type AbaSede } from '../../lib/rota'
 import { som } from '../../lib/som'
-import type { Clube, Jogador, LigaResumo } from '../../tipos/dominio'
+import type { Clube, Jogador, LigaResumo, Partida } from '../../tipos/dominio'
 import { ELENCO_MINIMO } from '../../lib/economia'
 import { usePulso } from '../../contexto/usePulso'
 
@@ -12,6 +12,7 @@ interface Props {
   souCriador: boolean
   elenco: Jogador[]
   abaAtual: AbaSede
+  partidas: readonly Partida[]
 }
 
 interface Acao {
@@ -19,7 +20,7 @@ interface Acao {
   executar: () => void
 }
 
-function proximaAcao({ liga, clube, souCriador, elenco, abaAtual }: Props): Acao {
+function proximaAcao({ liga, clube, souCriador, elenco, abaAtual, partidas }: Props): Acao {
   // Antes de tudo, o clube precisa nascer: escudo, cores e estadio na Forja do Clube
   if (!clube.forjaConcluida) {
     return { texto: 'Forjar o Clube', executar: () => navegar({ tela: 'forja', ligaId: liga.id, clubeId: clube.id }) }
@@ -37,10 +38,19 @@ function proximaAcao({ liga, clube, souCriador, elenco, abaAtual }: Props): Acao
     }
     return { texto: 'Ver Lobby da Liga', executar: () => navegar({ tela: 'lobby', ligaId: liga.id, aba: 'vagas' }) }
   }
+  // Campeonato: o jogo do clube na rodada atual vem antes de tudo (enquanto nao terminou)
+  const meuJogo = liga.status === 'temporada'
+    ? partidas.find((p) => p.rodada === liga.rodadaAtual && p.status !== 'encerrada' && (p.mandanteId === clube.id || p.visitanteId === clube.id))
+    : undefined
+  if (meuJogo) {
+    if (abaAtual !== 'time') return { texto: 'Jogar Rodada', executar: () => navegar({ tela: 'sede', ligaId: liga.id, aba: 'time' }) }
+    return { texto: 'Jogar Rodada', executar: () => navegar({ tela: 'jogo', ligaId: liga.id, partidaId: meuJogo.id }) }
+  }
   if (liga.status === 'mercado' || elenco.length < ELENCO_MINIMO) {
     if (abaAtual === 'mercado') return { texto: 'Ver meu Elenco', executar: () => navegar({ tela: 'sede', ligaId: liga.id, aba: 'time' }) }
     return { texto: 'Ir para o Mercado', executar: () => navegar({ tela: 'sede', ligaId: liga.id, aba: 'mercado' }) }
   }
+  if (abaAtual === 'liga' && liga.status === 'temporada') return { texto: 'Ver Próximo Jogo', executar: () => navegar({ tela: 'sede', ligaId: liga.id, aba: 'time' }) }
   return { texto: 'Ver Tabela', executar: () => navegar({ tela: 'sede', ligaId: liga.id, aba: 'liga' }) }
 }
 

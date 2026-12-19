@@ -1,0 +1,95 @@
+// A rodada do campeonato na tela: o que falta, quem pode fechar e o fechamento em si.
+// Quando os jogos dos tecnicos terminam, o primeiro navegador aberto na liga calcula os IA x IA
+// (formula rapida, deterministica) e fecha a rodada no banco (concluir_rodada e idempotente: se
+// dois amigos fecharem juntos, vale o primeiro). Rodada so com a IA (a Serie C ja acabou a 1a fase
+// e a A e a B seguem) nao fecha sozinha: alguem aperta o botao.
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
+import type { FichaAtributos } from '../lib/atributos'
+import { jogadorParaPartida } from '../lib/motor/amistoso'
+import type { JogadorPartida } from '../lib/motor/tipos'
+import { jogoPelaPranchetaDe, resultadosDaIA, situacaoDaRodada, type SituacaoDaRodada } from '../lib/temporada/rodada'
+import type { Clube, Jogador, LigaResumo, Partida } from '../tipos/dominio'
+import { useJogo } from './useJogo'
+
+export interface RodadaNaTela {
+  situacao: SituacaoDaRodada | null
+  /** A rodada tem jogo de tecnico (fecha sozinha quando eles terminam). */
+  comTecnicos: boolean
+  ocupado: boolean
+  /** As fichas dos jogadores chegaram (sem elas nao da para simular). */
+  prontoParaSimular: boolean
+  erro: string | null
+  /** Calcula os IA x IA e fecha a rodada. */
+  fechar: () => Promise<void>
+  /** Joga pela Prancheta os jogos de tecnico que faltam (o criador, ou cada um o seu). */
+  jogarPelaPrancheta: (jogos: readonly Partida[]) => Promise<void>
+}
+
+export function useRodada(
+  liga: LigaResumo | null,
+  clubes: readonly Clube[],
+  jogadores: readonly Jogador[],
+  partidas: readonly Partida[],
+  fichas: ReadonlyMap<string, FichaAtributos> | null,
+): RodadaNaTela {
+  const { repo } = useJogo()
+  const [ocupado, setOcupado] = useState(false)
+  const [erro, setErro] = useState<string | null>(null)
+  const humanos = useMemo(() => new Set(clubes.filter((c) => c.donoId).map((c) => c.id)), [clubes])
+  const emTemporada = liga?.status === 'temporada'
+  const situacao = useMemo(
+    () => (emTemporada && liga && partidas.length > 0 ? situacaoDaRodada(partidas, liga.rodadaAtual, humanos) : null),
+    [emTemporada, liga, partidas, humanos],
+  )
+  const comTecnicos = !!situacao && situacao.jogos.some((p) => humanos.has(p.mandanteId) || humanos.has(p.visitanteId))
+
+  const porId = useMemo(() => new Map(clubes.map((c) => [c.id, c])), [clubes])
+  const elenco = useCallback(
+    (clubeId: string): JogadorPartida[] => (fichas ? jogadores.filter((j) => j.clubeId === clubeId).map((j) => jogadorParaPartida(j, fichas)) : []),
+    [jogadores, fichas],
+  )
+
+  const fechar = useCallback(async () => {
+    if (!liga || !situacao || !fichas) return
+    setOcupado(true)
+    setErro(null)
+    try {
+      await repo.concluirRodada(liga.id, situacao.rodada, resultadosDaIA(situacao.faltamIA, (id) => porId.get(id), elenco))
+    } catch (e) {
+      setErro(e instanceof Error ? e.message : 'Não deu para fechar a rodada.')
+    } finally {
+      setOcupado(false)
+    }
+  }, [repo, liga, situacao, fichas, porId, elenco])
+
+  const jogarPelaPrancheta = useCallback(
+    async (jogos: readonly Partida[]) => {
+      if (!fichas) return
+      setOcupado(true)
+      setErro(null)
+      try {
+        for (const p of jogos) {
+          const r = jogoPelaPranchetaDe(p, (id) => porId.get(id), elenco)
+          if (r) await repo.registrarPartida(p.id, r)
+        }
+      } catch (e) {
+        setErro(e instanceof Error ? e.message : 'Não deu para gravar o jogo.')
+      } finally {
+        setOcupado(false)
+      }
+    },
+    [repo, fichas, porId, elenco],
+  )
+
+  // Fecha sozinha quando o ultimo tecnico termina (uma tentativa por rodada neste navegador)
+  const tentadaRef = useRef<number | null>(null)
+  const pronta = !!situacao && situacao.prontaParaFechar && comTecnicos && !!fichas
+  const rodada = situacao?.rodada ?? null
+  useEffect(() => {
+    if (!pronta || rodada === null || tentadaRef.current === rodada) return
+    tentadaRef.current = rodada
+    void fechar()
+  }, [pronta, rodada, fechar])
+
+  return { situacao, comTecnicos, ocupado, prontoParaSimular: !!fichas, erro, fechar, jogarPelaPrancheta }
+}

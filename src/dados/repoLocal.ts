@@ -19,9 +19,10 @@ import {
   problemaParaComecarObra,
   simularEmprestimo,
 } from '../lib/financas'
-import type { Clube, Jogador, LancamentoExtrato, Liga, LigaResumo, NovaLiga, Perfil } from '../tipos/dominio'
+import type { Clube, Jogador, LancamentoExtrato, Liga, LigaResumo, NovaLiga, Partida, Perfil } from '../tipos/dominio'
 import { carregarBanco } from './bancoReal'
 import * as mercadoLocal from './mercadoLocal'
+import * as temporadaLocal from './temporadaLocal'
 import type { MercadoLocal } from './mercadoLocal'
 import { comDebounce, gerarCodigoLiga, gerarId, type Repositorio } from './repositorio'
 
@@ -43,6 +44,10 @@ interface BancoLocal {
   mercado?: MercadoLocal
   /** Extrato das obras e do Banco (bancos antigos nao tem). */
   extrato?: Array<LancamentoExtrato & { clubeId: string }>
+  /** Calendario e jogos da temporada (Marco 5c; bancos antigos nao tem). */
+  partidas?: Partida[]
+  /** Rodadas com as contas ja fechadas ("ligaId:temporada:rodada"). */
+  financasRodadas?: string[]
 }
 
 function lerBanco(): BancoLocal {
@@ -154,7 +159,7 @@ function resumir(banco: BancoLocal, liga: Liga): LigaResumo {
 }
 
 function comApelidos(banco: BancoLocal, clube: Clube): Clube {
-  return { ...clube, donoApelido: banco.perfis.find((p) => p.id === clube.donoId)?.apelido ?? null }
+  return { ...clube, donoApelido: banco.perfis.find((p) => p.id === clube.donoId)?.apelido ?? null, prancheta: clube.prancheta ?? null }
 }
 
 export function criarRepoLocal(): Repositorio {
@@ -570,6 +575,50 @@ export function criarRepoLocal(): Repositorio {
         clube.emprestimo = null
         lancar('quitacao', 'Empréstimo quitado', -saldo)
       })
+    },
+    // ---- Temporada (mesmas regras e mensagens de registrar_partida, concluir_rodada e salvar_prancheta)
+    async listarPartidas(ligaId, temporada) {
+      const banco = lerBanco()
+      const liga = banco.ligas.find((l) => l.id === ligaId)
+      // Liga local que fechou o Mercado antes do calendario existir: ganha o calendario agora
+      if (liga?.status === 'temporada' && !(banco.partidas ?? []).some((p) => p.ligaId === ligaId)) {
+        mudarMercado(ligaId, (b) => {
+          const l = b.ligas.find((x) => x.id === ligaId)
+          if (l) temporadaLocal.gerarCalendario(b, l)
+        })
+        return this.listarPartidas(ligaId, temporada)
+      }
+      return (banco.partidas ?? [])
+        .filter((p) => p.ligaId === ligaId && p.temporada === temporada)
+        .sort((a, b) => a.rodada - b.rodada || a.divisao.localeCompare(b.divisao))
+        .map((p) => ({ ...p, gols: p.gols.map((g) => ({ ...g })) }))
+    },
+    async salvarPrancheta(clubeId, prancheta) {
+      const uid = perfilDaSessao()
+      const banco = lerBanco()
+      const clube = banco.clubes.find((c) => c.id === clubeId)
+      if (!uid || !clube || clube.donoId !== uid) throw new Error('Só o técnico do clube mexe na prancheta.')
+      if (typeof prancheta !== 'object' || prancheta === null || Array.isArray(prancheta) || JSON.stringify(prancheta).length > 8000) throw new Error('Prancheta inválida.')
+      clube.prancheta = prancheta
+      gravarBanco(banco)
+      avisarMudanca(clube.ligaId)
+    },
+    async registrarPartida(partidaId, resultado) {
+      const banco = lerBanco()
+      const feita = temporadaLocal.registrarPartida(banco, partidaId, resultado, perfilDaSessao())
+      gravarBanco(banco)
+      avisarMudanca(feita.ligaId)
+      return feita
+    },
+    async concluirRodada(ligaId, rodada, resultadosIA) {
+      const banco = lerBanco()
+      const aberta = temporadaLocal.concluirRodada(banco, ligaId, rodada, resultadosIA, perfilDaSessao())
+      gravarBanco(banco)
+      avisarMudanca(ligaId)
+      return aberta
+    },
+    ouvirPartidas(ligaId, aoMudar) {
+      return this.ouvirLiga(ligaId, aoMudar)
     },
     async listarExtrato(clubeId, temporada) {
       const banco = lerBanco()

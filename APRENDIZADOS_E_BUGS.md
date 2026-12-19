@@ -409,3 +409,29 @@
 * Sintoma: num amistoso, um time de listras branco e azul enfrentou outro de listras azul e branco; em campo nao dava para saber quem era quem.
 * Causa Raiz: `uniformesDoJogo` so comparava a cor principal das camisas (branco x azul passava), sem a regra das cores trocadas nos padroes meio a meio que a Forja ja usava.
 * Regra Preventiva: o choque de camisas usa a mesma regra da Forja (`uniformesParecidos`) alem da cor principal, com teste. Qualquer regra de "parecido" mora num lugar so e e reaproveitada.
+
+### [2026-12-19] - Sorteio do calendario nao mudava a ordem com a seed
+* Sintoma: ligas com seeds diferentes recebiam a mesma tabela de jogos.
+* Causa Raiz: a chave de embaralhamento somava a seed (ou multiplicava por um numero pequeno), o que mantem a ordem das vagas igual (funcao crescente).
+* Regra Preventiva: embaralhamento por chave usa multiplicacao modular com um espalhador grande (`(vaga * (1 + (seed % P) * 48271 % P) + 7919) % P`, P primo), igual no TS e no SQL, com teste de que seeds diferentes mudam a ordem e valores conferidos nas duas linguagens.
+
+### [2026-12-19] - Fechar o Mercado quebrava em liga com divisao incompleta
+* Sintoma: o teste do Mercado (liga montada so com a Serie C) falhou com "A Serie A precisa de um numero par de clubes" ao fechar o Mercado.
+* Causa Raiz: o calendario novo era gerado para todas as divisoes e a funcao exigia numero par de clubes em cada uma.
+* Regra Preventiva: rotina chamada por uma funcao que ja existe (o fechamento do Mercado) nao pode criar um erro novo para dados que antes eram validos: divisao incompleta ou impar fica sem jogos (no TS e no SQL) e ha teste para isso.
+
+### [2026-12-19] - Teste de banco reaproveitou ids de usuarios de outro teste
+* Sintoma: `teste_temporada.sql` falhou com chave duplicada em `auth.users` ao rodar depois de `teste_mercado.sql`.
+* Causa Raiz: os dois testes criavam usuarios com os mesmos ids fixos.
+* Regra Preventiva: cada arquivo de teste do banco usa uma faixa propria de ids (`...0071` em diante na temporada); antes de criar um id fixo, procurar com grep se ele ja existe em `testes/banco`.
+
+### [2026-12-19] - Teste de banco lia tabela sem policy como usuario logado
+* Sintoma: "permission denied for table financas_rodadas" no meio do teste da temporada.
+* Causa Raiz: o teste conferia tabelas internas (sem policy de leitura, de proposito) com `set role authenticated` ainda ativo.
+* Regra Preventiva: conferencias de tabelas internas ficam entre `reset role` e `set role authenticated`; o que o navegador le de verdade continua testado como `authenticated`.
+
+### [2026-12-19] - Botao Guia mandava para o Mercado no dia do jogo
+* Sintoma: com o campeonato rolando e o elenco abaixo de 18, o Botao Guia dizia "Ir para o Mercado" em vez de "Jogar Rodada".
+* Causa Raiz: a regra do elenco minimo vinha antes da regra da rodada na lista de prioridades.
+* Regra Preventiva: no Botao Guia, a acao com prazo (jogo da rodada atual) vem antes das pendencias sem prazo; teste de tela confere o texto do botao no dia do jogo.
+

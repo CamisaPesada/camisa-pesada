@@ -247,7 +247,7 @@ function Auxiliar({ prancheta, aoMudar }: { prancheta: Prancheta; aoMudar: (p: P
 }
 
 function Conteudo({ clube, elencoBase }: { clube: Clube; elencoBase: readonly JogadorPartida[] }) {
-  const [prancheta, salvar] = usePrancheta(clube.id)
+  const [prancheta, salvar] = usePrancheta(clube)
   const [plano, setPlano] = useState(0)
   const [selecionado, setSelecionado] = useState<string | null>(null)
   const elenco = useMemo(() => completarComABase(clube.id, elencoBase), [clube.id, elencoBase])

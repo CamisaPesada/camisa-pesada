@@ -1,4 +1,5 @@
 // Manual do Cartola: regras do jogo com numeros exatos (botao "?" no topo).
+import { MORAL_RESULTADO } from '../lib/temporada/rodada'
 import { useState, type ReactNode } from 'react'
 import { MINIMO_POSICAO, RODADA_PARA_COMPLETAR, SALA_MERCADO, TEMPO_MERCADO } from '../lib/mercado'
 import { INFO_ARQUETIPO, LISTA_ARQUETIPOS } from '../lib/arquetipos'
@@ -323,6 +324,16 @@ export function ManualCartola() {
               <div className="mt-1">
                 <ListaEfeitos itens={Object.keys(NOME_MIND_GAME) as MindGame[]} nome={NOME_MIND_GAME} efeito={EFEITO_MIND_GAME} />
               </div>
+            </Topico>
+            <Topico titulo="Campeonato: rodadas e tabela">
+              O calendário é sorteado quando o Mercado Inicial fecha (cada clube enfrenta todos da sua série; o mando
+              alterna). Na Sede, o card da rodada mostra o seu jogo: contra a IA você joga ao vivo (vale 3 pontos) ou deixa
+              o Auxiliar jogar com a sua Prancheta. Contra um amigo, os dois assistem ao clássico pela Prancheta: o Auxiliar
+              comanda os dois lados e o jogo é o mesmo nos dois navegadores. Quando o último técnico termina, a rodada fecha
+              sozinha: a IA joga os outros jogos, a moral muda (vitória +{MORAL_RESULTADO.vitoria}, empate {MORAL_RESULTADO.empate},
+              derrota {MORAL_RESULTADO.derrota}; o Paizão perde só a metade) e entram cota, bilheteria e salários. O criador da
+              liga pode jogar pela Prancheta os jogos de quem sumiu. Desempate na tabela: vitórias, saldo, gols pró,
+              confronto direto e ordem alfabética.
             </Topico>
             <Topico titulo="Amistoso e Treino de pênaltis">
               Na Sede (card Prancheta e amistoso), teste seus planos contra qualquer clube da liga, em casa ou fora, sem

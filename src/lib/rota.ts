@@ -14,6 +14,8 @@ export type Rota =
   | { tela: 'prancheta'; ligaId: string }
   /** Amistoso (jogo-treino) ao vivo contra um clube da liga; a seed na URL refaz o mesmo jogo. */
   | { tela: 'amistoso'; ligaId: string; rivalId: string; seed: number; mando: 'casa' | 'fora'; soPenaltis: boolean }
+  /** Jogo do campeonato (valendo pontos), pelo id do jogo no calendario. */
+  | { tela: 'jogo'; ligaId: string; partidaId: string }
 
 export type AbaSede = 'time' | 'mercado' | 'liga' | 'estadio'
 const ABAS_SEDE: readonly AbaSede[] = ['time', 'mercado', 'liga', 'estadio']
@@ -34,6 +36,7 @@ export function lerRota(hash: string): Rota {
   if (partes[0] === 'amistoso' && partes[1] && partes[2] && /^\d{1,10}$/.test(partes[3] ?? '')) {
     return { tela: 'amistoso', ligaId: partes[1], rivalId: partes[2], seed: Number(partes[3]), mando: partes[4] === 'fora' ? 'fora' : 'casa', soPenaltis: partes[5] === 'penaltis' }
   }
+  if (partes[0] === 'jogo' && partes[1] && partes[2]) return { tela: 'jogo', ligaId: partes[1], partidaId: partes[2] }
   if (partes[0] === 'banco') {
     return { tela: 'banco', clubeId: partes[1] ? decodeURIComponent(partes[1]) : null, jogadorId: partes[2] ? decodeURIComponent(partes[2]) : null }
   }
@@ -54,6 +57,8 @@ export function caminhoDaRota(rota: Rota): string {
       return `#/prancheta/${rota.ligaId}`
     case 'amistoso':
       return `#/amistoso/${rota.ligaId}/${rota.rivalId}/${rota.seed}/${rota.mando}${rota.soPenaltis ? '/penaltis' : ''}`
+    case 'jogo':
+      return `#/jogo/${rota.ligaId}/${rota.partidaId}`
     case 'banco': {
       const partes = rota.clubeId ? [rota.clubeId, ...(rota.jogadorId ? [rota.jogadorId] : [])] : []
       return ['#/banco', ...partes.map(encodeURIComponent)].join('/')

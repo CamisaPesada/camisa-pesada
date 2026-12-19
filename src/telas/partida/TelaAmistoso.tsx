@@ -2,7 +2,7 @@
 // painel dos 11, cartas, Vestiario no intervalo, duelo de penaltis e Pos-jogo. Roda no navegador
 // (o motor e deterministico pela seed da URL); amistoso nao grava nada no banco.
 import { ArrowLeft, BarChart3, Cloud, CloudFog, CloudRain, CloudSun, CloudLightning, Moon, Pause, Play, Radar, RotateCcw, Sun, Video } from 'lucide-react'
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
+import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
 import { Carregando } from '../../componentes/Carregando'
 import { EscudoPixel } from '../../componentes/EscudoPixel'
 import { Modal } from '../../componentes/Modal'
@@ -19,7 +19,7 @@ import { NOME_HORARIO, NOME_TEMPO } from '../../lib/estadio/clima'
 import { contextoDoAmistoso, efeitoDoClima, forcaEstimada, jogadorParaPartida, montarTime, uniformesDoJogo, type Prancheta } from '../../lib/motor/amistoso'
 import type { Motor } from '../../lib/motor/partida'
 import { COBRANCAS_REGULARES, dossie, proximoBatedor, rodadaDaDisputa, vezDe, type Disputa } from '../../lib/motor/penaltis'
-import type { Evento, JogadorPartida, Lado, TimePartida, TipoEvento } from '../../lib/motor/tipos'
+import type { Comando, Evento, JogadorPartida, Lado, ResultadoPartida, TimePartida, TipoEvento } from '../../lib/motor/tipos'
 import { novaSeedAleatoria } from '../../lib/prng'
 import { navegar } from '../../lib/rota'
 import { som } from '../../lib/som'
@@ -149,8 +149,16 @@ interface PropsAoVivo {
   chave: string
   humano: Lado
   aoSair: () => void
-  aoRevanche: () => void
-  aoNovoJogo: () => void
+  aoRevanche?: () => void
+  aoNovoJogo?: () => void
+  /** "Amistoso" ou "Série C • Rodada 3" (placar de TV e Pos-jogo). */
+  rotulo?: string
+  /** Jogo pela Prancheta (amigos x amigos): o tecnico so assiste, o Auxiliar Tecnico comanda. */
+  soAssistir?: boolean
+  /** Chamado uma vez quando o jogo termina (o campeonato grava o resultado). */
+  aoTerminar?: (resultado: ResultadoPartida, comandos: ReadonlyArray<{ passo: number; comando: Comando }>) => void
+  /** Rodape do Pos-jogo (o campeonato mostra se o resultado foi gravado). */
+  rodapePosJogo?: ReactNode
 }
 
 function OrdemBatedores({ ordem, nomes, aoConfirmar }: { ordem: readonly string[]; nomes: ReadonlyMap<string, string>; aoConfirmar: (o: string[]) => void }) {
@@ -232,7 +240,7 @@ function PlacarDisputa({ disputa, siglas, cores, nomes, humano }: { disputa: Dis
   )
 }
 
-function AoVivo({ times, clubes, uniformes, ctx, chave, humano, aoSair, aoRevanche, aoNovoJogo }: PropsAoVivo) {
+export function AoVivo({ times, clubes, uniformes, ctx, chave, humano, aoSair, aoRevanche, aoNovoJogo, rotulo = 'Amistoso', soAssistir = false, aoTerminar, rodapePosJogo }: PropsAoVivo) {
   const [trocasAbertas, setTrocasAbertas] = useState(false)
   const [revelando, setRevelando] = useState<Evento | null>(null)
   const [ordemEntregue, setOrdemEntregue] = useState(false)
@@ -248,13 +256,18 @@ function AoVivo({ times, clubes, uniformes, ctx, chave, humano, aoSair, aoRevanc
     return () => window.clearTimeout(id)
   }, [destaque])
   const [laboratorio, setLaboratorio] = useState<VisualLaboratorio>(() => ({ estadio: clubes[0].estadio, regiao: lerRegiao(regiaoDaUf(clubes[0].estado)), clima: ctx.clima }))
-  const pararEm = useCallback((m: Motor) => pendenciaDe(m, humano) !== null, [humano])
+  // Assistindo (jogo pela Prancheta): so o apito inicial espera; o resto o Auxiliar e o motor decidem
+  const pendenciaAgora = useCallback((m: Motor): Pendencia => {
+    const p = pendenciaDe(m, humano)
+    return soAssistir && p?.tipo !== 'apito' ? null : p
+  }, [humano, soAssistir])
+  const pararEm = useCallback((m: Motor) => pendenciaAgora(m) !== null, [pendenciaAgora])
   // A revelacao do penalti segura o proximo passo; a janela de trocas pausa ate a animacao
   const jogo = usePartidaAoVivo(times, ctx, chave, humano, pararEm, revelando !== null, trocasAbertas)
   const { motor, ultimos, revelados, emLance, emReplay, avancar, tv } = jogo
   const estado = motor.estado()
   // O tecnico so decide depois que o lance termina de passar na tela
-  const pendencia = emLance ? null : pendenciaDe(motor, humano)
+  const pendencia = emLance ? null : pendenciaAgora(motor)
   const fichas = useMemo(() => new Map<string, JogadorPartida>([...times[0].titulares, ...times[0].reservas, ...times[1].titulares, ...times[1].reservas].map((j) => [j.id, j])), [times])
   const nomes = useMemo(() => new Map([...fichas.values()].map((j) => [j.id, j.nome])), [fichas])
 
@@ -327,6 +340,15 @@ function AoVivo({ times, clubes, uniformes, ctx, chave, humano, aoSair, aoRevanc
     [ctx, laboratorio, uniformes, times, fichas, humano],
   )
 
+  // Fim de jogo na tela: avisa uma vez (o campeonato grava o resultado com os comandos do tecnico)
+  const terminouNaTela = motor.terminou() && !emLance && !revelando
+  const avisouFimRef = useRef(false)
+  useEffect(() => {
+    if (!terminouNaTela || avisouFimRef.current || !aoTerminar) return
+    avisouFimRef.current = true
+    aoTerminar(motor.resultado(), jogo.comandos())
+  }, [terminouNaTela, aoTerminar, motor, jogo])
+
   const gol = revelados.find((e) => e.tipo === 'gol')
   const balao = [...revelados].reverse().find((e) => BALAO[e.tipo])
   const legenda = emReplay ? null : ([...revelados].reverse().find((e) => LEGENDA.has(e.tipo)) ?? null)
@@ -336,7 +358,7 @@ function AoVivo({ times, clubes, uniformes, ctx, chave, humano, aoSair, aoRevanc
   // Placar da tela: o do motor menos os gols que a animacao ainda nao mostrou
   const placar: [number, number] = [0, 1].map((l) => estado.placar[l] - ultimos.filter((e) => e.tipo === 'gol' && e.time === l && ocultos.has(e)).length) as [number, number]
 
-  if (motor.terminou() && !emLance && !revelando) {
+  if (terminouNaTela) {
     return (
       <PosJogo
         resultado={motor.resultado()}
@@ -347,6 +369,8 @@ function AoVivo({ times, clubes, uniformes, ctx, chave, humano, aoSair, aoRevanc
         aoRevanche={aoRevanche}
         aoNovoJogo={aoNovoJogo}
         aoVoltar={aoSair}
+        rotulo={rotulo}
+        rodape={rodapePosJogo}
       />
     )
   }
@@ -391,6 +415,7 @@ function AoVivo({ times, clubes, uniformes, ctx, chave, humano, aoSair, aoRevanc
             </span>
           )}
         </div>
+        <span className="selo-pixel !text-[11px]">{rotulo}</span>
         <span className="flex items-center gap-1 font-texto text-[12px]" title={efeitoDoClima(ctx.clima)}>
           <IconeClima tempo={ctx.clima.tempo} horario={ctx.clima.horario} /> {NOME_TEMPO[ctx.clima.tempo]} • {NOME_HORARIO[ctx.clima.horario]}
         </span>
@@ -467,7 +492,13 @@ function AoVivo({ times, clubes, uniformes, ctx, chave, humano, aoSair, aoRevanc
                   {times[0].nome} x {times[1].nome}
                 </p>
                 <p className="font-texto text-[13px] text-white">
-                  {ctx.soPenaltis ? 'Treino de pênaltis: 5 cobranças para cada lado e depois alternadas. Você bate e defende!' : `${efeitoDoClima(ctx.clima)} Empatou? Decide nos pênaltis!`}
+                  {ctx.soPenaltis
+                    ? 'Treino de pênaltis: 5 cobranças para cada lado e depois alternadas. Você bate e defende!'
+                    : ctx.decisao
+                      ? `${efeitoDoClima(ctx.clima)} Empatou? Decide nos pênaltis!`
+                      : soAssistir
+                        ? `${efeitoDoClima(ctx.clima)} Vale 3 pontos! Os dois times jogam pela Prancheta e o Auxiliar Técnico.`
+                        : `${efeitoDoClima(ctx.clima)} Vale 3 pontos!`}
                 </p>
                 <button type="button" className="botao-pixel verde grande pulso-pixel" onClick={() => jogo.avancar()}>
                   <Play size={16} strokeWidth={3} /> {ctx.soPenaltis ? 'Para a marca da cal' : 'Apito inicial'}
@@ -562,7 +593,7 @@ function AoVivo({ times, clubes, uniformes, ctx, chave, humano, aoSair, aoRevanc
         {disputaVisivel && estado.fase === 'penaltis' ? (
           <PlacarDisputa disputa={disputaVisivel} siglas={siglas} cores={[uniformes[0].cores[0], uniformes[1].cores[0]]} nomes={nomes} humano={humano} />
         ) : (
-          <PainelTime motor={motor} lado={humano} comandar={jogo.comandar} aoAbrirTrocas={setTrocasAbertas} avisar={avisar} emCampoVisivel={jogo.numeros.emCampo[humano]} aoDestacar={(id) => setDestaque((d) => ({ id, vez: (d?.vez ?? 0) + 1 }))} />
+          <PainelTime motor={motor} lado={humano} comandar={jogo.comandar} aoAbrirTrocas={setTrocasAbertas} avisar={avisar} emCampoVisivel={jogo.numeros.emCampo[humano]} aoDestacar={(id) => setDestaque((d) => ({ id, vez: (d?.vez ?? 0) + 1 }))} somenteLeitura={soAssistir} />
         )}
       </div>
       {pendencia?.tipo === 'vestiario' && (
@@ -591,7 +622,7 @@ interface PropsMontar {
 
 /** Monta o jogo uma vez (com os dados do apito): atualizacoes da liga durante o jogo nao mexem nele. */
 function JogoMontado({ meu, rival, jogadores, fichas, ligaId, seed, mando, soPenaltis }: PropsMontar) {
-  const [prancheta] = usePrancheta(meu.id)
+  const [prancheta] = usePrancheta(meu)
   const humano: Lado = mando === 'casa' ? 0 : 1
   const [montado] = useState(() => {
     const elenco = (c: Clube) => jogadores.filter((j) => j.clubeId === c.id).map((j) => jogadorParaPartida(j, fichas))

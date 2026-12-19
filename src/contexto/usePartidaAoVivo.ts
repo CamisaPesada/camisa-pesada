@@ -99,6 +99,8 @@ export interface PartidaAoVivo {
   tv: Transmissao
   /** Quem desenha cada quadro (a cena 3D ou o campo 2D se registram aqui). */
   desenhoRef: MutableRefObject<((q: QuadroTransmissao, dt: number) => void) | null>
+  /** Comandos do tecnico com o passo em que entraram (o jogo do campeonato guarda no banco). */
+  comandos: () => ReadonlyArray<{ passo: number; comando: Comando }>
 }
 
 /**
@@ -285,5 +287,6 @@ export function usePartidaAoVivo(
   // No replay o lance atual ja foi todo mostrado
   const revelados = useMemo(() => (emReplay ? ultimos : ultimos.filter((e) => e.acao === undefined || e.acao <= concluidas)), [ultimos, concluidas, emReplay])
   const numeros: NumerosDoJogo = emLance && !emReplay && antes ? antes : { stats: motor.estatisticas(), emCampo: [[...motor.emCampo(0)], [...motor.emCampo(1)]] }
-  return { numeros, motor, versao, velocidade, mudarVelocidade: setVelocidade, comandar, avancar, ultimos, revelados, emLance, emReplay, replay, temReplay, tv, desenhoRef, posicoes }
+  const comandos = useCallback(() => gravacao.current.comandos, [])
+  return { numeros, motor, versao, velocidade, mudarVelocidade: setVelocidade, comandar, avancar, ultimos, revelados, emLance, emReplay, replay, temReplay, tv, desenhoRef, posicoes, comandos }
 }
