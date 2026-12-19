@@ -4,7 +4,7 @@ import { ArrowRightLeft, Megaphone, Repeat } from 'lucide-react'
 import { useState } from 'react'
 import { Modal } from '../../componentes/Modal'
 import { NOME_PLANO } from '../../lib/motor/amistoso'
-import { EFEITO_CARTA, NOME_CARTA, forcaNaVaga, type Motor } from '../../lib/motor/partida'
+import { EFEITO_CARTA, NOME_CARTA, forcaNaVaga, type EmCampoPublico, type Motor } from '../../lib/motor/partida'
 import { NOME_POSTURA, POSTURAS } from '../../lib/motor/tatica'
 import type { CartaTatica, Comando, Lado } from '../../lib/motor/tipos'
 import { LISTA_FORMACOES, type Formacao } from '../../lib/prancheta'
@@ -20,6 +20,8 @@ interface Props {
   /** Pausa o relogio enquanto a janela de substituicao esta aberta. */
   aoAbrirTrocas: (aberta: boolean) => void
   avisar: (texto: string) => void
+  /** Jogadores como a transmissao mostrou ate agora (sem o lance que ainda esta passando). */
+  emCampoVisivel?: ReadonlyArray<Readonly<EmCampoPublico>>
 }
 
 export function JanelaTrocas({ motor, lado, comandar, aberta, aoFechar, avisar }: { motor: Motor; lado: Lado; comandar: Props['comandar']; aberta: boolean; aoFechar: () => void; avisar: Props['avisar'] }) {
@@ -126,10 +128,11 @@ export function JanelaTrocas({ motor, lado, comandar, aberta, aoFechar, avisar }
   )
 }
 
-export function PainelTime({ motor, lado, comandar, aoAbrirTrocas, avisar }: Props) {
+export function PainelTime({ motor, lado, comandar, aoAbrirTrocas, avisar, emCampoVisivel }: Props) {
   const [trocas, setTrocas] = useState(false)
   const tatica = motor.tatica(lado)
-  const emCampo = motor.emCampo(lado)
+  // A lista segue a transmissao (o cartao e a nota aparecem quando o lance chega neles)
+  const emCampo = emCampoVisivel ?? motor.emCampo(lado)
   const fase = motor.estado().fase
   const rolando = fase === 'primeiro_tempo' || fase === 'segundo_tempo' || fase === 'prorrogacao_1' || fase === 'prorrogacao_2'
   const ativas = motor.cartasAtivas(lado)

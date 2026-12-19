@@ -1,7 +1,7 @@
 // Tela 6: Partida ao vivo (amistoso contra um clube da liga). Placar de TV, campo animado, narracao,
 // painel dos 11, cartas, Vestiario no intervalo, duelo de penaltis e Pos-jogo. Roda no navegador
 // (o motor e deterministico pela seed da URL); amistoso nao grava nada no banco.
-import { ArrowLeft, BarChart3, Cloud, CloudFog, CloudRain, CloudSun, CloudLightning, Moon, Pause, Play, RotateCcw, Sun, Video } from 'lucide-react'
+import { ArrowLeft, BarChart3, Cloud, CloudFog, CloudRain, CloudSun, CloudLightning, Moon, Pause, Play, Radar, RotateCcw, Sun, Video } from 'lucide-react'
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { Carregando } from '../../componentes/Carregando'
 import { EscudoPixel } from '../../componentes/EscudoPixel'
@@ -29,10 +29,12 @@ import { DueloPenalti, RevelacaoPenalti } from './DueloPenalti'
 import { PainelTime, JanelaTrocas } from './PainelTime'
 import { LaboratorioTransmissao, type VisualLaboratorio } from './LaboratorioTransmissao'
 import { TransmissaoAoVivo } from './TransmissaoAoVivo'
+import { RadarPosicionamento } from './RadarPosicionamento'
 import { ferramentasDeTeste } from '../../dados/ambiente'
 import { PosJogo, TabelaStats, Vestiario } from './VestiarioPosJogo'
 import { NOME_CAMERA, type ModoCamera } from '../../lib/transmissao/cameras'
 import type { ConfigCena } from '../../lib/transmissao/cena'
+import { radarLigado, salvarRadar, type CoresRadar } from '../../lib/transmissao/radar'
 
 const NOME_FASE: Record<string, string> = {
   pre_jogo: 'PRÉ-JOGO',
@@ -234,6 +236,7 @@ function AoVivo({ times, clubes, uniformes, ctx, chave, humano, aoSair, aoRevanc
   const [statsAberto, setStatsAberto] = useState(false)
   const [aviso, setAviso] = useState<string | null>(null)
   const [camera, setCamera] = useState<ModoCamera>('tv')
+  const [comRadar, setComRadar] = useState(radarLigado)
   const [laboratorio, setLaboratorio] = useState<VisualLaboratorio>(() => ({ estadio: clubes[0].estadio, regiao: lerRegiao(regiaoDaUf(clubes[0].estado)), clima: ctx.clima }))
   const pararEm = useCallback((m: Motor) => pendenciaDe(m, humano) !== null, [humano])
   // A revelacao do penalti segura o proximo passo; a janela de trocas pausa ate a animacao
@@ -294,6 +297,10 @@ function AoVivo({ times, clubes, uniformes, ctx, chave, humano, aoSair, aoRevanc
   const cenario: CenarioPartida = useMemo(
     () => ({ clima: ctx.clima, gramado: ctx.gramado, seed: ctx.seed, cores: [[uniformes[0].cores[0], uniformes[0].cores[1]], [uniformes[1].cores[0], uniformes[1].cores[1]]] }),
     [ctx, uniformes],
+  )
+  const coresRadar: CoresRadar | null = useMemo(
+    () => (comRadar ? { times: [uniformes[0].cores[0], uniformes[1].cores[0]], humano } : null),
+    [comRadar, uniformes, humano],
   )
   const configCena: ConfigCena = useMemo(
     () => ({
@@ -392,6 +399,18 @@ function AoVivo({ times, clubes, uniformes, ctx, chave, humano, aoSair, aoRevanc
               {NOME_CAMERA[c]}
             </button>
           ))}
+          <button
+            type="button"
+            className="aba-pixel !px-2 !text-[12px]"
+            aria-pressed={comRadar}
+            title="Mostra o campo inteiro visto de cima no canto da transmissão, com os 22 na posição exata"
+            onClick={() => {
+              salvarRadar(!comRadar)
+              setComRadar(!comRadar)
+            }}
+          >
+            <Radar size={12} aria-hidden /> Radar
+          </button>
           {jogo.temReplay && (
             <button
               type="button"
@@ -409,7 +428,7 @@ function AoVivo({ times, clubes, uniformes, ctx, chave, humano, aoSair, aoRevanc
       <div className="grid gap-3 lg:grid-cols-[1fr_330px]">
         <div className="space-y-3">
           {/* 2. Campo (transmissao 2.5D) */}
-          <TransmissaoAoVivo config={configCena} cenario2D={cenario} camera={emReplay ? 'bola' : camera} desenhoRef={jogo.desenhoRef} rotulo={`Campo: ${siglas[0]} ${placar[0]} x ${placar[1]} ${siglas[1]}`}>
+          <TransmissaoAoVivo config={configCena} cenario2D={cenario} camera={emReplay ? 'bola' : camera} desenhoRef={jogo.desenhoRef} radar={coresRadar} rotulo={`Campo: ${siglas[0]} ${placar[0]} x ${placar[1]} ${siglas[1]}`}>
             {emReplay && <span className="titulo-pixel pointer-events-none absolute right-2 top-2 bg-perigo-vivo px-2 text-[22px] text-white drop-shadow-[2px_2px_0_#000]">REPLAY</span>}
             {gol && !emReplay && (
               <div className="pointer-events-none absolute inset-0 flex flex-col items-center justify-center bg-black/25">
@@ -521,14 +540,17 @@ function AoVivo({ times, clubes, uniformes, ctx, chave, humano, aoSair, aoRevanc
         {disputaVisivel && estado.fase === 'penaltis' ? (
           <PlacarDisputa disputa={disputaVisivel} siglas={siglas} cores={[uniformes[0].cores[0], uniformes[1].cores[0]]} nomes={nomes} humano={humano} />
         ) : (
-          <PainelTime motor={motor} lado={humano} comandar={jogo.comandar} aoAbrirTrocas={setTrocasAbertas} avisar={avisar} />
+          <PainelTime motor={motor} lado={humano} comandar={jogo.comandar} aoAbrirTrocas={setTrocasAbertas} avisar={avisar} emCampoVisivel={jogo.numeros.emCampo[humano]} />
         )}
       </div>
       {pendencia?.tipo === 'vestiario' && (
         <JanelaTrocas motor={motor} lado={humano} comandar={jogo.comandar} aberta={trocasAbertas} aoFechar={() => setTrocasAbertas(false)} avisar={avisar} />
       )}
       <Modal aberto={statsAberto} titulo="Stats ao Vivo" aoFechar={() => setStatsAberto(false)}>
-        <TabelaStats stats={motor.estatisticas()} siglas={siglas} />
+        <TabelaStats stats={jogo.numeros.stats} siglas={siglas} />
+        {statsAberto && (
+          <RadarPosicionamento medias={jogo.posicoes.medias()} cores={[uniformes[0].cores[0], uniformes[1].cores[0]]} siglas={siglas} nomes={nomes} humano={humano} />
+        )}
       </Modal>
     </div>
   )

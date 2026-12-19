@@ -298,6 +298,14 @@ export function ManualCartola() {
               Velocidades 1x, 2x, 4x e Turbo (para quem só quer o resultado); o gol ganha replay. O estádio, o gramado,
               a luz e o clima são os do mandante. Abrir Substituir/Formação pausa o jogo.
             </Topico>
+            <Topico titulo="Suas ordens em campo">
+              Mudou a postura, a formação ou usou uma carta? O seu técnico grita a ordem na beira do campo e o time já
+              começa a se reposicionar na hora. Na troca, o 4º árbitro levanta a placa (quem entra em verde, quem sai em
+              vermelho) e o jogador sai e entra pelo lado do banco. O botão Radar mostra o campo inteiro visto de cima no
+              canto da transmissão, e o Stats ao Vivo traz a posição média de cada jogador desde o apito: dá para ver se a
+              linha alta ou as pontas abertas estão aparecendo de verdade. Cartões, notas e estatísticas só mudam quando o
+              lance chega na tela.
+            </Topico>
             <Topico titulo="Pênaltis: duelo secreto">
               Batedor e goleiro escolhem ao mesmo tempo, sem ver o outro, em 10 segundos (acabou o tempo, a IA escolhe por
               você). O canto é visto de trás do batedor (5 zonas). Os atributos definem a precisão, a força, o alcance e o

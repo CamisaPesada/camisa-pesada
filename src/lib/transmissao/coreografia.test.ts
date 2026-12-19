@@ -196,3 +196,78 @@ describe('transmissao (coreografia)', { timeout: 120_000 }, () => {
     }
   })
 })
+
+describe('transmissao: substituicao', () => {
+  it('quem sai anda ate o banco do seu time, quem entra vem de la e a placa mostra os dois', () => {
+    const { m, tv, estado } = montar(11)
+    for (let i = 0; i < 20; i++) {
+      m.avancar()
+      tv.carregar(m.roteiro(), estado())
+      assistir(tv, m.roteiro(), () => {})
+    }
+    const sai = m.emCampo(0).find((j) => j.vaga.posicao !== 'GOL')
+    const reserva = m.banco(0)[0]
+    expect(sai && reserva).toBeTruthy()
+    if (!sai || !reserva) return
+    expect(m.aplicar({ tipo: 'substituir', time: 0, sai: sai.id, entra: reserva.id })).toBeNull()
+    m.avancar()
+    const roteiro = m.roteiro()
+    expect(roteiro.some((a) => a.a === 'troca' && a.entraId === reserva.id)).toBe(true)
+    tv.carregar(roteiro, estado())
+    let viuPlaca = false
+    let entrouPeloBanco = false
+    let saidaFinal: { x: number; z: number } | null = null
+    assistir(
+      tv,
+      roteiro,
+      () => {},
+      () => {
+        const q = tv.quadro()
+        if (q.placa?.entraId === reserva.id && q.placa.saiId === sai.id && q.placa.time === 0) viuPlaca = true
+        const novo = q.jogadores.find((j) => j.id === reserva.id)
+        if (novo && !entrouPeloBanco) entrouPeloBanco = novo.z < 2 && Math.abs(novo.x - COMPRIMENTO / 2) < 6
+        const velho = q.jogadores.find((j) => j.id === sai.id)
+        if (velho) saidaFinal = { x: velho.x, z: velho.z }
+      },
+    )
+    expect(viuPlaca).toBe(true)
+    expect(entrouPeloBanco).toBe(true)
+    // Some do campo, ou esta chegando no banco (lateral de la, do lado esquerdo do meio-campo)
+    const ultimo = tv.quadro().jogadores.find((j) => j.id === sai.id)
+    if (ultimo) expect(ultimo.z).toBeLessThan(LARGURA / 2)
+    expect(saidaFinal).not.toBeNull()
+  })
+})
+
+describe('transmissao: ordem do tecnico no meio do lance', () => {
+  it('linha alta e Tudo ou Nada empurram a defesa para frente na hora, sem esperar o proximo minuto', () => {
+    const { m, tv, estado } = montar(5)
+    for (let i = 0; i < 6; i++) {
+      m.avancar()
+      tv.carregar(m.roteiro(), estado())
+      assistir(tv, m.roteiro(), () => {})
+    }
+    m.avancar()
+    tv.carregar(m.roteiro(), estado())
+    const foto = tv.fotografia()
+    const gemeo = new Transmissao(new Map(), estado())
+    gemeo.restaurar(foto, m.roteiro(), estado())
+    expect(m.aplicar({ tipo: 'tatica', time: 0, tatica: { postura: 'tudo_ou_nada', linha: 'alta' } })).toBeNull()
+    tv.ajustarTaticas(estado())
+    const defesa = m.emCampo(0).filter((p) => p.vaga.posicao === 'ZAG').map((p) => p.id)
+    const media = (t: Transmissao) => {
+      const q = t.quadro().jogadores.filter((j) => defesa.includes(j.id))
+      return q.reduce((s, j) => s + j.x, 0) / q.length
+    }
+    let somaNova = 0
+    let somaVelha = 0
+    for (let i = 0; i < 90; i++) {
+      tv.atualizar(DT)
+      gemeo.atualizar(DT)
+      somaNova += media(tv)
+      somaVelha += media(gemeo)
+    }
+    // O mandante ataca para a direita: defesa mais alta = x maior
+    expect(somaNova / 90).toBeGreaterThan(somaVelha / 90 + 1)
+  })
+})

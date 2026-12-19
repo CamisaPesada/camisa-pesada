@@ -75,6 +75,10 @@ const LARGURA_SPRITE = (ALTURA_SPRITE * LARGURA_BONECO) / ALTURA_BONECO
 const QUADROS = TOTAL_QUADROS
 /** Metros por ciclo de 8 quadros da passada (duas passadas de ~1,1 m). */
 const METROS_POR_CICLO = 2.3
+/** Area tecnica: entre a linha lateral de la e as placas. */
+const Z_TECNICO = -2.6
+/** Bola desenhada um pouco maior que a real (0,22 m) para ser lida de longe, como nos games de TV. */
+const TAMANHO_BOLA = 0.42
 
 function telaParaCanvas(t: Tela): HTMLCanvasElement {
   const c = document.createElement('canvas')
@@ -181,6 +185,8 @@ export class CenaTransmissao {
   private bonecos = new Map<string, Boneco>()
   private arbitro: Boneco
   private assistentes: Assistente[] = []
+  /** Os 2 tecnicos na area tecnica, na frente do banco de cada time. */
+  private tecnicos: { boneco: Boneco; x: number; base: number; dir: 1 | -1; passada: number }[] = []
   private bola: Sprite
   private bolaTextura: CanvasTexture
   private sombraBola: Mesh
@@ -243,7 +249,7 @@ export class CenaTransmissao {
     this.bolaTextura = textura(texturaBola())
     this.bolaTextura.repeat.set(0.5, 1)
     this.bola = new Sprite(new SpriteMaterial({ map: this.bolaTextura, alphaTest: 0.5, color: this.luz.boneco }))
-    this.bola.scale.set(0.3, 0.3, 1)
+    this.bola.scale.set(TAMANHO_BOLA, TAMANHO_BOLA, 1)
     this.scene.add(this.bola)
     this.sombraBola = this.novaSombra()
 
@@ -252,6 +258,12 @@ export class CenaTransmissao {
       const b = this.criarBoneco(this.uniformeArbitro, sortearAparencia(criarRng(hashSeed(cfg.seed, 'assistente', i))), false)
       this.assistentes.push({ sprite: b.sprite, textura: b.textura, sombra: b.sombras[0], x: i === 0 ? 75 : 30, passada: 0, dir: 1 })
       b.sprite.position.z = z
+    }
+    // Tecnicos de terno escuro, com a gola na cor do clube
+    for (const l of [0, 1] as const) {
+      const terno: Uniforme = { padrao: 'liso', cores: ['#2e323c', '#23262e', this.cfg.uniformes[l].cores[0]], gola: 'polo', manga: 'longa', patrocinio: '', calcao: 1, meiao: 1 }
+      const base = MEIO_X + (l === 0 ? -11 : 11)
+      this.tecnicos.push({ boneco: this.criarBoneco(terno, sortearAparencia(criarRng(hashSeed(cfg.seed, 'tecnico', l))), false), x: base, base, dir: l === 0 ? 1 : -1, passada: 0 })
     }
   }
 
@@ -735,6 +747,17 @@ export class CenaTransmissao {
     const a = q.arbitro
     this.posicionarBoneco(this.arbitro, a.x, a.z, a.dir, Math.abs(a.passada - (this.arbitro.sprite.userData.passada ?? a.passada)) > 0.001 ? 'corre' : 'parado', a.passada, 100)
     this.arbitro.sprite.userData.passada = a.passada
+    // Tecnicos: parados na area tecnica; quando gritam uma ordem, andam de um lado para o outro
+    for (const [l, t] of this.tecnicos.entries()) {
+      const gritando = q.grito?.time === l
+      const alvo = gritando ? t.base + Math.sin(this.tempo * 2.2) * 1.6 : t.base
+      const passo = alvo - t.x
+      const mov = Math.sign(passo) * Math.min(Math.abs(passo), 0.05)
+      t.x += mov
+      t.passada += Math.abs(mov)
+      t.dir = Math.abs(mov) > 0.004 ? (mov > 0 ? 1 : -1) : l === 0 ? 1 : -1
+      this.posicionarBoneco(t.boneco, t.x, Z_TECNICO, t.dir, Math.abs(mov) > 0.004 ? 'corre' : 'parado', t.passada, 100)
+    }
     // Assistentes: cada um na sua metade, na linha do penultimo defensor (ou da bola, se passou dela)
     for (const [i, as] of this.assistentes.entries()) {
       const metadeDireita = i === 0
@@ -759,8 +782,8 @@ export class CenaTransmissao {
 
   private atualizarBola(q: QuadroTransmissao) {
     const s = this.escalaBoneco === 1 ? 1 : 1.6
-    this.bola.position.set(q.bola.x, Math.max(0.13, q.bola.y) * 1 + 0.02, q.bola.z)
-    this.bola.scale.set(0.3 * s, 0.3 * s, 1)
+    this.bola.position.set(q.bola.x, Math.max(TAMANHO_BOLA / 2, q.bola.y) + 0.02, q.bola.z)
+    this.bola.scale.set(TAMANHO_BOLA * s, TAMANHO_BOLA * s, 1)
     // gira trocando o quadro quando anda
     const girando = Math.floor((q.bola.x + q.bola.z) * 2) % 2
     this.bolaTextura.offset.x = girando === 0 ? 0 : 0.5
@@ -910,6 +933,13 @@ export class CenaTransmissao {
       c.fillStyle = q.cartao.cor === 'amarelo' ? '#f8d030' : '#e02828'
       c.fillRect(Math.round(p.x - w / 2), Math.round(p.y - h), w, h)
     }
+    // Grito do tecnico (a ordem que o usuario deu)
+    if (q.grito) {
+      const t = this.tecnicos[q.grito.time]
+      if (t) this.desenharGrito(c, q.grito.texto, q.grito.time, t.x, W, H)
+    }
+    // Placa de substituicao do 4o arbitro (painel de LED): quem entra em verde, quem sai em vermelho
+    if (q.placa) this.desenharPlaca(c, q.placa, W, H)
     // Balao do lance (Na trave!, Defesaca!, Falta!, Impedido!)
     if (q.balao) {
       const p = this.naTela(q.balao.x, 3.2 * s, q.balao.z)
@@ -939,6 +969,64 @@ export class CenaTransmissao {
       c.textBaseline = 'middle'
       c.fillText(q.balao.texto, x + pad, y + h / 2 + k)
     }
+  }
+
+  private desenharGrito(c: CanvasRenderingContext2D, texto: string, time: 0 | 1, x: number, W: number, H: number) {
+    const k = this.dpr
+    const p = this.naTela(x, ALTURA_SPRITE * this.escalaBoneco + 0.3, Z_TECNICO)
+    c.font = `900 ${Math.round(13 * k)}px Nunito, sans-serif`
+    const pad = Math.round(6 * k)
+    const w = Math.ceil(c.measureText(texto).width) + pad * 2
+    const h = Math.round(22 * k)
+    const bx = Math.round(limitar(p.x - w / 2, 4, W - w - 4))
+    const by = Math.round(limitar(p.y - h - 6 * k, 4, H - h - 4))
+    const b = Math.round(3 * k)
+    c.fillStyle = this.cfg.uniformes[time].cores[0]
+    c.fillRect(bx - b, by - b, w + 2 * b, h + 2 * b)
+    c.fillStyle = '#16161e'
+    c.fillRect(bx - b + k, by - b + k, w + 2 * b - 2 * k, h + 2 * b - 2 * k)
+    c.fillStyle = '#fff8e4'
+    c.fillRect(bx, by, w, h)
+    const rx = Math.round(limitar(p.x, bx + 6 * k, bx + w - 6 * k))
+    for (let i = 0; i < 5; i++) {
+      c.fillStyle = '#16161e'
+      c.fillRect(rx - (5 - i) * k, by + h + i * k, (5 - i) * 2 * k, k)
+    }
+    c.fillStyle = '#16161e'
+    c.textBaseline = 'middle'
+    c.fillText(texto, bx + pad, by + h / 2 + k)
+  }
+
+  private desenharPlaca(c: CanvasRenderingContext2D, placa: NonNullable<QuadroTransmissao['placa']>, W: number, H: number) {
+    const k = this.dpr
+    const p = this.naTela(placa.x, 2.4 * this.escalaBoneco, placa.z)
+    const linhas = [
+      { seta: '▲', rotulo: 'ENTRA', nome: this.cfg.nomes.get(placa.entraId) ?? '', cor: '#58e858' },
+      { seta: '▼', rotulo: 'SAI', nome: this.cfg.nomes.get(placa.saiId) ?? '', cor: '#ff5050' },
+    ]
+    c.font = `900 ${Math.round(13 * k)}px Nunito, sans-serif`
+    const larguraTexto = Math.max(...linhas.map((l) => c.measureText(`${l.seta} ${l.rotulo}  ${l.nome}`).width))
+    const pad = Math.round(7 * k)
+    const tarja = Math.round(6 * k)
+    const alturaLinha = Math.round(18 * k)
+    const w = Math.ceil(larguraTexto) + pad * 2 + tarja
+    const h = alturaLinha * 2 + pad
+    const x = Math.round(limitar(p.x - w / 2, 4, W - w - 4))
+    const y = Math.round(limitar(p.y - h, 4, H - h - 4))
+    const b = Math.round(3 * k)
+    c.fillStyle = '#d8d8dc'
+    c.fillRect(x - b, y - b, w + 2 * b, h + 2 * b)
+    c.fillStyle = '#0c0c10'
+    c.fillRect(x, y, w, h)
+    c.fillStyle = this.cfg.uniformes[placa.time].cores[0]
+    c.fillRect(x, y, tarja, h)
+    c.textBaseline = 'middle'
+    linhas.forEach((l, i) => {
+      c.fillStyle = l.cor
+      c.fillText(`${l.seta} ${l.rotulo}`, x + tarja + pad, y + pad / 2 + alturaLinha * i + alturaLinha / 2 + k)
+      c.fillStyle = '#ffffff'
+      c.fillText(l.nome, x + tarja + pad + c.measureText(`${l.seta} ${l.rotulo}  `).width, y + pad / 2 + alturaLinha * i + alturaLinha / 2 + k)
+    })
   }
 
   /** Chuva caindo e relampago (chuva pesada), por cima da imagem. */

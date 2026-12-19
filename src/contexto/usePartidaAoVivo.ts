@@ -6,9 +6,11 @@
 // Os comandos do tecnico ficam gravados com o passo em que entraram: como o motor e deterministico
 // (Regra R2), o F5 refaz o jogo ate o mesmo ponto (Regra R3.1) sem servidor.
 import { useCallback, useEffect, useMemo, useRef, useState, type MutableRefObject } from 'react'
-import { criarMotor, type Motor } from '../lib/motor/partida'
+import { criarMotor, type EmCampoPublico, type Motor } from '../lib/motor/partida'
 import type { Acao, Comando, ContextoPartida, Evento, Lado, TimePartida } from '../lib/motor/tipos'
 import { Transmissao, type EstadoDosTimes, type Fotografia, type InfoJogador, type QuadroTransmissao } from '../lib/transmissao/coreografia'
+import { MediaDePosicoes } from '../lib/transmissao/radar'
+import { gritoDoComando } from '../lib/transmissao/grito'
 
 /** Multiplicador do tempo da transmissao (0 = pausado). Turbo (16x) e para quem so quer o resultado. */
 export type Velocidade = 0 | 1 | 2 | 4 | 16
@@ -19,6 +21,12 @@ const DT_MAXIMO = 0.25
 const PASSO_COREOGRAFIA = 0.05
 
 /** Um lance da transmissao: o campo antes dele, o roteiro e o time depois dele. */
+/** O que o painel e o Stats ao Vivo podem mostrar (sem adiantar o lance que ainda esta passando). */
+export interface NumerosDoJogo {
+  stats: ReturnType<Motor['estatisticas']>
+  emCampo: [EmCampoPublico[], EmCampoPublico[]]
+}
+
 interface Lance {
   foto: Fotografia
   roteiro: readonly Acao[]
@@ -67,6 +75,10 @@ export interface PartidaAoVivo {
   replay: () => void
   /** Ja houve um lance que vale rever. */
   temReplay: boolean
+  /** Estatisticas e jogadores em campo como a transmissao mostrou ate agora. */
+  numeros: NumerosDoJogo
+  /** Posicao media de cada jogador desde que a transmissao abriu (Radar do Stats ao Vivo). */
+  posicoes: MediaDePosicoes
   /** A coreografia (para arrumar o penalti durante o duelo secreto). */
   tv: Transmissao
   /** Quem desenha cada quadro (a cena 3D ou o campo 2D se registram aqui). */
@@ -118,6 +130,9 @@ export function usePartidaAoVivo(
   const replayPedido = useRef(false)
   const golRepetido = useRef(true)
   const [temReplay, setTemReplay] = useState(false)
+  const [posicoes] = useState(() => new MediaDePosicoes())
+  // Numeros de antes do lance: enquanto a animacao nao chega no fim, o painel e o Stats nao contam o futuro
+  const [antes, setAntes] = useState<NumerosDoJogo | null>(null)
   const desenhoRef = useRef<((q: QuadroTransmissao, dt: number) => void) | null>(null)
 
   const salvar = useCallback(() => {
@@ -131,6 +146,7 @@ export function usePartidaAoVivo(
   const avancar = useCallback(() => {
     if (motor.terminou()) return
     const foto = tv.fotografia()
+    setAntes({ stats: motor.estatisticas(), emCampo: [[...motor.emCampo(0)], [...motor.emCampo(1)]] })
     const novos = motor.avancar()
     const estado = estadoDosTimes(motor)
     const roteiro = motor.roteiro()
@@ -153,13 +169,16 @@ export function usePartidaAoVivo(
       if (c.time !== humano) return 'Só o seu time recebe ordens.'
       const motivo = motor.aplicar(c)
       if (motivo === null) {
+        tv.ajustarTaticas(estadoDosTimes(motor))
+        const grito = gritoDoComando(c)
+        if (grito) tv.gritar(c.time, grito)
         gravacao.current = { ...gravacao.current, comandos: [...gravacao.current.comandos, { passo: gravacao.current.passo, comando: c }] }
         salvar()
         setVersao((v) => v + 1)
       }
       return motivo
     },
-    [motor, salvar, humano],
+    [motor, salvar, humano, tv],
   )
 
   /** Pede o replay do ultimo lance notavel: comeca quando o lance que esta passando terminar. */
@@ -197,6 +216,8 @@ export function usePartidaAoVivo(
         // Fim do replay: volta para o fim do lance em que o jogo estava
         tv.restaurar(retorno.current.foto, retorno.current.roteiro, retorno.current.estado)
         tv.concluir()
+        // Ordens dadas durante o replay valem ja no jogo que volta
+        tv.ajustarTaticas(estadoDosTimes(motor))
         retorno.current = null
         setEmReplay(false)
         setConcluidas(tv.concluidas)
@@ -214,16 +235,20 @@ export function usePartidaAoVivo(
         }
       }
       setEmLance(!acabou)
-      desenhoRef.current?.(tv.quadro(), parado ? 0 : real)
+      const q = tv.quadro()
+      // Posicao media de cada um (Stats ao Vivo): so o jogo de verdade, sem o replay
+      if (retorno.current === null && !parado) posicoes.somar(q, real * ritmo)
+      desenhoRef.current?.(q, parado ? 0 : real)
       // Fim da animacao: joga o proximo passo, se nada segura o jogo
       if (acabou && !parado && !v.bloqueado && retorno.current === null && !motor.terminou() && !v.pararEm(motor)) v.avancar()
       id = requestAnimationFrame(quadro)
     }
     id = requestAnimationFrame(quadro)
     return () => cancelAnimationFrame(id)
-  }, [motor, tv])
+  }, [motor, tv, posicoes])
 
   // No replay o lance atual ja foi todo mostrado
   const revelados = useMemo(() => (emReplay ? ultimos : ultimos.filter((e) => e.acao === undefined || e.acao <= concluidas)), [ultimos, concluidas, emReplay])
-  return { motor, versao, velocidade, mudarVelocidade: setVelocidade, comandar, avancar, ultimos, revelados, emLance, emReplay, replay, temReplay, tv, desenhoRef }
+  const numeros: NumerosDoJogo = emLance && !emReplay && antes ? antes : { stats: motor.estatisticas(), emCampo: [[...motor.emCampo(0)], [...motor.emCampo(1)]] }
+  return { numeros, motor, versao, velocidade, mudarVelocidade: setVelocidade, comandar, avancar, ultimos, revelados, emLance, emReplay, replay, temReplay, tv, desenhoRef, posicoes }
 }

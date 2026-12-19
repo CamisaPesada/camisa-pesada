@@ -228,17 +228,19 @@ export function texturaRede(): Tela {
 
 /** Bola: 2 quadros (girando) de 6x6 pixels. */
 export function texturaBola(): Tela {
-  const t = new Tela(12, 6)
+  // 8x8 por quadro, com contorno escuro: a bola aparece ate sobre as linhas brancas do campo
+  const t = new Tela(16, 8)
   const desenho = [
-    ['.wwww.', 'wkwwkw', 'wwkkww', 'wwkkww', 'wkwwkw', '.wwww.'],
-    ['.wwww.', 'wwkwww', 'wkkkww', 'wwwkkw', 'wwkwww', '.wwww.'],
+    ['..oooo..', '.owwkwo.', 'owkkwwwo', 'owkkwkwo', 'owwwwkko', 'owkwwkwo', '.owwwwo.', '..oooo..'],
+    ['..oooo..', '.owwwwo.', 'owkwwkwo', 'owwkkwwo', 'okwkkwko', 'owwwwwwo', '.owkwwo.', '..oooo..'],
   ]
   desenho.forEach((q, i) =>
     q.forEach((linha, y) => {
-      for (let x = 0; x < 6; x++) {
+      for (let x = 0; x < 8; x++) {
         const c = linha[x]
-        if (c === 'w') t.px(i * 6 + x, y, y >= 4 ? '#d8d8d8' : '#ffffff')
-        else if (c === 'k') t.px(i * 6 + x, y, '#303030')
+        if (c === 'w') t.px(i * 8 + x, y, y >= 5 ? '#d6d6d6' : '#ffffff')
+        else if (c === 'k') t.px(i * 8 + x, y, '#2a2a2a')
+        else if (c === 'o') t.px(i * 8 + x, y, '#1a1a1a')
       }
     }),
   )

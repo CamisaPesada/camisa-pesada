@@ -75,6 +75,10 @@ export interface QuadroTransmissao {
   portador: string | null
   balao: { texto: string; x: number; z: number } | null
   cartao: { cor: 'amarelo' | 'vermelho'; x: number; z: number } | null
+  /** Tecnico gritando uma ordem na area tecnica. */
+  grito: { time: Lado; texto: string } | null
+  /** Placa de substituicao levantada na beira do campo, do lado do banco. */
+  placa: { time: Lado; saiId: string; entraId: string; x: number; z: number } | null
   /** Ponto que a camera deve acompanhar. */
   foco: Vec
 }
@@ -184,6 +188,10 @@ export class Transmissao {
   private festa: { time: Lado; autor: string } | null = null
   private balao: { texto: string; pos: Vec; ate: number } | null = null
   private cartao: { cor: 'amarelo' | 'vermelho'; ate: number } | null = null
+  /** Placa do 4o arbitro na troca (quem sai e quem entra). */
+  private placa: PlacaTroca | null = null
+  /** Ordem gritada pelo tecnico na beira do campo. */
+  private grito: { time: Lado; texto: string; ate: number } | null = null
   private relogio = 0
   private ordemArbitro: Vec | null = null
   /** Acoes do roteiro atual ja concluidas (a tela revela os eventos por aqui). */
@@ -225,6 +233,28 @@ export class Transmissao {
       }
     }
     for (const a of this.atores.values()) a.foraDoMotor = !noMotor.has(a.id)
+  }
+
+  /** O tecnico grita a ordem na beira do campo (some depois de alguns segundos de jogo). */
+  gritar(time: Lado, texto: string): void {
+    this.grito = { time, texto, ate: this.relogio + 2.8 }
+  }
+
+  /**
+   * Ordem nova do tecnico (postura, linha, formacao) no meio do lance: o time ja comeca a se mexer
+   * para o desenho novo, sem esperar o proximo minuto. Nao cria nem tira ninguem (trocas tem acao propria).
+   */
+  ajustarTaticas(estado: EstadoDosTimes): void {
+    this.estado = { ...this.estado, taticas: estado.taticas, emCampo: estado.emCampo }
+    for (const l of [0, 1] as const) {
+      for (const p of estado.emCampo[l]) {
+        const a = this.atores.get(p.id)
+        if (a && !a.saindo) {
+          a.vaga = p.vaga
+          a.goleiro = p.vaga.posicao === 'GOL'
+        }
+      }
+    }
   }
 
   /**
@@ -286,13 +316,16 @@ export class Transmissao {
     }
     const balao = this.balao && this.balao.ate > this.relogio ? { texto: this.balao.texto, x: this.balao.pos.x, z: this.balao.pos.z } : null
     const cartao = this.cartao && this.cartao.ate > this.relogio ? { cor: this.cartao.cor, x: this.arbitro.pos.x, z: this.arbitro.pos.z } : null
+    const placa = this.placa && this.placa.ate > this.relogio ? this.placa : null
     const dono = this.bola.dono ? this.atores.get(this.bola.dono) : null
     // Camera: o autor do gol na festa; no penalti, entre a marca e o gol; senao, a bola (um pouco a frente no voo)
     const arr = this.arrumacao
     const golDoPenalti = arr?.tipo === 'penalti' ? vec(this.estado.disputa ? COMPRIMENTO : golAtacado(arr.time), MEIO_Z) : null
     const foco = this.festa
       ? (this.atores.get(this.festa.autor)?.pos ?? this.bola.pos)
-      : golDoPenalti
+      : placa
+        ? misturaVec(this.bola.pos, pontoDoBanco(placa.time), 0.6)
+        : golDoPenalti
         ? misturaVec(arr?.ponto ?? this.bola.pos, golDoPenalti, 0.35)
         : this.bola.voo
           ? misturaVec(this.bola.pos, this.bola.voo.para, 0.35)
@@ -304,6 +337,8 @@ export class Transmissao {
       portador: dono ? dono.id : null,
       balao,
       cartao,
+      grito: this.grito && this.grito.ate > this.relogio ? { time: this.grito.time, texto: this.grito.texto } : null,
+      placa: placa ? { time: placa.time, saiId: placa.saiId, entraId: placa.entraId, x: MEIO_X, z: -1.2 } : null,
       foco: dentroDoCampo(foco, 0),
     }
   }
@@ -318,6 +353,7 @@ export class Transmissao {
       arbitro: { ...this.arbitro, pos: { ...this.arbitro.pos } },
       arrumacao: this.arrumacao ? { ...this.arrumacao, ponto: { ...this.arrumacao.ponto } } : null,
       soltarArrumacaoNoFim: this.soltarArrumacaoNoFim,
+      placa: this.placa ? { ...this.placa } : null,
       estado: this.estado,
     }
   }
@@ -332,6 +368,8 @@ export class Transmissao {
     this.arrumacao = f.arrumacao ? { ...f.arrumacao, ponto: { ...f.arrumacao.ponto } } : null
     this.soltarArrumacaoNoFim = f.soltarArrumacaoNoFim
     this.festa = f.festa ? { ...f.festa } : null
+    this.placa = f.placa ? { ...f.placa } : null
+    this.grito = null
     this.balao = null
     this.cartao = null
     this.carregar(roteiro, estado)
@@ -556,7 +594,7 @@ export class Transmissao {
       let alvo: Vec
       let vel: number
       if (a.saindo) {
-        alvo = vec(MEIO_X + (a.time === 0 ? -3 : 3), LARGURA + 1.5)
+        alvo = pontoDoBanco(a.time)
         vel = 4.5
         a.saindoHa += dt
       } else if (ordem) {
@@ -672,7 +710,7 @@ export class Transmissao {
       case 'gol':
         return this.gol(a.time, a.autorId)
       case 'troca':
-        return this.troca(a.saiId, a.entraId)
+        return this.troca(a.time, a.saiId, a.entraId)
       case 'lesao':
         return this.lesao(a.jogadorId)
       case 'cera':
@@ -1027,15 +1065,16 @@ export class Transmissao {
     }
   }
 
-  private troca(saiId: string, entraId: string): Execucao {
+  private troca(time: Lado, saiId: string, entraId: string): Execucao {
     const sai = this.ator(saiId)
     if (sai) sai.saindo = true
     if (this.bola.dono === saiId) this.bola.dono = null
     const p = [...this.estado.emCampo[0], ...this.estado.emCampo[1]].find((x) => x.id === entraId)
     if (p && !this.atores.has(entraId)) {
-      const novo = this.criarAtor(p, vec(MEIO_X + (sai?.time === 1 ? 3 : -3), LARGURA + 1.5))
+      const novo = this.criarAtor(p, pontoDoBanco(time))
       novo.foraDoMotor = false
     }
+    this.placa = { time, saiId, entraId, ate: this.relogio + RITMO.troca + 1.2 }
     return { dur: RITMO.troca, tick: () => {}, fim: () => {} }
   }
 
@@ -1069,5 +1108,18 @@ export interface Fotografia {
   arbitro: { pos: Vec; dir: 1 | -1; passada: number }
   arrumacao: Arrumacao | null
   soltarArrumacaoNoFim: boolean
+  placa: PlacaTroca | null
   estado: EstadoDosTimes
+}
+
+interface PlacaTroca {
+  time: Lado
+  saiId: string
+  entraId: string
+  ate: number
+}
+
+/** Onde cada time troca jogadores: na linha lateral de la, entre o meio-campo e o seu banco. */
+function pontoDoBanco(time: Lado): Vec {
+  return vec(MEIO_X + (time === 0 ? -3 : 3), -1.5)
 }

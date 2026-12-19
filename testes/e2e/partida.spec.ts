@@ -50,6 +50,17 @@ test('prancheta tática e amistoso ao vivo até o pós-jogo (com pênaltis se em
   await transmissaoNoAr(page)
   await expect(page.getByRole('region', { name: 'Narração' })).toContainText(/Rola a bola|começa o jogo/)
   await captura(page, 'ao-vivo')
+  // Radar no canto da transmissao (liga e desliga) e posicao media no Stats ao Vivo
+  const radar = page.locator('[data-radar]')
+  await expect(radar).toBeVisible()
+  await page.getByRole('group', { name: 'Câmera' }).getByRole('button', { name: 'Radar' }).click()
+  await expect(radar).toHaveCount(0)
+  await page.getByRole('group', { name: 'Câmera' }).getByRole('button', { name: 'Radar' }).click()
+  await expect(radar).toBeVisible()
+  await page.getByRole('button', { name: /Stats ao Vivo/ }).click()
+  await expect(page.getByRole('img', { name: /Radar de posicionamento/ })).toBeVisible()
+  await page.keyboard.press('Escape')
+  await expect(page.getByRole('img', { name: /Radar de posicionamento/ })).toHaveCount(0)
   await page.getByRole('group', { name: 'Velocidade' }).getByRole('button', { name: 'Turbo' }).click()
 
   // Carta de grito e postura ao vivo

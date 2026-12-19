@@ -384,3 +384,13 @@
 * Causa Raiz: a tela da partida importava `NOME_CAMERA` (um valor) de `cena.ts`.
 * Regra Preventiva: modulos pesados carregados com `import()` so podem ser importados como TIPO (`import type`) no resto do codigo; valores compartilhados moram num arquivo leve vizinho (`cameras.ts`).
 
+
+### [2026-12-19] - Stats ao Vivo e painel Em campo adiantavam o lance
+* Sintoma: no meio de um lance, o Stats ao Vivo ja contava a falta e o cartao, e o painel mostrava o amarelo, antes de a animacao chegar neles.
+* Causa Raiz: as telas liam `motor.estatisticas()` e `motor.emCampo()`, que ja trazem o minuto inteiro jogado; so o placar e a narracao respeitavam a sincronia.
+* Regra Preventiva: tudo o que mostra numeros do jogo ao vivo le `jogo.numeros` (fotografia de antes do lance enquanto a animacao corre). Numero novo na tela da partida passa pela mesma regra.
+
+### [2026-12-19] - Substituicao saia pelo lado da camera, longe dos bancos
+* Sintoma: na troca, o jogador andava ate a lateral de baixo da tela e o reserva surgia ali, mas os bancos ficam do outro lado do campo.
+* Causa Raiz: o ponto de saida da coreografia foi escrito antes de os bancos existirem na cena, e ninguem conferiu os dois juntos.
+* Regra Preventiva: pontos fixos do campo usados pela coreografia e pela cena (banco, area tecnica, placa) vem de uma funcao unica (`pontoDoBanco`) e tem teste de posicao.

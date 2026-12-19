@@ -6,6 +6,7 @@ import type { ModoCamera } from '../../lib/transmissao/cameras'
 import type { ConfigCena } from '../../lib/transmissao/cena'
 import type { QuadroTransmissao } from '../../lib/transmissao/coreografia'
 import { webglDisponivel } from '../../lib/transmissao/webgl'
+import { PROPORCAO_RADAR, desenharRadar, type CoresRadar } from '../../lib/transmissao/radar'
 
 interface Props {
   config: ConfigCena
@@ -13,18 +14,38 @@ interface Props {
   camera: ModoCamera
   desenhoRef: MutableRefObject<((q: QuadroTransmissao, dt: number) => void) | null>
   rotulo: string
+  /** Radar no rodape (campo inteiro visto de cima); null esconde. */
+  radar: CoresRadar | null
   children?: ReactNode
 }
 
-export function TransmissaoAoVivo({ config, cenario2D, camera, desenhoRef, rotulo, children }: Props) {
+/** Desenha o radar no canvas pequeno, acertando a resolucao ao tamanho na tela. */
+function pintarRadar(canvas: HTMLCanvasElement | null, q: QuadroTransmissao, cores: CoresRadar | null) {
+  if (!canvas || !cores) return
+  const ctx = canvas.getContext('2d')
+  if (!ctx) return
+  const dpr = Math.min(2, window.devicePixelRatio || 1)
+  const w = Math.max(1, Math.round(canvas.clientWidth * dpr))
+  const h = Math.max(1, Math.round(canvas.clientHeight * dpr))
+  if (canvas.width !== w || canvas.height !== h) {
+    canvas.width = w
+    canvas.height = h
+  }
+  desenharRadar(ctx, q, cores, w, h)
+}
+
+export function TransmissaoAoVivo({ config, cenario2D, camera, desenhoRef, rotulo, radar, children }: Props) {
   const caixa = useRef<HTMLDivElement>(null)
   const gl = useRef<HTMLCanvasElement>(null)
   const sobre = useRef<HTMLCanvasElement>(null)
   const plano = useRef<HTMLCanvasElement>(null)
+  const radarTela = useRef<HTMLCanvasElement>(null)
   const [modo2D, setModo2D] = useState(() => !webglDisponivel())
   const cameraAtual = useRef(camera)
+  const radarAtual = useRef(radar)
   useEffect(() => {
     cameraAtual.current = camera
+    radarAtual.current = radar
   })
 
   // Cena 3D
@@ -62,6 +83,7 @@ export function TransmissaoAoVivo({ config, cenario2D, camera, desenhoRef, rotul
         let quadros = 0
         desenhoRef.current = (q, dt) => {
           cena.desenhar(q, cameraAtual.current, dt)
+          pintarRadar(radarTela.current, q, radarAtual.current)
           quadros++
           if (quadros % 30 === 1) div.dataset.quadros = String(quadros)
         }
@@ -111,6 +133,15 @@ export function TransmissaoAoVivo({ config, cenario2D, camera, desenhoRef, rotul
         <>
           <canvas ref={gl} className="absolute inset-0 block h-full w-full" style={{ imageRendering: 'pixelated' }} />
           <canvas ref={sobre} className="pointer-events-none absolute inset-0 block h-full w-full" />
+          {radar && camera !== 'tatica' && (
+            <canvas
+              ref={radarTela}
+              className="pointer-events-none absolute left-1 top-1 block w-[30%] opacity-90 sm:w-[20%]"
+              style={{ aspectRatio: String(PROPORCAO_RADAR) }}
+              aria-hidden
+              data-radar
+            />
+          )}
         </>
       )}
       {children}
