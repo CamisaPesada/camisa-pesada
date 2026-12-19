@@ -6,6 +6,8 @@ import type { ModoCamera } from '../../lib/transmissao/cameras'
 import type { ConfigCena } from '../../lib/transmissao/cena'
 import type { QuadroTransmissao } from '../../lib/transmissao/coreografia'
 import { webglDisponivel } from '../../lib/transmissao/webgl'
+import { criarTorcidaAmbiente } from '../../lib/som'
+import { perigoDoQuadro } from '../../lib/transmissao/perigo'
 import { PROPORCAO_RADAR, desenharRadar, type CoresRadar } from '../../lib/transmissao/radar'
 
 interface Props {
@@ -43,10 +45,24 @@ export function TransmissaoAoVivo({ config, cenario2D, camera, desenhoRef, rotul
   const [modo2D, setModo2D] = useState(() => !webglDisponivel())
   const cameraAtual = useRef(camera)
   const radarAtual = useRef(radar)
+  const somRef = useRef<((q: QuadroTransmissao, dt: number) => void) | null>(null)
   useEffect(() => {
     cameraAtual.current = camera
     radarAtual.current = radar
   })
+
+  // Som da arquibancada: murmurio continuo que cresce quando a bola chega perto do gol (publico pelo estadio)
+  useEffect(() => {
+    const torcida = criarTorcidaAmbiente(config.estadio.arquibancada / 5)
+    let n = 0
+    somRef.current = (q, dt) => {
+      if (n++ % 6 === 0) torcida.intensidade(dt > 0 ? perigoDoQuadro(q) : 0)
+    }
+    return () => {
+      somRef.current = null
+      torcida.parar()
+    }
+  }, [config.estadio.arquibancada])
 
   // Cena 3D
   useEffect(() => {
@@ -84,6 +100,7 @@ export function TransmissaoAoVivo({ config, cenario2D, camera, desenhoRef, rotul
         desenhoRef.current = (q, dt) => {
           cena.desenhar(q, cameraAtual.current, dt)
           pintarRadar(radarTela.current, q, radarAtual.current)
+          somRef.current?.(q, dt)
           quadros++
           if (quadros % 30 === 1) div.dataset.quadros = String(quadros)
         }
@@ -108,7 +125,8 @@ export function TransmissaoAoVivo({ config, cenario2D, camera, desenhoRef, rotul
     const div = caixa.current
     if (!ctx || !div) return
     let quadros = 0
-    desenhoRef.current = (q) => {
+    desenhoRef.current = (q, dt) => {
+      somRef.current?.(q, dt)
       const c = quadroNoCampo2D(q)
       desenharPartida(ctx, cenario2D, c.jogadores, c.bola, c.alturaBola, performance.now())
       quadros++

@@ -65,6 +65,9 @@ export interface JogadorNoQuadro {
   goleiro: boolean
   energia: number
   amarelos: number
+  lesionado: boolean
+  /** Grande fase (nota 7,5 ou mais ate o lance anterior). */
+  emAlta: boolean
 }
 
 export interface QuadroTransmissao {
@@ -82,6 +85,9 @@ export interface QuadroTransmissao {
   /** Ponto que a camera deve acompanhar. */
   foco: Vec
 }
+
+/** Nota a partir da qual o jogador ganha o icone de grande fase. */
+export const NOTA_GRANDE_FASE = 7.5
 
 /** Velocidades da bola (m/s) e duracoes das paradas (s), no ritmo 1x. */
 export const RITMO = {
@@ -115,6 +121,11 @@ interface Ator {
   velocidade: number
   energia: number
   amarelos: number
+  /** Machucado (a partir da acao de lesao que a tela mostrou). */
+  lesionado: boolean
+  /** Nota que a tela pode mostrar: a do passo anterior (a do passo atual so vale quando ele terminar). */
+  nota: number
+  notaProxima: number
   /** Saindo de campo (troca, expulsao, lesao): anda ate a lateral e some. */
   saindo: boolean
   /** Ja nao esta mais no time do motor: some quando uma acao explicar (troca, vermelho). */
@@ -229,6 +240,8 @@ export class Transmissao {
           a.vaga = p.vaga
           a.goleiro = p.vaga.posicao === 'GOL'
           a.energia = p.energia
+          a.nota = a.notaProxima
+          a.notaProxima = p.nota
         } else if (!entram.has(p.id)) this.criarAtor(p, null)
       }
     }
@@ -312,7 +325,7 @@ export class Transmissao {
   quadro(): QuadroTransmissao {
     const jogadores: JogadorNoQuadro[] = []
     for (const a of this.atores.values()) {
-      jogadores.push({ id: a.id, time: a.time, x: a.pos.x, z: a.pos.z, dir: a.dir, anim: a.anim, passada: a.passada, goleiro: a.goleiro, energia: a.energia, amarelos: a.amarelos })
+      jogadores.push({ id: a.id, time: a.time, x: a.pos.x, z: a.pos.z, dir: a.dir, anim: a.anim, passada: a.passada, goleiro: a.goleiro, energia: a.energia, amarelos: a.amarelos, lesionado: a.lesionado, emAlta: a.nota >= NOTA_GRANDE_FASE })
     }
     const balao = this.balao && this.balao.ate > this.relogio ? { texto: this.balao.texto, x: this.balao.pos.x, z: this.balao.pos.z } : null
     const cartao = this.cartao && this.cartao.ate > this.relogio ? { cor: this.cartao.cor, x: this.arbitro.pos.x, z: this.arbitro.pos.z } : null
@@ -382,7 +395,7 @@ export class Transmissao {
     const time: Lado = info?.time ?? (this.estado.emCampo[0].some((x) => x.id === p.id) ? 0 : 1)
     const a: Ator = {
       id: p.id, time, vaga: p.vaga, goleiro: p.vaga.posicao === 'GOL', pos: pos ?? vec(MEIO_X, MEIO_Z), frente: vec(sentido(time), 0), dir: sentido(time),
-      anim: 'parado', animAte: 0, passada: fixo(p.id) * 10, velocidade: info?.velocidade ?? 60, energia: p.energia, amarelos: p.amarelos, saindo: false, foraDoMotor: false, saindoHa: 0, ritmo: 0,
+      anim: 'parado', animAte: 0, passada: fixo(p.id) * 10, velocidade: info?.velocidade ?? 60, energia: p.energia, amarelos: p.amarelos, lesionado: p.lesionado, nota: p.nota, notaProxima: p.nota, saindo: false, foraDoMotor: false, saindoHa: 0, ritmo: 0,
     }
     if (!pos) a.pos = this.alvoDeForma(a)
     this.atores.set(p.id, a)
@@ -1082,6 +1095,7 @@ export class Transmissao {
     const j = this.ator(id)
     if (!j) return this.nada()
     if (this.bola.dono === id) this.bola.dono = null
+    j.lesionado = true
     return {
       dur: RITMO.lesao,
       tick: () => this.ordenar(id, { alvo: j.pos, anim: 'caido' }),

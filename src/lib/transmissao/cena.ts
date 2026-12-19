@@ -41,6 +41,7 @@ import { criarTexturaPixel } from '../three/texturaPixel'
 import type { NivelEstadio, Uniforme } from '../../tipos/dominio'
 import type { ModoCamera } from './cameras'
 import type { Animacao, QuadroTransmissao } from './coreografia'
+import { blocoDoTime } from './radar'
 import { ALTURA_GOL, COMPRIMENTO, LARGURA, MEIO_GOL, MEIO_X, MEIO_Z, limitar } from './geometria'
 import {
   MARGEM_GRAMADO,
@@ -67,6 +68,8 @@ export interface ConfigCena {
   /** Nome curto de cada jogador (o do portador aparece sobre a cabeca). */
   nomes: ReadonlyMap<string, string>
   seed: number
+  /** Time do tecnico (a Visao Tatica desenha a linha e o bloco dele). */
+  humano: 0 | 1
 }
 
 /** Altura do sprite do boneco em metros (o desenho ocupa 49 dos 52 pixels: ~1,80 m de jogador). */
@@ -686,7 +689,7 @@ export class CenaTransmissao {
     this.atualizarTorcidaERede(q, dt)
     this.atualizarCamera(q, modo, dt)
     this.renderer.render(this.scene, this.camera)
-    this.desenharSobreposicao(q)
+    this.desenharSobreposicao(q, modo)
   }
 
   private quadroDaAnimacao(anim: Animacao, passada: number, tempoNaAnim: number): number {
@@ -865,7 +868,7 @@ export class CenaTransmissao {
     return { x: ((v.x + 1) / 2) * this.sobre.width, y: ((1 - v.y) / 2) * this.sobre.height, visivel: v.z < 1 && v.z > -1 }
   }
 
-  private desenharSobreposicao(q: QuadroTransmissao) {
+  private desenharSobreposicao(q: QuadroTransmissao, modo: ModoCamera) {
     const c = this.ctx2d
     if (!c) return
     const W = this.sobre.width
@@ -876,6 +879,7 @@ export class CenaTransmissao {
     this.desenharClima2D(c, W, H)
     const s = this.escalaBoneco
     const fonte = (px: number, peso = 800) => `${peso} ${Math.round(px * k)}px Nunito, sans-serif`
+    if (modo === 'tatica') this.desenharBloco(c, q)
     // Folego (barra sob os pes) e cartao amarelo de quem esta pendurado
     for (const j of q.jogadores) {
       const pe = this.naTela(j.x, 0, j.z)
@@ -889,6 +893,27 @@ export class CenaTransmissao {
         c.fillRect(x - k, y - k, w + 2 * k, h + 2 * k)
         c.fillStyle = j.energia < 22 ? '#e83030' : '#f8b020'
         c.fillRect(x, y, Math.max(k, Math.round((w * j.energia) / 100)), h)
+      }
+      // Grande fase: estrela dourada; machucado: cruz vermelha (icones de status)
+      if (j.emAlta || j.lesionado) {
+        const cabeca = this.naTela(j.x, ALTURA_SPRITE * s + 0.1, j.z)
+        const px = (dx: number, dy: number, w: number, h: number, cor: string) => {
+          c.fillStyle = cor
+          c.fillRect(Math.round(cabeca.x + dx * k), Math.round(cabeca.y + dy * k), Math.round(w * k), Math.round(h * k))
+        }
+        if (j.lesionado) {
+          px(-13, -1, 9, 9, '#101014')
+          px(-12, 0, 7, 7, '#ffffff')
+          px(-9.5, 1, 2, 5, '#e02828')
+          px(-11, 2.5, 5, 2, '#e02828')
+        } else {
+          // estrela de 7 px com contorno
+          px(-12, -1, 9, 9, 'rgba(16,16,20,0.85)')
+          px(-9, 0, 3, 7, '#f8d030')
+          px(-11, 2, 7, 2, '#f8d030')
+          px(-10, 4, 5, 2, '#f8d030')
+          px(-8.5, 1, 1.5, 1, '#fff6c0')
+        }
       }
       if (j.amarelos > 0) {
         const cabeca = this.naTela(j.x, ALTURA_SPRITE * s + 0.1, j.z)
@@ -969,6 +994,57 @@ export class CenaTransmissao {
       c.textBaseline = 'middle'
       c.fillText(q.balao.texto, x + pad, y + h / 2 + k)
     }
+  }
+
+  /** Visao Tatica: faixa do bloco do time do tecnico, da linha defensiva ao jogador mais avancado. */
+  private desenharBloco(c: CanvasRenderingContext2D, q: QuadroTransmissao) {
+    const time = this.cfg.humano
+    const b = blocoDoTime(q, time)
+    if (!b) return
+    const k = this.dpr
+    const cor = this.cfg.uniformes[time].cores[0]
+    const canto = (x: number, z: number) => this.naTela(x, 0.02, z)
+    const [a1, a2, b2, b1] = [canto(b.xDefesa, 0), canto(b.xDefesa, LARGURA), canto(b.xAtaque, LARGURA), canto(b.xAtaque, 0)]
+    c.save()
+    c.globalAlpha = 0.16
+    c.fillStyle = cor
+    c.beginPath()
+    c.moveTo(a1.x, a1.y)
+    c.lineTo(a2.x, a2.y)
+    c.lineTo(b2.x, b2.y)
+    c.lineTo(b1.x, b1.y)
+    c.closePath()
+    c.fill()
+    c.globalAlpha = 0.95
+    c.lineWidth = Math.max(2, Math.round(2 * k))
+    c.setLineDash([Math.round(8 * k), Math.round(6 * k)])
+    for (const [p1, p2] of [[a1, a2], [b1, b2]] as const) {
+      c.strokeStyle = '#101014'
+      c.lineWidth = Math.max(3, Math.round(4 * k))
+      c.beginPath()
+      c.moveTo(p1.x, p1.y)
+      c.lineTo(p2.x, p2.y)
+      c.stroke()
+      c.strokeStyle = cor
+      c.lineWidth = Math.max(2, Math.round(2 * k))
+      c.stroke()
+    }
+    c.setLineDash([])
+    c.restore()
+    // Rotulos na lateral de baixo (lado da camera)
+    c.font = `800 ${Math.round(11 * k)}px Nunito, sans-serif`
+    c.textBaseline = 'middle'
+    const rotulo = (texto: string, p: { x: number; y: number }) => {
+      const w = Math.ceil(c.measureText(texto).width) + Math.round(8 * k)
+      const h = Math.round(16 * k)
+      const x = Math.round(limitar(p.x - w / 2, 2, this.sobre.width - w - 2))
+      const y = Math.round(limitar(p.y + 4 * k, 2, this.sobre.height - h - 2))
+      c.fillStyle = 'rgba(16,16,20,0.88)'
+      c.fillRect(x, y, w, h)
+      c.fillStyle = '#ffffff'
+      c.fillText(texto, x + 4 * k, y + h / 2 + k)
+    }
+    rotulo(`Linha a ${Math.round(b.linhaDoGol)} m do gol • bloco de ${Math.round(b.comprimento)} m`, canto((b.xDefesa + b.xAtaque) / 2, LARGURA))
   }
 
   private desenharGrito(c: CanvasRenderingContext2D, texto: string, time: 0 | 1, x: number, W: number, H: number) {

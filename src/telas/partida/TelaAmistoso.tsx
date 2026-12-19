@@ -312,8 +312,9 @@ function AoVivo({ times, clubes, uniformes, ctx, chave, humano, aoSair, aoRevanc
       siglas: [times[0].sigla, times[1].sigla],
       nomes: new Map([...fichas.values()].map((j) => [j.id, nomeCurto(j.nome)])),
       seed: ctx.seed,
+      humano,
     }),
-    [ctx, laboratorio, uniformes, times, fichas],
+    [ctx, laboratorio, uniformes, times, fichas, humano],
   )
 
   const gol = revelados.find((e) => e.tipo === 'gol')

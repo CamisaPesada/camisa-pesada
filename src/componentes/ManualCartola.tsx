@@ -303,7 +303,9 @@ export function ManualCartola() {
               começa a se reposicionar na hora. Na troca, o 4º árbitro levanta a placa (quem entra em verde, quem sai em
               vermelho) e o jogador sai e entra pelo lado do banco. O botão Radar mostra o campo inteiro visto de cima no
               canto da transmissão, e o Stats ao Vivo traz a posição média de cada jogador desde o apito: dá para ver se a
-              linha alta ou as pontas abertas estão aparecendo de verdade. Cartões, notas e estatísticas só mudam quando o
+              linha alta ou as pontas abertas estão aparecendo de verdade. Na Visão Tática, a faixa na cor do seu time mostra
+              a linha defensiva (a quantos metros do seu gol) e o tamanho do bloco. Estrela dourada sobre a cabeça = jogador em
+              grande fase (nota 7,5 ou mais); cruz vermelha = machucado. Cartões, notas e estatísticas só mudam quando o
               lance chega na tela.
             </Topico>
             <Topico titulo="Pênaltis: duelo secreto">

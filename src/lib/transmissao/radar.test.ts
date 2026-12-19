@@ -1,8 +1,8 @@
 import { describe, expect, it } from 'vitest'
-import { MediaDePosicoes } from './radar'
+import { MediaDePosicoes, blocoDoTime } from './radar'
 import type { JogadorNoQuadro, QuadroTransmissao } from './coreografia'
 
-const jogador = (id: string, x: number, z: number): JogadorNoQuadro => ({ id, time: 0, x, z, dir: 1, anim: 'parado', passada: 0, goleiro: false, energia: 100, amarelos: 0 })
+const jogador = (id: string, x: number, z: number): JogadorNoQuadro => ({ id, time: 0, x, z, dir: 1, anim: 'parado', passada: 0, goleiro: false, energia: 100, amarelos: 0, lesionado: false, emAlta: false })
 const quadro = (jogadores: JogadorNoQuadro[]): QuadroTransmissao => ({
   jogadores,
   bola: { x: 52.5, z: 34, y: 0.11 },
@@ -33,5 +33,18 @@ describe('MediaDePosicoes', () => {
     const medias = m.medias()
     expect(medias.map((x) => x.id)).toEqual(['a'])
     expect(medias[0].x).toBeCloseTo(30)
+  })
+})
+
+describe('blocoDoTime', () => {
+  it('mede a linha defensiva a partir do proprio gol e o tamanho do bloco, sem contar o goleiro', () => {
+    const goleiro = { ...jogador('g', 2, 34), goleiro: true }
+    const q = quadro([goleiro, jogador('z1', 30, 20), jogador('z2', 32, 40), jogador('a', 60, 34)])
+    const b = blocoDoTime(q, 0)
+    expect(b?.linhaDoGol).toBeCloseTo(30)
+    expect(b?.comprimento).toBeCloseTo(30)
+    const visitante = quadro(q.jogadores.map((j) => ({ ...j, time: 1 as const, x: 105 - j.x })))
+    expect(blocoDoTime(visitante, 1)?.linhaDoGol).toBeCloseTo(30)
+    expect(blocoDoTime(visitante, 0)).toBeNull()
   })
 })

@@ -155,3 +155,22 @@ export function salvarRadar(ligado: boolean) {
     // Navegador sem armazenamento (aba anonima restrita): vale so nesta tela
   }
 }
+
+export interface BlocoDoTime {
+  /** x (metros) da linha defensiva (ultimo jogador de linha) e do jogador mais avancado. */
+  xDefesa: number
+  xAtaque: number
+  /** Distancia da linha defensiva ate o proprio gol. */
+  linhaDoGol: number
+  /** Comprimento do bloco (da defesa ao ataque). */
+  comprimento: number
+}
+
+/** Linha defensiva e tamanho do bloco de um time agora (Visao Tatica). O mandante defende o gol da esquerda. */
+export function blocoDoTime(q: QuadroTransmissao, time: Lado): BlocoDoTime | null {
+  const xs = q.jogadores.filter((j) => j.time === time && !j.goleiro && j.x >= 0 && j.x <= COMPRIMENTO).map((j) => j.x)
+  if (xs.length < 3) return null
+  const xDefesa = time === 0 ? Math.min(...xs) : Math.max(...xs)
+  const xAtaque = time === 0 ? Math.max(...xs) : Math.min(...xs)
+  return { xDefesa, xAtaque, linhaDoGol: time === 0 ? xDefesa : COMPRIMENTO - xDefesa, comprimento: Math.abs(xAtaque - xDefesa) }
+}

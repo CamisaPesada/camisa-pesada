@@ -271,3 +271,23 @@ describe('transmissao: ordem do tecnico no meio do lance', () => {
     expect(somaNova / 90).toBeGreaterThan(somaVelha / 90 + 1)
   })
 })
+
+describe('transmissao: icones de status sem adiantar o lance', () => {
+  it('a estrela de grande fase usa a nota de antes do lance (o autor do gol so ganha depois)', () => {
+    const { m, tv, estado } = montar(3)
+    let conferidos = 0
+    while (!m.terminou()) {
+      const antes = new Map([...m.emCampo(0), ...m.emCampo(1)].map((p) => [p.id, p.nota]))
+      m.avancar()
+      tv.carregar(m.roteiro(), estado())
+      for (const j of tv.quadro().jogadores) {
+        const nota = antes.get(j.id)
+        if (nota === undefined) continue
+        expect(j.emAlta).toBe(nota >= 7.5)
+        conferidos++
+      }
+      assistir(tv, m.roteiro(), () => {})
+    }
+    expect(conferidos).toBeGreaterThan(1000)
+  })
+})
