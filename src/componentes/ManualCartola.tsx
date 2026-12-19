@@ -262,6 +262,24 @@ export function ManualCartola() {
               Plano B"). O Auxiliar também troca quem cansou e poupa amarelados. Em Batedores você escolhe capitão,
               pênaltis, faltas e escanteios. Até o Mercado, os Garotos da Base (OVR 50) completam o time.
             </Topico>
+            <Topico titulo="Atributos na Prancheta">
+              Ao lado de cada nome aparecem os 3 atributos que mais pesam na função dele (ex.: FIN, DRI, VEL para um
+              atacante) e a força na vaga em que está escalado. Clique no jogador para ver a ficha: OVR, os 6 atributos
+              principais, a força em cada posição e a bola parada.
+            </Topico>
+            <Topico titulo="Prancheta ao vivo">
+              Durante o jogo, o botão &quot;Prancheta ao vivo&quot; pausa a partida e abre uma prancheta que vale só para
+              aquele jogo. No Campinho, arraste um reserva até uma vaga (substituição) ou um titular até outra vaga (troca
+              de posição): as mudanças ficam pontilhadas e só valem quando você clica em &quot;Confirmar mudanças&quot;. Na
+              Lista, clique em um jogador e depois em outro. Mude também a formação, as instruções e os batedores. Tudo
+              vale no próximo lance; a sua Prancheta Tática salva não muda.
+            </Topico>
+            <Topico titulo="Marcação individual">
+              Na aba Marcação da Prancheta ao vivo, escolha um jogador do rival para ser marcado de perto. Ele perde até 4
+              pontos em tudo e recebe 25% menos a bola, mas o seu marcador sai da zona e cansa mais. Dobrar a marcação põe
+              um segundo marcador (o marcado some do jogo, mas sobra espaço para os outros). Chegar junto cansa e pode
+              machucar o marcado, só que o seu marcador faz muito mais faltas nele: cartão e até pênalti. Use contra o craque.
+            </Topico>
             <Topico titulo="Postura">
               <ListaEfeitos itens={POSTURAS} nome={NOME_POSTURA} efeito={EFEITO_POSTURA} />
             </Topico>
@@ -296,7 +314,8 @@ export function ManualCartola() {
               chuta são os jogadores de verdade do lance, e a bola termina onde o motor decidiu (no gol, na trave, nas mãos
               do goleiro ou na arquibancada). O placar e a narração só mudam quando o lance chega na tela. Câmeras:
               Transmissão TV, Visão Tática (o campo inteiro, para ver a linha e a pressão da sua tática) e Foco na Bola.
-              Velocidades 1x, 2x, 4x e Turbo (para quem só quer o resultado); o gol ganha replay. O estádio, o gramado,
+              Velocidades 1x, 2x, 4x e Turbo (para quem só quer o resultado); o gol ganha replay. Em jogo de técnico contra
+              técnico não há velocidade: o jogo corre no mesmo ritmo para os dois. O estádio, o gramado,
               a luz e o clima são os do mandante. Abrir Substituir/Formação pausa o jogo.
             </Topico>
             <Topico titulo="Suas ordens em campo">
@@ -314,7 +333,9 @@ export function ManualCartola() {
               Batedor e goleiro escolhem ao mesmo tempo, sem ver o outro, em 10 segundos (acabou o tempo, a IA escolhe por
               você). O canto é visto de trás do batedor (5 zonas). Os atributos definem a precisão, a força, o alcance e o
               quanto a pressão pesa; o dossiê mostra os cantos preferidos de cada batedor. Na disputa são{' '}
-              {COBRANCAS_REGULARES} cobranças para cada lado e depois alternadas.
+              {COBRANCAS_REGULARES} cobranças para cada lado e depois alternadas. Os comandos ficam por cima da
+              transmissão e a câmera vai para trás do batedor: a bola vai no canto escolhido e o goleiro pula para o lado
+              que você marcou.
               <div className="mt-1">
                 <ListaEfeitos itens={EXECUCOES} nome={NOME_EXECUCAO} efeito={EFEITO_EXECUCAO} />
               </div>
@@ -324,6 +345,12 @@ export function ManualCartola() {
               <div className="mt-1">
                 <ListaEfeitos itens={Object.keys(NOME_MIND_GAME) as MindGame[]} nome={NOME_MIND_GAME} efeito={EFEITO_MIND_GAME} />
               </div>
+            </Topico>
+            <Topico titulo="Sala da Rodada (hora marcada)">
+              Com mais de um técnico com jogo na rodada, os jogos só começam quando todos clicam em &quot;Estou
+              pronto&quot; na Sala da Rodada (card da rodada, na Sede). Aí vem a contagem 3, 2, 1 igual para todos e a bola
+              rola ao mesmo tempo em todos os estádios. Se alguém sumir, o criador da liga começa sem quem falta depois de
+              1 minuto de sala aberta. Sozinho na rodada, o clique em &quot;Jogar ao vivo&quot; já basta.
             </Topico>
             <Topico titulo="Campeonato: rodadas e tabela">
               O calendário é sorteado quando o Mercado Inicial fecha (cada clube enfrenta todos da sua série; o mando

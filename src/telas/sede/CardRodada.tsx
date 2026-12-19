@@ -1,15 +1,19 @@
 // Card da rodada na Sede (aba 1): o proximo jogo do clube, quem ainda falta jogar e o fechamento.
 // Tecnico x IA: "Jogar ao vivo" (ou deixar o Auxiliar jogar pela Prancheta). Amigos x amigos: os dois
 // assistem ao classico pela Prancheta (o mesmo jogo nos dois navegadores) ou so veem o resultado.
+// Com mais de um tecnico com jogo na rodada, a Sala da Rodada vem antes: todos clicam em "Estou
+// pronto" e os jogos comecam juntos (decisao do dono em 2026-12-19, "Hora marcada para todos").
 import { CalendarDays, Eye, FastForward, Hourglass, Play, Swords, Trophy } from 'lucide-react'
 import { useState } from 'react'
 import { EscudoPixel } from '../../componentes/EscudoPixel'
 import type { RodadaNaTela } from '../../contexto/useRodada'
+import { useSalaDaRodada } from '../../contexto/useSalaDaRodada'
 import { navegar } from '../../lib/rota'
 import { som } from '../../lib/som'
 import { jogoDeIda, rotuloDoJogo } from '../../lib/temporada/fases'
 import { proximoJogo, tipoDeJogo, ultimaRodada } from '../../lib/temporada/rodada'
 import type { Clube, LigaResumo, Partida } from '../../tipos/dominio'
+import { SalaDaRodadaPainel } from './SalaDaRodada'
 
 interface Props {
   clube: Clube
@@ -18,6 +22,8 @@ interface Props {
   partidas: readonly Partida[]
   rodada: RodadaNaTela
   souCriador: boolean
+  /** Ids dos perfis com o jogo aberto agora (bolinha de online na Sala da Rodada). */
+  online?: ReadonlySet<string> | null
 }
 
 function Placar({ partida, porId, destaque }: { partida: Partida; porId: ReadonlyMap<string, Clube>; destaque: string }) {
@@ -87,8 +93,13 @@ function Confronto({ partida, clube, porId }: { partida: Partida; clube: Clube; 
   )
 }
 
-export function CardRodada({ clube, liga, clubes, partidas, rodada, souCriador }: Props) {
+export function CardRodada({ clube, liga, clubes, partidas, rodada, souCriador, online }: Props) {
   const [confirmarAuxiliar, setConfirmarAuxiliar] = useState(false)
+  const sala = useSalaDaRodada(liga.id, liga.status === 'temporada' && rodada.comTecnicos, `${liga.temporadaAtual}:${liga.rodadaAtual}`)
+  // Mais de um tecnico com jogo e a rodada ainda nao comecou: a Sala vem antes dos botoes
+  const naSala = !!sala.sala && !sala.comecou && sala.sala.pendentes.length > 1
+  /** Sozinho na rodada: o clique ja vale como "Estou pronto" (comeca na hora). */
+  const largar = async (): Promise<boolean> => sala.comecou || sala.marcarPronto(true)
   const porId = new Map(clubes.map((c) => [c.id, c]))
   const humanos = new Set(clubes.filter((c) => c.donoId).map((c) => c.id))
   const { situacao, comTecnicos, ocupado, erro } = rodada
@@ -98,10 +109,15 @@ export function CardRodada({ clube, liga, clubes, partidas, rodada, souCriador }
     .filter((p) => p.status === 'encerrada' && (p.mandanteId === clube.id || p.visitanteId === clube.id))
     .sort((a, b) => b.rodada - a.rodada)[0]
   const total = ultimaRodada(partidas, clube.divisao)
-  const abrirJogo = (p: Partida) => {
+  const abrirJogo = async (p: Partida) => {
     som.confirmar()
-    navegar({ tela: 'jogo', ligaId: liga.id, partidaId: p.id })
+    if (await largar()) navegar({ tela: 'jogo', ligaId: liga.id, partidaId: p.id })
   }
+  const auxiliarJoga = async (jogos: readonly Partida[]) => {
+    if (await largar()) await rodada.jogarPelaPrancheta(jogos)
+  }
+  const salaPainel = <SalaDaRodadaPainel sala={sala} clubes={clubes} meuClubeId={clube.id} souCriador={souCriador} online={online} />
+  const semSala = !sala.sala
 
   let corpo
   if (partidas.length === 0) {
@@ -111,16 +127,21 @@ export function CardRodada({ clube, liga, clubes, partidas, rodada, souCriador }
     corpo = (
       <div className="space-y-3">
         <Confronto partida={meuJogo} clube={clube} porId={porId} />
-        {amigos ? (
+        {naSala ? (
+          <>
+            {!amigos && <FaseDoJogo partida={meuJogo} partidas={partidas} porId={porId} />}
+            {salaPainel}
+          </>
+        ) : amigos ? (
           <>
             <p className="font-texto text-[14px]">
               <Swords size={14} className="mr-1 inline" /> Clássico entre amigos: cada um joga com a sua Prancheta e o Auxiliar Técnico comanda. É o mesmo jogo nos dois navegadores.
             </p>
             <div className="flex flex-wrap gap-2">
-              <button type="button" className="botao-pixel verde" onClick={() => abrirJogo(meuJogo)}>
+              <button type="button" className="botao-pixel verde" disabled={semSala || sala.ocupado} onClick={() => void abrirJogo(meuJogo)}>
                 <Eye size={14} strokeWidth={3} /> Assistir o clássico
               </button>
-              <button type="button" className="botao-pixel fantasma" disabled={ocupado || !rodada.prontoParaSimular} onClick={() => void rodada.jogarPelaPrancheta([meuJogo])}>
+              <button type="button" className="botao-pixel fantasma" disabled={ocupado || semSala || !rodada.prontoParaSimular} onClick={() => void auxiliarJoga([meuJogo])}>
                 <FastForward size={14} strokeWidth={3} /> Só ver o resultado
               </button>
             </div>
@@ -129,13 +150,13 @@ export function CardRodada({ clube, liga, clubes, partidas, rodada, souCriador }
           <>
             <FaseDoJogo partida={meuJogo} partidas={partidas} porId={porId} />
             <div className="flex flex-wrap items-center gap-2">
-              <button type="button" className="botao-pixel verde grande" onClick={() => abrirJogo(meuJogo)}>
+              <button type="button" className="botao-pixel verde grande" disabled={semSala || sala.ocupado} onClick={() => void abrirJogo(meuJogo)}>
                 <Play size={16} strokeWidth={3} /> Jogar ao vivo
               </button>
               {confirmarAuxiliar ? (
                 <span className="flex flex-wrap items-center gap-2 font-texto text-[13px]">
                   O Auxiliar joga com a sua Prancheta, sem você no comando.
-                  <button type="button" className="botao-pixel !py-1" disabled={ocupado || !rodada.prontoParaSimular} onClick={() => void rodada.jogarPelaPrancheta([meuJogo])}>
+                  <button type="button" className="botao-pixel !py-1" disabled={ocupado || semSala || !rodada.prontoParaSimular} onClick={() => void auxiliarJoga([meuJogo])}>
                     Pode jogar
                   </button>
                   <button type="button" className="botao-pixel fantasma !py-1" onClick={() => setConfirmarAuxiliar(false)}>
@@ -172,7 +193,8 @@ export function CardRodada({ clube, liga, clubes, partidas, rodada, souCriador }
             {faltam.map((p) => (
               <Placar key={p.id} partida={p} porId={porId} destaque={clube.id} />
             ))}
-            {souCriador && (
+            {naSala && salaPainel}
+            {souCriador && !naSala && sala.comecou && (
               <button type="button" className="botao-pixel fantasma mt-2" disabled={ocupado || !rodada.prontoParaSimular} onClick={() => void rodada.jogarPelaPrancheta(faltam)}>
                 <FastForward size={14} strokeWidth={3} /> Jogar pelos que faltam (pela Prancheta)
               </button>
@@ -230,6 +252,7 @@ export function CardRodada({ clube, liga, clubes, partidas, rodada, souCriador }
         </p>
       )}
       {erro && <p className="font-texto text-[14px] font-bold text-perigo">{erro}</p>}
+      {!naSala && sala.erro && <p className="font-texto text-[14px] font-bold text-perigo">{sala.erro}</p>}
     </section>
   )
 }

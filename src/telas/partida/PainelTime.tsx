@@ -1,15 +1,16 @@
 // Painel lateral da partida: os 11 em campo (nota, energia, cartoes), postura rapida, planos A/B/C,
 // cartas de grito tatico e a janela de substituicao / formacao.
-import { ArrowRightLeft, Megaphone, Repeat } from 'lucide-react'
+import { ArrowRightLeft, ClipboardList, Megaphone, Repeat } from 'lucide-react'
 import { useState } from 'react'
 import { Modal } from '../../componentes/Modal'
 import { NOME_PLANO } from '../../lib/motor/amistoso'
 import { EFEITO_CARTA, NOME_CARTA, forcaNaVaga, type EmCampoPublico, type Motor } from '../../lib/motor/partida'
 import { NOME_POSTURA, POSTURAS } from '../../lib/motor/tatica'
-import type { CartaTatica, Comando, Lado } from '../../lib/motor/tipos'
+import type { CartaTatica, Comando, JogadorPartida, Lado } from '../../lib/motor/tipos'
 import { LISTA_FORMACOES, type Formacao } from '../../lib/prancheta'
 import { som } from '../../lib/som'
 import { corEnergia, corNota } from './estilos'
+import { PranchetaAoVivo } from './PranchetaAoVivo'
 
 const CARTAS: readonly CartaTatica[] = ['blitz', 'cera', 'chuveirinho', 'anular_craque']
 
@@ -26,6 +27,8 @@ interface Props {
   aoDestacar?: (id: string) => void
   /** Jogo pela Prancheta (amigos x amigos): o tecnico so assiste; o Auxiliar Tecnico comanda. */
   somenteLeitura?: boolean
+  /** Fichas de todos os jogadores do jogo (Prancheta ao vivo). */
+  fichas?: ReadonlyMap<string, JogadorPartida>
 }
 
 export function JanelaTrocas({ motor, lado, comandar, aberta, aoFechar, avisar }: { motor: Motor; lado: Lado; comandar: Props['comandar']; aberta: boolean; aoFechar: () => void; avisar: Props['avisar'] }) {
@@ -132,8 +135,9 @@ export function JanelaTrocas({ motor, lado, comandar, aberta, aoFechar, avisar }
   )
 }
 
-export function PainelTime({ motor, lado, comandar, aoAbrirTrocas, avisar, emCampoVisivel, aoDestacar, somenteLeitura = false }: Props) {
+export function PainelTime({ motor, lado, comandar, aoAbrirTrocas, avisar, emCampoVisivel, aoDestacar, somenteLeitura = false, fichas }: Props) {
   const [trocas, setTrocas] = useState(false)
+  const [prancheta, setPrancheta] = useState(false)
   const tatica = motor.tatica(lado)
   // A lista segue a transmissao (o cartao e a nota aparecem quando o lance chega neles)
   const emCampo = emCampoVisivel ?? motor.emCampo(lado)
@@ -143,6 +147,10 @@ export function PainelTime({ motor, lado, comandar, aoAbrirTrocas, avisar, emCam
   const minuto = motor.estado().minuto
   const abrir = (v: boolean) => {
     setTrocas(v)
+    aoAbrirTrocas(v)
+  }
+  const abrirPrancheta = (v: boolean) => {
+    setPrancheta(v)
     aoAbrirTrocas(v)
   }
   const usarCarta = (c: CartaTatica) => {
@@ -183,6 +191,11 @@ export function PainelTime({ motor, lado, comandar, aoAbrirTrocas, avisar, emCam
             </li>
           ))}
         </ul>
+        {!somenteLeitura && fichas && (
+          <button type="button" className="botao-pixel verde mt-2 w-full" onClick={() => abrirPrancheta(true)} disabled={fase === 'encerrada' || fase === 'penaltis'} title="Instruções, posições, trocas e batedores só para este jogo (pausa a partida)">
+            <ClipboardList size={14} strokeWidth={3} /> Prancheta ao vivo
+          </button>
+        )}
         {!somenteLeitura && (
           <button type="button" className="botao-pixel azul mt-2 w-full" onClick={() => abrir(true)} disabled={fase === 'encerrada' || fase === 'penaltis'}>
             <Repeat size={14} strokeWidth={3} /> Substituir / Formação ({motor.substituicoesRestantes(lado)})
@@ -255,6 +268,7 @@ export function PainelTime({ motor, lado, comandar, aoAbrirTrocas, avisar, emCam
         </div>
       </div>
       <JanelaTrocas motor={motor} lado={lado} comandar={comandar} aberta={trocas} aoFechar={() => abrir(false)} avisar={avisar} />
+      {fichas && <PranchetaAoVivo motor={motor} lado={lado} fichas={fichas} comandar={comandar} avisar={avisar} aberta={prancheta} aoFechar={() => abrirPrancheta(false)} />}
         </>
       )}
     </aside>

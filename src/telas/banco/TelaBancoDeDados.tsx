@@ -1,6 +1,7 @@
 // Passo 4: Banco de Dados dos clubes e jogadores reais (Opcao A com busca, decisao do dono em
 // 2026-12-15). Computador: clubes | elenco | ficha lado a lado. Celular: clube num seletor e a
 // ficha numa janela. Clube e jogador escolhidos ficam na URL (#/banco/<clube>/<jogador>).
+import { MarcaJogo } from '../../componentes/Marca'
 import { ArrowLeft, RefreshCw, Search, X } from 'lucide-react'
 import { useMemo, useState } from 'react'
 import { BotaoTema } from '../../componentes/BotaoTema'
@@ -277,6 +278,7 @@ export function TelaBancoDeDados({ clubeId, jogadorId }: { clubeId: string | nul
         <button type="button" className="botao-pixel fantasma" onClick={() => navegar({ tela: 'entrada' })}>
           <ArrowLeft size={14} strokeWidth={3} /> Voltar
         </button>
+        <MarcaJogo className="hidden md:flex" />
         <div className="min-w-0 flex-1">
           <h1 className="titulo-pixel text-[30px] sm:text-[40px] leading-none">Banco de Dados</h1>
           {banco && (

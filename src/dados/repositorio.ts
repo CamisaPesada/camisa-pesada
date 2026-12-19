@@ -18,6 +18,7 @@ import type {
   Perfil,
   PlanoEmprestimo,
   ResultadoParaGravar,
+  SalaDaRodada,
   Trofeu,
 } from '../tipos/dominio'
 
@@ -98,6 +99,14 @@ export interface Repositorio {
   concluirRodada(ligaId: string, rodada: number, resultadosIA: ReadonlyArray<{ partidaId: string; resultado: ResultadoParaGravar }>): Promise<number>
   /** Assina mudancas nos jogos da liga. Retorna a funcao de cancelamento. */
   ouvirPartidas(ligaId: string, aoMudar: () => void): () => void
+  /** Sala da Rodada: quem a rodada espera, quem esta pronto e a hora marcada. */
+  salaDaRodada(ligaId: string): Promise<SalaDaRodada | null>
+  /** Sala da Rodada: "Estou pronto" (ou desfaz). Com todos prontos a rodada comeca (contagem 3, 2, 1). */
+  marcarProntoRodada(ligaId: string, pronto: boolean): Promise<void>
+  /** Criador: comeca a rodada sem quem falta (depois de 1 minuto de sala aberta). */
+  comecarRodadaSemQuemFalta(ligaId: string): Promise<void>
+  /** Assina a Sala da Rodada. Retorna a funcao de cancelamento. */
+  ouvirSalaDaRodada(ligaId: string, aoMudar: () => void): () => void
   // ---- Fim de temporada ----
   /** Trofeus de todas as temporadas da liga (Sala de Trofeus e Historico de Campeoes). */
   listarTrofeus(ligaId: string): Promise<Trofeu[]>

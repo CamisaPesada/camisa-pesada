@@ -315,3 +315,108 @@ describe('jogo que precisa de vencedor', () => {
     throw new Error('nenhuma seed foi para os penaltis')
   })
 })
+
+describe('Prancheta ao vivo (comandos so deste jogo)', () => {
+  it('troca a posicao de dois jogadores em campo e ajusta a familiaridade', () => {
+    const m = criarMotor([timeDeTeste('AAA', 65), timeDeTeste('BBB', 65)], contextoDeTeste(3))
+    m.avancar()
+    m.avancar()
+    const gol = m.emCampo(0).find((p) => p.vaga.posicao === 'GOL')
+    const ata = m.emCampo(0).find((p) => p.vaga.posicao === 'ATA')
+    expect(gol && ata).toBeTruthy()
+    if (!gol || !ata) return
+    expect(m.aplicar({ tipo: 'trocar_posicao', time: 0, a: gol.id, b: ata.id })).toBeNull()
+    const depois = m.emCampo(0)
+    expect(depois.find((p) => p.id === gol.id)?.vaga.posicao).toBe('ATA')
+    expect(depois.find((p) => p.id === ata.id)?.vaga.posicao).toBe('GOL')
+    expect(depois.find((p) => p.id === ata.id)?.familiaridade).toBeLessThan(1)
+    expect(m.aplicar({ tipo: 'trocar_posicao', time: 0, a: gol.id, b: gol.id })).not.toBeNull()
+    expect(m.aplicar({ tipo: 'trocar_posicao', time: 0, a: gol.id, b: 'ninguem' })).not.toBeNull()
+  })
+
+  it('muda capitao e batedores so do proprio time e recusa quem nao e do elenco', () => {
+    const a = timeDeTeste('AAA', 65)
+    const m = criarMotor([a, timeDeTeste('BBB', 65)], contextoDeTeste(4))
+    const id = a.reservas[0].id
+    expect(m.aplicar({ tipo: 'batedores', time: 0, batedores: { penalti: id } })).toBeNull()
+    expect(m.batedores(0).penalti).toBe(id)
+    expect(m.aplicar({ tipo: 'batedores', time: 1, batedores: { penalti: id } })).not.toBeNull()
+  })
+
+  it('as mudancas ao vivo mudam o jogo de forma deterministica (mesmos comandos, mesmo resultado)', () => {
+    const jogar = () => {
+      const m = criarMotor([timeDeTeste('AAA', 65), timeDeTeste('BBB', 65)], contextoDeTeste(9))
+      while (!m.terminou()) {
+        if (m.estado().minuto === 20 && m.estado().fase === 'primeiro_tempo') m.aplicar({ tipo: 'tatica', time: 0, tatica: { estilo: 'jogo_direto', marcacao: 'pressao_alta', linha: 'alta', foco: 'pontas' } })
+        m.avancar()
+      }
+      return m.resultado().placar
+    }
+    expect(jogar()).toEqual(jogar())
+  })
+})
+
+describe('Marcacao individual (Prancheta ao vivo)', { timeout: 300_000 }, () => {
+  const A = timeDeTeste('AAA', 65)
+  const B2 = timeDeTeste('BBB', 65)
+  const alvo = B2.titulares.find((j) => j.posicao === 'ATA')?.id ?? ''
+  type Op = { dobrar?: boolean; chegarJunto?: boolean } | null
+  const medir = (op: Op, n = 150) => {
+    const r = { finAlvo: 0, enAlvo: 0, golsB: 0, cartMarc: 0, enMarc: 0, marcadores: [] as string[] }
+    for (let i = 0; i < n; i++) {
+      const m = criarMotor([A, B2], contextoDeTeste(9000 + i))
+      if (op) expect(m.aplicar({ tipo: 'marcacao_individual', time: 0, alvoId: alvo, ...op })).toBeNull()
+      const marcadores = m.marcacao(0)?.marcadores ?? []
+      r.marcadores = marcadores
+      while (!m.terminou()) m.avancar()
+      const res = m.resultado()
+      const d = res.desempenhos.find((x) => x.id === alvo)
+      r.finAlvo += (d?.finalizacoes ?? 0) / n
+      r.enAlvo += (d?.energiaFinal ?? 0) / n
+      r.golsB += res.placar[1] / n
+      for (const id of marcadores) {
+        const dm = res.desempenhos.find((x) => x.id === id)
+        r.cartMarc += ((dm?.amarelos ?? 0) + (dm?.vermelho ? 1 : 0)) / n
+        r.enMarc += (dm?.energiaFinal ?? 0) / n / marcadores.length
+      }
+    }
+    return r
+  }
+
+  it('aceita so jogador do rival em campo, escolhe o marcador sozinho e pode ser tirada', () => {
+    const m = criarMotor([A, B2], contextoDeTeste(5))
+    expect(m.aplicar({ tipo: 'marcacao_individual', time: 0, alvoId: A.titulares[3].id })).not.toBeNull()
+    expect(m.aplicar({ tipo: 'marcacao_individual', time: 0, alvoId: alvo, marcadorId: A.titulares[0].id })).not.toBeNull()
+    expect(m.aplicar({ tipo: 'marcacao_individual', time: 0, alvoId: alvo, dobrar: true })).toBeNull()
+    const mi = m.marcacao(0)
+    expect(mi?.alvoId).toBe(alvo)
+    expect(mi?.marcadores).toHaveLength(2)
+    expect(new Set(mi?.marcadores).size).toBe(2)
+    const zagueiro = m.emCampo(0).find((p) => p.posicao === 'ZAG')?.id ?? ''
+    expect(m.aplicar({ tipo: 'marcacao_individual', time: 0, alvoId: alvo, marcadorId: zagueiro })).toBeNull()
+    expect(m.marcacao(0)?.marcadores).toEqual([zagueiro])
+    expect(m.aplicar({ tipo: 'marcacao_individual', time: 0, alvoId: null })).toBeNull()
+    expect(m.marcacao(0)).toBeNull()
+  })
+
+  it('o marcado some do jogo (dobrar mais ainda), mas o marcador cansa e o time rival acha espaco', () => {
+    const nada = medir(null)
+    const individual = medir({})
+    const dobrar = medir({ dobrar: true })
+    expect(individual.finAlvo).toBeLessThan(nada.finAlvo * 0.8)
+    expect(dobrar.finAlvo).toBeLessThan(individual.finAlvo * 0.85)
+    // Os outros do rival ganham espaco: o time marcado nao perde gols na mesma proporcao do marcado
+    expect(individual.golsB).toBeGreaterThan(nada.golsB * 0.9)
+    expect(individual.enMarc).toBeLessThan(70)
+    expect(dobrar.cartMarc).toBeGreaterThan(individual.cartMarc)
+  })
+
+  it('chegar junto tira mais do marcado e cansa ele, com mais cartoes para quem marca', () => {
+    const individual = medir({})
+    const junto = medir({ chegarJunto: true })
+    expect(junto.finAlvo).toBeLessThan(individual.finAlvo)
+    expect(junto.enAlvo).toBeLessThan(individual.enAlvo - 4)
+    expect(junto.enMarc).toBeLessThan(individual.enMarc)
+    expect(junto.cartMarc).toBeGreaterThan(individual.cartMarc)
+  })
+})

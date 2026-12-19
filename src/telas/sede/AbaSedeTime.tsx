@@ -1,6 +1,6 @@
 // Aba 1 da Sede: identidade do clube, proximo adversario, Gazeta, Sala de Trofeus e resumo do elenco.
 import { AvisoVermelho } from '../../componentes/AvisoVermelho'
-import { CalendarDays, ClipboardList, Hammer, Newspaper, Swords, Target, Trophy } from 'lucide-react'
+import { CalendarDays, ClipboardList, Hammer, Swords, Target, Trophy } from 'lucide-react'
 import { useState } from 'react'
 import { CamisaPixel } from '../../componentes/CamisaPixel'
 import { Dica } from '../../componentes/Dica'
@@ -20,6 +20,7 @@ import type { RodadaNaTela } from '../../contexto/useRodada'
 import { TacaPixel } from '../../componentes/TacaPixel'
 import { CardFimTemporada } from './CardFimTemporada'
 import { CardRodada } from './CardRodada'
+import { CardGazeta } from './Gazeta'
 
 interface Props {
   clube: Clube
@@ -31,6 +32,8 @@ interface Props {
   rodada: RodadaNaTela
   souCriador: boolean
   trofeus: readonly Trofeu[]
+  /** Ids dos perfis com o jogo aberto agora (Sala da Rodada). */
+  online?: ReadonlySet<string> | null
 }
 
 
@@ -134,57 +137,6 @@ function CardProximoAdversario({ clube, liga, clubes }: { clube: Clube; liga: Li
       ) : (
         <p className="mt-3 font-texto text-[14px] text-apagado">Nenhum rival do seu estado na Série {clube.divisao}: toda viagem será longa!</p>
       )}
-    </section>
-  )
-}
-
-function manchetesPreTemporada(clube: Clube, liga: LigaResumo, clubes: Clube[], livres: Jogador[]): string[] {
-  const humanos = clubes.filter((c) => c.donoId)
-  const craque = [...livres].sort((a, b) => b.overall - a.overall)[0]
-  const lista = [
-    `${clube.nome.toUpperCase()} APRESENTA NOVO COMANDANTE: ${(clube.donoApelido ?? 'o professor').toUpperCase()}!`,
-    `"${liga.nome}" reúne ${humanos.length} técnico${humanos.length === 1 ? '' : 's'} humano${humanos.length === 1 ? '' : 's'} e ${clubes.length - humanos.length} clubes da IA.`,
-  ]
-  if (craque) {
-    lista.push(`Mercado ferve: ${craque.nome} (${craque.posicao}, OVR ${craque.overall}) é o nome mais cobiçado. Preço base: ${formatarDinheiro(craque.precoBase)}.`)
-  } else {
-    lista.push('Bastidores: banco de jogadores ainda vazio, empresários aguardam a lista oficial.')
-  }
-  lista.push(`Torcida do ${clube.sigla} sonha com reformas no ${clube.nomeEstadio}.`)
-  return lista
-}
-
-function CardGazeta(props: { clube: Clube; liga: LigaResumo; clubes: Clube[]; livres: Jogador[] }) {
-  const [aberta, setAberta] = useState(false)
-  const manchetes = manchetesPreTemporada(props.clube, props.liga, props.clubes, props.livres)
-  return (
-    <section className="caixa-papel p-4">
-      <div className="mb-2 flex items-center justify-between border-b-4 border-tinta pb-2">
-        <h3 className="titulo-pixel !text-[20px] !text-tinta sm:!text-[30px]">A GAZETA DA RODADA</h3>
-        <Newspaper size={18} />
-      </div>
-      <p className="mb-1 font-texto text-[12px] uppercase">Edição especial de pré-temporada</p>
-      <p className="font-texto text-[16px] font-bold leading-snug">{manchetes[0]}</p>
-      <button type="button" className="botao-pixel mt-3" onClick={() => setAberta(true)}>
-        Ler o jornal
-      </button>
-      <Modal aberto={aberta} titulo="A Gazeta da Rodada" aoFechar={() => setAberta(false)}>
-        <article className="caixa-papel p-5">
-          <p className="titulo-pixel mb-1 text-center !text-[30px] !text-tinta">A GAZETA</p>
-          <p className="mb-4 border-y-4 border-tinta py-1 text-center font-texto text-[12px] uppercase">
-            {props.liga.nome} • Temporada {props.liga.temporadaAtual} • Pré-temporada
-          </p>
-          <h4 className="mb-3 font-texto text-[20px] font-bold leading-tight">{manchetes[0]}</h4>
-          <ul className="space-y-2">
-            {manchetes.slice(1).map((m) => (
-              <li key={m} className="border-t-2 border-dashed border-tinta pt-2 font-texto text-[15px]">
-                {m}
-              </li>
-            ))}
-          </ul>
-          <p className="mt-4 font-texto text-[12px] italic">Nova edição após cada rodada: goleadas, zebras e contratações caras.</p>
-        </article>
-      </Modal>
     </section>
   )
 }
@@ -338,7 +290,7 @@ function ResumoElenco({ clube, elenco }: { clube: Clube; elenco: Jogador[] }) {
   )
 }
 
-export function AbaSedeTime({ clube, liga, clubes, elenco, livres, partidas, rodada, souCriador, trofeus }: Props) {
+export function AbaSedeTime({ clube, liga, clubes, elenco, livres, partidas, rodada, souCriador, trofeus, online }: Props) {
   return (
     <div className="grid gap-6 lg:grid-cols-[320px_1fr]">
       <div className="space-y-6">
@@ -350,12 +302,12 @@ export function AbaSedeTime({ clube, liga, clubes, elenco, livres, partidas, rod
         {liga.status === 'entre_temporadas' ? (
           <CardFimTemporada clube={clube} liga={liga} clubes={clubes} elenco={elenco} partidas={partidas} trofeus={trofeus} souCriador={souCriador} />
         ) : liga.status === 'temporada' ? (
-          <CardRodada clube={clube} liga={liga} clubes={clubes} partidas={partidas} rodada={rodada} souCriador={souCriador} />
+          <CardRodada clube={clube} liga={liga} clubes={clubes} partidas={partidas} rodada={rodada} souCriador={souCriador} online={online} />
         ) : (
           <CardProximoAdversario clube={clube} liga={liga} clubes={clubes} />
         )}
         <CardJogoTreino clube={clube} liga={liga} clubes={clubes} />
-        <CardGazeta clube={clube} liga={liga} clubes={clubes} livres={livres} />
+        <CardGazeta clube={clube} liga={liga} clubes={clubes} partidas={partidas} livres={livres} />
         <ResumoElenco clube={clube} elenco={elenco} />
       </div>
     </div>

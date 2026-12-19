@@ -63,6 +63,43 @@ test('prancheta tática e amistoso ao vivo até o pós-jogo (com pênaltis se em
   await expect(page.getByRole('img', { name: /Radar de posicionamento/ })).toHaveCount(0)
   await page.getByRole('group', { name: 'Velocidade' }).getByRole('button', { name: 'Turbo' }).click()
 
+  // Prancheta ao vivo (so para este jogo): troca de posicao entre dois titulares
+  await page.getByRole('button', { name: /Prancheta ao vivo/ }).click()
+  const prancheta = page.getByRole('dialog', { name: 'Prancheta ao vivo' })
+  // Campinho: arrasta um reserva ate uma vaga, a mudanca fica preparada e so vale ao confirmar
+  const campinho = prancheta.getByLabel(/^Campinho ao vivo/)
+  await expect(campinho).toBeVisible()
+  const reserva = prancheta.getByRole('region', { name: 'Banco ao vivo' }).getByRole('button').first()
+  const nomeReserva = ((await reserva.getAttribute('aria-label')) ?? '').replace(/^Reserva \w+: /, '').replace(/, força.*$/, '')
+  await reserva.dragTo(campinho.getByRole('button').nth(10))
+  const preparadas = prancheta.getByRole('region', { name: 'Mudanças preparadas' })
+  await expect(preparadas).toContainText(`Entra ${nomeReserva}`)
+  await expect(campinho.getByRole('button', { name: /mudança preparada/ })).toHaveCount(1)
+  await captura(page, 'prancheta-ao-vivo-campinho')
+  await preparadas.getByRole('button', { name: /Confirmar mudanças/ }).click()
+  await expect(prancheta.getByRole('status')).toContainText(`Entra ${nomeReserva}`)
+  await expect(preparadas).toHaveCount(0)
+  // Marcacao individual: dobrada e chegando junto no melhor do rival
+  await prancheta.getByRole('tab', { name: /Marcação/ }).click()
+  await prancheta.getByRole('radiogroup', { name: 'Jogador do rival' }).getByRole('radio').first().click()
+  await prancheta.getByRole('checkbox', { name: /Dobrar a marcação/ }).check()
+  await prancheta.getByRole('checkbox', { name: /Chegar junto/ }).check()
+  await prancheta.getByRole('button', { name: /Marcar de perto/ }).click()
+  await expect(prancheta.getByRole('status')).toContainText(/Marcação individual em .+ \(dobrada, chegando junto\)/)
+  await expect(prancheta.getByRole('region', { name: 'Marcação valendo' })).toContainText(/marcam .+ de perto, chegando junto/)
+  await captura(page, 'prancheta-ao-vivo-marcacao')
+  // Lista: clique em dois titulares para trocar de posicao
+  await prancheta.getByRole('tab', { name: /Lista/ }).click()
+  const emCampo = prancheta.getByRole('region', { name: 'Em campo' }).getByRole('button')
+  await emCampo.nth(9).click()
+  await emCampo.nth(10).click()
+  await expect(prancheta.getByRole('status')).toContainText(/trocaram de posição/)
+  await expect(prancheta.getByRole('region', { name: 'Capitão e batedores ao vivo' })).toBeVisible()
+  await prancheta.getByRole('button', { name: /Voltar ao jogo/ }).click()
+  await expect(prancheta).toHaveCount(0)
+  await expect(page.getByRole('region', { name: 'Narração' })).toContainText(/vai para/, { timeout: 15_000 })
+  await expect(page.getByRole('region', { name: 'Narração' })).toContainText(/de perto, chegando junto/)
+
   // Carta de grito e postura ao vivo
   await page.getByRole('group', { name: 'Postura ao vivo' }).getByRole('button', { name: 'Defensivo' }).click()
   await expect(page.getByRole('group', { name: 'Postura ao vivo' }).getByRole('button', { name: 'Defensivo' })).toHaveAttribute('aria-pressed', 'true')
@@ -74,7 +111,8 @@ test('prancheta tática e amistoso ao vivo até o pós-jogo (com pênaltis se em
   await page.getByRole('list', { name: 'Quem sai' }).getByRole('button').nth(5).click()
   await page.getByRole('list', { name: 'Quem entra' }).getByRole('button').first().click()
   await page.getByRole('button', { name: 'Confirmar troca' }).click()
-  await expect(page.getByText(/Trocas restantes: 4/)).toBeVisible()
+  // Uma troca ja foi feita no Campinho da Prancheta ao vivo
+  await expect(page.getByText(/Trocas restantes: 3/)).toBeVisible()
   await page.getByRole('button', { name: 'Voltar ao jogo' }).click()
   await captura(page, 'vestiario')
   await page.getByRole('button', { name: /Voltar para o 2º tempo/ }).click()

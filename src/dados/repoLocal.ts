@@ -50,6 +50,8 @@ interface BancoLocal {
   financasRodadas?: string[]
   /** Sala de Trofeus (Marco 5d; bancos antigos nao tem). */
   trofeus?: Trofeu[]
+  /** Salas da Rodada (bancos antigos nao tem). */
+  salasRodada?: temporadaLocal.SalaLocal[]
 }
 
 function lerBanco(): BancoLocal {
@@ -621,6 +623,24 @@ export function criarRepoLocal(): Repositorio {
       return aberta
     },
     ouvirPartidas(ligaId, aoMudar) {
+      return this.ouvirLiga(ligaId, aoMudar)
+    },
+    async salaDaRodada(ligaId) {
+      return temporadaLocal.salaDaRodada(lerBanco(), ligaId, perfilDaSessao())
+    },
+    async marcarProntoRodada(ligaId, pronto) {
+      const banco = lerBanco()
+      temporadaLocal.marcarProntoRodada(banco, ligaId, pronto, perfilDaSessao())
+      gravarBanco(banco)
+      avisarMudanca(ligaId)
+    },
+    async comecarRodadaSemQuemFalta(ligaId) {
+      const banco = lerBanco()
+      temporadaLocal.comecarRodadaSemQuemFalta(banco, ligaId, perfilDaSessao())
+      gravarBanco(banco)
+      avisarMudanca(ligaId)
+    },
+    ouvirSalaDaRodada(ligaId, aoMudar) {
       return this.ouvirLiga(ligaId, aoMudar)
     },
     async listarTrofeus(ligaId) {

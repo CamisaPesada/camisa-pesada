@@ -1,5 +1,6 @@
 // Tela 1 (parte 2): Lobby da Liga — Serie C em destaque (onde os amigos assumem as vagas)
 // (24 vagas, formato real) e Series A e B lado a lado, so com clubes da IA (20 vagas cada).
+import { MarcaJogo } from '../componentes/Marca'
 import { ArrowLeft, Bot, Copy, Crown, Hammer, Home, Users } from 'lucide-react'
 import { CamisaPixel } from '../componentes/CamisaPixel'
 import { BotaoTema } from '../componentes/BotaoTema'
@@ -115,6 +116,7 @@ function Cabecalho({ liga, meuClube }: { liga: LigaResumo; meuClube: Clube | nul
             <ArrowLeft size={12} strokeWidth={3} /> Ligas
           </button>
           <BotaoTema />
+          <MarcaJogo className="ml-2 hidden sm:flex" />
         </div>
         <h1 className="titulo-pixel truncate text-[30px] text-ouro sm:text-[40px]">{liga.nome}</h1>
         <p className="font-texto text-[14px] text-apagado">

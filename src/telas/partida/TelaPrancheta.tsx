@@ -1,6 +1,7 @@
 // Tela 5: Prancheta Tatica. 3 planos (A comeca o jogo; B e C entram pelo tecnico ou pelo Auxiliar),
 // instrucoes com o efeito em numeros, leitura do plano (pontos fortes e riscos), Capitao & Batedores
 // e as regras do Auxiliar Tecnico. Clique em dois jogadores para trocar (no campinho ou no banco).
+import { MarcaJogo } from '../../componentes/Marca'
 import { ArrowLeft, Play, RotateCcw, ShieldAlert, Sparkles, UserCog } from 'lucide-react'
 import { useMemo, useState } from 'react'
 import { Carregando } from '../../componentes/Carregando'
@@ -12,62 +13,15 @@ import { usePrancheta } from '../../contexto/usePrancheta'
 import { NOME_PLANO, completarComABase, jogadorParaPartida, perfilDoElenco, titularesDaPrancheta, type Prancheta } from '../../lib/motor/amistoso'
 import { NOME_FAMILIARIDADE, familiaridade } from '../../lib/motor/jogador'
 import { forcaNaVaga, realocar } from '../../lib/motor/partida'
-import {
-  EFEITO_ESTILO,
-  EFEITO_FOCO,
-  EFEITO_LINHA,
-  EFEITO_MARCACAO,
-  EFEITO_POSTURA,
-  ESTILOS,
-  FOCOS,
-  LINHAS,
-  MARCACOES,
-  NOME_ESTILO,
-  NOME_FOCO,
-  NOME_LINHA,
-  NOME_MARCACAO,
-  NOME_POSTURA,
-  POSTURAS,
-  lerPlano,
-  type Tatica,
-} from '../../lib/motor/tatica'
+import { lerPlano, type Tatica } from '../../lib/motor/tatica'
 import type { JogadorPartida, RegraTroca } from '../../lib/motor/tipos'
 import { FORMACOES, LISTA_FORMACOES, type Formacao } from '../../lib/prancheta'
+import { ListaDoElenco, PainelDoJogador, type LinhaElenco } from './ElencoTatico'
+import { InstrucoesTaticas } from './OpcoesTaticas'
 import { navegar } from '../../lib/rota'
+import { COR_FAMILIARIDADE, nomeCurto } from '../../lib/campinho'
 import { som } from '../../lib/som'
 import { NOME_POSICAO, type Clube } from '../../tipos/dominio'
-
-const COR_FAMILIARIDADE = {
-  natural: 'border-sombra bg-papel text-tinta',
-  competente: 'border-celeste-vivo bg-papel text-tinta',
-  improvisado: 'border-ouro-vivo bg-[#fff1c2] text-tinta',
-  incompetente: 'border-perigo-vivo bg-[#ffd9d4] text-tinta',
-  fora_do_oficio: 'border-perigo-escuro bg-perigo-vivo text-white',
-} as const
-
-function nomeCurto(nome: string): string {
-  const base = /^Garoto da Base (\d+)$/.exec(nome)
-  if (base) return `Base ${base[1]}`
-  const partes = nome.trim().split(/\s+/)
-  const curto = partes.length > 1 && partes[0].length <= 3 ? `${partes[0]} ${partes[1]}` : partes[0]
-  return curto.length > 10 ? `${curto.slice(0, 9)}.` : curto
-}
-
-function Opcoes<T extends string>(p: { titulo: string; lista: readonly T[]; nomes: Readonly<Record<T, string>>; efeitos: Readonly<Record<T, string>>; valor: T; aoMudar: (v: T) => void }) {
-  return (
-    <fieldset className="space-y-1">
-      <legend className="font-texto text-[14px] font-extrabold">{p.titulo}</legend>
-      <div className="flex flex-wrap gap-1" role="group" aria-label={p.titulo}>
-        {p.lista.map((v) => (
-          <button key={v} type="button" className="aba-pixel !text-[13px]" aria-pressed={p.valor === v} onClick={() => p.aoMudar(v)}>
-            {p.nomes[v]}
-          </button>
-        ))}
-      </div>
-      <p className="font-texto text-[13px] text-apagado">{p.efeitos[p.valor]}</p>
-    </fieldset>
-  )
-}
 
 interface PropsCampinho {
   titulares: readonly JogadorPartida[]
@@ -256,6 +210,15 @@ function Conteudo({ clube, elencoBase }: { clube: Clube; elencoBase: readonly Jo
   const perfil = perfilDoElenco(titulares)
   const leitura = lerPlano(tatica, perfil)
   const daBase = elenco.length - elencoBase.length
+  // Titulares na ordem do campinho, cada um com a vaga que ocupa no plano
+  const linhasTitulares: LinhaElenco[] = (plano === 0
+    ? FORMACOES[tatica.formacao].map((vaga, i) => ({ jogador: titulares[i], vaga }))
+    : realocar(titulares, FORMACOES[tatica.formacao])
+  )
+    .filter((x) => x.jogador)
+    .map((x) => ({ jogador: x.jogador, vaga: x.vaga.posicao }))
+  const reservaEscolhida = reservas.find((j) => j.id === selecionado)
+  const escolhido: LinhaElenco | null = linhasTitulares.find((l) => l.jogador.id === selecionado) ?? (reservaEscolhida ? { jogador: reservaEscolhida, vaga: null } : null)
 
   const mudarTatica = (parcial: Partial<Tatica>) => {
     const planos = [...prancheta.planos] as Prancheta['planos']
@@ -302,7 +265,7 @@ function Conteudo({ clube, elencoBase }: { clube: Clube; elencoBase: readonly Jo
           </button>
         ))}
       </nav>
-      <div className="grid gap-4 lg:grid-cols-[minmax(280px,380px)_1fr]">
+      <div className="grid gap-4 lg:grid-cols-[minmax(300px,430px)_1fr]">
         <section className="caixa-rpg" aria-label="Escalação">
           <div className="mb-2 flex flex-wrap items-center justify-between gap-2">
             <label className="flex items-center gap-2 font-texto text-[14px] font-extrabold">
@@ -329,26 +292,16 @@ function Conteudo({ clube, elencoBase }: { clube: Clube; elencoBase: readonly Jo
           <CampinhoTatico titulares={titulares} tatica={tatica} planoA={plano === 0} selecionado={selecionado} aoClicar={clicar} />
           <p className="mt-1 font-texto text-[12px] text-apagado">
             {plano === 0
-              ? 'Clique em dois jogadores para trocar. O número é a força NA VAGA: borda azul = competente, amarela = improvisado, vermelha = fora de posição.'
+              ? 'Clique num jogador para ver a ficha e em outro para trocar os dois. O número é a força NA VAGA: borda azul = competente, amarela = improvisado, vermelha = fora de posição.'
               : 'Nos planos B e C o mesmo time se reorganiza na formação do plano.'}
           </p>
-          <h3 className="titulo-pixel mt-3 text-[20px]">Banco ({reservas.length})</h3>
-          <ul className="mt-1 space-y-1" aria-label="Banco de reservas">
-            {reservas.map((j) => (
-              <li key={j.id}>
-                <button
-                  type="button"
-                  className={`flex w-full items-center gap-2 border-2 px-1 text-left font-texto text-[13px] ${selecionado === j.id ? 'border-ouro-vivo bg-[#fff1c2] text-tinta' : 'border-sombra bg-painel'}`}
-                  onClick={() => clicar(j.id)}
-                  aria-pressed={selecionado === j.id}
-                >
-                  <span className="w-8 font-extrabold">{j.posicao}</span>
-                  <span className="truncate">{j.nome}</span>
-                  <span className="ml-auto font-extrabold">{Math.round(forcaNaVaga(j, j.posicao))}</span>
-                </button>
-              </li>
-            ))}
-          </ul>
+          {escolhido && (
+            <div className="mt-2">
+              <PainelDoJogador linha={escolhido} aoFechar={() => setSelecionado(null)} dica="Clique em outro jogador (no campinho ou na lista) para trocar os dois de lugar." />
+            </div>
+          )}
+          <ListaDoElenco titulo="Titulares" linhas={linhasTitulares} selecionado={selecionado} aoClicar={clicar} />
+          <ListaDoElenco titulo="Banco" linhas={reservas.map((j) => ({ jogador: j, vaga: null }))} selecionado={selecionado} aoClicar={clicar} />
           {daBase > 0 && (
             <p className="mt-2 flex items-start gap-1 font-texto text-[12px] text-ouro">
               <ShieldAlert size={14} className="shrink-0" /> {daBase} Garoto{daBase === 1 ? '' : 's'} da Base (OVR 50) completa{daBase === 1 ? '' : 'm'} o elenco até o Mercado.
@@ -359,11 +312,7 @@ function Conteudo({ clube, elencoBase }: { clube: Clube; elencoBase: readonly Jo
         <div className="space-y-4">
           <section className="caixa-rpg space-y-3" aria-label="Instruções">
             <h2 className="titulo-pixel text-[24px] text-ouro">Instruções do {NOME_PLANO[plano]}</h2>
-            <Opcoes titulo="Postura" lista={POSTURAS} nomes={NOME_POSTURA} efeitos={EFEITO_POSTURA} valor={tatica.postura} aoMudar={(v) => mudarTatica({ postura: v })} />
-            <Opcoes titulo="Estilo de jogo" lista={ESTILOS} nomes={NOME_ESTILO} efeitos={EFEITO_ESTILO} valor={tatica.estilo} aoMudar={(v) => mudarTatica({ estilo: v })} />
-            <Opcoes titulo="Intensidade de marcação" lista={MARCACOES} nomes={NOME_MARCACAO} efeitos={EFEITO_MARCACAO} valor={tatica.marcacao} aoMudar={(v) => mudarTatica({ marcacao: v })} />
-            <Opcoes titulo="Linha defensiva" lista={LINHAS} nomes={NOME_LINHA} efeitos={EFEITO_LINHA} valor={tatica.linha} aoMudar={(v) => mudarTatica({ linha: v })} />
-            <Opcoes titulo="Foco de ataque" lista={FOCOS} nomes={NOME_FOCO} efeitos={EFEITO_FOCO} valor={tatica.foco} aoMudar={(v) => mudarTatica({ foco: v })} />
+            <InstrucoesTaticas tatica={tatica} aoMudar={mudarTatica} />
           </section>
           <section className="caixa-papel p-4" aria-label="Leitura do plano">
             <h2 className="titulo-pixel !text-[24px] !text-tinta">Leitura do plano</h2>
@@ -418,6 +367,7 @@ export function TelaPrancheta({ ligaId }: { ligaId: string }) {
           <button type="button" className="botao-pixel fantasma !px-2 !py-1" onClick={() => navegar({ tela: 'sede', ligaId, aba: 'time' })}>
             <ArrowLeft size={12} strokeWidth={3} /> Sede
           </button>
+          <MarcaJogo className="hidden md:flex" />
           <h1 className="titulo-pixel text-[34px] text-ouro">Prancheta Tática — {clube.sigla}</h1>
           <span className="font-texto text-[12px] text-apagado">Tudo salvo na hora neste navegador.</span>
           <button type="button" className="botao-pixel verde ml-auto" onClick={() => navegar({ tela: 'sede', ligaId, aba: 'time' })}>

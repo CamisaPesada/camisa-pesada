@@ -226,6 +226,7 @@ export const MSG_TEMPORADA = {
   jaTerminou: 'Este jogo já terminou.',
   foraDaRodada: 'Este jogo não é da rodada atual.',
   resultadoInvalido: 'Resultado inválido.',
+  rodadaNaoComecou: 'A rodada ainda não começou: todos clicam em "Estou pronto" na Sala da Rodada.',
   soQuemJoga: 'Só quem joga nesta liga fecha a rodada.',
   semTemporada: 'A temporada não está em andamento.',
   rodadaFutura: 'Esta rodada ainda não começou.',
@@ -240,6 +241,23 @@ export const MSG_TEMPORADA = {
   aposentarSoVeterano: 'Só jogadores de 34 anos ou mais podem se aposentar.',
   aposentarSoSeu: 'Só o técnico do clube decide quem se aposenta.',
 } as const
+
+/** Sala da Rodada (marcar_pronto_rodada e comecar_rodada_sem_quem_falta no banco: mesmas mensagens). */
+export const MSG_SALA = {
+  semClube: 'Você não comanda um clube nesta liga.',
+  semLiga: 'Liga não encontrada.',
+  semRodada: 'Não há rodada aberta agora.',
+  semJogo: 'Seu clube não tem jogo para jogar nesta rodada.',
+  jaComecou: 'A rodada já começou.',
+  soCriador: 'Só o criador da liga começa a rodada sem quem falta.',
+  prontoAntes: 'Clique em "Estou pronto" antes de começar sem quem falta.',
+  espereUmMinuto: 'Espere pelo menos 1 minuto de Sala aberta antes de começar sem quem falta.',
+} as const
+
+/** Contagem 3, 2, 1 quando ha mais de um tecnico na sala (sozinho, comeca na hora). */
+export const ESPERA_SALA_MS = 4000
+/** O criador pode comecar sem quem falta depois de 1 minuto de sala aberta. */
+export const ESPERA_SEM_QUEM_FALTA_MS = 60_000
 
 export const MAX_GOLS_NO_JOGO = 30
 export const MAX_COMANDOS_NO_JOGO = 300

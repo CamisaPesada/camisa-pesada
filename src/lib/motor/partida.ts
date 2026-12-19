@@ -46,6 +46,7 @@ import {
 } from './penaltis'
 import { EFEITOS_TATICA, NOME_POSTURA, lerTatica, type Tatica } from './tatica'
 import type {
+  Batedores,
   Acao,
   CartaTatica,
   Comando,
@@ -55,6 +56,7 @@ import type {
   Evento,
   JogadorPartida,
   Lado,
+  MarcacaoIndividual,
   Ponto,
   Prelecao,
   ResultadoChute,
@@ -92,6 +94,18 @@ export const BALANCEAMENTO_MOTOR = {
   /** Pontos que o Copeiro ganha em mata-mata e classicos / perde contra o Z4. */
   copero: { grande: 3, contraZona: -2 },
   carta: { duracao: 10, cargasPorTempo: 3, blitz: 6, anular: 8, chuveirinho: 3, ceraSemLance: 0.35 },
+  /**
+   * Marcacao individual (Prancheta ao vivo). O marcado perde pontos em tudo (o marcador bom tira mais) e
+   * recebe menos a bola; em troca o marcador deixa a zona dele (vale menos na defesa do setor) e cansa mais.
+   * Dobrar tira mais do marcado e abre mais espaco para os outros. Chegar junto tira ainda mais, cansa e
+   * machuca mais o marcado, mas o marcador faz mais faltas (e leva mais cartoes) nele.
+   */
+  marcacaoIndividual: {
+    pontos: 4, dobrar: 3, chegarJunto: 2, referenciaMarcador: 65, qualidadeMin: 0.6, qualidadeMax: 1.3,
+    bolaNoMarcado: 0.75, bolaNoMarcadoDobrado: 0.6, zonaDoMarcador: 0.5, zonaDobrada: 0.3,
+    cansacoMarcador: 1.12, cansacoChegarJunto: 1.25, cansacoDoMarcado: 1.2,
+    faltaChegarJunto: 1.8, cartaoChegarJunto: 1.25, lesaoDoMarcado: 1.6,
+  },
   substituicoes: { maximo: 5, paradas: 3, extrasNaProrrogacao: 1 },
   ia: { limiteEnergia: 58 },
   gramadoPasse: [0, -3, -2, 0, 1, 2],
@@ -152,6 +166,8 @@ interface TimeVivo {
   escolhaGoleiro: EscolhaGoleiro | null
   ordemPenaltis: string[] | null
   regrasUsadas: Set<number>
+  /** Marcacao individual que este time faz num jogador do rival (so neste jogo). */
+  marcacao: MarcacaoIndividual | null
 }
 
 export type Fase =
@@ -199,6 +215,10 @@ export interface Motor {
   emCampo(time: Lado): ReadonlyArray<Readonly<EmCampoPublico>>
   banco(time: Lado): readonly JogadorPartida[]
   tatica(time: Lado): Tatica
+  /** Capitao e batedores valendo agora (a Prancheta ao vivo muda so para este jogo). */
+  batedores(time: Lado): Batedores
+  /** Marcacao individual que o time faz agora (null = nenhuma). */
+  marcacao(time: Lado): MarcacaoIndividual | null
   estatisticas(): [Estatisticas, Estatisticas]
   eventos(): readonly Evento[]
   cargasRestantes(time: Lado): number
@@ -356,12 +376,36 @@ export function criarMotor(times: [TimePartida, TimePartida], ctx: ContextoParti
     return {
       base, tatica, emCampo, banco: [...base.reservas], todos, moral: limitar(base.moral, 0, 100),
       subsFeitas: 0, paradas: 0, paradaNoMinuto: -1, cartas: [], cargasUsadas: [0, 0], prelecao: null, stats: novaStats(),
-      escolhaBatedor: null, escolhaGoleiro: null, ordemPenaltis: null, regrasUsadas: new Set(),
+      escolhaBatedor: null, escolhaGoleiro: null, ordemPenaltis: null, regrasUsadas: new Set(), marcacao: null,
     }
   }
   const t: [TimeVivo, TimeVivo] = [montarTime(times[0], 0), montarTime(times[1], 1)]
   const outro = (l: Lado): Lado => (l === 0 ? 1 : 0)
   const ativos = (l: Lado) => t[l].emCampo.filter((p) => !p.expulso && !p.saiu && !p.lesionado)
+
+  // ------------------------------------------------------------ marcacao individual
+  const MI = B.marcacaoIndividual
+  /** Marcacao do time l que ainda vale (o marcado e ao menos um marcador em campo). */
+  const marcacaoValendo = (l: Lado): { alvo: EmCampo; marcadores: EmCampo[]; chegarJunto: boolean } | null => {
+    const m = t[l].marcacao
+    if (!m) return null
+    const alvo = ativos(outro(l)).find((p) => p.j.id === m.alvoId)
+    const marcadores = ativos(l).filter((p) => m.marcadores.includes(p.j.id))
+    if (!alvo || marcadores.length === 0) return null
+    return { alvo, marcadores, chegarJunto: m.chegarJunto }
+  }
+  /** Quem marca este jogador de perto (marcacao do rival nele), ou null. */
+  const marcadoPor = (p: EmCampo) => {
+    const m = marcacaoValendo(outro(p.time))
+    return m && m.alvo === p ? m : null
+  }
+  /** Pontos que o marcado perde em tudo: depende de quem marca (Marcacao e Desarme), de dobrar e de chegar junto. */
+  const perdaDoMarcado = (m: { marcadores: EmCampo[]; chegarJunto: boolean }): number => {
+    const melhor = Math.max(...m.marcadores.map((p) => (p.j.ficha.marcacao + p.j.ficha.desarme) / 2))
+    const qualidade = limitar(melhor / MI.referenciaMarcador, MI.qualidadeMin, MI.qualidadeMax)
+    return MI.pontos * qualidade + (m.marcadores.length > 1 ? MI.dobrar : 0) + (m.chegarJunto ? MI.chegarJunto : 0)
+  }
+  const ehMarcador = (p: EmCampo) => marcacaoValendo(p.time)?.marcadores.includes(p) ?? false
   const goleiro = (l: Lado): EmCampo => {
     const a = ativos(l)
     return a.find((p) => p.vaga.posicao === 'GOL') ?? a[0] ?? t[l].emCampo[0]
@@ -445,8 +489,8 @@ export function criarMotor(times: [TimePartida, TimePartida], ctx: ContextoParti
     if (resultado === 'fora') return rngV.chance(0.55) ? { x: 50 + lado * (6.2 + rngV.proximo() * 7), z: alturaNoGol * 0.6 } : { x: 50 + lado * rngV.proximo() * 5, z: 2.7 + rngV.proximo() * 2.5 }
     return { x: 50, z: 0.3 }
   }
-  const gravarChute = (atirador: EmCampo, l: Lado, cabeca: boolean, resultado: ResultadoChute, bloqueador: EmCampo | null = null, destino = destinoChute(resultado, cabeca)) => {
-    gravar({ a: 'chute', jogadorId: atirador.j.id, goleiroId: goleiro(outro(l)).j.id, cabeca, resultado, destino, bloqueadorId: bloqueador?.j.id ?? null })
+  const gravarChute = (atirador: EmCampo, l: Lado, cabeca: boolean, resultado: ResultadoChute, bloqueador: EmCampo | null = null, destino = destinoChute(resultado, cabeca), mergulhoX?: number) => {
+    gravar({ a: 'chute', jogadorId: atirador.j.id, goleiroId: goleiro(outro(l)).j.id, cabeca, resultado, destino, bloqueadorId: bloqueador?.j.id ?? null, ...(mergulhoX === undefined ? {} : { mergulhoX }) })
     if (resultado === 'defesa') segura(goleiro(outro(l)))
     else if (resultado === 'bloqueio') segura(null)
     else {
@@ -463,6 +507,8 @@ export function criarMotor(times: [TimePartida, TimePartida], ctx: ContextoParti
     if (r === 'travessao') return { x: 50 + lado * 3, z: 2.44 }
     return { x: 50 + lado * 3.8, z }
   }
+  /** Canto em que o goleiro pulou (a zona dele tambem e vista de tras do batedor). */
+  const mergulhoPenalti = (l: Lado, zona: Zona): number => 50 + (zona.startsWith('esq') ? -1 : zona.startsWith('dir') ? 1 : 0) * (l === 0 ? 1 : -1) * 3.8
 
   /** Ponto absoluto (mandante ataca para y = 100). */
   const pontoDe = (p: EmCampo): Ponto => (p.time === 0 ? { x: p.vaga.x, y: 100 - p.vaga.y } : { x: 100 - p.vaga.x, y: p.vaga.y })
@@ -490,6 +536,9 @@ export function criarMotor(times: [TimePartida, TimePartida], ctx: ContextoParti
     if (ATRIBUTOS_FISICOS.has(a)) v += B.gramadoFisico[ctx.gramado] ?? 0
     // Anular craque: o melhor do rival fica marcado de perto
     if (cartaAtiva(outro(p.time), 'anular_craque') && craqueAnulado[outro(p.time)] === p.j.id) v -= B.carta.anular
+    // Marcacao individual: o marcado joga com alguem colado nele o jogo todo
+    const m = marcadoPor(p)
+    if (m) v -= perdaDoMarcado(m)
     return v
   }
   const craqueAnulado: [string | null, string | null] = [null, null]
@@ -546,7 +595,7 @@ export function criarMotor(times: [TimePartida, TimePartida], ctx: ContextoParti
   }
   const forcaMeio = (l: Lado) => setor(l, pesoMeio, construir, REF.meio)
   const numeros = (l: Lado, atacando: boolean) =>
-    ativos(l).reduce((s, p) => s + (atacando ? pesoAtaque(p.vaga, t[l].tatica) : pesoDefesa(p.vaga) * (1 + postura(l).defesa * 0.03)), 0)
+    ativos(l).reduce((s, p) => s + (atacando ? pesoAtaque(p.vaga, t[l].tatica) : pesoDefesa(p.vaga) * (1 + postura(l).defesa * 0.03) * (ehMarcador(p) ? ((marcacaoValendo(l)?.marcadores.length ?? 1) > 1 ? MI.zonaDobrada : MI.zonaDoMarcador) : 1)), 0)
   /** Vantagem do ataque pelos numeros: mais gente atacando que defendendo. */
   const superioridade = (atk: Lado) => 2 * (numeros(atk, true) - REF.ataque) - 2 * (numeros(outro(atk), false) - REF.defesa)
 
@@ -556,9 +605,17 @@ export function criarMotor(times: [TimePartida, TimePartida], ctx: ContextoParti
   const estilo = (l: Lado) => EFEITOS_TATICA.estilo[t[l].tatica.estilo]
   const raca = (l: Lado) => (metade() === 1 && t[l].prelecao === 'cobrar_raca' ? 2 : 0)
 
-  const escolherPortador = (l: Lado, peso: (p: EmCampo) => number) => sortearPonderado(rng, ativos(l).filter((p) => p.vaga.posicao !== 'GOL'), peso)
+  /** O marcado de perto recebe menos a bola (o time procura quem esta livre). */
+  const fatorMarcado = (p: EmCampo) => {
+    const m = marcadoPor(p)
+    return !m ? 1 : m.marcadores.length > 1 ? MI.bolaNoMarcadoDobrado : MI.bolaNoMarcado
+  }
+  const escolherPortador = (l: Lado, peso: (p: EmCampo) => number) => sortearPonderado(rng, ativos(l).filter((p) => p.vaga.posicao !== 'GOL'), (p) => peso(p) * fatorMarcado(p))
   /** Marcador do rival mais perto do portador (lados espelhados) e com o peso do setor. */
   const escolherMarcador = (l: Lado, portador: EmCampo, peso: (v: VagaFormacao) => number) => {
+    // Na marcacao individual quem chega no marcado e o marcador dele
+    const m = marcacaoValendo(l)
+    if (m && m.alvo === portador) return sortearPonderado(rng, m.marcadores, () => 1) ?? m.marcadores[0]
     const alvoX = 100 - portador.vaga.x
     return sortearPonderado(rng, ativos(l).filter((p) => p.vaga.posicao !== 'GOL'), (p) => peso(p.vaga) * (1.2 - Math.abs(p.vaga.x - alvoX) / 100)) ?? goleiro(l)
   }
@@ -692,8 +749,11 @@ export function criarMotor(times: [TimePartida, TimePartida], ctx: ContextoParti
   /** Falta cometida por quem defende (l = time que defende). */
   const falta = (l: Lado, faltoso: EmCampo, sofreu: EmCampo, onde: 'defesa' | 'meio' | 'area', drible: boolean): boolean => {
     // Quem ja tem amarelo entra mais leve na dividida
-    const chance = B.falta.base * marcacao(l).faltas * (faltoso.j.ficha.agressividade / 60) * (metade() === 1 && t[l].prelecao === 'cobrar_raca' ? 1.15 : 1) * (faltoso.amarelos > 0 ? 0.5 : 1)
+    // Chegar junto no marcado: o marcador entra duro (mais faltas e mais cartao)
+    const duro = marcadoPor(sofreu)?.chegarJunto === true && ehMarcador(faltoso)
+    const chance = B.falta.base * marcacao(l).faltas * (faltoso.j.ficha.agressividade / 60) * (metade() === 1 && t[l].prelecao === 'cobrar_raca' ? 1.15 : 1) * (faltoso.amarelos > 0 ? 0.5 : 1) * (duro ? MI.faltaChegarJunto : 1)
     if (!rng.chance(chance)) return false
+    const pesoCartao = duro ? MI.cartaoChegarJunto : 1
     faltoso.nota -= 0.03
     t[l].stats.faltas++
     const atk = outro(l)
@@ -701,19 +761,19 @@ export function criarMotor(times: [TimePartida, TimePartida], ctx: ContextoParti
     if (onde === 'area') {
       if (rng.chance(drible ? B.falta.penaltiDrible : B.falta.penaltiOutro)) {
         gravar({ a: 'apito', motivo: 'penalti', jogadorId: faltoso.j.id, vitimaId: sofreu.j.id })
-        cartao(faltoso, 1.6)
+        cartao(faltoso, 1.6 * pesoCartao)
         marcarPenalti(atk, sofreu)
         return true
       }
       gravar({ a: 'apito', motivo: 'falta', jogadorId: faltoso.j.id, vitimaId: sofreu.j.id })
       evento('falta_perigosa', l, dizer('faltaPerigosa', { jogador: faltoso.j.nome }), faltoso, sofreu, pontoAtaque(atk, 50, 76))
-      cartao(faltoso, 1.3)
+      cartao(faltoso, 1.3 * pesoCartao)
       bolaParada(atk)
       return true
     }
     gravar({ a: 'apito', motivo: 'falta', jogadorId: faltoso.j.id, vitimaId: sofreu.j.id })
     if (rng.chance(0.25)) evento('falta', l, dizer('falta', { jogador: faltoso.j.nome }), faltoso, sofreu, pontoDe(faltoso))
-    cartao(faltoso, onde === 'meio' ? 1 : 0.7)
+    cartao(faltoso, (onde === 'meio' ? 1 : 0.7) * pesoCartao)
     if (onde === 'meio' && rng.chance(0.18)) {
       const ponto = pontoAtaque(atk, 30 + rngV.proximo() * 40, 64)
       const batedor = batedorDe(atk, 'escanteio', (p) => at(p, 'escanteio') + at(p, 'cruzamento'))
@@ -797,7 +857,7 @@ export function criarMotor(times: [TimePartida, TimePartida], ctx: ContextoParti
     b.finalizacoes++
     const pt = pontoAtaque(l, 50, 97)
     gravar({ a: 'bola_parada', tipo: 'penalti', time: l, batedorId: b.j.id, ponto: pontoAtaque(l, 50, 89) })
-    gravarChute(b, l, false, r.resultado, null, destinoPenalti(l, eb.zona, r.resultado))
+    gravarChute(b, l, false, r.resultado, null, destinoPenalti(l, eb.zona, r.resultado), mergulhoPenalti(l, eg.zona))
     if (r.resultado === 'gol') {
       t[l].stats.noAlvo++
       t[l].stats.xg += 0.76
@@ -1037,7 +1097,11 @@ export function criarMotor(times: [TimePartida, TimePartida], ctx: ContextoParti
         (l === 1 && climaForte(ctx.clima) ? B.energia.visitanteClimaForte : 1)
       for (const p of ativos(l)) {
         const goleiroFator = p.vaga.posicao === 'GOL' ? 0.35 : 1
-        p.energia = Math.max(0, p.energia - B.energia.porMinuto * (1.7 - p.j.ficha.resistencia / 100) * fator * goleiroFator)
+        // Marcacao individual: quem persegue cansa mais; no chegar junto o marcado tambem apanha
+        const mi = marcacaoValendo(l)
+        const marcado = marcadoPor(p)
+        const miFator = (mi?.marcadores.includes(p) ? (mi.chegarJunto ? MI.cansacoChegarJunto : MI.cansacoMarcador) : 1) * (marcado?.chegarJunto ? MI.cansacoDoMarcado : 1)
+        p.energia = Math.max(0, p.energia - B.energia.porMinuto * (1.7 - p.j.ficha.resistencia / 100) * fator * goleiroFator * miFator)
       }
     }
   }
@@ -1048,6 +1112,7 @@ export function criarMotor(times: [TimePartida, TimePartida], ctx: ContextoParti
         let chance = B.lesao.porMinuto * (p.j.ficha.propensaoALesao / 30)
         if (ctx.gramado <= 2) chance *= B.lesao.gramadoRuim * (p.j.tracos.includes('canela_vidro') ? B.lesao.canelaDeVidro : 1)
         if (p.energia < 50) chance *= B.lesao.cansado
+        if (marcadoPor(p)?.chegarJunto) chance *= MI.lesaoDoMarcado
         if (rng.chance(chance)) {
           p.lesionado = true
           p.saiuMinuto = minuto
@@ -1312,7 +1377,7 @@ export function criarMotor(times: [TimePartida, TimePartida], ctx: ContextoParti
     const ctxP = contextoDaCobranca(disputa, vez, ctx.clima.tempo, ctx.importancia === 'mata_mata')
     const r = resolverCobranca(cobrador(b), cobrador(g), eb, eg, ctxP, rngPen)
     gravar({ a: 'bola_parada', tipo: 'penalti', time: vez, batedorId: b.j.id, ponto: pontoAtaque(0, 50, 89) })
-    gravar({ a: 'chute', jogadorId: b.j.id, goleiroId: g.j.id, cabeca: false, resultado: r.resultado, destino: destinoPenalti(0, eb.zona, r.resultado), bloqueadorId: null })
+    gravar({ a: 'chute', jogadorId: b.j.id, goleiroId: g.j.id, cabeca: false, resultado: r.resultado, destino: destinoPenalti(0, eb.zona, r.resultado), bloqueadorId: null, mergulhoX: mergulhoPenalti(0, eg.zona) })
     disputa = registrarCobranca(disputa, { time: vez, batedorId: b.j.id, batedorNome: b.j.nome, goleiroId: g.j.id, escolhaBatedor: eb, escolhaGoleiro: eg, resultado: r.resultado })
     if (r.resultado === 'defesa') g.nota += 0.4
     if (r.resultado !== 'gol') b.nota -= 0.4
@@ -1475,6 +1540,53 @@ export function criarMotor(times: [TimePartida, TimePartida], ctx: ContextoParti
         if (!disputa) return 'Mind games só na disputa de pênaltis.'
         disputa = usarMindGame(disputa, c.time, c.mindGame)
         return null
+      case 'trocar_posicao': {
+        if (fase === 'penaltis') return 'Na disputa de pênaltis não dá para mudar posições.'
+        const a = ativos(c.time).find((p) => p.j.id === c.a)
+        const b = ativos(c.time).find((p) => p.j.id === c.b)
+        if (!a || !b || a === b) return 'Escolha dois jogadores em campo.'
+        const vaga = a.vaga
+        a.vaga = b.vaga
+        b.vaga = vaga
+        a.fam = FATOR_FAMILIARIDADE[familiaridade(a.j.posicao, a.vaga.posicao, a.j.ficha)]
+        b.fam = FATOR_FAMILIARIDADE[familiaridade(b.j.posicao, b.vaga.posicao, b.j.ficha)]
+        evento('tatica', c.time, dizer('tatica', { time: tv.base.nome, detalhe: `${a.j.nome} vai para ${a.vaga.posicao} e ${b.j.nome} para ${b.vaga.posicao}` }), null, null, bola)
+        return null
+      }
+      case 'marcacao_individual': {
+        if (fase === 'penaltis') return 'Na disputa de pênaltis não há marcação.'
+        if (c.alvoId === null) {
+          if (tv.marcacao) evento('tatica', c.time, dizer('tatica', { time: tv.base.nome, detalhe: 'acabou a marcação individual' }), null, null, bola)
+          tv.marcacao = null
+          return null
+        }
+        const alvo = ativos(outro(c.time)).find((p) => p.j.id === c.alvoId)
+        if (!alvo) return 'Escolha um jogador do rival que está em campo.'
+        const livres = ativos(c.time).filter((p) => p.vaga.posicao !== 'GOL')
+        let primeiro: EmCampo | undefined
+        if (c.marcadorId) {
+          primeiro = livres.find((p) => p.j.id === c.marcadorId)
+          if (!primeiro) return 'O marcador precisa ser um jogador de linha do seu time em campo.'
+        }
+        // O melhor marcador para o marcado: bom de marcacao e perto da vaga dele (lados espelhados)
+        const nota = (p: EmCampo) => bloquear(p) * (1.25 - Math.abs(p.vaga.x - (100 - alvo.vaga.x)) / 100) * (0.6 + pesoDefesa(p.vaga) + pesoMeio(p.vaga) * 0.6)
+        const ordenados = [...livres].sort((a, b) => nota(b) - nota(a) || (a.j.id < b.j.id ? -1 : 1))
+        primeiro ??= ordenados[0]
+        if (!primeiro) return 'Não há quem marcar.'
+        const segundo = c.dobrar ? ordenados.find((p) => p !== primeiro) : undefined
+        const marcadores = segundo ? [primeiro, segundo] : [primeiro]
+        tv.marcacao = { alvoId: alvo.j.id, marcadores: marcadores.map((p) => p.j.id), chegarJunto: c.chegarJunto === true }
+        const quem = marcadores.map((p) => p.j.nome).join(' e ')
+        const jeito = c.chegarJunto ? ', chegando junto' : ''
+        evento('tatica', c.time, dizer('tatica', { time: tv.base.nome, detalhe: `${quem} ${marcadores.length > 1 ? 'vão' : 'vai'} marcar ${alvo.j.nome} de perto${jeito}` }), null, null, bola)
+        return null
+      }
+      case 'batedores': {
+        const ids = new Set([...tv.emCampo.map((p) => p.j.id), ...tv.banco.map((j) => j.id)])
+        for (const id of Object.values(c.batedores)) if (id && !ids.has(id)) return 'Esse jogador não está no seu time.'
+        tv.base = { ...tv.base, batedores: { ...tv.base.batedores, ...c.batedores } }
+        return null
+      }
     }
   }
 
@@ -1513,6 +1625,11 @@ export function criarMotor(times: [TimePartida, TimePartida], ctx: ContextoParti
     emCampo: (l) => t[l].emCampo.filter((p) => !p.saiu).map(publico),
     banco: (l) => t[l].banco,
     tatica: (l) => t[l].tatica,
+    batedores: (l) => t[l].base.batedores,
+    marcacao: (l) => {
+      const m = marcacaoValendo(l)
+      return m ? { alvoId: m.alvo.j.id, marcadores: m.marcadores.map((p) => p.j.id), chegarJunto: m.chegarJunto } : null
+    },
     estatisticas: () => [{ ...t[0].stats }, { ...t[1].stats }],
     eventos: () => eventos,
     cargasRestantes: (l) => B.carta.cargasPorTempo - t[l].cargasUsadas[metade()],

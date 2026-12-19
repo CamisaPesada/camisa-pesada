@@ -31,6 +31,7 @@ export type PadraoUniforme =
   | 'quadriculado'
   | 'degrade'
   | 'mangas_contrastantes'
+  | 'listras_tricolores'
   | 'listras_diagonais'
   | 'bolinhas'
   | 'faixa_vertical'
@@ -235,6 +236,22 @@ export interface Partida {
   automatico: boolean
   mvpNome: string | null
   mvpNota: number | null
+}
+
+/** Sala da Rodada ("Hora marcada para todos"): a rodada so comeca com todos os tecnicos prontos. */
+export interface SalaDaRodada {
+  temporada: number
+  rodada: number
+  /** Hora do servidor quando a foto foi tirada (ISO): corrige o relogio da tela. */
+  agora: string
+  abertaEm: string | null
+  /** Hora marcada para comecar (ISO); null enquanto alguem nao esta pronto. */
+  comecaEm: string | null
+  comecou: boolean
+  /** Clubes de tecnico com jogo para jogar nesta rodada (quem a sala espera). */
+  pendentes: string[]
+  /** Clubes que ja clicaram em "Estou pronto" (ordem de chegada). */
+  prontos: string[]
 }
 
 export type TipoTrofeu = 'campeao' | 'vice' | 'terceiro' | 'quarto' | 'acesso'

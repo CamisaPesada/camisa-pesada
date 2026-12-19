@@ -34,7 +34,7 @@ export function TelaSede({ ligaId, aba }: { ligaId: string; aba: AbaSede }) {
   const clube = clubes.find((c) => perfil && c.donoId === perfil.id) ?? null
   // Presenca na liga enquanto o Mercado esta aberto (Sala do Mercado e "Fulano desconectou"),
   // em qualquer aba da Sede: quem esta olhando o elenco continua online
-  const online = usePresenca(ligaId, liga?.status === 'mercado')
+  const online = usePresenca(ligaId, liga?.status === 'mercado' || liga?.status === 'temporada')
   // Campeonato rolando: calendario e resultados ao vivo; a rodada fecha sozinha quando o ultimo
   // tecnico termina (em qualquer aba aberta), e para isso a Sede baixa as fichas dos jogadores
   const emTemporada = liga?.status === 'temporada'
@@ -99,7 +99,7 @@ export function TelaSede({ ligaId, aba }: { ligaId: string; aba: AbaSede }) {
           </nav>
         </div>
         <div className="border-4 border-sombra bg-noite-2/60 p-3 sm:p-5">
-          {aba === 'time' && <AbaSedeTime clube={clube} liga={liga} clubes={clubes} elenco={elenco} livres={livres} partidas={partidas} rodada={rodada} souCriador={souCriador} trofeus={trofeus} />}
+          {aba === 'time' && <AbaSedeTime clube={clube} liga={liga} clubes={clubes} elenco={elenco} livres={livres} partidas={partidas} rodada={rodada} souCriador={souCriador} trofeus={trofeus} online={online} />}
           {aba === 'mercado' && <AbaMercado clube={clube} liga={liga} clubes={clubes} jogadores={jogadores} elenco={elenco} online={online} />}
           {aba === 'liga' && <AbaLigaMapa clube={clube} liga={liga} clubes={clubes} partidas={partidas} trofeus={trofeus} />}
           {aba === 'estadio' && <AbaEstadioCaixa clube={clube} liga={liga} elenco={elenco} />}

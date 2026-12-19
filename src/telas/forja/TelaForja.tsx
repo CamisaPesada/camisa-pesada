@@ -4,9 +4,11 @@
 // Cerimonia de Fundacao. O rascunho fica no navegador a cada mudanca (sobrevive ao F5).
 // Na vaga livre, o passo 1 assina o contrato da vaga (assumirVaga); o ultimo passo assina o contrato
 // do tecnico (definirArquetipo, com o aperto de maos em tela cheia) e salva a identidade.
+import { MarcaJogo } from '../../componentes/Marca'
 import { ArrowLeft, ChevronLeft, ChevronRight, Dices, Flag, Hammer, Save, Shuffle } from 'lucide-react'
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { ApertoDeMaos } from '../../componentes/ApertoDeMaos'
+import { BoasVindasLiga } from '../../componentes/BoasVindasLiga'
 import { BonecoPixel } from '../../componentes/BonecoPixel'
 import { BotaoTema } from '../../componentes/BotaoTema'
 import { CamisaPixel } from '../../componentes/CamisaPixel'
@@ -307,6 +309,7 @@ function Forja({ liga, clube, clubes, perfil, aoAssinar, aoFundar }: PropsForja)
               <ArrowLeft size={12} strokeWidth={3} /> {dono && jaFundado ? 'Sede' : 'Lobby'}
             </button>
             <BotaoTema />
+            <MarcaJogo className="ml-2 hidden sm:flex" />
           </div>
           <h1 className="titulo-pixel text-[34px] text-ouro sm:text-[44px]">Forja do Clube</h1>
           <p className="font-texto text-[14px] text-apagado">
@@ -469,6 +472,7 @@ function Forja({ liga, clube, clubes, perfil, aoAssinar, aoFundar }: PropsForja)
       )}
 
       <Tutor tela="forja" />
+      <BoasVindasLiga ligaId={liga.id} perfilId={perfil.id} apelido={perfil.apelido} nomeLiga={liga.nome} />
       {aperto && (
         <ApertoDeMaos
           arquetipo={aperto}

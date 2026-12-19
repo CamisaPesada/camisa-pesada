@@ -1,5 +1,6 @@
 // Raiz do jogo: escolhe a tela pela rota (#/...) e exibe camadas globais
 // (avisos, Manual do Cartola e faixa do modo local de teste).
+import { RodapeMarca } from './componentes/Marca'
 import { Avisos } from './componentes/Avisos'
 import { Carregando } from './componentes/Carregando'
 import { ManualCartola } from './componentes/ManualCartola'
@@ -67,6 +68,7 @@ export default function App() {
     <JogoProvider>
       <FaixaModoLocal />
       <Roteador />
+      <RodapeMarca />
       <ManualCartola />
       <Avisos />
     </JogoProvider>
