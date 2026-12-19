@@ -2,7 +2,8 @@
 // Quando os jogos dos tecnicos terminam, o primeiro navegador aberto na liga calcula os IA x IA
 // (formula rapida, deterministica) e fecha a rodada no banco (concluir_rodada e idempotente: se
 // dois amigos fecharem juntos, vale o primeiro). Rodada so com a IA (a Serie C ja acabou a 1a fase
-// e a A e a B seguem) nao fecha sozinha: alguem aperta o botao.
+// e a A e a B seguem) nao fecha sozinha: alguem aperta o botao, ou "Simular rodadas seguidas", que
+// fecha uma atras da outra ate aparecer jogo de tecnico ou a temporada acabar.
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import type { FichaAtributos } from '../lib/atributos'
 import { jogadorParaPartida } from '../lib/motor/amistoso'
@@ -23,7 +24,12 @@ export interface RodadaNaTela {
   fechar: () => Promise<void>
   /** Joga pela Prancheta os jogos de tecnico que faltam (o criador, ou cada um o seu). */
   jogarPelaPrancheta: (jogos: readonly Partida[]) => Promise<void>
+  /** Fecha as rodadas so da IA em sequencia; para no primeiro jogo de tecnico ou no fim da temporada. */
+  simularSeguidas: () => Promise<void>
 }
+
+/** Limite de rodadas por clique em "Simular rodadas seguidas" (a temporada mais longa tem 42). */
+const MAX_RODADAS_SEGUIDAS = 45
 
 export function useRodada(
   liga: LigaResumo | null,
@@ -54,13 +60,35 @@ export function useRodada(
     setOcupado(true)
     setErro(null)
     try {
-      await repo.concluirRodada(liga.id, situacao.rodada, resultadosDaIA(situacao.faltamIA, (id) => porId.get(id), elenco))
+      await repo.concluirRodada(liga.id, situacao.rodada, resultadosDaIA(situacao.faltamIA, (id) => porId.get(id), elenco, partidas))
     } catch (e) {
       setErro(e instanceof Error ? e.message : 'Não deu para fechar a rodada.')
     } finally {
       setOcupado(false)
     }
-  }, [repo, liga, situacao, fichas, porId, elenco])
+  }, [repo, liga, situacao, fichas, porId, elenco, partidas])
+
+  const simularSeguidas = useCallback(async () => {
+    if (!liga || !situacao || !fichas) return
+    setOcupado(true)
+    setErro(null)
+    try {
+      let rodada = situacao.rodada
+      let todas: readonly Partida[] = partidas
+      for (let i = 0; i < MAX_RODADAS_SEGUIDAS; i++) {
+        const s = situacaoDaRodada(todas, rodada, humanos)
+        // Para no fim da temporada ou quando um tecnico tem jogo (ele joga ao vivo)
+        if (s.jogos.length === 0 || s.faltamTecnicos.length > 0) break
+        rodada = await repo.concluirRodada(liga.id, rodada, resultadosDaIA(s.faltamIA, (id) => porId.get(id), elenco, todas))
+        // As fases finais nascem no banco ao fechar a rodada: busca o calendario de novo
+        todas = await repo.listarPartidas(liga.id, liga.temporadaAtual)
+      }
+    } catch (e) {
+      setErro(e instanceof Error ? e.message : 'Não deu para simular as rodadas.')
+    } finally {
+      setOcupado(false)
+    }
+  }, [repo, liga, situacao, fichas, partidas, humanos, porId, elenco])
 
   const jogarPelaPrancheta = useCallback(
     async (jogos: readonly Partida[]) => {
@@ -69,7 +97,7 @@ export function useRodada(
       setErro(null)
       try {
         for (const p of jogos) {
-          const r = jogoPelaPranchetaDe(p, (id) => porId.get(id), elenco)
+          const r = jogoPelaPranchetaDe(p, (id) => porId.get(id), elenco, partidas)
           if (r) await repo.registrarPartida(p.id, r)
         }
       } catch (e) {
@@ -78,7 +106,7 @@ export function useRodada(
         setOcupado(false)
       }
     },
-    [repo, fichas, porId, elenco],
+    [repo, fichas, porId, elenco, partidas],
   )
 
   // Fecha sozinha quando o ultimo tecnico termina (uma tentativa por rodada neste navegador)
@@ -91,5 +119,5 @@ export function useRodada(
     void fechar()
   }, [pronta, rodada, fechar])
 
-  return { situacao, comTecnicos, ocupado, prontoParaSimular: !!fichas, erro, fechar, jogarPelaPrancheta }
+  return { situacao, comTecnicos, ocupado, prontoParaSimular: !!fichas, erro, fechar, jogarPelaPrancheta, simularSeguidas }
 }

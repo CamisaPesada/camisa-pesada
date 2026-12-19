@@ -435,3 +435,18 @@
 * Causa Raiz: a regra do elenco minimo vinha antes da regra da rodada na lista de prioridades.
 * Regra Preventiva: no Botao Guia, a acao com prazo (jogo da rodada atual) vem antes das pendencias sem prazo; teste de tela confere o texto do botao no dia do jogo.
 
+
+### [2026-12-19] - Placar do teste negativo com deslocamento de bits no hash
+* Sintoma: o teste da temporada local falhou com "Resultado inválido" logo na primeira rodada.
+* Causa Raiz: o placar inventado usava `(h >> 3) % 3` sobre um hash de 32 bits sem sinal; `>>` trata o numero como inteiro com sinal e devolveu gols negativos.
+* Regra Preventiva: com hash `uint32` (hashSeed), deslocar sempre com `>>>` (sem sinal) e conferir o intervalo do valor antes de usar.
+
+### [2026-12-19] - Tabela temporaria do teste nao vira linha de outra tabela
+* Sintoma: "cannot cast type jf to partidas" no teste de banco do fim de temporada.
+* Causa Raiz: a tabela temporaria `jf` tinha as colunas de `partidas` e mais duas (siglas); o PostgreSQL nao converte uma linha de tipo diferente.
+* Regra Preventiva: para chamar uma funcao que recebe `public.partidas`, buscar a linha na propria tabela (`select v from public.partidas v join jf ...`), nunca converter linha de tabela auxiliar.
+
+### [2026-12-19] - Chaveamento espremido na coluna lateral
+* Sintoma: na aba Liga & Mapa o selo "PASSOU" cobria a sigla do clube e "Rodadas 39 e 40" quebrava em 3 linhas.
+* Causa Raiz: o chaveamento usava 3 colunas lado a lado (semis, seta, final) dentro da coluna lateral de 380 px.
+* Regra Preventiva: componente da coluna lateral e desenhado em pilha (uma coluna) e conferido em captura de tela de computador e celular antes do PR; marca de vencedor e um icone pequeno, nunca um selo de texto dentro da linha.

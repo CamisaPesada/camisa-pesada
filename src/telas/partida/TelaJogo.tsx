@@ -15,6 +15,7 @@ import type { FichaAtributos } from '../../lib/atributos'
 import { jogadorParaPartida } from '../../lib/motor/amistoso'
 import type { Comando, Lado, ResultadoPartida } from '../../lib/motor/tipos'
 import { navegar } from '../../lib/rota'
+import { decisaoDoJogo, jogoDeIda, rotuloDoJogo } from '../../lib/temporada/fases'
 import { montarJogoOficial, pranchetaDoClube, registroDoMotor } from '../../lib/temporada/rodada'
 import type { Clube, Jogador, Partida } from '../../tipos/dominio'
 import { AoVivo } from './TelaAmistoso'
@@ -23,14 +24,25 @@ type Gravacao = { tipo: 'gravando' } | { tipo: 'gravado' } | { tipo: 'erro'; msg
 
 interface PropsMontado {
   partida: Partida
+  /** Jogos da temporada (a ida do mata-mata decide se a volta tem penaltis). */
+  todas: readonly Partida[]
   clubes: [Clube, Clube]
   meu: Clube
   jogadores: readonly Jogador[]
   fichas: ReadonlyMap<string, FichaAtributos>
 }
 
+/** Rotulo do placar de TV; na volta do mata-mata lembra o placar da ida (o que vale e o somado). */
+function rotuloComIda(partida: Partida, todas: readonly Partida[], clubes: readonly [Clube, Clube]): string {
+  const rotulo = rotuloDoJogo(partida, todas)
+  const ida = jogoDeIda(partida, todas)
+  if (!ida || ida.status !== 'encerrada') return rotulo
+  // Na ida o mando era o contrario
+  return `${rotulo} • Ida: ${clubes[1].sigla} ${ida.golsMandante} x ${ida.golsVisitante} ${clubes[0].sigla}`
+}
+
 /** Monta o jogo uma vez: atualizacoes da liga durante a partida nao mexem nos times. */
-function JogoOficialMontado({ partida, clubes, meu, jogadores, fichas }: PropsMontado) {
+function JogoOficialMontado({ partida, todas, clubes, meu, jogadores, fichas }: PropsMontado) {
   const { repo } = useJogo()
   const [minhaPrancheta] = usePrancheta(meu)
   const humano: Lado = clubes[0].id === meu.id ? 0 : 1
@@ -40,7 +52,11 @@ function JogoOficialMontado({ partida, clubes, meu, jogadores, fichas }: PropsMo
   const [montado] = useState(() => {
     const elenco = (c: Clube) => jogadores.filter((j) => j.clubeId === c.id).map((j) => jogadorParaPartida(j, fichas))
     const prancheta = (l: Lado) => (amigos ? pranchetaDoClube(clubes[l]) : l === humano ? minhaPrancheta : null)
-    return { ...montarJogoOficial(partida, clubes, [elenco(clubes[0]), elenco(clubes[1])], [prancheta(0), prancheta(1)]), clubes }
+    return {
+      ...montarJogoOficial(partida, clubes, [elenco(clubes[0]), elenco(clubes[1])], [prancheta(0), prancheta(1)], decisaoDoJogo(partida, todas)),
+      clubes,
+      rotulo: rotuloComIda(partida, todas, clubes),
+    }
   })
   const [gravacao, setGravacao] = useState<Gravacao | null>(null)
   const [ultimo, setUltimo] = useState<ResultadoPartida | null>(null)
@@ -88,11 +104,14 @@ function JogoOficialMontado({ partida, clubes, meu, jogadores, fichas }: PropsMo
 
   return (
     <AoVivo
-      {...montado}
+      times={montado.times}
+      ctx={montado.ctx}
+      uniformes={montado.uniformes}
+      clubes={montado.clubes}
       chave={`camisapesada_jogo_${partida.id}`}
       humano={humano}
       aoSair={sair}
-      rotulo={`Série ${partida.divisao} • Rodada ${partida.rodada}`}
+      rotulo={montado.rotulo}
       soAssistir={amigos}
       aoTerminar={gravar}
       rodapePosJogo={rodape}
@@ -130,7 +149,7 @@ export function TelaJogo({ ligaId, partidaId }: { ligaId: string; partidaId: str
   const { fichas, erro: erroFichas } = useFichasReais()
   const { partidas, carregando: carregandoJogos, erro: erroJogos } = usePartidas(ligaId, liga ? liga.temporadaAtual : null)
   // Guarda o jogo da primeira leitura: quando o resultado chega pelo tempo real a partida nao some da tela
-  const [emCampo, setEmCampo] = useState<{ partida: Partida; clubes: [Clube, Clube] } | null>(null)
+  const [emCampo, setEmCampo] = useState<{ partida: Partida; todas: readonly Partida[]; clubes: [Clube, Clube] } | null>(null)
 
   if (carregando || (liga && carregandoJogos) || (!fichas && !erroFichas)) return <Carregando texto="Entrando em campo" />
   const falha = erro ?? erroFichas ?? erroJogos
@@ -145,7 +164,7 @@ export function TelaJogo({ ligaId, partidaId }: { ligaId: string; partidaId: str
           <button type="button" className="botao-pixel fantasma !px-2 !py-1" onClick={() => navegar({ tela: 'sede', ligaId, aba: 'time' })}>
             <ArrowLeft size={12} strokeWidth={3} /> Voltar para a Sede
           </button>
-          <JogoOficialMontado partida={emCampo.partida} clubes={emCampo.clubes} meu={meu} jogadores={jogadores} fichas={fichas} />
+          <JogoOficialMontado partida={emCampo.partida} todas={emCampo.todas} clubes={emCampo.clubes} meu={meu} jogadores={jogadores} fichas={fichas} />
         </main>
         <Tutor tela="partida" />
       </div>
@@ -163,6 +182,6 @@ export function TelaJogo({ ligaId, partidaId }: { ligaId: string; partidaId: str
   const v = clubes.find((c) => c.id === partida.visitanteId)
   if (!m || !v) return <Aviso texto="Clube do jogo não encontrado." ligaId={ligaId} />
   // Primeira leitura valida: congela o jogo (setState durante a renderizacao, padrao do React para estado derivado)
-  setEmCampo({ partida, clubes: [m, v] })
+  setEmCampo({ partida, todas: partidas, clubes: [m, v] })
   return <Carregando texto="Entrando em campo" />
 }

@@ -2,11 +2,15 @@
 // e concluir_rodada do supabase_schema.sql (mesmas regras e mensagens), sobre o banco do navegador.
 // Diferenca conhecida: no modo local o jogador da venda forcada fica livre na hora (sem o Leilao da
 // Divida entre os amigos, que so existe no banco online).
-import { folhaSalarial, processarRodadaFinanceira } from '../lib/financas'
+import { DIVISOES } from '../lib/divisoes'
+import { folhaSalarial, premiacao, processarRodadaFinanceira } from '../lib/financas'
+import { completarElencosIA } from '../lib/mercado'
 import { hashSeed } from '../lib/prng'
 import { calendarioDaTemporada } from '../lib/temporada/calendario'
+import { divisaoConcluida, jogosDaProximaFase, penaltisDoRegistro, resultadoDaDivisao, trocasDaVirada, type JogoDeFase, type ResultadoDaDivisao } from '../lib/temporada/fases'
 import { MSG_TEMPORADA, moralDepoisDoJogo, resultadoValido } from '../lib/temporada/rodada'
-import type { Clube, Jogador, LancamentoExtrato, Liga, Partida, ResultadoParaGravar } from '../tipos/dominio'
+import { castigoSerieD, iaAposenta, jogadorDepoisDaVirada, podeAposentar, REGRAS_VIRADA } from '../lib/temporada/virada'
+import type { Clube, Divisao, Jogador, LancamentoExtrato, Liga, Partida, ResultadoParaGravar, TipoTrofeu, Trofeu } from '../tipos/dominio'
 import { gerarId } from './repositorio'
 
 export interface BaseTemporadaLocal {
@@ -17,6 +21,7 @@ export interface BaseTemporadaLocal {
   extrato?: Array<LancamentoExtrato & { clubeId: string }>
   /** "ligaId:temporada:rodada" das rodadas que ja tiveram as contas fechadas. */
   financasRodadas?: string[]
+  trofeus?: Trofeu[]
 }
 
 /** Calendario da temporada atual (uma vez so) e a rodada 1 aberta. */
@@ -25,34 +30,42 @@ export function gerarCalendario(base: BaseTemporadaLocal, liga: Liga): number {
   if (partidas.some((p) => p.ligaId === liga.id && p.temporada === liga.temporadaAtual)) return 0
   const clubes = base.clubes.filter((c) => c.ligaId === liga.id)
   const jogos = calendarioDaTemporada(clubes, liga.seed, liga.formato)
-  for (const j of jogos) {
-    partidas.push({
-      id: gerarId(),
-      ligaId: liga.id,
-      temporada: liga.temporadaAtual,
-      rodada: j.rodada,
-      divisao: j.divisao,
-      mandanteId: j.mandanteId,
-      visitanteId: j.visitanteId,
-      seed: hashSeed(liga.seed, 'partida', liga.temporadaAtual, j.divisao, j.rodada, j.mandanteId),
-      status: 'agendada',
-      golsMandante: 0,
-      golsVisitante: 0,
-      gols: [],
-      noturno: false,
-      automatico: false,
-      mvpNome: null,
-      mvpNota: null,
-    })
-  }
+  for (const j of jogos) partidas.push(novaPartida(liga, { ...j, fase: 'pontos_corridos', grupo: null }))
   liga.rodadaAtual = Math.max(liga.rodadaAtual, 1)
   return jogos.length
 }
 
-function gravarResultado(p: Partida, r: ResultadoParaGravar, mandante: Clube | undefined): void {
+function novaPartida(liga: Liga, j: JogoDeFase): Partida {
+  return {
+    id: gerarId(),
+    ligaId: liga.id,
+    temporada: liga.temporadaAtual,
+    rodada: j.rodada,
+    divisao: j.divisao,
+    fase: j.fase,
+    grupo: j.grupo,
+    mandanteId: j.mandanteId,
+    visitanteId: j.visitanteId,
+    seed: hashSeed(liga.seed, 'partida', liga.temporadaAtual, j.divisao, j.rodada, j.mandanteId),
+    status: 'agendada',
+    golsMandante: 0,
+    golsVisitante: 0,
+    penaltis: null,
+    gols: [],
+    noturno: false,
+    automatico: false,
+    mvpNome: null,
+    mvpNota: null,
+  }
+}
+
+const daTemporada = (base: BaseTemporadaLocal, liga: Liga) => (base.partidas ?? []).filter((p) => p.ligaId === liga.id && p.temporada === liga.temporadaAtual)
+
+function gravarResultado(p: Partida, r: ResultadoParaGravar, mandante: Clube | undefined, penaltis: [number, number] | null): void {
   p.status = 'encerrada'
   p.golsMandante = r.golsMandante
   p.golsVisitante = r.golsVisitante
+  p.penaltis = penaltis
   p.gols = r.gols.map((g) => ({ ...g }))
   p.automatico = r.automatico
   p.noturno = r.noturno && (mandante?.estadio.iluminacao ?? 1) >= 2
@@ -75,7 +88,9 @@ export function registrarPartida(base: BaseTemporadaLocal, partidaId: string, r:
   if (p.status === 'encerrada') throw new Error(MSG_TEMPORADA.jaTerminou)
   if (!liga || liga.status !== 'temporada' || p.temporada !== liga.temporadaAtual || p.rodada !== liga.rodadaAtual) throw new Error(MSG_TEMPORADA.foraDaRodada)
   if (!resultadoValido(r)) throw new Error(MSG_TEMPORADA.resultadoInvalido)
-  gravarResultado(p, r, mandante)
+  const pen = penaltisDoRegistro(p, daTemporada(base, liga), [r.golsMandante, r.golsVisitante], r.penaltis)
+  if (!pen.ok) throw new Error(MSG_TEMPORADA.faltamPenaltis)
+  gravarResultado(p, r, mandante, pen.penaltis)
   return { ...p }
 }
 
@@ -143,7 +158,9 @@ export function concluirRodada(
     if (!p) throw new Error(MSG_TEMPORADA.jogoDeOutraRodada)
     if (clube(p.mandanteId)?.donoId || clube(p.visitanteId)?.donoId) throw new Error(MSG_TEMPORADA.jogoDeTecnico)
     if (!resultadoValido(resultado)) throw new Error(MSG_TEMPORADA.resultadoInvalido)
-    if (p.status !== 'encerrada') gravarResultado(p, { ...resultado, automatico: true, mvpNome: null, mvpNota: null }, clube(p.mandanteId))
+    const pen = penaltisDoRegistro(p, daTemporada(base, liga), [resultado.golsMandante, resultado.golsVisitante], resultado.penaltis)
+    if (!pen.ok) throw new Error(MSG_TEMPORADA.faltamPenaltis)
+    if (p.status !== 'encerrada') gravarResultado(p, { ...resultado, automatico: true, mvpNome: null, mvpNota: null }, clube(p.mandanteId), pen.penaltis)
   }
   if (daRodada.some((p) => p.status !== 'encerrada')) throw new Error(MSG_TEMPORADA.faltamJogos)
   for (const p of daRodada) {
@@ -154,5 +171,156 @@ export function concluirRodada(
   }
   fecharContas(base, liga, rodada)
   liga.rodadaAtual = rodada + 1
+  avancarFases(base, liga)
   return liga.rodadaAtual
+}
+
+// ---------------------------------------------------------------- fases finais e fim de temporada
+// (temporada_proxima_fase, temporada_premiar_divisao e temporada_virar no banco)
+
+const NOMES_PODIO: readonly TipoTrofeu[] = ['campeao', 'vice', 'terceiro', 'quarto']
+const DESCRICAO_TROFEU: Readonly<Record<TipoTrofeu, string>> = {
+  campeao: 'Campeão',
+  vice: 'Vice-campeão',
+  terceiro: '3º lugar',
+  quarto: '4º lugar',
+  acesso: 'Acesso',
+}
+
+function resultadosDaTemporada(base: BaseTemporadaLocal, liga: Liga): ResultadoDaDivisao[] {
+  const clubes = base.clubes.filter((c) => c.ligaId === liga.id)
+  const nomes = new Map(clubes.map((c) => [c.id, c.nome]))
+  const partidas = daTemporada(base, liga)
+  return DIVISOES.map((d) =>
+    resultadoDaDivisao(
+      d,
+      clubes.filter((c) => c.divisao === d).map((c) => c.id),
+      partidas,
+      (id) => nomes.get(id) ?? '',
+    ),
+  )
+}
+
+/** Depois de fechar a rodada: fases novas, premiacao de quem terminou e o fim da temporada. */
+function avancarFases(base: BaseTemporadaLocal, liga: Liga): void {
+  const clubes = base.clubes.filter((c) => c.ligaId === liga.id)
+  const nomes = new Map(clubes.map((c) => [c.id, c.nome]))
+  const trofeus = (base.trofeus ??= [])
+  for (const d of DIVISOES) {
+    const partidas = daTemporada(base, liga)
+    const ids = clubes.filter((c) => c.divisao === d).map((c) => c.id)
+    for (const j of jogosDaProximaFase(d, ids, partidas, (id) => nomes.get(id) ?? '')) base.partidas?.push(novaPartida(liga, j))
+    const jaPremiada = trofeus.some((t) => t.ligaId === liga.id && t.temporada === liga.temporadaAtual && t.divisao === d)
+    if (jaPremiada || !partidas.some((p) => p.divisao === d) || !divisaoConcluida(d, partidas)) continue
+    const r = resultadoDaDivisao(d, ids, partidas, (id) => nomes.get(id) ?? '')
+    const trofeu = (clubeId: string, tipo: TipoTrofeu) =>
+      trofeus.push({ id: gerarId(), ligaId: liga.id, clubeId, temporada: liga.temporadaAtual, tipo, divisao: d, descricao: `${DESCRICAO_TROFEU[tipo]} da Série ${d}` })
+    r.podio.forEach((clubeId, i) => {
+      trofeu(clubeId, NOMES_PODIO[i])
+      const c = clubes.find((x) => x.id === clubeId)
+      if (!c?.donoId) return
+      const valor = premiacao(d, i + 1)
+      c.caixa += valor
+      ;(base.extrato ??= []).push({ id: gerarId(), clubeId, temporada: liga.temporadaAtual, rodada: null, tipo: 'premiacao', descricao: `Premiação: ${i + 1}º lugar`, valor, criadoEm: new Date().toISOString() })
+    })
+    for (const clubeId of r.sobem) trofeu(clubeId, 'acesso')
+  }
+  const partidas = daTemporada(base, liga)
+  if (DIVISOES.every((d) => divisaoConcluida(d, partidas)) && partidas.every((p) => p.status === 'encerrada')) liga.status = 'entre_temporadas'
+}
+
+/** O tecnico marca (ou desmarca) um veterano do proprio elenco para se aposentar na virada. */
+export function marcarAposentadoria(base: BaseTemporadaLocal, jogadorId: string, aposentar: boolean, uid: string | null): void {
+  if (!uid) throw new Error(MSG_TEMPORADA.entrar)
+  const j = base.jogadores.find((x) => x.id === jogadorId)
+  const clube = j?.clubeId ? base.clubes.find((c) => c.id === j.clubeId) : undefined
+  const liga = clube ? base.ligas.find((l) => l.id === clube.ligaId) : undefined
+  if (!j || !clube || clube.donoId !== uid) throw new Error(MSG_TEMPORADA.aposentarSoSeu)
+  if (liga?.status !== 'entre_temporadas') throw new Error(MSG_TEMPORADA.aposentarSoNoFim)
+  if (!podeAposentar(j.idade)) throw new Error(MSG_TEMPORADA.aposentarSoVeterano)
+  j.vaiAposentar = aposentar
+}
+
+/** O tecnico avisa que esta pronto para a temporada nova. */
+export function confirmarVirada(base: BaseTemporadaLocal, ligaId: string, uid: string | null): void {
+  const liga = base.ligas.find((l) => l.id === ligaId)
+  const clube = base.clubes.find((c) => c.ligaId === ligaId && c.donoId === uid)
+  if (!uid || !liga || !clube) throw new Error(MSG_TEMPORADA.soQuemJoga)
+  if (liga.status !== 'entre_temporadas') throw new Error(MSG_TEMPORADA.semFimDeTemporada)
+  clube.prontoTemporada = liga.temporadaAtual + 1
+}
+
+/** Sorteio da evolucao do jogador na virada (Regra R2: seed da liga, temporada e jogador). */
+export function sorteioDaEvolucao(seedLiga: number, temporada: number, jogadorId: string): number {
+  return hashSeed(seedLiga, 'evolucao', temporada, jogadorId) / 4294967296
+}
+
+/** Virada: aposentadorias, +1 ano e evolucao, IA completa os elencos, acesso/rebaixamento, castigo e calendario novo. */
+export function virarTemporada(base: BaseTemporadaLocal, ligaId: string, uid: string | null): number {
+  const liga = base.ligas.find((l) => l.id === ligaId)
+  if (!liga || !uid || liga.criadorId !== uid) throw new Error(MSG_TEMPORADA.soCriadorVira)
+  if (liga.status !== 'entre_temporadas') throw new Error(MSG_TEMPORADA.semFimDeTemporada)
+  const clubes = base.clubes.filter((c) => c.ligaId === ligaId)
+  const porId = new Map(clubes.map((c) => [c.id, c]))
+  const resultados = resultadosDaTemporada(base, liga)
+
+  // Aposentadorias: as marcadas pelos tecnicos e as da IA
+  const sai = new Set(
+    base.jogadores
+      .filter((j) => j.ligaId === ligaId)
+      .filter((j) => {
+        const c = j.clubeId ? porId.get(j.clubeId) : undefined
+        return c?.donoId ? !!j.vaiAposentar && podeAposentar(j.idade) : iaAposenta(j.idade, j.overall)
+      })
+      .map((j) => j.id),
+  )
+  base.jogadores = base.jogadores.filter((j) => !sai.has(j.id))
+
+  // +1 ano e evolucao
+  for (const j of base.jogadores.filter((x) => x.ligaId === ligaId)) {
+    Object.assign(j, jogadorDepoisDaVirada(j, sorteioDaEvolucao(liga.seed, liga.temporadaAtual, j.id)))
+    j.vaiAposentar = false
+  }
+
+  // Acesso e rebaixamento: quem cai troca de divisao e de vaga com quem sobe
+  for (const t of trocasDaVirada(resultados)) {
+    const desce = porId.get(t.desce)
+    const sobe = porId.get(t.sobe)
+    if (!desce || !sobe) continue
+    const vaga = desce.vaga
+    desce.divisao = t.para
+    desce.vaga = sobe.vaga
+    sobe.divisao = t.de
+    sobe.vaga = vaga
+  }
+
+  // Serie D: ficam na C; o clube de tecnico paga o castigo
+  for (const id of resultados.flatMap((r) => r.serieD)) {
+    const c = porId.get(id)
+    if (!c?.donoId) continue
+    const multa = castigoSerieD(c.caixa)
+    c.caixa -= multa
+    c.moral = REGRAS_VIRADA.castigoMoral
+    if (multa > 0) {
+      ;(base.extrato ??= []).push({ id: gerarId(), clubeId: c.id, temporada: liga.temporadaAtual, rodada: null, tipo: 'castigo', descricao: 'Castigo da Série D (30% do caixa)', valor: -multa, criadoEm: new Date().toISOString() })
+    }
+  }
+
+  // A IA completa os elencos com os livres (o mais forte escolhe antes)
+  const livres = base.jogadores.filter((j) => j.ligaId === ligaId && j.clubeId === null)
+  const destino = completarElencosIA(
+    clubes.filter((c) => !c.donoId).map((c) => ({ id: c.id, divisao: c.divisao as Divisao, vaga: c.vaga, elenco: base.jogadores.filter((j) => j.clubeId === c.id) })),
+    livres,
+  )
+  for (const j of livres) {
+    const novo = destino.get(j.id)
+    if (novo) j.clubeId = novo
+  }
+
+  for (const c of clubes) c.prontoTemporada = null
+  liga.temporadaAtual += 1
+  liga.rodadaAtual = 0
+  liga.status = 'temporada'
+  gerarCalendario(base, liga)
+  return liga.temporadaAtual
 }

@@ -46,6 +46,11 @@ function proximaAcao({ liga, clube, souCriador, elenco, abaAtual, partidas }: Pr
     if (abaAtual !== 'time') return { texto: 'Jogar Rodada', executar: () => navegar({ tela: 'sede', ligaId: liga.id, aba: 'time' }) }
     return { texto: 'Jogar Rodada', executar: () => navegar({ tela: 'jogo', ligaId: liga.id, partidaId: meuJogo.id }) }
   }
+  // Fim da temporada: aposentadorias, "Estou pronto" e a virada ficam no card da Sede
+  if (liga.status === 'entre_temporadas') {
+    if (abaAtual !== 'time') return { texto: 'Fim de Temporada', executar: () => navegar({ tela: 'sede', ligaId: liga.id, aba: 'time' }) }
+    return { texto: 'Ver Chaveamento', executar: () => navegar({ tela: 'sede', ligaId: liga.id, aba: 'liga' }) }
+  }
   if (liga.status === 'mercado' || elenco.length < ELENCO_MINIMO) {
     if (abaAtual === 'mercado') return { texto: 'Ver meu Elenco', executar: () => navegar({ tela: 'sede', ligaId: liga.id, aba: 'time' }) }
     return { texto: 'Ir para o Mercado', executar: () => navegar({ tela: 'sede', ligaId: liga.id, aba: 'mercado' }) }

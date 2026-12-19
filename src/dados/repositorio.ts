@@ -18,6 +18,7 @@ import type {
   Perfil,
   PlanoEmprestimo,
   ResultadoParaGravar,
+  Trofeu,
 } from '../tipos/dominio'
 
 export interface Repositorio {
@@ -97,6 +98,15 @@ export interface Repositorio {
   concluirRodada(ligaId: string, rodada: number, resultadosIA: ReadonlyArray<{ partidaId: string; resultado: ResultadoParaGravar }>): Promise<number>
   /** Assina mudancas nos jogos da liga. Retorna a funcao de cancelamento. */
   ouvirPartidas(ligaId: string, aoMudar: () => void): () => void
+  // ---- Fim de temporada ----
+  /** Trofeus de todas as temporadas da liga (Sala de Trofeus e Historico de Campeoes). */
+  listarTrofeus(ligaId: string): Promise<Trofeu[]>
+  /** Fim de temporada: o tecnico marca (ou desmarca) um veterano (34+) do proprio elenco para se aposentar. */
+  marcarAposentadoria(jogadorId: string, aposentar: boolean): Promise<void>
+  /** Fim de temporada: o tecnico avisa que esta pronto para a temporada nova. */
+  confirmarVirada(ligaId: string): Promise<void>
+  /** Criador: comeca a temporada nova (aposentadorias, evolucao, acesso/rebaixamento, calendario). */
+  virarTemporada(ligaId: string): Promise<number>
 }
 
 const ALFABETO_CODIGO = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789'

@@ -335,6 +335,16 @@ export function ManualCartola() {
               liga pode jogar pela Prancheta os jogos de quem sumiu. Desempate na tabela: vitórias, saldo, gols pró,
               confronto direto e ordem alfabética.
             </Topico>
+            <Topico titulo="Fases finais e fim de temporada">
+              Séries A e B: os 4 primeiros dos pontos corridos jogam o Mata-Mata (1º x 4º e 2º x 3º, depois a final), em
+              ida e volta. A melhor campanha decide em casa; empate no placar somado vai direto para os pênaltis no jogo de
+              volta. Série C: os 8 melhores formam 2 grupos de 4 (ida e volta); os 2 primeiros de cada grupo sobem e os
+              líderes fazem a final. Campeão, vice, 3º e 4º ganham taça e premiação. Os 2 últimos da 1ª fase da C caem
+              para a zona da Série D: o clube continua na C, mas perde 30% do caixa e a moral vai para 30. No fim da
+              temporada, cada técnico escolhe quais veteranos (34 anos ou mais) se aposentam e clica em Estou pronto; o
+              criador começa a temporada nova. Na virada todos fazem mais 1 ano: os jovens crescem até o Potencial, de 25
+              a 34 anos o jogador fica estável (ou sobe 1) e a partir dos 35 perde força.
+            </Topico>
             <Topico titulo="Amistoso e Treino de pênaltis">
               Na Sede (card Prancheta e amistoso), teste seus planos contra qualquer clube da liga, em casa ou fora, sem
               valer pontos nem dinheiro. O Treino de pênaltis vai direto para a marca da cal.

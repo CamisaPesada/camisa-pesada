@@ -7,6 +7,7 @@ import { EscudoPixel } from '../../componentes/EscudoPixel'
 import type { RodadaNaTela } from '../../contexto/useRodada'
 import { navegar } from '../../lib/rota'
 import { som } from '../../lib/som'
+import { jogoDeIda, rotuloDoJogo } from '../../lib/temporada/fases'
 import { proximoJogo, tipoDeJogo, ultimaRodada } from '../../lib/temporada/rodada'
 import type { Clube, LigaResumo, Partida } from '../../tipos/dominio'
 
@@ -32,6 +33,30 @@ function Placar({ partida, porId, destaque }: { partida: Partida; porId: Readonl
       {nome(v)}
       <EscudoPixel escudo={v.escudo} escala={1} />
     </span>
+  )
+}
+
+/** O que esta em jogo: fase, placar da ida e a regra do mata-mata. */
+function FaseDoJogo({ partida, partidas, porId }: { partida: Partida; partidas: readonly Partida[]; porId: ReadonlyMap<string, Clube> }) {
+  if (partida.fase === 'pontos_corridos') return <p className="font-texto text-[14px]">Vale 3 pontos. Ao vivo você muda a postura, faz as trocas e usa as cartas.</p>
+  const ida = jogoDeIda(partida, partidas)
+  const sigla = (id: string) => porId.get(id)?.sigla ?? '???'
+  return (
+    <div className="space-y-1 font-texto text-[14px]">
+      <p>
+        <span className="selo-pixel mr-2 !bg-ouro-vivo !text-sombra">{rotuloDoJogo(partida, partidas).replace(`Série ${partida.divisao} • `, '').toUpperCase()}</span>
+        {partida.fase === 'segunda_fase'
+          ? 'Vale 3 pontos no grupo: os 2 primeiros sobem para a Série B e o líder vai à final.'
+          : ida
+            ? 'Jogo de volta: vale o placar somado. Empate no somado vai direto para os pênaltis.'
+            : 'Jogo de ida: na volta, em casa, joga quem fez a melhor campanha.'}
+      </p>
+      {ida && ida.status === 'encerrada' && (
+        <p className="text-apagado">
+          Na ida: {sigla(ida.mandanteId)} {ida.golsMandante} x {ida.golsVisitante} {sigla(ida.visitanteId)}
+        </p>
+      )}
+    </div>
   )
 }
 
@@ -102,7 +127,7 @@ export function CardRodada({ clube, liga, clubes, partidas, rodada, souCriador }
           </>
         ) : (
           <>
-            <p className="font-texto text-[14px]">Vale 3 pontos. Ao vivo você muda a postura, faz as trocas e usa as cartas.</p>
+            <FaseDoJogo partida={meuJogo} partidas={partidas} porId={porId} />
             <div className="flex flex-wrap items-center gap-2">
               <button type="button" className="botao-pixel verde grande" onClick={() => abrirJogo(meuJogo)}>
                 <Play size={16} strokeWidth={3} /> Jogar ao vivo
@@ -136,7 +161,7 @@ export function CardRodada({ clube, liga, clubes, partidas, rodada, souCriador }
         ) : (
           <p className="font-texto text-[15px]">
             Seu clube não joga na rodada {situacao.rodada}
-            {comTecnicos ? '.' : ': só tem jogos da IA (a 1ª fase da sua série já acabou e as outras séries seguem).'}
+            {comTecnicos ? '.' : ': só tem jogos da IA (a sua série terminou a fase dela e as outras seguem).'}
           </p>
         )}
         {faltam.length > 0 && (
@@ -158,9 +183,21 @@ export function CardRodada({ clube, liga, clubes, partidas, rodada, souCriador }
           <p className="font-texto text-[14px] text-apagado">{ocupado ? 'Fechando a rodada: placares da IA, moral e caixa...' : 'Todos jogaram. A rodada fecha em instantes.'}</p>
         )}
         {(!comTecnicos || (faltam.length === 0 && erro)) && (
-          <button type="button" className="botao-pixel verde" disabled={ocupado || !rodada.prontoParaSimular} onClick={() => void rodada.fechar()}>
-            <FastForward size={14} strokeWidth={3} /> {comTecnicos ? 'Fechar a rodada' : `Simular a rodada ${situacao.rodada}`}
-          </button>
+          <div className="flex flex-wrap items-center gap-2">
+            <button type="button" className="botao-pixel verde" disabled={ocupado || !rodada.prontoParaSimular} onClick={() => void rodada.fechar()}>
+              <FastForward size={14} strokeWidth={3} /> {comTecnicos ? 'Fechar a rodada' : `Simular a rodada ${situacao.rodada}`}
+            </button>
+            {!comTecnicos && (
+              <button type="button" className="botao-pixel azul" disabled={ocupado || !rodada.prontoParaSimular} onClick={() => void rodada.simularSeguidas()}>
+                <FastForward size={14} strokeWidth={3} /> Simular rodadas seguidas
+              </button>
+            )}
+          </div>
+        )}
+        {!comTecnicos && (
+          <p className="font-texto text-[12px] text-apagado">
+            {ocupado ? 'Simulando: placares da IA, fases finais e caixa...' : 'As rodadas seguidas param sozinhas no próximo jogo de um técnico ou no fim da temporada.'}
+          </p>
         )}
       </div>
     )
@@ -168,11 +205,9 @@ export function CardRodada({ clube, liga, clubes, partidas, rodada, souCriador }
     corpo = (
       <div className="space-y-2">
         <p className="flex items-center gap-2 font-texto text-[15px]">
-          <Trophy size={16} className="text-ouro" /> Fim dos pontos corridos da temporada {liga.temporadaAtual}!
+          <Trophy size={16} className="text-ouro" /> Rodada {liga.rodadaAtual} sem jogos marcados.
         </p>
-        <p className="font-texto text-[14px] text-apagado">
-          A 2ª fase da Série C, o Mata-Mata do G4, a premiação e a virada de temporada são o próximo passo do jogo. A tabela final está na aba Liga & Mapa.
-        </p>
+        <p className="font-texto text-[14px] text-apagado">A próxima fase nasce quando a anterior termina. O chaveamento está na aba Liga & Mapa.</p>
       </div>
     )
   }

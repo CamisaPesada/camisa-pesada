@@ -12,6 +12,7 @@ import type {
   Divisao,
   Escudo,
   EstadoMercado,
+  FasePartida,
   FormatoLiga,
   Jogador,
   LeilaoMercado,
@@ -31,6 +32,7 @@ import type {
   RodadaMercado,
   StatusLiga,
   StatusPartida,
+  TipoTrofeu,
   TracoRPG,
   Uniforme,
 } from '../tipos/dominio'
@@ -65,6 +67,7 @@ interface LinhaClube {
   eh_ia: boolean
   real_id: string | null
   forca_real: number | null
+  pronto_temporada?: number | null
   divisao: Divisao
   vaga: number
   nome: string
@@ -124,6 +127,7 @@ interface LinhaJogador {
   valor_mercado: number | string
   origem: OrigemJogador
   real_id: string | null
+  vai_aposentar?: boolean | null
 }
 
 function ligaDoBanco(l: LinhaLiga): LigaResumo {
@@ -187,6 +191,7 @@ function clubeDoBanco(c: LinhaClube): Clube {
     pressaoArquibancada: c.pressao_arquibancada,
     rituaisUsados: c.rituais_usados ?? [],
     encerrouCompras: c.encerrou_compras ?? false,
+    prontoTemporada: c.pronto_temporada ?? null,
     obra: c.obra_setor ? { setor: c.obra_setor, rodadasRestantes: c.obra_rodadas_restantes ?? 0 } : null,
     emprestimo: c.emprestimo_plano
       ? {
@@ -209,12 +214,16 @@ interface LinhaPartida {
   temporada: number
   rodada: number
   divisao: Divisao
+  fase: FasePartida
+  grupo: number | null
   mandante_id: string
   visitante_id: string
   seed: number | string
   status: StatusPartida
   gols_mandante: number
   gols_visitante: number
+  penaltis_mandante: number | null
+  penaltis_visitante: number | null
   eventos: unknown
   noturno: boolean
   automatico: boolean | null
@@ -223,7 +232,8 @@ interface LinhaPartida {
 }
 
 /** Colunas que a tela usa (sem stats, notas, comandos e escalacoes, que pesam). */
-const COLUNAS_PARTIDA = 'id, liga_id, temporada, rodada, divisao, mandante_id, visitante_id, seed, status, gols_mandante, gols_visitante, eventos, noturno, automatico, mvp_nome, mvp_nota'
+const COLUNAS_PARTIDA =
+  'id, liga_id, temporada, rodada, divisao, fase, grupo, mandante_id, visitante_id, seed, status, gols_mandante, gols_visitante, penaltis_mandante, penaltis_visitante, eventos, noturno, automatico, mvp_nome, mvp_nota'
 
 function partidaDoBanco(p: LinhaPartida): Partida {
   return {
@@ -232,18 +242,31 @@ function partidaDoBanco(p: LinhaPartida): Partida {
     temporada: p.temporada,
     rodada: p.rodada,
     divisao: p.divisao,
+    fase: p.fase,
+    grupo: p.grupo ?? null,
     mandanteId: p.mandante_id,
     visitanteId: p.visitante_id,
     seed: Number(p.seed),
     status: p.status,
     golsMandante: p.gols_mandante,
     golsVisitante: p.gols_visitante,
+    penaltis: p.penaltis_mandante === null || p.penaltis_visitante === null ? null : [p.penaltis_mandante, p.penaltis_visitante],
     gols: lerGols(p.eventos),
     noturno: p.noturno,
     automatico: p.automatico ?? false,
     mvpNome: p.mvp_nome,
     mvpNota: p.mvp_nota === null ? null : Number(p.mvp_nota),
   }
+}
+
+interface LinhaTrofeu {
+  id: string
+  liga_id: string
+  clube_id: string
+  temporada: number
+  tipo: TipoTrofeu
+  divisao: Divisao
+  descricao: string
 }
 
 interface LinhaExtrato {
@@ -293,6 +316,7 @@ function jogadorDoBanco(j: LinhaJogador): Jogador {
     valorMercado: Number(j.valor_mercado),
     origem: j.origem,
     realId: j.real_id ?? null,
+    vaiAposentar: j.vai_aposentar ?? false,
   }
 }
 
@@ -688,6 +712,28 @@ export function criarRepoSupabase(): Repositorio {
       }
     },
 
+    async listarTrofeus(ligaId) {
+      const { data, error } = await sb.from('trofeus').select('id, liga_id, clube_id, temporada, tipo, divisao, descricao').eq('liga_id', ligaId).order('temporada').order('divisao')
+      if (error) throw erroAmigavel(error)
+      return (data as LinhaTrofeu[]).map((t) => ({ id: t.id, ligaId: t.liga_id, clubeId: t.clube_id, temporada: t.temporada, tipo: t.tipo, divisao: t.divisao, descricao: t.descricao }))
+    },
+
+    async marcarAposentadoria(jogadorId, aposentar) {
+      const { error } = await sb.rpc('marcar_aposentadoria', { p_jogador: jogadorId, p_aposentar: aposentar })
+      if (error) throw erroAmigavel(error)
+    },
+
+    async confirmarVirada(ligaId) {
+      const { error } = await sb.rpc('confirmar_virada', { p_liga: ligaId })
+      if (error) throw erroAmigavel(error)
+    },
+
+    async virarTemporada(ligaId) {
+      const { data, error } = await sb.rpc('virar_temporada', { p_liga: ligaId })
+      if (error) throw erroAmigavel(error)
+      return Number(data)
+    },
+
     async definirArquetipo(clubeId, arquetipo) {
       const { data, error } = await sb.rpc('definir_arquetipo', { p_clube: clubeId, p_arquetipo: arquetipo })
       if (error) throw erroAmigavel(error)
@@ -710,7 +756,7 @@ export function criarRepoSupabase(): Repositorio {
       for (let inicio = 0; ; inicio += TAMANHO_PAGINA) {
         const { data, error } = await sb
           .from('jogadores')
-          .select('id, liga_id, clube_id, nome, posicao, overall, potencial, idade, tracos, preco_base, salario, valor_mercado, origem, real_id')
+          .select('id, liga_id, clube_id, nome, posicao, overall, potencial, idade, tracos, preco_base, salario, valor_mercado, origem, real_id, vai_aposentar')
           .eq('liga_id', ligaId)
           .order('overall', { ascending: false })
           .order('id')

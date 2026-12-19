@@ -19,7 +19,7 @@ import {
   problemaParaComecarObra,
   simularEmprestimo,
 } from '../lib/financas'
-import type { Clube, Jogador, LancamentoExtrato, Liga, LigaResumo, NovaLiga, Partida, Perfil } from '../tipos/dominio'
+import type { Clube, Jogador, LancamentoExtrato, Liga, LigaResumo, NovaLiga, Partida, Perfil, Trofeu } from '../tipos/dominio'
 import { carregarBanco } from './bancoReal'
 import * as mercadoLocal from './mercadoLocal'
 import * as temporadaLocal from './temporadaLocal'
@@ -48,6 +48,8 @@ interface BancoLocal {
   partidas?: Partida[]
   /** Rodadas com as contas ja fechadas ("ligaId:temporada:rodada"). */
   financasRodadas?: string[]
+  /** Sala de Trofeus (Marco 5d; bancos antigos nao tem). */
+  trofeus?: Trofeu[]
 }
 
 function lerBanco(): BancoLocal {
@@ -591,7 +593,8 @@ export function criarRepoLocal(): Repositorio {
       return (banco.partidas ?? [])
         .filter((p) => p.ligaId === ligaId && p.temporada === temporada)
         .sort((a, b) => a.rodada - b.rodada || a.divisao.localeCompare(b.divisao))
-        .map((p) => ({ ...p, gols: p.gols.map((g) => ({ ...g })) }))
+        // Jogos de bancos locais anteriores ao Marco 5d nao tem fase, grupo nem penaltis
+        .map((p) => ({ ...p, fase: p.fase ?? 'pontos_corridos', grupo: p.grupo ?? null, penaltis: p.penaltis ?? null, gols: p.gols.map((g) => ({ ...g })) }))
     },
     async salvarPrancheta(clubeId, prancheta) {
       const uid = perfilDaSessao()
@@ -619,6 +622,29 @@ export function criarRepoLocal(): Repositorio {
     },
     ouvirPartidas(ligaId, aoMudar) {
       return this.ouvirLiga(ligaId, aoMudar)
+    },
+    async listarTrofeus(ligaId) {
+      return (lerBanco().trofeus ?? []).filter((t) => t.ligaId === ligaId).map((t) => ({ ...t }))
+    },
+    async marcarAposentadoria(jogadorId, aposentar) {
+      const banco = lerBanco()
+      temporadaLocal.marcarAposentadoria(banco, jogadorId, aposentar, perfilDaSessao())
+      gravarBanco(banco)
+      const j = banco.jogadores.find((x) => x.id === jogadorId)
+      if (j) avisarMudanca(j.ligaId)
+    },
+    async confirmarVirada(ligaId) {
+      const banco = lerBanco()
+      temporadaLocal.confirmarVirada(banco, ligaId, perfilDaSessao())
+      gravarBanco(banco)
+      avisarMudanca(ligaId)
+    },
+    async virarTemporada(ligaId) {
+      const banco = lerBanco()
+      const nova = temporadaLocal.virarTemporada(banco, ligaId, perfilDaSessao())
+      gravarBanco(banco)
+      avisarMudanca(ligaId)
+      return nova
     },
     async listarExtrato(clubeId, temporada) {
       const banco = lerBanco()

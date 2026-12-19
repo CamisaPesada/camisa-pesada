@@ -12,9 +12,11 @@ import { completarComABase, contextoDoAmistoso, forcaEstimada, lerPrancheta, mon
 import { escalarNaFormacao, melhorFormacao } from '../motor/escalacao'
 import { simularPartida } from '../motor/partida'
 import { jogoRapido } from '../motor/rapido'
-import type { Comando, JogadorPartida, Lado, ResultadoPartida, TimePartida } from '../motor/tipos'
+import type { Comando, ContextoPartida, JogadorPartida, Lado, ResultadoPartida, TimePartida } from '../motor/tipos'
+import { criarRng, hashSeed } from '../prng'
+import { decisaoDoJogo, importanciaDoJogo, tabelaPontosCorridos } from './fases'
 import type { Arquetipo, Clube, Divisao, GolDaPartida, Partida, ResultadoParaGravar } from '../../tipos/dominio'
-import { classificar, type LinhaClassificacao } from './classificacao'
+import type { LinhaClassificacao } from './classificacao'
 
 // ---------------------------------------------------------------- moral
 
@@ -38,7 +40,13 @@ export function jogoNoturno(seed: number, mandante: Clube): boolean {
 // ---------------------------------------------------------------- IA x IA
 
 /** Placar de um IA x IA pela formula rapida (os 11 que a escalacao automatica poria em campo). */
-export function jogarIAxIA(partida: Pick<Partida, 'seed'>, mandante: Clube, visitante: Clube, elencos: readonly [readonly JogadorPartida[], readonly JogadorPartida[]]): ResultadoParaGravar {
+export function jogarIAxIA(
+  partida: Pick<Partida, 'seed'>,
+  mandante: Clube,
+  visitante: Clube,
+  elencos: readonly [readonly JogadorPartida[], readonly JogadorPartida[]],
+  decisao: ContextoPartida['decisao'] = null,
+): ResultadoParaGravar {
   const time = (c: Clube, elenco: readonly JogadorPartida[]) => {
     const completo = completarComABase(c.id, elenco)
     const formacao = melhorFormacao(completo)
@@ -47,9 +55,12 @@ export function jogarIAxIA(partida: Pick<Partida, 'seed'>, mandante: Clube, visi
   const times = [time(mandante, elencos[0]), time(visitante, elencos[1])] as const
   const r = jogoRapido([times[0], times[1]], partida.seed, bonusMandante())
   const nomes = new Map([...times[0].titulares, ...times[1].titulares].map((j) => [j.id, j.nome]))
+  // Volta do mata-mata empatada no placar somado: penaltis
+  const empatado = decisao?.penaltis && r.placar[0] + decisao.agregado[0] === r.placar[1] + decisao.agregado[1]
   return {
     golsMandante: r.placar[0],
     golsVisitante: r.placar[1],
+    penaltis: empatado ? penaltisDaIA(partida.seed, [times[0].titulares, times[1].titulares]) : null,
     gols: r.gols.map((g) => ({ minuto: g.minuto, time: g.time, jogadorId: g.jogadorId, nome: nomes.get(g.jogadorId) ?? '', assistenciaId: g.assistenciaId })),
     noturno: jogoNoturno(partida.seed, mandante),
     automatico: true,
@@ -57,6 +68,45 @@ export function jogarIAxIA(partida: Pick<Partida, 'seed'>, mandante: Clube, visi
     mvpNota: null,
     comandos: [],
   }
+}
+
+/** Numeros da disputa de penaltis rapida (IA x IA): chance de gol de cada cobranca. */
+export const PENALTIS_RAPIDOS = { base: 0.75, pesoBatedor: 1 / 200, pesoGoleiro: 1 / 250, minimo: 0.5, maximo: 0.92, cobrancas: 5, limite: 40 } as const
+
+/**
+ * Disputa de penaltis sem tela (IA x IA): os 5 melhores batedores de cada lado contra o goleiro rival,
+ * 5 cobrancas e depois alternadas ate alguem errar. Sempre tem vencedor (Regra R2: pela seed do jogo).
+ */
+export function penaltisDaIA(seed: number, titulares: readonly [readonly JogadorPartida[], readonly JogadorPartida[]]): [number, number] {
+  const P = PENALTIS_RAPIDOS
+  const rng = criarRng(hashSeed(seed, 'penaltis-rapidos'))
+  const batedores = titulares.map((t) => [...t].filter((j) => j.posicao !== 'GOL').sort((a, b) => b.ficha.cobrancaDePenalti - a.ficha.cobrancaDePenalti || a.id.localeCompare(b.id)))
+  const goleiro = titulares.map((t) => t.find((j) => j.posicao === 'GOL')?.ficha.defesaDePenalti ?? 40)
+  const chance = (l: 0 | 1, i: number) => {
+    const lista = batedores[l]
+    const cobranca = lista.length ? lista[i % Math.min(lista.length, 11)].ficha.cobrancaDePenalti : 40
+    return Math.min(P.maximo, Math.max(P.minimo, P.base + (cobranca - 60) * P.pesoBatedor - (goleiro[1 - l] - 60) * P.pesoGoleiro))
+  }
+  const placar: [number, number] = [0, 0]
+  for (let i = 0; i < P.cobrancas; i++) {
+    for (const l of [0, 1] as const) {
+      if (rng.chance(chance(l, i))) placar[l]++
+      // Acabou antes: quem esta atras nao alcanca mais com as cobrancas que restam
+      const restam0 = P.cobrancas - (i + 1)
+      const restam1 = P.cobrancas - (l === 1 ? i + 1 : i)
+      if (placar[0] + restam0 < placar[1] || placar[1] + restam1 < placar[0]) return placar
+    }
+  }
+  for (let i = P.cobrancas; i < P.limite; i++) {
+    const a = rng.chance(chance(0, i))
+    const b = rng.chance(chance(1, i))
+    if (a) placar[0]++
+    if (b) placar[1]++
+    if (a !== b) return placar
+  }
+  // Ninguem errou em 40 cobrancas (quase impossivel): o mandante (melhor campanha) leva por um
+  placar[0]++
+  return placar
 }
 
 // ---------------------------------------------------------------- motor completo
@@ -74,6 +124,7 @@ export function registroDoMotor(r: ResultadoPartida, noturno: boolean, automatic
   return {
     golsMandante: r.placar[0],
     golsVisitante: r.placar[1],
+    penaltis: r.penaltis ? [r.penaltis[0], r.penaltis[1]] : null,
     gols: golsDoMotor(r),
     noturno,
     automatico,
@@ -85,10 +136,11 @@ export function registroDoMotor(r: ResultadoPartida, noturno: boolean, automatic
 
 /** Times e contexto de um jogo valendo pontos (sem penaltis: empate e empate). */
 export function montarJogoOficial(
-  partida: Pick<Partida, 'seed'>,
+  partida: Pick<Partida, 'seed'> & Partial<Pick<Partida, 'fase'>>,
   clubes: readonly [Clube, Clube],
   elencos: readonly [readonly JogadorPartida[], readonly JogadorPartida[]],
   pranchetas: readonly [Prancheta | null, Prancheta | null],
+  decisao: ContextoPartida['decisao'] = null,
 ) {
   const uniformes = uniformesDoJogo(clubes[0], clubes[1])
   const forcas = [forcaEstimada(clubes[0].id, elencos[0]), forcaEstimada(clubes[1].id, elencos[1])]
@@ -102,18 +154,20 @@ export function montarJogoOficial(
       uniforme: uniformes[l],
     }),
   ) as [TimePartida, TimePartida]
-  const ctx = contextoDoAmistoso(partida.seed, clubes[0], false)
+  // Volta do mata-mata: penaltis se o placar somado empatar (sem prorrogacao)
+  const ctx: ContextoPartida = { ...contextoDoAmistoso(partida.seed, clubes[0], false), decisao, importancia: importanciaDoJogo({ fase: partida.fase ?? 'pontos_corridos' }) }
   return { times, ctx, uniformes }
 }
 
 /** Jogo pela Prancheta e o Auxiliar dos dois lados (amigos x amigos, ou o tecnico que nao jogou). */
 export function jogarPelaPrancheta(
-  partida: Pick<Partida, 'seed'>,
+  partida: Pick<Partida, 'seed'> & Partial<Pick<Partida, 'fase'>>,
   clubes: readonly [Clube, Clube],
   elencos: readonly [readonly JogadorPartida[], readonly JogadorPartida[]],
   pranchetas: readonly [Prancheta | null, Prancheta | null],
+  decisao: ContextoPartida['decisao'] = null,
 ): ResultadoParaGravar {
-  const { times, ctx } = montarJogoOficial(partida, clubes, elencos, pranchetas)
+  const { times, ctx } = montarJogoOficial(partida, clubes, elencos, pranchetas, decisao)
   return registroDoMotor(simularPartida(times, ctx), ctx.clima.horario === 'noite', true, [])
 }
 
@@ -179,10 +233,17 @@ export const MSG_TEMPORADA = {
   jogoDeTecnico: 'Jogo de técnico não entra no fechamento da rodada.',
   faltamJogos: 'Ainda faltam jogos nesta rodada.',
   soTecnicoPrancheta: 'Só o técnico do clube mexe na prancheta.',
+  faltamPenaltis: 'Empate no placar somado: o jogo de volta precisa dos pênaltis.',
+  semFimDeTemporada: 'A temporada ainda não terminou.',
+  soCriadorVira: 'Só o criador da liga começa a temporada nova.',
+  aposentarSoNoFim: 'A aposentadoria é decidida no fim da temporada.',
+  aposentarSoVeterano: 'Só jogadores de 34 anos ou mais podem se aposentar.',
+  aposentarSoSeu: 'Só o técnico do clube decide quem se aposenta.',
 } as const
 
 export const MAX_GOLS_NO_JOGO = 30
 export const MAX_COMANDOS_NO_JOGO = 300
+export const MAX_PENALTIS = 40
 
 /** O resultado faz sentido? (temporada_resultado_valido no banco) */
 export function resultadoValido(r: ResultadoParaGravar): boolean {
@@ -194,7 +255,8 @@ export function resultadoValido(r: ResultadoParaGravar): boolean {
     r.gols.length === r.golsMandante + r.golsVisitante &&
     Array.isArray(r.comandos) &&
     r.comandos.length <= MAX_COMANDOS_NO_JOGO &&
-    (r.mvpNota === null || (r.mvpNota >= 0 && r.mvpNota <= 10))
+    (r.mvpNota === null || (r.mvpNota >= 0 && r.mvpNota <= 10)) &&
+    (r.penaltis === null || (r.penaltis.length === 2 && r.penaltis.every((n) => Number.isInteger(n) && n >= 0 && n <= MAX_PENALTIS) && r.penaltis[0] !== r.penaltis[1]))
   )
 }
 
@@ -213,39 +275,45 @@ export function resultadosDaIA(
   jogos: readonly Partida[],
   clube: (id: string) => Clube | undefined,
   elenco: (clubeId: string) => readonly JogadorPartida[],
+  todas: readonly Partida[] = jogos,
 ): Array<{ partidaId: string; resultado: ResultadoParaGravar }> {
   return jogos.flatMap((p) => {
     const m = clube(p.mandanteId)
     const v = clube(p.visitanteId)
     if (!m || !v) return []
-    return [{ partidaId: p.id, resultado: jogarIAxIA(p, m, v, [elenco(m.id), elenco(v.id)]) }]
+    return [{ partidaId: p.id, resultado: jogarIAxIA(p, m, v, [elenco(m.id), elenco(v.id)], decisaoDoJogo(p, todas)) }]
   })
 }
 
 /** Jogo de tecnico sem ninguem no comando (amigos x amigos, ou quem nao vai jogar ao vivo). */
-export function jogoPelaPranchetaDe(p: Partida, clube: (id: string) => Clube | undefined, elenco: (clubeId: string) => readonly JogadorPartida[]): ResultadoParaGravar | null {
+export function jogoPelaPranchetaDe(
+  p: Partida,
+  clube: (id: string) => Clube | undefined,
+  elenco: (clubeId: string) => readonly JogadorPartida[],
+  todas: readonly Partida[] = [p],
+): ResultadoParaGravar | null {
   const m = clube(p.mandanteId)
   const v = clube(p.visitanteId)
   if (!m || !v) return null
-  return jogarPelaPrancheta(p, [m, v], [elenco(m.id), elenco(v.id)], [pranchetaDoClube(m), pranchetaDoClube(v)])
+  return jogarPelaPrancheta(p, [m, v], [elenco(m.id), elenco(v.id)], [pranchetaDoClube(m), pranchetaDoClube(v)], decisaoDoJogo(p, todas))
 }
 
 // ---------------------------------------------------------------- tabela
 
-/** Classificacao de uma divisao com os jogos ja encerrados (os outros ainda nao contam). */
+/** Classificacao dos pontos corridos de uma divisao com os jogos ja encerrados (as fases finais nao contam). */
 export function tabelaDaDivisao(clubes: readonly Clube[], partidas: readonly Partida[], divisao: Divisao): LinhaClassificacao[] {
   const daDivisao = clubes.filter((c) => c.divisao === divisao)
   const nomes = new Map(daDivisao.map((c) => [c.id, c.nome]))
-  return classificar(
+  return tabelaPontosCorridos(
     daDivisao.map((c) => c.id),
-    partidas.filter((p) => p.divisao === divisao && p.status === 'encerrada'),
+    partidas.filter((p) => p.divisao === divisao),
     (id) => nomes.get(id) ?? '',
   )
 }
 
 /** Posicao do clube na tabela da sua divisao (1 = lider), ou null antes do 1o jogo da divisao. */
 export function posicaoNaTabela(clube: Clube, clubes: readonly Clube[], partidas: readonly Partida[]): number | null {
-  if (!partidas.some((p) => p.divisao === clube.divisao && p.status === 'encerrada')) return null
+  if (!partidas.some((p) => p.divisao === clube.divisao && p.fase === 'pontos_corridos' && p.status === 'encerrada')) return null
   const i = tabelaDaDivisao(clubes, partidas, clube.divisao).findIndex((l) => l.clubeId === clube.id)
   return i < 0 ? null : i + 1
 }

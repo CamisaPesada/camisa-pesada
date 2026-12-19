@@ -9,6 +9,7 @@ import { useDadosLiga } from '../../contexto/useDadosLiga'
 import { useFichasReais } from '../../contexto/useFichasReais'
 import { usePartidas } from '../../contexto/usePartidas'
 import { useRodada } from '../../contexto/useRodada'
+import { useTrofeus } from '../../contexto/useTrofeus'
 import { usePresenca } from '../../contexto/usePresenca'
 import { navegar, type AbaSede } from '../../lib/rota'
 import { som } from '../../lib/som'
@@ -37,9 +38,11 @@ export function TelaSede({ ligaId, aba }: { ligaId: string; aba: AbaSede }) {
   // Campeonato rolando: calendario e resultados ao vivo; a rodada fecha sozinha quando o ultimo
   // tecnico termina (em qualquer aba aberta), e para isso a Sede baixa as fichas dos jogadores
   const emTemporada = liga?.status === 'temporada'
-  const { partidas } = usePartidas(ligaId, liga && emTemporada ? liga.temporadaAtual : null)
+  const fimDeTemporada = liga?.status === 'entre_temporadas'
+  const { partidas } = usePartidas(ligaId, liga && (emTemporada || fimDeTemporada) ? liga.temporadaAtual : null)
   const { fichas } = useFichasReais(emTemporada)
   const rodada = useRodada(liga, clubes, jogadores, partidas, fichas)
+  const trofeus = useTrofeus(liga)
 
   // Sem clube nesta liga: volta para o lobby para assumir uma vaga
   useEffect(() => {
@@ -67,7 +70,7 @@ export function TelaSede({ ligaId, aba }: { ligaId: string; aba: AbaSede }) {
 
   return (
     <div className="min-h-screen pb-28">
-      <BarraSuperior clube={clube} liga={liga} posicao={emTemporada ? posicaoNaTabela(clube, clubes, partidas) : null} />
+      <BarraSuperior clube={clube} liga={liga} posicao={emTemporada || fimDeTemporada ? posicaoNaTabela(clube, clubes, partidas) : null} />
       <main className="mx-auto max-w-7xl px-3 py-5 sm:px-6">
         <div className="flex flex-wrap items-end gap-1">
           <button
@@ -96,9 +99,9 @@ export function TelaSede({ ligaId, aba }: { ligaId: string; aba: AbaSede }) {
           </nav>
         </div>
         <div className="border-4 border-sombra bg-noite-2/60 p-3 sm:p-5">
-          {aba === 'time' && <AbaSedeTime clube={clube} liga={liga} clubes={clubes} elenco={elenco} livres={livres} partidas={partidas} rodada={rodada} souCriador={souCriador} />}
+          {aba === 'time' && <AbaSedeTime clube={clube} liga={liga} clubes={clubes} elenco={elenco} livres={livres} partidas={partidas} rodada={rodada} souCriador={souCriador} trofeus={trofeus} />}
           {aba === 'mercado' && <AbaMercado clube={clube} liga={liga} clubes={clubes} jogadores={jogadores} elenco={elenco} online={online} />}
-          {aba === 'liga' && <AbaLigaMapa clube={clube} liga={liga} clubes={clubes} partidas={partidas} />}
+          {aba === 'liga' && <AbaLigaMapa clube={clube} liga={liga} clubes={clubes} partidas={partidas} trofeus={trofeus} />}
           {aba === 'estadio' && <AbaEstadioCaixa clube={clube} liga={liga} elenco={elenco} />}
         </div>
       </main>
