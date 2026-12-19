@@ -11,7 +11,11 @@ export function vigiarErros(pagina: Page, nome = 'pagina'): string[] {
 }
 
 /** Faz login com apelido e PIN e espera o painel de ligas. */
-export async function entrar(pagina: Page, apelido: string, pin: string): Promise<void> {
+export async function entrar(pagina: Page, apelido: string, pin: string, opcoes: { fecharBoasVindas?: boolean } = {}): Promise<void> {
+  // Boas-vindas da liga (uma vez por liga): fecha sozinho quando estiver na frente de um clique
+  if (opcoes.fecharBoasVindas !== false) await pagina.addLocatorHandler(pagina.getByRole('dialog', { name: /^Bem-vindo à/ }), async () => {
+    await pagina.getByRole('button', { name: 'Vamos nessa!' }).click()
+  })
   await pagina.locator('#apelido').fill(apelido)
   await pagina.locator('#pin').fill(pin)
   await pagina.getByRole('button', { name: /Entrar em Campo/ }).click()
@@ -40,6 +44,18 @@ export async function canvasDesenhado(pagina: Page, rotulo: string): Promise<voi
     return opacos
   })
   expect(pixels).toBeGreaterThan(100)
+}
+
+/**
+ * A transmissao da partida esta no ar: a cena (3D, ou o campo 2D de reserva) ja desenhou varios
+ * quadros e a imagem tem conteudo (uma tela lisa vira um PNG minusculo).
+ */
+export async function transmissaoNoAr(pagina: Page, modo: '3d' | '2d' | null = '3d'): Promise<void> {
+  const campo = pagina.locator('[data-transmissao]').first()
+  if (modo) await expect(campo).toHaveAttribute('data-transmissao', modo)
+  await expect.poll(async () => Number((await campo.getAttribute('data-quadros')) ?? 0), { timeout: 30_000 }).toBeGreaterThan(30)
+  const png = await campo.screenshot()
+  expect(png.length).toBeGreaterThan(15_000)
 }
 
 /**

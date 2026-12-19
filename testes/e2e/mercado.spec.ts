@@ -18,7 +18,7 @@ test('Mercado Inicial: sala, prancheta, selecao oculta, leilao com lance automat
   await page.getByRole('button', { name: /Criar Liga/ }).click()
   await expect(page).toHaveURL(/#\/liga\//)
   const codigo = (await page.locator('header button span.titulo-pixel').first().textContent())?.trim() ?? ''
-  await page.getByRole('region', { name: 'Série C' }).getByRole('button', { name: 'Entrar aqui' }).click()
+  await page.getByRole('region', { name: 'Série C' }).getByRole('button', { name: 'Entrar aqui' }).first().click()
   await forjarRapido(page, 'Arena do Zeca')
 
   // --- Bia entra pelo codigo e assina, mas para no meio da Forja: o Mercado ainda nao abre ---
@@ -28,7 +28,7 @@ test('Mercado Inicial: sala, prancheta, selecao oculta, leilao com lance automat
   await entrar(bia, 'Bia', '9999')
   await bia.locator('#codigo').fill(codigo)
   await bia.getByRole('button', { name: 'Entrar na liga pelo código' }).click()
-  await bia.getByRole('region', { name: 'Série C' }).getByRole('button', { name: 'Entrar aqui' }).click()
+  await bia.getByRole('region', { name: 'Série C' }).getByRole('button', { name: 'Entrar aqui' }).first().click()
   await expect(bia).toHaveURL(/#\/forja\//)
 
   await bia.locator('#forja-estadio').fill('Alçapão da Bia')

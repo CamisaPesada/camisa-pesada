@@ -1,5 +1,6 @@
 // Raiz do jogo: escolhe a tela pela rota (#/...) e exibe camadas globais
 // (avisos, Manual do Cartola e faixa do modo local de teste).
+import { RodapeMarca } from './componentes/Marca'
 import { Avisos } from './componentes/Avisos'
 import { Carregando } from './componentes/Carregando'
 import { ManualCartola } from './componentes/ManualCartola'
@@ -10,6 +11,9 @@ import { TelaBancoDeDados } from './telas/banco/TelaBancoDeDados'
 import { TelaEntrada } from './telas/TelaEntrada'
 import { TelaForja } from './telas/forja/TelaForja'
 import { TelaLobby } from './telas/TelaLobby'
+import { TelaAmistoso } from './telas/partida/TelaAmistoso'
+import { TelaJogo } from './telas/partida/TelaJogo'
+import { TelaPrancheta } from './telas/partida/TelaPrancheta'
 import { TelaSede } from './telas/sede/TelaSede'
 
 function FaixaModoLocal() {
@@ -41,6 +45,21 @@ function Roteador() {
       return <TelaForja key={`${rota.ligaId}/${rota.clubeId}`} ligaId={rota.ligaId} clubeId={rota.clubeId} />
     case 'sede':
       return <TelaSede key={rota.ligaId} ligaId={rota.ligaId} aba={rota.aba} />
+    case 'prancheta':
+      return <TelaPrancheta key={rota.ligaId} ligaId={rota.ligaId} />
+    case 'amistoso':
+      return (
+        <TelaAmistoso
+          key={`${rota.ligaId}/${rota.rivalId}/${rota.seed}/${rota.mando}/${rota.soPenaltis}`}
+          ligaId={rota.ligaId}
+          rivalId={rota.rivalId}
+          seed={rota.seed}
+          mando={rota.mando}
+          soPenaltis={rota.soPenaltis}
+        />
+      )
+    case 'jogo':
+      return <TelaJogo key={`${rota.ligaId}/${rota.partidaId}`} ligaId={rota.ligaId} partidaId={rota.partidaId} />
   }
 }
 
@@ -49,6 +68,7 @@ export default function App() {
     <JogoProvider>
       <FaixaModoLocal />
       <Roteador />
+      <RodapeMarca />
       <ManualCartola />
       <Avisos />
     </JogoProvider>

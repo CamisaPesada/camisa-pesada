@@ -6,9 +6,14 @@ import { Tutor } from '../../componentes/Tutor'
 import type { TelaDica } from '../../contexto/dicas'
 import { useJogo } from '../../contexto/useJogo'
 import { useDadosLiga } from '../../contexto/useDadosLiga'
+import { useFichasReais } from '../../contexto/useFichasReais'
+import { usePartidas } from '../../contexto/usePartidas'
+import { useRodada } from '../../contexto/useRodada'
+import { useTrofeus } from '../../contexto/useTrofeus'
 import { usePresenca } from '../../contexto/usePresenca'
 import { navegar, type AbaSede } from '../../lib/rota'
 import { som } from '../../lib/som'
+import { posicaoNaTabela } from '../../lib/temporada/rodada'
 import { AbaEstadioCaixa } from './AbaEstadioCaixa'
 import { AbaLigaMapa } from './AbaLigaMapa'
 import { AbaMercado } from './AbaMercado'
@@ -29,7 +34,15 @@ export function TelaSede({ ligaId, aba }: { ligaId: string; aba: AbaSede }) {
   const clube = clubes.find((c) => perfil && c.donoId === perfil.id) ?? null
   // Presenca na liga enquanto o Mercado esta aberto (Sala do Mercado e "Fulano desconectou"),
   // em qualquer aba da Sede: quem esta olhando o elenco continua online
-  const online = usePresenca(ligaId, liga?.status === 'mercado')
+  const online = usePresenca(ligaId, liga?.status === 'mercado' || liga?.status === 'temporada')
+  // Campeonato rolando: calendario e resultados ao vivo; a rodada fecha sozinha quando o ultimo
+  // tecnico termina (em qualquer aba aberta), e para isso a Sede baixa as fichas dos jogadores
+  const emTemporada = liga?.status === 'temporada'
+  const fimDeTemporada = liga?.status === 'entre_temporadas'
+  const { partidas } = usePartidas(ligaId, liga && (emTemporada || fimDeTemporada) ? liga.temporadaAtual : null)
+  const { fichas } = useFichasReais(emTemporada)
+  const rodada = useRodada(liga, clubes, jogadores, partidas, fichas)
+  const trofeus = useTrofeus(liga)
 
   // Sem clube nesta liga: volta para o lobby para assumir uma vaga
   useEffect(() => {
@@ -52,11 +65,12 @@ export function TelaSede({ ligaId, aba }: { ligaId: string; aba: AbaSede }) {
 
   const elenco = jogadores.filter((j) => j.clubeId === clube.id)
   const livres = jogadores.filter((j) => j.clubeId === null)
+  const souCriador = perfil?.id === liga.criadorId
   const dicaAtual = ABAS.find(([id]) => id === aba)?.[2] ?? 'sede_time'
 
   return (
     <div className="min-h-screen pb-28">
-      <BarraSuperior clube={clube} liga={liga} posicao={null} />
+      <BarraSuperior clube={clube} liga={liga} posicao={emTemporada || fimDeTemporada ? posicaoNaTabela(clube, clubes, partidas) : null} />
       <main className="mx-auto max-w-7xl px-3 py-5 sm:px-6">
         <div className="flex flex-wrap items-end gap-1">
           <button
@@ -85,13 +99,13 @@ export function TelaSede({ ligaId, aba }: { ligaId: string; aba: AbaSede }) {
           </nav>
         </div>
         <div className="border-4 border-sombra bg-noite-2/60 p-3 sm:p-5">
-          {aba === 'time' && <AbaSedeTime clube={clube} liga={liga} clubes={clubes} elenco={elenco} livres={livres} />}
+          {aba === 'time' && <AbaSedeTime clube={clube} liga={liga} clubes={clubes} elenco={elenco} livres={livres} partidas={partidas} rodada={rodada} souCriador={souCriador} trofeus={trofeus} online={online} />}
           {aba === 'mercado' && <AbaMercado clube={clube} liga={liga} clubes={clubes} jogadores={jogadores} elenco={elenco} online={online} />}
-          {aba === 'liga' && <AbaLigaMapa clube={clube} liga={liga} clubes={clubes} />}
-          {aba === 'estadio' && <AbaEstadioCaixa clube={clube} liga={liga} />}
+          {aba === 'liga' && <AbaLigaMapa clube={clube} liga={liga} clubes={clubes} partidas={partidas} trofeus={trofeus} />}
+          {aba === 'estadio' && <AbaEstadioCaixa clube={clube} liga={liga} elenco={elenco} />}
         </div>
       </main>
-      <BotaoGuia liga={liga} clube={clube} souCriador={perfil?.id === liga.criadorId} elenco={elenco} abaAtual={aba} />
+      <BotaoGuia liga={liga} clube={clube} souCriador={souCriador} elenco={elenco} abaAtual={aba} partidas={partidas} />
       <Tutor tela={dicaAtual} />
     </div>
   )

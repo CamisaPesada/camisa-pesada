@@ -1,4 +1,5 @@
 // Manual do Cartola: regras do jogo com numeros exatos (botao "?" no topo).
+import { MORAL_RESULTADO } from '../lib/temporada/rodada'
 import { useState, type ReactNode } from 'react'
 import { MINIMO_POSICAO, RODADA_PARA_COMPLETAR, SALA_MERCADO, TEMPO_MERCADO } from '../lib/mercado'
 import { INFO_ARQUETIPO, LISTA_ARQUETIPOS } from '../lib/arquetipos'
@@ -15,16 +16,39 @@ import {
   salarioPorRodada,
 } from '../lib/economia'
 import { formatarDinheiro, formatarNumero } from '../lib/formatacao'
+import { SETORES_ESTADIO } from '../lib/estadio/comum'
+import { DURACAO_OBRA_RODADAS, NOME_SETOR } from '../lib/estadio/obras'
+import {
+  COTA_TV_RODADA,
+  CUSTO_OBRA,
+  FATOR_VENDA_FORCADA,
+  JUROS_ATRASO,
+  OCUPACAO_ESTADIO,
+  PLANO,
+  PLANOS_EMPRESTIMO,
+  PRECO_INGRESSO,
+  PREMIACAO,
+  RODADAS_ATE_VENDA_FORCADA,
+  custoAteOMaximo,
+  limiteEmprestimo,
+} from '../lib/financas'
 import { INFO_TRACOS } from '../lib/tracos'
 import type { TracoRPG } from '../tipos/dominio'
 import { Modal } from './Modal'
+import { EFEITO_ESTILO, EFEITO_LINHA, EFEITO_MARCACAO, EFEITO_POSTURA, ESTILOS, LINHAS, MARCACOES, NOME_ESTILO, NOME_LINHA, NOME_MARCACAO, NOME_POSTURA, POSTURAS } from '../lib/motor/tatica'
+import { EFEITO_CARTA, EFEITO_PRELECAO, NOME_CARTA, NOME_PRELECAO } from '../lib/motor/partida'
+import { COBRANCAS_REGULARES, EFEITO_EXECUCAO, EFEITO_MIND_GAME, EFEITO_POSTURA_GOLEIRO, EXECUCOES, NOME_EXECUCAO, NOME_MIND_GAME, NOME_POSTURA_GOLEIRO, POSTURAS_GOLEIRO } from '../lib/motor/penaltis'
+import { FATOR_FAMILIARIDADE, NOME_FAMILIARIDADE } from '../lib/motor/jogador'
+import type { CartaTatica, Prelecao } from '../lib/motor/tipos'
+import type { MindGame } from '../lib/motor/penaltis'
 
-type Secao = 'basico' | 'economia' | 'mercado' | 'rpg' | 'estadio' | 'liga'
+type Secao = 'basico' | 'economia' | 'mercado' | 'partida' | 'rpg' | 'estadio' | 'liga'
 
 const SECOES: Array<[Secao, string]> = [
   ['basico', 'Começo'],
   ['economia', 'Economia'],
   ['mercado', 'Mercado'],
+  ['partida', 'Partida'],
   ['rpg', 'RPG'],
   ['estadio', 'Estádio'],
   ['liga', 'Liga'],
@@ -35,6 +59,19 @@ const ARQUETIPOS: Array<[string, string]> = LISTA_ARQUETIPOS.map((a) => [
   INFO_ARQUETIPO[a].nome,
   `${INFO_ARQUETIPO[a].clausulas.join(' ')} (${INFO_ARQUETIPO[a].vale}.)`,
 ])
+
+/** Lista "Nome: efeito" a partir das tabelas do motor (fonte unica dos textos). */
+function ListaEfeitos<T extends string>({ itens, nome, efeito }: { itens: readonly T[]; nome: Readonly<Record<T, string>>; efeito: Readonly<Record<T, string>> }) {
+  return (
+    <ul className="space-y-1">
+      {itens.map((i) => (
+        <li key={i}>
+          <span className="text-celeste">{nome[i]}:</span> {efeito[i]}
+        </li>
+      ))}
+    </ul>
+  )
+}
 
 function Topico({ titulo, children }: { titulo: string; children: ReactNode }) {
   return (
@@ -117,6 +154,49 @@ export function ManualCartola() {
               1,5% do preço base por rodada disputada, descontados após cada jogo. Bilheteria + cota da liga compensam (a
               Série A recebe o dobro da cota da B, que recebe o dobro da C).
             </Topico>
+            <Topico titulo="Receitas por rodada">
+              <table className="tabela-pixel mt-2">
+                <thead>
+                  <tr>
+                    <th>Série</th>
+                    <th>Cota de TV</th>
+                    <th>Ingresso</th>
+                    <th>Ocupação</th>
+                    <th>Premiação (1º ao 4º)</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {(['C', 'B', 'A'] as const).map((d) => (
+                    <tr key={d}>
+                      <td>{d}</td>
+                      <td>{formatarDinheiro(COTA_TV_RODADA[d])}</td>
+                      <td>$ {PRECO_INGRESSO[d]}</td>
+                      <td>{Math.round(OCUPACAO_ESTADIO[d] * 100)}%</td>
+                      <td>{PREMIACAO[d].map(formatarDinheiro).join(' / ')}</td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+              <p className="mt-2">
+                Tudo é por rodada: a cota entra em todo jogo e a bilheteria só nos jogos em casa (capacidade × ocupação × ingresso). Em
+                turno único a temporada tem menos rodadas, então o estádio máximo leva mais temporadas.
+              </p>
+            </Topico>
+            <Topico titulo="Banco">
+              Com a temporada em andamento (nunca antes nem durante o Mercado Inicial), um empréstimo por vez de até 10 rodadas de
+              cota ({(['C', 'B', 'A'] as const).map((d) => `Série ${d}: ${formatarDinheiro(limiteEmprestimo(d))}`).join(', ')}). Planos:{' '}
+              {PLANOS_EMPRESTIMO.map((p) => `${PLANO[p].nome} (${PLANO[p].parcelas} rodadas, +${Math.round(PLANO[p].juros * 100)}%)`).join(', ')}.
+              As parcelas saem a cada rodada; quitar antes paga só o que falta.
+            </Topico>
+            <Topico titulo="Caixa no vermelho">
+              Sem compras, obras ou empréstimo; juros de atraso de {Math.round(JUROS_ATRASO * 100)}% por rodada sobre o valor negativo.
+              Depois de {RODADAS_ATE_VENDA_FORCADA} rodadas seguidas no vermelho, o banco tira o jogador mais caro que não quebra os
+              mínimos do elenco (e de novo a cada {RODADAS_ATE_VENDA_FORCADA}), paga na hora {Math.round(FATOR_VENDA_FORCADA * 100)}% do
+              Preço Base e leva o jogador ao Leilão da Dívida entre os amigos, aberto até a rodada seguinte (lance mínimo: esses{' '}
+              {Math.round(FATOR_VENDA_FORCADA * 100)}%). O maior lance leva, e o que passar dos {Math.round(FATOR_VENDA_FORCADA * 100)}% vai
+              para o clube endividado. Sem lances, o jogador fica livre no mercado. Se só restarem os 18, a moral do time cai a cada
+              rodada até o caixa voltar ao azul.
+            </Topico>
           </>
         )}
         {secao === 'mercado' && (
@@ -174,6 +254,122 @@ export function ManualCartola() {
             </Topico>
           </>
         )}
+        {secao === 'partida' && (
+          <>
+            <Topico titulo="Prancheta Tática">
+              Até 3 planos (A, B e C), cada um com formação, titulares e instruções. O Plano A começa o jogo; os outros
+              entram com um clique durante a partida ou pelas regras do Auxiliar (ex.: "aos 60', se estiver perdendo,
+              Plano B"). O Auxiliar também troca quem cansou e poupa amarelados. Em Batedores você escolhe capitão,
+              pênaltis, faltas e escanteios. Até o Mercado, os Garotos da Base (OVR 50) completam o time.
+            </Topico>
+            <Topico titulo="Atributos na Prancheta">
+              Ao lado de cada nome aparecem os 3 atributos que mais pesam na função dele (ex.: FIN, DRI, VEL para um
+              atacante) e a força na vaga em que está escalado. Clique no jogador para ver a ficha: OVR, os 6 atributos
+              principais, a força em cada posição e a bola parada.
+            </Topico>
+            <Topico titulo="Prancheta ao vivo">
+              Durante o jogo, o botão &quot;Prancheta ao vivo&quot; pausa a partida e abre uma prancheta que vale só para
+              aquele jogo: troque dois jogadores de posição (clique em um em campo e depois no outro), faça substituições
+              (em campo + banco), mude a formação, as instruções e os batedores. Tudo vale no próximo lance; a sua
+              Prancheta Tática salva não muda.
+            </Topico>
+            <Topico titulo="Postura">
+              <ListaEfeitos itens={POSTURAS} nome={NOME_POSTURA} efeito={EFEITO_POSTURA} />
+            </Topico>
+            <Topico titulo="Estilo de jogo">
+              <ListaEfeitos itens={ESTILOS} nome={NOME_ESTILO} efeito={EFEITO_ESTILO} />
+            </Topico>
+            <Topico titulo="Marcação e linha defensiva">
+              <ListaEfeitos itens={MARCACOES} nome={NOME_MARCACAO} efeito={EFEITO_MARCACAO} />
+              <div className="mt-2">
+                <ListaEfeitos itens={LINHAS} nome={NOME_LINHA} efeito={EFEITO_LINHA} />
+              </div>
+            </Topico>
+            <Topico titulo="Fora de posição">
+              Cada jogador rende conforme os atributos que a vaga pede, vezes a familiaridade:{' '}
+              {(Object.keys(FATOR_FAMILIARIDADE) as Array<keyof typeof FATOR_FAMILIARIDADE>)
+                .map((f) => `${NOME_FAMILIARIDADE[f]} ${Math.round(FATOR_FAMILIARIDADE[f] * 100)}%`)
+                .join(', ')}
+              . Goleiro na linha (ou o contrário) rende muito menos.
+            </Topico>
+            <Topico titulo="Ao vivo">
+              O jogo é decidido lance a lance pelos atributos de quem está com a bola e de quem marca, pela tática, pela
+              energia (cai mais com pressão e no clima forte) e pela moral. São 5 substituições em 3 paradas (+1 na
+              prorrogação); no intervalo trocar não gasta parada. Cartas de grito (3 por tempo):
+              <div className="mt-1">
+                <ListaEfeitos itens={Object.keys(NOME_CARTA) as CartaTatica[]} nome={NOME_CARTA} efeito={EFEITO_CARTA} />
+              </div>
+              <p className="mt-1">Preleção no intervalo:</p>
+              <ListaEfeitos itens={Object.keys(NOME_PRELECAO) as Prelecao[]} nome={NOME_PRELECAO} efeito={EFEITO_PRELECAO} />
+            </Topico>
+            <Topico titulo="Transmissão ao vivo">
+              O campo mostra o jogo que o motor está jogando, lance por lance: quem toca, quem dribla, quem desarma e quem
+              chuta são os jogadores de verdade do lance, e a bola termina onde o motor decidiu (no gol, na trave, nas mãos
+              do goleiro ou na arquibancada). O placar e a narração só mudam quando o lance chega na tela. Câmeras:
+              Transmissão TV, Visão Tática (o campo inteiro, para ver a linha e a pressão da sua tática) e Foco na Bola.
+              Velocidades 1x, 2x, 4x e Turbo (para quem só quer o resultado); o gol ganha replay. O estádio, o gramado,
+              a luz e o clima são os do mandante. Abrir Substituir/Formação pausa o jogo.
+            </Topico>
+            <Topico titulo="Suas ordens em campo">
+              Mudou a postura, a formação ou usou uma carta? O seu técnico grita a ordem na beira do campo e o time já
+              começa a se reposicionar na hora. Na troca, o 4º árbitro levanta a placa (quem entra em verde, quem sai em
+              vermelho) e o jogador sai e entra pelo lado do banco. O botão Radar mostra o campo inteiro visto de cima no
+              canto da transmissão, e o Stats ao Vivo traz a posição média de cada jogador desde o apito: dá para ver se a
+              linha alta ou as pontas abertas estão aparecendo de verdade. Na Visão Tática, a faixa na cor do seu time mostra
+              a linha defensiva (a quantos metros do seu gol) e o tamanho do bloco. Estrela dourada sobre a cabeça = jogador em
+              grande fase (nota 7,5 ou mais); cruz vermelha = machucado. Tocou no nome de um jogador no painel Em campo?
+              Ele ganha um anel e uma seta na transmissão (e no radar) por alguns segundos. Cartões, notas e estatísticas só mudam quando o
+              lance chega na tela.
+            </Topico>
+            <Topico titulo="Pênaltis: duelo secreto">
+              Batedor e goleiro escolhem ao mesmo tempo, sem ver o outro, em 10 segundos (acabou o tempo, a IA escolhe por
+              você). O canto é visto de trás do batedor (5 zonas). Os atributos definem a precisão, a força, o alcance e o
+              quanto a pressão pesa; o dossiê mostra os cantos preferidos de cada batedor. Na disputa são{' '}
+              {COBRANCAS_REGULARES} cobranças para cada lado e depois alternadas. Os comandos ficam por cima da
+              transmissão e a câmera vai para trás do batedor: a bola vai no canto escolhido e o goleiro pula para o lado
+              que você marcou.
+              <div className="mt-1">
+                <ListaEfeitos itens={EXECUCOES} nome={NOME_EXECUCAO} efeito={EFEITO_EXECUCAO} />
+              </div>
+              <div className="mt-1">
+                <ListaEfeitos itens={POSTURAS_GOLEIRO} nome={NOME_POSTURA_GOLEIRO} efeito={EFEITO_POSTURA_GOLEIRO} />
+              </div>
+              <div className="mt-1">
+                <ListaEfeitos itens={Object.keys(NOME_MIND_GAME) as MindGame[]} nome={NOME_MIND_GAME} efeito={EFEITO_MIND_GAME} />
+              </div>
+            </Topico>
+            <Topico titulo="Sala da Rodada (hora marcada)">
+              Com mais de um técnico com jogo na rodada, os jogos só começam quando todos clicam em &quot;Estou
+              pronto&quot; na Sala da Rodada (card da rodada, na Sede). Aí vem a contagem 3, 2, 1 igual para todos e a bola
+              rola ao mesmo tempo em todos os estádios. Se alguém sumir, o criador da liga começa sem quem falta depois de
+              1 minuto de sala aberta. Sozinho na rodada, o clique em &quot;Jogar ao vivo&quot; já basta.
+            </Topico>
+            <Topico titulo="Campeonato: rodadas e tabela">
+              O calendário é sorteado quando o Mercado Inicial fecha (cada clube enfrenta todos da sua série; o mando
+              alterna). Na Sede, o card da rodada mostra o seu jogo: contra a IA você joga ao vivo (vale 3 pontos) ou deixa
+              o Auxiliar jogar com a sua Prancheta. Contra um amigo, os dois assistem ao clássico pela Prancheta: o Auxiliar
+              comanda os dois lados e o jogo é o mesmo nos dois navegadores. Quando o último técnico termina, a rodada fecha
+              sozinha: a IA joga os outros jogos, a moral muda (vitória +{MORAL_RESULTADO.vitoria}, empate {MORAL_RESULTADO.empate},
+              derrota {MORAL_RESULTADO.derrota}; o Paizão perde só a metade) e entram cota, bilheteria e salários. O criador da
+              liga pode jogar pela Prancheta os jogos de quem sumiu. Desempate na tabela: vitórias, saldo, gols pró,
+              confronto direto e ordem alfabética.
+            </Topico>
+            <Topico titulo="Fases finais e fim de temporada">
+              Séries A e B: os 4 primeiros dos pontos corridos jogam o Mata-Mata (1º x 4º e 2º x 3º, depois a final), em
+              ida e volta. A melhor campanha decide em casa; empate no placar somado vai direto para os pênaltis no jogo de
+              volta. Série C: os 8 melhores formam 2 grupos de 4 (ida e volta); os 2 primeiros de cada grupo sobem e os
+              líderes fazem a final. Campeão, vice, 3º e 4º ganham taça e premiação. Os 2 últimos da 1ª fase da C caem
+              para a zona da Série D: o clube continua na C, mas perde 30% do caixa e a moral vai para 30. No fim da
+              temporada, cada técnico escolhe quais veteranos (34 anos ou mais) se aposentam e clica em Estou pronto; o
+              criador começa a temporada nova. Na virada todos fazem mais 1 ano: os jovens crescem até o Potencial, de 25
+              a 34 anos o jogador fica estável (ou sobe 1) e a partir dos 35 perde força.
+            </Topico>
+            <Topico titulo="Amistoso e Treino de pênaltis">
+              Na Sede (card Prancheta e amistoso), teste seus planos contra qualquer clube da liga, em casa ou fora, sem
+              valer pontos nem dinheiro. O Treino de pênaltis vai direto para a marca da cal.
+            </Topico>
+          </>
+        )}
         {secao === 'rpg' && (
           <>
             <Topico titulo="Arquétipos do técnico">
@@ -225,6 +421,19 @@ export function ManualCartola() {
                   intimidação (Caldeirão).
                 </li>
               </ul>
+            </Topico>
+            <Topico titulo="Obras">
+              Só com o campeonato rolando, uma por vez, pagas na hora e prontas em {DURACAO_OBRA_RODADAS} rodadas (na obra da arquibancada o
+              público cai 25%). Custo para chegar ao nível 2 / 3 / 4 / 5:
+              <ul className="mt-1 space-y-1">
+                {SETORES_ESTADIO.map((setor) => (
+                  <li key={setor}>
+                    <span className="text-celeste">{NOME_SETOR[setor]}:</span> {CUSTO_OBRA[setor].slice(2).map(formatarDinheiro).join(' / ')}
+                  </li>
+                ))}
+              </ul>
+              Tudo no máximo custa {formatarDinheiro(custoAteOMaximo({ arquibancada: 1, gramado: 1, ct: 1, iluminacao: 1 }))}: a meta é
+              chegar lá depois de 2 a 3 temporadas na Série A.
             </Topico>
           </>
         )}

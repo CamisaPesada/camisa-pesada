@@ -24,8 +24,9 @@ import {
   todosConfirmaram,
   type ComPreco,
 } from '../lib/mercado'
-import type { Clube, Divisao, EstadoMercado, Jogador, LanceLeilao, LeilaoMercado, Liga, Posicao, RodadaMercado } from '../tipos/dominio'
+import type { Clube, Divisao, EstadoMercado, Jogador, LanceLeilao, LeilaoMercado, Liga, Partida, Posicao, RodadaMercado } from '../tipos/dominio'
 import { gerarId } from './repositorio'
+import { gerarCalendario } from './temporadaLocal'
 
 export interface MercadoLocal {
   rodadas: RodadaMercado[]
@@ -42,6 +43,8 @@ export interface BaseMercadoLocal {
   clubes: Clube[]
   jogadores: Jogador[]
   mercado?: MercadoLocal
+  /** Calendario da temporada (nasce quando o Mercado fecha). */
+  partidas?: Partida[]
 }
 
 const ORDEM_DIVISAO: Record<Divisao, number> = { A: 0, B: 1, C: 2 }
@@ -164,6 +167,8 @@ function fechar(base: BaseMercadoLocal, liga: Liga): void {
   }
   for (const r of mercadoDe(base).rodadas) if (r.ligaId === liga.id) r.status = 'concluida'
   liga.status = 'temporada'
+  // Com o Mercado fechado, o calendario nasce e a rodada 1 comeca (temporada_gerar_calendario no banco)
+  gerarCalendario(base, liga)
 }
 
 export function abrirMercado(base: BaseMercadoLocal, ligaId: string, perfilId: string | null, agora: number): void {

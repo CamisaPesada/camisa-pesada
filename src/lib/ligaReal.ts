@@ -1,11 +1,11 @@
 // Passo 5 (Secao 9 do CLAUDE.md): a liga nasce com os 64 clubes brasileiros REAIS (Series A, B e C
 // da temporada) e os seus elencos reais. Regras puras: a mesma base gera a mesma liga em qualquer
 // navegador (nada de sorteio fora de criarRng; os atributos sao os congelados do arquivo).
-//  * vaga 1 = clube mais forte da divisao; na Serie C, os tecnicos humanos entram no lugar do
-//    clube real mais fraco ainda geridos pela IA (proximoClubeASair);
+//  * vaga 1 = clube mais forte da divisao; na Serie C, cada tecnico humano escolhe qualquer clube
+//    real ainda gerido pela IA para substituir;
 //  * OVR = forca na melhor funcao, calculada dos atributos (nunca gravada no arquivo de dados);
 //  * potencial e Tracos RPG saem dos atributos OCULTOS da ficha (iguais em todas as ligas).
-import type { Clube, NivelEstadio, NovoClube, NovoJogador, TracoRPG } from '../tipos/dominio'
+import type { NivelEstadio, NovoClube, NovoJogador, TracoRPG } from '../tipos/dominio'
 import { fichaDaLista, type FichaAtributos } from './atributos'
 import { escudoDoClubeReal, uniformeDoClubeReal, type BancoMontado, type LinhaJogador } from './bancoDeDados'
 import { niveisDoClubeReal, nomeDoEstadioReal } from './estadio/clubesReais'
@@ -123,22 +123,4 @@ export function montarLigaReal(banco: BancoMontado): LigaRealMontada {
     })
   }
   return { clubes, jogadores }
-}
-
-/**
- * Clube real da Serie C que sai quando o proximo amigo entra: o mais fraco ainda gerido pela IA
- * (empate: a maior vaga). null quando nao sobra clube real (liga ficticia ou todas as vagas tomadas).
- * A mesma regra e conferida no banco (assumir_vaga no supabase_schema.sql).
- */
-export function proximoClubeASair<T extends Pick<Clube, 'divisao' | 'vaga' | 'donoId' | 'realId' | 'forcaReal'>>(
-  clubes: readonly T[],
-): T | null {
-  let escolhido: T | null = null
-  for (const c of clubes) {
-    if (c.divisao !== 'C' || c.donoId !== null || c.realId === null) continue
-    const forca = c.forcaReal ?? 0
-    const forcaEscolhido = escolhido?.forcaReal ?? 0
-    if (!escolhido || forca < forcaEscolhido || (forca === forcaEscolhido && c.vaga > escolhido.vaga)) escolhido = c
-  }
-  return escolhido
 }

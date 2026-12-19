@@ -7,17 +7,26 @@ import { situacaoLargada } from '../lib/mercado'
 import { navegar } from '../lib/rota'
 import { som } from '../lib/som'
 import type { Clube, LigaResumo } from '../tipos/dominio'
+import { usePulso } from '../contexto/usePulso'
 
 export function LargadaMercado({ liga, clubes, meuClube, souCriador }: { liga: LigaResumo; clubes: Clube[]; meuClube: Clube | null; souCriador: boolean }) {
   const { repo, avisar } = useJogo()
   const [abrindo, setAbrindo] = useState(false)
+  const pulsoMercado = usePulso(liga.id, 'ir_mercado')
 
   if (liga.status === 'mercado') {
     return (
       <section className="caixa-rpg mb-5 flex flex-wrap items-center justify-between gap-3" aria-label="Mercado Inicial">
         <p className="font-texto text-[16px] font-extrabold text-gramado">O Mercado Inicial está aberto! As vagas foram fechadas.</p>
         {meuClube && (
-          <button type="button" className="botao-pixel verde pulso-pixel" onClick={() => navegar({ tela: 'sede', ligaId: liga.id, aba: 'mercado' })}>
+          <button
+            type="button"
+            className={`botao-pixel verde ${pulsoMercado.classe}`}
+            onClick={() => {
+              pulsoMercado.usar()
+              navegar({ tela: 'sede', ligaId: liga.id, aba: 'mercado' })
+            }}
+          >
             <Gavel size={16} strokeWidth={3} /> Ir para o Mercado
           </button>
         )}

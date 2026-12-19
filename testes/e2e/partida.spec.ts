@@ -1,0 +1,175 @@
+import { expect, test, type Page } from '@playwright/test'
+import { transmissaoNoAr, dispensarDicas, entrar, forjarRapido, vigiarErros } from './ajudantes'
+
+const PASTA = process.env.CAPTURAS_PARTIDA
+
+async function captura(page: Page, nome: string) {
+  if (PASTA) await page.screenshot({ path: `${PASTA}/${nome}.png`, fullPage: true })
+}
+
+test('prancheta tática e amistoso ao vivo até o pós-jogo (com pênaltis se empatar)', async ({ page }) => {
+  test.setTimeout(240_000)
+  const erros = vigiarErros(page)
+  await page.goto('/')
+  await dispensarDicas(page)
+  await entrar(page, 'Tecnico', '5151')
+  await page.getByRole('button', { name: /Criar Nova Liga/ }).click()
+  await page.getByRole('button', { name: /Criar Liga/ }).click()
+  await page.getByRole('region', { name: 'Série C' }).getByRole('button', { name: 'Entrar aqui' }).first().click()
+  await forjarRapido(page, 'Arena do Treino')
+  await page.getByRole('button', { name: /Ir para a Sede/ }).click()
+
+  // Prancheta: 3 planos, instrucoes com efeito, leitura do plano, batedores e Auxiliar
+  const card = page.getByRole('region', { name: 'Prancheta e amistoso' })
+  await card.getByRole('button', { name: 'Prancheta Tática' }).click()
+  await expect(page.getByRole('heading', { name: /Prancheta Tática/ })).toBeVisible()
+  await expect(page.getByLabel('Campinho 4-4-2')).toBeVisible()
+  // Elenco vazio antes do Mercado: os Garotos da Base completam o time
+  await expect(page.getByText(/Garotos da Base \(OVR 50\)/)).toBeVisible()
+  await page.getByRole('group', { name: 'Postura' }).getByRole('button', { name: 'Ofensivo' }).click()
+  await expect(page.getByText(/Ataque \+6/)).toBeVisible()
+  await page.getByLabel('Formação do plano').selectOption('4-3-3')
+  await expect(page.getByLabel('Campinho 4-3-3')).toBeVisible()
+  await page.getByRole('group', { name: 'Intensidade de marcação' }).getByRole('button', { name: 'Pressão Alta' }).click()
+  await expect(page.getByRole('region', { name: 'Leitura do plano' })).toContainText('Rouba bolas perto do gol rival')
+  await page.getByRole('button', { name: '+ Nova regra' }).click()
+  await expect(page.getByLabel('Minuto da regra')).toHaveValue('60')
+  await page.getByRole('tab', { name: 'Plano B' }).click()
+  await expect(page.getByRole('group', { name: 'Postura' }).getByRole('button', { name: 'Ofensivo' })).toHaveAttribute('aria-pressed', 'true')
+  await captura(page, 'prancheta')
+  // Salvo no navegador: sobrevive ao F5
+  await page.reload()
+  await expect(page.getByLabel('Campinho 4-3-3')).toBeVisible()
+
+  // Amistoso fora de casa contra o primeiro da lista
+  await page.getByRole('button', { name: /Testar num amistoso/ }).click()
+  await card.getByRole('button', { name: 'Fora' }).click()
+  await card.getByRole('button', { name: /Jogar amistoso/ }).click()
+  await expect(page).toHaveURL(/#\/amistoso\/.+\/fora$/)
+  await page.getByRole('button', { name: /Apito inicial/ }).click()
+  await transmissaoNoAr(page)
+  await expect(page.getByRole('region', { name: 'Narração' })).toContainText(/Rola a bola|começa o jogo/)
+  await captura(page, 'ao-vivo')
+  // Radar no canto da transmissao (liga e desliga) e posicao media no Stats ao Vivo
+  const radar = page.locator('[data-radar]')
+  await expect(radar).toBeVisible()
+  await page.getByRole('group', { name: 'Câmera' }).getByRole('button', { name: 'Radar' }).click()
+  await expect(radar).toHaveCount(0)
+  await page.getByRole('group', { name: 'Câmera' }).getByRole('button', { name: 'Radar' }).click()
+  await expect(radar).toBeVisible()
+  await page.getByRole('button', { name: /Stats ao Vivo/ }).click()
+  await expect(page.getByRole('img', { name: /Radar de posicionamento/ })).toBeVisible()
+  await page.keyboard.press('Escape')
+  await expect(page.getByRole('img', { name: /Radar de posicionamento/ })).toHaveCount(0)
+  await page.getByRole('group', { name: 'Velocidade' }).getByRole('button', { name: 'Turbo' }).click()
+
+  // Prancheta ao vivo (so para este jogo): troca de posicao entre dois titulares
+  await page.getByRole('button', { name: /Prancheta ao vivo/ }).click()
+  const prancheta = page.getByRole('dialog', { name: 'Prancheta ao vivo' })
+  const emCampo = prancheta.getByRole('region', { name: 'Em campo' }).getByRole('button')
+  await emCampo.nth(9).click()
+  await emCampo.nth(10).click()
+  await expect(prancheta.getByRole('status')).toContainText(/trocaram de posição/)
+  await expect(prancheta.getByRole('region', { name: 'Capitão e batedores ao vivo' })).toBeVisible()
+  await prancheta.getByRole('button', { name: /Voltar ao jogo/ }).click()
+  await expect(prancheta).toHaveCount(0)
+  await expect(page.getByRole('region', { name: 'Narração' })).toContainText(/vai para/, { timeout: 15_000 })
+
+  // Carta de grito e postura ao vivo
+  await page.getByRole('group', { name: 'Postura ao vivo' }).getByRole('button', { name: 'Defensivo' }).click()
+  await expect(page.getByRole('group', { name: 'Postura ao vivo' }).getByRole('button', { name: 'Defensivo' })).toHaveAttribute('aria-pressed', 'true')
+
+  // Intervalo: vestiario com prelecao e troca sem gastar parada
+  await expect(page.getByRole('region', { name: 'Vestiário' })).toBeVisible({ timeout: 90_000 })
+  await page.getByRole('button', { name: /Cobrar raça/ }).click()
+  await page.getByRole('button', { name: /Trocas e formação/ }).click()
+  await page.getByRole('list', { name: 'Quem sai' }).getByRole('button').nth(5).click()
+  await page.getByRole('list', { name: 'Quem entra' }).getByRole('button').first().click()
+  await page.getByRole('button', { name: 'Confirmar troca' }).click()
+  await expect(page.getByText(/Trocas restantes: 4/)).toBeVisible()
+  await page.getByRole('button', { name: 'Voltar ao jogo' }).click()
+  await captura(page, 'vestiario')
+  await page.getByRole('button', { name: /Voltar para o 2º tempo/ }).click()
+
+  // Segue ate o fim: penaltis no jogo ou na disputa pedem a escolha do tecnico
+  const pos = page.getByRole('region', { name: 'Pós-jogo' })
+  for (let i = 0; i < 400 && !(await pos.isVisible()); i++) {
+    if (await page.getByRole('button', { name: 'Entregar a ordem' }).isVisible()) {
+      await captura(page, 'ordem-penaltis')
+      await page.getByRole('button', { name: 'Entregar a ordem' }).click()
+    }
+    const duelo = page.getByRole('region', { name: 'Duelo de pênalti' })
+    if (await duelo.isVisible()) {
+      await duelo.getByRole('button', { name: 'Esquerda baixa' }).click()
+      await captura(page, 'duelo')
+      await duelo.getByRole('button', { name: /Bater!|Pular!/ }).click()
+      await expect(page.getByRole('status', { name: 'Resultado do pênalti' })).toBeVisible()
+      await captura(page, 'revelacao')
+    }
+    await page.waitForTimeout(300)
+  }
+  await expect(pos).toBeVisible()
+  await expect(pos.getByLabel('Craque do Jogo')).toBeVisible()
+  await expect(pos.getByLabel('Placar final')).toBeVisible()
+  await captura(page, 'pos-jogo')
+  expect(erros).toEqual([])
+})
+
+test('treino de pênaltis: ordem, duelo secreto com revelação, mind game e cavadinha até o vencedor', async ({ page }) => {
+  test.setTimeout(180_000)
+  const erros = vigiarErros(page)
+  await page.goto('/')
+  await dispensarDicas(page)
+  await entrar(page, 'Goleiro', '7272')
+  await page.getByRole('button', { name: /Criar Nova Liga/ }).click()
+  await page.getByRole('button', { name: /Criar Liga/ }).click()
+  await page.getByRole('region', { name: 'Série C' }).getByRole('button', { name: 'Entrar aqui' }).first().click()
+  await forjarRapido(page, 'Marca da Cal')
+  await page.getByRole('button', { name: /Ir para a Sede/ }).click()
+
+  await page.getByRole('region', { name: 'Prancheta e amistoso' }).getByRole('button', { name: /Treino de pênaltis/ }).click()
+  await expect(page).toHaveURL(/#\/amistoso\/.+\/penaltis$/)
+  await page.getByRole('button', { name: /Para a marca da cal/ }).click()
+  await expect(page.getByRole('button', { name: 'Entregar a ordem' })).toBeVisible()
+  await captura(page, 'treino-ordem')
+  await page.getByRole('button', { name: 'Entregar a ordem' }).click()
+
+  const pos = page.getByRole('region', { name: 'Pós-jogo' })
+  const duelo = page.getByRole('region', { name: 'Duelo de pênalti' })
+  const zonas = ['Esquerda baixa', 'Direita alta', 'Centro', 'Direita baixa', 'Esquerda alta']
+  let duelos = 0
+  let cavadinha = false
+  let mindGame = false
+  for (let i = 0; i < 300 && !(await pos.isVisible()); i++) {
+    if (await duelo.isVisible()) {
+      await duelo.getByRole('button', { name: zonas[duelos % zonas.length] }).click()
+      const bater = duelo.getByRole('button', { name: 'Bater!' })
+      if (!cavadinha && (await bater.isVisible())) {
+        // Uma cavadinha avisa do risco antes de bater
+        await duelo.getByRole('button', { name: /Cavadinha/ }).click()
+        await expect(duelo.getByText(/Arriscado/)).toBeVisible()
+        cavadinha = true
+      }
+      const calma = duelo.getByRole('button', { name: 'Pedir calma' })
+      if (!mindGame && (await calma.isVisible()) && (await calma.isEnabled())) {
+        await calma.click()
+        mindGame = true
+      }
+      if (duelos === 0) await captura(page, 'treino-duelo')
+      await duelo.getByRole('button', { name: /Bater!|Pular!/ }).click()
+      await expect(page.getByRole('status', { name: 'Resultado do pênalti' })).toBeVisible()
+      if (duelos === 0) await captura(page, 'treino-revelacao')
+      duelos++
+    }
+    await page.waitForTimeout(250)
+  }
+  await expect(pos).toBeVisible()
+  // 5 cobrancas de cada lado no minimo: o tecnico bate e defende
+  expect(duelos).toBeGreaterThanOrEqual(6)
+  expect(cavadinha).toBe(true)
+  expect(mindGame).toBe(true)
+  await expect(pos.getByLabel('Placar final')).toContainText('0 x 0')
+  await expect(pos).toContainText(/Pênaltis: \d+ x \d+/)
+  await captura(page, 'treino-pos-jogo')
+  expect(erros).toEqual([])
+})

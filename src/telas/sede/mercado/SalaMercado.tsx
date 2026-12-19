@@ -107,7 +107,7 @@ export function SalaMercado(p: Props) {
 }
 
 /** Contagem 3, 2, 1 em tela cheia antes da 1a rodada (o mesmo comeca_em do servidor para todos). */
-export function ContagemLargada({ comecaEm, agora }: { comecaEm: string | null; agora: number }) {
+export function ContagemLargada({ comecaEm, agora, titulo = 'A 1ª rodada começa em' }: { comecaEm: string | null; agora: number; titulo?: string }) {
   const restante = comecaEm ? Math.ceil((Date.parse(comecaEm) - agora) / 1000) : 0
   const ultimo = useRef(0)
   useEffect(() => {
@@ -118,7 +118,7 @@ export function ContagemLargada({ comecaEm, agora }: { comecaEm: string | null; 
   if (restante < 1 || restante > 5) return null
   return (
     <div className="fixed inset-0 z-50 flex flex-col items-center justify-center bg-black/70" role="status" aria-live="assertive">
-      <p className="titulo-pixel text-[32px] text-papel">A 1ª rodada começa em</p>
+      <p className="titulo-pixel text-[32px] text-papel">{titulo}</p>
       <p key={restante} className="contagem-pixel titulo-pixel text-[160px] leading-none text-ouro-vivo">
         {Math.min(restante, SALA_MERCADO.contagem)}
       </p>

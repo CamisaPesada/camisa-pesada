@@ -318,3 +318,165 @@
 * Sintoma: na foto do celular, as listas de faixa de OVR e preço mostravam "até qualque" e "de qualque", cortados.
 * Causa Raiz: as duas listas de cada faixa dividem a linha com o rótulo numa tela de 390 px; o texto da opção vazia ("de qualquer"/"até qualquer") era maior que a metade da linha.
 * Regra Preventiva: opções vazias de listas lado a lado usam textos curtos ("mín."/"máx."), e no celular as listas dividem a linha por igual (`flex-1 min-w-0`) com o rótulo de largura fixa. Toda fileira nova de filtros é conferida em foto no celular antes do envio.
+
+### [2026-12-16] - Teste do banco da Economia falhou com "PIN incorreto para o apelido Edu"
+* Sintoma: o novo `testes/banco/teste_economia.sql` parou logo no login, com "PIN incorreto para o apelido \"Edu\"".
+* Causa Raiz: os arquivos de teste do banco rodam em sequencia no MESMO banco; o apelido "Edu" ja tinha sido criado por um teste anterior com outro PIN (apelidos sao unicos, sem diferenciar maiusculas).
+* Regra Preventiva: cada arquivo de teste do banco usa apelidos proprios e longos, com o nome do assunto (ex.: "Edu Economia"), e siglas/codigos de liga que nao existem nos outros arquivos.
+
+### [2026-12-16] - `git pull --rebase` achatou o commit de juncao de dois ramos
+* Sintoma: depois de juntar o ramo do PR #14 no ramo da economia, o envio com `git pull --rebase` trocou o commit de juncao por uma COPIA do commit do PR #14, com outro identificador (o mesmo trabalho aparece duas vezes no historico; os arquivos ficaram identicos).
+* Causa Raiz: `git pull --rebase` reaplica os commits locais um a um e descarta commits de juncao (merge).
+* Regra Preventiva: depois de um merge local, enviar com `git pull --rebase=merges` (ou so `git push` quando o ramo remoto nao mudou). Nunca reescrever o historico ja enviado: se ja achatou, conferir que a arvore de arquivos e a mesma e seguir em frente (o Git junta mudancas identicas sem conflito).
+
+### [2026-12-19] - Teste da escalacao esperava sempre a posicao natural, mas o motor estava certo
+* Sintoma: o teste "escala cada um na sua posicao" falhou no 4-2-3-1: um atacante "competente" de meia rendia 61,8 na vaga de MEI contra 61,0 do meia reserva, e o motor escolheu o atacante.
+* Causa Raiz: o teste assumia uma regra que o jogo nao tem (natural sempre ganha). A regra real e "quem rende mais na vaga", com a familiaridade ja descontada no rendimento.
+* Regra Preventiva: testes de escolha automatica usam elencos parelhos quando querem conferir a posicao natural, e um teste separado confere o caso do improvisado que rende mais. Antes de "corrigir" o motor por causa de um teste, conferir os numeros do caso.
+
+### [2026-12-19] - Funcoes auxiliares exportadas de arquivo .tsx da partida
+* Sintoma: o oxlint (react-refresh) reclamou de `corEnergia` e `corNota` exportadas junto com componentes.
+* Causa Raiz: helpers de estilo nasceram dentro de `PainelTime.tsx` e passaram a ser usados por outras telas.
+* Regra Preventiva (R5.6): arquivo .tsx exporta so componentes; helpers compartilhados vao para um .ts vizinho (`src/telas/partida/estilos.ts`).
+
+### [2026-12-19] - setState dentro de efeito na tela da partida
+* Sintoma: o oxlint (`react/set-state-in-effect`) barrou dois efeitos da partida: um que marcava "precisa entregar a ordem dos batedores" e outro que montava os times quando os dados chegavam.
+* Causa Raiz: estado que pode ser DERIVADO do motor (disputa sem cobrancas e ordem ainda nao entregue) e estado que so precisa ser criado UMA vez estavam sendo copiados para o React via efeito, o que tambem causa um desenho extra com o valor velho.
+* Regra Preventiva: o que da para calcular do estado atual e calculado no render; o que precisa nascer uma vez com dados assincronos nasce num componente filho com `useState(() => ...)` preguicoso, montado so quando os dados existem.
+
+### [2026-12-19] - Goleiro com a mesma cor do time visitante e selects esticados no Auxiliar
+* Sintoma: nas fotos da partida, o goleiro do mandante vestia amarelo igual ao uniforme do visitante; na Prancheta, as listas do Auxiliar ocupavam a linha inteira e empurravam os textos.
+* Causa Raiz: a cor do goleiro era fixa; a classe `campo-pixel` tem `width: 100%`, feita para formularios em coluna.
+* Regra Preventiva: cores de goleiro (e de qualquer coisa que precise se destacar dos dois times) sao escolhidas pela maior distancia de cor para os uniformes do jogo (`coresDosGoleiros`). Listas dentro de uma frase usam `campo-pixel !w-auto`.
+
+### [2026-12-19] - Teste de calibracao do motor estourou o tempo so na Verificacao do GitHub
+* Sintoma: localmente todos os testes passaram, mas na Verificacao do PR #16 o teste "Retranca sofre menos gols e Tudo ou Nada faz e sofre mais" parou com "Test timed out in 5000ms".
+* Causa Raiz: os testes de calibracao simulam centenas de partidas completas; a maquina do GitHub e mais lenta e passou do limite padrao de 5 s do vitest.
+* Regra Preventiva: testes que simulam muitos jogos declaram o proprio tempo limite (`{ timeout: 60_000 }` no describe ou no it). Teste de velocidade com limite apertado so com folga para a maquina do GitHub.
+
+### [2026-12-19] - Teste da coreografia conferia a bola depois que a proxima acao ja tinha comecado
+* Sintoma: o teste "o passe chega no pe do receptor" falhava em alguns lances (bola a mais de 2,5 m do receptor) e o "defesa termina com o goleiro" acusava outro dono da bola.
+* Causa Raiz: a transmissao comeca a proxima acao no mesmo quadro em que a anterior termina; quando a proxima era bola parada, dominio do rebote ou corte, a bola ja tinha saido do lugar no momento da conferencia.
+* Regra Preventiva: testes de animacao conferem o fim de uma acao so quando a seguinte nao move a bola na hora (ou conferem dentro do proprio tique da acao). Nunca "corrigir" a animacao para agradar um teste que olha o quadro errado.
+
+### [2026-12-19] - Passe chegava longe do receptor que estava correndo
+* Sintoma: o passe partia na direcao de onde o receptor estava e chegava a mais de 3 m dele, porque ele continuava correndo durante o voo.
+* Causa Raiz: o alvo do passe era calculado uma vez, com a posicao do receptor no inicio.
+* Regra Preventiva: alvo de bola em movimento e calculado por aproximacao (onde o receptor estara quando a bola chegar, repetindo o calculo algumas vezes) e a bola corrige o destino para o pe do receptor durante o voo.
+
+### [2026-12-19] - Replay do gol terminava um quadro diferente do lance original
+* Sintoma: o teste do replay acusou 539 quadros contra 540 do lance original.
+* Causa Raiz: a fotografia do campo antes do lance nao guardava o relogio da animacao (os tempos de "caido", balao e cartao sao contados nele) nem a bola que ainda estava no ar.
+* Regra Preventiva: fotografia para repetir animacao guarda TODO o estado que o tique le (relogio, voo da bola, festa, arrumacao), e um teste confere quadro a quadro que a repeticao e igual ao original.
+
+### [2026-12-19] - Noite e clima quase nao escureciam a cena 3D
+* Sintoma: o jogo a noite parecia de dia: arquibancadas claras com o tom de 42% aplicado.
+* Causa Raiz: `new Color(r, g, b)` do three guarda valores LINEARES; 0,42 linear sai na tela como ~0,68 (sRGB), quase sem efeito.
+* Regra Preventiva: tons de luz e filtros de cor pensados "como no desenho" sao criados com `new Color().setRGB(r, g, b, SRGBColorSpace)`.
+
+### [2026-12-19] - Arquibancada do lado da camera tapava o campo
+* Sintoma: nos estadios nivel 3 a 5, metade de baixo da Transmissao TV ficava cinza (a parede de tras da arquibancada perto da camera).
+* Causa Raiz: a camera de TV fica na lateral, mais baixa que o anel superior das arquibancadas desse lado.
+* Regra Preventiva: na cena da transmissao, o lado da camera nao tem arquibancada (como a cabine de TV real). Toda mudanca de camera ou de estadio e conferida com capturas nos 5 niveis e nas 3 cameras (Laboratorio da Transmissao).
+
+### [2026-12-19] - Import estatico de um valor da cena puxava o three para o pacote principal
+* Sintoma: o build avisou que `cena.ts` era importado de forma dinamica e estatica ao mesmo tempo, e o three ia junto no arquivo principal.
+* Causa Raiz: a tela da partida importava `NOME_CAMERA` (um valor) de `cena.ts`.
+* Regra Preventiva: modulos pesados carregados com `import()` so podem ser importados como TIPO (`import type`) no resto do codigo; valores compartilhados moram num arquivo leve vizinho (`cameras.ts`).
+
+
+### [2026-12-19] - Stats ao Vivo e painel Em campo adiantavam o lance
+* Sintoma: no meio de um lance, o Stats ao Vivo ja contava a falta e o cartao, e o painel mostrava o amarelo, antes de a animacao chegar neles.
+* Causa Raiz: as telas liam `motor.estatisticas()` e `motor.emCampo()`, que ja trazem o minuto inteiro jogado; so o placar e a narracao respeitavam a sincronia.
+* Regra Preventiva: tudo o que mostra numeros do jogo ao vivo le `jogo.numeros` (fotografia de antes do lance enquanto a animacao corre). Numero novo na tela da partida passa pela mesma regra.
+
+### [2026-12-19] - Substituicao saia pelo lado da camera, longe dos bancos
+* Sintoma: na troca, o jogador andava ate a lateral de baixo da tela e o reserva surgia ali, mas os bancos ficam do outro lado do campo.
+* Causa Raiz: o ponto de saida da coreografia foi escrito antes de os bancos existirem na cena, e ninguem conferiu os dois juntos.
+* Regra Preventiva: pontos fixos do campo usados pela coreografia e pela cena (banco, area tecnica, placa) vem de uma funcao unica (`pontoDoBanco`) e tem teste de posicao.
+
+### [2026-12-19] - Replay curto saia um quadro adiantado
+* Sintoma: o replay que comeca no meio do minuto (uns segundos antes do chute) andava diferente do lance ao vivo (bola 0,7 m fora do caminho).
+* Causa Raiz: a fotografia do marco era tirada no comeco da acao, no meio do quadro: o relogio ja tinha andado e a acao nova ganhava um tique a mais no replay.
+* Regra Preventiva: o marco do replay e tirado no fim do quadro em que a acao emendada comecou (`marcoPendente`), e o teste compara o replay com o ao vivo quadro a quadro (diferenca zero).
+
+### [2026-12-19] - Formatador de fora reescreveu um arquivo inteiro
+* Sintoma: um `npx prettier --write` trocou o estilo de 600 linhas de teste (ponto e virgula, quebras).
+* Causa Raiz: o projeto nao usa prettier; o npx baixou a ferramenta e aplicou o padrao dela.
+* Regra Preventiva: so rodar as ferramentas que estao no `package.json` (oxlint, tsc, vitest, playwright). Se um arquivo for reformatado por engano, voltar com `git checkout` antes de seguir.
+
+### [2026-12-19] - Times com as mesmas listras trocadas se confundiam na transmissao
+* Sintoma: num amistoso, um time de listras branco e azul enfrentou outro de listras azul e branco; em campo nao dava para saber quem era quem.
+* Causa Raiz: `uniformesDoJogo` so comparava a cor principal das camisas (branco x azul passava), sem a regra das cores trocadas nos padroes meio a meio que a Forja ja usava.
+* Regra Preventiva: o choque de camisas usa a mesma regra da Forja (`uniformesParecidos`) alem da cor principal, com teste. Qualquer regra de "parecido" mora num lugar so e e reaproveitada.
+
+### [2026-12-19] - Sorteio do calendario nao mudava a ordem com a seed
+* Sintoma: ligas com seeds diferentes recebiam a mesma tabela de jogos.
+* Causa Raiz: a chave de embaralhamento somava a seed (ou multiplicava por um numero pequeno), o que mantem a ordem das vagas igual (funcao crescente).
+* Regra Preventiva: embaralhamento por chave usa multiplicacao modular com um espalhador grande (`(vaga * (1 + (seed % P) * 48271 % P) + 7919) % P`, P primo), igual no TS e no SQL, com teste de que seeds diferentes mudam a ordem e valores conferidos nas duas linguagens.
+
+### [2026-12-19] - Fechar o Mercado quebrava em liga com divisao incompleta
+* Sintoma: o teste do Mercado (liga montada so com a Serie C) falhou com "A Serie A precisa de um numero par de clubes" ao fechar o Mercado.
+* Causa Raiz: o calendario novo era gerado para todas as divisoes e a funcao exigia numero par de clubes em cada uma.
+* Regra Preventiva: rotina chamada por uma funcao que ja existe (o fechamento do Mercado) nao pode criar um erro novo para dados que antes eram validos: divisao incompleta ou impar fica sem jogos (no TS e no SQL) e ha teste para isso.
+
+### [2026-12-19] - Teste de banco reaproveitou ids de usuarios de outro teste
+* Sintoma: `teste_temporada.sql` falhou com chave duplicada em `auth.users` ao rodar depois de `teste_mercado.sql`.
+* Causa Raiz: os dois testes criavam usuarios com os mesmos ids fixos.
+* Regra Preventiva: cada arquivo de teste do banco usa uma faixa propria de ids (`...0071` em diante na temporada); antes de criar um id fixo, procurar com grep se ele ja existe em `testes/banco`.
+
+### [2026-12-19] - Teste de banco lia tabela sem policy como usuario logado
+* Sintoma: "permission denied for table financas_rodadas" no meio do teste da temporada.
+* Causa Raiz: o teste conferia tabelas internas (sem policy de leitura, de proposito) com `set role authenticated` ainda ativo.
+* Regra Preventiva: conferencias de tabelas internas ficam entre `reset role` e `set role authenticated`; o que o navegador le de verdade continua testado como `authenticated`.
+
+### [2026-12-19] - Botao Guia mandava para o Mercado no dia do jogo
+* Sintoma: com o campeonato rolando e o elenco abaixo de 18, o Botao Guia dizia "Ir para o Mercado" em vez de "Jogar Rodada".
+* Causa Raiz: a regra do elenco minimo vinha antes da regra da rodada na lista de prioridades.
+* Regra Preventiva: no Botao Guia, a acao com prazo (jogo da rodada atual) vem antes das pendencias sem prazo; teste de tela confere o texto do botao no dia do jogo.
+
+
+### [2026-12-19] - Placar do teste negativo com deslocamento de bits no hash
+* Sintoma: o teste da temporada local falhou com "Resultado inválido" logo na primeira rodada.
+* Causa Raiz: o placar inventado usava `(h >> 3) % 3` sobre um hash de 32 bits sem sinal; `>>` trata o numero como inteiro com sinal e devolveu gols negativos.
+* Regra Preventiva: com hash `uint32` (hashSeed), deslocar sempre com `>>>` (sem sinal) e conferir o intervalo do valor antes de usar.
+
+### [2026-12-19] - Tabela temporaria do teste nao vira linha de outra tabela
+* Sintoma: "cannot cast type jf to partidas" no teste de banco do fim de temporada.
+* Causa Raiz: a tabela temporaria `jf` tinha as colunas de `partidas` e mais duas (siglas); o PostgreSQL nao converte uma linha de tipo diferente.
+* Regra Preventiva: para chamar uma funcao que recebe `public.partidas`, buscar a linha na propria tabela (`select v from public.partidas v join jf ...`), nunca converter linha de tabela auxiliar.
+
+### [2026-12-19] - Chaveamento espremido na coluna lateral
+* Sintoma: na aba Liga & Mapa o selo "PASSOU" cobria a sigla do clube e "Rodadas 39 e 40" quebrava em 3 linhas.
+* Causa Raiz: o chaveamento usava 3 colunas lado a lado (semis, seta, final) dentro da coluna lateral de 380 px.
+* Regra Preventiva: componente da coluna lateral e desenhado em pilha (uma coluna) e conferido em captura de tela de computador e celular antes do PR; marca de vencedor e um icone pequeno, nunca um selo de texto dentro da linha.
+
+### [2026-12-19] - Penalti da disputa chutado para o meio de campo e com o lado espelhado
+* Sintoma: no treino de penaltis o batedor chutava "para tras", rumo ao meio de campo, e a bola ia para o lado contrario ao escolhido; o goleiro pulava para qualquer lado.
+* Causa Raiz: a coreografia do chute usava o gol atacado pelo time (`golAtacado(l)` e `sentido(l)`), mas na disputa todas as cobrancas vao no mesmo gol (x = 105); o lado do mergulho do goleiro nao estava no roteiro do motor.
+* Regra Preventiva: em lance de bola parada com gol fixo (disputa de penaltis), a coreografia le o gol do estado da disputa, nunca do lado do time; tudo o que o tecnico escolhe (zona do batedor e do goleiro) vai no roteiro (`mergulhoX`) e um teste confere lado da bola e do goleiro contra a escolha.
+
+### [2026-12-19] - Camera da cobranca voltava para a lateral antes da revelacao
+* Sintoma: logo depois do chute a camera saltava para a transmissao lateral e o resultado do penalti aparecia sem a bola na rede.
+* Causa Raiz: a vista "atras do batedor" dependia da arrumacao 'penalti', que acaba no instante do chute; a primeira versao guardava a vista dentro de `quadro()`, que nem sempre e chamado a cada passo.
+* Regra Preventiva: estado que precisa durar alem do evento que o criou (vista do penalti por 2,8 s) e guardado em `atualizar()`, que roda todo passo; `quadro()` so le.
+
+### [2026-12-19] - Rodada com dois tecnicos comecava em horarios diferentes
+* Sintoma: com varios amigos, cada um jogava a rodada quando abria o jogo; quem chegava depois via a rodada fechar sem ter jogado.
+* Causa Raiz: `registrar_partida` so conferia se o jogo era da rodada atual; nao havia hora de inicio comum.
+* Regra Preventiva: Sala da Rodada (`rodadas_sala`, `rodada_prontos`): o banco so aceita o jogo depois da hora marcada (todos prontos, ou o criador sem quem falta apos 1 minuto); estado novo de liga vai em tabela nova (a view `ligas_resumo` usa `l.*` e quebraria com coluna nova em `ligas`).
+
+### [2026-12-19] - Aviso novo em tela cheia trava os testes de tela antigos
+* Sintoma: as boas-vindas da liga (modal) ficariam na frente dos cliques da Forja em todos os testes de tela.
+* Causa Raiz: modal que aparece uma vez por liga aparece em todo teste novo (navegador limpo).
+* Regra Preventiva: aviso de primeira vez ganha um `addLocatorHandler` no ajudante `entrar` (fecha sozinho quando bloqueia um clique) e um teste proprio que confere o texto e o botao de fechar.
+
+### [2026-12-19] - Texto da Gazeta com ponto dobrado
+* Sintoma: "Visual F.C.. Gols de ..." na materia do jogo.
+* Causa Raiz: o placar termina com o nome do clube, que pode acabar em ponto ("F.C."), e o texto colocava outro ponto depois.
+* Regra Preventiva: frase montada a partir de nomes fecha com `ponto()` (so poe o ponto final se a frase ainda nao acabou em pontuacao).
+
+### [2026-12-19] - Selo da marca roubou o seletor do codigo da liga nos testes
+* Sintoma: os testes de ponta a ponta leram "CAMISA PESADA" no lugar do codigo da liga e os amigos nao conseguiram entrar (fluxo-completo, mercado e sair-da-liga).
+* Causa Raiz: os testes achavam o codigo pelo primeiro `header button span.titulo-pixel`; o selo novo da marca (`MarcaJogo`) tambem e um botao no cabecalho com um `span.titulo-pixel`, e veio antes. Alem disso, o fechador automatico do aviso de boas-vindas (`addLocatorHandler`) fechava o aviso antes do teste que confere o texto dele.
+* Regra Preventiva: elemento novo de cabecalho nao repete a estrutura que um teste usa para achar outro (o selo usa `strong`); prefira seletores por papel e nome acessivel. Teste que confere um aviso desliga o fechador automatico (`entrar(..., { fecharBoasVindas: false })`).

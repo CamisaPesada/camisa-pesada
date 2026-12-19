@@ -22,11 +22,12 @@ export const NOME_PADRAO: Record<PadraoUniforme, string> = {
   faixa_vertical: 'Faixa Vertical',
   metade_diagonal: 'Metade Diagonal',
   cruz_peito: 'Cruz no Peito',
+  listras_tricolores: 'Listras Tricolores',
 }
 export const LISTA_PADROES: readonly PadraoUniforme[] = [
   'liso', 'listras_verticais', 'listras_finas', 'listras_horizontais', 'faixa_diagonal', 'listras_diagonais',
   'faixa_vertical', 'faixa_peito', 'v_peito', 'cruz_peito', 'dividido', 'metade_diagonal', 'tricolor',
-  'quadriculado', 'bolinhas', 'degrade', 'mangas_contrastantes',
+  'quadriculado', 'bolinhas', 'degrade', 'mangas_contrastantes', 'listras_tricolores',
 ]
 /** Sorteio dos clubes provisorios: so os 6 padroes originais, para os uniformes ja sorteados nao mudarem (Regra R2). */
 const PADROES_DO_SORTEIO: readonly PadraoUniforme[] = [
@@ -64,6 +65,10 @@ export function corDoPadrao(uniforme: Uniforme, x: number, y: number, largura: n
       return mod(Math.floor(x / passo), 2) === 0 ? p : s
     case 'listras_horizontais':
       return mod(Math.floor(y / passo), 2) === 0 ? p : s
+    case 'listras_tricolores': {
+      const faixa = mod(Math.floor(y / passo), 3)
+      return faixa === 0 ? p : faixa === 1 ? s : d
+    }
     case 'faixa_diagonal': {
       const diag = x + y - Math.floor(largura * 0.75)
       return Math.abs(diag) <= passo - 1 ? s : p

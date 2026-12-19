@@ -1,4 +1,5 @@
 // Barra Superior Fixa da Sede: escudo, nome, divisao, posicao, caixa, moral, ?, som e Modo Noite.
+import { MarcaJogo } from '../../componentes/Marca'
 import { COR_SELO_DIVISAO, dicaDaDivisao } from '../../lib/divisoes'
 import { HelpCircle, Volume2, VolumeX } from 'lucide-react'
 import { BarraPixel } from '../../componentes/BarraPixel'
@@ -28,6 +29,7 @@ export function BarraSuperior({ clube, liga, posicao }: Props) {
     <header className="relative z-30 border-b-4 sm:sticky sm:top-0 border-sombra bg-noite-2 shadow-[0_4px_0_var(--sombra)]">
       <div className="mx-auto flex max-w-7xl flex-wrap items-center gap-x-5 gap-y-2 px-3 py-2 sm:px-6">
         <div className="flex min-w-0 items-center gap-3">
+          <MarcaJogo className="hidden border-r-4 border-sombra/40 pr-3 lg:flex" />
           <EscudoPixel escudo={clube.escudo} escala={2} titulo={`Escudo do ${clube.nome}`} />
           <div className="min-w-0">
             <p className="titulo-pixel truncate text-[20px] text-ouro sm:text-[30px]">{clube.nome}</p>
@@ -44,10 +46,10 @@ export function BarraSuperior({ clube, liga, posicao }: Props) {
             </span>
           </Dica>
           <Dica texto={posicao ? `${posicao}º lugar na classificação da Série ${clube.divisao}.` : 'A tabela começa a valer na 1ª rodada.'}>
-            <span className="selo-pixel">{posicao ? `${posicao}º lugar` : 'Pré-temporada'}</span>
+            <span className="selo-pixel">{posicao ? `${posicao}º lugar` : liga.status === 'temporada' ? `Rodada ${liga.rodadaAtual}` : 'Pré-temporada'}</span>
           </Dica>
           <Dica texto={`Caixa: ${formatarDinheiroCompleto(clube.caixa)}`}>
-            <span className="flex items-center gap-1 font-texto text-[16px] text-gramado">{formatarDinheiro(clube.caixa)}</span>
+            <span className={`flex items-center gap-1 font-texto text-[16px] ${clube.caixa < 0 ? 'text-perigo' : 'text-gramado'}`}>{formatarDinheiro(clube.caixa)}</span>
           </Dica>
           <Dica texto={`Moral ${clube.moral}/100. ${textoMoral(clube.moral)}`}>
             <span className="flex items-center gap-2">

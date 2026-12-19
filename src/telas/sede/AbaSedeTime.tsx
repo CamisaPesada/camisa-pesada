@@ -1,5 +1,6 @@
 // Aba 1 da Sede: identidade do clube, proximo adversario, Gazeta, Sala de Trofeus e resumo do elenco.
-import { CalendarDays, Hammer, Newspaper, Trophy } from 'lucide-react'
+import { AvisoVermelho } from '../../componentes/AvisoVermelho'
+import { CalendarDays, ClipboardList, Hammer, Swords, Target, Trophy } from 'lucide-react'
 import { useState } from 'react'
 import { CamisaPixel } from '../../componentes/CamisaPixel'
 import { Dica } from '../../componentes/Dica'
@@ -12,8 +13,14 @@ import { ELENCO_MINIMO } from '../../lib/economia'
 import { formatarDinheiro } from '../../lib/formatacao'
 import { UF_POR_SIGLA } from '../../lib/geografia'
 import { situacaoEdicao } from '../../lib/identidadeClube'
+import { novaSeedAleatoria } from '../../lib/prng'
 import { navegar } from '../../lib/rota'
-import { NOME_POSICAO, POSICOES, type Clube, type Jogador, type LigaResumo } from '../../tipos/dominio'
+import { NOME_POSICAO, POSICOES, type Clube, type Jogador, type LigaResumo, type Partida, type TipoTrofeu, type Trofeu } from '../../tipos/dominio'
+import type { RodadaNaTela } from '../../contexto/useRodada'
+import { TacaPixel } from '../../componentes/TacaPixel'
+import { CardFimTemporada } from './CardFimTemporada'
+import { CardRodada } from './CardRodada'
+import { CardGazeta } from './Gazeta'
 
 interface Props {
   clube: Clube
@@ -21,6 +28,12 @@ interface Props {
   clubes: Clube[]
   elenco: Jogador[]
   livres: Jogador[]
+  partidas: readonly Partida[]
+  rodada: RodadaNaTela
+  souCriador: boolean
+  trofeus: readonly Trofeu[]
+  /** Ids dos perfis com o jogo aberto agora (Sala da Rodada). */
+  online?: ReadonlySet<string> | null
 }
 
 
@@ -128,85 +141,116 @@ function CardProximoAdversario({ clube, liga, clubes }: { clube: Clube; liga: Li
   )
 }
 
-function manchetesPreTemporada(clube: Clube, liga: LigaResumo, clubes: Clube[], livres: Jogador[]): string[] {
-  const humanos = clubes.filter((c) => c.donoId)
-  const craque = [...livres].sort((a, b) => b.overall - a.overall)[0]
-  const lista = [
-    `${clube.nome.toUpperCase()} APRESENTA NOVO COMANDANTE: ${(clube.donoApelido ?? 'o professor').toUpperCase()}!`,
-    `"${liga.nome}" reúne ${humanos.length} técnico${humanos.length === 1 ? '' : 's'} humano${humanos.length === 1 ? '' : 's'} e ${clubes.length - humanos.length} clubes da IA.`,
-  ]
-  if (craque) {
-    lista.push(`Mercado ferve: ${craque.nome} (${craque.posicao}, OVR ${craque.overall}) é o nome mais cobiçado. Preço base: ${formatarDinheiro(craque.precoBase)}.`)
-  } else {
-    lista.push('Bastidores: banco de jogadores ainda vazio, empresários aguardam a lista oficial.')
-  }
-  lista.push(`Torcida do ${clube.sigla} sonha com reformas no ${clube.nomeEstadio}.`)
-  return lista
-}
+const ORDEM_TROFEU: Readonly<Record<TipoTrofeu, number>> = { campeao: 0, vice: 1, terceiro: 2, quarto: 3, acesso: 4 }
 
-function CardGazeta(props: { clube: Clube; liga: LigaResumo; clubes: Clube[]; livres: Jogador[] }) {
-  const [aberta, setAberta] = useState(false)
-  const manchetes = manchetesPreTemporada(props.clube, props.liga, props.clubes, props.livres)
+function Prateleira({ titulo, trofeus, vazio }: { titulo: string; trofeus: readonly Trofeu[]; vazio: string }) {
   return (
-    <section className="caixa-papel p-4">
-      <div className="mb-2 flex items-center justify-between border-b-4 border-tinta pb-2">
-        <h3 className="titulo-pixel !text-[20px] !text-tinta sm:!text-[30px]">A GAZETA DA RODADA</h3>
-        <Newspaper size={18} />
+    <div className="mb-4 last:mb-0">
+      <div className="flex min-h-20 flex-wrap items-end justify-center gap-x-5 gap-y-2 px-2">
+        {trofeus.length === 0 ? (
+          <p className="pb-2 text-center font-texto text-[14px] text-[#d8b890]">{vazio}</p>
+        ) : (
+          trofeus.map((t) => (
+            <span key={t.id} className="flex flex-col items-center gap-1">
+              <TacaPixel tipo={t.tipo} escala={3} titulo={`${t.descricao} (temporada ${t.temporada})`} />
+              <span className="font-texto text-[11px] font-bold text-papel">T{t.temporada} • Série {t.divisao}</span>
+            </span>
+          ))
+        )}
       </div>
-      <p className="mb-1 font-texto text-[12px] uppercase">Edição especial de pré-temporada</p>
-      <p className="font-texto text-[16px] font-bold leading-snug">{manchetes[0]}</p>
-      <button type="button" className="botao-pixel mt-3" onClick={() => setAberta(true)}>
-        Ler o jornal
-      </button>
-      <Modal aberto={aberta} titulo="A Gazeta da Rodada" aoFechar={() => setAberta(false)}>
-        <article className="caixa-papel p-5">
-          <p className="titulo-pixel mb-1 text-center !text-[30px] !text-tinta">A GAZETA</p>
-          <p className="mb-4 border-y-4 border-tinta py-1 text-center font-texto text-[12px] uppercase">
-            {props.liga.nome} • Temporada {props.liga.temporadaAtual} • Pré-temporada
-          </p>
-          <h4 className="mb-3 font-texto text-[20px] font-bold leading-tight">{manchetes[0]}</h4>
-          <ul className="space-y-2">
-            {manchetes.slice(1).map((m) => (
-              <li key={m} className="border-t-2 border-dashed border-tinta pt-2 font-texto text-[15px]">
-                {m}
-              </li>
-            ))}
-          </ul>
-          <p className="mt-4 font-texto text-[12px] italic">Nova edição após cada rodada: goleadas, zebras e contratações caras.</p>
-        </article>
-      </Modal>
-    </section>
+      <div className="h-3 border-y-4 border-[#1e1008] bg-[#8a5a30]" />
+      <p className="pt-1 text-center font-texto text-[12px] text-[#d8b890]">{titulo}</p>
+    </div>
   )
 }
 
-function SalaDeTrofeus({ clube }: { clube: Clube }) {
+function SalaDeTrofeus({ clube, trofeus }: { clube: Clube; trofeus: readonly Trofeu[] }) {
   const [aberta, setAberta] = useState(false)
+  const meus = trofeus
+    .filter((t) => t.clubeId === clube.id)
+    .sort((a, b) => a.temporada - b.temporada || ORDEM_TROFEU[a.tipo] - ORDEM_TROFEU[b.tipo])
+  const tacas = meus.filter((t) => t.tipo !== 'acesso')
+  const acessos = meus.filter((t) => t.tipo === 'acesso')
+  const titulos = meus.filter((t) => t.tipo === 'campeao').length
   return (
     <>
       <button type="button" className="botao-pixel grande w-full" onClick={() => setAberta(true)}>
-        <Trophy size={18} strokeWidth={3} /> Sala de Troféus
+        <Trophy size={18} strokeWidth={3} /> Sala de Troféus{meus.length > 0 ? ` (${meus.length})` : ''}
       </button>
       <Modal aberto={aberta} titulo={`Sala de Troféus — ${clube.sigla}`} aoFechar={() => setAberta(false)} largura="lg">
+        {meus.length > 0 && (
+          <p className="mb-3 font-texto text-[15px]">
+            {titulos > 0 ? `${titulos} ${titulos === 1 ? 'título' : 'títulos'}` : 'Nenhum título ainda'} • {acessos.length} {acessos.length === 1 ? 'acesso' : 'acessos'} •{' '}
+            {tacas.length - titulos} {tacas.length - titulos === 1 ? 'pódio' : 'pódios'}
+          </p>
+        )}
         <div className="border-4 border-sombra bg-[#3a2414] p-4">
-          {[0, 1, 2].map((prateleira) => (
-            <div key={prateleira} className="mb-4 last:mb-0">
-              <div className="flex h-20 items-end justify-center gap-6">
-                {prateleira === 1 ? (
-                  <p className="pb-2 text-center font-texto text-[15px] text-papel">
-                    Estante vazia. A história do {clube.nome} começa agora.
-                  </p>
-                ) : (
-                  <span className="pb-2 font-texto text-[13px] text-[#a87850]">
-                    {prateleira === 0 ? 'Taças de campeão' : 'Camisas aposentadas dos ídolos'}
-                  </span>
-                )}
-              </div>
-              <div className="h-3 border-y-4 border-[#1e1008] bg-[#8a5a30]" />
-            </div>
-          ))}
+          <Prateleira titulo="Taças (campeão, vice, 3º e 4º)" trofeus={tacas} vazio={`Estante vazia. A história do ${clube.nome} começa agora.`} />
+          <Prateleira titulo="Troféus de acesso" trofeus={acessos} vazio="O primeiro acesso ainda vai chegar." />
+          <Prateleira titulo="Camisas aposentadas dos ídolos" trofeus={[]} vazio="Os ídolos do clube vão aparecer aqui." />
         </div>
       </Modal>
     </>
+  )
+}
+
+function CardJogoTreino({ clube, liga, clubes }: { clube: Clube; liga: LigaResumo; clubes: Clube[] }) {
+  // Adversarios: a propria serie primeiro (os mais fortes em cima), depois as outras
+  const opcoes = clubes
+    .filter((c) => c.id !== clube.id)
+    .sort((a, b) => Number(b.divisao === clube.divisao) - Number(a.divisao === clube.divisao) || a.divisao.localeCompare(b.divisao) || (b.forcaReal ?? 0) - (a.forcaReal ?? 0))
+  const [rivalId, setRivalId] = useState(opcoes[0]?.id ?? '')
+  const [mando, setMando] = useState<'casa' | 'fora'>('casa')
+  const rival = clubes.find((c) => c.id === rivalId)
+  return (
+    <section className="caixa-rpg" aria-label="Prancheta e amistoso">
+      <h3 className="titulo-pixel mb-2 flex items-center gap-2 text-[20px] text-ouro">
+        <ClipboardList size={14} /> Prancheta & Jogo-treino
+      </h3>
+      <p className="mb-3 font-texto text-[14px]">
+        Monte 3 planos táticos, escolha os batedores e as regras do Auxiliar. Depois teste tudo num amistoso ao vivo contra qualquer clube da liga
+        (não vale pontos nem dinheiro).
+      </p>
+      <div className="flex flex-wrap items-end gap-2">
+        <button type="button" className="botao-pixel azul" onClick={() => navegar({ tela: 'prancheta', ligaId: liga.id })}>
+          <ClipboardList size={14} strokeWidth={3} /> Prancheta Tática
+        </button>
+        <label className="flex min-w-[200px] flex-1 flex-col gap-1 font-texto text-[13px] font-extrabold">
+          Adversário
+          <select className="campo-pixel !py-1" value={rivalId} onChange={(e) => setRivalId(e.target.value)} aria-label="Adversário do amistoso">
+            {opcoes.map((c) => (
+              <option key={c.id} value={c.id}>
+                {c.nome} (Série {c.divisao}{c.forcaReal ? ` • força ${Math.round(c.forcaReal)}` : ''}{c.donoId ? ' • amigo' : ''})
+              </option>
+            ))}
+          </select>
+        </label>
+        <div className="flex gap-1" role="group" aria-label="Mando do amistoso">
+          <button type="button" className="aba-pixel !text-[13px]" aria-pressed={mando === 'casa'} onClick={() => setMando('casa')}>
+            Em casa
+          </button>
+          <button type="button" className="aba-pixel !text-[13px]" aria-pressed={mando === 'fora'} onClick={() => setMando('fora')}>
+            Fora
+          </button>
+        </div>
+        <button
+          type="button"
+          className="botao-pixel verde"
+          disabled={!rival}
+          onClick={() => rival && navegar({ tela: 'amistoso', ligaId: liga.id, rivalId: rival.id, seed: novaSeedAleatoria(), mando, soPenaltis: false })}
+        >
+          <Swords size={14} strokeWidth={3} /> Jogar amistoso
+        </button>
+        <button
+          type="button"
+          className="botao-pixel"
+          disabled={!rival}
+          onClick={() => rival && navegar({ tela: 'amistoso', ligaId: liga.id, rivalId: rival.id, seed: novaSeedAleatoria(), mando, soPenaltis: true })}
+        >
+          <Target size={14} strokeWidth={3} /> Treino de pênaltis
+        </button>
+      </div>
+    </section>
   )
 }
 
@@ -246,16 +290,24 @@ function ResumoElenco({ clube, elenco }: { clube: Clube; elenco: Jogador[] }) {
   )
 }
 
-export function AbaSedeTime({ clube, liga, clubes, elenco, livres }: Props) {
+export function AbaSedeTime({ clube, liga, clubes, elenco, livres, partidas, rodada, souCriador, trofeus, online }: Props) {
   return (
     <div className="grid gap-6 lg:grid-cols-[320px_1fr]">
       <div className="space-y-6">
         <CardIdentidade clube={clube} liga={liga} />
-        <SalaDeTrofeus clube={clube} />
+        <SalaDeTrofeus clube={clube} trofeus={trofeus} />
       </div>
       <div className="space-y-6">
-        <CardProximoAdversario clube={clube} liga={liga} clubes={clubes} />
-        <CardGazeta clube={clube} liga={liga} clubes={clubes} livres={livres} />
+        <AvisoVermelho caixa={clube.caixa} rodadasNoVermelho={clube.rodadasNoVermelho} />
+        {liga.status === 'entre_temporadas' ? (
+          <CardFimTemporada clube={clube} liga={liga} clubes={clubes} elenco={elenco} partidas={partidas} trofeus={trofeus} souCriador={souCriador} />
+        ) : liga.status === 'temporada' ? (
+          <CardRodada clube={clube} liga={liga} clubes={clubes} partidas={partidas} rodada={rodada} souCriador={souCriador} online={online} />
+        ) : (
+          <CardProximoAdversario clube={clube} liga={liga} clubes={clubes} />
+        )}
+        <CardJogoTreino clube={clube} liga={liga} clubes={clubes} />
+        <CardGazeta clube={clube} liga={liga} clubes={clubes} partidas={partidas} livres={livres} />
         <ResumoElenco clube={clube} elenco={elenco} />
       </div>
     </div>

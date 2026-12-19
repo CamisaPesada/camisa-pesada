@@ -8,11 +8,18 @@ import type {
   DadosVaga,
   EstadoMercado,
   Jogador,
+  LancamentoExtrato,
   Liga,
   LigaResumo,
+  NivelEstadio,
   NovaLiga,
   NovoJogador,
+  Partida,
   Perfil,
+  PlanoEmprestimo,
+  ResultadoParaGravar,
+  SalaDaRodada,
+  Trofeu,
 } from '../tipos/dominio'
 
 export interface Repositorio {
@@ -72,6 +79,43 @@ export interface Repositorio {
    * no modo local, as abas do navegador. Retorna a funcao para sair.
    */
   ouvirPresenca(ligaId: string, perfilId: string, aoMudar: (online: string[]) => void): () => void
+  // ---- Economia da temporada (regras em lib/financas; funcoes RPC no banco) ----
+  /** Comeca a obra do proximo nivel do setor: paga na hora, leva 2 rodadas, uma por vez. */
+  iniciarObra(clubeId: string, setor: keyof NivelEstadio): Promise<Clube>
+  /** Banco: um emprestimo por vez, so com a temporada em andamento e fora do vermelho. */
+  pegarEmprestimo(clubeId: string, plano: PlanoEmprestimo, valor: number): Promise<Clube>
+  /** Quita o emprestimo antes do prazo pagando so o saldo. */
+  quitarEmprestimo(clubeId: string): Promise<Clube>
+  /** Extrato do clube na temporada (mais antigo primeiro). */
+  listarExtrato(clubeId: string, temporada: number): Promise<LancamentoExtrato[]>
+  // ---- Temporada (regras em lib/temporada; funcoes RPC no banco) ----
+  /** Todos os jogos da temporada (rodada e divisao em ordem). */
+  listarPartidas(ligaId: string, temporada: number): Promise<Partida[]>
+  /** Guarda a Prancheta do tecnico (o jogo entre amigos e o de quem nao jogou usam ela). */
+  salvarPrancheta(clubeId: string, prancheta: unknown): Promise<void>
+  /** Fim do jogo de um tecnico (ou do jogo pela Prancheta). */
+  registrarPartida(partidaId: string, resultado: ResultadoParaGravar): Promise<Partida>
+  /** Fecha a rodada com os placares dos IA x IA; devolve a rodada que ficou aberta. */
+  concluirRodada(ligaId: string, rodada: number, resultadosIA: ReadonlyArray<{ partidaId: string; resultado: ResultadoParaGravar }>): Promise<number>
+  /** Assina mudancas nos jogos da liga. Retorna a funcao de cancelamento. */
+  ouvirPartidas(ligaId: string, aoMudar: () => void): () => void
+  /** Sala da Rodada: quem a rodada espera, quem esta pronto e a hora marcada. */
+  salaDaRodada(ligaId: string): Promise<SalaDaRodada | null>
+  /** Sala da Rodada: "Estou pronto" (ou desfaz). Com todos prontos a rodada comeca (contagem 3, 2, 1). */
+  marcarProntoRodada(ligaId: string, pronto: boolean): Promise<void>
+  /** Criador: comeca a rodada sem quem falta (depois de 1 minuto de sala aberta). */
+  comecarRodadaSemQuemFalta(ligaId: string): Promise<void>
+  /** Assina a Sala da Rodada. Retorna a funcao de cancelamento. */
+  ouvirSalaDaRodada(ligaId: string, aoMudar: () => void): () => void
+  // ---- Fim de temporada ----
+  /** Trofeus de todas as temporadas da liga (Sala de Trofeus e Historico de Campeoes). */
+  listarTrofeus(ligaId: string): Promise<Trofeu[]>
+  /** Fim de temporada: o tecnico marca (ou desmarca) um veterano (34+) do proprio elenco para se aposentar. */
+  marcarAposentadoria(jogadorId: string, aposentar: boolean): Promise<void>
+  /** Fim de temporada: o tecnico avisa que esta pronto para a temporada nova. */
+  confirmarVirada(ligaId: string): Promise<void>
+  /** Criador: comeca a temporada nova (aposentadorias, evolucao, acesso/rebaixamento, calendario). */
+  virarTemporada(ligaId: string): Promise<number>
 }
 
 const ALFABETO_CODIGO = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789'
