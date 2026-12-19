@@ -10,6 +10,7 @@ import { Dica } from '../../componentes/Dica'
 import { Modal } from '../../componentes/Modal'
 import { useJogo } from '../../contexto/useJogo'
 import { useMercado } from '../../contexto/useMercado'
+import { usePulso } from '../../contexto/usePulso'
 import { veOcultos } from '../../lib/arquetipos'
 import { ELENCO_MINIMO } from '../../lib/economia'
 import { formatarDinheiro, formatarDinheiroCompleto } from '../../lib/formatacao'
@@ -93,6 +94,7 @@ const contarPorPosicao = (js: readonly Jogador[]): Record<Posicao, number> => {
 
 export function AbaMercado({ clube, liga, clubes, jogadores, elenco, online }: Props) {
   const { repo, avisar } = useJogo()
+  const pulsoConfirmar = usePulso(liga.id, 'confirmar_alvos')
   const { estado, agora, erro, recarregar } = useMercado(liga.id, liga.status)
   const [aguardando, setAguardando] = useState<ReadonlySet<string>>(new Set())
   const [enviando, setEnviando] = useState(false)
@@ -440,9 +442,12 @@ export function AbaMercado({ clube, liga, clubes, jogadores, elenco, online }: P
               </span>
               <button
                 type="button"
-                className="botao-pixel verde pulso-pixel"
+                className={`botao-pixel verde ${pulsoConfirmar.classe}`}
                 disabled={enviando || confirmou || clube.encerrouCompras || pausado || antesDaLargada}
-                onClick={() => void executar(() => repo.confirmarAlvos(liga.id), 'Alvos confirmados!', 'Não foi possível confirmar os alvos.')}
+                onClick={() => {
+                  pulsoConfirmar.usar()
+                  void executar(() => repo.confirmarAlvos(liga.id), 'Alvos confirmados!', 'Não foi possível confirmar os alvos.')
+                }}
               >
                 <CheckCircle2 size={16} strokeWidth={3} /> {confirmou ? 'Alvos confirmados' : 'Confirmar Alvos da Rodada'}
               </button>

@@ -24,7 +24,7 @@ test('amigo sai da liga e libera a vaga; criador apaga a liga com o codigo', asy
   await entrar(amiga, 'Amiga', '9999')
   await amiga.locator('#codigo').fill(codigo)
   await amiga.getByRole('button', { name: 'Entrar na liga pelo código' }).click()
-  await amiga.getByRole('region', { name: 'Série C' }).getByRole('button', { name: 'Entrar aqui' }).click()
+  await amiga.getByRole('region', { name: 'Série C' }).getByRole('button', { name: 'Entrar aqui' }).first().click()
   await amiga.locator('#forja-nome').fill('Clube da Amiga')
   await amiga.locator('#forja-estadio').fill('Arena da Amiga')
   await amiga.getByRole('button', { name: /Assinar e continuar/ }).click()

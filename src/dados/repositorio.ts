@@ -8,11 +8,14 @@ import type {
   DadosVaga,
   EstadoMercado,
   Jogador,
+  LancamentoExtrato,
   Liga,
   LigaResumo,
+  NivelEstadio,
   NovaLiga,
   NovoJogador,
   Perfil,
+  PlanoEmprestimo,
 } from '../tipos/dominio'
 
 export interface Repositorio {
@@ -72,6 +75,15 @@ export interface Repositorio {
    * no modo local, as abas do navegador. Retorna a funcao para sair.
    */
   ouvirPresenca(ligaId: string, perfilId: string, aoMudar: (online: string[]) => void): () => void
+  // ---- Economia da temporada (regras em lib/financas; funcoes RPC no banco) ----
+  /** Comeca a obra do proximo nivel do setor: paga na hora, leva 2 rodadas, uma por vez. */
+  iniciarObra(clubeId: string, setor: keyof NivelEstadio): Promise<Clube>
+  /** Banco: um emprestimo por vez, so com a temporada em andamento e fora do vermelho. */
+  pegarEmprestimo(clubeId: string, plano: PlanoEmprestimo, valor: number): Promise<Clube>
+  /** Quita o emprestimo antes do prazo pagando so o saldo. */
+  quitarEmprestimo(clubeId: string): Promise<Clube>
+  /** Extrato do clube na temporada (mais antigo primeiro). */
+  listarExtrato(clubeId: string, temporada: number): Promise<LancamentoExtrato[]>
 }
 
 const ALFABETO_CODIGO = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789'

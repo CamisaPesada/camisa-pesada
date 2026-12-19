@@ -191,8 +191,8 @@ select teste.afirmar(
   'A liga deve acompanhar o perfil transferido');
 select teste.afirmar((select vagas_humanas from public.ligas_resumo) = 1, 'Resumo deve contar 1 vaga humana');
 
--- 8. Liga com clubes REAIS (passo 5): elencos entregues pelo servidor e o amigo entra no lugar
---    do clube real mais fraco da Serie C; o elenco desse clube vai para o Leilao (fica livre)
+-- 8. Liga com clubes REAIS (passo 5): elencos entregues pelo servidor e o amigo escolhe qualquer
+--    clube real da Serie C para substituir; o elenco desse clube vai para o Leilao (fica livre)
 select teste.como('00000000-0000-0000-0000-00000000000c');
 insert into public.ligas (codigo, nome, criador_id, seed) values ('REA234', 'Liga Real', '00000000-0000-0000-0000-00000000000c', 7);
 insert into public.clubes (liga_id, divisao, vaga, real_id, forca_real, nome, sigla, estado, cidade, lat, lng, escudo, uniforme_titular, uniforme_reserva,
@@ -234,15 +234,13 @@ select teste.afirmar(
   'Cada jogador real deve estar no clube real de origem');
 
 select teste.como('00000000-0000-0000-0000-00000000000b');
-select teste.esperar_erro(
-  $$select public.assumir_vaga((select id from public.clubes where real_id = 'real-1'), 'Bia Real', 'BIR', 'RJ', 'Rio de Janeiro', 0, 0, teste.escudo(), teste.uniforme(), teste.uniforme())$$,
-  'mais fraco');
+-- pode escolher o clube real mais FORTE (real-1, forca 69), nao so o mais fraco
 select teste.afirmar(
-  (select real_id from public.assumir_vaga((select id from public.clubes where real_id = 'real-3'), 'Bia Real', 'BIR', 'RJ', 'Rio de Janeiro', 0, 0, teste.escudo(), teste.uniforme(), teste.uniforme())) is null,
+  (select real_id from public.assumir_vaga((select id from public.clubes where real_id = 'real-1'), 'Bia Real', 'BIR', 'RJ', 'Rio de Janeiro', 0, 0, teste.escudo(), teste.uniforme(), teste.uniforme())) is null,
   'O clube do amigo deixa de ser o clube real');
-select teste.afirmar((select clube_id from public.jogadores where real_id = 'jog-3') is null, 'O elenco do clube real que saiu fica livre para o Leilao');
+select teste.afirmar((select clube_id from public.jogadores where real_id = 'jog-1') is null, 'O elenco do clube real que saiu fica livre para o Leilao');
 select teste.afirmar(
-  (select count(*) from public.jogadores where real_id in ('jog-1', 'jog-2') and clube_id is not null) = 2,
+  (select count(*) from public.jogadores where real_id in ('jog-2', 'jog-3') and clube_id is not null) = 2,
   'Os elencos dos outros clubes reais continuam com a IA');
 select teste.afirmar(
   (select nome_estadio from public.clubes where sigla = 'BIR') = 'Campo Municipal de Rio de Janeiro',

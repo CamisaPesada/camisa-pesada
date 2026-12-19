@@ -1,0 +1,249 @@
+// Painel lateral da partida: os 11 em campo (nota, energia, cartoes), postura rapida, planos A/B/C,
+// cartas de grito tatico e a janela de substituicao / formacao.
+import { ArrowRightLeft, Megaphone, Repeat } from 'lucide-react'
+import { useState } from 'react'
+import { Modal } from '../../componentes/Modal'
+import { NOME_PLANO } from '../../lib/motor/amistoso'
+import { EFEITO_CARTA, NOME_CARTA, forcaNaVaga, type EmCampoPublico, type Motor } from '../../lib/motor/partida'
+import { NOME_POSTURA, POSTURAS } from '../../lib/motor/tatica'
+import type { CartaTatica, Comando, Lado } from '../../lib/motor/tipos'
+import { LISTA_FORMACOES, type Formacao } from '../../lib/prancheta'
+import { som } from '../../lib/som'
+import { corEnergia, corNota } from './estilos'
+
+const CARTAS: readonly CartaTatica[] = ['blitz', 'cera', 'chuveirinho', 'anular_craque']
+
+interface Props {
+  motor: Motor
+  lado: Lado
+  comandar: (c: Comando) => string | null
+  /** Pausa o relogio enquanto a janela de substituicao esta aberta. */
+  aoAbrirTrocas: (aberta: boolean) => void
+  avisar: (texto: string) => void
+  /** Jogadores como a transmissao mostrou ate agora (sem o lance que ainda esta passando). */
+  emCampoVisivel?: ReadonlyArray<Readonly<EmCampoPublico>>
+  /** Tocar no nome destaca o jogador na transmissao. */
+  aoDestacar?: (id: string) => void
+}
+
+export function JanelaTrocas({ motor, lado, comandar, aberta, aoFechar, avisar }: { motor: Motor; lado: Lado; comandar: Props['comandar']; aberta: boolean; aoFechar: () => void; avisar: Props['avisar'] }) {
+  const [sai, setSai] = useState<string | null>(null)
+  const [entra, setEntra] = useState<string | null>(null)
+  const emCampo = motor.emCampo(lado).filter((p) => !p.expulso)
+  const banco = motor.banco(lado)
+  const vagaSai = emCampo.find((p) => p.id === sai)?.vaga.posicao
+  const confirmar = () => {
+    if (!sai || !entra) return
+    const motivo = comandar({ tipo: 'substituir', time: lado, sai, entra })
+    if (motivo) {
+      som.erro()
+      avisar(motivo)
+      return
+    }
+    som.confirmar()
+    setSai(null)
+    setEntra(null)
+  }
+  return (
+    <Modal aberto={aberta} titulo="Substituir / Formação" aoFechar={aoFechar} largura="lg">
+      <div className="space-y-3">
+        <p className="font-texto text-[14px]">
+          Trocas restantes: <b>{motor.substituicoesRestantes(lado)}</b> • paradas restantes: <b>{motor.paradasRestantes(lado)}</b> (no intervalo não gasta parada)
+        </p>
+        <label className="flex items-center gap-2 font-texto text-[14px] font-extrabold">
+          Formação
+          <select
+            className="campo-pixel !py-1"
+            value={motor.tatica(lado).formacao}
+            onChange={(e) => comandar({ tipo: 'tatica', time: lado, tatica: { formacao: e.target.value as Formacao } })}
+            aria-label="Formação ao vivo"
+          >
+            {LISTA_FORMACOES.map((f) => (
+              <option key={f} value={f}>
+                {f}
+              </option>
+            ))}
+          </select>
+        </label>
+        <div className="grid gap-3 sm:grid-cols-2">
+          <div>
+            <h3 className="titulo-pixel text-[20px]">Sai</h3>
+            <ul className="space-y-1" aria-label="Quem sai">
+              {emCampo.map((p) => (
+                <li key={p.id}>
+                  <button
+                    type="button"
+                    className={`flex w-full items-center gap-2 border-2 px-1 text-left font-texto text-[13px] ${sai === p.id ? 'border-perigo-vivo bg-[#ffd9d4] text-tinta' : 'border-sombra bg-painel'}`}
+                    onClick={() => setSai(p.id)}
+                    aria-pressed={sai === p.id}
+                  >
+                    <span className="w-8 font-extrabold">{p.vaga.posicao}</span>
+                    <span className="truncate">{p.nome}</span>
+                    {p.amarelos > 0 && <span className="inline-block h-3 w-2 bg-ouro-vivo" title="Amarelo" />}
+                    <span className="ml-auto flex items-center gap-1">
+                      <span className="h-2 w-10 border border-sombra bg-[var(--barra-vazia)]">
+                        <span className={`block h-full ${corEnergia(p.energia)}`} style={{ width: `${p.energia}%` }} />
+                      </span>
+                      <span className="w-8 text-right">{p.energia}%</span>
+                    </span>
+                  </button>
+                </li>
+              ))}
+            </ul>
+          </div>
+          <div>
+            <h3 className="titulo-pixel text-[20px]">Entra</h3>
+            {banco.length === 0 ? (
+              <p className="font-texto text-[13px] text-apagado">Banco vazio.</p>
+            ) : (
+              <ul className="space-y-1" aria-label="Quem entra">
+                {banco.map((j) => (
+                  <li key={j.id}>
+                    <button
+                      type="button"
+                      className={`flex w-full items-center gap-2 border-2 px-1 text-left font-texto text-[13px] ${entra === j.id ? 'border-gramado-vivo bg-[#d6f5d6] text-tinta' : 'border-sombra bg-painel'}`}
+                      onClick={() => setEntra(j.id)}
+                      aria-pressed={entra === j.id}
+                    >
+                      <span className="w-8 font-extrabold">{j.posicao}</span>
+                      <span className="truncate">{j.nome}</span>
+                      <span className="ml-auto font-extrabold" title={vagaSai ? `Força na vaga de ${vagaSai}` : 'Força na posição'}>
+                        {Math.round(forcaNaVaga(j, vagaSai ?? j.posicao))}
+                      </span>
+                    </button>
+                  </li>
+                ))}
+              </ul>
+            )}
+          </div>
+        </div>
+        <div className="flex flex-wrap justify-end gap-2">
+          <button type="button" className="botao-pixel fantasma" onClick={aoFechar}>
+            Voltar ao jogo
+          </button>
+          <button type="button" className="botao-pixel verde" disabled={!sai || !entra} onClick={confirmar}>
+            <ArrowRightLeft size={14} strokeWidth={3} /> Confirmar troca
+          </button>
+        </div>
+      </div>
+    </Modal>
+  )
+}
+
+export function PainelTime({ motor, lado, comandar, aoAbrirTrocas, avisar, emCampoVisivel, aoDestacar }: Props) {
+  const [trocas, setTrocas] = useState(false)
+  const tatica = motor.tatica(lado)
+  // A lista segue a transmissao (o cartao e a nota aparecem quando o lance chega neles)
+  const emCampo = emCampoVisivel ?? motor.emCampo(lado)
+  const fase = motor.estado().fase
+  const rolando = fase === 'primeiro_tempo' || fase === 'segundo_tempo' || fase === 'prorrogacao_1' || fase === 'prorrogacao_2'
+  const ativas = motor.cartasAtivas(lado)
+  const minuto = motor.estado().minuto
+  const abrir = (v: boolean) => {
+    setTrocas(v)
+    aoAbrirTrocas(v)
+  }
+  const usarCarta = (c: CartaTatica) => {
+    const motivo = comandar({ tipo: 'carta', time: lado, carta: c })
+    if (motivo) {
+      som.erro()
+      avisar(motivo)
+    } else som.confirmar()
+  }
+  return (
+    <aside className="caixa-rpg space-y-3" aria-label="Seu time em campo">
+      <div>
+        <h2 className="titulo-pixel text-[22px] text-ouro">Em campo</h2>
+        <ul className="mt-1 space-y-0.5" aria-label="Jogadores em campo">
+          {emCampo.map((p) => (
+            <li key={p.id} className={`flex items-center gap-1 font-texto text-[13px] ${p.expulso ? 'line-through opacity-60' : ''}`}>
+              <span className="w-7 text-[11px] font-extrabold text-apagado">{p.vaga.posicao}</span>
+              {aoDestacar && !p.expulso ? (
+                <button
+                  type="button"
+                  className="min-w-0 flex-1 truncate text-left underline decoration-dotted underline-offset-2 hover:text-ouro"
+                  title="Mostrar em campo"
+                  aria-label={`Mostrar ${p.nome} em campo`}
+                  onClick={() => aoDestacar(p.id)}
+                >
+                  {p.nome}
+                </button>
+              ) : (
+                <span className="min-w-0 flex-1 truncate">{p.nome}</span>
+              )}
+              {p.gols > 0 && <span title={`${p.gols} gol(s)`}>{'●'.repeat(Math.min(3, p.gols))}</span>}
+              {p.amarelos > 0 && !p.expulso && <span className="inline-block h-3 w-2 bg-ouro-vivo" title="Amarelo" />}
+              {p.expulso && <span className="inline-block h-3 w-2 bg-perigo-vivo" title="Vermelho" />}
+              <span className={`w-8 text-right ${corNota(p.nota)}`}>{p.nota.toFixed(1)}</span>
+              <span className="h-2 w-10 border border-sombra bg-[var(--barra-vazia)]" title={`Energia ${p.energia}%`}>
+                <span className={`block h-full ${corEnergia(p.energia)}`} style={{ width: `${p.energia}%` }} />
+              </span>
+            </li>
+          ))}
+        </ul>
+        <button type="button" className="botao-pixel azul mt-2 w-full" onClick={() => abrir(true)} disabled={fase === 'encerrada' || fase === 'penaltis'}>
+          <Repeat size={14} strokeWidth={3} /> Substituir / Formação ({motor.substituicoesRestantes(lado)})
+        </button>
+      </div>
+
+      <div>
+        <h3 className="font-texto text-[14px] font-extrabold">Postura</h3>
+        <div className="mt-1 flex flex-wrap gap-1" role="group" aria-label="Postura ao vivo">
+          {POSTURAS.map((p) => (
+            <button
+              key={p}
+              type="button"
+              className="aba-pixel !px-2 !text-[12px]"
+              aria-pressed={tatica.postura === p}
+              onClick={() => {
+                som.clique()
+                comandar({ tipo: 'tatica', time: lado, tatica: { postura: p } })
+              }}
+            >
+              {NOME_POSTURA[p]}
+            </button>
+          ))}
+        </div>
+      </div>
+
+      <div>
+        <h3 className="font-texto text-[14px] font-extrabold">Planos da prancheta</h3>
+        <div className="mt-1 flex flex-wrap gap-1">
+          {NOME_PLANO.map((n, i) => (
+            <button key={n} type="button" className="botao-pixel fantasma !px-2 !py-1 !text-[12px]" onClick={() => comandar({ tipo: 'plano', time: lado, plano: i })}>
+              {n}
+            </button>
+          ))}
+        </div>
+        <p className="mt-1 font-texto text-[12px] text-apagado">
+          Agora: {tatica.formacao} • {NOME_POSTURA[tatica.postura]}
+        </p>
+      </div>
+
+      <div>
+        <h3 className="flex items-center gap-1 font-texto text-[14px] font-extrabold">
+          <Megaphone size={14} /> Cartas de grito ({motor.cargasRestantes(lado)}/3 neste tempo)
+        </h3>
+        <div className="mt-1 grid grid-cols-2 gap-1">
+          {CARTAS.map((c) => {
+            const ativa = ativas.find((a) => a.carta === c)
+            return (
+              <button
+                key={c}
+                type="button"
+                className={`flex min-h-[54px] flex-col items-start border-4 p-1 text-left font-texto text-[12px] leading-tight ${ativa ? 'border-ouro-vivo bg-ouro-vivo text-sombra' : 'border-sombra bg-painel-2'}`}
+                title={EFEITO_CARTA[c]}
+                disabled={!rolando || !!ativa || motor.cargasRestantes(lado) <= 0}
+                onClick={() => usarCarta(c)}
+              >
+                <span className="font-extrabold">{NOME_CARTA[c]}</span>
+                <span>{ativa ? `Valendo: ${Math.max(0, ativa.ate - minuto + 1)}'` : 'Usar'}</span>
+              </button>
+            )
+          })}
+        </div>
+      </div>
+      <JanelaTrocas motor={motor} lado={lado} comandar={comandar} aberta={trocas} aoFechar={() => abrir(false)} avisar={avisar} />
+    </aside>
+  )
+}

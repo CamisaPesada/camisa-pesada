@@ -11,27 +11,25 @@ import { useJogo } from '../contexto/useJogo'
 import { useDadosLiga } from '../contexto/useDadosLiga'
 import { COR_TITULO_DIVISAO, DIVISAO_DE_ENTRADA, rodadasPrimeiraFase } from '../lib/divisoes'
 import { formatarDinheiro } from '../lib/formatacao'
-import { proximoClubeASair } from '../lib/ligaReal'
 import { navegar } from '../lib/rota'
 import { som } from '../lib/som'
 import type { Clube, Divisao, LigaResumo } from '../tipos/dominio'
 import { AdminJogadores } from './AdminJogadores'
 import { LargadaMercado } from './LargadaMercado'
 import { SaidaDaLiga } from './SaidaDaLiga'
+import { usePulso } from '../contexto/usePulso'
 
 interface PropsColuna {
   divisao: Divisao
   clubes: Clube[]
   meuId: string | null
   podeAssumir: boolean
-  /** Liga com clubes reais: so este clube (o mais fraco da Serie C) pode ser assumido. */
-  vagaQueSai: Clube | null
   aoEscolher: (clube: Clube) => void
   /** Serie de entrada: lista em 2 colunas no computador */
   destaque?: boolean
 }
 
-function ColunaDivisao({ divisao, clubes, meuId, podeAssumir, vagaQueSai, aoEscolher, destaque = false }: PropsColuna) {
+function ColunaDivisao({ divisao, clubes, meuId, podeAssumir, aoEscolher, destaque = false }: PropsColuna) {
   const lista = clubes.filter((c) => c.divisao === divisao).sort((a, b) => a.vaga - b.vaga)
   const humanos = lista.filter((c) => c.donoId).length
   // So a Serie de entrada aceita tecnicos humanos (Secao 2 do CLAUDE.md)
@@ -48,8 +46,8 @@ function ColunaDivisao({ divisao, clubes, meuId, podeAssumir, vagaQueSai, aoEsco
         {lista.map((c) => {
           const souEu = c.donoId !== null && c.donoId === meuId
           const humano = c.donoId !== null
-          // Clube real: o amigo entra no lugar do mais fraco da Serie C (Secao 9 do CLAUDE.md)
-          const assumivel = aceitaHumanos && (c.realId === null || c.id === vagaQueSai?.id)
+          // Qualquer clube da Serie C ainda da IA pode ser substituido (Secao 9 do CLAUDE.md)
+          const assumivel = aceitaHumanos
           return (
             <li
               key={c.id}
@@ -99,6 +97,8 @@ function ColunaDivisao({ divisao, clubes, meuId, podeAssumir, vagaQueSai, aoEsco
 
 function Cabecalho({ liga, meuClube }: { liga: LigaResumo; meuClube: Clube | null }) {
   const { avisar } = useJogo()
+  const pulsoForja = usePulso(liga.id, 'continuar_forja')
+  const pulsoSede = usePulso(liga.id, 'ir_sede')
   const copiar = async () => {
     try {
       await navigator.clipboard.writeText(liga.codigo)
@@ -134,8 +134,11 @@ function Cabecalho({ liga, meuClube }: { liga: LigaResumo; meuClube: Clube | nul
         {meuClube && !meuClube.forjaConcluida && (
           <button
             type="button"
-            className="botao-pixel grande verde pulso-pixel"
-            onClick={() => navegar({ tela: 'forja', ligaId: liga.id, clubeId: meuClube.id })}
+            className={`botao-pixel grande verde ${pulsoForja.classe}`}
+            onClick={() => {
+              pulsoForja.usar()
+              navegar({ tela: 'forja', ligaId: liga.id, clubeId: meuClube.id })
+            }}
           >
             <Hammer size={18} strokeWidth={3} /> Continuar a Forja
           </button>
@@ -143,8 +146,11 @@ function Cabecalho({ liga, meuClube }: { liga: LigaResumo; meuClube: Clube | nul
         {meuClube?.forjaConcluida && (
           <button
             type="button"
-            className="botao-pixel grande verde pulso-pixel"
-            onClick={() => navegar({ tela: 'sede', ligaId: liga.id, aba: 'time' })}
+            className={`botao-pixel grande verde ${pulsoSede.classe}`}
+            onClick={() => {
+              pulsoSede.usar()
+              navegar({ tela: 'sede', ligaId: liga.id, aba: 'time' })
+            }}
           >
             <Home size={18} strokeWidth={3} /> Ir para a Sede
           </button>
@@ -175,7 +181,6 @@ export function TelaLobby({ ligaId, aba }: { ligaId: string; aba: 'vagas' | 'jog
   const meuClube = clubes.find((c) => perfil && c.donoId === perfil.id) ?? null
   const souCriador = perfil?.id === liga.criadorId
   const podeAssumir = !meuClube && liga.status === 'lobby'
-  const vagaQueSai = proximoClubeASair(clubes)
   // A vaga escolhida abre a Forja do Clube: o passo 1 (nome e cidade) assina o contrato
   const escolherVaga = (c: Clube) => navegar({ tela: 'forja', ligaId, clubeId: c.id })
 
@@ -210,8 +215,8 @@ export function TelaLobby({ ligaId, aba }: { ligaId: string; aba: 'vagas' | 'jog
             <LargadaMercado liga={liga} clubes={clubes} meuClube={meuClube} souCriador={souCriador} />
             {podeAssumir && (
               <p className="mb-4 font-texto text-[15px] text-ouro">
-                {vagaQueSai
-                  ? `Toda carreira começa na Série C: seu clube entra no lugar do ${vagaQueSai.nome}, o clube real mais fraco da Série C. Os jogadores dele vão para o Leilão. Suba até a Série A!`
+                {clubes.some((c) => c.divisao === 'C' && c.realId !== null && c.donoId === null)
+                  ? 'Toda carreira começa na Série C: escolha o clube real que o seu vai substituir e clique em ENTRAR AQUI. Os jogadores dele vão para o Leilão. Suba até a Série A!'
                   : 'Toda carreira começa na Série C: escolha uma vaga e clique em ASSUMIR para abrir a Forja do Clube. Suba até a Série A!'}
               </p>
             )}
@@ -225,12 +230,12 @@ export function TelaLobby({ ligaId, aba }: { ligaId: string; aba: 'vagas' | 'jog
                 clubes={clubes}
                 meuId={perfil?.id ?? null}
                 podeAssumir={podeAssumir}
-                vagaQueSai={vagaQueSai}
+               
                 aoEscolher={escolherVaga}
               />
               <div className="grid gap-6 lg:grid-cols-2">
-                <ColunaDivisao divisao="A" clubes={clubes} meuId={perfil?.id ?? null} podeAssumir={podeAssumir} vagaQueSai={vagaQueSai} aoEscolher={escolherVaga} />
-                <ColunaDivisao divisao="B" clubes={clubes} meuId={perfil?.id ?? null} podeAssumir={podeAssumir} vagaQueSai={vagaQueSai} aoEscolher={escolherVaga} />
+                <ColunaDivisao divisao="A" clubes={clubes} meuId={perfil?.id ?? null} podeAssumir={podeAssumir} aoEscolher={escolherVaga} />
+                <ColunaDivisao divisao="B" clubes={clubes} meuId={perfil?.id ?? null} podeAssumir={podeAssumir} aoEscolher={escolherVaga} />
               </div>
             </div>
           </>
