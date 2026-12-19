@@ -2,6 +2,7 @@
 // Conversao snake_case <-> camelCase acontece SOMENTE aqui (Regra R5.3).
 import type { PostgrestError } from '@supabase/supabase-js'
 import { montarLigaReal } from '../lib/ligaReal'
+import { lerGols } from '../lib/temporada/classificacao'
 import { novaSeedAleatoria } from '../lib/prng'
 import type {
   Arquetipo,
@@ -20,13 +21,16 @@ import type {
   NovaLiga,
   NovoJogador,
   OrigemJogador,
+  Partida,
   Perfil,
   PlanoEmprestimo,
   Posicao,
   ReceitaEscudo,
+  ResultadoParaGravar,
   ResumoApuracao,
   RodadaMercado,
   StatusLiga,
+  StatusPartida,
   TracoRPG,
   Uniforme,
 } from '../tipos/dominio'
@@ -95,6 +99,7 @@ interface LinhaClube {
   obra_setor?: keyof NivelEstadio | null
   obra_rodadas_restantes?: number | null
   rodadas_no_vermelho?: number | null
+  prancheta?: unknown
   emprestimo_plano?: PlanoEmprestimo | null
   emprestimo_valor?: number | string | null
   emprestimo_total?: number | string | null
@@ -194,6 +199,50 @@ function clubeDoBanco(c: LinhaClube): Clube {
         }
       : null,
     rodadasNoVermelho: c.rodadas_no_vermelho ?? 0,
+    prancheta: c.prancheta ?? null,
+  }
+}
+
+interface LinhaPartida {
+  id: string
+  liga_id: string
+  temporada: number
+  rodada: number
+  divisao: Divisao
+  mandante_id: string
+  visitante_id: string
+  seed: number | string
+  status: StatusPartida
+  gols_mandante: number
+  gols_visitante: number
+  eventos: unknown
+  noturno: boolean
+  automatico: boolean | null
+  mvp_nome: string | null
+  mvp_nota: number | string | null
+}
+
+/** Colunas que a tela usa (sem stats, notas, comandos e escalacoes, que pesam). */
+const COLUNAS_PARTIDA = 'id, liga_id, temporada, rodada, divisao, mandante_id, visitante_id, seed, status, gols_mandante, gols_visitante, eventos, noturno, automatico, mvp_nome, mvp_nota'
+
+function partidaDoBanco(p: LinhaPartida): Partida {
+  return {
+    id: p.id,
+    ligaId: p.liga_id,
+    temporada: p.temporada,
+    rodada: p.rodada,
+    divisao: p.divisao,
+    mandanteId: p.mandante_id,
+    visitanteId: p.visitante_id,
+    seed: Number(p.seed),
+    status: p.status,
+    golsMandante: p.gols_mandante,
+    golsVisitante: p.gols_visitante,
+    gols: lerGols(p.eventos),
+    noturno: p.noturno,
+    automatico: p.automatico ?? false,
+    mvpNome: p.mvp_nome,
+    mvpNota: p.mvp_nota === null ? null : Number(p.mvp_nota),
   }
 }
 
@@ -586,6 +635,57 @@ export function criarRepoSupabase(): Repositorio {
         .order('criado_em')
       if (error) throw erroAmigavel(error)
       return (data as LinhaExtrato[]).map(extratoDoBanco)
+    },
+
+    async listarPartidas(ligaId, temporada) {
+      // 1036 jogos numa temporada de turno e returno: pagina (o Supabase devolve 1000 por vez)
+      const todas: Partida[] = []
+      for (let inicio = 0; ; inicio += TAMANHO_PAGINA) {
+        const { data, error } = await sb
+          .from('partidas')
+          .select(COLUNAS_PARTIDA)
+          .eq('liga_id', ligaId)
+          .eq('temporada', temporada)
+          .order('rodada')
+          .order('divisao')
+          .order('id')
+          .range(inicio, inicio + TAMANHO_PAGINA - 1)
+        if (error) throw erroAmigavel(error)
+        const lote = (data as LinhaPartida[]).map(partidaDoBanco)
+        todas.push(...lote)
+        if (lote.length < TAMANHO_PAGINA) break
+      }
+      return todas
+    },
+
+    async salvarPrancheta(clubeId, prancheta) {
+      const { error } = await sb.rpc('salvar_prancheta', { p_clube: clubeId, p_prancheta: prancheta })
+      if (error) throw erroAmigavel(error)
+    },
+
+    async registrarPartida(partidaId, resultado: ResultadoParaGravar) {
+      const { data, error } = await sb.rpc('registrar_partida', { p_partida: partidaId, p_resultado: resultado })
+      if (error) throw erroAmigavel(error)
+      return partidaDoBanco(data as LinhaPartida)
+    },
+
+    async concluirRodada(ligaId, rodada, resultadosIA) {
+      const { data, error } = await sb.rpc('concluir_rodada', { p_liga: ligaId, p_rodada: rodada, p_resultados: resultadosIA })
+      if (error) throw erroAmigavel(error)
+      return Number(data)
+    },
+
+    ouvirPartidas(ligaId, aoMudar) {
+      const aviso = comDebounce(aoMudar, 400)
+      const canal = sb
+        .channel(`partidas-${ligaId}`)
+        .on('postgres_changes', { event: '*', schema: 'public', table: 'partidas', filter: `liga_id=eq.${ligaId}` }, aviso.disparar)
+        .on('postgres_changes', { event: '*', schema: 'public', table: 'ligas', filter: `id=eq.${ligaId}` }, aviso.disparar)
+        .subscribe()
+      return () => {
+        aviso.cancelar()
+        void sb.removeChannel(canal)
+      }
     },
 
     async definirArquetipo(clubeId, arquetipo) {

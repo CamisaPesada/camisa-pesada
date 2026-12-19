@@ -15,7 +15,9 @@ import { UF_POR_SIGLA } from '../../lib/geografia'
 import { situacaoEdicao } from '../../lib/identidadeClube'
 import { novaSeedAleatoria } from '../../lib/prng'
 import { navegar } from '../../lib/rota'
-import { NOME_POSICAO, POSICOES, type Clube, type Jogador, type LigaResumo } from '../../tipos/dominio'
+import { NOME_POSICAO, POSICOES, type Clube, type Jogador, type LigaResumo, type Partida } from '../../tipos/dominio'
+import type { RodadaNaTela } from '../../contexto/useRodada'
+import { CardRodada } from './CardRodada'
 
 interface Props {
   clube: Clube
@@ -23,6 +25,9 @@ interface Props {
   clubes: Clube[]
   elenco: Jogador[]
   livres: Jogador[]
+  partidas: readonly Partida[]
+  rodada: RodadaNaTela
+  souCriador: boolean
 }
 
 
@@ -308,7 +313,7 @@ function ResumoElenco({ clube, elenco }: { clube: Clube; elenco: Jogador[] }) {
   )
 }
 
-export function AbaSedeTime({ clube, liga, clubes, elenco, livres }: Props) {
+export function AbaSedeTime({ clube, liga, clubes, elenco, livres, partidas, rodada, souCriador }: Props) {
   return (
     <div className="grid gap-6 lg:grid-cols-[320px_1fr]">
       <div className="space-y-6">
@@ -317,7 +322,11 @@ export function AbaSedeTime({ clube, liga, clubes, elenco, livres }: Props) {
       </div>
       <div className="space-y-6">
         <AvisoVermelho caixa={clube.caixa} rodadasNoVermelho={clube.rodadasNoVermelho} />
-        <CardProximoAdversario clube={clube} liga={liga} clubes={clubes} />
+        {liga.status === 'temporada' ? (
+          <CardRodada clube={clube} liga={liga} clubes={clubes} partidas={partidas} rodada={rodada} souCriador={souCriador} />
+        ) : (
+          <CardProximoAdversario clube={clube} liga={liga} clubes={clubes} />
+        )}
         <CardJogoTreino clube={clube} liga={liga} clubes={clubes} />
         <CardGazeta clube={clube} liga={liga} clubes={clubes} livres={livres} />
         <ResumoElenco clube={clube} elenco={elenco} />

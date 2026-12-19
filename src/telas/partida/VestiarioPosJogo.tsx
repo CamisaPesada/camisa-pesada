@@ -1,6 +1,6 @@
 // Fase B (Vestiario aos 45') e Fase C (Pos-jogo com o Craque do Jogo) da Tela 6.
 import { ArrowLeft, Play, RotateCcw, Shirt, Trophy } from 'lucide-react'
-import { useMemo, useState } from 'react'
+import { useMemo, useState, type ReactNode } from 'react'
 import { BonecoPixel } from '../../componentes/BonecoPixel'
 import { sortearAparencia } from '../../lib/boneco'
 import { EFEITO_PRELECAO, NOME_PRELECAO, type Motor } from '../../lib/motor/partida'
@@ -117,12 +117,17 @@ interface PropsPos {
   nomes: [string, string]
   uniformes: readonly [Uniforme, Uniforme]
   lado: Lado
-  aoRevanche: () => void
-  aoNovoJogo: () => void
+  /** Amistoso: revanche e novo jogo; jogo do campeonato: so voltar (o resultado ja vale). */
+  aoRevanche?: () => void
+  aoNovoJogo?: () => void
   aoVoltar: () => void
+  /** "Amistoso" ou "Série C • Rodada 3". */
+  rotulo?: string
+  /** Rodape do jogo (o amistoso explica que nao vale nada; o oficial mostra se o resultado foi gravado). */
+  rodape?: ReactNode
 }
 
-export function PosJogo({ resultado, siglas, nomes, uniformes, lado, aoRevanche, aoNovoJogo, aoVoltar }: PropsPos) {
+export function PosJogo({ resultado, siglas, nomes, uniformes, lado, aoRevanche, aoNovoJogo, aoVoltar, rotulo = 'Amistoso', rodape }: PropsPos) {
   const r = resultado
   const mvp = r.mvp
   const aparencia = useMemo(() => sortearAparencia(criarRng(hashSeed('aparencia', mvp?.id ?? 'x'))), [mvp?.id])
@@ -131,7 +136,7 @@ export function PosJogo({ resultado, siglas, nomes, uniformes, lado, aoRevanche,
   return (
     <section className="caixa-rpg entrar-pixel space-y-4" aria-label="Pós-jogo">
       <div className="text-center">
-        <p className="font-texto text-[13px] uppercase text-apagado">Fim de jogo • Amistoso</p>
+        <p className="font-texto text-[13px] uppercase text-apagado">Fim de jogo • {rotulo}</p>
         <p className="titulo-pixel text-[44px] leading-none" aria-label="Placar final">
           {siglas[0]} {r.placar[0]} x {r.placar[1]} {siglas[1]}
         </p>
@@ -202,17 +207,21 @@ export function PosJogo({ resultado, siglas, nomes, uniformes, lado, aoRevanche,
           ))}
         </div>
       </details>
-      <p className="font-texto text-[13px] text-apagado">Amistoso não muda caixa, moral, energia nem a tabela: é para testar planos sem medo.</p>
+      {rodape ?? <p className="font-texto text-[13px] text-apagado">Amistoso não muda caixa, moral, energia nem a tabela: é para testar planos sem medo.</p>}
       <div className="flex flex-wrap justify-center gap-2">
         <button type="button" className="botao-pixel fantasma" onClick={aoVoltar}>
           <ArrowLeft size={14} strokeWidth={3} /> Voltar à Sede
         </button>
-        <button type="button" className="botao-pixel" onClick={aoRevanche}>
-          <RotateCcw size={14} strokeWidth={3} /> Revanche no outro campo
-        </button>
-        <button type="button" className="botao-pixel verde" onClick={aoNovoJogo}>
-          <Play size={14} strokeWidth={3} /> Jogar de novo
-        </button>
+        {aoRevanche && (
+          <button type="button" className="botao-pixel" onClick={aoRevanche}>
+            <RotateCcw size={14} strokeWidth={3} /> Revanche no outro campo
+          </button>
+        )}
+        {aoNovoJogo && (
+          <button type="button" className="botao-pixel verde" onClick={aoNovoJogo}>
+            <Play size={14} strokeWidth={3} /> Jogar de novo
+          </button>
+        )}
       </div>
     </section>
   )

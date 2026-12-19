@@ -11,6 +11,7 @@ import { TelaEntrada } from './telas/TelaEntrada'
 import { TelaForja } from './telas/forja/TelaForja'
 import { TelaLobby } from './telas/TelaLobby'
 import { TelaAmistoso } from './telas/partida/TelaAmistoso'
+import { TelaJogo } from './telas/partida/TelaJogo'
 import { TelaPrancheta } from './telas/partida/TelaPrancheta'
 import { TelaSede } from './telas/sede/TelaSede'
 
@@ -56,6 +57,8 @@ function Roteador() {
           soPenaltis={rota.soPenaltis}
         />
       )
+    case 'jogo':
+      return <TelaJogo key={`${rota.ligaId}/${rota.partidaId}`} ligaId={rota.ligaId} partidaId={rota.partidaId} />
   }
 }
 

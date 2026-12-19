@@ -1,0 +1,168 @@
+// Jogo do campeonato (vale 3 pontos). Tecnico x IA: ao vivo, com todos os comandos. Amigos x amigos:
+// os dois assistem ao jogo pela Prancheta (o Auxiliar Tecnico comanda os dois lados; o resultado e o
+// mesmo em qualquer navegador). Ao apito final o resultado vai para o banco e a tabela anda.
+import { ArrowLeft, CheckCircle2, RotateCcw } from 'lucide-react'
+import { useCallback, useState } from 'react'
+import { Carregando } from '../../componentes/Carregando'
+import { EscudoPixel } from '../../componentes/EscudoPixel'
+import { Tutor } from '../../componentes/Tutor'
+import { useDadosLiga } from '../../contexto/useDadosLiga'
+import { useFichasReais } from '../../contexto/useFichasReais'
+import { useJogo } from '../../contexto/useJogo'
+import { usePartidas } from '../../contexto/usePartidas'
+import { usePrancheta } from '../../contexto/usePrancheta'
+import type { FichaAtributos } from '../../lib/atributos'
+import { jogadorParaPartida } from '../../lib/motor/amistoso'
+import type { Comando, Lado, ResultadoPartida } from '../../lib/motor/tipos'
+import { navegar } from '../../lib/rota'
+import { montarJogoOficial, pranchetaDoClube, registroDoMotor } from '../../lib/temporada/rodada'
+import type { Clube, Jogador, Partida } from '../../tipos/dominio'
+import { AoVivo } from './TelaAmistoso'
+
+type Gravacao = { tipo: 'gravando' } | { tipo: 'gravado' } | { tipo: 'erro'; msg: string }
+
+interface PropsMontado {
+  partida: Partida
+  clubes: [Clube, Clube]
+  meu: Clube
+  jogadores: readonly Jogador[]
+  fichas: ReadonlyMap<string, FichaAtributos>
+}
+
+/** Monta o jogo uma vez: atualizacoes da liga durante a partida nao mexem nos times. */
+function JogoOficialMontado({ partida, clubes, meu, jogadores, fichas }: PropsMontado) {
+  const { repo } = useJogo()
+  const [minhaPrancheta] = usePrancheta(meu)
+  const humano: Lado = clubes[0].id === meu.id ? 0 : 1
+  const rival = clubes[1 - humano]
+  // Contra outro tecnico: os dois so assistem, cada um com a Prancheta que esta no banco
+  const amigos = !!rival.donoId
+  const [montado] = useState(() => {
+    const elenco = (c: Clube) => jogadores.filter((j) => j.clubeId === c.id).map((j) => jogadorParaPartida(j, fichas))
+    const prancheta = (l: Lado) => (amigos ? pranchetaDoClube(clubes[l]) : l === humano ? minhaPrancheta : null)
+    return { ...montarJogoOficial(partida, clubes, [elenco(clubes[0]), elenco(clubes[1])], [prancheta(0), prancheta(1)]), clubes }
+  })
+  const [gravacao, setGravacao] = useState<Gravacao | null>(null)
+  const [ultimo, setUltimo] = useState<ResultadoPartida | null>(null)
+  const [ultimosComandos, setUltimosComandos] = useState<ReadonlyArray<{ passo: number; comando: Comando }>>([])
+
+  const gravar = useCallback(
+    (resultado: ResultadoPartida, comandos: ReadonlyArray<{ passo: number; comando: Comando }>) => {
+      setUltimo(resultado)
+      setUltimosComandos(comandos)
+      setGravacao({ tipo: 'gravando' })
+      repo.registrarPartida(partida.id, registroDoMotor(resultado, montado.ctx.clima.horario === 'noite', amigos, comandos)).then(
+        () => setGravacao({ tipo: 'gravado' }),
+        (e: unknown) => {
+          const msg = e instanceof Error ? e.message : 'Não deu para gravar o resultado.'
+          // O amigo gravou primeiro (o mesmo jogo pela Prancheta): o placar e o mesmo
+          if (amigos && /encerrad/i.test(msg)) setGravacao({ tipo: 'gravado' })
+          else setGravacao({ tipo: 'erro', msg })
+        },
+      )
+    },
+    [repo, partida.id, montado.ctx, amigos],
+  )
+
+  const sair = () => navegar({ tela: 'sede', ligaId: partida.ligaId, aba: 'time' })
+  const rodape = (
+    <div className="space-y-2 font-texto text-[14px]">
+      {gravacao?.tipo === 'gravando' && <p className="text-apagado">Mandando a súmula para a federação...</p>}
+      {gravacao?.tipo === 'gravado' && (
+        <p className="flex items-center gap-2 font-bold text-gramado">
+          <CheckCircle2 size={16} strokeWidth={3} /> Resultado gravado: a tabela, a moral e o caixa andam quando a rodada fechar.
+        </p>
+      )}
+      {gravacao?.tipo === 'erro' && (
+        <div className="space-y-2">
+          <p className="font-bold text-perigo">{gravacao.msg}</p>
+          {ultimo && (
+            <button type="button" className="botao-pixel" onClick={() => gravar(ultimo, ultimosComandos)}>
+              <RotateCcw size={12} strokeWidth={3} /> Tentar gravar de novo
+            </button>
+          )}
+        </div>
+      )}
+    </div>
+  )
+
+  return (
+    <AoVivo
+      {...montado}
+      chave={`camisapesada_jogo_${partida.id}`}
+      humano={humano}
+      aoSair={sair}
+      rotulo={`Série ${partida.divisao} • Rodada ${partida.rodada}`}
+      soAssistir={amigos}
+      aoTerminar={gravar}
+      rodapePosJogo={rodape}
+    />
+  )
+}
+
+function Aviso({ texto, ligaId, partida, clubes }: { texto: string; ligaId: string; partida?: Partida; clubes?: readonly Clube[] }) {
+  const m = partida && clubes?.find((c) => c.id === partida.mandanteId)
+  const v = partida && clubes?.find((c) => c.id === partida.visitanteId)
+  return (
+    <main className="flex min-h-screen items-center justify-center p-4">
+      <div className="caixa-rpg max-w-md space-y-4 text-center">
+        {partida && m && v && partida.status === 'encerrada' && (
+          <div className="flex items-center justify-center gap-3">
+            <EscudoPixel escudo={m.escudo} escala={2} />
+            <span className="font-titulo text-[40px] leading-none">
+              {partida.golsMandante} x {partida.golsVisitante}
+            </span>
+            <EscudoPixel escudo={v.escudo} escala={2} />
+          </div>
+        )}
+        <p className="font-texto text-[16px]">{texto}</p>
+        <button type="button" className="botao-pixel" onClick={() => navegar({ tela: 'sede', ligaId, aba: 'time' })}>
+          Voltar para a Sede
+        </button>
+      </div>
+    </main>
+  )
+}
+
+export function TelaJogo({ ligaId, partidaId }: { ligaId: string; partidaId: string }) {
+  const { perfil } = useJogo()
+  const { liga, clubes, jogadores, carregando, erro } = useDadosLiga(ligaId)
+  const { fichas, erro: erroFichas } = useFichasReais()
+  const { partidas, carregando: carregandoJogos, erro: erroJogos } = usePartidas(ligaId, liga ? liga.temporadaAtual : null)
+  // Guarda o jogo da primeira leitura: quando o resultado chega pelo tempo real a partida nao some da tela
+  const [emCampo, setEmCampo] = useState<{ partida: Partida; clubes: [Clube, Clube] } | null>(null)
+
+  if (carregando || (liga && carregandoJogos) || (!fichas && !erroFichas)) return <Carregando texto="Entrando em campo" />
+  const falha = erro ?? erroFichas ?? erroJogos
+  if (falha || !liga || !fichas) return <Aviso texto={falha ?? 'Liga não encontrada.'} ligaId={ligaId} />
+  const meu = clubes.find((c) => perfil && c.donoId === perfil.id) ?? null
+  if (!meu) return <Aviso texto="Você não comanda um clube nesta liga." ligaId={ligaId} />
+
+  if (emCampo) {
+    return (
+      <div className="min-h-screen pb-16">
+        <main className="mx-auto max-w-7xl space-y-3 px-2 py-3 sm:px-4">
+          <button type="button" className="botao-pixel fantasma !px-2 !py-1" onClick={() => navegar({ tela: 'sede', ligaId, aba: 'time' })}>
+            <ArrowLeft size={12} strokeWidth={3} /> Voltar para a Sede
+          </button>
+          <JogoOficialMontado partida={emCampo.partida} clubes={emCampo.clubes} meu={meu} jogadores={jogadores} fichas={fichas} />
+        </main>
+        <Tutor tela="partida" />
+      </div>
+    )
+  }
+
+  const partida = partidas.find((p) => p.id === partidaId)
+  if (!partida) return <Aviso texto="Jogo não encontrado nesta temporada." ligaId={ligaId} />
+  if (partida.status === 'encerrada') return <Aviso texto="Este jogo já terminou." ligaId={ligaId} partida={partida} clubes={clubes} />
+  if (partida.mandanteId !== meu.id && partida.visitanteId !== meu.id) return <Aviso texto="Este jogo não é do seu clube." ligaId={ligaId} />
+  if (liga.status !== 'temporada' || partida.rodada !== liga.rodadaAtual) {
+    return <Aviso texto={`Este jogo é da rodada ${partida.rodada}; a liga está na rodada ${liga.rodadaAtual}.`} ligaId={ligaId} />
+  }
+  const m = clubes.find((c) => c.id === partida.mandanteId)
+  const v = clubes.find((c) => c.id === partida.visitanteId)
+  if (!m || !v) return <Aviso texto="Clube do jogo não encontrado." ligaId={ligaId} />
+  // Primeira leitura valida: congela o jogo (setState durante a renderizacao, padrao do React para estado derivado)
+  setEmCampo({ partida, clubes: [m, v] })
+  return <Carregando texto="Entrando em campo" />
+}

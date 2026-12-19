@@ -1,5 +1,6 @@
 // Aba 3 da Sede: classificacao Series A, B e C (faixas verde e vermelha) e chaveamento das fases finais.
 // A e B: Mata-Mata do G4. C: formato real (2a fase em 2 grupos de 4 e final entre os lideres).
+import { ChevronLeft, ChevronRight, Goal } from 'lucide-react'
 import { useState } from 'react'
 import { EscudoPixel } from '../../componentes/EscudoPixel'
 import {
@@ -13,12 +14,95 @@ import {
   regraAcessoRebaixamento,
   rodadasPrimeiraFase,
 } from '../../lib/divisoes'
-import type { Clube, Divisao, LigaResumo } from '../../tipos/dominio'
+import { artilharia, type ResultadoLetra } from '../../lib/temporada/classificacao'
+import { tabelaDaDivisao, ultimaRodada } from '../../lib/temporada/rodada'
+import type { Clube, Divisao, LigaResumo, Partida } from '../../tipos/dominio'
 
 interface Props {
   clube: Clube
   liga: LigaResumo
   clubes: Clube[]
+  partidas: readonly Partida[]
+}
+
+const COR_FORMA: Record<ResultadoLetra, string> = {
+  V: '!bg-gramado-vivo !text-sombra',
+  E: '!bg-ouro-vivo !text-sombra',
+  D: '!bg-perigo-vivo !text-white',
+}
+
+/** Placares de uma rodada da divisao, com setas para andar pelo calendario. */
+function ResultadosDaRodada({ divisao, partidas, porId, rodadaAtual, meuId }: { divisao: Divisao; partidas: readonly Partida[]; porId: ReadonlyMap<string, Clube>; rodadaAtual: number; meuId: string }) {
+  const total = ultimaRodada(partidas, divisao)
+  // Comeca na ultima rodada com placar (ou na 1a): quem chega quer ver o que acabou de acontecer
+  const inicial = Math.max(1, Math.min(total, rodadaAtual > 1 ? rodadaAtual - 1 : 1))
+  const [escolhida, setEscolhida] = useState<number | null>(null)
+  if (total === 0) return null
+  const rodada = Math.min(escolhida ?? inicial, total)
+  const jogos = partidas.filter((p) => p.divisao === divisao && p.rodada === rodada)
+  const sigla = (id: string) => porId.get(id)?.sigla ?? '???'
+  const cor = (id: string) => (id === meuId ? 'font-bold text-ouro' : porId.get(id)?.donoId ? 'text-celeste' : '')
+  return (
+    <section className="caixa-rpg">
+      <div className="mb-2 flex items-center gap-2">
+        <h3 className="titulo-pixel text-[20px] text-ouro">Rodada {rodada}</h3>
+        <span className="font-texto text-[13px] text-apagado">de {total}</span>
+        <span className="ml-auto flex gap-1">
+          <button type="button" className="botao-pixel fantasma !px-2 !py-1" aria-label="Rodada anterior" disabled={rodada <= 1} onClick={() => setEscolhida(rodada - 1)}>
+            <ChevronLeft size={14} strokeWidth={3} />
+          </button>
+          <button type="button" className="botao-pixel fantasma !px-2 !py-1" aria-label="Próxima rodada" disabled={rodada >= total} onClick={() => setEscolhida(rodada + 1)}>
+            <ChevronRight size={14} strokeWidth={3} />
+          </button>
+        </span>
+      </div>
+      <ul className="space-y-1">
+        {jogos.map((p) => {
+          const m = porId.get(p.mandanteId)
+          const v = porId.get(p.visitanteId)
+          return (
+            <li key={p.id} className="grid grid-cols-[1fr_auto_1fr] items-center gap-2 border-b-2 border-sombra/20 py-1 font-texto text-[14px]">
+              <span className="flex items-center justify-end gap-2">
+                <span className={cor(p.mandanteId)}>{sigla(p.mandanteId)}</span>
+                {m && <EscudoPixel escudo={m.escudo} escala={1} />}
+              </span>
+              <span className="titulo-pixel min-w-[56px] text-center text-[20px]">{p.status === 'encerrada' ? `${p.golsMandante} x ${p.golsVisitante}` : <span className="text-apagado">x</span>}</span>
+              <span className="flex items-center gap-2">
+                {v && <EscudoPixel escudo={v.escudo} escala={1} />}
+                <span className={cor(p.visitanteId)}>{sigla(p.visitanteId)}</span>
+              </span>
+            </li>
+          )
+        })}
+      </ul>
+    </section>
+  )
+}
+
+function Artilharia({ divisao, partidas, porId }: { divisao: Divisao; partidas: readonly Partida[]; porId: ReadonlyMap<string, Clube> }) {
+  const lista = artilharia(partidas.filter((p) => p.divisao === divisao && p.status === 'encerrada'), 10)
+  return (
+    <section className="caixa-rpg">
+      <h3 className="titulo-pixel mb-2 flex items-center gap-2 text-[20px] text-ouro">
+        <Goal size={14} /> Artilharia — Série {divisao}
+      </h3>
+      {lista.length === 0 ? (
+        <p className="font-texto text-[14px] text-apagado">Nenhum gol ainda. A bola vai rolar!</p>
+      ) : (
+        <ol className="space-y-1">
+          {lista.map((a, i) => (
+            <li key={a.jogadorId} className="flex items-center gap-2 font-texto text-[14px]">
+              <span className="w-5 text-right text-apagado">{i + 1}</span>
+              <span className="flex-1 truncate">
+                {a.nome} <span className="text-apagado">({porId.get(a.clubeId)?.sigla ?? '???'})</span>
+              </span>
+              <span className="titulo-pixel text-[20px] text-ouro">{a.gols}</span>
+            </li>
+          ))}
+        </ol>
+      )}
+    </section>
+  )
 }
 
 const caixa = (texto: string) => (
@@ -85,10 +169,14 @@ function Chaveamento({ divisao }: { divisao: Divisao }) {
   )
 }
 
-export function AbaLigaMapa({ clube, liga, clubes }: Props) {
+export function AbaLigaMapa({ clube, liga, clubes, partidas }: Props) {
   const [divisao, setDivisao] = useState<Divisao>(clube.divisao)
-  // Antes da 1a rodada todos tem 0 pontos: ordem alfabetica
-  const tabela = clubes.filter((c) => c.divisao === divisao).sort((a, b) => a.nome.localeCompare(b.nome))
+  const porId = new Map(clubes.map((c) => [c.id, c]))
+  // Sem jogos encerrados todos tem 0 pontos: o desempate final e a ordem alfabetica
+  const tabela = tabelaDaDivisao(clubes, partidas, divisao).flatMap((l) => {
+    const c = porId.get(l.clubeId)
+    return c ? [{ c, l }] : []
+  })
 
   return (
     <div className="grid gap-6 xl:grid-cols-[1fr_380px]">
@@ -126,10 +214,12 @@ export function AbaLigaMapa({ clube, liga, clubes }: Props) {
                 <th>GP</th>
                 <th>GC</th>
                 <th>SG</th>
+                <th className="hidden sm:table-cell">%</th>
+                <th className="hidden md:table-cell">Últimos</th>
               </tr>
             </thead>
             <tbody>
-              {tabela.map((c, i) => {
+              {tabela.map(({ c, l }, i) => {
                 const pos = i + 1
                 const faixa =
                   pos <= faixaVerde(divisao)
@@ -147,14 +237,24 @@ export function AbaLigaMapa({ clube, liga, clubes }: Props) {
                         <span className={meu ? 'text-ouro' : c.donoId ? 'text-celeste' : ''}>{c.nome}</span>
                       </span>
                     </td>
-                    <td className="text-ouro">0</td>
-                    <td>0</td>
-                    <td>0</td>
-                    <td>0</td>
-                    <td>0</td>
-                    <td>0</td>
-                    <td>0</td>
-                    <td>0</td>
+                    <td className="font-bold text-ouro">{l.pontos}</td>
+                    <td>{l.jogos}</td>
+                    <td>{l.vitorias}</td>
+                    <td>{l.empates}</td>
+                    <td>{l.derrotas}</td>
+                    <td>{l.golsPro}</td>
+                    <td>{l.golsContra}</td>
+                    <td>{l.saldo > 0 ? `+${l.saldo}` : l.saldo}</td>
+                    <td className="hidden sm:table-cell">{l.aproveitamento}</td>
+                    <td className="hidden md:table-cell">
+                      <span className="flex gap-[2px]">
+                        {l.ultimos.map((r, k) => (
+                          <span key={k} className={`selo-pixel !px-1 !py-0 !text-[11px] ${COR_FORMA[r]}`}>
+                            {r}
+                          </span>
+                        ))}
+                      </span>
+                    </td>
                   </tr>
                 )
               })}
@@ -162,10 +262,16 @@ export function AbaLigaMapa({ clube, liga, clubes }: Props) {
           </table>
         </div>
         <p className="mt-3 font-texto text-[13px] text-apagado">
-          Nomes em azul = clubes de amigos. O Mapa do Brasil com as rotas de viagem abre junto com o calendário.
+          Nomes em azul = clubes de amigos. Desempate: vitórias, saldo, gols pró, confronto direto e ordem alfabética. O Mapa do Brasil com as rotas de viagem chega com as viagens.
         </p>
       </section>
       <div className="space-y-6">
+        {liga.status === 'temporada' && (
+          <>
+            <ResultadosDaRodada key={divisao} divisao={divisao} partidas={partidas} porId={porId} rodadaAtual={liga.rodadaAtual} meuId={clube.id} />
+            <Artilharia divisao={divisao} partidas={partidas} porId={porId} />
+          </>
+        )}
         <Chaveamento divisao={divisao} />
         <section className="caixa-rpg">
           <h3 className="titulo-pixel mb-2 text-[20px] text-ouro">Acesso e Rebaixamento</h3>
