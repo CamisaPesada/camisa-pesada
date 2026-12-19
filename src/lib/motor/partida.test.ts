@@ -1,0 +1,306 @@
+// Testes do motor ao vivo: determinismo, regras do futebol e calibracao estatistica (limites
+// tolerantes, com muitas partidas, para pegar desequilibrios sem quebrar a cada ajuste fino).
+import { describe, expect, it } from 'vitest'
+import { chanceDuelo, criarMotor, simularPartida } from './partida'
+import { contextoDeTeste, timeDeTeste, type OpcoesTimeTeste } from './paraTestes'
+import type { ContextoPartida, ResultadoPartida, TimePartida } from './tipos'
+
+interface Resumo {
+  gols: number
+  golsA: number
+  golsB: number
+  vitoriasA: number
+  empates: number
+  vitoriasB: number
+  finalizacoes: number
+  faltas: number
+  escanteios: number
+  amarelos: number
+  vermelhos: number
+}
+
+function serie(a: TimePartida, b: TimePartida, n: number, extra: Partial<ContextoPartida> = {}, semente = 7000): Resumo {
+  const s: Resumo = { gols: 0, golsA: 0, golsB: 0, vitoriasA: 0, empates: 0, vitoriasB: 0, finalizacoes: 0, faltas: 0, escanteios: 0, amarelos: 0, vermelhos: 0 }
+  for (let i = 0; i < n; i++) {
+    const r = simularPartida([a, b], contextoDeTeste(semente + i, extra))
+    s.golsA += r.placar[0] / n
+    s.golsB += r.placar[1] / n
+    if (r.placar[0] > r.placar[1]) s.vitoriasA += 1 / n
+    else if (r.placar[0] === r.placar[1]) s.empates += 1 / n
+    else s.vitoriasB += 1 / n
+    for (const e of r.estatisticas) {
+      s.finalizacoes += e.finalizacoes / n / 2
+      s.faltas += e.faltas / n / 2
+      s.escanteios += e.escanteios / n / 2
+      s.amarelos += e.amarelos / n
+      s.vermelhos += e.vermelhos / n
+    }
+  }
+  s.gols = s.golsA + s.golsB
+  return s
+}
+
+const time = (sigla: string, ovr: number, op: OpcoesTimeTeste = {}) => timeDeTeste(sigla, ovr, op)
+
+describe('chanceDuelo', () => {
+  it('atributos iguais dao a chance base e quem e melhor ganha mais', () => {
+    expect(chanceDuelo(60, 60, 0.4)).toBeCloseTo(0.4, 6)
+    expect(chanceDuelo(70, 60, 0.4)).toBeGreaterThan(0.4)
+    expect(chanceDuelo(50, 60, 0.4)).toBeLessThan(0.4)
+  })
+})
+
+describe('determinismo (R2)', () => {
+  it('mesma seed e mesmos comandos = mesmo jogo, lance a lance', () => {
+    const a = time('AAA', 66)
+    const b = time('BBB', 64)
+    const r1 = simularPartida([a, b], contextoDeTeste(42))
+    const r2 = simularPartida([a, b], contextoDeTeste(42))
+    expect(r2.placar).toEqual(r1.placar)
+    expect(r2.eventos.map((e) => e.texto)).toEqual(r1.eventos.map((e) => e.texto))
+    const r3 = simularPartida([a, b], contextoDeTeste(43))
+    expect(r3.eventos.map((e) => e.texto)).not.toEqual(r1.eventos.map((e) => e.texto))
+  })
+})
+
+describe('uma partida', () => {
+  const r: ResultadoPartida = simularPartida([time('AAA', 65), time('BBB', 65)], contextoDeTeste(1))
+
+  it('comeca, tem intervalo e termina', () => {
+    const tipos = r.eventos.map((e) => e.tipo)
+    expect(tipos[0]).toBe('inicio')
+    expect(tipos).toContain('intervalo')
+    expect(tipos).toContain('inicio_segundo_tempo')
+    expect(tipos[tipos.length - 1]).toBe('fim')
+  })
+
+  it('placar bate com os eventos de gol e com os gols dos jogadores', () => {
+    const golsEventos = [0, 1].map((l) => r.eventos.filter((e) => e.tipo === 'gol' && e.time === l).length)
+    expect(golsEventos).toEqual(r.placar)
+    const golsJogadores = r.desempenhos.reduce((s, d) => s + d.gols, 0)
+    // gols contra nao contam para jogador nenhum
+    expect(golsJogadores).toBeLessThanOrEqual(r.placar[0] + r.placar[1])
+  })
+
+  it('notas entre 3 e 10, MVP e o de maior nota, minutos coerentes', () => {
+    for (const d of r.desempenhos) {
+      expect(d.nota).toBeGreaterThanOrEqual(3)
+      expect(d.nota).toBeLessThanOrEqual(10)
+      expect(d.minutos).toBeGreaterThanOrEqual(0)
+      expect(d.minutos).toBeLessThanOrEqual(100)
+    }
+    expect(r.mvp).not.toBeNull()
+    expect(r.mvp?.nota).toBe(Math.max(...r.desempenhos.map((d) => d.nota)))
+  })
+
+  it('energias entre 0 e 100 e menores que no inicio para quem jogou', () => {
+    for (const [id, e] of Object.entries(r.energias)) {
+      expect(e).toBeGreaterThanOrEqual(0)
+      expect(e).toBeLessThanOrEqual(100)
+      const d = r.desempenhos.find((x) => x.id === id)
+      if (d && d.minutos > 30) expect(e).toBeLessThan(100)
+    }
+  })
+})
+
+describe('calibracao (300 jogos por cenario)', () => {
+  const N = 300
+  const iguais = serie(time('AAA', 65), time('BBB', 65), N)
+
+  it('times iguais: 2 a 3,5 gols por jogo, estatisticas de futebol de verdade', () => {
+    expect(iguais.gols).toBeGreaterThan(2)
+    expect(iguais.gols).toBeLessThan(3.5)
+    expect(iguais.empates).toBeGreaterThan(0.12)
+    expect(iguais.empates).toBeLessThan(0.35)
+    expect(iguais.finalizacoes).toBeGreaterThan(9)
+    expect(iguais.finalizacoes).toBeLessThan(22)
+    expect(iguais.faltas).toBeGreaterThan(8)
+    expect(iguais.faltas).toBeLessThan(18)
+    expect(iguais.escanteios).toBeGreaterThan(3)
+    expect(iguais.escanteios).toBeLessThan(8)
+    expect(iguais.amarelos).toBeGreaterThan(2)
+    expect(iguais.amarelos).toBeLessThan(6.5)
+    expect(iguais.vermelhos).toBeLessThan(0.4)
+  })
+
+  it('mando: vantagem pequena entre iguais, e nada em campo neutro', () => {
+    expect(iguais.vitoriasA).toBeGreaterThan(iguais.vitoriasB)
+    expect(iguais.vitoriasA - iguais.vitoriasB).toBeLessThan(0.3)
+    const neutro = serie(time('AAA', 65), time('BBB', 65), N, { bonusMandante: 0 })
+    expect(Math.abs(neutro.vitoriasA - neutro.vitoriasB)).toBeLessThan(0.1)
+  })
+
+  it('o time mais forte ganha mais, e a diferenca cresce com o OVR', () => {
+    const cinco = serie(time('AAA', 70), time('BBB', 65), N, { bonusMandante: 0 })
+    const dez = serie(time('AAA', 75), time('BBB', 65), N, { bonusMandante: 0 })
+    expect(cinco.vitoriasA).toBeGreaterThan(0.5)
+    expect(cinco.vitoriasB).toBeGreaterThan(0.08) // ainda existe zebra
+    expect(dez.vitoriasA).toBeGreaterThan(cinco.vitoriasA)
+  })
+
+  it('Retranca sofre menos gols e Tudo ou Nada faz e sofre mais', () => {
+    const retranca = serie(time('AAA', 65, { tatica: { postura: 'retranca' } }), time('BBB', 65), N)
+    const tudo = serie(time('AAA', 65, { tatica: { postura: 'tudo_ou_nada' } }), time('BBB', 65), N)
+    expect(retranca.golsB).toBeLessThan(iguais.golsB * 0.9)
+    expect(retranca.gols).toBeLessThan(iguais.gols)
+    expect(tudo.golsB).toBeGreaterThan(iguais.golsB * 1.1)
+    expect(tudo.finalizacoes).toBeGreaterThan(iguais.finalizacoes)
+  })
+
+  it('Contra-ataque veloz castiga Linha Alta mais que Linha Baixa', () => {
+    const contra = { tatica: { estilo: 'contra_ataque' as const }, ajuste: { velocidade: 12, aceleracao: 12 } }
+    const alta = serie(time('AAA', 65, contra), time('BBB', 65, { tatica: { linha: 'alta' } }), N)
+    const baixa = serie(time('AAA', 65, contra), time('BBB', 65, { tatica: { linha: 'baixa' } }), N)
+    expect(alta.golsA).toBeGreaterThan(baixa.golsA)
+  })
+
+  it('Pressao Alta cansa o proprio time', () => {
+    const a = time('AAA', 65, { tatica: { marcacao: 'pressao_alta' } })
+    const b = time('BBB', 65)
+    let energiaA = 0
+    let energiaB = 0
+    for (let i = 0; i < 40; i++) {
+      const r = simularPartida([a, b], contextoDeTeste(900 + i))
+      energiaA += a.titulares.reduce((s, j) => s + (r.energias[j.id] ?? 0), 0)
+      energiaB += b.titulares.reduce((s, j) => s + (r.energias[j.id] ?? 0), 0)
+    }
+    expect(energiaA).toBeLessThan(energiaB)
+  })
+
+  it('moral alta rende mais que moral baixa', () => {
+    const m = serie(time('AAA', 65, { moral: 90 }), time('BBB', 65, { moral: 50 }), N, { bonusMandante: 0 })
+    expect(m.vitoriasA).toBeGreaterThan(m.vitoriasB)
+  })
+})
+
+describe('comandos do tecnico', () => {
+  const humano = () => time('HUM', 65, { controle: 'humano' })
+
+  it('substituicao: troca quem esta em campo e respeita 5 trocas em 3 paradas', () => {
+    const h = humano()
+    const m = criarMotor([h, time('IAA', 65)], contextoDeTeste(3))
+    m.avancar() // apito inicial
+    for (let i = 0; i < 10; i++) m.avancar()
+    const em = () => m.emCampo(0).map((p) => p.id)
+    const banco = () => m.banco(0).map((j) => j.id)
+    expect(m.aplicar({ tipo: 'substituir', time: 0, sai: em()[10], entra: banco()[1] })).toBeNull()
+    expect(m.aplicar({ tipo: 'substituir', time: 0, sai: em()[9], entra: banco()[1] })).toBeNull() // mesma parada
+    m.avancar()
+    expect(m.aplicar({ tipo: 'substituir', time: 0, sai: em()[8], entra: banco()[1] })).toBeNull() // 2a parada
+    m.avancar()
+    expect(m.aplicar({ tipo: 'substituir', time: 0, sai: em()[7], entra: banco()[1] })).toBeNull() // 3a parada
+    m.avancar()
+    expect(m.aplicar({ tipo: 'substituir', time: 0, sai: em()[6], entra: banco()[1] })).toBe('Sem substituições restantes.') // 4a parada
+    expect(m.substituicoesRestantes(0)).toBe(1)
+    expect(m.aplicar({ tipo: 'substituir', time: 0, sai: 'ninguem', entra: banco()[0] })).toBe('Substituição inválida.')
+  })
+
+  it('no intervalo a troca nao gasta parada e a prelecao so vale ali', () => {
+    const m = criarMotor([humano(), time('IAA', 65)], contextoDeTeste(4))
+    m.avancar()
+    expect(m.aplicar({ tipo: 'prelecao', time: 0, prelecao: 'cobrar_raca' })).toBe('A preleção é no intervalo.')
+    while (m.estado().fase !== 'intervalo') m.avancar()
+    expect(m.aplicar({ tipo: 'prelecao', time: 0, prelecao: 'cobrar_raca' })).toBeNull()
+    const em = m.emCampo(0).map((p) => p.id)
+    for (let i = 0; i < 4; i++) expect(m.aplicar({ tipo: 'substituir', time: 0, sai: em[10 - i], entra: m.banco(0)[1].id })).toBeNull()
+    expect(m.substituicoesRestantes(0)).toBe(1)
+  })
+
+  it('cartas: 3 cargas por tempo, uma de cada vez, so com bola rolando', () => {
+    const m = criarMotor([humano(), time('IAA', 65)], contextoDeTeste(5))
+    expect(m.aplicar({ tipo: 'carta', time: 0, carta: 'blitz' })).toBe('As cartas só valem com a bola rolando.')
+    m.avancar()
+    m.avancar()
+    expect(m.aplicar({ tipo: 'carta', time: 0, carta: 'blitz' })).toBeNull()
+    expect(m.aplicar({ tipo: 'carta', time: 0, carta: 'blitz' })).toBe('Essa carta já está valendo.')
+    expect(m.aplicar({ tipo: 'carta', time: 0, carta: 'chuveirinho' })).toBeNull()
+    expect(m.aplicar({ tipo: 'carta', time: 0, carta: 'cera' })).toBeNull()
+    expect(m.cargasRestantes(0)).toBe(0)
+    expect(m.aplicar({ tipo: 'carta', time: 0, carta: 'anular_craque' })).toBe('Sem cargas neste tempo.')
+    while (m.estado().fase !== 'segundo_tempo') m.avancar()
+    expect(m.cargasRestantes(0)).toBe(3)
+  })
+
+  it('trocar de formacao reposiciona os 11 na nova formacao', () => {
+    const m = criarMotor([humano(), time('IAA', 65)], contextoDeTeste(6))
+    m.avancar()
+    m.aplicar({ tipo: 'tatica', time: 0, tatica: { formacao: '5-4-1' } })
+    expect(m.tatica(0).formacao).toBe('5-4-1')
+    const zagueiros = m.emCampo(0).filter((p) => p.vaga.posicao === 'ZAG').length
+    expect(zagueiros).toBe(3)
+  })
+
+  it('plano B pelo Auxiliar: perdendo aos 60, troca para o plano 2', () => {
+    const h = humano()
+    h.planos = [h.planos[0], { ...h.planos[0], postura: 'tudo_ou_nada' }]
+    h.auxiliar = { ...h.auxiliar, trocas: [{ minuto: 60, condicao: 'perdendo', plano: 1 }] }
+    // Procura uma seed em que o humano esteja perdendo aos 60
+    for (let s = 0; s < 60; s++) {
+      const m = criarMotor([h, time('IAA', 72)], contextoDeTeste(s))
+      while (m.estado().fase !== 'segundo_tempo' || m.estado().minuto < 61) m.avancar()
+      const { placar } = m.estado()
+      if (placar[0] < placar[1]) {
+        expect(m.tatica(0).postura).toBe('tudo_ou_nada')
+        return
+      }
+    }
+    throw new Error('nenhuma seed com o humano perdendo aos 60')
+  })
+
+  it('o limite do Auxiliar nao trava as trocas manuais', () => {
+    const h = humano()
+    h.auxiliar = { ...h.auxiliar, maxSubstituicoes: 1 }
+    const m = criarMotor([h, time('IAA', 65)], contextoDeTeste(8))
+    while (m.estado().fase !== 'intervalo') m.avancar()
+    const em = m.emCampo(0).map((p) => p.id)
+    for (let i = 0; i < 3; i++) expect(m.aplicar({ tipo: 'substituir', time: 0, sai: em[10 - i], entra: m.banco(0)[1].id })).toBeNull()
+  })
+})
+
+describe('jogo que precisa de vencedor', () => {
+  it('empate com prorrogacao e penaltis sempre termina com vencedor', () => {
+    let disputas = 0
+    let prorrogacoes = 0
+    for (let s = 0; s < 80; s++) {
+      const r = simularPartida([time('AAA', 65), time('BBB', 65)], contextoDeTeste(s, { decisao: { prorrogacao: true, penaltis: true, agregado: [0, 0] }, importancia: 'mata_mata' }))
+      expect(r.vencedor).not.toBeNull()
+      if (r.eventos.some((e) => e.tipo === 'prorrogacao')) prorrogacoes++
+      if (r.penaltis) {
+        disputas++
+        expect(r.placar[0]).toBe(r.placar[1])
+        expect(r.penaltis[0]).not.toBe(r.penaltis[1])
+        expect(r.vencedor).toBe(r.penaltis[0] > r.penaltis[1] ? 0 : 1)
+      }
+    }
+    expect(prorrogacoes).toBeGreaterThan(5)
+    expect(disputas).toBeGreaterThan(1)
+  })
+
+  it('agregado conta: quem venceu a ida por 2 nao precisa de prorrogacao num empate', () => {
+    for (let s = 0; s < 30; s++) {
+      const r = simularPartida([time('AAA', 65), time('BBB', 65)], contextoDeTeste(s, { decisao: { prorrogacao: true, penaltis: true, agregado: [2, 0] } }))
+      const a = r.placar[0] + 2
+      const b = r.placar[1]
+      if (a !== b && !r.eventos.some((e) => e.tipo === 'prorrogacao')) expect(r.vencedor).toBe(a > b ? 0 : 1)
+    }
+  })
+
+  it('o humano escolhe a cobranca na disputa (comando antes de cada passo)', () => {
+    const h = time('HUM', 65, { controle: 'humano' })
+    for (let s = 0; s < 200; s++) {
+      const m = criarMotor([h, time('IAA', 65)], contextoDeTeste(s, { decisao: { prorrogacao: false, penaltis: true, agregado: [0, 0] } }))
+      while (!m.terminou() && m.estado().fase !== 'penaltis') m.avancar()
+      if (m.estado().fase !== 'penaltis') continue
+      expect(m.aplicar({ tipo: 'mind_game', time: 0, mindGame: 'pedir_calma' })).toBeNull()
+      while (!m.terminou()) {
+        m.aplicar({ tipo: 'penalti_batedor', time: 0, escolha: { zona: 'dir_baixa', execucao: 'colocada' } })
+        m.avancar()
+      }
+      const minhas = m.estado().disputa?.cobrancas.filter((c) => c.time === 0) ?? []
+      expect(minhas.length).toBeGreaterThan(0)
+      for (const c of minhas) expect(c.escolhaBatedor).toEqual({ zona: 'dir_baixa', execucao: 'colocada' })
+      return
+    }
+    throw new Error('nenhuma seed foi para os penaltis')
+  })
+})
