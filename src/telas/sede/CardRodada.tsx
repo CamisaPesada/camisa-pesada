@@ -1,0 +1,235 @@
+// Card da rodada na Sede (aba 1): o proximo jogo do clube, quem ainda falta jogar e o fechamento.
+// Tecnico x IA: "Jogar ao vivo" (ou deixar o Auxiliar jogar pela Prancheta). Amigos x amigos: os dois
+// assistem ao classico pela Prancheta (o mesmo jogo nos dois navegadores) ou so veem o resultado.
+import { CalendarDays, Eye, FastForward, Hourglass, Play, Swords, Trophy } from 'lucide-react'
+import { useState } from 'react'
+import { EscudoPixel } from '../../componentes/EscudoPixel'
+import type { RodadaNaTela } from '../../contexto/useRodada'
+import { navegar } from '../../lib/rota'
+import { som } from '../../lib/som'
+import { jogoDeIda, rotuloDoJogo } from '../../lib/temporada/fases'
+import { proximoJogo, tipoDeJogo, ultimaRodada } from '../../lib/temporada/rodada'
+import type { Clube, LigaResumo, Partida } from '../../tipos/dominio'
+
+interface Props {
+  clube: Clube
+  liga: LigaResumo
+  clubes: readonly Clube[]
+  partidas: readonly Partida[]
+  rodada: RodadaNaTela
+  souCriador: boolean
+}
+
+function Placar({ partida, porId, destaque }: { partida: Partida; porId: ReadonlyMap<string, Clube>; destaque: string }) {
+  const m = porId.get(partida.mandanteId)
+  const v = porId.get(partida.visitanteId)
+  if (!m || !v) return null
+  const nome = (c: Clube) => <span className={c.id === destaque ? 'font-bold text-ouro' : c.donoId ? 'text-celeste' : ''}>{c.sigla}</span>
+  return (
+    <span className="flex items-center gap-2 font-texto text-[14px]">
+      <EscudoPixel escudo={m.escudo} escala={1} />
+      {nome(m)}
+      <span className="titulo-pixel text-[20px]">{partida.status === 'encerrada' ? `${partida.golsMandante} x ${partida.golsVisitante}` : 'x'}</span>
+      {nome(v)}
+      <EscudoPixel escudo={v.escudo} escala={1} />
+    </span>
+  )
+}
+
+/** O que esta em jogo: fase, placar da ida e a regra do mata-mata. */
+function FaseDoJogo({ partida, partidas, porId }: { partida: Partida; partidas: readonly Partida[]; porId: ReadonlyMap<string, Clube> }) {
+  if (partida.fase === 'pontos_corridos') return <p className="font-texto text-[14px]">Vale 3 pontos. Ao vivo você muda a postura, faz as trocas e usa as cartas.</p>
+  const ida = jogoDeIda(partida, partidas)
+  const sigla = (id: string) => porId.get(id)?.sigla ?? '???'
+  return (
+    <div className="space-y-1 font-texto text-[14px]">
+      <p>
+        <span className="selo-pixel mr-2 !bg-ouro-vivo !text-sombra">{rotuloDoJogo(partida, partidas).replace(`Série ${partida.divisao} • `, '').toUpperCase()}</span>
+        {partida.fase === 'segunda_fase'
+          ? 'Vale 3 pontos no grupo: os 2 primeiros sobem para a Série B e o líder vai à final.'
+          : ida
+            ? 'Jogo de volta: vale o placar somado. Empate no somado vai direto para os pênaltis.'
+            : 'Jogo de ida: na volta, em casa, joga quem fez a melhor campanha.'}
+      </p>
+      {ida && ida.status === 'encerrada' && (
+        <p className="text-apagado">
+          Na ida: {sigla(ida.mandanteId)} {ida.golsMandante} x {ida.golsVisitante} {sigla(ida.visitanteId)}
+        </p>
+      )}
+    </div>
+  )
+}
+
+function Confronto({ partida, clube, porId }: { partida: Partida; clube: Clube; porId: ReadonlyMap<string, Clube> }) {
+  const m = porId.get(partida.mandanteId)
+  const v = porId.get(partida.visitanteId)
+  if (!m || !v) return null
+  const emCasa = m.id === clube.id
+  const lado = (c: Clube) => (
+    <div className="flex flex-col items-center gap-1 text-center">
+      <EscudoPixel escudo={c.escudo} escala={3} titulo={c.nome} />
+      <span className={`titulo-pixel text-[20px] ${c.id === clube.id ? 'text-ouro' : c.donoId ? 'text-celeste' : ''}`}>{c.sigla}</span>
+      <span className="font-texto text-[12px] text-apagado">{c.donoId ? `Téc. ${c.donoApelido ?? 'amigo'}` : 'Clube da IA'}</span>
+    </div>
+  )
+  return (
+    <div className="space-y-2">
+      <div className="flex items-center justify-center gap-4 sm:gap-8">
+        {lado(m)}
+        <span className="titulo-pixel text-[40px] text-apagado">x</span>
+        {lado(v)}
+      </div>
+      <p className="text-center font-texto text-[14px]">
+        <span className={`selo-pixel mr-2 !text-sombra ${emCasa ? '!bg-gramado-vivo' : '!bg-celeste-vivo'}`}>{emCasa ? 'EM CASA' : 'FORA'}</span>
+        {m.nomeEstadio} • {m.cidade}/{m.estado}
+      </p>
+    </div>
+  )
+}
+
+export function CardRodada({ clube, liga, clubes, partidas, rodada, souCriador }: Props) {
+  const [confirmarAuxiliar, setConfirmarAuxiliar] = useState(false)
+  const porId = new Map(clubes.map((c) => [c.id, c]))
+  const humanos = new Set(clubes.filter((c) => c.donoId).map((c) => c.id))
+  const { situacao, comTecnicos, ocupado, erro } = rodada
+  const meuJogo = situacao?.jogos.find((p) => p.mandanteId === clube.id || p.visitanteId === clube.id) ?? null
+  const proximo = proximoJogo(partidas, clube.id)
+  const ultimoMeu = partidas
+    .filter((p) => p.status === 'encerrada' && (p.mandanteId === clube.id || p.visitanteId === clube.id))
+    .sort((a, b) => b.rodada - a.rodada)[0]
+  const total = ultimaRodada(partidas, clube.divisao)
+  const abrirJogo = (p: Partida) => {
+    som.confirmar()
+    navegar({ tela: 'jogo', ligaId: liga.id, partidaId: p.id })
+  }
+
+  let corpo
+  if (partidas.length === 0) {
+    corpo = <p className="font-texto text-[15px] text-apagado">Carregando o calendário...</p>
+  } else if (meuJogo && meuJogo.status !== 'encerrada') {
+    const amigos = tipoDeJogo(meuJogo, humanos) === 'amigos'
+    corpo = (
+      <div className="space-y-3">
+        <Confronto partida={meuJogo} clube={clube} porId={porId} />
+        {amigos ? (
+          <>
+            <p className="font-texto text-[14px]">
+              <Swords size={14} className="mr-1 inline" /> Clássico entre amigos: cada um joga com a sua Prancheta e o Auxiliar Técnico comanda. É o mesmo jogo nos dois navegadores.
+            </p>
+            <div className="flex flex-wrap gap-2">
+              <button type="button" className="botao-pixel verde" onClick={() => abrirJogo(meuJogo)}>
+                <Eye size={14} strokeWidth={3} /> Assistir o clássico
+              </button>
+              <button type="button" className="botao-pixel fantasma" disabled={ocupado || !rodada.prontoParaSimular} onClick={() => void rodada.jogarPelaPrancheta([meuJogo])}>
+                <FastForward size={14} strokeWidth={3} /> Só ver o resultado
+              </button>
+            </div>
+          </>
+        ) : (
+          <>
+            <FaseDoJogo partida={meuJogo} partidas={partidas} porId={porId} />
+            <div className="flex flex-wrap items-center gap-2">
+              <button type="button" className="botao-pixel verde grande" onClick={() => abrirJogo(meuJogo)}>
+                <Play size={16} strokeWidth={3} /> Jogar ao vivo
+              </button>
+              {confirmarAuxiliar ? (
+                <span className="flex flex-wrap items-center gap-2 font-texto text-[13px]">
+                  O Auxiliar joga com a sua Prancheta, sem você no comando.
+                  <button type="button" className="botao-pixel !py-1" disabled={ocupado || !rodada.prontoParaSimular} onClick={() => void rodada.jogarPelaPrancheta([meuJogo])}>
+                    Pode jogar
+                  </button>
+                  <button type="button" className="botao-pixel fantasma !py-1" onClick={() => setConfirmarAuxiliar(false)}>
+                    Não
+                  </button>
+                </span>
+              ) : (
+                <button type="button" className="botao-pixel fantasma" onClick={() => setConfirmarAuxiliar(true)}>
+                  <FastForward size={14} strokeWidth={3} /> Deixar o Auxiliar jogar
+                </button>
+              )}
+            </div>
+          </>
+        )}
+      </div>
+    )
+  } else if (situacao && situacao.jogos.length > 0) {
+    const faltam = situacao.faltamTecnicos
+    corpo = (
+      <div className="space-y-3">
+        {meuJogo ? (
+          <p className="font-texto text-[15px]">Seu jogo da rodada {situacao.rodada} terminou. A rodada fecha quando o último técnico jogar.</p>
+        ) : (
+          <p className="font-texto text-[15px]">
+            Seu clube não joga na rodada {situacao.rodada}
+            {comTecnicos ? '.' : ': só tem jogos da IA (a sua série terminou a fase dela e as outras seguem).'}
+          </p>
+        )}
+        {faltam.length > 0 && (
+          <div className="space-y-1">
+            <p className="flex items-center gap-1 font-texto text-[13px] text-apagado">
+              <Hourglass size={12} /> Ainda faltam:
+            </p>
+            {faltam.map((p) => (
+              <Placar key={p.id} partida={p} porId={porId} destaque={clube.id} />
+            ))}
+            {souCriador && (
+              <button type="button" className="botao-pixel fantasma mt-2" disabled={ocupado || !rodada.prontoParaSimular} onClick={() => void rodada.jogarPelaPrancheta(faltam)}>
+                <FastForward size={14} strokeWidth={3} /> Jogar pelos que faltam (pela Prancheta)
+              </button>
+            )}
+          </div>
+        )}
+        {faltam.length === 0 && comTecnicos && (
+          <p className="font-texto text-[14px] text-apagado">{ocupado ? 'Fechando a rodada: placares da IA, moral e caixa...' : 'Todos jogaram. A rodada fecha em instantes.'}</p>
+        )}
+        {(!comTecnicos || (faltam.length === 0 && erro)) && (
+          <div className="flex flex-wrap items-center gap-2">
+            <button type="button" className="botao-pixel verde" disabled={ocupado || !rodada.prontoParaSimular} onClick={() => void rodada.fechar()}>
+              <FastForward size={14} strokeWidth={3} /> {comTecnicos ? 'Fechar a rodada' : `Simular a rodada ${situacao.rodada}`}
+            </button>
+            {!comTecnicos && (
+              <button type="button" className="botao-pixel azul" disabled={ocupado || !rodada.prontoParaSimular} onClick={() => void rodada.simularSeguidas()}>
+                <FastForward size={14} strokeWidth={3} /> Simular rodadas seguidas
+              </button>
+            )}
+          </div>
+        )}
+        {!comTecnicos && (
+          <p className="font-texto text-[12px] text-apagado">
+            {ocupado ? 'Simulando: placares da IA, fases finais e caixa...' : 'As rodadas seguidas param sozinhas no próximo jogo de um técnico ou no fim da temporada.'}
+          </p>
+        )}
+      </div>
+    )
+  } else {
+    corpo = (
+      <div className="space-y-2">
+        <p className="flex items-center gap-2 font-texto text-[15px]">
+          <Trophy size={16} className="text-ouro" /> Rodada {liga.rodadaAtual} sem jogos marcados.
+        </p>
+        <p className="font-texto text-[14px] text-apagado">A próxima fase nasce quando a anterior termina. O chaveamento está na aba Liga & Mapa.</p>
+      </div>
+    )
+  }
+
+  return (
+    <section className="caixa-rpg space-y-3" aria-label="Próximo jogo">
+      <h3 className="titulo-pixel flex flex-wrap items-center gap-2 text-[20px] text-ouro">
+        <CalendarDays size={14} /> Rodada {Math.min(liga.rodadaAtual, Math.max(total, 1))}
+        {total > 0 && <span className="font-texto text-[13px] text-apagado">de {total} da Série {clube.divisao}</span>}
+      </h3>
+      {corpo}
+      {proximo && proximo.id !== meuJogo?.id && (
+        <p className="flex flex-wrap items-center gap-2 font-texto text-[13px] text-apagado">
+          Próximo: rodada {proximo.rodada} <Placar partida={proximo} porId={porId} destaque={clube.id} />
+        </p>
+      )}
+      {ultimoMeu && (
+        <p className="flex flex-wrap items-center gap-2 font-texto text-[13px] text-apagado">
+          Último jogo (rodada {ultimoMeu.rodada}): <Placar partida={ultimoMeu} porId={porId} destaque={clube.id} />
+        </p>
+      )}
+      {erro && <p className="font-texto text-[14px] font-bold text-perigo">{erro}</p>}
+    </section>
+  )
+}

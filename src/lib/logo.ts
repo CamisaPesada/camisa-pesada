@@ -347,3 +347,67 @@ export function desenharIconeCamisa(cores: CoresLogo = CORES_LOGO): { grade: Arr
   for (let y = y0; y <= y1; y++) for (let x = x0; x <= x1; x++) recorte.push(grade[y * W + x])
   return { grade: recorte, largura, altura }
 }
+
+type Recorte = { grade: Array<string | null>; largura: number; altura: number }
+
+/** Recorta uma grade WxH no menor retangulo que tem pixels pintados. */
+function recortar(grade: Grade): Recorte {
+  let x0 = W, x1 = -1, y0 = H, y1 = -1
+  grade.forEach((c, i) => {
+    if (!c) return
+    const x = i % W
+    const y = Math.floor(i / W)
+    x0 = Math.min(x0, x)
+    x1 = Math.max(x1, x)
+    y0 = Math.min(y0, y)
+    y1 = Math.max(y1, y)
+  })
+  const largura = x1 - x0 + 1
+  const altura = y1 - y0 + 1
+  const recorte: Array<string | null> = []
+  for (let y = y0; y <= y1; y++) for (let x = x0; x <= x1; x++) recorte.push(grade[y * W + x])
+  return { grade: recorte, largura, altura }
+}
+
+/** Formatos do logo deitado: palavras empilhadas ou numa linha so, sempre com a camisa a direita. */
+export type FormatoLogoDeitado = 'empilhado' | 'linha'
+
+/** Espaco (px nativos) entre as pecas do logo deitado. */
+const VAO_LOGO = 4
+
+/**
+ * Logo deitado para faixas largas (tela de entrada): "CAMISA PESADA" reto e grande a esquerda e a
+ * camisa com barro a direita, na mesma densidade de pixels do logo original (nada e esticado).
+ */
+export function desenharLogoDeitado(formato: FormatoLogoDeitado = 'empilhado', cores: CoresLogo = CORES_LOGO): { pixels: Uint8ClampedArray<ArrayBuffer>; largura: number; altura: number } {
+  const rng = criarRng(7)
+  const rnd = () => rng.proximo()
+  const camisa = recortar(montarCamisa(cores, rnd))
+  const reto = 1e9 // raio "infinito": palavra sem arco
+  const camisaPalavra = recortar(palavraEmArco(MASCARA_CAMISA, W / 2, 10, reto, true, false, rnd))
+  const pesada = recortar(palavraEmArco(MASCARA_PESADA, W / 2, 10, reto, false, true, rnd))
+  const pecas: Array<{ r: Recorte; x: number; y: number }> = []
+  let larguraTexto: number
+  let alturaTexto: number
+  if (formato === 'empilhado') {
+    larguraTexto = Math.max(camisaPalavra.largura, pesada.largura)
+    alturaTexto = camisaPalavra.altura + VAO_LOGO + pesada.altura
+    pecas.push({ r: camisaPalavra, x: 0, y: 0 }, { r: pesada, x: 0, y: camisaPalavra.altura + VAO_LOGO })
+  } else {
+    larguraTexto = camisaPalavra.largura + VAO_LOGO * 2 + pesada.largura
+    alturaTexto = Math.max(camisaPalavra.altura, pesada.altura)
+    pecas.push({ r: camisaPalavra, x: 0, y: 0 }, { r: pesada, x: camisaPalavra.largura + VAO_LOGO * 2, y: 0 })
+  }
+  const largura = larguraTexto + VAO_LOGO + camisa.largura
+  const altura = Math.max(alturaTexto, camisa.altura)
+  const dy = Math.round((altura - alturaTexto) / 2)
+  for (const p of pecas) p.y += dy
+  pecas.push({ r: camisa, x: larguraTexto + VAO_LOGO, y: Math.round((altura - camisa.altura) / 2) })
+  const final: Grade = new Array(largura * altura).fill(null)
+  for (const { r, x, y } of pecas) {
+    r.grade.forEach((c, i) => {
+      if (c) final[(y + Math.floor(i / r.largura)) * largura + x + (i % r.largura)] = c
+    })
+  }
+  return { pixels: paraRgba(final), largura, altura }
+}
