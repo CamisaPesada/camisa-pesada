@@ -1,6 +1,7 @@
 // Contrato unico de acesso a dados. Duas implementacoes:
 //  * repoSupabase: modo oficial (online, multiplayer, Realtime gratuito)
 //  * repoLocal: modo de teste sem chaves (localStorage + BroadcastChannel entre abas)
+import type { NivelPeneira, PeneiraDoClube, PropostaTroca } from '../lib/mercadoAberto'
 import type { RespostaAoVivo } from './aoVivoLocal'
 import type { Comando } from '../lib/motor/tipos'
 import type {
@@ -118,6 +119,23 @@ export interface Repositorio {
   aoVivoAssumirAusente(partidaId: string): Promise<RespostaAoVivo>
   /** Aviso rapido entre os dois navegadores ("mandei ordem", "fechei o passo"): so acorda a consulta. */
   ouvirAoVivo(partidaId: string, aoMudar: () => void): { avisar: () => void; parar: () => void }
+  // ---- Mercado durante e entre temporadas (regras em lib/mercadoAberto; funcoes mercado_aberto_*, troca_* e peneira_*) ----
+  /** Compra um livre (Preco Base) ou de um clube da IA (125%). */
+  mercadoComprar(jogadorId: string): Promise<void>
+  /** Vende para a IA (80% do Preco Base); devolve o clube que comprou. */
+  mercadoVender(jogadorId: string): Promise<string>
+  /** Paga a multa rescisoria (2,5x o valor de mercado) e leva o jogador de um amigo. */
+  pagarMulta(jogadorId: string): Promise<void>
+  /** Renova o contrato (salario +30%): protegido da multa ate o fim da temporada. */
+  renovarContrato(jogadorId: string): Promise<void>
+  listarPropostasTroca(ligaId: string): Promise<PropostaTroca[]>
+  proporTroca(paraClubeId: string, oferecidos: readonly string[], pedidos: readonly string[], dinheiro: number): Promise<string>
+  responderTroca(propostaId: string, aceitar: boolean): Promise<void>
+  cancelarTroca(propostaId: string): Promise<void>
+  /** A Peneira da Base do clube do tecnico nesta temporada (null = ainda nao abriu). */
+  peneiraDaTemporada(ligaId: string): Promise<PeneiraDoClube | null>
+  abrirPeneira(ligaId: string, nivel: NivelPeneira): Promise<PeneiraDoClube>
+  escolherNaPeneira(ligaId: string, indice: number): Promise<void>
   // ---- Fim de temporada ----
   /** Trofeus de todas as temporadas da liga (Sala de Trofeus e Historico de Campeoes). */
   listarTrofeus(ligaId: string): Promise<Trofeu[]>

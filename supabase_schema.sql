@@ -4118,6 +4118,449 @@ end;
 $$;
 
 -- ---------------------------------------------------------------------
+-- 11k. MERCADO DURANTE E ENTRE TEMPORADAS (Marco 6, proposta de Claude para o dono conferir; regras
+--      puras em src/lib/mercadoAberto.ts, que fazem a MESMA conta)
+--  * Janela: temporada em andamento ou entre temporadas; fecha enquanto a bola rola.
+--  * Livres pelo Preco Base; clube da IA vende por 125% (se continuar completo); vender para a IA
+--    rende 80% (compra o clube da IA da divisao com menos gente na posicao, que tenha caixa).
+--  * Multa rescisoria 2,5x o valor de mercado; renovar (salario +30%) protege ate o fim da temporada.
+--  * Trocas diretas entre amigos (ate 5 de cada lado + dinheiro).
+--  * Peneira da Base: 1 por temporada, 3 cartas de jovens de 17 a 19 anos, escolhe 1.
+-- ---------------------------------------------------------------------
+alter table public.jogadores add column if not exists protegido_temporada integer;
+alter table public.peneiras_base add column if not exists nivel text not null default 'basica';
+
+-- Clube do tecnico na liga (erro se nao tiver)
+create or replace function public.mercado_aberto_meu_clube(p_liga uuid)
+returns public.clubes
+language plpgsql
+security definer
+set search_path = public
+as $$
+declare
+  v public.clubes;
+begin
+  select * into v from public.clubes where liga_id = p_liga and dono_id = auth.uid() and auth.uid() is not null for update;
+  if v.id is null then
+    raise exception 'Só técnicos com clube compram e vendem.';
+  end if;
+  return v;
+end;
+$$;
+
+-- A janela do Mercado: temporada (fora da hora do jogo) ou entre temporadas
+create or replace function public.mercado_aberto_janela(p_liga uuid)
+returns public.ligas
+language plpgsql
+security definer
+set search_path = public
+as $$
+declare
+  v public.ligas;
+begin
+  select * into v from public.ligas where id = p_liga;
+  if v.status not in ('temporada', 'mata_mata', 'entre_temporadas') then
+    raise exception 'O Mercado durante a temporada abre depois do Mercado Inicial.';
+  end if;
+  if v.status <> 'entre_temporadas' and public.rodada_comecou(v.id, v.temporada_atual, v.rodada_atual)
+     and exists (select 1 from public.partidas p
+                 where p.liga_id = v.id and p.temporada = v.temporada_atual and p.rodada = v.rodada_atual and p.status <> 'encerrada'
+                   and exists (select 1 from public.clubes c where c.id in (p.mandante_id, p.visitante_id) and c.dono_id is not null)) then
+    raise exception 'O Mercado fecha enquanto a bola rola: volte quando a rodada terminar.';
+  end if;
+  return v;
+end;
+$$;
+
+-- O elenco continua com 18 e os minimos depois de sair p_saem e entrar p_entram (elencoContinuaCompleto)
+create or replace function public.mercado_aberto_continua_completo(p_clube uuid, p_saem uuid[], p_entram uuid[])
+returns boolean
+language sql
+stable
+security definer
+set search_path = public
+as $$
+  with depois as (
+    select j.posicao from public.jogadores j where j.clube_id = p_clube and not (j.id = any (coalesce(p_saem, '{}')))
+    union all
+    select j.posicao from public.jogadores j where j.id = any (coalesce(p_entram, '{}'))
+  )
+  select (select count(*) from depois) >= 18
+    and not exists (
+      select 1 from (values ('GOL', 2), ('ZAG', 3), ('LAT', 2), ('VOL', 2), ('MEI', 2), ('ATA', 2)) as m(pos, minimo)
+      where (select count(*) from depois d where d.posicao = m.pos) < m.minimo
+    );
+$$;
+
+-- Comprar um livre (Preco Base) ou do clube da IA (125%); o Negociador paga 95%
+create or replace function public.mercado_aberto_comprar(p_jogador uuid)
+returns void
+language plpgsql
+security definer
+set search_path = public
+as $$
+declare
+  v_jog public.jogadores;
+  v_liga public.ligas;
+  v_clube public.clubes;
+  v_dono public.clubes;
+  v_preco bigint;
+begin
+  select * into v_jog from public.jogadores where id = p_jogador for update;
+  if v_jog.id is null then
+    raise exception 'Este jogador não está à venda aqui.';
+  end if;
+  v_liga := public.mercado_aberto_janela(v_jog.liga_id);
+  v_clube := public.mercado_aberto_meu_clube(v_jog.liga_id);
+  if v_jog.clube_id is not null then
+    select * into v_dono from public.clubes where id = v_jog.clube_id for update;
+    if v_dono.dono_id is not null then
+      raise exception 'Este jogador não está à venda aqui.';
+    end if;
+  end if;
+  if exists (select 1 from public.leiloes_divida where jogador_id = p_jogador and status = 'aberto') then
+    raise exception 'Este jogador está no Leilão da Dívida: só sai por lá.';
+  end if;
+  if v_clube.caixa < 0 then
+    raise exception 'Caixa no vermelho: o banco não deixa comprar.';
+  end if;
+  v_preco := case when v_dono.id is null then v_jog.preco_base else round(v_jog.preco_base * 1.25 / 50000.0) * 50000 end;
+  if v_clube.arquetipo = 'negociador' then
+    v_preco := round(v_preco * 0.95 / 50000.0) * 50000;
+  end if;
+  if v_dono.id is not null and not public.mercado_aberto_continua_completo(v_dono.id, array[p_jogador], '{}') then
+    raise exception 'O clube da IA não vende: ficaria abaixo de 18 ou sem o mínimo da posição.';
+  end if;
+  if v_preco > v_clube.caixa then
+    raise exception 'Caixa insuficiente.';
+  end if;
+  perform public.mercado_transferir(p_jogador, v_clube.id, v_preco, 'compra');
+end;
+$$;
+
+-- Vender para a IA (80% do Preco Base); devolve o clube que comprou
+create or replace function public.mercado_aberto_vender(p_jogador uuid)
+returns uuid
+language plpgsql
+security definer
+set search_path = public
+as $$
+declare
+  v_jog public.jogadores;
+  v_clube public.clubes;
+  v_comprador uuid;
+  v_preco bigint;
+begin
+  select * into v_jog from public.jogadores where id = p_jogador for update;
+  if v_jog.id is null then
+    raise exception 'Este jogador não é do seu clube.';
+  end if;
+  perform public.mercado_aberto_janela(v_jog.liga_id);
+  v_clube := public.mercado_aberto_meu_clube(v_jog.liga_id);
+  if v_jog.clube_id is distinct from v_clube.id then
+    raise exception 'Este jogador não é do seu clube.';
+  end if;
+  if not public.mercado_aberto_continua_completo(v_clube.id, array[p_jogador], '{}') then
+    raise exception 'Seu elenco ficaria abaixo de 18 ou sem o mínimo da posição.';
+  end if;
+  v_preco := round(v_jog.preco_base * 0.8 / 50000.0) * 50000;
+  select c.id into v_comprador
+  from public.clubes c
+  where c.liga_id = v_jog.liga_id and c.dono_id is null and c.divisao = v_clube.divisao and c.caixa >= v_preco
+  order by (select count(*) from public.jogadores j where j.clube_id = c.id and j.posicao = v_jog.posicao),
+           (select count(*) from public.jogadores j where j.clube_id = c.id),
+           c.id::text
+  limit 1;
+  if v_comprador is null then
+    raise exception 'Nenhum clube da IA da sua divisão tem caixa para essa compra agora.';
+  end if;
+  perform public.mercado_transferir(p_jogador, v_comprador, v_preco, 'venda');
+  return v_comprador;
+end;
+$$;
+
+-- Multa rescisoria: 2,5x o valor de mercado, a vista, para o dono do jogador
+create or replace function public.mercado_aberto_multa(p_jogador uuid)
+returns void
+language plpgsql
+security definer
+set search_path = public
+as $$
+declare
+  v_jog public.jogadores;
+  v_liga public.ligas;
+  v_clube public.clubes;
+  v_dono public.clubes;
+  v_multa bigint;
+begin
+  select * into v_jog from public.jogadores where id = p_jogador for update;
+  if v_jog.id is null or v_jog.clube_id is null then
+    raise exception 'A multa rescisória vale para jogadores de outros técnicos.';
+  end if;
+  v_liga := public.mercado_aberto_janela(v_jog.liga_id);
+  v_clube := public.mercado_aberto_meu_clube(v_jog.liga_id);
+  select * into v_dono from public.clubes where id = v_jog.clube_id for update;
+  if v_dono.dono_id is null or v_dono.id = v_clube.id then
+    raise exception 'A multa rescisória vale para jogadores de outros técnicos.';
+  end if;
+  if v_jog.protegido_temporada = v_liga.temporada_atual then
+    raise exception 'Contrato renovado: este jogador está protegido da multa até o fim da temporada.';
+  end if;
+  if v_clube.caixa < 0 then
+    raise exception 'Caixa no vermelho: o banco não deixa comprar.';
+  end if;
+  if not public.mercado_aberto_continua_completo(v_dono.id, array[p_jogador], '{}') then
+    raise exception 'O elenco dele ficaria abaixo de 18 ou sem o mínimo da posição.';
+  end if;
+  v_multa := round(v_jog.valor_mercado * 2.5 / 50000.0) * 50000;
+  if v_multa > v_clube.caixa then
+    raise exception 'Caixa insuficiente.';
+  end if;
+  update public.jogadores set clube_id = v_clube.id, protegido_temporada = v_liga.temporada_atual where id = p_jogador;
+  update public.clubes set caixa = caixa - v_multa where id = v_clube.id;
+  update public.clubes set caixa = caixa + v_multa where id = v_dono.id;
+  insert into public.extrato_financeiro (liga_id, clube_id, temporada, rodada, tipo, descricao, valor) values
+    (v_liga.id, v_clube.id, v_liga.temporada_atual, v_liga.rodada_atual, 'multa_rescisoria', 'Multa rescisória paga: ' || v_jog.nome, -v_multa),
+    (v_liga.id, v_dono.id, v_liga.temporada_atual, v_liga.rodada_atual, 'multa_rescisoria', 'Multa rescisória recebida: ' || v_jog.nome, v_multa);
+end;
+$$;
+
+-- Renovar o contrato: salario +30% e protegido da multa ate o fim da temporada
+create or replace function public.mercado_aberto_renovar(p_jogador uuid)
+returns void
+language plpgsql
+security definer
+set search_path = public
+as $$
+declare
+  v_jog public.jogadores;
+  v_liga public.ligas;
+  v_clube public.clubes;
+begin
+  select * into v_jog from public.jogadores where id = p_jogador for update;
+  if v_jog.id is null then
+    raise exception 'Este jogador não é do seu clube.';
+  end if;
+  select * into v_liga from public.ligas where id = v_jog.liga_id;
+  if v_liga.status not in ('temporada', 'mata_mata', 'entre_temporadas') then
+    raise exception 'O Mercado durante a temporada abre depois do Mercado Inicial.';
+  end if;
+  v_clube := public.mercado_aberto_meu_clube(v_jog.liga_id);
+  if v_jog.clube_id is distinct from v_clube.id then
+    raise exception 'Este jogador não é do seu clube.';
+  end if;
+  if v_jog.protegido_temporada = v_liga.temporada_atual then
+    raise exception 'Este contrato já foi renovado nesta temporada.';
+  end if;
+  update public.jogadores set salario = round(salario * 1.3 / 1000.0) * 1000, protegido_temporada = v_liga.temporada_atual where id = p_jogador;
+end;
+$$;
+
+-- Trocas diretas entre amigos
+create or replace function public.troca_propor(p_para uuid, p_oferecidos uuid[], p_pedidos uuid[], p_dinheiro bigint)
+returns uuid
+language plpgsql
+security definer
+set search_path = public
+as $$
+declare
+  v_para public.clubes;
+  v_clube public.clubes;
+  v_id uuid;
+begin
+  select * into v_para from public.clubes where id = p_para;
+  if v_para.id is null or v_para.dono_id is null then
+    raise exception 'Trocas diretas são entre técnicos.';
+  end if;
+  perform public.mercado_aberto_janela(v_para.liga_id);
+  v_clube := public.mercado_aberto_meu_clube(v_para.liga_id);
+  p_oferecidos := coalesce(p_oferecidos, '{}');
+  p_pedidos := coalesce(p_pedidos, '{}');
+  if v_clube.id = v_para.id or p_dinheiro is null or abs(p_dinheiro) > 200000000
+     or cardinality(p_oferecidos) > 5 or cardinality(p_pedidos) > 5 or cardinality(p_oferecidos) + cardinality(p_pedidos) = 0
+     or (select count(distinct x) from unnest(p_oferecidos || p_pedidos) x) <> cardinality(p_oferecidos) + cardinality(p_pedidos)
+     or (select count(*) from public.jogadores where id = any (p_oferecidos) and clube_id = v_clube.id) <> cardinality(p_oferecidos)
+     or (select count(*) from public.jogadores where id = any (p_pedidos) and clube_id = v_para.id) <> cardinality(p_pedidos) then
+    raise exception 'Troca inválida: confira os jogadores e o dinheiro.';
+  end if;
+  if (select count(*) from public.propostas_troca where de_clube_id = v_clube.id and status = 'pendente') >= 3 then
+    raise exception 'Você já tem 3 propostas esperando resposta.';
+  end if;
+  insert into public.propostas_troca (liga_id, de_clube_id, para_clube_id, jogadores_oferecidos, jogadores_pedidos, dinheiro)
+  values (v_clube.liga_id, v_clube.id, v_para.id, p_oferecidos, p_pedidos, p_dinheiro)
+  returning id into v_id;
+  return v_id;
+end;
+$$;
+
+create or replace function public.troca_responder(p_proposta uuid, p_aceitar boolean)
+returns void
+language plpgsql
+security definer
+set search_path = public
+as $$
+declare
+  v_p public.propostas_troca;
+  v_liga public.ligas;
+  v_de public.clubes;
+  v_para public.clubes;
+begin
+  select * into v_p from public.propostas_troca where id = p_proposta for update;
+  if v_p.id is null or v_p.status <> 'pendente' then
+    raise exception 'Esta proposta não está mais esperando resposta.';
+  end if;
+  select * into v_para from public.clubes where id = v_p.para_clube_id for update;
+  if v_para.dono_id is distinct from auth.uid() or auth.uid() is null then
+    raise exception 'Esta proposta não está mais esperando resposta.';
+  end if;
+  if not coalesce(p_aceitar, false) then
+    update public.propostas_troca set status = 'recusada', respondida_em = now() where id = v_p.id;
+    return;
+  end if;
+  v_liga := public.mercado_aberto_janela(v_p.liga_id);
+  select * into v_de from public.clubes where id = v_p.de_clube_id for update;
+  if (select count(*) from public.jogadores where id = any (v_p.jogadores_oferecidos) and clube_id = v_de.id) <> cardinality(v_p.jogadores_oferecidos)
+     or (select count(*) from public.jogadores where id = any (v_p.jogadores_pedidos) and clube_id = v_para.id) <> cardinality(v_p.jogadores_pedidos) then
+    raise exception 'Algum jogador da proposta mudou de clube: a troca não vale mais.';
+  end if;
+  if not public.mercado_aberto_continua_completo(v_de.id, v_p.jogadores_oferecidos, v_p.jogadores_pedidos) then
+    raise exception 'O elenco dele ficaria abaixo de 18 ou sem o mínimo da posição.';
+  end if;
+  if not public.mercado_aberto_continua_completo(v_para.id, v_p.jogadores_pedidos, v_p.jogadores_oferecidos) then
+    raise exception 'Seu elenco ficaria abaixo de 18 ou sem o mínimo da posição.';
+  end if;
+  if (v_p.dinheiro > 0 and (v_de.caixa < 0 or v_de.caixa < v_p.dinheiro)) or (v_p.dinheiro < 0 and (v_para.caixa < 0 or v_para.caixa < -v_p.dinheiro)) then
+    raise exception 'Quem paga a troca não tem caixa para ela.';
+  end if;
+  update public.jogadores set clube_id = v_para.id where id = any (v_p.jogadores_oferecidos);
+  update public.jogadores set clube_id = v_de.id where id = any (v_p.jogadores_pedidos);
+  if v_p.dinheiro <> 0 then
+    update public.clubes set caixa = caixa - v_p.dinheiro where id = v_de.id;
+    update public.clubes set caixa = caixa + v_p.dinheiro where id = v_para.id;
+    insert into public.extrato_financeiro (liga_id, clube_id, temporada, rodada, tipo, descricao, valor) values
+      (v_liga.id, v_de.id, v_liga.temporada_atual, v_liga.rodada_atual, 'troca', 'Troca com ' || v_para.nome, -v_p.dinheiro),
+      (v_liga.id, v_para.id, v_liga.temporada_atual, v_liga.rodada_atual, 'troca', 'Troca com ' || v_de.nome, v_p.dinheiro);
+  end if;
+  update public.propostas_troca set status = 'aceita', respondida_em = now() where id = v_p.id;
+  -- Outras propostas com os mesmos jogadores perdem o sentido
+  update public.propostas_troca set status = 'cancelada', respondida_em = now()
+  where liga_id = v_p.liga_id and status = 'pendente' and id <> v_p.id
+    and (jogadores_oferecidos && (v_p.jogadores_oferecidos || v_p.jogadores_pedidos) or jogadores_pedidos && (v_p.jogadores_oferecidos || v_p.jogadores_pedidos));
+end;
+$$;
+
+create or replace function public.troca_cancelar(p_proposta uuid)
+returns void
+language plpgsql
+security definer
+set search_path = public
+as $$
+declare
+  v_p public.propostas_troca;
+begin
+  select * into v_p from public.propostas_troca where id = p_proposta for update;
+  if v_p.id is null or v_p.status <> 'pendente'
+     or not exists (select 1 from public.clubes where id = v_p.de_clube_id and dono_id = auth.uid() and auth.uid() is not null) then
+    raise exception 'Esta proposta não está mais esperando resposta.';
+  end if;
+  update public.propostas_troca set status = 'cancelada', respondida_em = now() where id = v_p.id;
+end;
+$$;
+
+-- Peneira da Base: abre 3 cartas (cartasDaPeneira em mercadoAberto.ts usa as mesmas faixas)
+create or replace function public.peneira_abrir(p_liga uuid, p_nivel text)
+returns jsonb
+language plpgsql
+security definer
+set search_path = public
+as $$
+declare
+  v_liga public.ligas;
+  v_clube public.clubes;
+  v_custo bigint;
+  v_ovr int[];
+  v_cresce int[];
+  v_cartas jsonb := '[]'::jsonb;
+  v_h bigint;
+  v_o integer;
+  v_nomes text[] := array['Kauã', 'Davi', 'Enzo', 'Ryan', 'Arthur', 'Pietro', 'Wesley', 'Luan', 'Thiago', 'Gabriel', 'Matheus', 'Juan', 'Kaio', 'Yuri', 'Samuel', 'Vitinho', 'Pedrinho', 'Breno'];
+  v_sobrenomes text[] := array['Silva', 'Souza', 'Oliveira', 'Santos', 'Lima', 'Pereira', 'Costa', 'Rocha', 'Almeida', 'Nunes', 'Moraes', 'Barbosa', 'Ribeiro', 'Teixeira'];
+  v_posicoes text[] := array['GOL', 'ZAG', 'LAT', 'VOL', 'MEI', 'ATA'];
+begin
+  v_liga := public.mercado_aberto_janela(p_liga);
+  v_clube := public.mercado_aberto_meu_clube(p_liga);
+  if p_nivel = 'basica' then v_custo := 500000; v_ovr := array[46, 54]; v_cresce := array[10, 18];
+  elsif p_nivel = 'boa' then v_custo := 1500000; v_ovr := array[50, 58]; v_cresce := array[12, 22];
+  elsif p_nivel = 'elite' then v_custo := 4000000; v_ovr := array[54, 62]; v_cresce := array[14, 26];
+  else raise exception 'Escolha um tipo de peneira.';
+  end if;
+  if exists (select 1 from public.peneiras_base where clube_id = v_clube.id and temporada = v_liga.temporada_atual) then
+    raise exception 'A Peneira da Base já foi feita nesta temporada.';
+  end if;
+  if v_clube.caixa < 0 then
+    raise exception 'Caixa no vermelho: o banco não deixa comprar.';
+  end if;
+  if v_custo > v_clube.caixa then
+    raise exception 'Caixa insuficiente.';
+  end if;
+  for i in 0..2 loop
+    v_h := abs(hashtext(v_liga.seed::text || ':peneira:' || v_liga.temporada_atual || ':' || v_clube.id::text || ':' || i)::bigint);
+    v_o := v_ovr[1] + (v_h % (v_ovr[2] - v_ovr[1] + 1));
+    v_cartas := v_cartas || jsonb_build_object(
+      'nome', v_nomes[1 + (v_h / 7) % array_length(v_nomes, 1)] || ' ' || v_sobrenomes[1 + (v_h / 131) % array_length(v_sobrenomes, 1)],
+      'posicao', v_posicoes[1 + (v_h / 3) % 6],
+      'idade', 17 + (v_h / 11) % 3,
+      'overall', v_o,
+      'potencial', least(92, v_o + v_cresce[1] + (v_h / 17) % (v_cresce[2] - v_cresce[1] + 1)),
+      'tracos', '[]'::jsonb);
+  end loop;
+  insert into public.peneiras_base (liga_id, clube_id, temporada, investimento, cartas, nivel)
+  values (p_liga, v_clube.id, v_liga.temporada_atual, v_custo, v_cartas, p_nivel);
+  update public.clubes set caixa = caixa - v_custo where id = v_clube.id;
+  insert into public.extrato_financeiro (liga_id, clube_id, temporada, rodada, tipo, descricao, valor)
+  values (p_liga, v_clube.id, v_liga.temporada_atual, v_liga.rodada_atual, 'peneira', 'Peneira da Base', -v_custo);
+  return v_cartas;
+end;
+$$;
+
+create or replace function public.peneira_escolher(p_liga uuid, p_indice integer)
+returns uuid
+language plpgsql
+security definer
+set search_path = public
+as $$
+declare
+  v_liga public.ligas;
+  v_clube public.clubes;
+  v_pen public.peneiras_base;
+  v_c jsonb;
+  v_id uuid;
+  v_preco bigint;
+begin
+  select * into v_liga from public.ligas where id = p_liga;
+  v_clube := public.mercado_aberto_meu_clube(p_liga);
+  select * into v_pen from public.peneiras_base where clube_id = v_clube.id and temporada = v_liga.temporada_atual for update;
+  if v_pen.id is null then
+    raise exception 'Abra a Peneira da Base antes de escolher.';
+  end if;
+  if v_pen.escolhida is not null then
+    raise exception 'O garoto da Peneira desta temporada já subiu.';
+  end if;
+  if p_indice is null or p_indice not between 0 and 2 then
+    raise exception 'Escolha uma das 3 cartas.';
+  end if;
+  v_c := v_pen.cartas -> p_indice;
+  v_preco := public.temporada_preco_base((v_c ->> 'overall')::integer);
+  insert into public.jogadores (liga_id, clube_id, nome, posicao, overall, potencial, idade, preco_base, salario, valor_mercado, origem)
+  values (p_liga, v_clube.id, left(v_c ->> 'nome', 60), v_c ->> 'posicao', (v_c ->> 'overall')::smallint, (v_c ->> 'potencial')::smallint,
+          (v_c ->> 'idade')::smallint, v_preco, greatest(10000, round(v_preco * 0.015 / 1000) * 1000), v_preco, 'base')
+  returning id into v_id;
+  update public.peneiras_base set escolhida = p_indice where id = v_pen.id;
+  return v_id;
+end;
+$$;
+
+-- ---------------------------------------------------------------------
 -- 12. VIEW DE RESUMO DAS LIGAS (lobby e lista de ligas abertas)
 -- ---------------------------------------------------------------------
 create or replace view public.ligas_resumo
@@ -4314,6 +4757,22 @@ revoke all on function public.temporada_moral_depois(integer, integer, integer, 
 revoke all on function public.temporada_resultado_valido(jsonb) from public, anon, authenticated;
 revoke all on function public.condicao_valida(jsonb) from public, anon, authenticated;
 revoke all on function public.condicao_depois_da_rodada(uuid, integer) from public, anon, authenticated;
+-- Marco 6: mercado durante e entre temporadas (as acoes do tecnico abertas; os ajudantes internos)
+revoke all on function public.mercado_aberto_meu_clube(uuid) from public, anon, authenticated;
+revoke all on function public.mercado_aberto_janela(uuid) from public, anon, authenticated;
+revoke all on function public.mercado_aberto_continua_completo(uuid, uuid[], uuid[]) from public, anon, authenticated;
+revoke all on function public.mercado_aberto_comprar(uuid) from public, anon;
+revoke all on function public.mercado_aberto_vender(uuid) from public, anon;
+revoke all on function public.mercado_aberto_multa(uuid) from public, anon;
+revoke all on function public.mercado_aberto_renovar(uuid) from public, anon;
+revoke all on function public.troca_propor(uuid, uuid[], uuid[], bigint) from public, anon;
+revoke all on function public.troca_responder(uuid, boolean) from public, anon;
+revoke all on function public.troca_cancelar(uuid) from public, anon;
+revoke all on function public.peneira_abrir(uuid, text) from public, anon;
+revoke all on function public.peneira_escolher(uuid, integer) from public, anon;
+grant execute on function public.mercado_aberto_comprar(uuid), public.mercado_aberto_vender(uuid), public.mercado_aberto_multa(uuid),
+  public.mercado_aberto_renovar(uuid), public.troca_propor(uuid, uuid[], uuid[], bigint), public.troca_responder(uuid, boolean),
+  public.troca_cancelar(uuid), public.peneira_abrir(uuid, text), public.peneira_escolher(uuid, integer) to authenticated;
 -- Marco 5d: fim de temporada (so as 3 acoes do tecnico ficam abertas; o resto e interno)
 revoke all on function public.temporada_penaltis(public.partidas, jsonb) from public, anon, authenticated;
 revoke all on function public.temporada_tabela(uuid, integer, text, text, integer) from public, anon, authenticated;

@@ -34,6 +34,7 @@ import {
 import { chaveFormacao, chaveObservados, comparacaoComTitular, escalar, lerFormacao, lerObservados, type Formacao } from '../../lib/prancheta'
 import { som } from '../../lib/som'
 import { POSICOES, type Clube, type EstadoMercado, type Jogador, type LigaResumo, type Posicao } from '../../tipos/dominio'
+import { MercadoAberto } from './mercado/MercadoAberto'
 import { PalcoLeilao, type LanceDisponivel } from './mercado/PalcoLeilao'
 import { PranchetaMercado } from './mercado/PranchetaMercado'
 import { ContagemLargada, SalaMercado } from './mercado/SalaMercado'
@@ -397,11 +398,7 @@ export function AbaMercado({ clube, liga, clubes, jogadores, elenco, online }: P
               Mercado Inicial fechado: ele abre quando o criador da liga der a largada no Lobby, depois que todos terminarem a Forja. Estude os alvos!
             </p>
           )}
-          {liga.status !== 'lobby' && liga.status !== 'mercado' && (
-            <p className="mt-4 font-texto text-[15px] text-ouro">
-              Mercado Inicial encerrado. Multas rescisórias, trocas e a Peneira da Base chegam no Mercado durante a temporada.
-            </p>
-          )}
+          {liga.status !== 'lobby' && liga.status !== 'mercado' && <MercadoAberto liga={liga} clube={clube} clubes={clubes} jogadores={jogadores} />}
           {liga.status === 'mercado' && erro && (
             <p className="mt-4 font-texto text-[15px] font-extrabold text-perigo">
               {erro}{' '}

@@ -3,6 +3,8 @@
 // Cada ABA e um "amigo" diferente (sessao no sessionStorage), otimo para testar o lobby.
 // As regras espelham as funcoes RPC do supabase_schema.sql.
 import { MSG_ARQ_CLUBE, problemaNoArquetipo } from '../lib/arquetipos'
+import * as mercadoAberto from './mercadoAbertoLocal'
+import type { PropostaTroca } from '../lib/mercadoAberto'
 import { DIVISAO_DE_ENTRADA } from '../lib/divisoes'
 import { edicaoLivre, escudoValido, mudouDeCidade, normalizarIdentidade, problemaNaIdentidade, situacaoEdicao } from '../lib/identidadeClube'
 import { montarLigaReal } from '../lib/ligaReal'
@@ -53,6 +55,9 @@ interface BancoLocal {
   trofeus?: Trofeu[]
   /** Salas da Rodada (bancos antigos nao tem). */
   salasRodada?: temporadaLocal.SalaLocal[]
+  /** Mercado durante e entre temporadas (Marco 6; bancos antigos nao tem). */
+  propostasTroca?: PropostaTroca[]
+  peneiras?: mercadoAberto.PeneiraLocal[]
 }
 
 function lerBanco(): BancoLocal {
@@ -152,6 +157,18 @@ function mudarFinancas(clubeId: string, mudar: (clube: Clube, liga: Liga, lancar
   gravarBanco(banco)
   avisarMudanca(liga.id)
   return { ...clube }
+}
+
+/** Acao do Mercado durante a temporada: grava o banco e avisa as telas das ligas mexidas. */
+function mudarMercadoAberto<T>(acao: (banco: BancoLocal, uid: string | null, comecou: (liga: Liga) => boolean) => T): T {
+  const banco = lerBanco()
+  const antes = new Map(banco.jogadores.map((j) => [j.id, j.clubeId]))
+  const r = acao(banco, sessionStorage.getItem(CHAVE_SESSAO), (liga) => temporadaLocal.rodadaJaComecou(banco, liga))
+  gravarBanco(banco)
+  const ligas = new Set(banco.jogadores.filter((j) => antes.get(j.id) !== j.clubeId).map((j) => j.ligaId))
+  for (const l of banco.ligas) ligas.add(l.id)
+  for (const id of ligas) avisarMudanca(id)
+  return r
 }
 
 function resumir(banco: BancoLocal, liga: Liga): LigaResumo {
@@ -643,6 +660,42 @@ export function criarRepoLocal(): Repositorio {
     },
     ouvirSalaDaRodada(ligaId, aoMudar) {
       return this.ouvirLiga(ligaId, aoMudar)
+    },
+    async mercadoComprar(jogadorId) {
+      mudarMercadoAberto((b, uid, comecou) => mercadoAberto.comprarNoMercadoAberto(b, jogadorId, uid, comecou))
+    },
+    async mercadoVender(jogadorId) {
+      return mudarMercadoAberto((b, uid, comecou) => mercadoAberto.venderParaIA(b, jogadorId, uid, comecou))
+    },
+    async pagarMulta(jogadorId) {
+      mudarMercadoAberto((b, uid, comecou) => mercadoAberto.pagarMultaLocal(b, jogadorId, uid, comecou))
+    },
+    async renovarContrato(jogadorId) {
+      mudarMercadoAberto((b, uid) => mercadoAberto.renovarContratoLocal(b, jogadorId, uid))
+    },
+    async listarPropostasTroca(ligaId) {
+      return (lerBanco().propostasTroca ?? [])
+        .filter((p) => p.ligaId === ligaId)
+        .sort((a, b) => (a.criadaEm < b.criadaEm ? 1 : -1))
+        .map((p) => ({ ...p, oferecidos: [...p.oferecidos], pedidos: [...p.pedidos] }))
+    },
+    async proporTroca(paraClubeId, oferecidos, pedidos, dinheiro) {
+      return mudarMercadoAberto((b, uid, comecou) => mercadoAberto.proporTrocaLocal(b, paraClubeId, oferecidos, pedidos, dinheiro, uid, comecou))
+    },
+    async responderTroca(propostaId, aceitar) {
+      mudarMercadoAberto((b, uid, comecou) => mercadoAberto.responderTrocaLocal(b, propostaId, aceitar, uid, comecou))
+    },
+    async cancelarTroca(propostaId) {
+      mudarMercadoAberto((b, uid) => mercadoAberto.cancelarTrocaLocal(b, propostaId, uid))
+    },
+    async peneiraDaTemporada(ligaId) {
+      return mercadoAberto.peneiraDoClube(lerBanco(), ligaId, perfilDaSessao())
+    },
+    async abrirPeneira(ligaId, nivel) {
+      return mudarMercadoAberto((b, uid, comecou) => mercadoAberto.abrirPeneiraLocal(b, ligaId, nivel, uid, comecou))
+    },
+    async escolherNaPeneira(ligaId, indice) {
+      mudarMercadoAberto((b, uid) => mercadoAberto.escolherNaPeneiraLocal(b, ligaId, indice, uid))
     },
     async aoVivoEntrar(partidaId, versao) {
       const banco = lerBanco()

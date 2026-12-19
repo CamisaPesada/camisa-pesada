@@ -317,6 +317,8 @@ export interface Jogador extends NovoJogador {
   lesaoRodadas?: number
   suspensoRodadas?: number
   amarelosAcumulados?: number
+  /** Temporada em que o contrato foi renovado (ou chegou pela multa): protegido da multa rescisoria nela. */
+  protegidoTemporada?: number | null
 }
 
 /** Clube gerado (IA ou vaga) antes de ir para o banco. */

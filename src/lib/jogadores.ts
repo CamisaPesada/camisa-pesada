@@ -91,7 +91,7 @@ const DISTRIBUICAO: ReadonlyArray<readonly [Posicao, number]> = [
   ['ATA', 24],
 ]
 
-function gerarNome(rng: Rng): string {
+export function gerarNome(rng: Rng): string {
   const estilo = rng.proximo()
   if (estilo < 0.55) return `${rng.escolher(PRENOMES)} ${rng.escolher(SOBRENOMES)}`
   if (estilo < 0.8) return rng.escolher(APELIDOS)
