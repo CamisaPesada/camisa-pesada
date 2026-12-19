@@ -315,3 +315,43 @@ describe('jogo que precisa de vencedor', () => {
     throw new Error('nenhuma seed foi para os penaltis')
   })
 })
+
+describe('Prancheta ao vivo (comandos so deste jogo)', () => {
+  it('troca a posicao de dois jogadores em campo e ajusta a familiaridade', () => {
+    const m = criarMotor([timeDeTeste('AAA', 65), timeDeTeste('BBB', 65)], contextoDeTeste(3))
+    m.avancar()
+    m.avancar()
+    const gol = m.emCampo(0).find((p) => p.vaga.posicao === 'GOL')
+    const ata = m.emCampo(0).find((p) => p.vaga.posicao === 'ATA')
+    expect(gol && ata).toBeTruthy()
+    if (!gol || !ata) return
+    expect(m.aplicar({ tipo: 'trocar_posicao', time: 0, a: gol.id, b: ata.id })).toBeNull()
+    const depois = m.emCampo(0)
+    expect(depois.find((p) => p.id === gol.id)?.vaga.posicao).toBe('ATA')
+    expect(depois.find((p) => p.id === ata.id)?.vaga.posicao).toBe('GOL')
+    expect(depois.find((p) => p.id === ata.id)?.familiaridade).toBeLessThan(1)
+    expect(m.aplicar({ tipo: 'trocar_posicao', time: 0, a: gol.id, b: gol.id })).not.toBeNull()
+    expect(m.aplicar({ tipo: 'trocar_posicao', time: 0, a: gol.id, b: 'ninguem' })).not.toBeNull()
+  })
+
+  it('muda capitao e batedores so do proprio time e recusa quem nao e do elenco', () => {
+    const a = timeDeTeste('AAA', 65)
+    const m = criarMotor([a, timeDeTeste('BBB', 65)], contextoDeTeste(4))
+    const id = a.reservas[0].id
+    expect(m.aplicar({ tipo: 'batedores', time: 0, batedores: { penalti: id } })).toBeNull()
+    expect(m.batedores(0).penalti).toBe(id)
+    expect(m.aplicar({ tipo: 'batedores', time: 1, batedores: { penalti: id } })).not.toBeNull()
+  })
+
+  it('as mudancas ao vivo mudam o jogo de forma deterministica (mesmos comandos, mesmo resultado)', () => {
+    const jogar = () => {
+      const m = criarMotor([timeDeTeste('AAA', 65), timeDeTeste('BBB', 65)], contextoDeTeste(9))
+      while (!m.terminou()) {
+        if (m.estado().minuto === 20 && m.estado().fase === 'primeiro_tempo') m.aplicar({ tipo: 'tatica', time: 0, tatica: { estilo: 'jogo_direto', marcacao: 'pressao_alta', linha: 'alta', foco: 'pontas' } })
+        m.avancar()
+      }
+      return m.resultado().placar
+    }
+    expect(jogar()).toEqual(jogar())
+  })
+})

@@ -1,7 +1,9 @@
 // Jogo do campeonato (vale 3 pontos). Tecnico x IA: ao vivo, com todos os comandos. Amigos x amigos:
 // os dois assistem ao jogo pela Prancheta (o Auxiliar Tecnico comanda os dois lados; o resultado e o
 // mesmo em qualquer navegador). Ao apito final o resultado vai para o banco e a tabela anda.
-import { ArrowLeft, CheckCircle2, RotateCcw } from 'lucide-react'
+// Antes do apito inicial vale a Sala da Rodada: com mais de um tecnico na rodada, todos clicam em
+// "Estou pronto" e os jogos comecam juntos (sozinho, o clique em "Comecar o jogo" ja basta).
+import { ArrowLeft, CheckCircle2, Play, RotateCcw } from 'lucide-react'
 import { useCallback, useState } from 'react'
 import { Carregando } from '../../componentes/Carregando'
 import { EscudoPixel } from '../../componentes/EscudoPixel'
@@ -11,6 +13,7 @@ import { useFichasReais } from '../../contexto/useFichasReais'
 import { useJogo } from '../../contexto/useJogo'
 import { usePartidas } from '../../contexto/usePartidas'
 import { usePrancheta } from '../../contexto/usePrancheta'
+import { useSalaDaRodada } from '../../contexto/useSalaDaRodada'
 import type { FichaAtributos } from '../../lib/atributos'
 import { jogadorParaPartida } from '../../lib/motor/amistoso'
 import type { Comando, Lado, ResultadoPartida } from '../../lib/motor/tipos'
@@ -18,6 +21,7 @@ import { navegar } from '../../lib/rota'
 import { decisaoDoJogo, jogoDeIda, rotuloDoJogo } from '../../lib/temporada/fases'
 import { montarJogoOficial, pranchetaDoClube, registroDoMotor } from '../../lib/temporada/rodada'
 import type { Clube, Jogador, Partida } from '../../tipos/dominio'
+import { SalaDaRodadaPainel } from '../sede/SalaDaRodada'
 import { AoVivo } from './TelaAmistoso'
 
 type Gravacao = { tipo: 'gravando' } | { tipo: 'gravado' } | { tipo: 'erro'; msg: string }
@@ -150,6 +154,7 @@ export function TelaJogo({ ligaId, partidaId }: { ligaId: string; partidaId: str
   const { partidas, carregando: carregandoJogos, erro: erroJogos } = usePartidas(ligaId, liga ? liga.temporadaAtual : null)
   // Guarda o jogo da primeira leitura: quando o resultado chega pelo tempo real a partida nao some da tela
   const [emCampo, setEmCampo] = useState<{ partida: Partida; todas: readonly Partida[]; clubes: [Clube, Clube] } | null>(null)
+  const sala = useSalaDaRodada(ligaId, liga?.status === 'temporada' && !emCampo, `${liga?.temporadaAtual ?? 0}:${liga?.rodadaAtual ?? 0}`)
 
   if (carregando || (liga && carregandoJogos) || (!fichas && !erroFichas)) return <Carregando texto="Entrando em campo" />
   const falha = erro ?? erroFichas ?? erroJogos
@@ -181,6 +186,33 @@ export function TelaJogo({ ligaId, partidaId }: { ligaId: string; partidaId: str
   const m = clubes.find((c) => c.id === partida.mandanteId)
   const v = clubes.find((c) => c.id === partida.visitanteId)
   if (!m || !v) return <Aviso texto="Clube do jogo não encontrado." ligaId={ligaId} />
+  if (!sala.sala) return <Carregando texto="Abrindo a Sala da Rodada" />
+  if (!sala.comecou) {
+    const sozinho = sala.sala.pendentes.length <= 1
+    return (
+      <main className="mx-auto flex min-h-screen max-w-3xl flex-col justify-center gap-3 p-4">
+        <button type="button" className="botao-pixel fantasma self-start !px-2 !py-1" onClick={() => navegar({ tela: 'sede', ligaId, aba: 'time' })}>
+          <ArrowLeft size={12} strokeWidth={3} /> Voltar para a Sede
+        </button>
+        <div className="caixa-rpg space-y-3">
+          <p className="titulo-pixel flex items-center justify-center gap-3 text-[28px]">
+            <EscudoPixel escudo={m.escudo} escala={2} /> {m.sigla} x {v.sigla} <EscudoPixel escudo={v.escudo} escala={2} />
+          </p>
+          {sozinho ? (
+            <div className="space-y-2 text-center">
+              <p className="font-texto text-[15px]">Você é o único técnico com jogo nesta rodada: a bola rola quando você quiser.</p>
+              <button type="button" className="botao-pixel verde grande" disabled={sala.ocupado} onClick={() => void sala.marcarPronto(true)}>
+                <Play size={16} strokeWidth={3} /> Começar o jogo
+              </button>
+              {sala.erro && <p className="font-texto text-[14px] font-bold text-perigo">{sala.erro}</p>}
+            </div>
+          ) : (
+            <SalaDaRodadaPainel sala={sala} clubes={clubes} meuClubeId={meu.id} souCriador={liga.criadorId === perfil?.id} />
+          )}
+        </div>
+      </main>
+    )
+  }
   // Primeira leitura valida: congela o jogo (setState durante a renderizacao, padrao do React para estado derivado)
   setEmCampo({ partida, todas: partidas, clubes: [m, v] })
   return <Carregando texto="Entrando em campo" />

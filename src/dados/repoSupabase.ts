@@ -30,6 +30,7 @@ import type {
   ResultadoParaGravar,
   ResumoApuracao,
   RodadaMercado,
+  SalaDaRodada,
   StatusLiga,
   StatusPartida,
   TipoTrofeu,
@@ -705,6 +706,36 @@ export function criarRepoSupabase(): Repositorio {
         .channel(`partidas-${ligaId}`)
         .on('postgres_changes', { event: '*', schema: 'public', table: 'partidas', filter: `liga_id=eq.${ligaId}` }, aviso.disparar)
         .on('postgres_changes', { event: '*', schema: 'public', table: 'ligas', filter: `id=eq.${ligaId}` }, aviso.disparar)
+        .subscribe()
+      return () => {
+        aviso.cancelar()
+        void sb.removeChannel(canal)
+      }
+    },
+
+    async salaDaRodada(ligaId) {
+      const { data, error } = await sb.rpc('sala_da_rodada', { p_liga: ligaId })
+      if (error) throw erroAmigavel(error)
+      return (data as SalaDaRodada | null) ?? null
+    },
+
+    async marcarProntoRodada(ligaId, pronto) {
+      const { error } = await sb.rpc('marcar_pronto_rodada', { p_liga: ligaId, p_pronto: pronto })
+      if (error) throw erroAmigavel(error)
+    },
+
+    async comecarRodadaSemQuemFalta(ligaId) {
+      const { error } = await sb.rpc('comecar_rodada_sem_quem_falta', { p_liga: ligaId })
+      if (error) throw erroAmigavel(error)
+    },
+
+    ouvirSalaDaRodada(ligaId, aoMudar) {
+      const aviso = comDebounce(aoMudar, 250)
+      const canal = sb
+        .channel(`sala-rodada-${ligaId}`)
+        .on('postgres_changes', { event: '*', schema: 'public', table: 'rodada_prontos', filter: `liga_id=eq.${ligaId}` }, aviso.disparar)
+        .on('postgres_changes', { event: '*', schema: 'public', table: 'rodadas_sala', filter: `liga_id=eq.${ligaId}` }, aviso.disparar)
+        .on('postgres_changes', { event: '*', schema: 'public', table: 'partidas', filter: `liga_id=eq.${ligaId}` }, aviso.disparar)
         .subscribe()
       return () => {
         aviso.cancelar()

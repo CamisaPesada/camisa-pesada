@@ -291,7 +291,8 @@ export function AoVivo({ times, clubes, uniformes, ctx, chave, humano, aoSair, a
   }, [revelados, emReplay])
 
   // Penalti esperando o duelo secreto: a cena ja arruma batedor na marca e goleiro na linha
-  const penaltiPendente = pendencia?.tipo === 'penalti' ? pendencia : null
+  // (so depois da revelacao da cobranca anterior: a bola fica na rede enquanto o resultado aparece)
+  const penaltiPendente = pendencia?.tipo === 'penalti' && revelando === null ? pendencia : null
   useEffect(() => {
     if (!penaltiPendente) return
     const timeBatedor: Lado = penaltiPendente.modo === 'bater' ? humano : humano === 0 ? 1 : 0
@@ -465,7 +466,7 @@ export function AoVivo({ times, clubes, uniformes, ctx, chave, humano, aoSair, a
       <div className="grid gap-3 lg:grid-cols-[1fr_330px]">
         <div className="space-y-3">
           {/* 2. Campo (transmissao 2.5D) */}
-          <TransmissaoAoVivo config={configCena} cenario2D={cenario} camera={emReplay ? 'bola' : camera} desenhoRef={jogo.desenhoRef} radar={coresRadar} destaque={destaque?.id ?? null} rotulo={`Campo: ${siglas[0]} ${placar[0]} x ${placar[1]} ${siglas[1]}`}>
+          <TransmissaoAoVivo config={configCena} cenario2D={cenario} camera={emReplay ? 'bola' : camera} desenhoRef={jogo.desenhoRef} radar={penalti || revelacaoVisivel ? null : coresRadar} destaque={destaque?.id ?? null} rotulo={`Campo: ${siglas[0]} ${placar[0]} x ${placar[1]} ${siglas[1]}`}>
             {emReplay && <span className="titulo-pixel pointer-events-none absolute right-2 top-2 bg-perigo-vivo px-2 text-[22px] text-white drop-shadow-[2px_2px_0_#000]">REPLAY</span>}
             {gol && !emReplay && (
               <div className="pointer-events-none absolute inset-0 flex flex-col items-center justify-center bg-black/25">
@@ -473,7 +474,7 @@ export function AoVivo({ times, clubes, uniformes, ctx, chave, humano, aoSair, a
                 <p className="bg-sombra px-2 font-texto text-[16px] font-extrabold text-white">{gol.texto}</p>
               </div>
             )}
-            {!gol && legenda && (
+            {!gol && !penalti && legenda && (
               <p
                 key={`${legenda.minuto}-${legenda.texto}`}
                 className="entrar-pixel pointer-events-none absolute bottom-1 left-1/2 max-w-[94%] -translate-x-1/2 truncate border-2 border-sombra bg-sombra/85 px-2 py-0.5 font-texto text-[12px] font-bold text-white sm:text-[13px]"
@@ -508,6 +509,44 @@ export function AoVivo({ times, clubes, uniformes, ctx, chave, humano, aoSair, a
             {trocasAbertas && (
               <p className="pointer-events-none absolute left-2 top-2 bg-sombra px-2 font-texto text-[12px] font-extrabold text-white">Jogo parado para a substituição</p>
             )}
+            {revelacaoVisivel && revelando?.escolhasPenalti && revelando.resultadoCobranca && (
+              <RevelacaoPenalti
+                batedor={revelando.escolhasPenalti.batedor}
+                goleiro={revelando.escolhasPenalti.goleiro}
+                resultado={revelando.resultadoCobranca}
+                nome={nomes.get(revelando.jogadorId ?? '') ?? ''}
+              />
+            )}
+            {penalti && !precisaOrdem && (
+              <DueloPenalti
+                key={`pen-${eventos.length}`}
+                modo={penalti.modo}
+                titulo={penalti.disputa ? `Cobrança ${(estado.disputa?.cobrancas.length ?? 0) + 1} • ${penalti.modo === 'bater' ? 'sua vez de bater' : 'defenda!'}` : `Pênalti ${penalti.modo === 'bater' ? 'a favor' : 'contra'} aos ${estado.minuto}'`}
+                batedor={{ nome: fichas.get(penalti.batedorId)?.nome ?? '', ficha: (fichas.get(penalti.batedorId) ?? times[0].titulares[0]).ficha, energia: motor.emCampo(penalti.modo === 'bater' ? humano : (1 - humano) as Lado).find((p) => p.id === penalti.batedorId)?.energia ?? 100 }}
+                goleiro={{ nome: fichas.get(penalti.goleiroId)?.nome ?? '', ficha: (fichas.get(penalti.goleiroId) ?? times[0].titulares[0]).ficha, energia: motor.emCampo(penalti.modo === 'bater' ? (1 - humano) as Lado : humano).find((p) => p.id === penalti.goleiroId)?.energia ?? 100 }}
+                dossie={dossie(fichas.get(penalti.batedorId)?.historicoPenaltis).resumo}
+                aoBater={(e) => {
+                  jogo.comandar({ tipo: 'penalti_batedor', time: humano, escolha: e })
+                  cobrar()
+                }}
+                aoDefender={(e) => {
+                  jogo.comandar({ tipo: 'penalti_goleiro', time: humano, escolha: e })
+                  cobrar()
+                }}
+                aoEsgotar={cobrar}
+                mindGame={
+                  penalti.disputa && estado.disputa
+                    ? {
+                        disponivel: estado.disputa.mindGameNaRodada[humano] !== rodadaDaDisputa(estado.disputa),
+                        aoUsar: (m) => {
+                          jogo.comandar({ tipo: 'mind_game', time: humano, mindGame: m })
+                          avisar(m === 'provocar' ? 'Você provocou o próximo batedor rival.' : 'Você pediu calma ao seu próximo batedor.')
+                        },
+                      }
+                    : undefined
+                }
+              />
+            )}
           </TransmissaoAoVivo>
           {ferramentasDeTeste && <LaboratorioTransmissao visual={laboratorio} aoMudar={setLaboratorio} />}
           {aviso && (
@@ -516,14 +555,6 @@ export function AoVivo({ times, clubes, uniformes, ctx, chave, humano, aoSair, a
             </p>
           )}
 
-          {revelacaoVisivel && revelando?.escolhasPenalti && revelando.resultadoCobranca && (
-            <RevelacaoPenalti
-              batedor={revelando.escolhasPenalti.batedor}
-              goleiro={revelando.escolhasPenalti.goleiro}
-              resultado={revelando.resultadoCobranca}
-              nome={nomes.get(revelando.jogadorId ?? '') ?? ''}
-            />
-          )}
           {precisaOrdem && estado.disputa && (
             <OrdemBatedores
               ordem={estado.disputa.ordem[humano]}
@@ -532,36 +563,6 @@ export function AoVivo({ times, clubes, uniformes, ctx, chave, humano, aoSair, a
                 jogo.comandar({ tipo: 'ordem_penaltis', time: humano, ordem: o })
                 setOrdemEntregue(true)
               }}
-            />
-          )}
-          {penalti && !precisaOrdem && (
-            <DueloPenalti
-              key={`pen-${eventos.length}`}
-              modo={penalti.modo}
-              titulo={penalti.disputa ? `Cobrança ${(estado.disputa?.cobrancas.length ?? 0) + 1} • ${penalti.modo === 'bater' ? 'sua vez de bater' : 'defenda!'}` : `Pênalti ${penalti.modo === 'bater' ? 'a favor' : 'contra'} aos ${estado.minuto}'`}
-              batedor={{ nome: fichas.get(penalti.batedorId)?.nome ?? '', ficha: (fichas.get(penalti.batedorId) ?? times[0].titulares[0]).ficha, energia: motor.emCampo(penalti.modo === 'bater' ? humano : (1 - humano) as Lado).find((p) => p.id === penalti.batedorId)?.energia ?? 100 }}
-              goleiro={{ nome: fichas.get(penalti.goleiroId)?.nome ?? '', ficha: (fichas.get(penalti.goleiroId) ?? times[0].titulares[0]).ficha, energia: motor.emCampo(penalti.modo === 'bater' ? (1 - humano) as Lado : humano).find((p) => p.id === penalti.goleiroId)?.energia ?? 100 }}
-              dossie={dossie(fichas.get(penalti.batedorId)?.historicoPenaltis).resumo}
-              aoBater={(e) => {
-                jogo.comandar({ tipo: 'penalti_batedor', time: humano, escolha: e })
-                cobrar()
-              }}
-              aoDefender={(e) => {
-                jogo.comandar({ tipo: 'penalti_goleiro', time: humano, escolha: e })
-                cobrar()
-              }}
-              aoEsgotar={cobrar}
-              mindGame={
-                penalti.disputa && estado.disputa
-                  ? {
-                      disponivel: estado.disputa.mindGameNaRodada[humano] !== rodadaDaDisputa(estado.disputa),
-                      aoUsar: (m) => {
-                        jogo.comandar({ tipo: 'mind_game', time: humano, mindGame: m })
-                        avisar(m === 'provocar' ? 'Você provocou o próximo batedor rival.' : 'Você pediu calma ao seu próximo batedor.')
-                      },
-                    }
-                  : undefined
-              }
             />
           )}
           {pendencia?.tipo === 'vestiario' && (
@@ -593,7 +594,7 @@ export function AoVivo({ times, clubes, uniformes, ctx, chave, humano, aoSair, a
         {disputaVisivel && estado.fase === 'penaltis' ? (
           <PlacarDisputa disputa={disputaVisivel} siglas={siglas} cores={[uniformes[0].cores[0], uniformes[1].cores[0]]} nomes={nomes} humano={humano} />
         ) : (
-          <PainelTime motor={motor} lado={humano} comandar={jogo.comandar} aoAbrirTrocas={setTrocasAbertas} avisar={avisar} emCampoVisivel={jogo.numeros.emCampo[humano]} aoDestacar={(id) => setDestaque((d) => ({ id, vez: (d?.vez ?? 0) + 1 }))} somenteLeitura={soAssistir} />
+          <PainelTime motor={motor} lado={humano} comandar={jogo.comandar} aoAbrirTrocas={setTrocasAbertas} avisar={avisar} emCampoVisivel={jogo.numeros.emCampo[humano]} aoDestacar={(id) => setDestaque((d) => ({ id, vez: (d?.vez ?? 0) + 1 }))} somenteLeitura={soAssistir} fichas={fichas} />
         )}
       </div>
       {pendencia?.tipo === 'vestiario' && (

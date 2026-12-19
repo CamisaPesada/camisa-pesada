@@ -450,3 +450,33 @@
 * Sintoma: na aba Liga & Mapa o selo "PASSOU" cobria a sigla do clube e "Rodadas 39 e 40" quebrava em 3 linhas.
 * Causa Raiz: o chaveamento usava 3 colunas lado a lado (semis, seta, final) dentro da coluna lateral de 380 px.
 * Regra Preventiva: componente da coluna lateral e desenhado em pilha (uma coluna) e conferido em captura de tela de computador e celular antes do PR; marca de vencedor e um icone pequeno, nunca um selo de texto dentro da linha.
+
+### [2026-12-19] - Penalti da disputa chutado para o meio de campo e com o lado espelhado
+* Sintoma: no treino de penaltis o batedor chutava "para tras", rumo ao meio de campo, e a bola ia para o lado contrario ao escolhido; o goleiro pulava para qualquer lado.
+* Causa Raiz: a coreografia do chute usava o gol atacado pelo time (`golAtacado(l)` e `sentido(l)`), mas na disputa todas as cobrancas vao no mesmo gol (x = 105); o lado do mergulho do goleiro nao estava no roteiro do motor.
+* Regra Preventiva: em lance de bola parada com gol fixo (disputa de penaltis), a coreografia le o gol do estado da disputa, nunca do lado do time; tudo o que o tecnico escolhe (zona do batedor e do goleiro) vai no roteiro (`mergulhoX`) e um teste confere lado da bola e do goleiro contra a escolha.
+
+### [2026-12-19] - Camera da cobranca voltava para a lateral antes da revelacao
+* Sintoma: logo depois do chute a camera saltava para a transmissao lateral e o resultado do penalti aparecia sem a bola na rede.
+* Causa Raiz: a vista "atras do batedor" dependia da arrumacao 'penalti', que acaba no instante do chute; a primeira versao guardava a vista dentro de `quadro()`, que nem sempre e chamado a cada passo.
+* Regra Preventiva: estado que precisa durar alem do evento que o criou (vista do penalti por 2,8 s) e guardado em `atualizar()`, que roda todo passo; `quadro()` so le.
+
+### [2026-12-19] - Rodada com dois tecnicos comecava em horarios diferentes
+* Sintoma: com varios amigos, cada um jogava a rodada quando abria o jogo; quem chegava depois via a rodada fechar sem ter jogado.
+* Causa Raiz: `registrar_partida` so conferia se o jogo era da rodada atual; nao havia hora de inicio comum.
+* Regra Preventiva: Sala da Rodada (`rodadas_sala`, `rodada_prontos`): o banco so aceita o jogo depois da hora marcada (todos prontos, ou o criador sem quem falta apos 1 minuto); estado novo de liga vai em tabela nova (a view `ligas_resumo` usa `l.*` e quebraria com coluna nova em `ligas`).
+
+### [2026-12-19] - Aviso novo em tela cheia trava os testes de tela antigos
+* Sintoma: as boas-vindas da liga (modal) ficariam na frente dos cliques da Forja em todos os testes de tela.
+* Causa Raiz: modal que aparece uma vez por liga aparece em todo teste novo (navegador limpo).
+* Regra Preventiva: aviso de primeira vez ganha um `addLocatorHandler` no ajudante `entrar` (fecha sozinho quando bloqueia um clique) e um teste proprio que confere o texto e o botao de fechar.
+
+### [2026-12-19] - Texto da Gazeta com ponto dobrado
+* Sintoma: "Visual F.C.. Gols de ..." na materia do jogo.
+* Causa Raiz: o placar termina com o nome do clube, que pode acabar em ponto ("F.C."), e o texto colocava outro ponto depois.
+* Regra Preventiva: frase montada a partir de nomes fecha com `ponto()` (so poe o ponto final se a frase ainda nao acabou em pontuacao).
+
+### [2026-12-19] - Selo da marca roubou o seletor do codigo da liga nos testes
+* Sintoma: os testes de ponta a ponta leram "CAMISA PESADA" no lugar do codigo da liga e os amigos nao conseguiram entrar (fluxo-completo, mercado e sair-da-liga).
+* Causa Raiz: os testes achavam o codigo pelo primeiro `header button span.titulo-pixel`; o selo novo da marca (`MarcaJogo`) tambem e um botao no cabecalho com um `span.titulo-pixel`, e veio antes. Alem disso, o fechador automatico do aviso de boas-vindas (`addLocatorHandler`) fechava o aviso antes do teste que confere o texto dele.
+* Regra Preventiva: elemento novo de cabecalho nao repete a estrutura que um teste usa para achar outro (o selo usa `strong`); prefira seletores por papel e nome acessivel. Teste que confere um aviso desliga o fechador automatico (`entrar(..., { fecharBoasVindas: false })`).

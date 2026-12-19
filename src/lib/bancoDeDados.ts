@@ -147,8 +147,32 @@ export function escudoDoClubeReal(clube: Pick<ClubeReal, 'id' | 'sigla' | 'cores
   return sortearEscudo(criarRng(hashSeed('escudo-real', clube.id)), primaria, secundaria, 1, clube.sigla)
 }
 
-/** Camisa do clube real desenhada pelo jogo com as cores do clube. */
-export function uniformeDoClubeReal(clube: Pick<ClubeReal, 'cores'>): Uniforme {
+/**
+ * Camisas parecidas com as de verdade (pedido do dono em 2026-12-19), desenhadas pelo proprio jogo
+ * com os padroes do Estudio de Uniformes. cores = [principal, segunda, detalhes]; calcao e meiao sao
+ * o indice da cor. Os outros clubes reais usam a camisa lisa nas cores do clube.
+ */
+export const CAMISAS_REAIS: Readonly<Record<string, Omit<Uniforme, 'patrocinio'>>> = {
+  // Rubro-negro: listras horizontais vermelhas e pretas, calcao branco
+  flamengo: { padrao: 'listras_horizontais', cores: ['#d81e1e', '#101018', '#f4f4f4'], gola: 'v', manga: 'curta', calcao: 2, meiao: 1 },
+  // Camisa branca com a faixa diagonal preta, calcao preto
+  'vasco-da-gama': { padrao: 'faixa_diagonal', cores: ['#f4f4f4', '#101018', '#101018'], gola: 'redonda', manga: 'curta', calcao: 1, meiao: 0 },
+  // Branca lisa com detalhes pretos, calcao preto e meiao branco
+  corinthians: { padrao: 'liso', cores: ['#f4f4f4', '#101018', '#101018'], gola: 'polo', manga: 'curta', calcao: 1, meiao: 0 },
+  // Galo: listras verticais pretas e brancas, calcao preto
+  'atletico-mg': { padrao: 'listras_verticais', cores: ['#101018', '#f4f4f4', '#101018'], gola: 'redonda', manga: 'curta', calcao: 0, meiao: 0 },
+  // Papo: listras verticais verdes e brancas, calcao branco
+  juventude: { padrao: 'listras_verticais', cores: ['#018740', '#f4f4f4', '#018740'], gola: 'redonda', manga: 'curta', calcao: 1, meiao: 1 },
+  // Dragao: listras verticais vermelhas e pretas, calcao preto
+  'atletico-go': { padrao: 'listras_verticais', cores: ['#d01818', '#101018', '#101018'], gola: 'v', manga: 'curta', calcao: 1, meiao: 0 },
+  // Tricolor de Aco: faixas horizontais vermelha, branca e azul, calcao azul
+  fortaleza: { padrao: 'listras_tricolores', cores: ['#d11a2a', '#f4f4f4', '#1a3c8f'], gola: 'redonda', manga: 'curta', calcao: 2, meiao: 2 },
+}
+
+/** Camisa do clube real desenhada pelo jogo (as de CAMISAS_REAIS ou a lisa nas cores do clube). */
+export function uniformeDoClubeReal(clube: Pick<ClubeReal, 'id' | 'cores'>): Uniforme {
+  const real = CAMISAS_REAIS[clube.id]
+  if (real) return { ...real, cores: [...real.cores], patrocinio: '' }
   const cores = clube.cores ?? CORES_PADRAO
   return { padrao: 'liso', cores: [cores.primaria, cores.secundaria, '#f4f4f4'], gola: 'redonda', manga: 'curta', patrocinio: '' }
 }

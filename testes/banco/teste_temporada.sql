@@ -93,6 +93,37 @@ select teste.afirmar(not exists (select 1 from jogo where rodada = 1 and 'TIA' i
 select teste.esperar_erro($$select public.registrar_partida((select id from jogo where rodada = 1 and casa not in ('TIA', 'TEO') and fora not in ('TIA', 'TEO') limit 1), '{"golsMandante": 0, "golsVisitante": 0}'::jsonb)$$, 'Jogo da IA');
 select teste.esperar_erro($$select public.registrar_partida((select id from jogo where rodada = 2 and 'TIA' in (casa, fora)), '{"golsMandante": 0, "golsVisitante": 0}'::jsonb)$$, 'rodada atual');
 select teste.esperar_erro($$select public.registrar_partida((select id from jogo where 'TIA' in (casa, fora) and 'TEO' in (casa, fora)), '{"golsMandante": 0, "golsVisitante": 0}'::jsonb)$$, 'Jogo entre amigos');
+-- 4a. Sala da Rodada ("Hora marcada para todos"): o jogo so vale depois que todos clicam em pronto
+select teste.afirmar((select count(*) = 1 from public.rodadas_sala s join public.ligas l on l.id = s.liga_id where l.codigo = 'TMP234' and s.rodada = 1 and s.comeca_em is null), 'Sala da rodada 1 aberta sozinha');
+select teste.esperar_erro($$select public.registrar_partida((select id from jogo where rodada = 1 and 'TIA' in (casa, fora)), '{"golsMandante": 0, "golsVisitante": 0}'::jsonb)$$, 'ainda não começou');
+select teste.esperar_erro($$select public.comecar_rodada_sem_quem_falta((select id from public.ligas where codigo = 'TMP234'))$$, 'Estou pronto');
+select public.marcar_pronto_rodada((select id from public.ligas where codigo = 'TMP234'), true);
+select public.marcar_pronto_rodada((select id from public.ligas where codigo = 'TMP234'), true);
+select teste.afirmar((select count(*) = 1 from public.rodada_prontos r join public.ligas l on l.id = r.liga_id where l.codigo = 'TMP234'), 'Pronto conta uma vez');
+select teste.afirmar((select jsonb_array_length(public.sala_da_rodada(id) -> 'pendentes') = 2 and jsonb_array_length(public.sala_da_rodada(id) -> 'prontos') = 1
+  and not (public.sala_da_rodada(id) ->> 'comecou')::boolean from public.ligas where codigo = 'TMP234'), 'Foto da sala: 2 esperados, 1 pronto');
+select teste.esperar_erro($$select public.comecar_rodada_sem_quem_falta((select id from public.ligas where codigo = 'TMP234'))$$, '1 minuto');
+select teste.esperar_erro($$insert into public.rodada_prontos (liga_id, temporada, rodada, clube_id) select liga_id, 1, 1, id from public.clubes where sigla = 'TEO'$$, 'permission denied');
+select teste.esperar_erro($$update public.rodadas_sala set comeca_em = now()$$, 'permission denied');
+select teste.como('00000000-0000-0000-0000-000000000073');
+select teste.esperar_erro($$select public.marcar_pronto_rodada((select id from public.ligas where codigo = 'TMP234'), true)$$, 'não comanda');
+select teste.como('00000000-0000-0000-0000-000000000072');
+select teste.esperar_erro($$select public.comecar_rodada_sem_quem_falta((select id from public.ligas where codigo = 'TMP234'))$$, 'Só o criador');
+select public.marcar_pronto_rodada((select id from public.ligas where codigo = 'TMP234'), false);
+select teste.afirmar((select comeca_em is null from public.rodadas_sala s join public.ligas l on l.id = s.liga_id where l.codigo = 'TMP234' and s.rodada = 1), 'Desmarcar nao comeca');
+-- Teo pronto tambem: todos prontos, contagem de 4 s (2 tecnicos) e o jogo ainda espera
+select public.marcar_pronto_rodada((select id from public.ligas where codigo = 'TMP234'), true);
+select teste.afirmar((select comeca_em > clock_timestamp() + interval '2 seconds' from public.rodadas_sala s join public.ligas l on l.id = s.liga_id where l.codigo = 'TMP234' and s.rodada = 1), 'Todos prontos: contagem de 4 s');
+select teste.esperar_erro($$select public.marcar_pronto_rodada((select id from public.ligas where codigo = 'TMP234'), false)$$, 'já começou');
+select teste.como('00000000-0000-0000-0000-000000000071');
+select teste.esperar_erro($$select public.registrar_partida((select id from jogo where rodada = 1 and 'TIA' in (casa, fora)), '{"golsMandante": 0, "golsVisitante": 0}'::jsonb)$$, 'ainda não começou');
+select teste.esperar_erro($$select public.comecar_rodada_sem_quem_falta((select id from public.ligas where codigo = 'TMP234'))$$, 'já começou');
+-- o teste nao espera a contagem: adianta o relogio da sala
+reset role;
+update public.rodadas_sala set comeca_em = clock_timestamp() - interval '1 second'
+where liga_id = (select id from public.ligas where codigo = 'TMP234') and rodada = 1;
+set role authenticated;
+select teste.como('00000000-0000-0000-0000-000000000071');
 select teste.esperar_erro($$select public.registrar_partida((select id from jogo where rodada = 1 and 'TIA' in (casa, fora)), '{"golsMandante": 2, "golsVisitante": 0, "gols": []}'::jsonb)$$, 'Resultado inválido');
 select teste.esperar_erro($$select public.registrar_partida((select id from jogo where rodada = 1 and 'TIA' in (casa, fora)), '{"golsMandante": 31, "golsVisitante": 0}'::jsonb)$$, 'Resultado inválido');
 select teste.esperar_erro($$select public.registrar_partida((select id from jogo where rodada = 1 and 'TIA' in (casa, fora)), '{"golsMandante": 0, "golsVisitante": 0, "mvpNota": 11}'::jsonb)$$, 'Resultado inválido');

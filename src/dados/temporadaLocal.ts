@@ -8,9 +8,9 @@ import { completarElencosIA } from '../lib/mercado'
 import { hashSeed } from '../lib/prng'
 import { calendarioDaTemporada } from '../lib/temporada/calendario'
 import { divisaoConcluida, jogosDaProximaFase, penaltisDoRegistro, resultadoDaDivisao, trocasDaVirada, type JogoDeFase, type ResultadoDaDivisao } from '../lib/temporada/fases'
-import { MSG_TEMPORADA, moralDepoisDoJogo, resultadoValido } from '../lib/temporada/rodada'
+import { ESPERA_SALA_MS, ESPERA_SEM_QUEM_FALTA_MS, MSG_SALA, MSG_TEMPORADA, moralDepoisDoJogo, resultadoValido } from '../lib/temporada/rodada'
 import { castigoSerieD, iaAposenta, jogadorDepoisDaVirada, podeAposentar, REGRAS_VIRADA } from '../lib/temporada/virada'
-import type { Clube, Divisao, Jogador, LancamentoExtrato, Liga, Partida, ResultadoParaGravar, TipoTrofeu, Trofeu } from '../tipos/dominio'
+import type { Clube, Divisao, Jogador, LancamentoExtrato, Liga, Partida, ResultadoParaGravar, SalaDaRodada, TipoTrofeu, Trofeu } from '../tipos/dominio'
 import { gerarId } from './repositorio'
 
 export interface BaseTemporadaLocal {
@@ -22,6 +22,17 @@ export interface BaseTemporadaLocal {
   /** "ligaId:temporada:rodada" das rodadas que ja tiveram as contas fechadas. */
   financasRodadas?: string[]
   trofeus?: Trofeu[]
+  /** Salas da Rodada (Hora marcada para todos; bancos antigos nao tem: rodada sem sala ja comecou). */
+  salasRodada?: SalaLocal[]
+}
+
+export interface SalaLocal {
+  ligaId: string
+  temporada: number
+  rodada: number
+  abertaEm: number
+  comecaEm: number | null
+  prontos: string[]
 }
 
 /** Calendario da temporada atual (uma vez so) e a rodada 1 aberta. */
@@ -32,6 +43,7 @@ export function gerarCalendario(base: BaseTemporadaLocal, liga: Liga): number {
   const jogos = calendarioDaTemporada(clubes, liga.seed, liga.formato)
   for (const j of jogos) partidas.push(novaPartida(liga, { ...j, fase: 'pontos_corridos', grupo: null }))
   liga.rodadaAtual = Math.max(liga.rodadaAtual, 1)
+  abrirSala(base, liga)
   return jogos.length
 }
 
@@ -87,11 +99,95 @@ export function registrarPartida(base: BaseTemporadaLocal, partidaId: string, r:
   if (donoM && donoV && !r.automatico) throw new Error(MSG_TEMPORADA.amigosPelaPrancheta)
   if (p.status === 'encerrada') throw new Error(MSG_TEMPORADA.jaTerminou)
   if (!liga || liga.status !== 'temporada' || p.temporada !== liga.temporadaAtual || p.rodada !== liga.rodadaAtual) throw new Error(MSG_TEMPORADA.foraDaRodada)
+  if (!rodadaComecou(base, liga, Date.now())) throw new Error(MSG_TEMPORADA.rodadaNaoComecou)
   if (!resultadoValido(r)) throw new Error(MSG_TEMPORADA.resultadoInvalido)
   const pen = penaltisDoRegistro(p, daTemporada(base, liga), [r.golsMandante, r.golsVisitante], r.penaltis)
   if (!pen.ok) throw new Error(MSG_TEMPORADA.faltamPenaltis)
   gravarResultado(p, r, mandante, pen.penaltis)
   return { ...p }
+}
+
+// ---------------------------------------------------------------- Sala da Rodada
+// (rodada_sala_abrir, marcar_pronto_rodada, comecar_rodada_sem_quem_falta e sala_da_rodada no banco)
+
+const salaDe = (base: BaseTemporadaLocal, liga: Liga) =>
+  base.salasRodada?.find((s) => s.ligaId === liga.id && s.temporada === liga.temporadaAtual && s.rodada === liga.rodadaAtual)
+
+/** A sala abre sozinha quando a liga muda de rodada. */
+function abrirSala(base: BaseTemporadaLocal, liga: Liga): void {
+  if (liga.status !== 'temporada' || liga.rodadaAtual < 1 || salaDe(base, liga)) return
+  ;(base.salasRodada ??= []).push({ ligaId: liga.id, temporada: liga.temporadaAtual, rodada: liga.rodadaAtual, abertaEm: Date.now(), comecaEm: null, prontos: [] })
+}
+
+/** Clubes de tecnico com jogo para jogar na rodada atual (quem a sala espera). */
+function pendentesDaRodada(base: BaseTemporadaLocal, liga: Liga): string[] {
+  if (liga.status !== 'temporada') return []
+  const humanos = new Set(base.clubes.filter((c) => c.ligaId === liga.id && c.donoId).map((c) => c.id))
+  const ids = new Set<string>()
+  for (const p of daTemporada(base, liga)) {
+    if (p.rodada !== liga.rodadaAtual || p.status === 'encerrada') continue
+    for (const c of [p.mandanteId, p.visitanteId]) if (humanos.has(c)) ids.add(c)
+  }
+  return [...ids]
+}
+
+/** Sala sem registro (rodada aberta antes desta regra) conta como comecada. */
+function rodadaComecou(base: BaseTemporadaLocal, liga: Liga, agora: number): boolean {
+  const sala = salaDe(base, liga)
+  return !sala || (sala.comecaEm !== null && sala.comecaEm <= agora)
+}
+
+function marcarInicio(base: BaseTemporadaLocal, liga: Liga, sala: SalaLocal): void {
+  if (sala.comecaEm !== null) return
+  sala.comecaEm = Date.now() + (pendentesDaRodada(base, liga).length > 1 ? ESPERA_SALA_MS : 0)
+}
+
+export function salaDaRodada(base: BaseTemporadaLocal, ligaId: string, uid: string | null): SalaDaRodada | null {
+  const liga = base.ligas.find((l) => l.id === ligaId)
+  if (!uid || !liga) return null
+  const sala = salaDe(base, liga)
+  const agora = Date.now()
+  return {
+    temporada: liga.temporadaAtual,
+    rodada: liga.rodadaAtual,
+    agora: new Date(agora).toISOString(),
+    abertaEm: sala ? new Date(sala.abertaEm).toISOString() : null,
+    comecaEm: sala?.comecaEm != null ? new Date(sala.comecaEm).toISOString() : null,
+    comecou: rodadaComecou(base, liga, agora),
+    pendentes: pendentesDaRodada(base, liga),
+    prontos: [...(sala?.prontos ?? [])],
+  }
+}
+
+export function marcarProntoRodada(base: BaseTemporadaLocal, ligaId: string, pronto: boolean, uid: string | null): void {
+  const liga = base.ligas.find((l) => l.id === ligaId)
+  const meu = base.clubes.find((c) => c.ligaId === ligaId && uid !== null && c.donoId === uid)
+  if (!uid || !liga || !meu) throw new Error(MSG_SALA.semClube)
+  if (liga.status !== 'temporada' || liga.rodadaAtual < 1) throw new Error(MSG_SALA.semRodada)
+  const pendentes = pendentesDaRodada(base, liga)
+  if (!pendentes.includes(meu.id)) throw new Error(MSG_SALA.semJogo)
+  abrirSala(base, liga)
+  const sala = salaDe(base, liga)
+  if (!sala) throw new Error(MSG_SALA.semRodada)
+  if (sala.comecaEm !== null) {
+    if (pronto) return
+    throw new Error(MSG_SALA.jaComecou)
+  }
+  sala.prontos = pronto ? [...new Set([...sala.prontos, meu.id])] : sala.prontos.filter((id) => id !== meu.id)
+  if (pendentes.every((id) => sala.prontos.includes(id))) marcarInicio(base, liga, sala)
+}
+
+export function comecarRodadaSemQuemFalta(base: BaseTemporadaLocal, ligaId: string, uid: string | null): void {
+  const liga = base.ligas.find((l) => l.id === ligaId)
+  if (!uid || !liga) throw new Error(MSG_SALA.semLiga)
+  if (liga.criadorId !== uid) throw new Error(MSG_SALA.soCriador)
+  if (liga.status !== 'temporada' || liga.rodadaAtual < 1) throw new Error(MSG_SALA.semRodada)
+  const sala = salaDe(base, liga)
+  if (!sala || sala.comecaEm !== null) throw new Error(MSG_SALA.jaComecou)
+  const meu = base.clubes.find((c) => c.ligaId === ligaId && c.donoId === uid)
+  if (meu && pendentesDaRodada(base, liga).includes(meu.id) && !sala.prontos.includes(meu.id)) throw new Error(MSG_SALA.prontoAntes)
+  if (Date.now() < sala.abertaEm + ESPERA_SEM_QUEM_FALTA_MS) throw new Error(MSG_SALA.espereUmMinuto)
+  marcarInicio(base, liga, sala)
 }
 
 /** Fecha as contas da rodada dos clubes dos tecnicos (processar_financas_rodada no banco). */
@@ -172,6 +268,7 @@ export function concluirRodada(
   fecharContas(base, liga, rodada)
   liga.rodadaAtual = rodada + 1
   avancarFases(base, liga)
+  abrirSala(base, liga)
   return liga.rodadaAtual
 }
 

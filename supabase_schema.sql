@@ -608,6 +608,19 @@ begin
   end if;
 end;
 $$;
+-- 2026-12-19: camisas parecidas com as de verdade (pedido do dono) nos clubes reais ainda da IA das
+-- ligas ja criadas (as novas ja nascem assim: CAMISAS_REAIS em src/lib/bancoDeDados.ts).
+update public.clubes c set uniforme_titular = n.uniforme
+from (values
+  ('flamengo', '{"padrao": "listras_horizontais", "cores": ["#d81e1e", "#101018", "#f4f4f4"], "gola": "v", "manga": "curta", "patrocinio": "", "calcao": 2, "meiao": 1}'::jsonb),
+  ('vasco-da-gama', '{"padrao": "faixa_diagonal", "cores": ["#f4f4f4", "#101018", "#101018"], "gola": "redonda", "manga": "curta", "patrocinio": "", "calcao": 1, "meiao": 0}'::jsonb),
+  ('corinthians', '{"padrao": "liso", "cores": ["#f4f4f4", "#101018", "#101018"], "gola": "polo", "manga": "curta", "patrocinio": "", "calcao": 1, "meiao": 0}'::jsonb),
+  ('atletico-mg', '{"padrao": "listras_verticais", "cores": ["#101018", "#f4f4f4", "#101018"], "gola": "redonda", "manga": "curta", "patrocinio": "", "calcao": 0, "meiao": 0}'::jsonb),
+  ('juventude', '{"padrao": "listras_verticais", "cores": ["#018740", "#f4f4f4", "#018740"], "gola": "redonda", "manga": "curta", "patrocinio": "", "calcao": 1, "meiao": 1}'::jsonb),
+  ('atletico-go', '{"padrao": "listras_verticais", "cores": ["#d01818", "#101018", "#101018"], "gola": "v", "manga": "curta", "patrocinio": "", "calcao": 1, "meiao": 0}'::jsonb),
+  ('fortaleza', '{"padrao": "listras_tricolores", "cores": ["#d11a2a", "#f4f4f4", "#1a3c8f"], "gola": "redonda", "manga": "curta", "patrocinio": "", "calcao": 2, "meiao": 2}'::jsonb)
+) as n(real_id, uniforme)
+where c.real_id = n.real_id and c.dono_id is null and c.uniforme_titular is distinct from n.uniforme;
 
 -- ---------------------------------------------------------------------
 -- 8. ATUALIZACAO AUTOMATICA DE atualizado_em
@@ -697,7 +710,7 @@ as $$
     )
     and p->>'padrao' in ('liso', 'listras_verticais', 'listras_finas', 'listras_horizontais', 'faixa_diagonal',
       'listras_diagonais', 'faixa_vertical', 'faixa_peito', 'v_peito', 'cruz_peito', 'dividido', 'metade_diagonal',
-      'tricolor', 'quadriculado', 'bolinhas', 'degrade', 'mangas_contrastantes')
+      'tricolor', 'quadriculado', 'bolinhas', 'degrade', 'mangas_contrastantes', 'listras_tricolores')
     and jsonb_typeof(p->'cores') = 'array'
     and jsonb_array_length(p->'cores') = 3
     and (select bool_and(jsonb_typeof(c) = 'string' and c #>> '{}' ~* '^#[0-9a-f]{6}$')
@@ -2819,6 +2832,9 @@ begin
   if v_liga.status <> 'temporada' or v_p.temporada <> v_liga.temporada_atual or v_p.rodada <> v_liga.rodada_atual then
     raise exception 'Este jogo não é da rodada atual.';
   end if;
+  if not public.rodada_comecou(v_p.liga_id, v_p.temporada, v_p.rodada) then
+    raise exception 'A rodada ainda não começou: todos clicam em "Estou pronto" na Sala da Rodada.';
+  end if;
   if not public.temporada_resultado_valido(p_resultado) then
     raise exception 'Resultado inválido.';
   end if;
@@ -3515,6 +3531,226 @@ end;
 $$;
 
 -- ---------------------------------------------------------------------
+-- 11i. SALA DA RODADA: "HORA MARCADA PARA TODOS" (decisao do dono em 2026-12-19)
+-- ---------------------------------------------------------------------
+-- A rodada so comeca quando todos os tecnicos com jogo nela clicam em "Estou pronto" (como a Sala
+-- do Mercado): os jogos correm ao mesmo tempo, com contagem 3, 2, 1 igual para todos. Se alguem
+-- sumir, o criador comeca sem quem falta depois de 1 minuto de sala aberta. Tabelas novas (e nao
+-- colunas em ligas) porque a view ligas_resumo usa l.* e quebraria no create or replace.
+create table if not exists public.rodadas_sala (
+  liga_id uuid not null references public.ligas (id) on delete cascade,
+  temporada integer not null,
+  rodada integer not null,
+  aberta_em timestamptz not null default now(),
+  comeca_em timestamptz,
+  primary key (liga_id, temporada, rodada)
+);
+create table if not exists public.rodada_prontos (
+  liga_id uuid not null references public.ligas (id) on delete cascade,
+  temporada integer not null,
+  rodada integer not null,
+  clube_id uuid not null references public.clubes (id) on delete cascade,
+  pronto_em timestamptz not null default now(),
+  primary key (liga_id, temporada, rodada, clube_id)
+);
+alter table public.rodadas_sala enable row level security;
+alter table public.rodada_prontos enable row level security;
+
+-- A sala abre sozinha quando a liga muda de rodada (calendario novo, rodada fechada ou virada).
+create or replace function public.rodada_sala_abrir()
+returns trigger
+language plpgsql
+security definer
+set search_path = public
+as $$
+begin
+  if new.status = 'temporada' and new.rodada_atual > 0 then
+    insert into public.rodadas_sala (liga_id, temporada, rodada)
+    values (new.id, new.temporada_atual, new.rodada_atual)
+    on conflict do nothing;
+  end if;
+  return new;
+end;
+$$;
+drop trigger if exists ligas_abre_sala_da_rodada on public.ligas;
+create trigger ligas_abre_sala_da_rodada
+  after update of rodada_atual, temporada_atual, status on public.ligas
+  for each row execute function public.rodada_sala_abrir();
+
+-- Clubes de tecnico que ainda tem jogo para jogar na rodada atual (quem a sala espera).
+create or replace function public.rodada_tecnicos_pendentes(p_liga uuid)
+returns table (clube_id uuid)
+language sql
+stable
+security definer
+set search_path = public
+as $$
+  select distinct c.id
+  from public.ligas l
+  join public.partidas p on p.liga_id = l.id and p.temporada = l.temporada_atual
+    and p.rodada = l.rodada_atual and p.status <> 'encerrada'
+  join public.clubes c on c.id in (p.mandante_id, p.visitante_id) and c.dono_id is not null
+  where l.id = p_liga and l.status = 'temporada';
+$$;
+
+-- A rodada ja comecou? Sala sem linha (rodada aberta antes desta regra existir) conta como comecada.
+create or replace function public.rodada_comecou(p_liga uuid, p_temporada integer, p_rodada integer)
+returns boolean
+language sql
+stable
+security definer
+set search_path = public
+as $$
+  select coalesce((
+    select s.comeca_em is not null and s.comeca_em <= clock_timestamp()
+    from public.rodadas_sala s
+    where s.liga_id = p_liga and s.temporada = p_temporada and s.rodada = p_rodada
+  ), true);
+$$;
+
+-- Marca a hora de comecar: contagem de 4 s quando ha mais de um tecnico; sozinho, na hora.
+create or replace function public.rodada_marcar_inicio(p_liga public.ligas)
+returns void
+language plpgsql
+security definer
+set search_path = public
+as $$
+declare
+  v_espera interval := case when (select count(*) from public.rodada_tecnicos_pendentes(p_liga.id)) > 1
+    then interval '4 seconds' else interval '0 seconds' end;
+begin
+  update public.rodadas_sala set comeca_em = clock_timestamp() + v_espera
+  where liga_id = p_liga.id and temporada = p_liga.temporada_atual and rodada = p_liga.rodada_atual
+    and comeca_em is null;
+end;
+$$;
+
+-- "Estou pronto" (ou desfaz) na Sala da Rodada. Com todos prontos, a rodada comeca.
+create or replace function public.marcar_pronto_rodada(p_liga uuid, p_pronto boolean)
+returns void
+language plpgsql
+security definer
+set search_path = public
+as $$
+declare
+  v_uid uuid := auth.uid();
+  v_liga public.ligas;
+  v_clube uuid;
+  v_sala public.rodadas_sala;
+begin
+  select * into v_liga from public.ligas where id = p_liga for update;
+  select id into v_clube from public.clubes where liga_id = p_liga and dono_id = v_uid;
+  if v_uid is null or v_liga.id is null or v_clube is null then
+    raise exception 'Você não comanda um clube nesta liga.';
+  end if;
+  if v_liga.status <> 'temporada' or v_liga.rodada_atual < 1 then
+    raise exception 'Não há rodada aberta agora.';
+  end if;
+  if not exists (select 1 from public.rodada_tecnicos_pendentes(p_liga) t where t.clube_id = v_clube) then
+    raise exception 'Seu clube não tem jogo para jogar nesta rodada.';
+  end if;
+  insert into public.rodadas_sala (liga_id, temporada, rodada)
+  values (p_liga, v_liga.temporada_atual, v_liga.rodada_atual)
+  on conflict do nothing;
+  select * into v_sala from public.rodadas_sala
+  where liga_id = p_liga and temporada = v_liga.temporada_atual and rodada = v_liga.rodada_atual;
+  if v_sala.comeca_em is not null then
+    if coalesce(p_pronto, false) then
+      return;
+    end if;
+    raise exception 'A rodada já começou.';
+  end if;
+  if coalesce(p_pronto, false) then
+    insert into public.rodada_prontos (liga_id, temporada, rodada, clube_id)
+    values (p_liga, v_liga.temporada_atual, v_liga.rodada_atual, v_clube)
+    on conflict do nothing;
+  else
+    delete from public.rodada_prontos
+    where liga_id = p_liga and temporada = v_liga.temporada_atual and rodada = v_liga.rodada_atual
+      and clube_id = v_clube;
+  end if;
+  if not exists (
+    select 1 from public.rodada_tecnicos_pendentes(p_liga) t
+    where not exists (
+      select 1 from public.rodada_prontos r
+      where r.liga_id = p_liga and r.temporada = v_liga.temporada_atual and r.rodada = v_liga.rodada_atual
+        and r.clube_id = t.clube_id
+    )
+  ) then
+    perform public.rodada_marcar_inicio(v_liga);
+  end if;
+end;
+$$;
+
+-- Criador: alguem sumiu. Depois de 1 minuto de sala aberta, comeca a rodada sem quem falta.
+create or replace function public.comecar_rodada_sem_quem_falta(p_liga uuid)
+returns void
+language plpgsql
+security definer
+set search_path = public
+as $$
+declare
+  v_uid uuid := auth.uid();
+  v_liga public.ligas;
+  v_sala public.rodadas_sala;
+  v_meu uuid;
+begin
+  select * into v_liga from public.ligas where id = p_liga for update;
+  if v_uid is null or v_liga.id is null then
+    raise exception 'Liga não encontrada.';
+  end if;
+  if v_liga.criador_id <> v_uid then
+    raise exception 'Só o criador da liga começa a rodada sem quem falta.';
+  end if;
+  if v_liga.status <> 'temporada' or v_liga.rodada_atual < 1 then
+    raise exception 'Não há rodada aberta agora.';
+  end if;
+  select * into v_sala from public.rodadas_sala
+  where liga_id = p_liga and temporada = v_liga.temporada_atual and rodada = v_liga.rodada_atual;
+  if v_sala.liga_id is null or v_sala.comeca_em is not null then
+    raise exception 'A rodada já começou.';
+  end if;
+  select t.clube_id into v_meu from public.rodada_tecnicos_pendentes(p_liga) t
+  join public.clubes c on c.id = t.clube_id where c.dono_id = v_uid;
+  if v_meu is not null and not exists (
+    select 1 from public.rodada_prontos r
+    where r.liga_id = p_liga and r.temporada = v_liga.temporada_atual and r.rodada = v_liga.rodada_atual
+      and r.clube_id = v_meu
+  ) then
+    raise exception 'Clique em "Estou pronto" antes de começar sem quem falta.';
+  end if;
+  if clock_timestamp() < v_sala.aberta_em + interval '60 seconds' then
+    raise exception 'Espere pelo menos 1 minuto de Sala aberta antes de começar sem quem falta.';
+  end if;
+  perform public.rodada_marcar_inicio(v_liga);
+end;
+$$;
+
+-- Foto da Sala da Rodada para a tela: hora do banco, quem a sala espera e quem ja esta pronto.
+create or replace function public.sala_da_rodada(p_liga uuid)
+returns jsonb
+language sql
+stable
+security definer
+set search_path = public
+as $$
+  select case when auth.uid() is null then null else jsonb_build_object(
+    'temporada', l.temporada_atual,
+    'rodada', l.rodada_atual,
+    'agora', clock_timestamp(),
+    'abertaEm', s.aberta_em,
+    'comecaEm', s.comeca_em,
+    'comecou', public.rodada_comecou(l.id, l.temporada_atual, l.rodada_atual),
+    'pendentes', coalesce((select jsonb_agg(t.clube_id) from public.rodada_tecnicos_pendentes(l.id) t), '[]'::jsonb),
+    'prontos', coalesce((select jsonb_agg(r.clube_id order by r.pronto_em) from public.rodada_prontos r
+      where r.liga_id = l.id and r.temporada = l.temporada_atual and r.rodada = l.rodada_atual), '[]'::jsonb)
+  ) end
+  from public.ligas l
+  left join public.rodadas_sala s on s.liga_id = l.id and s.temporada = l.temporada_atual and s.rodada = l.rodada_atual
+  where l.id = p_liga;
+$$;
+
+-- ---------------------------------------------------------------------
 -- 12. VIEW DE RESUMO DAS LIGAS (lobby e lista de ligas abertas)
 -- ---------------------------------------------------------------------
 create or replace view public.ligas_resumo
@@ -3622,7 +3858,8 @@ begin
   foreach t in array array[
     'mercado_rodadas', 'mercado_confirmacoes', 'leiloes', 'leilao_lances', 'propostas_troca',
     'peneiras_base', 'partidas', 'classificacao', 'extrato_financeiro', 'rivalidades',
-    'gazeta_manchetes', 'trofeus', 'legado_idolos', 'temporadas_historico', 'leiloes_divida'
+    'gazeta_manchetes', 'trofeus', 'legado_idolos', 'temporadas_historico', 'leiloes_divida',
+    'rodadas_sala', 'rodada_prontos'
   ] loop
     execute format('drop policy if exists %I on public.%I', t || '_leitura', t);
     execute format('create policy %I on public.%I for select to authenticated using (true)', t || '_leitura', t);
@@ -3727,6 +3964,17 @@ revoke all on function public.confirmar_virada(uuid) from public, anon;
 grant execute on function public.confirmar_virada(uuid) to authenticated;
 revoke all on function public.virar_temporada(uuid) from public, anon;
 grant execute on function public.virar_temporada(uuid) to authenticated;
+-- Sala da Rodada: so as 2 acoes do tecnico ficam abertas
+revoke all on function public.rodada_sala_abrir() from public, anon, authenticated;
+revoke all on function public.rodada_tecnicos_pendentes(uuid) from public, anon, authenticated;
+revoke all on function public.rodada_comecou(uuid, integer, integer) from public, anon, authenticated;
+revoke all on function public.rodada_marcar_inicio(public.ligas) from public, anon, authenticated;
+revoke all on function public.sala_da_rodada(uuid) from public, anon;
+grant execute on function public.sala_da_rodada(uuid) to authenticated;
+revoke all on function public.marcar_pronto_rodada(uuid, boolean) from public, anon;
+grant execute on function public.marcar_pronto_rodada(uuid, boolean) to authenticated;
+revoke all on function public.comecar_rodada_sem_quem_falta(uuid) from public, anon;
+grant execute on function public.comecar_rodada_sem_quem_falta(uuid) to authenticated;
 revoke all on function public.sair_da_liga(uuid) from public, anon;
 grant execute on function public.sair_da_liga(uuid) to authenticated;
 revoke all on function public.definir_arquetipo(uuid, text) from public, anon;
@@ -3759,7 +4007,7 @@ grant select on
   public.leiloes, public.leilao_lances, public.propostas_troca, public.peneiras_base,
   public.partidas, public.classificacao, public.extrato_financeiro, public.rivalidades,
   public.gazeta_manchetes, public.trofeus, public.legado_idolos, public.temporadas_historico,
-  public.leiloes_divida, public.ligas_resumo
+  public.leiloes_divida, public.rodadas_sala, public.rodada_prontos, public.ligas_resumo
 to authenticated;
 
 -- Escrita direta somente onde existe policy de INSERT/DELETE (montagem do lobby).
@@ -3780,7 +4028,8 @@ begin
   end if;
   foreach t in array array[
     'ligas', 'clubes', 'jogadores', 'mercado_rodadas', 'mercado_confirmacoes',
-    'leiloes', 'leilao_lances', 'partidas', 'propostas_troca', 'leiloes_divida'
+    'leiloes', 'leilao_lances', 'partidas', 'propostas_troca', 'leiloes_divida',
+    'rodadas_sala', 'rodada_prontos'
   ] loop
     if not exists (
       select 1 from pg_publication_tables

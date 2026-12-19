@@ -84,6 +84,11 @@ export interface QuadroTransmissao {
   placa: { time: Lado; saiId: string; entraId: string; x: number; z: number } | null
   /** Ponto que a camera deve acompanhar. */
   foco: Vec
+  /**
+   * Cobranca de penalti arrumada (do duelo ate a bola chegar no gol): x da marca e x da linha do gol.
+   * A camera da TV vai para tras do batedor, a mesma vista do duelo (esquerda e direita batem).
+   */
+  penalti?: { marca: number; gol: number }
 }
 
 /** Nota a partir da qual o jogador ganha o icone de grande fase. */
@@ -197,6 +202,8 @@ export class Transmissao {
   /** A arrumacao da bola parada vale ate a bola sair do pe do batedor. */
   private soltarArrumacaoNoFim = false
   private festa: { time: Lado; autor: string } | null = null
+  /** Vista atras do batedor que fica mais um pouco depois da cobranca (para ver a bola na rede ou a defesa). */
+  private vistaPenalti: { marca: number; gol: number; ate: number } | null = null
   private balao: { texto: string; pos: Vec; ate: number } | null = null
   private cartao: { cor: 'amarelo' | 'vermelho'; ate: number } | null = null
   /** Placa do 4o arbitro na troca (quem sai e quem entra). */
@@ -292,6 +299,13 @@ export class Transmissao {
     this.bola.y = RAIO_BOLA
   }
 
+  /** Guarda a vista atras do batedor enquanto a cobranca esta arrumada (e um pouco depois dela). */
+  private lembrarVistaPenalti() {
+    const arr = this.arrumacao
+    if (arr?.tipo !== 'penalti') return
+    this.vistaPenalti = { marca: arr.ponto.x, gol: this.estado.disputa ? COMPRIMENTO : golAtacado(arr.time), ate: this.relogio + 2.8 }
+  }
+
   /** Da o roteiro carregado como ja mostrado (volta do replay para o lance em que o jogo estava). */
   concluir(): void {
     this.exec = null
@@ -310,6 +324,7 @@ export class Transmissao {
     this.relogio += passo
     this.ordens.clear()
     this.ordemArbitro = null
+    this.lembrarVistaPenalti()
     // Acao atual
     if (!this.exec && this.indice < this.roteiro.length) this.comecar()
     if (this.exec) {
@@ -348,6 +363,7 @@ export class Transmissao {
     // Camera: o autor do gol na festa; no penalti, entre a marca e o gol; senao, a bola (um pouco a frente no voo)
     const arr = this.arrumacao
     const golDoPenalti = arr?.tipo === 'penalti' ? vec(this.estado.disputa ? COMPRIMENTO : golAtacado(arr.time), MEIO_Z) : null
+    const vista = !this.festa && this.vistaPenalti && this.vistaPenalti.ate > this.relogio ? this.vistaPenalti : null
     const foco = this.festa
       ? (this.atores.get(this.festa.autor)?.pos ?? this.bola.pos)
       : placa
@@ -367,6 +383,7 @@ export class Transmissao {
       grito: this.grito && this.grito.ate > this.relogio ? { time: this.grito.time, texto: this.grito.texto } : null,
       placa: placa ? { time: placa.time, saiId: placa.saiId, entraId: placa.entraId, x: MEIO_X, z: -1.2 } : null,
       foco: dentroDoCampo(foco, 0),
+      ...(vista ? { penalti: { marca: vista.marca, gol: vista.gol } } : {}),
     }
   }
 
@@ -518,7 +535,8 @@ export class Transmissao {
     if (arr && a.id === arr.batedorId) return vec(COMPRIMENTO - MARCA_PENALTI - 1.2, MEIO_Z)
     if (a.goleiro) {
       const defende = arr ? a.time !== arr.time : a.time === 1
-      return defende ? vec(COMPRIMENTO - 0.4, MEIO_Z) : vec(COMPRIMENTO - 18, 6)
+      // O goleiro que espera fica ao lado do gol, pronto para trocar com o outro
+      return defende ? vec(COMPRIMENTO - 0.4, MEIO_Z) : vec(COMPRIMENTO - 3, MEIO_Z - 11)
     }
     const time = this.estado.emCampo[a.time].filter((p) => p.vaga.posicao !== 'GOL')
     const i = Math.max(0, time.findIndex((p) => p.id === a.id))
@@ -935,8 +953,9 @@ export class Transmissao {
     const g = this.ator(a.goleiroId)
     if (!s) return this.nada()
     const l = s.time
-    const dir = sentido(l)
-    const gol = golAtacado(l)
+    // Na disputa de penaltis todas as cobrancas sao no gol da direita, dos dois times
+    const dir = this.estado.disputa ? 1 : sentido(l)
+    const gol = this.estado.disputa ? COMPRIMENTO : golAtacado(l)
     const z = (a.destino.x / 100) * LARGURA
     const naLinha = vec(gol, z)
     const inicio = a.cabeca ? this.bola.pos : this.pe(s)
@@ -949,8 +968,15 @@ export class Transmissao {
     const voo2 = a.resultado === 'bloqueio' ? 0.5 : a.resultado === 'trave' || a.resultado === 'travessao' ? 0.7 : a.resultado === 'gol' ? 0.35 : 0
     const durVoo = a.resultado === 'bloqueio' ? 0.18 : voo
     let fase = 0
-    const goleiroAlvo = a.resultado === 'defesa' ? vec(gol - dir * 0.7, z) : vec(gol - dir * 0.8, mistura(g?.pos.z ?? MEIO_Z, z, a.resultado === 'gol' ? 0.55 : 0.3))
-    const mergulho = g ? Math.abs(z - g.pos.z) > 1.3 : false
+    // No penalti o goleiro pula para o canto que escolheu no duelo (se defendeu, chegou na bola)
+    const zMergulho = a.mergulhoX === undefined ? null : (a.mergulhoX / 100) * LARGURA
+    const goleiroAlvo =
+      a.resultado === 'defesa'
+        ? vec(gol - dir * 0.7, z)
+        : zMergulho !== null
+          ? vec(gol - dir * 0.6, zMergulho)
+          : vec(gol - dir * 0.8, mistura(g?.pos.z ?? MEIO_Z, z, a.resultado === 'gol' ? 0.55 : 0.3))
+    const mergulho = g ? Math.abs(goleiroAlvo.z - g.pos.z) > 1.3 : false
     return {
       dur: preparo + durVoo + voo2,
       tick: (t) => {

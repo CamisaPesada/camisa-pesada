@@ -103,3 +103,58 @@ test('temporada: jogo oficial ao vivo vale pontos, a rodada fecha sozinha e a ta
   await captura(page, 'tabela')
   expect(erros).toEqual([])
 })
+
+test('Sala da Rodada: com dois técnicos, a rodada só começa com todos prontos (ou o criador começa sem quem falta)', async ({ page }) => {
+  test.setTimeout(120_000)
+  const erros = vigiarErros(page)
+  await page.goto('/')
+  await dispensarDicas(page)
+  await entrar(page, 'Anfitriao', '2323')
+  await page.getByRole('button', { name: /Criar Nova Liga/ }).click()
+  await page.getByRole('button', { name: /Criar Liga/ }).click()
+  await page.getByRole('region', { name: 'Série C' }).getByRole('button', { name: 'Entrar aqui' }).first().click()
+  await forjarRapido(page, 'Arena da Sala')
+  await page.getByRole('button', { name: /Ir para a Sede/ }).click()
+  // Atalho do teste: um amigo assume outro clube da Serie C (sumiu: nunca clica em pronto)
+  await page.evaluate(() => {
+    const chave = 'camisapesada_local_v2'
+    const banco = JSON.parse(localStorage.getItem(chave) ?? '{}')
+    const sessao = sessionStorage.getItem('camisapesada_local_sessao')
+    const meu = banco.clubes.find((c: { donoId: string | null }) => c.donoId === sessao)
+    const amigo = banco.clubes.find((c: { ligaId: string; divisao: string; donoId: string | null }) => c.ligaId === meu.ligaId && c.divisao === 'C' && !c.donoId)
+    Object.assign(amigo, { donoId: 'amigo-sumido', donoApelido: 'Sumido', ehIa: false })
+    localStorage.setItem(chave, JSON.stringify(banco))
+  })
+  await comecarTemporada(page)
+
+  const card = page.getByRole('region', { name: 'Próximo jogo' })
+  const sala = card.getByRole('region', { name: 'Sala da Rodada' })
+  await expect(sala).toContainText('Sala da Rodada 1')
+  await expect(sala).toContainText('Esperando 2 técnicos')
+  await expect(card.getByRole('button', { name: /Jogar ao vivo/ })).toHaveCount(0)
+  await sala.getByRole('button', { name: 'Estou pronto' }).click()
+  await expect(sala).toContainText('Esperando 1 técnico')
+  const semQuemFalta = sala.getByRole('button', { name: /Começar sem quem falta/ })
+  await expect(semQuemFalta).toBeDisabled()
+  await captura(page, 'sala-da-rodada')
+
+  // A tela do jogo tambem espera a sala
+  await page.getByRole('button', { name: /Jogar Rodada/ }).click()
+  await expect(page.getByRole('region', { name: 'Sala da Rodada' })).toBeVisible()
+  await page.getByRole('button', { name: 'Voltar para a Sede' }).click()
+
+  // Passou 1 minuto (atalho do teste: a sala abriu ha 2 minutos)
+  await page.evaluate(() => {
+    const chave = 'camisapesada_local_v2'
+    const banco = JSON.parse(localStorage.getItem(chave) ?? '{}')
+    for (const s of banco.salasRodada) s.abertaEm -= 120_000
+    localStorage.setItem(chave, JSON.stringify(banco))
+  })
+  await page.reload()
+  await expect(semQuemFalta).toBeEnabled()
+  await semQuemFalta.click()
+  await expect(page.getByText('A rodada 1 começa em')).toBeVisible()
+  await expect(card.getByRole('button', { name: /Jogar ao vivo/ })).toBeVisible({ timeout: 10_000 })
+  await expect(card.getByRole('region', { name: 'Sala da Rodada' })).toHaveCount(0)
+  expect(erros).toEqual([])
+})

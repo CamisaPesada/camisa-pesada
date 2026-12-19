@@ -1,11 +1,11 @@
 // Temporada inteira no modo local: pontos corridos, 2a fase da C, mata-mata do G4, trofeus,
 // premiacao e virada (o mesmo roteiro de testes/banco/teste_fim_temporada.sql).
-import { describe, expect, it } from 'vitest'
+import { afterEach, describe, expect, it, vi } from 'vitest'
 import { DIVISOES } from '../lib/divisoes'
 import { hashSeed } from '../lib/prng'
 import { decisaoDoJogo } from '../lib/temporada/fases'
 import type { Clube, Divisao, Jogador, Liga, Partida, Posicao, ResultadoParaGravar } from '../tipos/dominio'
-import { concluirRodada, confirmarVirada, gerarCalendario, marcarAposentadoria, registrarPartida, virarTemporada, type BaseTemporadaLocal } from './temporadaLocal'
+import { comecarRodadaSemQuemFalta, concluirRodada, confirmarVirada, gerarCalendario, marcarAposentadoria, marcarProntoRodada, registrarPartida, salaDaRodada, virarTemporada, type BaseTemporadaLocal } from './temporadaLocal'
 
 const M = 1_000_000
 const POS: Posicao[] = ['GOL', 'GOL', 'ZAG', 'ZAG', 'ZAG', 'LAT', 'LAT', 'VOL', 'VOL', 'MEI', 'MEI', 'ATA', 'ATA', 'MEI', 'ATA', 'ZAG', 'VOL', 'LAT']
@@ -66,6 +66,12 @@ function jogarTemporada(b: BaseTemporadaLocal): void {
     const todas = () => b.partidas!.filter((p) => p.temporada === liga.temporadaAtual)
     const daRodada = todas().filter((p) => p.rodada === rodada)
     const tecnico = (p: Partida) => ['FAB', 'LAN'].includes(p.mandanteId) || ['FAB', 'LAN'].includes(p.visitanteId)
+    // Sala da Rodada: cada tecnico com jogo clica em "Estou pronto"; o teste nao espera a contagem
+    const pendentes = salaDaRodada(b, 'L', 'fabi')!.pendentes
+    if (pendentes.includes('FAB')) marcarProntoRodada(b, 'L', true, 'fabi')
+    if (pendentes.includes('LAN')) marcarProntoRodada(b, 'L', true, 'lu')
+    const sala = b.salasRodada?.find((x) => x.temporada === liga.temporadaAtual && x.rodada === rodada)
+    if (sala?.comecaEm) sala.comecaEm = Date.now() - 1
     for (const p of daRodada.filter(tecnico)) registrarPartida(b, p.id, resultado(p, todas()), 'fabi')
     concluirRodada(b, 'L', rodada, daRodada.filter((p) => !tecnico(p)).map((p) => ({ partidaId: p.id, resultado: resultado(p, todas()) })), 'fabi')
   }
@@ -139,5 +145,51 @@ describe('fim de temporada no modo local', () => {
     // A IA completou os elencos com os livres
     for (const x of b.clubes.filter((y) => !y.donoId)) expect(b.jogadores.filter((j) => j.clubeId === x.id).length).toBeGreaterThanOrEqual(18)
     expect(b.clubes.every((x) => x.prontoTemporada === null)).toBe(true)
+  })
+})
+
+describe('Sala da Rodada no modo local (Hora marcada para todos)', () => {
+  afterEach(() => {
+    vi.useRealTimers()
+  })
+
+  it('so comeca com todos prontos, com contagem, e o criador comeca sem quem falta depois de 1 minuto', () => {
+    vi.useFakeTimers()
+    vi.setSystemTime(new Date('2027-01-10T20:00:00Z'))
+    const b = montar()
+    const liga = b.ligas[0]
+    gerarCalendario(b, liga)
+    const sala = () => salaDaRodada(b, 'L', 'fabi')!
+    expect(sala().pendentes.sort()).toEqual(['FAB', 'LAN'])
+    const jogoDaFabi = b.partidas!.find((p) => p.rodada === 1 && [p.mandanteId, p.visitanteId].includes('FAB'))!
+    const r = resultado(jogoDaFabi, b.partidas!)
+    expect(() => registrarPartida(b, jogoDaFabi.id, r, 'fabi')).toThrow('ainda não começou')
+    expect(() => comecarRodadaSemQuemFalta(b, 'L', 'fabi')).toThrow('Estou pronto')
+    expect(() => marcarProntoRodada(b, 'L', true, 'estranho')).toThrow('não comanda')
+    marcarProntoRodada(b, 'L', true, 'fabi')
+    marcarProntoRodada(b, 'L', true, 'fabi')
+    expect(sala().prontos).toEqual(['FAB'])
+    expect(() => comecarRodadaSemQuemFalta(b, 'L', 'lu')).toThrow('Só o criador')
+    expect(() => comecarRodadaSemQuemFalta(b, 'L', 'fabi')).toThrow('1 minuto')
+    // A Lu chega: todos prontos, contagem de 4 s
+    marcarProntoRodada(b, 'L', true, 'lu')
+    expect(sala().comecou).toBe(false)
+    expect(() => marcarProntoRodada(b, 'L', false, 'lu')).toThrow('já começou')
+    vi.advanceTimersByTime(4000)
+    expect(sala().comecou).toBe(true)
+    registrarPartida(b, jogoDaFabi.id, r, 'fabi')
+
+    // Rodada seguinte: a Lu some; depois de 1 minuto a Fabi (pronta) comeca sem ela
+    const todas = b.partidas!.filter((p) => p.rodada === 1)
+    for (const p of todas.filter((x) => x.status !== 'encerrada' && [x.mandanteId, x.visitanteId].includes('LAN'))) registrarPartida(b, p.id, resultado(p, b.partidas!), 'fabi')
+    const tecnico = (p: Partida) => ['FAB', 'LAN'].includes(p.mandanteId) || ['FAB', 'LAN'].includes(p.visitanteId)
+    concluirRodada(b, 'L', 1, todas.filter((p) => !tecnico(p)).map((p) => ({ partidaId: p.id, resultado: resultado(p, b.partidas!) })), 'fabi')
+    expect(sala().rodada).toBe(2)
+    expect(sala().prontos).toEqual([])
+    marcarProntoRodada(b, 'L', true, 'fabi')
+    vi.advanceTimersByTime(60_000)
+    comecarRodadaSemQuemFalta(b, 'L', 'fabi')
+    vi.advanceTimersByTime(4000)
+    expect(sala().comecou).toBe(true)
   })
 })

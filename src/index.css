@@ -506,3 +506,48 @@ body {
     animation: none;
   }
 }
+
+/* A Gazeta da Rodada (pedido do dono em 2026-12-19: "mais cara de jornal"): papel-jornal amarelado
+   com grao, tinta preta, cabecalho com fios duplos, colunas com fio entre elas e capitular. E um
+   objeto fisico: as mesmas cores no Modo Dia e no Modo Noite (contraste AA nos dois). */
+.jornal {
+  background-color: #f1e7cc;
+  background-image:
+    radial-gradient(rgba(60, 40, 10, 0.07) 1px, transparent 1px),
+    linear-gradient(to bottom, rgba(255, 255, 255, 0.35), rgba(160, 120, 50, 0.08));
+  background-size: 5px 5px, 100% 100%;
+  color: #1c1810;
+  border: 4px solid #1c1810;
+  box-shadow: 0 0 0 4px var(--sombra), 6px 6px 0 4px var(--sombra-caixa);
+}
+.jornal-cabeca {
+  font-family: var(--font-titulo);
+  letter-spacing: 0.04em;
+  line-height: 0.9;
+}
+.jornal-fio-duplo {
+  border-top: 4px solid #1c1810;
+  border-bottom: 4px solid #1c1810;
+  box-shadow: inset 0 2px 0 #f1e7cc, inset 0 -2px 0 #f1e7cc, inset 0 4px 0 #1c1810, inset 0 -4px 0 #1c1810;
+}
+.jornal-colunas {
+  column-gap: 1.25rem;
+  column-rule: 2px solid rgba(28, 24, 16, 0.55);
+}
+.jornal-texto {
+  text-align: justify;
+  hyphens: auto;
+}
+.jornal-capitular::first-letter {
+  float: left;
+  font-family: var(--font-titulo);
+  font-size: 3.4em;
+  line-height: 0.8;
+  padding: 0.05em 0.12em 0 0;
+}
+.jornal-foto {
+  background-color: #d9ccaa;
+  background-image: radial-gradient(rgba(28, 24, 16, 0.22) 1.2px, transparent 1.4px);
+  background-size: 4px 4px;
+  border: 3px solid #1c1810;
+}

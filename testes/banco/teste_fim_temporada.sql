@@ -97,6 +97,13 @@ end;
 $$;
 grant usage on schema teste to authenticated;
 grant execute on function teste.placar_fim(public.partidas) to authenticated;
+-- O teste nao espera a contagem 3, 2, 1 da Sala da Rodada: adianta o relogio da sala atual.
+create or replace function teste.liberar_rodada(p_liga uuid) returns void language sql security definer as $$
+  update public.rodadas_sala s set comeca_em = clock_timestamp() - interval '1 second'
+  from public.ligas l where l.id = p_liga and s.liga_id = l.id and s.temporada = l.temporada_atual
+    and s.rodada = l.rodada_atual and s.comeca_em > clock_timestamp() - interval '1 second';
+$$;
+grant execute on function teste.liberar_rodada(uuid) to authenticated;
 
 -- 1. Antes do fim, ninguem aposenta nem vira a temporada
 set role authenticated;
@@ -113,10 +120,22 @@ declare
   v_r integer;
   v_p public.partidas;
   v_ia jsonb;
+  v_dono uuid;
   v_volta integer := 0;
 begin
   while (select status from public.ligas where id = v_liga) = 'temporada' and v_volta < 80 loop
     v_r := (select rodada_atual from public.ligas where id = v_liga);
+    -- Sala da Rodada: cada tecnico com jogo clica em "Estou pronto"
+    for v_dono in
+      select distinct c.dono_id from public.partidas p join public.ligas l on l.id = p.liga_id
+      join public.clubes c on c.id in (p.mandante_id, p.visitante_id) and c.dono_id is not null
+      where p.liga_id = v_liga and p.temporada = l.temporada_atual and p.rodada = v_r and p.status <> 'encerrada'
+    loop
+      perform teste.como(v_dono::text);
+      perform public.marcar_pronto_rodada(v_liga, true);
+    end loop;
+    perform teste.como('00000000-0000-0000-0000-000000000081');
+    perform teste.liberar_rodada(v_liga);
     for v_p in
       select p.* from public.partidas p join public.ligas l on l.id = p.liga_id
       where p.liga_id = v_liga and p.temporada = l.temporada_atual and p.rodada = v_r and p.status <> 'encerrada'

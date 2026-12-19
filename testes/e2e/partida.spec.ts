@@ -63,6 +63,18 @@ test('prancheta tática e amistoso ao vivo até o pós-jogo (com pênaltis se em
   await expect(page.getByRole('img', { name: /Radar de posicionamento/ })).toHaveCount(0)
   await page.getByRole('group', { name: 'Velocidade' }).getByRole('button', { name: 'Turbo' }).click()
 
+  // Prancheta ao vivo (so para este jogo): troca de posicao entre dois titulares
+  await page.getByRole('button', { name: /Prancheta ao vivo/ }).click()
+  const prancheta = page.getByRole('dialog', { name: 'Prancheta ao vivo' })
+  const emCampo = prancheta.getByRole('region', { name: 'Em campo' }).getByRole('button')
+  await emCampo.nth(9).click()
+  await emCampo.nth(10).click()
+  await expect(prancheta.getByRole('status')).toContainText(/trocaram de posição/)
+  await expect(prancheta.getByRole('region', { name: 'Capitão e batedores ao vivo' })).toBeVisible()
+  await prancheta.getByRole('button', { name: /Voltar ao jogo/ }).click()
+  await expect(prancheta).toHaveCount(0)
+  await expect(page.getByRole('region', { name: 'Narração' })).toContainText(/vai para/, { timeout: 15_000 })
+
   // Carta de grito e postura ao vivo
   await page.getByRole('group', { name: 'Postura ao vivo' }).getByRole('button', { name: 'Defensivo' }).click()
   await expect(page.getByRole('group', { name: 'Postura ao vivo' }).getByRole('button', { name: 'Defensivo' })).toHaveAttribute('aria-pressed', 'true')

@@ -46,6 +46,7 @@ import {
 } from './penaltis'
 import { EFEITOS_TATICA, NOME_POSTURA, lerTatica, type Tatica } from './tatica'
 import type {
+  Batedores,
   Acao,
   CartaTatica,
   Comando,
@@ -199,6 +200,8 @@ export interface Motor {
   emCampo(time: Lado): ReadonlyArray<Readonly<EmCampoPublico>>
   banco(time: Lado): readonly JogadorPartida[]
   tatica(time: Lado): Tatica
+  /** Capitao e batedores valendo agora (a Prancheta ao vivo muda so para este jogo). */
+  batedores(time: Lado): Batedores
   estatisticas(): [Estatisticas, Estatisticas]
   eventos(): readonly Evento[]
   cargasRestantes(time: Lado): number
@@ -445,8 +448,8 @@ export function criarMotor(times: [TimePartida, TimePartida], ctx: ContextoParti
     if (resultado === 'fora') return rngV.chance(0.55) ? { x: 50 + lado * (6.2 + rngV.proximo() * 7), z: alturaNoGol * 0.6 } : { x: 50 + lado * rngV.proximo() * 5, z: 2.7 + rngV.proximo() * 2.5 }
     return { x: 50, z: 0.3 }
   }
-  const gravarChute = (atirador: EmCampo, l: Lado, cabeca: boolean, resultado: ResultadoChute, bloqueador: EmCampo | null = null, destino = destinoChute(resultado, cabeca)) => {
-    gravar({ a: 'chute', jogadorId: atirador.j.id, goleiroId: goleiro(outro(l)).j.id, cabeca, resultado, destino, bloqueadorId: bloqueador?.j.id ?? null })
+  const gravarChute = (atirador: EmCampo, l: Lado, cabeca: boolean, resultado: ResultadoChute, bloqueador: EmCampo | null = null, destino = destinoChute(resultado, cabeca), mergulhoX?: number) => {
+    gravar({ a: 'chute', jogadorId: atirador.j.id, goleiroId: goleiro(outro(l)).j.id, cabeca, resultado, destino, bloqueadorId: bloqueador?.j.id ?? null, ...(mergulhoX === undefined ? {} : { mergulhoX }) })
     if (resultado === 'defesa') segura(goleiro(outro(l)))
     else if (resultado === 'bloqueio') segura(null)
     else {
@@ -463,6 +466,8 @@ export function criarMotor(times: [TimePartida, TimePartida], ctx: ContextoParti
     if (r === 'travessao') return { x: 50 + lado * 3, z: 2.44 }
     return { x: 50 + lado * 3.8, z }
   }
+  /** Canto em que o goleiro pulou (a zona dele tambem e vista de tras do batedor). */
+  const mergulhoPenalti = (l: Lado, zona: Zona): number => 50 + (zona.startsWith('esq') ? -1 : zona.startsWith('dir') ? 1 : 0) * (l === 0 ? 1 : -1) * 3.8
 
   /** Ponto absoluto (mandante ataca para y = 100). */
   const pontoDe = (p: EmCampo): Ponto => (p.time === 0 ? { x: p.vaga.x, y: 100 - p.vaga.y } : { x: 100 - p.vaga.x, y: p.vaga.y })
@@ -797,7 +802,7 @@ export function criarMotor(times: [TimePartida, TimePartida], ctx: ContextoParti
     b.finalizacoes++
     const pt = pontoAtaque(l, 50, 97)
     gravar({ a: 'bola_parada', tipo: 'penalti', time: l, batedorId: b.j.id, ponto: pontoAtaque(l, 50, 89) })
-    gravarChute(b, l, false, r.resultado, null, destinoPenalti(l, eb.zona, r.resultado))
+    gravarChute(b, l, false, r.resultado, null, destinoPenalti(l, eb.zona, r.resultado), mergulhoPenalti(l, eg.zona))
     if (r.resultado === 'gol') {
       t[l].stats.noAlvo++
       t[l].stats.xg += 0.76
@@ -1312,7 +1317,7 @@ export function criarMotor(times: [TimePartida, TimePartida], ctx: ContextoParti
     const ctxP = contextoDaCobranca(disputa, vez, ctx.clima.tempo, ctx.importancia === 'mata_mata')
     const r = resolverCobranca(cobrador(b), cobrador(g), eb, eg, ctxP, rngPen)
     gravar({ a: 'bola_parada', tipo: 'penalti', time: vez, batedorId: b.j.id, ponto: pontoAtaque(0, 50, 89) })
-    gravar({ a: 'chute', jogadorId: b.j.id, goleiroId: g.j.id, cabeca: false, resultado: r.resultado, destino: destinoPenalti(0, eb.zona, r.resultado), bloqueadorId: null })
+    gravar({ a: 'chute', jogadorId: b.j.id, goleiroId: g.j.id, cabeca: false, resultado: r.resultado, destino: destinoPenalti(0, eb.zona, r.resultado), bloqueadorId: null, mergulhoX: mergulhoPenalti(0, eg.zona) })
     disputa = registrarCobranca(disputa, { time: vez, batedorId: b.j.id, batedorNome: b.j.nome, goleiroId: g.j.id, escolhaBatedor: eb, escolhaGoleiro: eg, resultado: r.resultado })
     if (r.resultado === 'defesa') g.nota += 0.4
     if (r.resultado !== 'gol') b.nota -= 0.4
@@ -1475,6 +1480,25 @@ export function criarMotor(times: [TimePartida, TimePartida], ctx: ContextoParti
         if (!disputa) return 'Mind games só na disputa de pênaltis.'
         disputa = usarMindGame(disputa, c.time, c.mindGame)
         return null
+      case 'trocar_posicao': {
+        if (fase === 'penaltis') return 'Na disputa de pênaltis não dá para mudar posições.'
+        const a = ativos(c.time).find((p) => p.j.id === c.a)
+        const b = ativos(c.time).find((p) => p.j.id === c.b)
+        if (!a || !b || a === b) return 'Escolha dois jogadores em campo.'
+        const vaga = a.vaga
+        a.vaga = b.vaga
+        b.vaga = vaga
+        a.fam = FATOR_FAMILIARIDADE[familiaridade(a.j.posicao, a.vaga.posicao, a.j.ficha)]
+        b.fam = FATOR_FAMILIARIDADE[familiaridade(b.j.posicao, b.vaga.posicao, b.j.ficha)]
+        evento('tatica', c.time, dizer('tatica', { time: tv.base.nome, detalhe: `${a.j.nome} vai para ${a.vaga.posicao} e ${b.j.nome} para ${b.vaga.posicao}` }), null, null, bola)
+        return null
+      }
+      case 'batedores': {
+        const ids = new Set([...tv.emCampo.map((p) => p.j.id), ...tv.banco.map((j) => j.id)])
+        for (const id of Object.values(c.batedores)) if (id && !ids.has(id)) return 'Esse jogador não está no seu time.'
+        tv.base = { ...tv.base, batedores: { ...tv.base.batedores, ...c.batedores } }
+        return null
+      }
     }
   }
 
@@ -1513,6 +1537,7 @@ export function criarMotor(times: [TimePartida, TimePartida], ctx: ContextoParti
     emCampo: (l) => t[l].emCampo.filter((p) => !p.saiu).map(publico),
     banco: (l) => t[l].banco,
     tatica: (l) => t[l].tatica,
+    batedores: (l) => t[l].base.batedores,
     estatisticas: () => [{ ...t[0].stats }, { ...t[1].stats }],
     eventos: () => eventos,
     cargasRestantes: (l) => B.carta.cargasPorTempo - t[l].cargasUsadas[metade()],

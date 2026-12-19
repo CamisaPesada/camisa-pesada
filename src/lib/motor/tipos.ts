@@ -105,6 +105,10 @@ export type Comando =
   | { tipo: 'penalti_goleiro'; time: Lado; escolha: EscolhaGoleiro }
   | { tipo: 'ordem_penaltis'; time: Lado; ordem: string[] }
   | { tipo: 'mind_game'; time: Lado; mindGame: MindGame }
+  /** Prancheta ao vivo: troca as vagas de dois jogadores em campo (vale so neste jogo). */
+  | { tipo: 'trocar_posicao'; time: Lado; a: string; b: string }
+  /** Prancheta ao vivo: capitao e batedores deste jogo. */
+  | { tipo: 'batedores'; time: Lado; batedores: Partial<Batedores> }
 
 export type TipoEvento =
   | 'inicio'
@@ -191,7 +195,17 @@ export type Acao =
    * Finalizacao. destino.x = onde a bola cruza a linha do gol (mesma escala de largura de Ponto) e
    * destino.z = altura em metros. Bloqueio para no bloqueador; defesa para nas maos do goleiro.
    */
-  | { a: 'chute'; jogadorId: string; goleiroId: string; cabeca: boolean; resultado: ResultadoChute; destino: { x: number; z: number }; bloqueadorId: string | null }
+  | {
+      a: 'chute'
+      jogadorId: string
+      goleiroId: string
+      cabeca: boolean
+      resultado: ResultadoChute
+      destino: { x: number; z: number }
+      bloqueadorId: string | null
+      /** So no penalti: para onde o goleiro pulou (x na largura do campo, 0 a 100), a escolha do duelo. */
+      mergulhoX?: number
+    }
   /** Apito do arbitro (o jogo para). */
   | { a: 'apito'; motivo: 'falta' | 'impedimento' | 'penalti'; jogadorId: string | null; vitimaId: string | null }
   | { a: 'cartao'; jogadorId: string; cor: 'amarelo' | 'vermelho' }

@@ -3,7 +3,7 @@
 import { describe, expect, it } from 'vitest'
 import { criarMotor, type Motor } from '../motor/partida'
 import { contextoDeTeste, timeDeTeste } from '../motor/paraTestes'
-import type { Acao } from '../motor/tipos'
+import type { Acao, Lado } from '../motor/tipos'
 import { Transmissao, type EstadoDosTimes, type InfoJogador } from './coreografia'
 import { COMPRIMENTO, LARGURA, MEIO_GOL, MEIO_Z, distancia, golAtacado } from './geometria'
 
@@ -194,6 +194,53 @@ describe('transmissao (coreografia)', { timeout: 120_000 }, () => {
       const naArea = j.x > COMPRIMENTO - 16.5 && Math.abs(j.z - MEIO_Z) < 20.16
       expect(naArea).toBe(false)
     }
+  })
+})
+
+describe('transmissao: disputa de penaltis', () => {
+  it('as cobrancas dos dois times vao para o gol da direita, no canto escolhido, e o goleiro pula para o canto dele', () => {
+    const times = [timeDeTeste('AAA', 64), timeDeTeste('BBB', 66)] as const
+    const m = criarMotor([times[0], times[1]], contextoDeTeste(7, { soPenaltis: true, decisao: { prorrogacao: false, penaltis: true, agregado: [0, 0] } }))
+    const info = new Map<string, InfoJogador>()
+    for (const l of [0, 1] as const) for (const j of [...times[l].titulares, ...times[l].reservas]) info.set(j.id, { id: j.id, time: l, velocidade: j.ficha.velocidade })
+    const estado = (): EstadoDosTimes => ({ emCampo: [m.emCampo(0), m.emCampo(1)], taticas: [m.tatica(0), m.tatica(1)], disputa: m.estado().fase === 'penaltis' })
+    const tv = new Transmissao(info, estado())
+    const cobrancas: Lado[] = []
+    while (!m.terminou()) {
+      m.avancar()
+      const roteiro = [...m.roteiro()]
+      tv.carregar(roteiro, estado())
+      let feitas = 0
+      let tempo = 0
+      while (!tv.terminou() && tempo < 60) {
+        tv.atualizar(DT)
+        tempo += DT
+        while (feitas < tv.concluidas) {
+          const a = roteiro[feitas++]
+          if (a.a !== 'chute' || !estado().disputa) continue
+          const q = tv.quadro()
+          const time = q.jogadores.find((j) => j.id === a.jogadorId)?.time
+          if (time === undefined) continue
+          cobrancas.push(time)
+          // Mergulho gravado no roteiro e o goleiro na linha do gol da direita
+          expect(a.mergulhoX).toBeDefined()
+          const g = q.jogadores.find((j) => j.id === a.goleiroId)
+          expect(COMPRIMENTO - (g?.x ?? 0)).toBeLessThan(3)
+          if (a.resultado === 'gol') {
+            // A bola esta dentro do gol da direita, do lado do canto (vista de tras do batedor: esquerda = z menor)
+            expect(q.bola.x).toBeGreaterThan(COMPRIMENTO - 0.5)
+            expect(Math.sign(Math.round(q.bola.z - MEIO_Z))).toBe(Math.sign(Math.round(a.destino.x - 50)))
+          }
+          if (a.resultado !== 'defesa' && a.mergulhoX !== 50) {
+            // Fora da defesa, o goleiro termina do lado que escolheu
+            expect(Math.sign((g?.z ?? MEIO_Z) - MEIO_Z)).toBe(Math.sign((a.mergulhoX ?? 50) - 50))
+          }
+          expect(q.penalti?.gol).toBe(COMPRIMENTO)
+        }
+      }
+    }
+    expect(cobrancas).toContain(0)
+    expect(cobrancas).toContain(1)
   })
 })
 

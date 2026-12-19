@@ -834,6 +834,14 @@ export class CenaTransmissao {
     let elevacao: number
     let largura: number
     let fov: number
+    if (q.penalti && modo !== 'tatica') {
+      // Atras do batedor, um pouco acima e para o lado da camera: a mesma vista do duelo
+      const s = Math.sign(q.penalti.gol - q.penalti.marca) || 1
+      const alvoP = new Vector3(q.penalti.gol - s * 2, 1.1, MEIO_Z)
+      const posP = new Vector3(q.penalti.marca - s * 12, 4.6, MEIO_Z + 3.5)
+      this.moverCamera(alvoP, posP, 30, dt, 3)
+      return
+    }
     if (modo === 'tatica') {
       alvo = new Vector3(MEIO_X, 0, MEIO_Z + 2)
       elevacao = 52
@@ -856,7 +864,11 @@ export class CenaTransmissao {
     const distancia = alturaVisivel / (2 * Math.tan(fovRad / 2))
     const e = (elevacao * Math.PI) / 180
     const pos = new Vector3(alvo.x, alvo.y + Math.sin(e) * distancia, alvo.z + Math.cos(e) * distancia)
-    const suave = this.iniciouCamera ? 1 - Math.exp(-dt * (modo === 'bola' ? 5 : 2.6)) : 1
+    this.moverCamera(alvo, pos, fov, dt, modo === 'bola' ? 5 : 2.6)
+  }
+
+  private moverCamera(alvo: Vector3, pos: Vector3, fov: number, dt: number, rapidez: number) {
+    const suave = this.iniciouCamera ? 1 - Math.exp(-dt * rapidez) : 1
     this.iniciouCamera = true
     this.alvo.lerp(alvo, suave)
     this.posicao.lerp(pos, suave)

@@ -18,7 +18,7 @@ test('criar liga, importar jogadores, assumir vagas e navegar pela sede', async 
   await page.locator('#pin').fill('12')
   await page.getByRole('button', { name: /Entrar em Campo/ }).click()
   await expect(page.getByText('O PIN precisa ter 4 números.')).toBeVisible()
-  await entrar(page, 'Zeca', '1234')
+  await entrar(page, 'Zeca', '1234', { fecharBoasVindas: false })
 
   // --- Criar liga ---
   await page.getByRole('button', { name: /Criar Nova Liga/ }).click()
@@ -70,6 +70,11 @@ test('criar liga, importar jogadores, assumir vagas e navegar pela sede', async 
 
   // --- Forja do Clube: passo 1 (nome e cidade) assina o contrato ---
   await expect(page).toHaveURL(/#\/forja\//)
+  // Boas-vindas: o clube conquistou o direito de comecar na Serie C
+  const boasVindas = page.getByRole('dialog', { name: /^Bem-vindo à/ })
+  await expect(boasVindas).toContainText('conquistou o direito de começar na Série C')
+  await boasVindas.getByRole('button', { name: 'Vamos nessa!' }).click()
+  await expect(boasVindas).toHaveCount(0)
   await expect(page.getByText(`Seu clube entra no lugar do ${clubeQueSai}`, { exact: false })).toBeVisible()
   await canvasDesenhado(page, 'Escudo do clube')
   await page.locator('#forja-nome').fill('Tubarões da Ilha')

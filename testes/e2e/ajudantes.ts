@@ -11,7 +11,11 @@ export function vigiarErros(pagina: Page, nome = 'pagina'): string[] {
 }
 
 /** Faz login com apelido e PIN e espera o painel de ligas. */
-export async function entrar(pagina: Page, apelido: string, pin: string): Promise<void> {
+export async function entrar(pagina: Page, apelido: string, pin: string, opcoes: { fecharBoasVindas?: boolean } = {}): Promise<void> {
+  // Boas-vindas da liga (uma vez por liga): fecha sozinho quando estiver na frente de um clique
+  if (opcoes.fecharBoasVindas !== false) await pagina.addLocatorHandler(pagina.getByRole('dialog', { name: /^Bem-vindo à/ }), async () => {
+    await pagina.getByRole('button', { name: 'Vamos nessa!' }).click()
+  })
   await pagina.locator('#apelido').fill(apelido)
   await pagina.locator('#pin').fill(pin)
   await pagina.getByRole('button', { name: /Entrar em Campo/ }).click()

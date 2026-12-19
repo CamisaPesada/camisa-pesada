@@ -1,4 +1,5 @@
 // Barra Superior Fixa da Sede: escudo, nome, divisao, posicao, caixa, moral, ?, som e Modo Noite.
+import { MarcaJogo } from '../../componentes/Marca'
 import { COR_SELO_DIVISAO, dicaDaDivisao } from '../../lib/divisoes'
 import { HelpCircle, Volume2, VolumeX } from 'lucide-react'
 import { BarraPixel } from '../../componentes/BarraPixel'
@@ -28,6 +29,7 @@ export function BarraSuperior({ clube, liga, posicao }: Props) {
     <header className="relative z-30 border-b-4 sm:sticky sm:top-0 border-sombra bg-noite-2 shadow-[0_4px_0_var(--sombra)]">
       <div className="mx-auto flex max-w-7xl flex-wrap items-center gap-x-5 gap-y-2 px-3 py-2 sm:px-6">
         <div className="flex min-w-0 items-center gap-3">
+          <MarcaJogo className="hidden border-r-4 border-sombra/40 pr-3 lg:flex" />
           <EscudoPixel escudo={clube.escudo} escala={2} titulo={`Escudo do ${clube.nome}`} />
           <div className="min-w-0">
             <p className="titulo-pixel truncate text-[20px] text-ouro sm:text-[30px]">{clube.nome}</p>
