@@ -394,3 +394,13 @@
 * Sintoma: na troca, o jogador andava ate a lateral de baixo da tela e o reserva surgia ali, mas os bancos ficam do outro lado do campo.
 * Causa Raiz: o ponto de saida da coreografia foi escrito antes de os bancos existirem na cena, e ninguem conferiu os dois juntos.
 * Regra Preventiva: pontos fixos do campo usados pela coreografia e pela cena (banco, area tecnica, placa) vem de uma funcao unica (`pontoDoBanco`) e tem teste de posicao.
+
+### [2026-12-19] - Replay curto saia um quadro adiantado
+* Sintoma: o replay que comeca no meio do minuto (uns segundos antes do chute) andava diferente do lance ao vivo (bola 0,7 m fora do caminho).
+* Causa Raiz: a fotografia do marco era tirada no comeco da acao, no meio do quadro: o relogio ja tinha andado e a acao nova ganhava um tique a mais no replay.
+* Regra Preventiva: o marco do replay e tirado no fim do quadro em que a acao emendada comecou (`marcoPendente`), e o teste compara o replay com o ao vivo quadro a quadro (diferenca zero).
+
+### [2026-12-19] - Formatador de fora reescreveu um arquivo inteiro
+* Sintoma: um `npx prettier --write` trocou o estilo de 600 linhas de teste (ponto e virgula, quebras).
+* Causa Raiz: o projeto nao usa prettier; o npx baixou a ferramenta e aplicou o padrao dela.
+* Regra Preventiva: so rodar as ferramentas que estao no `package.json` (oxlint, tsc, vitest, playwright). Se um arquivo for reformatado por engano, voltar com `git checkout` antes de seguir.

@@ -291,3 +291,52 @@ describe('transmissao: icones de status sem adiantar o lance', () => {
     expect(conferidos).toBeGreaterThan(1000)
   })
 })
+
+describe('transmissao: replay curto', () => {
+  /** Joga ate achar um minuto com gol; devolve o roteiro, a acao do gol e o quadro a quadro ao vivo. */
+  function minutoComGol() {
+    for (let seed = 1; seed <= 8; seed++) {
+      const { m, tv, estado } = montar(seed)
+      while (!m.terminou()) {
+        const novos = m.avancar()
+        const roteiro = m.roteiro()
+        tv.carregar(roteiro, estado())
+        const aoVivo: { t: number; x: number; z: number }[] = []
+        assistir(tv, roteiro, () => {}, () => {
+          const q = tv.quadro()
+          aoVivo.push({ t: tv.fotografia().relogio, x: q.bola.x, z: q.bola.z })
+        })
+        const gol = novos.find((e) => e.tipo === 'gol' && e.acao !== undefined)
+        if (gol?.acao !== undefined) return { tv, roteiro, estado: estado(), acao: gol.acao, aoVivo }
+      }
+    }
+    throw new Error('nenhum gol em 8 jogos')
+  }
+
+  it('comeca uns segundos antes do gol e repete exatamente o que passou ao vivo dali em diante', () => {
+    const { tv, roteiro, estado, acao, aoVivo } = minutoComGol()
+    const marco = tv.marcoAntes(acao - 1, 5.5)
+    expect(marco).not.toBeNull()
+    if (!marco) return
+    expect(marco.indice).toBeLessThanOrEqual(acao - 1)
+    const replay = new Transmissao(new Map(), estado)
+    replay.restaurar(marco.foto, roteiro, estado, marco.indice)
+    let comparados = 0
+    let maior = 0
+    let naRede = false
+    for (let i = 0; i < 600 && replay.concluidas < acao + 1; i++) {
+      replay.atualizar(DT)
+      const t = replay.fotografia().relogio
+      const vivo = aoVivo.find((f) => Math.abs(f.t - t) < 1e-9)
+      const q = replay.quadro()
+      if (replay.concluidas >= acao && Math.min(q.bola.x, COMPRIMENTO - q.bola.x) < 3) naRede = true
+      if (!vivo) continue
+      maior = Math.max(maior, Math.hypot(q.bola.x - vivo.x, q.bola.z - vivo.z))
+      comparados++
+    }
+    expect(comparados).toBeGreaterThan(30)
+    // Igual ao vivo, quadro a quadro, e a bola termina no gol
+    expect(maior).toBeLessThan(1e-6)
+    expect(naRede).toBe(true)
+  })
+})

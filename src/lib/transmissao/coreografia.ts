@@ -201,6 +201,10 @@ export class Transmissao {
   private cartao: { cor: 'amarelo' | 'vermelho'; ate: number } | null = null
   /** Placa do 4o arbitro na troca (quem sai e quem entra). */
   private placa: PlacaTroca | null = null
+  /** Fotografia do comeco de cada acao do roteiro atual (o replay comeca uns segundos antes do lance). */
+  private marcos: { indice: number; relogio: number; foto: Fotografia }[] = []
+  /** Acao que comecou neste quadro, emendada na anterior (o marco e tirado no fim do quadro). */
+  private marcoPendente: number | null = null
   /** Ordem gritada pelo tecnico na beira do campo. */
   private grito: { time: Lado; texto: string; ate: number } | null = null
   private relogio = 0
@@ -224,6 +228,8 @@ export class Transmissao {
   carregar(roteiro: readonly Acao[], estado: EstadoDosTimes): void {
     this.estado = estado
     this.roteiro = roteiro
+    this.marcos = []
+    this.marcoPendente = null
     this.indice = 0
     this.concluidas = 0
     this.exec = null
@@ -314,12 +320,20 @@ export class Transmissao {
         this.exec = null
         this.indice++
         this.concluidas = this.indice
-        if (this.indice < this.roteiro.length) this.comecar()
+        if (this.indice < this.roteiro.length) {
+          this.comecar()
+          this.marcoPendente = this.indice
+        }
       }
     } else if (this.indice >= this.roteiro.length) this.respiro += passo
     this.moverBola(passo)
     this.moverAtores(passo)
     this.moverArbitro(passo)
+    // Marco do replay: tudo como estava no fim do quadro em que a acao comecou (ela ainda nao andou)
+    if (this.marcoPendente !== null) {
+      if (this.marcoPendente === this.indice && !this.marcos.some((m) => m.indice === this.indice)) this.marcos.push({ indice: this.indice, relogio: this.relogio, foto: this.fotografia() })
+      this.marcoPendente = null
+    }
   }
 
   quadro(): QuadroTransmissao {
@@ -372,7 +386,7 @@ export class Transmissao {
   }
 
   /** Volta para uma fotografia (replay) e carrega o roteiro daquele passo (com o time de depois dele). */
-  restaurar(f: Fotografia, roteiro: readonly Acao[], estado: EstadoDosTimes = f.estado): void {
+  restaurar(f: Fotografia, roteiro: readonly Acao[], estado: EstadoDosTimes = f.estado, inicio = 0): void {
     this.atores = new Map(f.atores.map((a) => [a.id, { ...a, pos: { ...a.pos }, frente: { ...a.frente } }]))
     const voo = f.bola.voo
     this.bola = { pos: { ...f.bola.pos }, y: f.bola.y, dono: f.bola.dono, voo: voo ? { ...voo, de: { ...voo.de }, para: { ...voo.para } } : null, ultimoTime: f.bola.ultimoTime }
@@ -386,6 +400,21 @@ export class Transmissao {
     this.balao = null
     this.cartao = null
     this.carregar(roteiro, estado)
+    // Replay curto: a fotografia e do comeco da acao `inicio`, entao o roteiro segue dali
+    this.indice = inicio
+    this.concluidas = inicio
+  }
+
+  /**
+   * Ponto de partida do replay: o comeco da acao mais perto de `segundos` antes da acao `indice` (do roteiro
+   * que esta carregado). Null se essa acao ainda nao foi mostrada.
+   */
+  marcoAntes(indice: number, segundos: number): { foto: Fotografia; indice: number } | null {
+    const alvo = this.marcos.find((m) => m.indice === indice)
+    if (!alvo || this.marcos.length === 0) return null
+    let melhor = this.marcos[0]
+    for (const m of this.marcos) if (m.indice <= indice && m.relogio <= alvo.relogio - segundos) melhor = m
+    return { foto: melhor.foto, indice: melhor.indice }
   }
 
   // ---------------------------------------------------------------- atores

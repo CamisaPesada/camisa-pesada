@@ -31,7 +31,23 @@ interface Lance {
   foto: Fotografia
   roteiro: readonly Acao[]
   estado: EstadoDosTimes
+  /** Acao em que a fotografia foi tirada (o replay comeca dali). */
+  inicio: number
+  /** O replay termina quando essa quantidade de acoes ja passou (null = o roteiro todo). */
+  ate: number | null
 }
+
+/** Lance notavel ainda passando na tela: vira replay quando a animacao chega no fim. */
+interface LancePendente {
+  foto: Fotografia
+  roteiro: readonly Acao[]
+  estado: EstadoDosTimes
+  /** Quantas acoes precisam passar para o lance (gol, trave, defesa) aparecer. */
+  alvo: number | null
+}
+
+/** O replay comeca uns segundos antes do chute, como na TV. */
+const SEGUNDOS_ANTES_DO_LANCE = 5.5
 
 interface Gravacao {
   passo: number
@@ -126,6 +142,7 @@ export function usePartidaAoVivo(
   const [emReplay, setEmReplay] = useState(false)
   // Replay: o ultimo lance que vale rever (gol, trave, defesa) e para onde voltar depois dele
   const notavel = useRef<Lance | null>(null)
+  const pendente = useRef<LancePendente | null>(null)
   const retorno = useRef<Lance | null>(null)
   const replayPedido = useRef(false)
   const golRepetido = useRef(true)
@@ -151,9 +168,11 @@ export function usePartidaAoVivo(
     const estado = estadoDosTimes(motor)
     const roteiro = motor.roteiro()
     tv.carregar(roteiro, estado)
-    if (novos.some((e) => e.tipo === 'gol' || e.tipo === 'trave' || e.tipo === 'defesa')) {
-      notavel.current = { foto, roteiro, estado }
-      setTemReplay(true)
+    const notaveis = novos.filter((e) => e.tipo === 'gol' || e.tipo === 'trave' || e.tipo === 'defesa')
+    if (notaveis.length > 0) {
+      // O gol manda; sem gol, o ultimo lance notavel do minuto
+      const principal = notaveis.find((e) => e.tipo === 'gol') ?? notaveis[notaveis.length - 1]
+      pendente.current = { foto, roteiro, estado, alvo: principal.acao ?? null }
     }
     golRepetido.current = !novos.some((e) => e.tipo === 'gol')
     setUltimos(novos)
@@ -183,7 +202,7 @@ export function usePartidaAoVivo(
 
   /** Pede o replay do ultimo lance notavel: comeca quando o lance que esta passando terminar. */
   const replay = useCallback(() => {
-    if (notavel.current) replayPedido.current = true
+    if (notavel.current || pendente.current) replayPedido.current = true
   }, [])
 
   // O laco da transmissao le sempre os valores mais novos (sem recriar o requestAnimationFrame)
@@ -211,7 +230,23 @@ export function usePartidaAoVivo(
         resta -= passo
       }
       if (tv.concluidas !== v.concluidas) setConcluidas(tv.concluidas)
-      let acabou = tv.terminou()
+      // O replay acaba logo depois do lance (nao repete o resto do minuto)
+      const ate = notavel.current?.ate
+      let acabou = tv.terminou() || (repetindo && ate != null && tv.concluidas >= ate)
+      // Fim de um lance notavel ao vivo: o replay vai comecar uns segundos antes dele
+      if (acabou && !repetindo && pendente.current) {
+        const p = pendente.current
+        const marco = p.alvo !== null && p.alvo > 0 ? tv.marcoAntes(p.alvo - 1, SEGUNDOS_ANTES_DO_LANCE) : null
+        notavel.current = {
+          foto: marco?.foto ?? p.foto,
+          roteiro: p.roteiro,
+          estado: p.estado,
+          inicio: marco?.indice ?? 0,
+          ate: p.alvo !== null ? Math.min(p.roteiro.length, p.alvo + 1) : null,
+        }
+        pendente.current = null
+        setTemReplay(true)
+      }
       if (acabou && repetindo && retorno.current) {
         // Fim do replay: volta para o fim do lance em que o jogo estava
         tv.restaurar(retorno.current.foto, retorno.current.roteiro, retorno.current.estado)
@@ -227,8 +262,8 @@ export function usePartidaAoVivo(
         if (golAgora) golRepetido.current = true
         if ((replayPedido.current || golAgora) && notavel.current) {
           replayPedido.current = false
-          retorno.current = { foto: tv.fotografia(), roteiro: motor.roteiro(), estado: estadoDosTimes(motor) }
-          tv.restaurar(notavel.current.foto, notavel.current.roteiro, notavel.current.estado)
+          retorno.current = { foto: tv.fotografia(), roteiro: motor.roteiro(), estado: estadoDosTimes(motor), inicio: 0, ate: null }
+          tv.restaurar(notavel.current.foto, notavel.current.roteiro, notavel.current.estado, notavel.current.inicio)
           setEmReplay(true)
           setConcluidas(0)
           acabou = false
