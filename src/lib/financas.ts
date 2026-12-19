@@ -3,10 +3,10 @@
 // mais temporadas. Dinheiro sempre inteiro (Regra R2.6). O motor de rodadas (Marco 5) chama
 // processarRodadaFinanceira depois de cada jogo; o banco repete as mesmas contas em SQL
 // (processar_financas_rodada) e o teste de banco confere que os dois batem.
-import { arredondarDinheiro } from './economia'
+import { arredondarDinheiro, INCREMENTO_LANCE } from './economia'
 import { MINIMO_POSICAO } from './mercado'
 import { NIVEL_MAXIMO_ESTADIO, problemaNaObra, publicoMaximo, type ObraEmAndamento } from './estadio/obras'
-import { salarioComArquetipo } from './arquetipos'
+import { incrementoMinimoLance, salarioComArquetipo } from './arquetipos'
 import { SETORES_ESTADIO, nivelSeguro, type SetorEstadio } from './estadio/comum'
 import type { Arquetipo, Divisao, EmprestimoClube, NivelEstadio, PlanoEmprestimo, Posicao, StatusLiga } from '../tipos/dominio'
 
@@ -56,7 +56,7 @@ export const PASSO_EMPRESTIMO = 500_000
 export const JUROS_ATRASO = 0.03
 /** Rodadas seguidas no vermelho ate o banco vender um jogador (e de novo a cada 3). */
 export const RODADAS_ATE_VENDA_FORCADA = 3
-/** A venda forcada paga esta fracao do Preco Base. */
+/** O banco adianta esta fracao do Preco Base (e o lance minimo do Leilao da Divida). */
 export const FATOR_VENDA_FORCADA = 0.75
 /** Sem ninguem para vender (so os 18 e os minimos), a moral cai isto por rodada no vermelho. */
 export const QUEDA_MORAL_SEM_VENDA = 5
@@ -198,7 +198,7 @@ export interface JogadorDoElenco {
 }
 
 /**
- * Quem o banco vende quando o caixa fica 3 rodadas seguidas no vermelho: o mais caro que nao
+ * Quem o banco leva ao Leilao da Divida quando o caixa fica 3 rodadas seguidas no vermelho: o mais caro que nao
  * quebra os minimos por posicao nem deixa o elenco abaixo de 18. Null = ninguem pode sair.
  */
 export function jogadorParaVendaForcada(elenco: readonly JogadorDoElenco[]): JogadorDoElenco | null {
@@ -214,20 +214,84 @@ export function jogadorParaVendaForcada(elenco: readonly JogadorDoElenco[]): Jog
   return escolhido
 }
 
-/**
- * Clube da IA que recebe o jogador da venda forcada: da mesma divisao, o de elenco menor
- * (no empate, a vaga menor). O dinheiro vem do banco, nao do caixa da IA.
- */
-export function compradorDaVendaForcada<T extends { id: string; vaga: number; jogadores: number }>(clubesIA: readonly T[]): T | null {
-  let escolhido: T | null = null
-  for (const c of clubesIA) {
-    if (!escolhido || c.jogadores < escolhido.jogadores || (c.jogadores === escolhido.jogadores && c.vaga < escolhido.vaga)) escolhido = c
-  }
-  return escolhido
-}
-
 export function valorVendaForcada(precoBase: number): number {
   return arredondarDinheiro(precoBase * FATOR_VENDA_FORCADA)
+}
+
+// ---------------------------------------------------------------- leilao da divida
+// Decisao do dono em 2026-12-16: o jogador da venda forcada vai a leilao ENTRE OS AMIGOS.
+// O banco adianta 75% do Preco Base ao clube endividado na hora; o leilao fica aberto ate a
+// proxima rodada; o maior lance leva e o que passar dos 75% tambem vai para o clube endividado.
+// Sem lances (ou se o vencedor nao tiver mais o dinheiro): o jogador fica livre no mercado.
+
+/** Lance minimo do Leilao da Divida: o mesmo valor que o banco adiantou (75% do Preco Base). */
+export function precoMinimoLeilaoDivida(precoBase: number): number {
+  return valorVendaForcada(precoBase)
+}
+
+export const MSG_LEILAO_DIVIDA = {
+  encerrado: 'Este leilão da dívida já terminou.',
+  vendedor: 'O clube endividado não pode dar lance no próprio jogador.',
+  foraDaTemporada: 'O leilão da dívida só corre com a temporada em andamento.',
+  vermelho: 'Caixa no vermelho: sem lances até sair do vermelho.',
+  jaLidera: 'Você já tem o maior lance.',
+  abaixoDoMinimo: 'Lance abaixo do mínimo.',
+  valorInvalido: 'O lance precisa ser em múltiplos de $ 50 mil.',
+  semCaixa: 'Caixa insuficiente para este lance.',
+} as const
+
+export interface LeilaoDivida {
+  vendedorId: string
+  precoMinimo: number
+  /** 0 = ninguem deu lance ainda. */
+  lanceAtual: number
+  liderClubeId: string | null
+  aberto: boolean
+}
+
+/** Menor lance aceito agora: o minimo (sem lances) ou o lance atual + incremento do tecnico. */
+export function lanceMinimoDivida(l: LeilaoDivida, arquetipo: Arquetipo | null): number {
+  return l.liderClubeId === null ? l.precoMinimo : l.lanceAtual + incrementoMinimoLance(INCREMENTO_LANCE, arquetipo)
+}
+
+/** Por que este clube nao pode dar este lance (null = pode). */
+export function problemaNoLanceDivida(p: {
+  leilao: LeilaoDivida
+  clubeId: string
+  arquetipo: Arquetipo | null
+  temporadaEmAndamento: boolean
+  caixa: number
+  valor: number
+}): string | null {
+  const { leilao, clubeId, valor } = p
+  if (!leilao.aberto) return MSG_LEILAO_DIVIDA.encerrado
+  if (!p.temporadaEmAndamento) return MSG_LEILAO_DIVIDA.foraDaTemporada
+  if (clubeId === leilao.vendedorId) return MSG_LEILAO_DIVIDA.vendedor
+  if (noVermelho(p.caixa)) return MSG_LEILAO_DIVIDA.vermelho
+  if (leilao.liderClubeId === clubeId) return MSG_LEILAO_DIVIDA.jaLidera
+  if (!Number.isInteger(valor) || valor % 50_000 !== 0) return MSG_LEILAO_DIVIDA.valorInvalido
+  if (valor < lanceMinimoDivida(leilao, p.arquetipo)) return MSG_LEILAO_DIVIDA.abaixoDoMinimo
+  if (valor > p.caixa) return MSG_LEILAO_DIVIDA.semCaixa
+  return null
+}
+
+export type FimLeilaoDivida =
+  | { resultado: 'vendido'; compradorId: string; pagoPeloComprador: number; diferencaParaVendedor: number }
+  | { resultado: 'livre' }
+
+/**
+ * Fecha o leilao na rodada seguinte: o lider paga o lance e o clube endividado recebe o que passou
+ * do minimo (o minimo o banco ja tinha adiantado). Sem lider, ou se o lider nao tem mais o
+ * dinheiro, o jogador fica livre no mercado.
+ */
+export function resolverLeilaoDivida(l: LeilaoDivida, caixaDoLider: number): FimLeilaoDivida {
+  if (l.liderClubeId === null || l.lanceAtual <= 0 || caixaDoLider < l.lanceAtual) return { resultado: 'livre' }
+  return {
+    resultado: 'vendido',
+    compradorId: l.liderClubeId,
+    pagoPeloComprador: l.lanceAtual,
+    diferencaParaVendedor: Math.max(0, l.lanceAtual - l.precoMinimo),
+  }
 }
 
 // ---------------------------------------------------------------- a rodada
@@ -267,7 +331,7 @@ export interface DadosDaRodada {
 export interface ResultadoRodada {
   situacao: SituacaoFinanceira
   lancamentos: Lancamento[]
-  /** Jogador que o banco vendeu nesta rodada (sai do elenco para a IA). */
+  /** Jogador que o banco tirou do elenco nesta rodada (vai ao Leilao da Divida). */
   vendido: JogadorDoElenco | null
 }
 
@@ -306,7 +370,7 @@ export function processarRodadaFinanceira(s: SituacaoFinanceira, d: DadosDaRodad
       moral = Math.max(0, moral - QUEDA_MORAL_SEM_VENDA)
     } else if (rodadasNoVermelho % RODADAS_ATE_VENDA_FORCADA === 0) {
       vendido = vendivel
-      lancar({ tipo: 'venda_forcada', descricao: `Venda forçada pelo banco: ${vendivel.nome}`, valor: valorVendaForcada(vendivel.precoBase) })
+      lancar({ tipo: 'venda_forcada', descricao: `Venda forçada pelo banco (vai a leilão): ${vendivel.nome}`, valor: valorVendaForcada(vendivel.precoBase) })
       if (!noVermelho(caixa)) rodadasNoVermelho = 0
     }
   }

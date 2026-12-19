@@ -8,25 +8,30 @@ set client_min_messages = warning;
 reset role;
 insert into auth.users values
   ('00000000-0000-0000-0000-0000000000e1'),
-  ('00000000-0000-0000-0000-0000000000e2');
+  ('00000000-0000-0000-0000-0000000000e2'),
+  ('00000000-0000-0000-0000-0000000000e3');
 set role authenticated;
 select teste.como('00000000-0000-0000-0000-0000000000e1');
 select public.entrar_com_apelido('Edu Economia', '1111');
 select teste.como('00000000-0000-0000-0000-0000000000e2');
 select public.entrar_com_apelido('Eva Economia', '2222');
+select teste.como('00000000-0000-0000-0000-0000000000e3');
+select public.entrar_com_apelido('Ivo Economia', '3333');
 
--- Liga com 2 vagas na Serie C (Edu e Eva) e 1 clube da IA na Serie C
+-- Liga com 3 vagas na Serie C (Edu, Eva e Ivo) e 1 clube da IA na Serie C
 reset role;
 insert into public.ligas (codigo, nome, criador_id, seed) values ('ECO234', 'Liga da Economia', '00000000-0000-0000-0000-0000000000e1', 5);
 insert into public.clubes (liga_id, divisao, vaga, nome, sigla, estado, cidade, lat, lng, escudo, uniforme_titular, uniforme_reserva)
 select l.id, 'C', v, 'Clube ' || s, s, 'SP', 'Campinas', -22.9, -47.06, teste.escudo(), teste.uniforme(), teste.uniforme()
-from public.ligas l, (values (1, 'ECA'), (2, 'ECB'), (3, 'ECI')) as x(v, s)
+from public.ligas l, (values (1, 'ECA'), (2, 'ECB'), (3, 'ECI'), (4, 'ECC')) as x(v, s)
 where l.codigo = 'ECO234';
 set role authenticated;
 select teste.como('00000000-0000-0000-0000-0000000000e1');
 select public.assumir_vaga((select id from public.clubes where sigla = 'ECA'), 'Edu FC', 'EDU', 'SP', 'Campinas', 0, 0, teste.escudo(), teste.uniforme(), teste.uniforme());
 select teste.como('00000000-0000-0000-0000-0000000000e2');
 select public.assumir_vaga((select id from public.clubes where sigla = 'ECB'), 'Eva FC', 'EVA', 'SP', 'Campinas', 0, 0, teste.escudo(), teste.uniforme(), teste.uniforme());
+select teste.como('00000000-0000-0000-0000-0000000000e3');
+select public.assumir_vaga((select id from public.clubes where sigla = 'ECC'), 'Ivo FC', 'IVO', 'SP', 'Campinas', 0, 0, teste.escudo(), teste.uniforme(), teste.uniforme());
 
 -- Elencos: Edu com 18 exatos (minimos + 5) e folha de $ 500 mil; Eva com 19 (um atacante extra de $ 20M)
 reset role;
@@ -117,16 +122,74 @@ select teste.afirmar((select caixa = -824000 and rodadas_no_vermelho = 1 from pu
 select public.processar_financas_rodada((select id from public.ligas where codigo = 'ECO234'), 4);
 select teste.afirmar((select rodadas_no_vermelho = 2 from public.clubes where sigla = 'EVA'), '2 rodadas no vermelho');
 select public.processar_financas_rodada((select id from public.ligas where codigo = 'ECO234'), 5);
-select teste.afirmar((select clube_id = (select id from public.clubes where sigla = 'ECI') from public.jogadores where nome = 'Craque da Eva'),
-  'Venda forcada: o craque foi para o clube da IA');
-select teste.afirmar((select caixa >= 0 and rodadas_no_vermelho = 0 and moral = 70 from public.clubes where sigla = 'EVA'), 'A venda tirou a Eva do vermelho');
-select teste.afirmar((select valor = 15000000 from public.extrato_financeiro where tipo = 'venda_forcada'), 'Venda forcada por 75% do Preco Base');
+-- O banco adianta 75% e o craque sai do elenco para o Leilao da Divida (sem clube)
+select teste.afirmar((select clube_id is null from public.jogadores where nome = 'Craque da Eva'), 'Venda forcada: o craque saiu do elenco');
+select teste.afirmar(
+  (select status = 'aberto' and preco_minimo = 15000000 and lance_atual = 0 and lider_clube_id is null and rodada_aberta = 5
+          and vendedor_id = (select id from public.clubes where sigla = 'EVA')
+   from public.leiloes_divida where jogador_id = (select id from public.jogadores where nome = 'Craque da Eva')),
+  'Leilao da Divida aberto com lance minimo de 75% do Preco Base');
+select teste.afirmar((select caixa >= 0 and rodadas_no_vermelho = 0 and moral = 70 from public.clubes where sigla = 'EVA'), 'O adiantamento tirou a Eva do vermelho');
+select teste.afirmar((select valor = 15000000 and descricao = 'Venda forçada pelo banco (vai a leilão): Craque da Eva' from public.extrato_financeiro where tipo = 'venda_forcada'),
+  'Banco adianta 75% do Preco Base');
 
--- 8. Sem ninguem para vender (18 exatos), a moral cai 5 por rodada no vermelho
+-- 7b. Lances no Leilao da Divida: so amigos, nunca o endividado, minimo, incremento e caixa
+update public.clubes set caixa = 30000000 where sigla in ('EDU', 'IVO');
+set role authenticated;
+select teste.afirmar((select count(*) = 1 from public.leiloes_divida), 'Os amigos veem o Leilao da Divida');
+select teste.como('00000000-0000-0000-0000-0000000000e2');
+select teste.esperar_erro($$select public.lance_leilao_divida((select id from public.leiloes_divida), (select id from public.clubes where sigla = 'EVA'), 15000000)$$, 'próprio jogador');
+select teste.como('00000000-0000-0000-0000-0000000000e1');
+select teste.esperar_erro($$select public.lance_leilao_divida((select id from public.leiloes_divida), (select id from public.clubes where sigla = 'IVO'), 15000000)$$, 'Só o técnico');
+select teste.esperar_erro($$select public.lance_leilao_divida((select id from public.leiloes_divida), (select id from public.clubes where sigla = 'EDU'), 14950000)$$, 'abaixo do mínimo');
+select teste.esperar_erro($$select public.lance_leilao_divida((select id from public.leiloes_divida), (select id from public.clubes where sigla = 'EDU'), 15010000)$$, 'múltiplos');
+select teste.esperar_erro($$select public.lance_leilao_divida((select id from public.leiloes_divida), (select id from public.clubes where sigla = 'EDU'), 31000000)$$, 'Caixa insuficiente');
+select public.lance_leilao_divida((select id from public.leiloes_divida), (select id from public.clubes where sigla = 'EDU'), 15000000);
+select teste.esperar_erro($$select public.lance_leilao_divida((select id from public.leiloes_divida), (select id from public.clubes where sigla = 'EDU'), 16000000)$$, 'já tem o maior lance');
+select teste.como('00000000-0000-0000-0000-0000000000e3');
+select teste.esperar_erro($$select public.lance_leilao_divida((select id from public.leiloes_divida), (select id from public.clubes where sigla = 'IVO'), 15250000)$$, 'abaixo do mínimo');
+select public.lance_leilao_divida((select id from public.leiloes_divida), (select id from public.clubes where sigla = 'IVO'), 15500000);
+select teste.como('00000000-0000-0000-0000-0000000000e1');
+select public.lance_leilao_divida((select id from public.leiloes_divida), (select id from public.clubes where sigla = 'EDU'), 16000000);
+select teste.afirmar((select lance_atual = 16000000 and lider_clube_id = (select id from public.clubes where sigla = 'EDU') from public.leiloes_divida), 'Edu lidera com $ 16M');
+-- Ninguem escreve direto na tabela: so pela funcao
+select teste.esperar_erro($$update public.leiloes_divida set lance_atual = 99000000$$, 'permission denied');
+reset role;
+-- Mais 2 leiloes que fecham sem venda: um sem lances e um cujo lider ficou sem o dinheiro
+insert into public.jogadores (liga_id, clube_id, nome, posicao, overall, potencial, idade, preco_base, salario, valor_mercado, origem)
+select l.id, null, n, 'MEI', 70, 70, 28, 6000000, 90000, 6000000, 'importado'
+from public.ligas l, (values ('Sem Lance'), ('Lance Furado')) as x(n) where l.codigo = 'ECO234';
+insert into public.leiloes_divida (liga_id, temporada, rodada_aberta, jogador_id, vendedor_id, preco_minimo, lance_atual, lider_clube_id)
+select l.id, 1, 5, j.id, (select id from public.clubes where sigla = 'EVA'), 4500000,
+       case when j.nome = 'Lance Furado' then 99000000 else 0 end,
+       case when j.nome = 'Lance Furado' then (select id from public.clubes where sigla = 'IVO') end
+from public.ligas l join public.jogadores j on j.liga_id = l.id and j.nome in ('Sem Lance', 'Lance Furado')
+where l.codigo = 'ECO234';
+
+-- 8. Rodada 6 fecha os leiloes; sem ninguem para vender (18 exatos), a moral cai 5 por rodada no vermelho
 update public.clubes set caixa = -5000000 where sigla = 'EVA';
 select public.processar_financas_rodada((select id from public.ligas where codigo = 'ECO234'), 6);
+select teste.afirmar((select clube_id = (select id from public.clubes where sigla = 'EDU') from public.jogadores where nome = 'Craque da Eva'),
+  'Leilao da Divida: o maior lance levou o craque');
+-- Edu: 30M - 16M (lance) + 1M cota - 800 mil (folha com o craque)
+select teste.afirmar((select caixa = 14200000 from public.clubes where sigla = 'EDU'), 'Edu pagou o lance na rodada seguinte');
+select teste.afirmar((select valor = -16000000 and descricao = 'Leilão da dívida: Craque da Eva' from public.extrato_financeiro
+                      where tipo = 'compra' and clube_id = (select id from public.clubes where sigla = 'EDU')), 'Compra no extrato do Edu');
+select teste.afirmar((select valor = 1000000 from public.extrato_financeiro where descricao = 'Leilão da dívida (acima dos 75%): Craque da Eva'
+                      and clube_id = (select id from public.clubes where sigla = 'EVA')), 'O que passou dos 75% foi para a Eva');
+-- Eva: -5M + 1M (diferenca) + 1M cota - 500 mil = -3,5M -> juros de 105 mil
+select teste.afirmar((select caixa = -3605000 from public.clubes where sigla = 'EVA'), 'Caixa da Eva com a diferenca do leilao');
 select teste.afirmar((select moral = 65 and rodadas_no_vermelho = 1 from public.clubes where sigla = 'EVA'), 'Sem venda possivel, a moral cai');
 select teste.afirmar((select count(*) = 18 from public.jogadores where clube_id = (select id from public.clubes where sigla = 'EVA')), 'Elenco da Eva continua com 18');
+select teste.afirmar((select string_agg(status, ',' order by status) = 'sem_lances,sem_lances,vendido' and bool_and(encerrado_em is not null) from public.leiloes_divida),
+  'Leiloes fechados: 1 vendido e 2 sem venda');
+select teste.afirmar((select bool_and(clube_id is null) from public.jogadores where nome in ('Sem Lance', 'Lance Furado')),
+  'Sem venda, o jogador fica livre no mercado');
+select teste.afirmar((select caixa = 30000000 + 1000000 from public.clubes where sigla = 'IVO'), 'Ivo sem o dinheiro nao pagou nada (so recebeu a cota)');
+set role authenticated;
+select teste.como('00000000-0000-0000-0000-0000000000e3');
+select teste.esperar_erro($$select public.lance_leilao_divida((select id from public.leiloes_divida where status = 'vendido'), (select id from public.clubes where sigla = 'IVO'), 20000000)$$, 'já terminou');
+reset role;
 
 -- 9. Premiacao do fim da temporada (so o motor)
 select teste.afirmar(public.financas_premiar((select id from public.clubes where sigla = 'EDU'), 1) = 6000000, 'Campeao da Serie C: $ 6M');

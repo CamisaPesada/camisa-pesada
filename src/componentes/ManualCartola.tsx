@@ -169,9 +169,12 @@ export function ManualCartola() {
             </Topico>
             <Topico titulo="Caixa no vermelho">
               Sem compras, obras ou empréstimo; juros de atraso de {Math.round(JUROS_ATRASO * 100)}% por rodada sobre o valor negativo.
-              Depois de {RODADAS_ATE_VENDA_FORCADA} rodadas seguidas no vermelho, o banco vende o jogador mais caro que não quebra os
-              mínimos do elenco por {Math.round(FATOR_VENDA_FORCADA * 100)}% do Preço Base (e de novo a cada {RODADAS_ATE_VENDA_FORCADA}). Se
-              só restarem os 18, a moral do time cai a cada rodada até o caixa voltar ao azul.
+              Depois de {RODADAS_ATE_VENDA_FORCADA} rodadas seguidas no vermelho, o banco tira o jogador mais caro que não quebra os
+              mínimos do elenco (e de novo a cada {RODADAS_ATE_VENDA_FORCADA}), paga na hora {Math.round(FATOR_VENDA_FORCADA * 100)}% do
+              Preço Base e leva o jogador ao Leilão da Dívida entre os amigos, aberto até a rodada seguinte (lance mínimo: esses{' '}
+              {Math.round(FATOR_VENDA_FORCADA * 100)}%). O maior lance leva, e o que passar dos {Math.round(FATOR_VENDA_FORCADA * 100)}% vai
+              para o clube endividado. Sem lances, o jogador fica livre no mercado. Se só restarem os 18, a moral do time cai a cada
+              rodada até o caixa voltar ao azul.
             </Topico>
           </>
         )}

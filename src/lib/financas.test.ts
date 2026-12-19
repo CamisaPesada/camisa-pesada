@@ -4,7 +4,6 @@ import { avancarObra, DURACAO_OBRA_RODADAS, type ObraEmAndamento } from './estad
 import { SETORES_ESTADIO } from './estadio/comum'
 import {
   bilheteria,
-  compradorDaVendaForcada,
   folhaSalarial,
   previsaoDaRodada,
   problemaParaComecarObra,
@@ -15,16 +14,22 @@ import {
   custoAteOMaximo,
   custoProximaObra,
   jogadorParaVendaForcada,
+  lanceMinimoDivida,
   limiteEmprestimo,
   pagarParcela,
+  precoMinimoLeilaoDivida,
   premiacao,
   problemaNoEmprestimo,
+  problemaNoLanceDivida,
   processarRodadaFinanceira,
+  resolverLeilaoDivida,
   rodadasAteVendaForcada,
   simularEmprestimo,
   valoresEmprestimo,
   valorVendaForcada,
   MSG_FINANCAS,
+  MSG_LEILAO_DIVIDA,
+  type LeilaoDivida,
   type DadosDaRodada,
   type JogadorDoElenco,
   type SituacaoFinanceira,
@@ -276,8 +281,45 @@ describe('telas', () => {
     expect(problemaParaComecarObra('temporada', NIVEL_1, null, 'arquibancada', -1)).toBe(MSG_FINANCAS.vermelho)
     expect(problemaParaComecarObra('mercado', NIVEL_1, null, 'arquibancada', 99 * M)).toMatch(/campeonato começar/)
   })
-  it('a IA de elenco menor recebe o jogador da venda forcada', () => {
-    expect(compradorDaVendaForcada([{ id: 'a', vaga: 1, jogadores: 20 }, { id: 'b', vaga: 3, jogadores: 18 }, { id: 'c', vaga: 2, jogadores: 18 }])?.id).toBe('c')
-    expect(compradorDaVendaForcada([])).toBeNull()
+})
+
+describe('leilao da divida', () => {
+  const aberto = (o: Partial<LeilaoDivida> = {}): LeilaoDivida => ({ vendedorId: 'eva', precoMinimo: 15 * M, lanceAtual: 0, liderClubeId: null, aberto: true, ...o })
+  const lance = (o: Partial<Parameters<typeof problemaNoLanceDivida>[0]> = {}) =>
+    problemaNoLanceDivida({ leilao: aberto(), clubeId: 'edu', arquetipo: null, temporadaEmAndamento: true, caixa: 30 * M, valor: 15 * M, ...o })
+
+  it('o lance minimo e o que o banco adiantou (75% do Preco Base); depois, + incremento', () => {
+    expect(precoMinimoLeilaoDivida(20 * M)).toBe(15 * M)
+    expect(lanceMinimoDivida(aberto(), null)).toBe(15 * M)
+    expect(lanceMinimoDivida(aberto({ lanceAtual: 16 * M, liderClubeId: 'bia' }), null)).toBe(16.5 * M)
+    expect(lanceMinimoDivida(aberto({ lanceAtual: 16 * M, liderClubeId: 'bia' }), 'negociador')).toBe(16.25 * M)
+  })
+  it('pode: amigo com caixa, no minimo ou acima', () => {
+    expect(lance()).toBeNull()
+    expect(lance({ valor: 18 * M })).toBeNull()
+    expect(lance({ leilao: aberto({ lanceAtual: 16 * M, liderClubeId: 'bia' }), valor: 16.5 * M })).toBeNull()
+  })
+  it('nao pode: o proprio endividado, quem ja lidera, abaixo do minimo, sem caixa, no vermelho, encerrado', () => {
+    expect(lance({ clubeId: 'eva' })).toBe(MSG_LEILAO_DIVIDA.vendedor)
+    expect(lance({ leilao: aberto({ lanceAtual: 16 * M, liderClubeId: 'edu' }), valor: 20 * M })).toBe(MSG_LEILAO_DIVIDA.jaLidera)
+    expect(lance({ valor: 14.95 * M })).toBe(MSG_LEILAO_DIVIDA.abaixoDoMinimo)
+    expect(lance({ leilao: aberto({ lanceAtual: 16 * M, liderClubeId: 'bia' }), valor: 16.25 * M })).toBe(MSG_LEILAO_DIVIDA.abaixoDoMinimo)
+    expect(lance({ valor: 15_010_000 })).toBe(MSG_LEILAO_DIVIDA.valorInvalido)
+    expect(lance({ caixa: 14 * M })).toBe(MSG_LEILAO_DIVIDA.semCaixa)
+    expect(lance({ caixa: -1 })).toBe(MSG_LEILAO_DIVIDA.vermelho)
+    expect(lance({ leilao: aberto({ aberto: false }) })).toBe(MSG_LEILAO_DIVIDA.encerrado)
+    expect(lance({ temporadaEmAndamento: false })).toBe(MSG_LEILAO_DIVIDA.foraDaTemporada)
+  })
+  it('fecha: o maior lance leva e o que passa do minimo vai para o endividado', () => {
+    expect(resolverLeilaoDivida(aberto({ lanceAtual: 16 * M, liderClubeId: 'edu' }), 20 * M)).toEqual({
+      resultado: 'vendido',
+      compradorId: 'edu',
+      pagoPeloComprador: 16 * M,
+      diferencaParaVendedor: 1 * M,
+    })
+  })
+  it('fecha sem lances, ou com o vencedor sem o dinheiro: o jogador fica livre', () => {
+    expect(resolverLeilaoDivida(aberto(), 99 * M)).toEqual({ resultado: 'livre' })
+    expect(resolverLeilaoDivida(aberto({ lanceAtual: 16 * M, liderClubeId: 'edu' }), 15 * M)).toEqual({ resultado: 'livre' })
   })
 })

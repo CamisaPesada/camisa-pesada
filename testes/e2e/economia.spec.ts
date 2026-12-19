@@ -72,6 +72,6 @@ test('economia: obras pagas, Banco com 3 planos, extrato e aviso do caixa no ver
   await expect(page.getByRole('alert').filter({ hasText: 'Caixa no vermelho' })).toBeVisible()
   await expect(banco).toContainText('Caixa no vermelho')
   await page.getByRole('tab', { name: '1. Sede & Time' }).click()
-  await expect(page.getByRole('alert').filter({ hasText: 'Caixa no vermelho: -$ 2M' })).toContainText('o banco vende o seu jogador mais caro')
+  await expect(page.getByRole('alert').filter({ hasText: 'Caixa no vermelho: -$ 2M' })).toContainText('o banco leva o seu jogador mais caro')
   expect(erros).toEqual([])
 })

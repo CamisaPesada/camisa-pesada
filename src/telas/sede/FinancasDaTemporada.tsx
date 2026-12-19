@@ -59,7 +59,7 @@ export function FinancasDaTemporada({ clube, liga, elenco }: { clube: Clube; lig
           </tfoot>
         </table>
         <p className="mt-2 font-texto text-[13px] text-apagado">
-          No fim da temporada, do 1º ao 4º ganham premiação. Caixa negativo paga juros e, depois de 3 rodadas, o banco vende um jogador.
+          No fim da temporada, do 1º ao 4º ganham premiação. Caixa negativo paga juros e, depois de 3 rodadas, o banco leva um jogador a leilão.
         </p>
       </section>
 
