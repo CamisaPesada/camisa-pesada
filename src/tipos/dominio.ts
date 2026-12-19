@@ -109,6 +109,39 @@ export interface NivelEstadio {
   iluminacao: number
 }
 
+/** Obra do estadio em andamento (regras em lib/estadio/obras e lib/financas). */
+export interface ObraClube {
+  setor: keyof NivelEstadio
+  rodadasRestantes: number
+}
+
+export type PlanoEmprestimo = 'curto' | 'medio' | 'longo'
+
+/** Emprestimo do Banco em aberto (um por vez; regras em lib/financas). */
+export interface EmprestimoClube {
+  plano: PlanoEmprestimo
+  /** Valor que entrou no caixa. */
+  valor: number
+  /** Valor + juros: o que sera pago no total. */
+  total: number
+  /** Parcela por rodada (a ultima pode ser menor). */
+  parcela: number
+  parcelasRestantes: number
+  /** Quanto ainda falta pagar (quitar antes paga so isto). */
+  saldo: number
+}
+
+/** Linha do extrato financeiro do clube (positivo = entrada, negativo = saida). */
+export interface LancamentoExtrato {
+  id: string
+  temporada: number
+  rodada: number | null
+  tipo: string
+  descricao: string
+  valor: number
+  criadoEm: string
+}
+
 export interface Clube {
   id: string
   ligaId: string
@@ -141,6 +174,12 @@ export interface Clube {
   receitaEscudo: ReceitaEscudo | null
   estadio: NivelEstadio
   caixa: number
+  /** Obra do estadio em andamento (null = nenhuma). */
+  obra: ObraClube | null
+  /** Emprestimo do Banco em aberto (null = nenhum). */
+  emprestimo: EmprestimoClube | null
+  /** Rodadas seguidas com o caixa negativo (a cada 3, venda forcada). */
+  rodadasNoVermelho: number
   moral: number
   entrosamento: number
   formacao: string

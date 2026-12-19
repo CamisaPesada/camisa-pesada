@@ -263,7 +263,7 @@ test('criar liga, importar jogadores, assumir vagas e navegar pela sede', async 
     await canvasDesenhado(page, `Ilustração do estádio: ${vista}`)
   }
   // "Ver como fica": mostra o proximo nivel de um setor antes da obra
-  const verGramado = page.getByRole('button', { name: 'Ver como fica no nível 2' }).nth(1)
+  const verGramado = page.getByRole('article', { name: 'Gramado' }).getByRole('button', { name: 'Ver como fica' })
   await verGramado.click()
   await expect(verGramado).toHaveAttribute('aria-pressed', 'true')
   await expect(page.getByRole('status').filter({ hasText: 'Prévia: Gramado no nível 2' })).toBeVisible()
