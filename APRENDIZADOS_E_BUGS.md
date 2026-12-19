@@ -348,3 +348,8 @@
 * Sintoma: nas fotos da partida, o goleiro do mandante vestia amarelo igual ao uniforme do visitante; na Prancheta, as listas do Auxiliar ocupavam a linha inteira e empurravam os textos.
 * Causa Raiz: a cor do goleiro era fixa; a classe `campo-pixel` tem `width: 100%`, feita para formularios em coluna.
 * Regra Preventiva: cores de goleiro (e de qualquer coisa que precise se destacar dos dois times) sao escolhidas pela maior distancia de cor para os uniformes do jogo (`coresDosGoleiros`). Listas dentro de uma frase usam `campo-pixel !w-auto`.
+
+### [2026-12-19] - Teste de calibracao do motor estourou o tempo so na Verificacao do GitHub
+* Sintoma: localmente todos os testes passaram, mas na Verificacao do PR #16 o teste "Retranca sofre menos gols e Tudo ou Nada faz e sofre mais" parou com "Test timed out in 5000ms".
+* Causa Raiz: os testes de calibracao simulam centenas de partidas completas; a maquina do GitHub e mais lenta e passou do limite padrao de 5 s do vitest.
+* Regra Preventiva: testes que simulam muitos jogos declaram o proprio tempo limite (`{ timeout: 60_000 }` no describe ou no it). Teste de velocidade com limite apertado so com folga para a maquina do GitHub.

@@ -103,7 +103,8 @@ describe('uma partida', () => {
   })
 })
 
-describe('calibracao (300 jogos por cenario)', () => {
+// Centenas de jogos por cenario: na maquina do GitHub leva bem mais que os 5 s padrao
+describe('calibracao (300 jogos por cenario)', { timeout: 60_000 }, () => {
   const N = 300
   const iguais = serie(time('AAA', 65), time('BBB', 65), N)
 

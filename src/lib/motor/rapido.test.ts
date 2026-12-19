@@ -34,7 +34,7 @@ describe('formula rapida IA x IA', () => {
     expect(performance.now() - t0).toBeLessThan(500)
   })
 
-  it('mesma escala do motor ao vivo: taxas de vitoria parecidas com os mesmos times', () => {
+  it('mesma escala do motor ao vivo: taxas de vitoria parecidas com os mesmos times', { timeout: 60_000 }, () => {
     for (const [o0, o1] of [[65, 65], [70, 65], [60, 70]]) {
       const a = timeDeTeste('AAA', o0)
       const b = timeDeTeste('BBB', o1)
