@@ -14,11 +14,14 @@ import type {
   FormatoLiga,
   Jogador,
   LeilaoMercado,
+  LancamentoExtrato,
   LigaResumo,
+  NivelEstadio,
   NovaLiga,
   NovoJogador,
   OrigemJogador,
   Perfil,
+  PlanoEmprestimo,
   Posicao,
   ReceitaEscudo,
   ResumoApuracao,
@@ -89,6 +92,15 @@ interface LinhaClube {
   pressao_arquibancada: boolean
   rituais_usados: string[] | null
   encerrou_compras: boolean | null
+  obra_setor?: keyof NivelEstadio | null
+  obra_rodadas_restantes?: number | null
+  rodadas_no_vermelho?: number | null
+  emprestimo_plano?: PlanoEmprestimo | null
+  emprestimo_valor?: number | string | null
+  emprestimo_total?: number | string | null
+  emprestimo_parcela?: number | string | null
+  emprestimo_parcelas_restantes?: number | null
+  emprestimo_saldo?: number | string | null
   dono?: { apelido: string } | null
 }
 
@@ -170,7 +182,33 @@ function clubeDoBanco(c: LinhaClube): Clube {
     pressaoArquibancada: c.pressao_arquibancada,
     rituaisUsados: c.rituais_usados ?? [],
     encerrouCompras: c.encerrou_compras ?? false,
+    obra: c.obra_setor ? { setor: c.obra_setor, rodadasRestantes: c.obra_rodadas_restantes ?? 0 } : null,
+    emprestimo: c.emprestimo_plano
+      ? {
+          plano: c.emprestimo_plano,
+          valor: Number(c.emprestimo_valor ?? 0),
+          total: Number(c.emprestimo_total ?? 0),
+          parcela: Number(c.emprestimo_parcela ?? 0),
+          parcelasRestantes: c.emprestimo_parcelas_restantes ?? 0,
+          saldo: Number(c.emprestimo_saldo ?? 0),
+        }
+      : null,
+    rodadasNoVermelho: c.rodadas_no_vermelho ?? 0,
   }
+}
+
+interface LinhaExtrato {
+  id: string
+  temporada: number
+  rodada: number | null
+  tipo: string
+  descricao: string
+  valor: number | string
+  criado_em: string
+}
+
+function extratoDoBanco(l: LinhaExtrato): LancamentoExtrato {
+  return { id: l.id, temporada: l.temporada, rodada: l.rodada, tipo: l.tipo, descricao: l.descricao, valor: Number(l.valor), criadoEm: l.criado_em }
 }
 
 /** Linha de jogador novo (livre) para o insert: camelCase -> snake_case so aqui (Regra R5.3). */
@@ -519,6 +557,35 @@ export function criarRepoSupabase(): Repositorio {
       })
       if (error) throw erroAmigavel(error)
       return clubeDoBanco(data as LinhaClube)
+    },
+
+    async iniciarObra(clubeId, setor) {
+      const { data, error } = await sb.rpc('iniciar_obra', { p_clube: clubeId, p_setor: setor })
+      if (error) throw erroAmigavel(error)
+      return clubeDoBanco(data as LinhaClube)
+    },
+
+    async pegarEmprestimo(clubeId, plano, valor) {
+      const { data, error } = await sb.rpc('pegar_emprestimo', { p_clube: clubeId, p_plano: plano, p_valor: valor })
+      if (error) throw erroAmigavel(error)
+      return clubeDoBanco(data as LinhaClube)
+    },
+
+    async quitarEmprestimo(clubeId) {
+      const { data, error } = await sb.rpc('quitar_emprestimo', { p_clube: clubeId })
+      if (error) throw erroAmigavel(error)
+      return clubeDoBanco(data as LinhaClube)
+    },
+
+    async listarExtrato(clubeId, temporada) {
+      const { data, error } = await sb
+        .from('extrato_financeiro')
+        .select('id, temporada, rodada, tipo, descricao, valor, criado_em')
+        .eq('clube_id', clubeId)
+        .eq('temporada', temporada)
+        .order('criado_em')
+      if (error) throw erroAmigavel(error)
+      return (data as LinhaExtrato[]).map(extratoDoBanco)
     },
 
     async definirArquetipo(clubeId, arquetipo) {

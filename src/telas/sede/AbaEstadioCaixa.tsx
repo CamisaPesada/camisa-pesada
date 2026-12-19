@@ -1,6 +1,8 @@
-// Aba 4 da Sede: estadio evolutivo (4 setores, niveis 1 a 5) e extrato financeiro da temporada.
-import { Building2, CloudSun, Lightbulb, Sprout, Stethoscope } from 'lucide-react'
+// Aba 4 da Sede: estadio evolutivo (4 setores, niveis 1 a 5, obras pagas), Banco, previsao da rodada
+// e extrato financeiro da temporada (economia decidida pelo dono em 2026-12-16).
+import { Building2, CloudSun, Hammer, Lightbulb, Sprout, Stethoscope } from 'lucide-react'
 import { useState, type ReactNode } from 'react'
+import { AvisoVermelho } from '../../componentes/AvisoVermelho'
 import { BarraPixel } from '../../componentes/BarraPixel'
 import { Dica } from '../../componentes/Dica'
 import { EstadioPixel } from '../../componentes/EstadioPixel'
@@ -9,15 +11,20 @@ import { CHANCES_CLIMA, ILUMINACAO_MINIMA_NOITE, NOME_TEMPO, TEMPOS, noitePermit
 import { NOME_ESTADIO_ESPECIAL } from '../../lib/estadio/clubesReais'
 import { VISTAS_ESTADIO, type SetorEstadio, type VistaEstadio } from '../../lib/estadio/comum'
 import { configInicialLaboratorio, type ConfigLaboratorio } from '../../lib/estadio/laboratorio'
-import { DURACAO_OBRA_RODADAS, NIVEL_MAXIMO_ESTADIO, NOME_SETOR, niveisComProximo, problemaNaObra } from '../../lib/estadio/obras'
+import { DURACAO_OBRA_RODADAS, NIVEL_MAXIMO_ESTADIO, NOME_SETOR, campeonatoEmAndamento, niveisComProximo } from '../../lib/estadio/obras'
 import { NOME_VISTA } from '../../lib/estadio/desenhar'
 import { salvarVista, vistaSalva } from '../../lib/estadio/preferencia'
 import { regiaoDaUf } from '../../lib/cidades'
 import { CAPACIDADE_ARQUIBANCADA, NOME_NIVEL_ESTADIO } from '../../lib/economia'
+import { custoProximaObra, problemaParaComecarObra } from '../../lib/financas'
+import { useJogo } from '../../contexto/useJogo'
+import { som } from '../../lib/som'
 import { formatarDinheiro, formatarNumero } from '../../lib/formatacao'
 import { ferramentasDeTeste } from '../../dados/ambiente'
-import type { Clube, LigaResumo, NivelEstadio } from '../../tipos/dominio'
+import type { Clube, Jogador, LigaResumo, NivelEstadio } from '../../tipos/dominio'
+import { FinancasDaTemporada } from './FinancasDaTemporada'
 import { LaboratorioEstadio } from './LaboratorioEstadio'
+import { PainelBanco } from './PainelBanco'
 
 interface Setor {
   chave: keyof NivelEstadio
@@ -59,7 +66,27 @@ const SETORES: readonly Setor[] = [
   },
 ]
 
-export function AbaEstadioCaixa({ clube, liga }: { clube: Clube; liga: LigaResumo }) {
+const mensagem = (e: unknown, padrao: string) => (e instanceof Error ? e.message : padrao)
+
+export function AbaEstadioCaixa({ clube, liga, elenco }: { clube: Clube; liga: LigaResumo; elenco: readonly Jogador[] }) {
+  const { repo, avisar } = useJogo()
+  const [confirmandoObra, setConfirmandoObra] = useState<SetorEstadio | null>(null)
+  const [enviando, setEnviando] = useState(false)
+  const comecarObra = async (setor: SetorEstadio) => {
+    setEnviando(true)
+    try {
+      await repo.iniciarObra(clube.id, setor)
+      som.confirmar()
+      avisar(`Obra começou: ${NOME_SETOR[setor]} fica pronto em ${DURACAO_OBRA_RODADAS} rodadas.`, 'sucesso')
+      setPrevia(null)
+    } catch (e) {
+      som.erro()
+      avisar(mensagem(e, 'Não foi possível começar a obra.'), 'erro')
+    } finally {
+      setEnviando(false)
+      setConfirmandoObra(null)
+    }
+  }
   const nivelGeral = Math.min(...Object.values(clube.estadio))
   const [vista, setVista] = useState<VistaEstadio>(vistaSalva)
   const regiao = lerRegiao(regiaoDaUf(clube.estado))
@@ -92,7 +119,7 @@ export function AbaEstadioCaixa({ clube, liga }: { clube: Clube; liga: LigaResum
           cores={clube.uniformeTitular.cores}
           nome={laboratorio?.especial ? NOME_ESTADIO_ESPECIAL[laboratorio.especial] : clube.nomeEstadio}
           vista={vista}
-          obra={laboratorio?.obra ?? null}
+          obra={laboratorio ? laboratorio.obra : (clube.obra?.setor ?? null)}
           clima={laboratorio?.clima ?? null}
           especial={laboratorio?.especial ?? null}
           escala={2}
@@ -113,8 +140,11 @@ export function AbaEstadioCaixa({ clube, liga }: { clube: Clube; liga: LigaResum
           {SETORES.map((s) => {
             const nivel = clube.estadio[s.chave]
             const noMaximo = nivel >= NIVEL_MAXIMO_ESTADIO
+            const emObra = clube.obra?.setor === s.chave
+            const custo = custoProximaObra(clube.estadio, s.chave)
+            const problema = problemaParaComecarObra(liga.status, clube.estadio, clube.obra, s.chave, clube.caixa)
             return (
-              <article key={s.chave} className="flex flex-col border-4 border-sombra bg-noite-2 p-3">
+              <article key={s.chave} className={`flex flex-col border-4 bg-noite-2 p-3 ${emObra ? 'border-ouro' : 'border-sombra'}`} aria-label={s.nome}>
                 <div className="mb-2 flex items-center justify-between gap-2">
                   <span className="titulo-pixel flex items-center gap-2 text-[20px]">
                     {s.icone} {s.nome}
@@ -126,18 +156,50 @@ export function AbaEstadioCaixa({ clube, liga }: { clube: Clube; liga: LigaResum
                 <p className="font-texto text-[14px]">{s.efeito(nivel)}</p>
                 {noMaximo ? (
                   <p className="mt-auto pt-2 font-texto text-[13px] font-bold text-ouro">Nível máximo.</p>
+                ) : emObra ? (
+                  <p className="mt-auto flex items-center gap-2 pt-2 font-texto text-[14px] font-bold text-ouro" role="status">
+                    <Hammer size={16} /> Em obra: nível {nivel + 1} pronto em {clube.obra?.rodadasRestantes ?? DURACAO_OBRA_RODADAS}{' '}
+                    {clube.obra?.rodadasRestantes === 1 ? 'rodada' : 'rodadas'}.
+                  </p>
                 ) : (
                   <div className="mt-auto pt-2">
                     <p className="mb-1 font-texto text-[13px] text-apagado">Nível {nivel + 1}: {s.efeito(nivel + 1)}</p>
-                    <button
-                      type="button"
-                      className="chip-pixel"
-                      aria-pressed={previa === s.chave}
-                      disabled={laboratorio !== null}
-                      onClick={() => setPrevia(previa === s.chave ? null : s.chave)}
-                    >
-                      Ver como fica no nível {nivel + 1}
-                    </button>
+                    <p className="mb-2 font-texto text-[14px] font-bold">
+                      Obra: {formatarDinheiro(custo ?? 0)} • {DURACAO_OBRA_RODADAS} rodadas
+                    </p>
+                    <div className="flex flex-wrap gap-2">
+                      <button
+                        type="button"
+                        className="chip-pixel"
+                        aria-pressed={previa === s.chave}
+                        disabled={laboratorio !== null}
+                        onClick={() => setPrevia(previa === s.chave ? null : s.chave)}
+                      >
+                        Ver como fica
+                      </button>
+                      {campeonatoEmAndamento(liga.status) &&
+                        (confirmandoObra === s.chave ? (
+                          <>
+                            <button type="button" className="chip-pixel !border-gramado font-bold" disabled={enviando} onClick={() => void comecarObra(s.chave)}>
+                              Confirmar {formatarDinheiro(custo ?? 0)}
+                            </button>
+                            <button type="button" className="chip-pixel" disabled={enviando} onClick={() => setConfirmandoObra(null)}>
+                              Cancelar
+                            </button>
+                          </>
+                        ) : (
+                          <button
+                            type="button"
+                            className="chip-pixel"
+                            disabled={problema !== null || enviando}
+                            title={problema ?? undefined}
+                            onClick={() => setConfirmandoObra(s.chave)}
+                          >
+                            <Hammer size={14} className="mr-1 inline" />
+                            Construir
+                          </button>
+                        ))}
+                    </div>
                   </div>
                 )}
               </article>
@@ -145,8 +207,11 @@ export function AbaEstadioCaixa({ clube, liga }: { clube: Clube; liga: LigaResum
           })}
         </div>
         <p className="mt-4 font-texto text-[13px] text-apagado">
-          {problemaNaObra(liga.status, clube.estadio, null, 'arquibancada') ?? 'Escolha um setor para a próxima obra.'} Cada obra leva{' '}
-          {DURACAO_OBRA_RODADAS} rodadas, uma por vez, paga com bilheteria e premiações; o custo de cada nível entra junto com a economia do jogo.
+          {campeonatoEmAndamento(liga.status)
+            ? clube.obra
+              ? `Uma obra por vez: espere ${NOME_SETOR[clube.obra.setor]} ficar pronto para começar outra.`
+              : `Cada obra é paga na hora e leva ${DURACAO_OBRA_RODADAS} rodadas, uma por vez. Na obra da arquibancada, o público cai 25%.`
+            : `Obras liberadas quando o campeonato começar: o caixa de agora é do Leilão. Cada obra leva ${DURACAO_OBRA_RODADAS} rodadas, uma por vez.`}
         </p>
         <section className="mt-4 border-4 border-sombra bg-noite-2 p-3" aria-label="Clima dos jogos em casa">
           <h3 className="titulo-pixel mb-1 flex items-center gap-2 text-[20px]">
@@ -180,40 +245,11 @@ export function AbaEstadioCaixa({ clube, liga }: { clube: Clube; liga: LigaResum
           ))}
       </section>
 
-      <section className="caixa-rpg h-fit">
-        <h3 className="titulo-pixel mb-3 text-[20px] text-ouro">Extrato — Temporada {liga.temporadaAtual}</h3>
-        <table className="tabela-pixel">
-          <thead>
-            <tr>
-              <th>Lançamento</th>
-              <th className="!text-right">Valor</th>
-            </tr>
-          </thead>
-          <tbody>
-            <tr>
-              <td>Orçamento inicial da diretoria</td>
-              <td className="whitespace-nowrap text-right text-gramado">+{formatarDinheiro(liga.orcamentoInicial)}</td>
-            </tr>
-            {clube.caixa !== liga.orcamentoInicial && (
-              <tr>
-                <td>Movimentações do mercado</td>
-                <td className={`whitespace-nowrap text-right ${clube.caixa - liga.orcamentoInicial >= 0 ? 'text-gramado' : 'text-perigo'}`}>
-                  {formatarDinheiro(clube.caixa - liga.orcamentoInicial)}
-                </td>
-              </tr>
-            )}
-          </tbody>
-          <tfoot>
-            <tr>
-              <td className="titulo-pixel !pt-3 text-[20px]">Saldo em caixa</td>
-              <td className="whitespace-nowrap !pt-3 text-right font-texto text-[18px] text-ouro">{formatarDinheiro(clube.caixa)}</td>
-            </tr>
-          </tfoot>
-        </table>
-        <p className="mt-3 font-texto text-[13px] text-apagado">
-          A cada rodada entram aqui bilheteria e cota de TV, e saem salários e viagens.
-        </p>
-      </section>
+      <div className="flex flex-col gap-6">
+        <AvisoVermelho caixa={clube.caixa} rodadasNoVermelho={clube.rodadasNoVermelho} />
+        <FinancasDaTemporada clube={clube} liga={liga} elenco={elenco} />
+        <PainelBanco clube={clube} liga={liga} />
+      </div>
     </div>
   )
 }

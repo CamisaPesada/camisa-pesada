@@ -47,7 +47,7 @@ export function BarraSuperior({ clube, liga, posicao }: Props) {
             <span className="selo-pixel">{posicao ? `${posicao}º lugar` : 'Pré-temporada'}</span>
           </Dica>
           <Dica texto={`Caixa: ${formatarDinheiroCompleto(clube.caixa)}`}>
-            <span className="flex items-center gap-1 font-texto text-[16px] text-gramado">{formatarDinheiro(clube.caixa)}</span>
+            <span className={`flex items-center gap-1 font-texto text-[16px] ${clube.caixa < 0 ? 'text-perigo' : 'text-gramado'}`}>{formatarDinheiro(clube.caixa)}</span>
           </Dica>
           <Dica texto={`Moral ${clube.moral}/100. ${textoMoral(clube.moral)}`}>
             <span className="flex items-center gap-2">
