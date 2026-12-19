@@ -88,6 +88,8 @@ export interface ContextoPartida {
   naZonaDeRebaixamento: [boolean, boolean]
   /** Jogo que precisa de vencedor: prorrogacao e/ou penaltis se empatar (no agregado). */
   decisao: { prorrogacao: boolean; penaltis: boolean; agregado: [number, number] } | null
+  /** Treino de penaltis: o jogo comeca direto na disputa. */
+  soPenaltis?: boolean
 }
 
 export type CartaTatica = 'blitz' | 'cera' | 'chuveirinho' | 'anular_craque'
@@ -152,6 +154,8 @@ export interface Evento {
   /** Onde a bola estava (campinho). */
   bola: Ponto
   resultadoCobranca?: ResultadoCobranca
+  /** Penalti: o que cada um escolheu (a tela revela depois do chute). */
+  escolhasPenalti?: { batedor: EscolhaBatedor; goleiro: EscolhaGoleiro }
 }
 
 export interface Estatisticas {

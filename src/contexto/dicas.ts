@@ -14,6 +14,8 @@ export type TelaDica =
   | 'sede_liga'
   | 'sede_estadio'
   | 'banco'
+  | 'prancheta'
+  | 'partida'
 
 export const DICAS: Record<TelaDica, readonly [string, string]> = {
   entrada: ['Bem-vindo, professor! Escolha um apelido', 'e um PIN de 4 números para guardar seu clube.'],
@@ -26,4 +28,6 @@ export const DICAS: Record<TelaDica, readonly [string, string]> = {
   sede_liga: ['Faixa verde: G4 (Séries A e B) ou 8 primeiros (C).', 'Faixa vermelha: Z4 (A e B) ou 2 últimos (C).'],
   sede_estadio: ['Todo mundo começa no Alçapão de 4.000 lugares.', 'Obras e Banco abrem depois do Mercado.'],
   banco: ['Aqui estão os clubes e craques de verdade.', 'Clique num clube e num jogador para ver a ficha.'],
+  prancheta: ['Monte 3 planos: o A começa o jogo.', 'O Auxiliar troca de plano sozinho pelas regras lá embaixo.'],
+  partida: ['Mude a postura e use as cartas ao vivo.', 'Pênalti? Você escolhe o canto e o goleiro também!'],
 }

@@ -328,3 +328,23 @@
 * Sintoma: depois de juntar o ramo do PR #14 no ramo da economia, o envio com `git pull --rebase` trocou o commit de juncao por uma COPIA do commit do PR #14, com outro identificador (o mesmo trabalho aparece duas vezes no historico; os arquivos ficaram identicos).
 * Causa Raiz: `git pull --rebase` reaplica os commits locais um a um e descarta commits de juncao (merge).
 * Regra Preventiva: depois de um merge local, enviar com `git pull --rebase=merges` (ou so `git push` quando o ramo remoto nao mudou). Nunca reescrever o historico ja enviado: se ja achatou, conferir que a arvore de arquivos e a mesma e seguir em frente (o Git junta mudancas identicas sem conflito).
+
+### [2026-12-19] - Teste da escalacao esperava sempre a posicao natural, mas o motor estava certo
+* Sintoma: o teste "escala cada um na sua posicao" falhou no 4-2-3-1: um atacante "competente" de meia rendia 61,8 na vaga de MEI contra 61,0 do meia reserva, e o motor escolheu o atacante.
+* Causa Raiz: o teste assumia uma regra que o jogo nao tem (natural sempre ganha). A regra real e "quem rende mais na vaga", com a familiaridade ja descontada no rendimento.
+* Regra Preventiva: testes de escolha automatica usam elencos parelhos quando querem conferir a posicao natural, e um teste separado confere o caso do improvisado que rende mais. Antes de "corrigir" o motor por causa de um teste, conferir os numeros do caso.
+
+### [2026-12-19] - Funcoes auxiliares exportadas de arquivo .tsx da partida
+* Sintoma: o oxlint (react-refresh) reclamou de `corEnergia` e `corNota` exportadas junto com componentes.
+* Causa Raiz: helpers de estilo nasceram dentro de `PainelTime.tsx` e passaram a ser usados por outras telas.
+* Regra Preventiva (R5.6): arquivo .tsx exporta so componentes; helpers compartilhados vao para um .ts vizinho (`src/telas/partida/estilos.ts`).
+
+### [2026-12-19] - setState dentro de efeito na tela da partida
+* Sintoma: o oxlint (`react/set-state-in-effect`) barrou dois efeitos da partida: um que marcava "precisa entregar a ordem dos batedores" e outro que montava os times quando os dados chegavam.
+* Causa Raiz: estado que pode ser DERIVADO do motor (disputa sem cobrancas e ordem ainda nao entregue) e estado que so precisa ser criado UMA vez estavam sendo copiados para o React via efeito, o que tambem causa um desenho extra com o valor velho.
+* Regra Preventiva: o que da para calcular do estado atual e calculado no render; o que precisa nascer uma vez com dados assincronos nasce num componente filho com `useState(() => ...)` preguicoso, montado so quando os dados existem.
+
+### [2026-12-19] - Goleiro com a mesma cor do time visitante e selects esticados no Auxiliar
+* Sintoma: nas fotos da partida, o goleiro do mandante vestia amarelo igual ao uniforme do visitante; na Prancheta, as listas do Auxiliar ocupavam a linha inteira e empurravam os textos.
+* Causa Raiz: a cor do goleiro era fixa; a classe `campo-pixel` tem `width: 100%`, feita para formularios em coluna.
+* Regra Preventiva: cores de goleiro (e de qualquer coisa que precise se destacar dos dois times) sao escolhidas pela maior distancia de cor para os uniformes do jogo (`coresDosGoleiros`). Listas dentro de uma frase usam `campo-pixel !w-auto`.

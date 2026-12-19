@@ -147,7 +147,7 @@ export function lerPlano(t: Tatica, elenco: { passe: number; velocidade: number;
   if (t.estilo === 'posse') {
     fortes.push('Controla o ritmo e cansa o rival correndo atrás da bola.')
     if (elenco.passe < 62) riscos.push('Passe do time abaixo de 62: perde bolas na saída contra Pressão Alta.')
-    riscos.push('Chuva pesada atrapalha os passes curtos.')
+    riscos.push('Se cair chuva pesada, os passes curtos sofrem.')
   }
   if (t.estilo === 'contra_ataque') {
     fortes.push('Castiga times de Linha Alta com bolas nas costas.')

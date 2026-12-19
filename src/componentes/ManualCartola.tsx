@@ -34,13 +34,20 @@ import {
 import { INFO_TRACOS } from '../lib/tracos'
 import type { TracoRPG } from '../tipos/dominio'
 import { Modal } from './Modal'
+import { EFEITO_ESTILO, EFEITO_LINHA, EFEITO_MARCACAO, EFEITO_POSTURA, ESTILOS, LINHAS, MARCACOES, NOME_ESTILO, NOME_LINHA, NOME_MARCACAO, NOME_POSTURA, POSTURAS } from '../lib/motor/tatica'
+import { EFEITO_CARTA, EFEITO_PRELECAO, NOME_CARTA, NOME_PRELECAO } from '../lib/motor/partida'
+import { COBRANCAS_REGULARES, EFEITO_EXECUCAO, EFEITO_MIND_GAME, EFEITO_POSTURA_GOLEIRO, EXECUCOES, NOME_EXECUCAO, NOME_MIND_GAME, NOME_POSTURA_GOLEIRO, POSTURAS_GOLEIRO } from '../lib/motor/penaltis'
+import { FATOR_FAMILIARIDADE, NOME_FAMILIARIDADE } from '../lib/motor/jogador'
+import type { CartaTatica, Prelecao } from '../lib/motor/tipos'
+import type { MindGame } from '../lib/motor/penaltis'
 
-type Secao = 'basico' | 'economia' | 'mercado' | 'rpg' | 'estadio' | 'liga'
+type Secao = 'basico' | 'economia' | 'mercado' | 'partida' | 'rpg' | 'estadio' | 'liga'
 
 const SECOES: Array<[Secao, string]> = [
   ['basico', 'Começo'],
   ['economia', 'Economia'],
   ['mercado', 'Mercado'],
+  ['partida', 'Partida'],
   ['rpg', 'RPG'],
   ['estadio', 'Estádio'],
   ['liga', 'Liga'],
@@ -51,6 +58,19 @@ const ARQUETIPOS: Array<[string, string]> = LISTA_ARQUETIPOS.map((a) => [
   INFO_ARQUETIPO[a].nome,
   `${INFO_ARQUETIPO[a].clausulas.join(' ')} (${INFO_ARQUETIPO[a].vale}.)`,
 ])
+
+/** Lista "Nome: efeito" a partir das tabelas do motor (fonte unica dos textos). */
+function ListaEfeitos<T extends string>({ itens, nome, efeito }: { itens: readonly T[]; nome: Readonly<Record<T, string>>; efeito: Readonly<Record<T, string>> }) {
+  return (
+    <ul className="space-y-1">
+      {itens.map((i) => (
+        <li key={i}>
+          <span className="text-celeste">{nome[i]}:</span> {efeito[i]}
+        </li>
+      ))}
+    </ul>
+  )
+}
 
 function Topico({ titulo, children }: { titulo: string; children: ReactNode }) {
   return (
@@ -230,6 +250,64 @@ export function ManualCartola() {
             <Topico titulo="Mercado contínuo">
               Multa rescisória ({MULTIPLICADOR_MULTA}x o valor de mercado), trocas diretas (jogador + dinheiro) e
               Peneira da Base (1x por temporada, 3 cartas de jovens de 17 a 19 anos).
+            </Topico>
+          </>
+        )}
+        {secao === 'partida' && (
+          <>
+            <Topico titulo="Prancheta Tática">
+              Até 3 planos (A, B e C), cada um com formação, titulares e instruções. O Plano A começa o jogo; os outros
+              entram com um clique durante a partida ou pelas regras do Auxiliar (ex.: "aos 60', se estiver perdendo,
+              Plano B"). O Auxiliar também troca quem cansou e poupa amarelados. Em Batedores você escolhe capitão,
+              pênaltis, faltas e escanteios. Até o Mercado, os Garotos da Base (OVR 50) completam o time.
+            </Topico>
+            <Topico titulo="Postura">
+              <ListaEfeitos itens={POSTURAS} nome={NOME_POSTURA} efeito={EFEITO_POSTURA} />
+            </Topico>
+            <Topico titulo="Estilo de jogo">
+              <ListaEfeitos itens={ESTILOS} nome={NOME_ESTILO} efeito={EFEITO_ESTILO} />
+            </Topico>
+            <Topico titulo="Marcação e linha defensiva">
+              <ListaEfeitos itens={MARCACOES} nome={NOME_MARCACAO} efeito={EFEITO_MARCACAO} />
+              <div className="mt-2">
+                <ListaEfeitos itens={LINHAS} nome={NOME_LINHA} efeito={EFEITO_LINHA} />
+              </div>
+            </Topico>
+            <Topico titulo="Fora de posição">
+              Cada jogador rende conforme os atributos que a vaga pede, vezes a familiaridade:{' '}
+              {(Object.keys(FATOR_FAMILIARIDADE) as Array<keyof typeof FATOR_FAMILIARIDADE>)
+                .map((f) => `${NOME_FAMILIARIDADE[f]} ${Math.round(FATOR_FAMILIARIDADE[f] * 100)}%`)
+                .join(', ')}
+              . Goleiro na linha (ou o contrário) rende muito menos.
+            </Topico>
+            <Topico titulo="Ao vivo">
+              O jogo é decidido lance a lance pelos atributos de quem está com a bola e de quem marca, pela tática, pela
+              energia (cai mais com pressão e no clima forte) e pela moral. São 5 substituições em 3 paradas (+1 na
+              prorrogação); no intervalo trocar não gasta parada. Cartas de grito (3 por tempo):
+              <div className="mt-1">
+                <ListaEfeitos itens={Object.keys(NOME_CARTA) as CartaTatica[]} nome={NOME_CARTA} efeito={EFEITO_CARTA} />
+              </div>
+              <p className="mt-1">Preleção no intervalo:</p>
+              <ListaEfeitos itens={Object.keys(NOME_PRELECAO) as Prelecao[]} nome={NOME_PRELECAO} efeito={EFEITO_PRELECAO} />
+            </Topico>
+            <Topico titulo="Pênaltis: duelo secreto">
+              Batedor e goleiro escolhem ao mesmo tempo, sem ver o outro, em 10 segundos (acabou o tempo, a IA escolhe por
+              você). O canto é visto de trás do batedor (5 zonas). Os atributos definem a precisão, a força, o alcance e o
+              quanto a pressão pesa; o dossiê mostra os cantos preferidos de cada batedor. Na disputa são{' '}
+              {COBRANCAS_REGULARES} cobranças para cada lado e depois alternadas.
+              <div className="mt-1">
+                <ListaEfeitos itens={EXECUCOES} nome={NOME_EXECUCAO} efeito={EFEITO_EXECUCAO} />
+              </div>
+              <div className="mt-1">
+                <ListaEfeitos itens={POSTURAS_GOLEIRO} nome={NOME_POSTURA_GOLEIRO} efeito={EFEITO_POSTURA_GOLEIRO} />
+              </div>
+              <div className="mt-1">
+                <ListaEfeitos itens={Object.keys(NOME_MIND_GAME) as MindGame[]} nome={NOME_MIND_GAME} efeito={EFEITO_MIND_GAME} />
+              </div>
+            </Topico>
+            <Topico titulo="Amistoso e Treino de pênaltis">
+              Na Sede (card Prancheta e amistoso), teste seus planos contra qualquer clube da liga, em casa ou fora, sem
+              valer pontos nem dinheiro. O Treino de pênaltis vai direto para a marca da cal.
             </Topico>
           </>
         )}

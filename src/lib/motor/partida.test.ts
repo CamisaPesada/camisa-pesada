@@ -285,6 +285,16 @@ describe('jogo que precisa de vencedor', () => {
     }
   })
 
+  it('treino de penaltis: comeca direto na disputa e termina com vencedor', () => {
+    for (let s = 0; s < 20; s++) {
+      const r = simularPartida([time('AAA', 65), time('BBB', 65)], contextoDeTeste(s, { soPenaltis: true, decisao: { prorrogacao: false, penaltis: true, agregado: [0, 0] } }))
+      expect(r.placar).toEqual([0, 0])
+      expect(r.penaltis).not.toBeNull()
+      expect(r.vencedor).not.toBeNull()
+      expect(r.eventos.some((e) => e.tipo === 'inicio')).toBe(false)
+    }
+  })
+
   it('o humano escolhe a cobranca na disputa (comando antes de cada passo)', () => {
     const h = time('HUM', 65, { controle: 'humano' })
     for (let s = 0; s < 200; s++) {

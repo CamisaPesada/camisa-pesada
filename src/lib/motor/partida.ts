@@ -19,6 +19,7 @@
 // Deterministico (Regra R2): mesma seed + mesmos comandos nos mesmos minutos = mesmo jogo.
 import type { Posicao } from '../../tipos/dominio'
 import { FUNCOES_DA_POSICAO, forcaNaFuncao, type AtributoVisivel } from '../atributos'
+import { climaForte } from '../estadio/clima'
 import { FORMACOES, type VagaFormacao } from '../prancheta'
 import { criarRng, hashSeed, type Rng } from '../prng'
 import { familiaridade, FATOR_FAMILIARIDADE, formaDoDia, PONTOS_POR_FORMA } from './jogador'
@@ -77,9 +78,12 @@ export const BALANCEAMENTO_MOTOR = {
   falta: { base: 0.45, cartao: 0.16, vermelhoDireto: 0.003, penaltiDrible: 0.1, penaltiOutro: 0.02, perigosaChute: 0.35 },
   escanteio: { aposDefesa: 0.4, aposBloqueio: 0.55, aposCruzamento: 0.32 },
   impedimento: { base: 0.3 },
-  energia: { porMinuto: 0.45, fisico: 0.005, tecnico: 0.0025, solDia: 1.08 },
+  /** visitanteClimaForte: em chuva pesada ou neblina o visitante (fora do seu clima) cansa 10% mais (Secao 3, Fator Casa). */
+  energia: { porMinuto: 0.45, fisico: 0.005, tecnico: 0.0025, solDia: 1.08, visitanteClimaForte: 1.1 },
   lesao: { porMinuto: 0.00007, gramadoRuim: 2, canelaDeVidro: 2, cansado: 1.5 },
   moral: { gol: 3, golSofrido: 3, pontosPorDez: 0.6 },
+  /** Capitao com esta lideranca (ou mais) vale como Lider de Vestiario depois de gol sofrido. */
+  capitao: { lideranca: 65 },
   entrosamento: { pontosPorDez: 1 },
   /** Pontos que o Copeiro ganha em mata-mata e classicos / perde contra o Z4. */
   copero: { grande: 3, contraZona: -2 },
@@ -120,7 +124,7 @@ interface EmCampo {
   desarmes: number
 }
 
-interface CartaAtiva {
+export interface CartaAtiva {
   carta: CartaTatica
   ate: number
 }
@@ -194,6 +198,8 @@ export interface Motor {
   cargasRestantes(time: Lado): number
   cartasAtivas(time: Lado): readonly CartaAtiva[]
   substituicoesRestantes(time: Lado): number
+  /** Paradas que ainda restam com a bola rolando (o intervalo nao gasta parada). */
+  paradasRestantes(time: Lado): number
   resultado(): ResultadoPartida
 }
 
@@ -460,7 +466,7 @@ export function criarMotor(times: [TimePartida, TimePartida], ctx: ContextoParti
 
   // ------------------------------------------------------------ eventos do jogo
 
-  const registrarGol = (l: Lado, autor: EmCampo, assist: EmCampo | null, frase: Frase, pt: Ponto) => {
+  const registrarGol = (l: Lado, autor: EmCampo, assist: EmCampo | null, frase: Frase, pt: Ponto): Evento => {
     placar[l]++
     autor.gols++
     autor.nota += 1.1
@@ -472,10 +478,13 @@ export function criarMotor(times: [TimePartida, TimePartida], ctx: ContextoParti
     g.nota -= 0.35
     for (const p of ativos(outro(l))) if (pesoDefesa(p.vaga) > 0.6) p.nota -= 0.12
     t[l].moral = limitar(t[l].moral + B.moral.gol, 0, 100)
-    const temLider = ativos(outro(l)).some((p) => p.j.tracos.includes('lider'))
+    // Lider de Vestiario ou um Capitao de lideranca alta em campo seguram a moral
+    const capitao = t[outro(l)].base.batedores.capitao
+    const temLider = ativos(outro(l)).some((p) => p.j.tracos.includes('lider') || (p.j.id === capitao && p.j.ficha.lideranca >= B.capitao.lideranca))
     t[outro(l)].moral = limitar(t[outro(l)].moral - B.moral.golSofrido * (temLider ? 0.5 : 1), 0, 100)
     const e = evento('gol', l, dizer(frase, { jogador: autor.j.nome, outro: assist?.j.nome ?? '', time: t[l].base.nome }), autor, assist, pt)
     if (frase === 'golPenalti') e.resultadoCobranca = 'gol'
+    return e
   }
 
   type TipoChute = 'area' | 'cabeca' | 'longe' | 'enfiada' | 'contra' | 'drible' | 'falta' | 'escanteio' | 'rebote' | 'roubada'
@@ -635,7 +644,7 @@ export function criarMotor(times: [TimePartida, TimePartida], ctx: ContextoParti
     if (r.resultado === 'gol') {
       t[l].stats.noAlvo++
       t[l].stats.xg += 0.76
-      registrarGol(l, b, null, 'golPenalti', pt)
+      registrarGol(l, b, null, 'golPenalti', pt).escolhasPenalti = { batedor: eb, goleiro: eg }
     } else {
       t[l].stats.xg += 0.76
       b.nota -= 0.8
@@ -646,6 +655,7 @@ export function criarMotor(times: [TimePartida, TimePartida], ctx: ContextoParti
       }
       const e = evento('penalti_perdido', l, dizer(r.resultado === 'defesa' ? 'penaltiDefendido' : 'penaltiFora', { jogador: b.j.nome, outro: g.j.nome }), b, g, pt)
       e.resultadoCobranca = r.resultado
+      e.escolhasPenalti = { batedor: eb, goleiro: eg }
     }
     return eventos.slice(inicio)
   }
@@ -817,7 +827,7 @@ export function criarMotor(times: [TimePartida, TimePartida], ctx: ContextoParti
         marcacao(l).cansaco *
         (cartaAtiva(l, 'blitz') ? 1.4 : 1) *
         (ctx.clima.tempo === 'sol' && ctx.clima.horario === 'dia' ? B.energia.solDia : 1) *
-        (l === 1 && (ctx.clima.tempo === 'chuvaPesada' || ctx.clima.tempo === 'neblina') ? 1.1 : 1)
+        (l === 1 && climaForte(ctx.clima) ? B.energia.visitanteClimaForte : 1)
       for (const p of ativos(l)) {
         const goleiroFator = p.vaga.posicao === 'GOL' ? 0.35 : 1
         p.energia = Math.max(0, p.energia - B.energia.porMinuto * (1.7 - p.j.ficha.resistencia / 100) * fator * goleiroFator)
@@ -1058,17 +1068,19 @@ export function criarMotor(times: [TimePartida, TimePartida], ctx: ContextoParti
     return placar[0] + ctx.decisao.agregado[0] === placar[1] + ctx.decisao.agregado[1]
   }
 
+  /** Ordem dos batedores: a escolhida pelo tecnico primeiro, completada pela automatica (n de cada lado). */
+  const ordemDoTime = (l: Lado, n: number): string[] => {
+    const elegiveis = ativos(l).map((p) => ({ ...cobrador(p), goleiro: p.vaga.posicao === 'GOL' }))
+    const escolhida = t[l].ordemPenaltis?.filter((id, i, lista) => lista.indexOf(id) === i && elegiveis.some((c) => c.id === id)) ?? []
+    const auto = ordemAutomatica(elegiveis).filter((id) => !escolhida.includes(id))
+    return [...escolhida, ...auto].slice(0, n)
+  }
+
   const iniciarDisputa = () => {
     fase = 'penaltis'
     // Numero igual de batedores: o time com mais jogadores em campo deixa os excedentes de fora
-    const elegiveis = ([0, 1] as const).map((l) => ativos(l).map((p) => ({ ...cobrador(p), goleiro: p.vaga.posicao === 'GOL' })))
-    const n = Math.min(elegiveis[0].length, elegiveis[1].length)
-    const ordem = ([0, 1] as const).map((l) => {
-      const escolhida = t[l].ordemPenaltis?.filter((id) => elegiveis[l].some((c) => c.id === id)) ?? []
-      const auto = ordemAutomatica(elegiveis[l]).filter((id) => !escolhida.includes(id))
-      return [...escolhida, ...auto].slice(0, n)
-    }) as [string[], string[]]
-    disputa = novaDisputa(ctx.seed, ordem)
+    const n = Math.min(ativos(0).length, ativos(1).length)
+    disputa = novaDisputa(ctx.seed, [ordemDoTime(0, n), ordemDoTime(1, n)])
     evento('disputa_penaltis', null, dizer('disputa', {}), null, null, { x: 50, y: 95 })
   }
 
@@ -1092,6 +1104,7 @@ export function criarMotor(times: [TimePartida, TimePartida], ctx: ContextoParti
     const frase: Frase = r.resultado === 'gol' ? 'cobrancaGol' : r.resultado === 'defesa' ? 'cobrancaDefesa' : r.resultado === 'fora' ? 'cobrancaFora' : 'cobrancaTrave'
     const e = evento('cobranca', vez, narrar(rngTexto, frase, { jogador: b.j.nome, outro: g.j.nome, placar: placarP }), b, g, pontoAtaque(vez, 50, 97))
     e.resultadoCobranca = r.resultado
+    e.escolhasPenalti = { batedor: eb, goleiro: eg }
     if (disputa.vencedor !== null) encerrar()
   }
 
@@ -1122,7 +1135,9 @@ export function criarMotor(times: [TimePartida, TimePartida], ctx: ContextoParti
     if (fase === 'encerrada') return []
     if (penaltiPendente) return cobrarPenaltiDoJogo()
     if (fase === 'pre_jogo') {
-      iniciar()
+      // Treino de penaltis: os dois times vao direto para a marca da cal
+      if (ctx.soPenaltis) iniciarDisputa()
+      else iniciar()
       return eventos.slice(inicio)
     }
     if (fase === 'intervalo') {
@@ -1223,10 +1238,17 @@ export function criarMotor(times: [TimePartida, TimePartida], ctx: ContextoParti
       case 'penalti_goleiro':
         tv.escolhaGoleiro = c.escolha
         return null
-      case 'ordem_penaltis':
-        if (disputa) return 'A ordem já foi entregue ao árbitro.'
+      case 'ordem_penaltis': {
+        if (disputa && disputa.cobrancas.length > 0) return 'A ordem já foi entregue ao árbitro.'
         tv.ordemPenaltis = [...c.ordem]
+        // Disputa ja sorteada mas sem cobranca: o tecnico ainda pode mudar a lista
+        if (disputa) {
+          const ordem: [string[], string[]] = [...disputa.ordem]
+          ordem[c.time] = ordemDoTime(c.time, disputa.ordem[c.time].length)
+          disputa = { ...disputa, ordem }
+        }
         return null
+      }
       case 'mind_game':
         if (!disputa) return 'Mind games só na disputa de pênaltis.'
         disputa = usarMindGame(disputa, c.time, c.mindGame)
@@ -1260,7 +1282,14 @@ export function criarMotor(times: [TimePartida, TimePartida], ctx: ContextoParti
     eventos: () => eventos,
     cargasRestantes: (l) => B.carta.cargasPorTempo - t[l].cargasUsadas[metade()],
     cartasAtivas: (l) => t[l].cartas.filter((c) => c.ate >= minuto),
-    substituicoesRestantes: (l) => Math.max(0, Math.min(B.substituicoes.maximo, t[l].base.auxiliar.maxSubstituicoes) - t[l].subsFeitas),
+    substituicoesRestantes: (l) => {
+      const naProrrogacao = fase === 'prorrogacao_1' || fase === 'prorrogacao_2' || fase === 'intervalo_prorrogacao'
+      return Math.max(0, B.substituicoes.maximo + (naProrrogacao ? B.substituicoes.extrasNaProrrogacao : 0) - t[l].subsFeitas)
+    },
+    paradasRestantes: (l) => {
+      const naProrrogacao = fase === 'prorrogacao_1' || fase === 'prorrogacao_2' || fase === 'intervalo_prorrogacao'
+      return Math.max(0, B.substituicoes.paradas + (naProrrogacao ? 1 : 0) - t[l].paradas)
+    },
     resultado: () => {
       const todos = [...t[0].emCampo, ...t[1].emCampo, ...saidos].filter((p, i, arr) => arr.indexOf(p) === i)
       const desempenhos = todos.map(desempenho).filter((d) => d.minutos > 0 || d.gols > 0)
