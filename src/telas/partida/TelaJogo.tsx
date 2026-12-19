@@ -74,7 +74,7 @@ function JogoOficialMontado({ partida, todas, clubes, meu, jogadores, fichas }: 
     }
   }, [amigos, repo, partida.id, tentativa])
   const [montado] = useState(() => {
-    const elenco = (c: Clube) => jogadores.filter((j) => j.clubeId === c.id).map((j) => jogadorParaPartida(j, fichas))
+    const elenco = (c: Clube) => jogadores.filter((j) => j.clubeId === c.id).map((j) => jogadorParaPartida(j, fichas, 'oficial'))
     const prancheta = (l: Lado) => (amigos ? pranchetaDoClube(clubes[l]) : l === humano ? minhaPrancheta : null)
     return {
       ...montarJogoOficial(partida, clubes, [elenco(clubes[0]), elenco(clubes[1])], [prancheta(0), prancheta(1)], decisaoDoJogo(partida, todas)),

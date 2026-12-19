@@ -586,6 +586,8 @@ alter table public.partidas add constraint partidas_fase_valida check (fase in (
 alter table public.partidas add column if not exists grupo smallint;
 alter table public.partidas add column if not exists penaltis_mandante smallint;
 alter table public.partidas add column if not exists penaltis_visitante smallint;
+-- Marco 6: energia, cartoes e lesoes de quem entrou em campo (concluir_rodada passa para os jogadores)
+alter table public.partidas add column if not exists condicao jsonb;
 alter table public.partidas drop constraint if exists partidas_grupo_valido;
 alter table public.partidas add constraint partidas_grupo_valido check ((fase = 'segunda_fase') = (grupo is not null) and (grupo is null or grupo between 1 and 2));
 alter table public.partidas drop constraint if exists partidas_penaltis_validos;
@@ -2730,6 +2732,27 @@ end;
 $$;
 
 -- Confere o placar e a lista de gols de um resultado (usado pelos dois RPCs abaixo).
+-- Marco 6: forma do que cada jogador levou do jogo (condicaoValida em src/lib/temporada/condicao.ts)
+create or replace function public.condicao_valida(p jsonb)
+returns boolean
+language sql
+immutable
+set search_path = public
+as $$
+  select p is null or jsonb_typeof(p) = 'null' or (
+    jsonb_typeof(p) = 'array' and jsonb_array_length(p) <= 40
+    and not exists (
+      select 1 from jsonb_array_elements(p) c
+      where jsonb_typeof(c) <> 'object'
+         or jsonb_typeof(c -> 'id') <> 'string' or length(c ->> 'id') > 60
+         or jsonb_typeof(c -> 'energia') <> 'number' or (c ->> 'energia')::numeric not between 0 and 100 or (c ->> 'energia')::numeric <> trunc((c ->> 'energia')::numeric)
+         or jsonb_typeof(c -> 'amarelos') <> 'number' or (c ->> 'amarelos')::numeric not between 0 and 2 or (c ->> 'amarelos')::numeric <> trunc((c ->> 'amarelos')::numeric)
+         or jsonb_typeof(c -> 'vermelho') <> 'boolean'
+         or jsonb_typeof(c -> 'lesao') <> 'number' or (c ->> 'lesao')::numeric not between 0 and 10 or (c ->> 'lesao')::numeric <> trunc((c ->> 'lesao')::numeric)
+    )
+  );
+$$;
+
 create or replace function public.temporada_resultado_valido(p jsonb)
 returns boolean
 language sql
@@ -2737,7 +2760,7 @@ immutable
 set search_path = public
 as $$
   select jsonb_typeof(p) = 'object'
-    and octet_length(p::text) <= 20000
+    and octet_length(p::text) <= 40000
     and jsonb_typeof(p -> 'golsMandante') = 'number' and jsonb_typeof(p -> 'golsVisitante') = 'number'
     and (p ->> 'golsMandante')::numeric between 0 and 30 and (p ->> 'golsVisitante')::numeric = trunc((p ->> 'golsVisitante')::numeric)
     and (p ->> 'golsVisitante')::numeric between 0 and 30 and (p ->> 'golsMandante')::numeric = trunc((p ->> 'golsMandante')::numeric)
@@ -2745,6 +2768,7 @@ as $$
     and jsonb_array_length(coalesce(p -> 'gols', '[]'::jsonb)) = (p ->> 'golsMandante')::integer + (p ->> 'golsVisitante')::integer
     and jsonb_typeof(coalesce(p -> 'comandos', '[]'::jsonb)) = 'array'
     and jsonb_array_length(coalesce(p -> 'comandos', '[]'::jsonb)) <= 300
+    and public.condicao_valida(p -> 'condicao')
     and (p -> 'mvpNota' is null or jsonb_typeof(p -> 'mvpNota') = 'null'
          or (jsonb_typeof(p -> 'mvpNota') = 'number' and (p ->> 'mvpNota')::numeric between 0 and 10))
     and (p -> 'penaltis' is null or jsonb_typeof(p -> 'penaltis') = 'null'
@@ -2854,6 +2878,7 @@ begin
     penaltis_visitante = v_pen[2],
     eventos = coalesce(p_resultado -> 'gols', '[]'::jsonb),
     comandos = coalesce(p_resultado -> 'comandos', '[]'::jsonb),
+    condicao = case when jsonb_typeof(p_resultado -> 'condicao') = 'array' then p_resultado -> 'condicao' end,
     automatico = v_auto,
     noturno = coalesce((p_resultado ->> 'noturno')::boolean, false) and v_ilum >= 2,
     mvp_nome = left(p_resultado ->> 'mvpNome', 60),
@@ -2862,6 +2887,60 @@ begin
   where id = p_partida
   returning * into v_p;
   return v_p;
+end;
+$$;
+
+-- Marco 6: a condicao dos jogadores depois da rodada (condicaoDepoisDaRodada em
+-- src/lib/temporada/condicao.ts faz a MESMA conta). Energia: a do fim do jogo (ou a de antes, para
+-- quem nao jogou) + a recuperacao do CT & DM (30, 35, 40, 45, 50). Lesao nova: rodadas do motor menos
+-- o CT & DM (nivel 3 e 4: -1; nivel 5: -2; minimo 1) e o Paizao tira mais 1 das leves (ate 2).
+-- Lesao antiga: -1 por rodada. Suspensao: -1 quando o clube joga; vermelho = +1; 3 amarelos = +1.
+create or replace function public.condicao_depois_da_rodada(p_liga uuid, p_rodada integer)
+returns void
+language plpgsql
+security definer
+set search_path = public
+as $$
+declare
+  v_temporada integer;
+begin
+  select temporada_atual into v_temporada from public.ligas where id = p_liga;
+  with jogos as (
+    select p.* from public.partidas p where p.liga_id = p_liga and p.temporada = v_temporada and p.rodada = p_rodada
+  ),
+  no_jogo as (
+    select distinct on (j.id) j.id as jogador_id, c.energia, c.amarelos, c.vermelho, c.lesao
+    from jogos p
+    cross join lateral jsonb_to_recordset(case when jsonb_typeof(p.condicao) = 'array' then p.condicao else '[]'::jsonb end)
+      as c(id text, energia integer, amarelos integer, vermelho boolean, lesao integer)
+    join public.jogadores j on j.id::text = c.id and j.liga_id = p_liga and j.clube_id in (p.mandante_id, p.visitante_id)
+  ),
+  jogaram as (
+    select mandante_id as clube_id from jogos union select visitante_id from jogos
+  ),
+  conta as (
+    select j.id,
+      least(100, greatest(0, coalesce(n.energia, j.energia)) + (array[30, 35, 40, 45, 50])[least(5, greatest(1, cl.estadio_ct))]) as energia,
+      case
+        when coalesce(n.lesao, 0) > 0 then
+          greatest(0, greatest(1, n.lesao - (array[0, 0, 1, 1, 2])[least(5, greatest(1, cl.estadio_ct))])
+            - case when cl.arquetipo = 'paizao' and greatest(1, n.lesao - (array[0, 0, 1, 1, 2])[least(5, greatest(1, cl.estadio_ct))]) <= 2 then 1 else 0 end)
+        else greatest(0, j.lesao_rodadas - 1)
+      end as lesao,
+      (case when n.jogador_id is null and exists (select 1 from jogaram g where g.clube_id = j.clube_id)
+            then greatest(0, j.suspenso_rodadas - 1) else j.suspenso_rodadas end)
+        + case when coalesce(n.vermelho, false) then 1
+               when coalesce(n.amarelos, 0) > 0 and j.cartoes_amarelos + n.amarelos >= 3 then 1 else 0 end as suspenso,
+      case when coalesce(n.vermelho, false) or coalesce(n.amarelos, 0) = 0 then j.cartoes_amarelos
+           when j.cartoes_amarelos + n.amarelos >= 3 then j.cartoes_amarelos + n.amarelos - 3
+           else j.cartoes_amarelos + n.amarelos end as amarelos
+    from public.jogadores j
+    join public.clubes cl on cl.id = j.clube_id
+    left join no_jogo n on n.jogador_id = j.id
+    where j.liga_id = p_liga
+  )
+  update public.jogadores j set energia = c.energia, lesao_rodadas = c.lesao, suspenso_rodadas = c.suspenso, cartoes_amarelos = c.amarelos
+  from conta c where c.id = j.id;
 end;
 $$;
 
@@ -2935,6 +3014,8 @@ begin
     update public.clubes set moral = public.temporada_moral_depois(v_m.moral, v_p.gols_mandante, v_p.gols_visitante, v_m.arquetipo) where id = v_m.id;
     update public.clubes set moral = public.temporada_moral_depois(v_v.moral, v_p.gols_visitante, v_p.gols_mandante, v_v.arquetipo) where id = v_v.id;
   end loop;
+  -- Marco 6: energia, lesoes e suspensoes passam para a proxima rodada
+  perform public.condicao_depois_da_rodada(p_liga, p_rodada);
   perform public.processar_financas_rodada(p_liga, p_rodada);
   update public.ligas set rodada_atual = p_rodada + 1 where id = p_liga;
   -- Marco 5d: fases finais, trofeus, premiacao e o fim da temporada
@@ -3487,7 +3568,12 @@ begin
     preco_base = public.temporada_preco_base(n.ovr),
     valor_mercado = public.temporada_preco_base(n.ovr),
     salario = greatest(10000, round(public.temporada_preco_base(n.ovr) * 0.015 / 1000) * 1000),
-    vai_aposentar = false
+    vai_aposentar = false,
+    -- Temporada nova: energia cheia, lesoes curadas, cartoes e suspensoes zerados
+    energia = 100,
+    lesao_rodadas = 0,
+    suspenso_rodadas = 0,
+    cartoes_amarelos = 0
   from novo n where n.id = j.id;
 
   -- Acesso e rebaixamento: quem cai troca de divisao e de vaga com quem sobe
@@ -4226,6 +4312,8 @@ revoke all on function public.temporada_gerar_calendario(uuid) from public, anon
 revoke all on function public.temporada_chave_sorteio(integer, bigint) from public, anon, authenticated;
 revoke all on function public.temporada_moral_depois(integer, integer, integer, text) from public, anon, authenticated;
 revoke all on function public.temporada_resultado_valido(jsonb) from public, anon, authenticated;
+revoke all on function public.condicao_valida(jsonb) from public, anon, authenticated;
+revoke all on function public.condicao_depois_da_rodada(uuid, integer) from public, anon, authenticated;
 -- Marco 5d: fim de temporada (so as 3 acoes do tecnico ficam abertas; o resto e interno)
 revoke all on function public.temporada_penaltis(public.partidas, jsonb) from public, anon, authenticated;
 revoke all on function public.temporada_tabela(uuid, integer, text, text, integer) from public, anon, authenticated;

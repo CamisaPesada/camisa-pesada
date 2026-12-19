@@ -130,6 +130,10 @@ interface LinhaJogador {
   origem: OrigemJogador
   real_id: string | null
   vai_aposentar?: boolean | null
+  energia?: number | null
+  lesao_rodadas?: number | null
+  suspenso_rodadas?: number | null
+  cartoes_amarelos?: number | null
 }
 
 function ligaDoBanco(l: LinhaLiga): LigaResumo {
@@ -319,6 +323,10 @@ function jogadorDoBanco(j: LinhaJogador): Jogador {
     origem: j.origem,
     realId: j.real_id ?? null,
     vaiAposentar: j.vai_aposentar ?? false,
+    energia: j.energia ?? 100,
+    lesaoRodadas: j.lesao_rodadas ?? 0,
+    suspensoRodadas: j.suspenso_rodadas ?? 0,
+    amarelosAcumulados: j.cartoes_amarelos ?? 0,
   }
 }
 
@@ -820,7 +828,7 @@ export function criarRepoSupabase(): Repositorio {
       for (let inicio = 0; ; inicio += TAMANHO_PAGINA) {
         const { data, error } = await sb
           .from('jogadores')
-          .select('id, liga_id, clube_id, nome, posicao, overall, potencial, idade, tracos, preco_base, salario, valor_mercado, origem, real_id, vai_aposentar')
+          .select('id, liga_id, clube_id, nome, posicao, overall, potencial, idade, tracos, preco_base, salario, valor_mercado, origem, real_id, vai_aposentar, energia, lesao_rodadas, suspenso_rodadas, cartoes_amarelos')
           .eq('liga_id', ligaId)
           .order('overall', { ascending: false })
           .order('id')

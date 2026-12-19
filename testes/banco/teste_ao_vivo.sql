@@ -113,13 +113,50 @@ select teste.afirmar((select r -> 'ausentes' = '[false, false]'::jsonb and r -> 
   from (select public.ao_vivo_entrar((select id from jv where seed = 7), 'v1') as r) x), 'Bia volta ao comando no passo da Ana');
 select teste.afirmar((select (public.ao_vivo_sincronizar((select id from jv where seed = 7), '[{"tipo": "plano", "time": 1, "plano": 1}]'::jsonb, null, 0) ->> 'passoDosComandos')::int = 6), 'Ordem nova da Bia vale no passo 6');
 
--- 5. Resultado ao vivo entre amigos vale (sem ser pela Prancheta), uma vez so
-select public.registrar_partida((select id from jv where seed = 7), '{"golsMandante": 1, "golsVisitante": 1, "gols": [{"minuto": 10, "time": 0, "jogadorId": "a", "nome": "A"}, {"minuto": 70, "time": 1, "jogadorId": "b", "nome": "B"}], "automatico": false}'::jsonb);
+-- 5. "So ver o resultado" (pela Prancheta) nao atropela o classico que esta rolando ao vivo
+select teste.esperar_erro($$select public.registrar_partida((select id from jv where seed = 7), '{"golsMandante": 0, "golsVisitante": 0, "gols": [], "automatico": true}'::jsonb)$$, 'rolando ao vivo');
+-- Condicao com forma errada e recusada
+select teste.esperar_erro($$select public.registrar_partida((select id from jv where seed = 7), '{"golsMandante": 0, "golsVisitante": 0, "gols": [], "automatico": false, "condicao": [{"id": "x", "energia": 140, "amarelos": 0, "vermelho": false, "lesao": 0}]}'::jsonb)$$, 'Resultado inválido');
+
+-- Jogadores para conferir energia, lesoes e suspensoes (Marco 6)
+reset role;
+insert into public.jogadores (liga_id, clube_id, nome, posicao, overall, potencial, idade, preco_base, salario, valor_mercado, energia, lesao_rodadas, suspenso_rodadas, cartoes_amarelos)
+select l.id, c.id, x.n, 'MEI', 60, 60, 25, 1000000, 15000, 1000000, x.e, x.les, x.sus, x.ama
+from public.ligas l
+join (values ('ANA', 'Ana Pendurado', 100, 0, 0, 2), ('ANA', 'Ana Machuca', 100, 0, 0, 0), ('BIA', 'Bia Expulsa', 100, 0, 0, 1),
+             ('BIA', 'Bia Cumpre', 100, 0, 1, 0), ('BIA', 'Bia No DM', 50, 2, 0, 0), ('ROB', 'Robo Intruso', 40, 0, 0, 0)) as x(s, n, e, les, sus, ama) on true
+join public.clubes c on c.liga_id = l.id and c.sigla = x.s
+where l.codigo = 'VIVO23';
+update public.clubes set estadio_ct = 3 where sigla = 'BIA' and liga_id = (select id from public.ligas where codigo = 'VIVO23');
+create temporary table jj as select j.id, j.nome from public.jogadores j join public.ligas l on l.id = j.liga_id where l.codigo = 'VIVO23';
+grant select on jj to authenticated;
+set role authenticated;
+select teste.como('00000000-0000-0000-0000-000000000092');
+
+-- Resultado ao vivo entre amigos vale (sem ser pela Prancheta), uma vez so
+select public.registrar_partida((select id from jv where seed = 7), jsonb_build_object(
+  'golsMandante', 1, 'golsVisitante', 1, 'automatico', false,
+  'gols', '[{"minuto": 10, "time": 0, "jogadorId": "a", "nome": "A"}, {"minuto": 70, "time": 1, "jogadorId": "b", "nome": "B"}]'::jsonb,
+  'condicao', jsonb_build_array(
+    jsonb_build_object('id', (select id from jj where nome = 'Ana Pendurado'), 'energia', 55, 'amarelos', 1, 'vermelho', false, 'lesao', 0),
+    jsonb_build_object('id', (select id from jj where nome = 'Ana Machuca'), 'energia', 70, 'amarelos', 0, 'vermelho', false, 'lesao', 3),
+    jsonb_build_object('id', (select id from jj where nome = 'Bia Expulsa'), 'energia', 80, 'amarelos', 0, 'vermelho', true, 'lesao', 0),
+    jsonb_build_object('id', (select id from jj where nome = 'Robo Intruso'), 'energia', 0, 'amarelos', 2, 'vermelho', false, 'lesao', 9),
+    jsonb_build_object('id', 'base-x-MEI-1', 'energia', 10, 'amarelos', 0, 'vermelho', false, 'lesao', 0))));
 select teste.afirmar((select status = 'encerrada' and not automatico from public.partidas where id = (select id from jv where seed = 7)), 'Jogo ao vivo entre amigos gravado');
 select teste.como('00000000-0000-0000-0000-000000000091');
 select teste.esperar_erro($$select public.registrar_partida((select id from jv where seed = 7), '{"golsMandante": 1, "golsVisitante": 1, "gols": [{"minuto": 10, "time": 0, "jogadorId": "a", "nome": "A"}, {"minuto": 70, "time": 1, "jogadorId": "b", "nome": "B"}]}'::jsonb)$$, 'já terminou');
 select teste.esperar_erro($$select public.ao_vivo_sincronizar((select id from jv where seed = 7), '[{"tipo": "plano", "time": 0, "plano": 1}]'::jsonb, null, 0)$$, 'já terminou');
 select teste.esperar_erro($$select public.ao_vivo_entrar((select id from jv where seed = 7), 'v1')$$, 'já terminou');
+
+-- Fecha a rodada: a condicao passa para a rodada seguinte (condicaoDepoisDaRodada em condicao.ts)
+select public.concluir_rodada((select id from public.ligas where codigo = 'VIVO23'), 1, '[]'::jsonb);
+select teste.afirmar((select energia = 85 and suspenso_rodadas = 1 and cartoes_amarelos = 0 from public.jogadores where id = (select id from jj where nome = 'Ana Pendurado')), '3o amarelo: suspenso 1 jogo, energia 55 + 30 do CT 1');
+select teste.afirmar((select lesao_rodadas = 3 and energia = 100 from public.jogadores where id = (select id from jj where nome = 'Ana Machuca')), 'Lesao de 3 rodadas no CT 1');
+select teste.afirmar((select suspenso_rodadas = 1 and cartoes_amarelos = 1 and energia = 100 from public.jogadores where id = (select id from jj where nome = 'Bia Expulsa')), 'Vermelho: 1 jogo, amarelos antigos ficam');
+select teste.afirmar((select suspenso_rodadas = 0 from public.jogadores where id = (select id from jj where nome = 'Bia Cumpre')), 'Suspensao cumprida no jogo do clube');
+select teste.afirmar((select lesao_rodadas = 1 and energia = 90 from public.jogadores where id = (select id from jj where nome = 'Bia No DM')), 'Lesao anda 1 rodada e o CT 3 recupera 40');
+select teste.afirmar((select lesao_rodadas = 0 and cartoes_amarelos = 0 and energia = 70 from public.jogadores where id = (select id from jj where nome = 'Robo Intruso')), 'Jogador de fora do jogo nao recebe a condicao; recupera 30');
 
 -- 6. O navegador nao le nem mexe nas tabelas do jogo ao vivo direto
 select teste.esperar_erro($$select * from public.partida_comandos$$, 'permission denied');

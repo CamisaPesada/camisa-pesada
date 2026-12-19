@@ -51,7 +51,7 @@ export function useRodada(
 
   const porId = useMemo(() => new Map(clubes.map((c) => [c.id, c])), [clubes])
   const elenco = useCallback(
-    (clubeId: string): JogadorPartida[] => (fichas ? jogadores.filter((j) => j.clubeId === clubeId).map((j) => jogadorParaPartida(j, fichas)) : []),
+    (clubeId: string): JogadorPartida[] => (fichas ? jogadores.filter((j) => j.clubeId === clubeId).map((j) => jogadorParaPartida(j, fichas, 'oficial')) : []),
     [jogadores, fichas],
   )
 

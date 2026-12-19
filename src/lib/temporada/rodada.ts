@@ -17,6 +17,7 @@ import { criarRng, hashSeed } from '../prng'
 import { decisaoDoJogo, importanciaDoJogo, tabelaPontosCorridos } from './fases'
 import type { Arquetipo, Clube, Divisao, GolDaPartida, Partida, ResultadoParaGravar } from '../../tipos/dominio'
 import type { LinhaClassificacao } from './classificacao'
+import { condicaoDoMotor } from './condicao'
 
 // ---------------------------------------------------------------- moral
 
@@ -131,6 +132,7 @@ export function registroDoMotor(r: ResultadoPartida, noturno: boolean, automatic
     mvpNome: r.mvp?.nome ?? null,
     mvpNota: r.mvp ? Math.round(r.mvp.nota * 10) / 10 : null,
     comandos: [...comandos],
+    condicao: condicaoDoMotor(r),
   }
 }
 

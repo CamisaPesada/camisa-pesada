@@ -236,6 +236,8 @@ export interface Partida {
   automatico: boolean
   mvpNome: string | null
   mvpNota: number | null
+  /** So no modo local: energia, cartoes e lesoes do jogo (no banco fica na coluna partidas.condicao). */
+  condicao?: ResultadoParaGravar['condicao']
 }
 
 /** Sala da Rodada ("Hora marcada para todos"): a rodada so comeca com todos os tecnicos prontos. */
@@ -280,6 +282,8 @@ export interface ResultadoParaGravar {
   mvpNota: number | null
   /** Comandos do tecnico com o passo em que entraram (o jogo pode ser refeito igual). */
   comandos: unknown[]
+  /** Energia, cartoes e lesoes de quem entrou em campo (passam para a proxima rodada). */
+  condicao?: Array<{ id: string; energia: number; amarelos: number; vermelho: boolean; lesao: number }>
 }
 
 /** Linha crua vinda do CSV/JSON do usuario. */
@@ -308,6 +312,11 @@ export interface Jogador extends NovoJogador {
   realId: string | null
   /** O tecnico marcou para pendurar as chuteiras na virada de temporada (34+). */
   vaiAposentar?: boolean
+  /** Condicao entre as rodadas (regras em lib/temporada/condicao; ausente = 100 e sem pendencias). */
+  energia?: number
+  lesaoRodadas?: number
+  suspensoRodadas?: number
+  amarelosAcumulados?: number
 }
 
 /** Clube gerado (IA ou vaga) antes de ir para o banco. */

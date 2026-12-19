@@ -9,6 +9,7 @@ import { hashSeed } from '../lib/prng'
 import { calendarioDaTemporada } from '../lib/temporada/calendario'
 import { divisaoConcluida, jogosDaProximaFase, penaltisDoRegistro, resultadoDaDivisao, trocasDaVirada, type JogoDeFase, type ResultadoDaDivisao } from '../lib/temporada/fases'
 import { ESPERA_SALA_MS, ESPERA_SEM_QUEM_FALTA_MS, MSG_SALA, MSG_TEMPORADA, moralDepoisDoJogo, resultadoValido } from '../lib/temporada/rodada'
+import { aplicarCondicaoDaRodada, CONDICAO_INICIAL, condicaoValida } from '../lib/temporada/condicao'
 import { castigoSerieD, iaAposenta, jogadorDepoisDaVirada, podeAposentar, REGRAS_VIRADA } from '../lib/temporada/virada'
 import type { Clube, Divisao, Jogador, LancamentoExtrato, Liga, Partida, ResultadoParaGravar, SalaDaRodada, TipoTrofeu, Trofeu } from '../tipos/dominio'
 import { jogoAoVivoRolando, jogoFoiAoVivo, type JogoAoVivoLocal } from './aoVivoLocal'
@@ -86,6 +87,7 @@ function gravarResultado(p: Partida, r: ResultadoParaGravar, mandante: Clube | u
   p.noturno = r.noturno && (mandante?.estadio.iluminacao ?? 1) >= 2
   p.mvpNome = r.mvpNome?.slice(0, 60) ?? null
   p.mvpNota = r.mvpNota
+  if (r.condicao) p.condicao = r.condicao.map((c) => ({ ...c }))
 }
 
 export function registrarPartida(base: BaseTemporadaLocal, partidaId: string, r: ResultadoParaGravar, uid: string | null): Partida {
@@ -104,7 +106,7 @@ export function registrarPartida(base: BaseTemporadaLocal, partidaId: string, r:
   if (p.status === 'encerrada') throw new Error(MSG_TEMPORADA.jaTerminou)
   if (!liga || liga.status !== 'temporada' || p.temporada !== liga.temporadaAtual || p.rodada !== liga.rodadaAtual) throw new Error(MSG_TEMPORADA.foraDaRodada)
   if (!rodadaComecou(base, liga, Date.now())) throw new Error(MSG_TEMPORADA.rodadaNaoComecou)
-  if (!resultadoValido(r)) throw new Error(MSG_TEMPORADA.resultadoInvalido)
+  if (!resultadoValido(r) || (r.condicao !== undefined && !condicaoValida(r.condicao))) throw new Error(MSG_TEMPORADA.resultadoInvalido)
   const pen = penaltisDoRegistro(p, daTemporada(base, liga), [r.golsMandante, r.golsVisitante], r.penaltis)
   if (!pen.ok) throw new Error(MSG_TEMPORADA.faltamPenaltis)
   gravarResultado(p, r, mandante, pen.penaltis)
@@ -265,7 +267,7 @@ export function concluirRodada(
     if (!resultadoValido(resultado)) throw new Error(MSG_TEMPORADA.resultadoInvalido)
     const pen = penaltisDoRegistro(p, daTemporada(base, liga), [resultado.golsMandante, resultado.golsVisitante], resultado.penaltis)
     if (!pen.ok) throw new Error(MSG_TEMPORADA.faltamPenaltis)
-    if (p.status !== 'encerrada') gravarResultado(p, { ...resultado, automatico: true, mvpNome: null, mvpNota: null }, clube(p.mandanteId), pen.penaltis)
+    if (p.status !== 'encerrada') gravarResultado(p, { ...resultado, automatico: true, mvpNome: null, mvpNota: null, condicao: undefined }, clube(p.mandanteId), pen.penaltis)
   }
   if (daRodada.some((p) => p.status !== 'encerrada')) throw new Error(MSG_TEMPORADA.faltamJogos)
   for (const p of daRodada) {
@@ -274,6 +276,12 @@ export function concluirRodada(
     if (m) m.moral = moralDepoisDoJogo(m.moral, p.golsMandante, p.golsVisitante, m.arquetipo)
     if (v) v.moral = moralDepoisDoJogo(v.moral, p.golsVisitante, p.golsMandante, v.arquetipo)
   }
+  // Energia, lesoes e suspensoes passam para a proxima rodada
+  aplicarCondicaoDaRodada(
+    base.jogadores.filter((j) => j.ligaId === ligaId),
+    base.clubes.filter((c) => c.ligaId === ligaId),
+    daRodada,
+  )
   fecharContas(base, liga, rodada)
   liga.rodadaAtual = rodada + 1
   avancarFases(base, liga)
@@ -384,7 +392,7 @@ export function virarTemporada(base: BaseTemporadaLocal, ligaId: string, uid: st
 
   // +1 ano e evolucao
   for (const j of base.jogadores.filter((x) => x.ligaId === ligaId)) {
-    Object.assign(j, jogadorDepoisDaVirada(j, sorteioDaEvolucao(liga.seed, liga.temporadaAtual, j.id)))
+    Object.assign(j, jogadorDepoisDaVirada(j, sorteioDaEvolucao(liga.seed, liga.temporadaAtual, j.id)), CONDICAO_INICIAL)
     j.vaiAposentar = false
   }
 
