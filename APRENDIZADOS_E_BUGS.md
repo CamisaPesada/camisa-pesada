@@ -353,3 +353,34 @@
 * Sintoma: localmente todos os testes passaram, mas na Verificacao do PR #16 o teste "Retranca sofre menos gols e Tudo ou Nada faz e sofre mais" parou com "Test timed out in 5000ms".
 * Causa Raiz: os testes de calibracao simulam centenas de partidas completas; a maquina do GitHub e mais lenta e passou do limite padrao de 5 s do vitest.
 * Regra Preventiva: testes que simulam muitos jogos declaram o proprio tempo limite (`{ timeout: 60_000 }` no describe ou no it). Teste de velocidade com limite apertado so com folga para a maquina do GitHub.
+
+### [2026-12-19] - Teste da coreografia conferia a bola depois que a proxima acao ja tinha comecado
+* Sintoma: o teste "o passe chega no pe do receptor" falhava em alguns lances (bola a mais de 2,5 m do receptor) e o "defesa termina com o goleiro" acusava outro dono da bola.
+* Causa Raiz: a transmissao comeca a proxima acao no mesmo quadro em que a anterior termina; quando a proxima era bola parada, dominio do rebote ou corte, a bola ja tinha saido do lugar no momento da conferencia.
+* Regra Preventiva: testes de animacao conferem o fim de uma acao so quando a seguinte nao move a bola na hora (ou conferem dentro do proprio tique da acao). Nunca "corrigir" a animacao para agradar um teste que olha o quadro errado.
+
+### [2026-12-19] - Passe chegava longe do receptor que estava correndo
+* Sintoma: o passe partia na direcao de onde o receptor estava e chegava a mais de 3 m dele, porque ele continuava correndo durante o voo.
+* Causa Raiz: o alvo do passe era calculado uma vez, com a posicao do receptor no inicio.
+* Regra Preventiva: alvo de bola em movimento e calculado por aproximacao (onde o receptor estara quando a bola chegar, repetindo o calculo algumas vezes) e a bola corrige o destino para o pe do receptor durante o voo.
+
+### [2026-12-19] - Replay do gol terminava um quadro diferente do lance original
+* Sintoma: o teste do replay acusou 539 quadros contra 540 do lance original.
+* Causa Raiz: a fotografia do campo antes do lance nao guardava o relogio da animacao (os tempos de "caido", balao e cartao sao contados nele) nem a bola que ainda estava no ar.
+* Regra Preventiva: fotografia para repetir animacao guarda TODO o estado que o tique le (relogio, voo da bola, festa, arrumacao), e um teste confere quadro a quadro que a repeticao e igual ao original.
+
+### [2026-12-19] - Noite e clima quase nao escureciam a cena 3D
+* Sintoma: o jogo a noite parecia de dia: arquibancadas claras com o tom de 42% aplicado.
+* Causa Raiz: `new Color(r, g, b)` do three guarda valores LINEARES; 0,42 linear sai na tela como ~0,68 (sRGB), quase sem efeito.
+* Regra Preventiva: tons de luz e filtros de cor pensados "como no desenho" sao criados com `new Color().setRGB(r, g, b, SRGBColorSpace)`.
+
+### [2026-12-19] - Arquibancada do lado da camera tapava o campo
+* Sintoma: nos estadios nivel 3 a 5, metade de baixo da Transmissao TV ficava cinza (a parede de tras da arquibancada perto da camera).
+* Causa Raiz: a camera de TV fica na lateral, mais baixa que o anel superior das arquibancadas desse lado.
+* Regra Preventiva: na cena da transmissao, o lado da camera nao tem arquibancada (como a cabine de TV real). Toda mudanca de camera ou de estadio e conferida com capturas nos 5 niveis e nas 3 cameras (Laboratorio da Transmissao).
+
+### [2026-12-19] - Import estatico de um valor da cena puxava o three para o pacote principal
+* Sintoma: o build avisou que `cena.ts` era importado de forma dinamica e estatica ao mesmo tempo, e o three ia junto no arquivo principal.
+* Causa Raiz: a tela da partida importava `NOME_CAMERA` (um valor) de `cena.ts`.
+* Regra Preventiva: modulos pesados carregados com `import()` so podem ser importados como TIPO (`import type`) no resto do codigo; valores compartilhados moram num arquivo leve vizinho (`cameras.ts`).
+

@@ -1,15 +1,29 @@
-// Roda o motor ao vivo na tela: um passo (minuto, intervalo, penalti) a cada tique do relogio, no
-// ritmo escolhido. Os comandos do tecnico ficam gravados com o passo em que entraram: como o motor e
-// deterministico (Regra R2), o F5 refaz o jogo ate o mesmo ponto (Regra R3.1) sem servidor.
-import { useCallback, useEffect, useRef, useState } from 'react'
+// Roda o motor ao vivo na tela junto com a TRANSMISSAO: cada passo do motor (minuto, intervalo,
+// penalti) grava o roteiro do lance, a coreografia anima esse roteiro e, quando a animacao termina,
+// o proximo passo e jogado. Os eventos (gol, cartao, defesa) so aparecem no placar e na narracao
+// quando a animacao chega neles, para o tecnico ver o lance antes de ler o resultado.
+//
+// Os comandos do tecnico ficam gravados com o passo em que entraram: como o motor e deterministico
+// (Regra R2), o F5 refaz o jogo ate o mesmo ponto (Regra R3.1) sem servidor.
+import { useCallback, useEffect, useMemo, useRef, useState, type MutableRefObject } from 'react'
 import { criarMotor, type Motor } from '../lib/motor/partida'
-import type { Comando, ContextoPartida, Evento, Lado, TimePartida } from '../lib/motor/tipos'
+import type { Acao, Comando, ContextoPartida, Evento, Lado, TimePartida } from '../lib/motor/tipos'
+import { Transmissao, type EstadoDosTimes, type Fotografia, type InfoJogador, type QuadroTransmissao } from '../lib/transmissao/coreografia'
 
-export type Velocidade = 0 | 1 | 2 | 4
-/** Milissegundos por minuto de jogo em cada velocidade. */
-export const MS_POR_PASSO: Readonly<Record<Exclude<Velocidade, 0>, number>> = { 1: 750, 2: 380, 4: 130 }
-/** Tempo extra do relogio parado depois de um gol (festa). */
-export const PAUSA_DO_GOL = 1600
+/** Multiplicador do tempo da transmissao (0 = pausado). Turbo (16x) e para quem so quer o resultado. */
+export type Velocidade = 0 | 1 | 2 | 4 | 16
+
+/** Maior pedaco de tempo de tela por quadro (aba escondida, celular lento): evita saltos. */
+const DT_MAXIMO = 0.25
+/** Passo interno da coreografia (s). */
+const PASSO_COREOGRAFIA = 0.05
+
+/** Um lance da transmissao: o campo antes dele, o roteiro e o time depois dele. */
+interface Lance {
+  foto: Fotografia
+  roteiro: readonly Acao[]
+  estado: EstadoDosTimes
+}
 
 interface Gravacao {
   passo: number
@@ -26,6 +40,11 @@ function lerGravacao(chave: string): Gravacao {
   return { passo: 0, comandos: [] }
 }
 
+/** O que a transmissao precisa saber dos times agora (quem esta em campo, taticas, disputa). */
+export function estadoDosTimes(m: Motor): EstadoDosTimes {
+  return { emCampo: [m.emCampo(0), m.emCampo(1)], taticas: [m.tatica(0), m.tatica(1)], disputa: m.estado().fase === 'penaltis' }
+}
+
 export interface PartidaAoVivo {
   motor: Motor
   /** Muda a cada passo ou comando (para a tela redesenhar). */
@@ -36,15 +55,28 @@ export interface PartidaAoVivo {
   comandar: (c: Comando) => string | null
   /** Avanca um passo agora (botoes "2º tempo", "Bater", etc.). */
   avancar: () => void
-  /** Eventos do ultimo passo (baloes, banner de gol e sons). */
+  /** Todos os eventos do ultimo passo (inclusive os que a animacao ainda nao mostrou). */
   ultimos: readonly Evento[]
-  /** Duracao do tique atual (para a animacao do campinho acompanhar). */
-  msPorPasso: number
+  /** Eventos do ultimo passo que a animacao ja mostrou. */
+  revelados: readonly Evento[]
+  /** A animacao do ultimo passo ainda esta rodando. */
+  emLance: boolean
+  /** Repetindo o ultimo lance (replay do gol). */
+  emReplay: boolean
+  /** Pede o replay do ultimo gol, trave ou defesa (comeca quando o lance atual termina). */
+  replay: () => void
+  /** Ja houve um lance que vale rever. */
+  temReplay: boolean
+  /** A coreografia (para arrumar o penalti durante o duelo secreto). */
+  tv: Transmissao
+  /** Quem desenha cada quadro (a cena 3D ou o campo 2D se registram aqui). */
+  desenhoRef: MutableRefObject<((q: QuadroTransmissao, dt: number) => void) | null>
 }
 
 /**
- * `pararEm` diz quando o relogio para pelo estado do jogo (intervalo, penalti do humano, fim);
- * `bloqueado` para pelo que esta na tela (janela de trocas aberta, revelacao do penalti).
+ * `pararEm` diz quando o jogo espera o tecnico pelo estado do motor (intervalo, penalti do humano,
+ * fim); `bloqueado` segura o proximo passo pelo que esta na tela (revelacao do penalti);
+ * `congelado` para ate a animacao (janela de substituicao aberta: o jogo pausa).
  * `chave` identifica a gravacao no sessionStorage (mesmo jogo = mesma chave).
  */
 export function usePartidaAoVivo(
@@ -54,8 +86,9 @@ export function usePartidaAoVivo(
   humano: Lado,
   pararEm: (m: Motor) => boolean,
   bloqueado: boolean,
+  congelado = false,
 ): PartidaAoVivo {
-  // O motor nasce uma vez por jogo (a tela e recriada por key quando o jogo muda)
+  // O motor e a transmissao nascem uma vez por jogo (a tela e recriada por key quando o jogo muda)
   const [inicial] = useState(() => {
     const m = criarMotor(times, ctx)
     // Refaz o jogo gravado (F5): mesmos comandos nos mesmos passos
@@ -65,17 +98,27 @@ export function usePartidaAoVivo(
       m.avancar()
     }
     for (const c of g.comandos) if (c.passo === g.passo) m.aplicar(c.comando)
-    return { motor: m, gravacao: g }
+    const info = new Map<string, InfoJogador>()
+    for (const l of [0, 1] as const) for (const j of [...times[l].titulares, ...times[l].reservas]) info.set(j.id, { id: j.id, time: l, velocidade: j.ficha.velocidade })
+    // Depois do F5 a transmissao comeca do ponto em que o jogo parou (sem repetir o ultimo lance)
+    const tv = new Transmissao(info, estadoDosTimes(m))
+    return { motor: m, gravacao: g, tv }
   })
-  const motor = inicial.motor
+  const { motor, tv } = inicial
   const gravacao = useRef<Gravacao>(inicial.gravacao)
   const [versao, setVersao] = useState(0)
-  const [velocidade, setVelocidade] = useState<Velocidade>(1)
+  const [velocidade, setVelocidade] = useState<Velocidade>(2)
   const [ultimos, setUltimos] = useState<readonly Evento[]>([])
-  const pararRef = useRef(pararEm)
-  useEffect(() => {
-    pararRef.current = pararEm
-  })
+  const [concluidas, setConcluidas] = useState(0)
+  const [emLance, setEmLance] = useState(false)
+  const [emReplay, setEmReplay] = useState(false)
+  // Replay: o ultimo lance que vale rever (gol, trave, defesa) e para onde voltar depois dele
+  const notavel = useRef<Lance | null>(null)
+  const retorno = useRef<Lance | null>(null)
+  const replayPedido = useRef(false)
+  const golRepetido = useRef(true)
+  const [temReplay, setTemReplay] = useState(false)
+  const desenhoRef = useRef<((q: QuadroTransmissao, dt: number) => void) | null>(null)
 
   const salvar = useCallback(() => {
     try {
@@ -87,11 +130,23 @@ export function usePartidaAoVivo(
 
   const avancar = useCallback(() => {
     if (motor.terminou()) return
-    setUltimos(motor.avancar())
+    const foto = tv.fotografia()
+    const novos = motor.avancar()
+    const estado = estadoDosTimes(motor)
+    const roteiro = motor.roteiro()
+    tv.carregar(roteiro, estado)
+    if (novos.some((e) => e.tipo === 'gol' || e.tipo === 'trave' || e.tipo === 'defesa')) {
+      notavel.current = { foto, roteiro, estado }
+      setTemReplay(true)
+    }
+    golRepetido.current = !novos.some((e) => e.tipo === 'gol')
+    setUltimos(novos)
+    setConcluidas(0)
+    setEmLance(!tv.terminou())
     gravacao.current = { ...gravacao.current, passo: gravacao.current.passo + 1 }
     salvar()
     setVersao((v) => v + 1)
-  }, [motor, salvar])
+  }, [motor, tv, salvar])
 
   const comandar = useCallback(
     (c: Comando) => {
@@ -107,14 +162,68 @@ export function usePartidaAoVivo(
     [motor, salvar, humano],
   )
 
-  // Relogio: um passo por tique enquanto nao estiver pausado
-  useEffect(() => {
-    if (bloqueado || velocidade === 0 || motor.terminou() || pararRef.current(motor)) return
-    // Gol: o relogio segura um pouco para a festa (banner e som)
-    const festa = ultimos.some((e) => e.tipo === 'gol') ? PAUSA_DO_GOL : 0
-    const id = window.setTimeout(avancar, MS_POR_PASSO[velocidade] + festa)
-    return () => window.clearTimeout(id)
-  }, [bloqueado, velocidade, versao, motor, avancar, ultimos])
+  /** Pede o replay do ultimo lance notavel: comeca quando o lance que esta passando terminar. */
+  const replay = useCallback(() => {
+    if (notavel.current) replayPedido.current = true
+  }, [])
 
-  return { motor, versao, velocidade, mudarVelocidade: setVelocidade, comandar, avancar, ultimos, msPorPasso: velocidade === 0 ? 400 : MS_POR_PASSO[velocidade] }
+  // O laco da transmissao le sempre os valores mais novos (sem recriar o requestAnimationFrame)
+  const vivo = useRef({ velocidade, bloqueado, congelado, pararEm, avancar, concluidas })
+  useEffect(() => {
+    vivo.current = { velocidade, bloqueado, congelado, pararEm, avancar, concluidas }
+  })
+
+  useEffect(() => {
+    let id = 0
+    let ultimo = performance.now()
+    const quadro = (agora: number) => {
+      const real = Math.min(DT_MAXIMO, Math.max(0, (agora - ultimo) / 1000))
+      ultimo = agora
+      const v = vivo.current
+      // Le o replay pela ref (o estado do React so chega no proximo render)
+      const repetindo = retorno.current !== null
+      // O replay roda mesmo com o jogo pausado (no ritmo 1x); a janela de trocas congela tudo
+      const ritmo = repetindo ? Math.max(1, v.velocidade) : v.velocidade
+      const parado = ritmo === 0 || v.congelado
+      let resta = parado ? 0 : real * ritmo
+      while (resta > 1e-6) {
+        const passo = Math.min(PASSO_COREOGRAFIA, resta)
+        tv.atualizar(passo)
+        resta -= passo
+      }
+      if (tv.concluidas !== v.concluidas) setConcluidas(tv.concluidas)
+      let acabou = tv.terminou()
+      if (acabou && repetindo && retorno.current) {
+        // Fim do replay: volta para o fim do lance em que o jogo estava
+        tv.restaurar(retorno.current.foto, retorno.current.roteiro, retorno.current.estado)
+        tv.concluir()
+        retorno.current = null
+        setEmReplay(false)
+        setConcluidas(tv.concluidas)
+      } else if (acabou && !v.congelado && !repetindo) {
+        // Gol nas velocidades de assistir: replay automatico (uma vez)
+        const golAgora = !golRepetido.current && v.velocidade > 0 && v.velocidade <= 2
+        if (golAgora) golRepetido.current = true
+        if ((replayPedido.current || golAgora) && notavel.current) {
+          replayPedido.current = false
+          retorno.current = { foto: tv.fotografia(), roteiro: motor.roteiro(), estado: estadoDosTimes(motor) }
+          tv.restaurar(notavel.current.foto, notavel.current.roteiro, notavel.current.estado)
+          setEmReplay(true)
+          setConcluidas(0)
+          acabou = false
+        }
+      }
+      setEmLance(!acabou)
+      desenhoRef.current?.(tv.quadro(), parado ? 0 : real)
+      // Fim da animacao: joga o proximo passo, se nada segura o jogo
+      if (acabou && !parado && !v.bloqueado && retorno.current === null && !motor.terminou() && !v.pararEm(motor)) v.avancar()
+      id = requestAnimationFrame(quadro)
+    }
+    id = requestAnimationFrame(quadro)
+    return () => cancelAnimationFrame(id)
+  }, [motor, tv])
+
+  // No replay o lance atual ja foi todo mostrado
+  const revelados = useMemo(() => (emReplay ? ultimos : ultimos.filter((e) => e.acao === undefined || e.acao <= concluidas)), [ultimos, concluidas, emReplay])
+  return { motor, versao, velocidade, mudarVelocidade: setVelocidade, comandar, avancar, ultimos, revelados, emLance, emReplay, replay, temReplay, tv, desenhoRef }
 }

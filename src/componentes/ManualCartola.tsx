@@ -290,6 +290,14 @@ export function ManualCartola() {
               <p className="mt-1">Preleção no intervalo:</p>
               <ListaEfeitos itens={Object.keys(NOME_PRELECAO) as Prelecao[]} nome={NOME_PRELECAO} efeito={EFEITO_PRELECAO} />
             </Topico>
+            <Topico titulo="Transmissão ao vivo">
+              O campo mostra o jogo que o motor está jogando, lance por lance: quem toca, quem dribla, quem desarma e quem
+              chuta são os jogadores de verdade do lance, e a bola termina onde o motor decidiu (no gol, na trave, nas mãos
+              do goleiro ou na arquibancada). O placar e a narração só mudam quando o lance chega na tela. Câmeras:
+              Transmissão TV, Visão Tática (o campo inteiro, para ver a linha e a pressão da sua tática) e Foco na Bola.
+              Velocidades 1x, 2x, 4x e Turbo (para quem só quer o resultado); o gol ganha replay. O estádio, o gramado,
+              a luz e o clima são os do mandante. Abrir Substituir/Formação pausa o jogo.
+            </Topico>
             <Topico titulo="Pênaltis: duelo secreto">
               Batedor e goleiro escolhem ao mesmo tempo, sem ver o outro, em 10 segundos (acabou o tempo, a IA escolhe por
               você). O canto é visto de trás do batedor (5 zonas). Os atributos definem a precisão, a força, o alcance e o

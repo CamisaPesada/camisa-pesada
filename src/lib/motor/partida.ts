@@ -25,6 +25,8 @@ import { criarRng, hashSeed, type Rng } from '../prng'
 import { familiaridade, FATOR_FAMILIARIDADE, formaDoDia, PONTOS_POR_FORMA } from './jogador'
 import { narrar, type Frase } from './narracao'
 import {
+  type ResultadoCobranca,
+  type Zona,
   contextoDaCobranca,
   escolhaBatedorIA,
   escolhaGoleiroIA,
@@ -44,6 +46,7 @@ import {
 } from './penaltis'
 import { EFEITOS_TATICA, NOME_POSTURA, lerTatica, type Tatica } from './tatica'
 import type {
+  Acao,
   CartaTatica,
   Comando,
   ContextoPartida,
@@ -54,6 +57,7 @@ import type {
   Lado,
   Ponto,
   Prelecao,
+  ResultadoChute,
   ResultadoPartida,
   TimePartida,
   TipoEvento,
@@ -187,6 +191,8 @@ export interface Motor {
   aplicar(c: Comando): string | null
   /** Avanca um passo: um minuto de jogo, o intervalo, um penalti ou uma cobranca da disputa. */
   avancar(): Evento[]
+  /** Roteiro do ultimo passo para a Transmissao (quem tocou, passou, driblou, chutou, na ordem). */
+  roteiro(): readonly Acao[]
   estado(): EstadoVisivel
   terminou(): boolean
   /** Jogadores em campo (para o painel dos 11 e o campinho). */
@@ -310,6 +316,13 @@ export function criarMotor(times: [TimePartida, TimePartida], ctx: ContextoParti
 
   const eventos: Evento[] = []
   const placar: [number, number] = [0, 0]
+  // Transmissao: o roteiro so descreve o que o motor decidiu. Os detalhes so visuais (passes de
+  // aproximacao, canto do chute) usam outra semente, entao gravar o roteiro nunca muda o jogo (R2).
+  const rngV = criarRng(hashSeed(ctx.seed, 'transmissao'))
+  let roteiro: Acao[] = []
+  /** Acoes vindas de comandos entre um passo e outro (troca): entram no comeco do proximo passo. */
+  let pendentes: Acao[] = []
+  let noPasso = false
   let fase: Fase = 'pre_jogo'
   let minuto = 0
   let acrescimo = 0
@@ -355,6 +368,101 @@ export function criarMotor(times: [TimePartida, TimePartida], ctx: ContextoParti
   }
   const metade = (): 0 | 1 => (fase === 'primeiro_tempo' || fase === 'pre_jogo' || fase === 'prorrogacao_1' ? 0 : 1)
   const cartaAtiva = (l: Lado, c: CartaTatica) => t[l].cartas.some((x) => x.carta === c && x.ate >= minuto)
+
+  // ------------------------------------------------------------ roteiro da transmissao
+
+  /** Quem esta com a bola no roteiro (null = bola parada, solta ou fora). */
+  let portadorVisual: EmCampo | null = null
+  /** Reinicio que a proxima jogada precisa mostrar antes (saida depois do gol, tiro de meta). */
+  let reinicio: { tipo: 'saida' | 'tiro_de_meta'; time: Lado } | null = null
+  const gravar = (a: Acao) => {
+    ;(noPasso ? roteiro : pendentes).push(a)
+  }
+  const segura = (p: EmCampo | null) => {
+    portadorVisual = p
+  }
+  const tocar = (de: EmCampo, para: EmCampo, ponto: Ponto = pontoDe(para), alto = false) => {
+    if (de !== para) gravar({ a: 'passe', de: de.j.id, para: para.j.id, ponto, alto })
+    segura(para)
+  }
+  const conduzir = (p: EmCampo, ponto: Ponto, marcador: EmCampo | null) => {
+    gravar({ a: 'conduz', jogadorId: p.j.id, ponto, marcadorId: marcador?.j.id ?? null })
+    segura(p)
+  }
+  const desarmeVisual = (quem: EmCampo, vitima: EmCampo) => {
+    gravar({ a: 'desarme', jogadorId: quem.j.id, vitimaId: vitima.j.id })
+    segura(quem)
+  }
+  const corte = (quem: EmCampo) => {
+    gravar({ a: 'corte', jogadorId: quem.j.id })
+    segura(null)
+  }
+  /** Sorteio so visual entre os jogadores do time (nao usa o sorteio do jogo). */
+  const visual = (l: Lado, filtro: (p: EmCampo) => boolean): EmCampo => {
+    const a = ativos(l)
+    const lista = a.filter(filtro)
+    const base = lista.length ? lista : a
+    return base[rngV.inteiro(0, base.length - 1)] ?? t[l].emCampo[0]
+  }
+  const atrasNoTime = (p: EmCampo) => p.vaga.posicao !== 'GOL' && (pesoDefesa(p.vaga) > 0.5 || pesoMeio(p.vaga) > 0.7)
+  /** Mais avancado do time (quem da a saida). */
+  const maisAvancado = (l: Lado) => ativos(l).filter((p) => p.vaga.posicao !== 'GOL').reduce<EmCampo | null>((m, p) => (!m || p.vaga.y < m.vaga.y ? p : m), null) ?? goleiro(l)
+
+  /**
+   * Comeco visual de cada jogada: mostra o reinicio pendente (saida, tiro de meta) e como a bola chega
+   * ao time que ganhou a posse neste minuto (troca de passes atras, bote ou bola recuperada).
+   */
+  const abrirJogada = (l: Lado): EmCampo => {
+    if (reinicio) {
+      const r = reinicio
+      reinicio = null
+      const batedor = r.tipo === 'saida' ? maisAvancado(r.time) : goleiro(r.time)
+      const ponto = r.tipo === 'saida' ? { x: 50, y: 50 } : pontoAtaque(outro(r.time), 50, 95)
+      gravar({ a: 'bola_parada', tipo: r.tipo, time: r.time, batedorId: batedor.j.id, ponto })
+      segura(batedor)
+      if (r.tipo === 'saida') tocar(batedor, visual(r.time, (p) => pesoMeio(p.vaga) > 0.6 && p !== batedor))
+      else if (r.time !== l) corte(batedor)
+    }
+    const dono = portadorVisual && !portadorVisual.saiu && !portadorVisual.expulso && !portadorVisual.lesionado ? portadorVisual : null
+    if (dono && dono.time === l) return dono
+    const novo = visual(l, atrasNoTime)
+    if (dono && dono.vaga.posicao !== 'GOL') desarmeVisual(novo, dono)
+    else {
+      if (dono) corte(dono)
+      gravar({ a: 'domina', jogadorId: novo.j.id, ponto: pontoDe(novo) })
+      segura(novo)
+    }
+    return novo
+  }
+
+  /** Onde a bola cruza a linha do gol (x na largura do campo, z = altura em metros). */
+  const destinoChute = (resultado: ResultadoChute, cabeca: boolean): { x: number; z: number } => {
+    const lado = rngV.chance(0.5) ? -1 : 1
+    const alturaNoGol = cabeca ? 0.4 + rngV.proximo() * 1.8 : rngV.proximo() < 0.6 ? 0.15 + rngV.proximo() * 0.6 : 0.8 + rngV.proximo() * 1.4
+    if (resultado === 'gol' || resultado === 'defesa') return { x: 50 + lado * rngV.proximo() * 4.6, z: alturaNoGol }
+    if (resultado === 'trave') return { x: 50 + lado * 5.4, z: alturaNoGol }
+    if (resultado === 'travessao') return { x: 50 + lado * rngV.proximo() * 4, z: 2.44 }
+    if (resultado === 'fora') return rngV.chance(0.55) ? { x: 50 + lado * (6.2 + rngV.proximo() * 7), z: alturaNoGol * 0.6 } : { x: 50 + lado * rngV.proximo() * 5, z: 2.7 + rngV.proximo() * 2.5 }
+    return { x: 50, z: 0.3 }
+  }
+  const gravarChute = (atirador: EmCampo, l: Lado, cabeca: boolean, resultado: ResultadoChute, bloqueador: EmCampo | null = null, destino = destinoChute(resultado, cabeca)) => {
+    gravar({ a: 'chute', jogadorId: atirador.j.id, goleiroId: goleiro(outro(l)).j.id, cabeca, resultado, destino, bloqueadorId: bloqueador?.j.id ?? null })
+    if (resultado === 'defesa') segura(goleiro(outro(l)))
+    else if (resultado === 'bloqueio') segura(null)
+    else {
+      segura(null)
+      if (resultado !== 'gol') reinicio = { tipo: 'tiro_de_meta', time: outro(l) }
+    }
+  }
+  /** Canto do penalti (visto de tras do batedor) no gol que ele ataca. */
+  const destinoPenalti = (l: Lado, zona: Zona, r: ResultadoCobranca): { x: number; z: number } => {
+    const lado = (zona.startsWith('esq') ? -1 : zona.startsWith('dir') ? 1 : 0) * (l === 0 ? 1 : -1)
+    const z = zona === 'centro' ? 1 : zona.endsWith('alta') ? 1.9 : 0.3
+    if (r === 'fora') return { x: 50 + (lado || 1) * 6.5, z: z + (zona.endsWith('alta') ? 1.2 : 0) }
+    if (r === 'trave') return { x: 50 + (lado || 1) * 5.4, z }
+    if (r === 'travessao') return { x: 50 + lado * 3, z: 2.44 }
+    return { x: 50 + lado * 3.8, z }
+  }
 
   /** Ponto absoluto (mandante ataca para y = 100). */
   const pontoDe = (p: EmCampo): Ponto => (p.time === 0 ? { x: p.vaga.x, y: 100 - p.vaga.y } : { x: 100 - p.vaga.x, y: p.vaga.y })
@@ -457,6 +565,7 @@ export function criarMotor(times: [TimePartida, TimePartida], ctx: ContextoParti
 
   const evento = (tipo: TipoEvento, time: Lado | null, texto: string, jogador: EmCampo | null = null, outroJ: EmCampo | null = null, pt: Ponto = bola): Evento => {
     const e: Evento = { minuto, acrescimo, tipo, time, jogadorId: jogador?.j.id ?? null, outroId: outroJ?.j.id ?? null, texto, bola: pt }
+    if (noPasso) e.acao = roteiro.length
     eventos.push(e)
     bola = pt
     return e
@@ -484,6 +593,9 @@ export function criarMotor(times: [TimePartida, TimePartida], ctx: ContextoParti
     t[outro(l)].moral = limitar(t[outro(l)].moral - B.moral.golSofrido * (temLider ? 0.5 : 1), 0, 100)
     const e = evento('gol', l, dizer(frase, { jogador: autor.j.nome, outro: assist?.j.nome ?? '', time: t[l].base.nome }), autor, assist, pt)
     if (frase === 'golPenalti') e.resultadoCobranca = 'gol'
+    gravar({ a: 'gol', time: l, autorId: autor.j.id })
+    reinicio = { tipo: 'saida', time: outro(l) }
+    segura(null)
     return e
   }
 
@@ -496,9 +608,11 @@ export function criarMotor(times: [TimePartida, TimePartida], ctx: ContextoParti
     const pt = pontoAtaque(l, 30 + rng.proximo() * 40, longe ? 72 + rng.proximo() * 6 : 84 + rng.proximo() * 10)
     atirador.finalizacoes++
     st.finalizacoes++
+    const cabeca = tipo === 'cabeca' || tipo === 'escanteio'
     // Bloqueio da zaga (falta direta nao tem bloqueio)
     if (tipo !== 'falta' && tipo !== 'enfiada' && tipo !== 'contra' && rng.chance(longe ? B.bloqueio.longe : B.bloqueio.area)) {
       atirador.nota -= 0.03
+      gravarChute(atirador, l, cabeca, 'bloqueio', visual(outro(l), (p) => pesoDefesa(p.vaga) > 0.5 && p.vaga.posicao !== 'GOL'))
       evento('bloqueio', l, dizer('bloqueio', { jogador: atirador.j.nome }), atirador, null, pt)
       if (rng.chance(B.escanteio.aposBloqueio)) escanteio(l)
       return
@@ -512,6 +626,7 @@ export function criarMotor(times: [TimePartida, TimePartida], ctx: ContextoParti
     const frase: Frase = tipo === 'cabeca' || tipo === 'escanteio' ? 'golCabeca' : longe ? (tipo === 'falta' ? 'golFalta' : 'golLonge') : tipo === 'contra' ? 'golContra' : assist ? 'golAssist' : 'gol'
     if (s < xg) {
       st.noAlvo++
+      gravarChute(atirador, l, cabeca, 'gol')
       registrarGol(l, atirador, assist, frase, pt)
       return
     }
@@ -520,18 +635,28 @@ export function criarMotor(times: [TimePartida, TimePartida], ctx: ContextoParti
       g.defesas++
       g.nota += 0.3
       atirador.nota += 0.05
+      gravarChute(atirador, l, cabeca, 'defesa')
       evento('defesa', l, dizer('defesa', { jogador: atirador.j.nome, outro: g.j.nome }), atirador, g, pt)
       if (rng.chance(B.escanteio.aposDefesa)) escanteio(l)
       else if (rng.chance(0.08 * (1 - (at(g, 'encaixe') - 50) / 100))) {
         // Rebote: o goleiro solta a bola
         const r = escolherPortador(l, (p) => pesoAtaque(p.vaga, t[l].tatica) * at(p, 'antecipacao'))
-        if (r) finalizacao(l, r, null, 'rebote', B.xg.rebote)
+        if (r) {
+          gravar({ a: 'domina', jogadorId: r.j.id, ponto: pontoAtaque(l, 40 + rngV.proximo() * 20, 88) })
+          segura(r)
+          finalizacao(l, r, null, 'rebote', B.xg.rebote)
+        }
       }
       return
     }
     atirador.nota -= 0.05
-    if (rng.chance(0.07)) evento('trave', l, dizer('trave', { jogador: atirador.j.nome }), atirador, null, pt)
-    else evento('fora', l, dizer('fora', { jogador: atirador.j.nome }), atirador, null, pt)
+    if (rng.chance(0.07)) {
+      gravarChute(atirador, l, cabeca, rngV.chance(0.3) ? 'travessao' : 'trave')
+      evento('trave', l, dizer('trave', { jogador: atirador.j.nome }), atirador, null, pt)
+    } else {
+      gravarChute(atirador, l, cabeca, 'fora')
+      evento('fora', l, dizer('fora', { jogador: atirador.j.nome }), atirador, null, pt)
+    }
   }
 
   const cartao = (faltoso: EmCampo, chanceExtra = 1) => {
@@ -546,7 +671,10 @@ export function criarMotor(times: [TimePartida, TimePartida], ctx: ContextoParti
       faltoso.nota -= 0.3
       t[l].stats.amarelos++
       if (faltoso.amarelos >= 2) expulsar(faltoso, 'segundoAmarelo')
-      else evento('amarelo', l, dizer('amarelo', { jogador: faltoso.j.nome }), faltoso, null, pontoDe(faltoso))
+      else {
+        gravar({ a: 'cartao', jogadorId: faltoso.j.id, cor: 'amarelo' })
+        evento('amarelo', l, dizer('amarelo', { jogador: faltoso.j.nome }), faltoso, null, pontoDe(faltoso))
+      }
     }
   }
 
@@ -556,6 +684,8 @@ export function criarMotor(times: [TimePartida, TimePartida], ctx: ContextoParti
     p.nota -= 1.5
     t[p.time].stats.vermelhos++
     t[p.time].moral = limitar(t[p.time].moral - 3, 0, 100)
+    gravar({ a: 'cartao', jogadorId: p.j.id, cor: 'vermelho' })
+    if (portadorVisual === p) segura(null)
     evento('vermelho', p.time, dizer(frase, { jogador: p.j.nome }), p, null, pontoDe(p))
   }
 
@@ -567,20 +697,33 @@ export function criarMotor(times: [TimePartida, TimePartida], ctx: ContextoParti
     faltoso.nota -= 0.03
     t[l].stats.faltas++
     const atk = outro(l)
+    segura(null)
     if (onde === 'area') {
       if (rng.chance(drible ? B.falta.penaltiDrible : B.falta.penaltiOutro)) {
+        gravar({ a: 'apito', motivo: 'penalti', jogadorId: faltoso.j.id, vitimaId: sofreu.j.id })
         cartao(faltoso, 1.6)
         marcarPenalti(atk, sofreu)
         return true
       }
+      gravar({ a: 'apito', motivo: 'falta', jogadorId: faltoso.j.id, vitimaId: sofreu.j.id })
       evento('falta_perigosa', l, dizer('faltaPerigosa', { jogador: faltoso.j.nome }), faltoso, sofreu, pontoAtaque(atk, 50, 76))
       cartao(faltoso, 1.3)
       bolaParada(atk)
       return true
     }
+    gravar({ a: 'apito', motivo: 'falta', jogadorId: faltoso.j.id, vitimaId: sofreu.j.id })
     if (rng.chance(0.25)) evento('falta', l, dizer('falta', { jogador: faltoso.j.nome }), faltoso, sofreu, pontoDe(faltoso))
     cartao(faltoso, onde === 'meio' ? 1 : 0.7)
-    if (onde === 'meio' && rng.chance(0.18)) cruzamentoBolaParada(atk)
+    if (onde === 'meio' && rng.chance(0.18)) {
+      const ponto = pontoAtaque(atk, 30 + rngV.proximo() * 40, 64)
+      const batedor = batedorDe(atk, 'escanteio', (p) => at(p, 'escanteio') + at(p, 'cruzamento'))
+      gravar({ a: 'bola_parada', tipo: 'falta', time: atk, batedorId: batedor.j.id, ponto })
+      segura(batedor)
+      cruzamentoBolaParada(atk)
+    } else {
+      // A falta e cobrada rapido: o time que sofreu sai jogando de onde estava
+      segura(sofreu)
+    }
     return true
   }
 
@@ -594,7 +737,11 @@ export function criarMotor(times: [TimePartida, TimePartida], ctx: ContextoParti
 
   const escanteio = (l: Lado) => {
     t[l].stats.escanteios++
-    evento('escanteio', l, dizer('escanteio', { time: t[l].base.nome }), null, null, pontoAtaque(l, rng.chance(0.5) ? 1 : 99, 99))
+    const ponto = pontoAtaque(l, rng.chance(0.5) ? 1 : 99, 99)
+    const batedor = batedorDe(l, 'escanteio', (p) => at(p, 'escanteio') + at(p, 'cruzamento'))
+    gravar({ a: 'bola_parada', tipo: 'escanteio', time: l, batedorId: batedor.j.id, ponto })
+    segura(batedor)
+    evento('escanteio', l, dizer('escanteio', { time: t[l].base.nome }), null, null, ponto)
     cruzamentoBolaParada(l, true)
   }
 
@@ -606,13 +753,21 @@ export function criarMotor(times: [TimePartida, TimePartida], ctx: ContextoParti
     const g = goleiro(outro(l))
     const qualidade = 0.5 * at(batedor, 'escanteio') + 0.5 * aereoAtk(alvo) + (cartaAtiva(l, 'chuveirinho') ? B.carta.chuveirinho : 0)
     const defesaAerea = 0.65 * aereoDef(marcador) + 0.35 * (0.6 * at(g, 'jogoAereo') + 0.4 * at(g, 'saidaDoGol'))
+    tocar(batedor, alvo, pontoAtaque(l, 38 + rngV.proximo() * 24, 86 + rngV.proximo() * 6), true)
     if (rng.chance(decisivo(qualidade, defesaAerea, B.aereo.base * 0.8))) finalizacao(l, alvo, batedor, 'escanteio', B.xg.escanteio)
-    else if (deEscanteio && rng.chance(B.escanteio.aposCruzamento)) escanteio(l)
+    else {
+      corte(marcador)
+      if (deEscanteio && rng.chance(B.escanteio.aposCruzamento)) escanteio(l)
+    }
   }
 
   const bolaParada = (l: Lado) => {
     const batedor = batedorDe(l, 'falta', (p) => at(p, 'cobrancaDeFalta'))
-    if (rng.chance(B.falta.perigosaChute)) finalizacao(l, batedor, null, 'falta', B.xg.falta)
+    const chute = rng.chance(B.falta.perigosaChute)
+    const cobrador = chute ? batedor : batedorDe(l, 'escanteio', (p) => at(p, 'escanteio') + at(p, 'cruzamento'))
+    gravar({ a: 'bola_parada', tipo: 'falta', time: l, batedorId: cobrador.j.id, ponto: pontoAtaque(l, 32 + rngV.proximo() * 36, 76) })
+    segura(cobrador)
+    if (chute) finalizacao(l, batedor, null, 'falta', B.xg.falta)
     else cruzamentoBolaParada(l)
   }
 
@@ -641,6 +796,8 @@ export function criarMotor(times: [TimePartida, TimePartida], ctx: ContextoParti
     t[l].stats.finalizacoes++
     b.finalizacoes++
     const pt = pontoAtaque(l, 50, 97)
+    gravar({ a: 'bola_parada', tipo: 'penalti', time: l, batedorId: b.j.id, ponto: pontoAtaque(l, 50, 89) })
+    gravarChute(b, l, false, r.resultado, null, destinoPenalti(l, eb.zona, r.resultado))
     if (r.resultado === 'gol') {
       t[l].stats.noAlvo++
       t[l].stats.xg += 0.76
@@ -674,11 +831,14 @@ export function criarMotor(times: [TimePartida, TimePartida], ctx: ContextoParti
       if (!alvo) return
       const marcador = escolherMarcador(d, alvo, pesoDefesa)
       bola = pontoAtaque(l, alvo.vaga.x, 70)
+      tocar(abrirJogada(l), lancador)
+      tocar(lancador, alvo, bola, true)
       const ataque = 0.4 * lancar(lancador) + 0.6 * Math.max(aereoAtk(alvo), arrancar(alvo) - 4) + linha(d).espacoNasCostas * 0.5
       if (!rng.chance(chanceDuelo(ataque, aereoDef(marcador), 0.45))) {
         marcador.desarmes++
         t[d].stats.desarmes++
         marcador.nota += 0.04
+        corte(marcador)
         return
       }
       criarChance(l, alvo)
@@ -688,6 +848,14 @@ export function criarMotor(times: [TimePartida, TimePartida], ctx: ContextoParti
     if (!portador) return
     const pressao = escolherMarcador(d, portador, (v) => pesoAtaque(v, t[d].tatica) + pesoMeio(v) * 0.5)
     bola = pontoDe(portador)
+    // Troca de passes atras antes de sair jogando (so visual: 0 a 2 toques)
+    let comBola = abrirJogada(l)
+    for (let i = rngV.inteiro(0, 2); i > 0; i--) {
+      const proximo = visual(l, (p) => atrasNoTime(p) && p !== comBola)
+      tocar(comBola, proximo)
+      comBola = proximo
+    }
+    tocar(comBola, portador)
     const vPressao =
       pressionar(pressao) + marcacao(d).pressao + (cartaAtiva(d, 'blitz') ? B.carta.blitz : 0) + raca(d) + linha(d).posse * 0.5
     const vSaida = construir(portador) + estilo(l).construcao + chuvaNaPosse(l)
@@ -696,12 +864,17 @@ export function criarMotor(times: [TimePartida, TimePartida], ctx: ContextoParti
       pressao.desarmes++
       pressao.nota += 0.12
       t[d].stats.desarmes++
+      conduzir(portador, pontoAtaque(l, portador.vaga.x, Math.min(48, 100 - portador.vaga.y + 6)), pressao)
       if (falta(d, pressao, portador, 'defesa', false)) return
+      desarmeVisual(pressao, portador)
       if (rng.chance(0.7)) {
         const rival = outro(l)
         if (rng.chance(0.25)) evento('lance', rival, dizer('roubada', { jogador: pressao.j.nome }), pressao, null, pontoDe(pressao))
         const atirador = escolherPortador(rival, (p) => pesoAtaque(p.vaga, t[rival].tatica) * at(p, 'finalizacao'))
-        if (atirador && rng.chance(B.contra.roubadaAlta)) finalizacao(rival, atirador, pressao === atirador ? null : pressao, 'roubada', B.xg.roubadaAlta)
+        if (atirador && rng.chance(B.contra.roubadaAlta)) {
+          tocar(pressao, atirador, pontoAtaque(rival, 35 + rngV.proximo() * 30, 80))
+          finalizacao(rival, atirador, pressao === atirador ? null : pressao, 'roubada', B.xg.roubadaAlta)
+        }
       }
       return
     }
@@ -715,6 +888,7 @@ export function criarMotor(times: [TimePartida, TimePartida], ctx: ContextoParti
     if (!meia) return
     const bloqueador = escolherMarcador(d, meia, (v) => pesoMeio(v) + pesoDefesa(v) * 0.5)
     bola = pontoAtaque(l, meia.vaga.x, 55)
+    tocar(portador, meia, bola)
     const viaDrible = driblar(meia) > passar(meia) + 2 || rng.chance(0.25)
     const vAtk = (viaDrible ? driblar(meia) : passar(meia)) + postura(l).ataque + estilo(l).construcao * 0.5 + superioridade(l) * 0.5 + raca(l)
     const vDef = (viaDrible ? desarmar(bloqueador) : bloquear(bloqueador)) + postura(d).defesa + marcacao(d).roubo + (metade() === 1 && t[d].prelecao === 'corrigir' ? 3 : 0)
@@ -722,12 +896,17 @@ export function criarMotor(times: [TimePartida, TimePartida], ctx: ContextoParti
       bloqueador.desarmes++
       bloqueador.nota += 0.05
       t[d].stats.desarmes++
+      conduzir(meia, pontoAtaque(l, meia.vaga.x, 60), bloqueador)
       if (falta(d, bloqueador, meia, 'meio', viaDrible)) return
+      desarmeVisual(bloqueador, meia)
       contraAtaque(d)
       return
     }
     st.passes += 2
     meia.nota += 0.05
+    if (viaDrible) gravar({ a: 'drible', jogadorId: meia.j.id, marcadorId: bloqueador.j.id, ponto: pontoAtaque(l, meia.vaga.x, 66) })
+    else conduzir(meia, pontoAtaque(l, meia.vaga.x, 64), bloqueador)
+    segura(meia)
     criarChance(l, meia)
   }
 
@@ -741,11 +920,16 @@ export function criarMotor(times: [TimePartida, TimePartida], ctx: ContextoParti
     if (!corredor) return
     const zagueiro = escolherMarcador(d, corredor, pesoDefesa)
     bola = pontoAtaque(l, corredor.vaga.x, 60)
+    const ladrao = portadorVisual && portadorVisual.time === l ? portadorVisual : corredor
+    tocar(ladrao, corredor, bola)
     if (rng.chance(0.3)) evento('lance', l, dizer('contra', { time: t[l].base.nome, jogador: corredor.j.nome }), corredor, null, bola)
     if (rng.chance(decisivo(arrancar(corredor) + bonus, cobrir(zagueiro) + postura(d).defesa * 0.5, B.contra.base))) {
+      conduzir(corredor, pontoAtaque(l, 40 + rngV.proximo() * 20, 84), zagueiro)
       finalizacao(l, corredor, null, 'contra', B.xg.contra)
-    } else if (falta(d, zagueiro, corredor, 'meio', true)) {
-      // falta tatica parou o contra
+    } else {
+      conduzir(corredor, pontoAtaque(l, corredor.vaga.x, 72), zagueiro)
+      // Sem falta tatica, o zagueiro chega no bote
+      if (!falta(d, zagueiro, corredor, 'meio', true)) desarmeVisual(zagueiro, corredor)
     }
   }
 
@@ -765,56 +949,79 @@ export function criarMotor(times: [TimePartida, TimePartida], ctx: ContextoParti
       const cruzador = escolherPortador(l, (p) => (largura(p.vaga) + 0.1) * (pesoAtaque(p.vaga, tl) + pesoMeio(p.vaga) * 0.5) * (cruzar(p) / 60) ** 2) ?? criador
       const lateral = escolherMarcador(d, cruzador, pesoDefesa)
       bola = pontoAtaque(l, cruzador.vaga.x < 50 ? 8 : 92, 82)
+      tocar(criador, cruzador, pontoAtaque(l, cruzador.vaga.x < 50 ? 10 : 90, 70))
+      conduzir(cruzador, bola, lateral)
       // Pelas pontas os laterais chegam em velocidade e o cruzamento sai com mais espaco
       const apoio = tl.estilo === 'pelas_pontas' ? 4 : tl.foco === 'pontas' ? 2 : 0
       if (!rng.chance(decisivo(cruzar(cruzador) + apoio, bloquear(lateral), B.criacao.cruzamento))) {
-        if (rng.chance(B.escanteio.aposCruzamento)) escanteio(l)
+        if (rng.chance(B.escanteio.aposCruzamento)) {
+          corte(lateral)
+          escanteio(l)
+        } else desarmeVisual(lateral, cruzador)
         return
       }
       const alvo = escolherPortador(l, (p) => (p === cruzador ? 0 : pesoAtaque(p.vaga, tl) * (aereoAtk(p) / 60) ** 3))
       if (!alvo) return
       const zag = escolherMarcador(d, alvo, pesoDefesa)
       const g = goleiro(d)
+      tocar(cruzador, alvo, pontoAtaque(l, 38 + rngV.proximo() * 24, 86 + rngV.proximo() * 6), true)
       const vAtk = aereoAtk(alvo) + (cartaAtiva(l, 'chuveirinho') ? B.carta.chuveirinho : 0) + superioridade(l) * 0.5
       const vDef = 0.7 * aereoDef(zag) + 0.3 * at(g, 'jogoAereo') + postura(d).defesa * 0.5
       if (rng.chance(decisivo(vAtk, vDef, B.aereo.base))) finalizacao(l, alvo, cruzador, 'cabeca', B.xg.cabeca)
-      else if (rng.chance(0.15)) escanteio(l)
+      else {
+        corte(zag)
+        if (rng.chance(0.15)) escanteio(l)
+      }
       return
     }
     if (metodo === 'enfiada') {
       const corredor = escolherPortador(l, (p) => (p === criador ? 0.2 : 1) * pesoAtaque(p.vaga, tl) * (arrancar(p) / 60) ** 3) ?? criador
       const zag = escolherMarcador(d, corredor, pesoDefesa)
       bola = pontoAtaque(l, corredor.vaga.x, 80)
+      tocar(criador, corredor, bola)
       // Linha alta pega mais impedimentos (e a Concentracao da zaga ajuda)
       if (rng.chance(B.impedimento.base * linha(d).impedimento * (1 + (at(zag, 'concentracao') - 60) / 100))) {
         t[l].stats.impedimentos++
+        gravar({ a: 'apito', motivo: 'impedimento', jogadorId: corredor.j.id, vitimaId: null })
+        segura(null)
+        reinicio = { tipo: 'tiro_de_meta', time: d }
         if (rng.chance(0.5)) evento('impedimento', l, dizer('impedimento', { jogador: corredor.j.nome }), corredor, null, bola)
         return
       }
       const vAtk = 0.5 * passar(criador) + 0.5 * arrancar(corredor) + linha(d).espacoNasCostas + postura(l).ataque * 0.5
       const vDef = cobrir(zag) + postura(d).defesa
-      if (rng.chance(decisivo(vAtk, vDef, B.criacao.enfiada))) finalizacao(l, corredor, criador === corredor ? null : criador, 'enfiada', B.xg.enfiada)
-      else falta(d, zag, corredor, 'area', false)
+      if (rng.chance(decisivo(vAtk, vDef, B.criacao.enfiada))) {
+        conduzir(corredor, pontoAtaque(l, 40 + rngV.proximo() * 20, 89), zag)
+        finalizacao(l, corredor, criador === corredor ? null : criador, 'enfiada', B.xg.enfiada)
+      } else {
+        conduzir(corredor, pontoAtaque(l, corredor.vaga.x * 0.6 + 20, 86), zag)
+        if (!falta(d, zag, corredor, 'area', false)) desarmeVisual(zag, corredor)
+      }
       return
     }
     if (metodo === 'drible') {
       const driblador = escolherPortador(l, (p) => (pesoAtaque(p.vaga, tl) + pesoMeio(p.vaga) * 0.4) * (driblar(p) / 60) ** 3) ?? criador
       const zag = escolherMarcador(d, driblador, pesoDefesa)
       bola = pontoAtaque(l, 35 + rng.proximo() * 30, 80)
+      tocar(criador, driblador, pontoAtaque(l, bola.x * 0.5 + driblador.vaga.x * 0.5, 74))
       const vAtk = driblar(driblador) + postura(l).ataque * 0.5 + superioridade(l) * 0.5
       const vDef = desarmar(zag) + postura(d).defesa
       if (rng.chance(decisivo(vAtk, vDef, B.criacao.drible))) {
+        gravar({ a: 'drible', jogadorId: driblador.j.id, marcadorId: zag.j.id, ponto: pontoAtaque(l, bola.x, 85) })
+        segura(driblador)
         if (rng.chance(0.15)) evento('chance', l, dizer('chance', { jogador: driblador.j.nome, time: t[l].base.nome, setor: 'meio' }), driblador, null, bola)
         finalizacao(l, driblador, null, 'drible', B.xg.drible)
       } else {
         zag.desarmes++
         t[d].stats.desarmes++
-        falta(d, zag, driblador, 'area', true)
+        conduzir(driblador, pontoAtaque(l, bola.x, 82), zag)
+        if (!falta(d, zag, driblador, 'area', true)) desarmeVisual(zag, driblador)
       }
       return
     }
     // Chute de longe
     const chutador = escolherPortador(l, (p) => (pesoMeio(p.vaga) + pesoAtaque(p.vaga, tl)) * (at(p, 'chuteDeLonge') / 60) ** 3) ?? criador
+    tocar(criador, chutador, pontoAtaque(l, 30 + rngV.proximo() * 40, 72))
     if (rng.chance(B.criacao.longe)) finalizacao(l, chutador, null, 'longe', B.xg.longe)
   }
 
@@ -846,6 +1053,8 @@ export function criarMotor(times: [TimePartida, TimePartida], ctx: ContextoParti
           p.saiuMinuto = minuto
           const rodadas = rng.chance(0.6) ? rng.inteiro(1, 2) : rng.chance(0.75) ? rng.inteiro(3, 5) : rng.inteiro(6, 10)
           lesoes.push({ jogadorId: p.j.id, rodadas })
+          gravar({ a: 'lesao', jogadorId: p.j.id })
+          if (portadorVisual === p) segura(null)
           evento('lesao', l, dizer('lesao', { jogador: p.j.nome }), p, null, pontoDe(p))
           // Sai machucado: o auxiliar (ou a IA) coloca alguem na vaga se puder
           substituirAutomatico(l, p, true)
@@ -894,6 +1103,8 @@ export function criarMotor(times: [TimePartida, TimePartida], ctx: ContextoParti
     tv.todos.set(entra.id, novo)
     // quem saiu continua contando no desempenho
     saidos.push(sai)
+    gravar({ a: 'troca', time: l, saiId: sai.j.id, entraId: entra.id })
+    if (portadorVisual === sai) segura(novo)
     evento('substituicao', l, dizer('substituicao', { time: tv.base.nome, jogador: sai.j.nome, outro: entra.nome }), sai, novo, pontoDe(novo))
     return null
   }
@@ -1030,6 +1241,8 @@ export function criarMotor(times: [TimePartida, TimePartida], ctx: ContextoParti
     fase = 'primeiro_tempo'
     minuto = 0
     posse = criarRng(hashSeed(ctx.seed, 'saida')).chance(0.5) ? 0 : 1
+    reinicio = { tipo: 'saida', time: posse }
+    segura(null)
     evento('inicio', posse, dizer('inicio', { time: t[posse].base.nome }), null, null, { x: 50, y: 50 })
   }
 
@@ -1048,6 +1261,7 @@ export function criarMotor(times: [TimePartida, TimePartida], ctx: ContextoParti
     // Cera: quem esta ganhando e usa a carta faz o tempo passar sem lance
     const ceraDe = ([0, 1] as const).find((l) => cartaAtiva(l, 'cera') && placar[l] > placar[outro(l)])
     if (ceraDe !== undefined && rng.chance(B.carta.ceraSemLance)) {
+      gravar({ a: 'cera', time: ceraDe, jogadorId: abrirJogada(ceraDe).j.id })
       if (rng.chance(0.06)) {
         const enrolao = sortearPonderado(rng, ativos(ceraDe), () => 1)
         if (enrolao) cartao(enrolao, 3)
@@ -1097,6 +1311,8 @@ export function criarMotor(times: [TimePartida, TimePartida], ctx: ContextoParti
     t[outro(vez)].escolhaGoleiro = null
     const ctxP = contextoDaCobranca(disputa, vez, ctx.clima.tempo, ctx.importancia === 'mata_mata')
     const r = resolverCobranca(cobrador(b), cobrador(g), eb, eg, ctxP, rngPen)
+    gravar({ a: 'bola_parada', tipo: 'penalti', time: vez, batedorId: b.j.id, ponto: pontoAtaque(0, 50, 89) })
+    gravar({ a: 'chute', jogadorId: b.j.id, goleiroId: g.j.id, cabeca: false, resultado: r.resultado, destino: destinoPenalti(0, eb.zona, r.resultado), bloqueadorId: null })
     disputa = registrarCobranca(disputa, { time: vez, batedorId: b.j.id, batedorNome: b.j.nome, goleiroId: g.j.id, escolhaBatedor: eb, escolhaGoleiro: eg, resultado: r.resultado })
     if (r.resultado === 'defesa') g.nota += 0.4
     if (r.resultado !== 'gol') b.nota -= 0.4
@@ -1146,6 +1362,8 @@ export function criarMotor(times: [TimePartida, TimePartida], ctx: ContextoParti
       acrescimo = 0
       aplicarPrelecoes()
       posse = outro(posse)
+      reinicio = { tipo: 'saida', time: posse }
+      segura(null)
       evento('inicio_segundo_tempo', posse, dizer('segundoTempo', {}), null, null, { x: 50, y: 50 })
       return eventos.slice(inicio)
     }
@@ -1153,6 +1371,8 @@ export function criarMotor(times: [TimePartida, TimePartida], ctx: ContextoParti
       fase = 'prorrogacao_1'
       minuto = 90
       acrescimo = 0
+      reinicio = { tipo: 'saida', time: posse }
+      segura(null)
       evento('prorrogacao', null, dizer('prorrogacao', {}), null, null, { x: 50, y: 50 })
       return eventos.slice(inicio)
     }
@@ -1160,6 +1380,8 @@ export function criarMotor(times: [TimePartida, TimePartida], ctx: ContextoParti
       fase = 'prorrogacao_2'
       minuto = 105
       acrescimo = 0
+      reinicio = { tipo: 'saida', time: outro(posse) }
+      segura(null)
       return eventos.slice(inicio)
     }
     if (fase === 'penaltis') {
@@ -1270,9 +1492,22 @@ export function criarMotor(times: [TimePartida, TimePartida], ctx: ContextoParti
     }
   }
 
+  /** Um passo com o roteiro da transmissao (as acoes de comandos entre passos entram primeiro). */
+  const avancarComRoteiro = (): Evento[] => {
+    roteiro = pendentes
+    pendentes = []
+    noPasso = true
+    try {
+      return avancar()
+    } finally {
+      noPasso = false
+    }
+  }
+
   const motor: Motor = {
     aplicar,
-    avancar,
+    avancar: avancarComRoteiro,
+    roteiro: () => roteiro,
     estado: () => ({ fase, minuto, acrescimo, placar: [placar[0], placar[1]], posse, bola, disputa, penaltiPendente }),
     terminou: () => fase === 'encerrada',
     emCampo: (l) => t[l].emCampo.filter((p) => !p.saiu).map(publico),
