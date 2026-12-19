@@ -11,7 +11,7 @@ import { divisaoConcluida, jogosDaProximaFase, penaltisDoRegistro, resultadoDaDi
 import { ESPERA_SALA_MS, ESPERA_SEM_QUEM_FALTA_MS, MSG_SALA, MSG_TEMPORADA, moralDepoisDoJogo, resultadoValido } from '../lib/temporada/rodada'
 import { castigoSerieD, iaAposenta, jogadorDepoisDaVirada, podeAposentar, REGRAS_VIRADA } from '../lib/temporada/virada'
 import type { Clube, Divisao, Jogador, LancamentoExtrato, Liga, Partida, ResultadoParaGravar, SalaDaRodada, TipoTrofeu, Trofeu } from '../tipos/dominio'
-import { jogoFoiAoVivo, type JogoAoVivoLocal } from './aoVivoLocal'
+import { jogoAoVivoRolando, jogoFoiAoVivo, type JogoAoVivoLocal } from './aoVivoLocal'
 import { gerarId } from './repositorio'
 
 export interface BaseTemporadaLocal {
@@ -100,6 +100,7 @@ export function registrarPartida(base: BaseTemporadaLocal, partidaId: string, r:
   if (!donoM && !donoV) throw new Error(MSG_TEMPORADA.jogoDaIA)
   if (uid !== donoM && uid !== donoV && !(liga?.criadorId === uid && r.automatico)) throw new Error(MSG_TEMPORADA.soTecnicos)
   if (donoM && donoV && !r.automatico && !jogoFoiAoVivo(base, partidaId)) throw new Error(MSG_TEMPORADA.amigosPelaPrancheta)
+  if (donoM && donoV && r.automatico && jogoAoVivoRolando(base, partidaId)) throw new Error(MSG_TEMPORADA.classicoRolando)
   if (p.status === 'encerrada') throw new Error(MSG_TEMPORADA.jaTerminou)
   if (!liga || liga.status !== 'temporada' || p.temporada !== liga.temporadaAtual || p.rodada !== liga.rodadaAtual) throw new Error(MSG_TEMPORADA.foraDaRodada)
   if (!rodadaComecou(base, liga, Date.now())) throw new Error(MSG_TEMPORADA.rodadaNaoComecou)

@@ -145,3 +145,9 @@ export function assumirAusenteAoVivo(base: BaseAoVivoLocal, partidaId: string, u
 export function jogoFoiAoVivo(base: BaseAoVivoLocal, partidaId: string): boolean {
   return (base.aoVivo ?? []).some((x) => x.partidaId === partidaId)
 }
+
+/** Algum tecnico deu sinal nos ultimos 45 s: o classico esta rolando ao vivo (o "So ver o resultado" espera). */
+export function jogoAoVivoRolando(base: BaseAoVivoLocal, partidaId: string, agora = Date.now()): boolean {
+  const j = (base.aoVivo ?? []).find((x) => x.partidaId === partidaId)
+  return !!j && j.sinal.some((t) => t !== null && agora - t <= SINCRONIA.segundosSemSinal * 1000)
+}

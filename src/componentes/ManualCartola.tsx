@@ -355,8 +355,10 @@ export function ManualCartola() {
             <Topico titulo="Campeonato: rodadas e tabela">
               O calendário é sorteado quando o Mercado Inicial fecha (cada clube enfrenta todos da sua série; o mando
               alterna). Na Sede, o card da rodada mostra o seu jogo: contra a IA você joga ao vivo (vale 3 pontos) ou deixa
-              o Auxiliar jogar com a sua Prancheta. Contra um amigo, os dois assistem ao clássico pela Prancheta: o Auxiliar
-              comanda os dois lados e o jogo é o mesmo nos dois navegadores. Quando o último técnico termina, a rodada fecha
+              o Auxiliar jogar com a sua Prancheta. Contra um amigo, os dois entram em campo e jogam o clássico ao vivo,
+              sincronizado: cada um comanda o seu time (trocas, postura, cartas, pênaltis em segredo) e cada ordem vale no
+              próximo lance para os dois. Quem chega primeiro espera o outro; se o rival sumir por 45 s, o Auxiliar Técnico
+              dele assume (e ele volta ao comando quando entrar de novo). Sem pausa nem aceleração. Quando o último técnico termina, a rodada fecha
               sozinha: a IA joga os outros jogos, a moral muda (vitória +{MORAL_RESULTADO.vitoria}, empate {MORAL_RESULTADO.empate},
               derrota {MORAL_RESULTADO.derrota}; o Paizão perde só a metade) e entram cota, bilheteria e salários. O criador da
               liga pode jogar pela Prancheta os jogos de quem sumiu. Desempate na tabela: vitórias, saldo, gols pró,

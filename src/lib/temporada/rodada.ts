@@ -223,6 +223,7 @@ export const MSG_TEMPORADA = {
   jogoDaIA: 'Jogo da IA: o placar sai quando a rodada fecha.',
   soTecnicos: 'Só os técnicos do jogo registram o resultado.',
   amigosPelaPrancheta: 'Jogo entre amigos é ao vivo (os dois entram em campo) ou pela Prancheta.',
+  classicoRolando: 'O clássico está rolando ao vivo agora: espere os técnicos terminarem.',
   jaTerminou: 'Este jogo já terminou.',
   foraDaRodada: 'Este jogo não é da rodada atual.',
   resultadoInvalido: 'Resultado inválido.',

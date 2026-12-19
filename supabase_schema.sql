@@ -2827,6 +2827,12 @@ begin
      and not exists (select 1 from public.partidas_ao_vivo where partida_id = p_partida) then
     raise exception 'Jogo entre amigos é ao vivo (os dois entram em campo) ou pela Prancheta.';
   end if;
+  -- "So ver o resultado" nao atropela o classico que esta rolando ao vivo (sinal nos ultimos 45 s)
+  if v_dono_m is not null and v_dono_v is not null and v_auto
+     and exists (select 1 from public.partidas_ao_vivo a where a.partida_id = p_partida
+                 and greatest(coalesce(a.sinal_mandante, '-infinity'), coalesce(a.sinal_visitante, '-infinity')) > clock_timestamp() - interval '45 seconds') then
+    raise exception 'O clássico está rolando ao vivo agora: espere os técnicos terminarem.';
+  end if;
   if v_p.status = 'encerrada' then
     raise exception 'Este jogo já terminou.';
   end if;

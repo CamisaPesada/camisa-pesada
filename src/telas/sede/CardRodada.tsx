@@ -1,9 +1,10 @@
 // Card da rodada na Sede (aba 1): o proximo jogo do clube, quem ainda falta jogar e o fechamento.
 // Tecnico x IA: "Jogar ao vivo" (ou deixar o Auxiliar jogar pela Prancheta). Amigos x amigos: os dois
-// assistem ao classico pela Prancheta (o mesmo jogo nos dois navegadores) ou so veem o resultado.
+// entram em campo e jogam o classico ao vivo, sincronizado (cada um comanda o seu time), ou so veem o
+// resultado pela Prancheta.
 // Com mais de um tecnico com jogo na rodada, a Sala da Rodada vem antes: todos clicam em "Estou
 // pronto" e os jogos comecam juntos (decisao do dono em 2026-12-19, "Hora marcada para todos").
-import { CalendarDays, Eye, FastForward, Hourglass, Play, Swords, Trophy } from 'lucide-react'
+import { CalendarDays, FastForward, Hourglass, Play, Swords, Trophy } from 'lucide-react'
 import { useState } from 'react'
 import { EscudoPixel } from '../../componentes/EscudoPixel'
 import type { RodadaNaTela } from '../../contexto/useRodada'
@@ -135,11 +136,11 @@ export function CardRodada({ clube, liga, clubes, partidas, rodada, souCriador, 
         ) : amigos ? (
           <>
             <p className="font-texto text-[14px]">
-              <Swords size={14} className="mr-1 inline" /> Clássico entre amigos: cada um joga com a sua Prancheta e o Auxiliar Técnico comanda. É o mesmo jogo nos dois navegadores.
+              <Swords size={14} className="mr-1 inline" /> Clássico entre amigos, ao vivo: cada técnico comanda o seu time e o jogo anda junto nos dois navegadores. Se o rival sumir, o Auxiliar Técnico dele assume.
             </p>
             <div className="flex flex-wrap gap-2">
               <button type="button" className="botao-pixel verde" disabled={semSala || sala.ocupado} onClick={() => void abrirJogo(meuJogo)}>
-                <Eye size={14} strokeWidth={3} /> Assistir o clássico
+                <Play size={14} strokeWidth={3} /> Entrar em campo
               </button>
               <button type="button" className="botao-pixel fantasma" disabled={ocupado || semSala || !rodada.prontoParaSimular} onClick={() => void auxiliarJoga([meuJogo])}>
                 <FastForward size={14} strokeWidth={3} /> Só ver o resultado
