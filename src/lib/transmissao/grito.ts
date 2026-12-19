@@ -41,6 +41,10 @@ export function gritoDoComando(c: Comando): string | null {
       return `Plano ${'ABC'[c.plano] ?? ''}!`
     case 'carta':
       return CARTA[c.carta]
+    case 'marcacao_individual':
+      if (c.alvoId === null) return 'Volta pra zona!'
+      if (c.chegarJunto) return 'Chega junto nele!'
+      return c.dobrar ? 'Dobra a marcação!' : 'Cola nele!'
     default:
       return null
   }

@@ -155,6 +155,11 @@ interface PropsAoVivo {
   rotulo?: string
   /** Jogo pela Prancheta (amigos x amigos): o tecnico so assiste, o Auxiliar Tecnico comanda. */
   soAssistir?: boolean
+  /**
+   * Usuario x usuario (decisao do dono em 2026-12-19): sem pausar nem acelerar, o jogo corre no mesmo
+   * ritmo para os dois tecnicos.
+   */
+  ritmoFixo?: boolean
   /** Chamado uma vez quando o jogo termina (o campeonato grava o resultado). */
   aoTerminar?: (resultado: ResultadoPartida, comandos: ReadonlyArray<{ passo: number; comando: Comando }>) => void
   /** Rodape do Pos-jogo (o campeonato mostra se o resultado foi gravado). */
@@ -240,7 +245,7 @@ function PlacarDisputa({ disputa, siglas, cores, nomes, humano }: { disputa: Dis
   )
 }
 
-export function AoVivo({ times, clubes, uniformes, ctx, chave, humano, aoSair, aoRevanche, aoNovoJogo, rotulo = 'Amistoso', soAssistir = false, aoTerminar, rodapePosJogo }: PropsAoVivo) {
+export function AoVivo({ times, clubes, uniformes, ctx, chave, humano, aoSair, aoRevanche, aoNovoJogo, rotulo = 'Amistoso', soAssistir = false, ritmoFixo = false, aoTerminar, rodapePosJogo }: PropsAoVivo) {
   const [trocasAbertas, setTrocasAbertas] = useState(false)
   const [revelando, setRevelando] = useState<Evento | null>(null)
   const [ordemEntregue, setOrdemEntregue] = useState(false)
@@ -421,11 +426,17 @@ export function AoVivo({ times, clubes, uniformes, ctx, chave, humano, aoSair, a
           <IconeClima tempo={ctx.clima.tempo} horario={ctx.clima.horario} /> {NOME_TEMPO[ctx.clima.tempo]} • {NOME_HORARIO[ctx.clima.horario]}
         </span>
         <div className="ml-auto flex flex-wrap items-center gap-1" role="group" aria-label="Velocidade">
-          {velocidades.map(([v, n]) => (
-            <button key={v} type="button" className="aba-pixel !px-2 !text-[12px]" aria-pressed={jogo.velocidade === v} onClick={() => jogo.mudarVelocidade(v)} title={v === 16 ? 'Turbo: o jogo passa rapidinho, para quem só quer o resultado' : undefined}>
-              {v === 0 ? <Pause size={12} aria-label={n} /> : n}
-            </button>
-          ))}
+          {ritmoFixo ? (
+            <span className="selo-pixel !text-[11px]" title="Jogo entre técnicos: ninguém pausa nem acelera, o jogo corre igual para os dois.">
+              Ritmo igual para os dois técnicos
+            </span>
+          ) : (
+            velocidades.map(([v, n]) => (
+              <button key={v} type="button" className="aba-pixel !px-2 !text-[12px]" aria-pressed={jogo.velocidade === v} onClick={() => jogo.mudarVelocidade(v)} title={v === 16 ? 'Turbo: o jogo passa rapidinho, para quem só quer o resultado' : undefined}>
+                {v === 0 ? <Pause size={12} aria-label={n} /> : n}
+              </button>
+            ))
+          )}
           <button type="button" className="botao-pixel fantasma !px-2 !py-1 !text-[12px]" onClick={() => setStatsAberto(true)}>
             <BarChart3 size={12} /> Stats ao Vivo
           </button>

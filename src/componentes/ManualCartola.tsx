@@ -269,9 +269,16 @@ export function ManualCartola() {
             </Topico>
             <Topico titulo="Prancheta ao vivo">
               Durante o jogo, o botão &quot;Prancheta ao vivo&quot; pausa a partida e abre uma prancheta que vale só para
-              aquele jogo: troque dois jogadores de posição (clique em um em campo e depois no outro), faça substituições
-              (em campo + banco), mude a formação, as instruções e os batedores. Tudo vale no próximo lance; a sua
-              Prancheta Tática salva não muda.
+              aquele jogo. No Campinho, arraste um reserva até uma vaga (substituição) ou um titular até outra vaga (troca
+              de posição): as mudanças ficam pontilhadas e só valem quando você clica em &quot;Confirmar mudanças&quot;. Na
+              Lista, clique em um jogador e depois em outro. Mude também a formação, as instruções e os batedores. Tudo
+              vale no próximo lance; a sua Prancheta Tática salva não muda.
+            </Topico>
+            <Topico titulo="Marcação individual">
+              Na aba Marcação da Prancheta ao vivo, escolha um jogador do rival para ser marcado de perto. Ele perde até 4
+              pontos em tudo e recebe 25% menos a bola, mas o seu marcador sai da zona e cansa mais. Dobrar a marcação põe
+              um segundo marcador (o marcado some do jogo, mas sobra espaço para os outros). Chegar junto cansa e pode
+              machucar o marcado, só que o seu marcador faz muito mais faltas nele: cartão e até pênalti. Use contra o craque.
             </Topico>
             <Topico titulo="Postura">
               <ListaEfeitos itens={POSTURAS} nome={NOME_POSTURA} efeito={EFEITO_POSTURA} />
@@ -307,7 +314,8 @@ export function ManualCartola() {
               chuta são os jogadores de verdade do lance, e a bola termina onde o motor decidiu (no gol, na trave, nas mãos
               do goleiro ou na arquibancada). O placar e a narração só mudam quando o lance chega na tela. Câmeras:
               Transmissão TV, Visão Tática (o campo inteiro, para ver a linha e a pressão da sua tática) e Foco na Bola.
-              Velocidades 1x, 2x, 4x e Turbo (para quem só quer o resultado); o gol ganha replay. O estádio, o gramado,
+              Velocidades 1x, 2x, 4x e Turbo (para quem só quer o resultado); o gol ganha replay. Em jogo de técnico contra
+              técnico não há velocidade: o jogo corre no mesmo ritmo para os dois. O estádio, o gramado,
               a luz e o clima são os do mandante. Abrir Substituir/Formação pausa o jogo.
             </Topico>
             <Topico titulo="Suas ordens em campo">

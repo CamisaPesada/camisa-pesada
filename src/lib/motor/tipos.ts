@@ -109,6 +109,20 @@ export type Comando =
   | { tipo: 'trocar_posicao'; time: Lado; a: string; b: string }
   /** Prancheta ao vivo: capitao e batedores deste jogo. */
   | { tipo: 'batedores'; time: Lado; batedores: Partial<Batedores> }
+  /**
+   * Prancheta ao vivo: marcacao individual num jogador do rival (alvoId null tira a marcacao).
+   * marcadorId vazio = o melhor marcador para a vaga dele; dobrar poe um segundo marcador; chegarJunto e a
+   * marcacao fisica (mais faltas e cartoes, cansa e machuca mais o marcado).
+   */
+  | { tipo: 'marcacao_individual'; time: Lado; alvoId: string | null; marcadorId?: string | null; dobrar?: boolean; chegarJunto?: boolean }
+
+/** Marcacao individual valendo (time que marca -> jogador do rival). */
+export interface MarcacaoIndividual {
+  alvoId: string
+  /** 1 marcador, ou 2 quando a marcacao e dobrada. */
+  marcadores: string[]
+  chegarJunto: boolean
+}
 
 export type TipoEvento =
   | 'inicio'

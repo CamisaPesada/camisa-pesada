@@ -177,7 +177,7 @@ describe('transmissao (coreografia)', { timeout: 120_000 }, () => {
     expect(replays).toBeGreaterThan(0)
   })
 
-  it('penalti esperando o duelo: batedor na marca, goleiro rival na linha, o resto fora da area', () => {
+  it('penalti esperando o duelo: batedor a uns passos da marca para a corrida, goleiro rival na linha, o resto fora da area', () => {
     const { m, tv } = montar(4)
     const batedor = m.emCampo(0).find((p) => p.vaga.posicao === 'ATA')
     expect(batedor).toBeDefined()
@@ -186,7 +186,9 @@ describe('transmissao (coreografia)', { timeout: 120_000 }, () => {
     const q = tv.quadro()
     expect(q.bola.x).toBeCloseTo(COMPRIMENTO - 11, 0)
     const b = q.jogadores.find((j) => j.id === batedor?.id)
-    expect(distancia(b ?? { x: 0, z: 0 }, q.bola)).toBeLessThan(2)
+    const espera = distancia(b ?? { x: 0, z: 0 }, q.bola)
+    expect(espera).toBeGreaterThan(2)
+    expect(espera).toBeLessThan(4)
     const goleiro = q.jogadores.find((j) => j.time === 1 && j.goleiro)
     expect(COMPRIMENTO - (goleiro?.x ?? 0)).toBeLessThan(1.5)
     for (const j of q.jogadores) {
@@ -385,5 +387,117 @@ describe('transmissao: replay curto', () => {
     // Igual ao vivo, quadro a quadro, e a bola termina no gol
     expect(maior).toBeLessThan(1e-6)
     expect(naRede).toBe(true)
+  })
+})
+
+describe('transmissao: goleiro batendo na disputa', () => {
+  it('o goleiro que bate sai do gol dele, corre ate a bola na marca e chuta de la (nunca do outro lado do campo)', () => {
+    const times = [timeDeTeste('AAA', 64), timeDeTeste('BBB', 66)] as const
+    const m = criarMotor([times[0], times[1]], contextoDeTeste(7, { soPenaltis: true, decisao: { prorrogacao: false, penaltis: true, agregado: [0, 0] } }))
+    for (const l of [0, 1] as const) {
+      const gk = m.emCampo(l).find((p) => p.posicao === 'GOL')?.id ?? ''
+      expect(m.aplicar({ tipo: 'ordem_penaltis', time: l, ordem: [gk] })).toBeNull()
+    }
+    const info = new Map<string, InfoJogador>()
+    for (const l of [0, 1] as const) for (const j of [...times[l].titulares, ...times[l].reservas]) info.set(j.id, { id: j.id, time: l, velocidade: j.ficha.velocidade })
+    const estado = (): EstadoDosTimes => ({ emCampo: [m.emCampo(0), m.emCampo(1)], taticas: [m.tatica(0), m.tatica(1)], disputa: m.estado().fase === 'penaltis' })
+    const tv = new Transmissao(info, estado())
+    let cobrancas = 0
+    for (let passo = 0; cobrancas < 2 && passo < 10; passo++) {
+      m.avancar()
+      const roteiro = [...m.roteiro()]
+      tv.carregar(roteiro, estado())
+      const chute = roteiro.find((a) => a.a === 'chute')
+      if (chute?.a !== 'chute') {
+        while (!tv.terminou()) tv.atualizar(DT)
+        continue
+      }
+      cobrancas++
+      let bolaParada = true
+      let antes = { x: 0, z: 0 }
+      let maiorPasso = 0
+      while (!tv.terminou()) {
+        tv.atualizar(DT)
+        const q = tv.quadro()
+        const b = q.jogadores.find((j) => j.id === chute.jogadorId)
+        expect(b?.goleiro).toBe(true)
+        if (tv.concluidas >= 1 && b) maiorPasso = Math.max(maiorPasso, distancia(b, antes))
+        if (b) antes = { x: b.x, z: b.z }
+        // Enquanto a bola nao sai, ela fica na marca; quando sai, o batedor esta colado nela
+        if (bolaParada && tv.concluidas >= 1 && distancia(q.bola, { x: COMPRIMENTO - 11, z: MEIO_Z }) > 0.3) {
+          bolaParada = false
+          expect(distancia(b ?? { x: 0, z: 0 }, { x: COMPRIMENTO - 11, z: MEIO_Z })).toBeLessThan(1.5)
+        }
+      }
+      expect(bolaParada).toBe(false)
+      // Ninguem teletransporta durante a corrida (no maximo um passo de corrida por quadro)
+      expect(maiorPasso).toBeLessThan(0.5)
+    }
+    expect(cobrancas).toBe(2)
+  })
+})
+
+describe('transmissao: falta e bote com o marcador colado', { timeout: 120_000 }, () => {
+  it('quem sofre a falta so cai com o infrator a um passo, e ninguem atravessa o campo num piscar no bote', () => {
+    const quedas: number[] = []
+    let saltosNoBote = 0
+    for (const seed of [1, 2]) {
+      const { m, tv, estado } = montar(seed)
+      let antes = new Map<string, { x: number; z: number; anim: string }>()
+      while (!m.terminou()) {
+        m.avancar()
+        const roteiro = [...m.roteiro()]
+        tv.carregar(roteiro, estado())
+        assistir(tv, roteiro, () => {}, () => {
+          const q = tv.quadro()
+          const ac = roteiro[Math.min(tv.concluidas, roteiro.length - 1)]
+          for (const j of q.jogadores) {
+            const a = antes.get(j.id)
+            if (!a) continue
+            if ((ac?.a === 'desarme' || ac?.a === 'apito') && distancia(a, j) > 1) saltosNoBote++
+            if (a.anim !== 'caido' && j.anim === 'caido' && ac?.a === 'apito') quedas.push(Math.min(...q.jogadores.filter((o) => o.time !== j.time).map((o) => distancia(o, j))))
+          }
+          antes = new Map(q.jogadores.map((j) => [j.id, { x: j.x, z: j.z, anim: j.anim }]))
+        })
+      }
+    }
+    expect(quedas.length).toBeGreaterThan(10)
+    expect(Math.max(...quedas)).toBeLessThan(1.5)
+    expect(saltosNoBote).toBeLessThanOrEqual(2)
+  })
+})
+
+describe('transmissao: marcacao individual', { timeout: 120_000 }, () => {
+  /** Distancia mediana entre o marcador e o marcado quando o rival tem a bola. */
+  const medianaColada = (marcar: boolean) => {
+    const { m, tv, estado } = montar(11)
+    const alvo = m.emCampo(1).find((p) => p.vaga.posicao === 'ATA')?.id ?? ''
+    expect(m.aplicar({ tipo: 'marcacao_individual', time: 0, alvoId: alvo })).toBeNull()
+    const marcador = m.marcacao(0)?.marcadores[0] ?? ''
+    if (!marcar) m.aplicar({ tipo: 'marcacao_individual', time: 0, alvoId: null })
+    const distancias: number[] = []
+    for (let passo = 0; passo < 25 && !m.terminou(); passo++) {
+      m.avancar()
+      const roteiro = [...m.roteiro()]
+      tv.carregar(roteiro, { ...estado(), marcacao: [m.marcacao(0), m.marcacao(1)] })
+      assistir(tv, roteiro, () => {}, () => {
+        const q = tv.quadro()
+        const dono = q.jogadores.find((j) => j.id === q.portador)
+        if (dono?.time !== 1) return
+        const a = q.jogadores.find((j) => j.id === alvo)
+        const b = q.jogadores.find((j) => j.id === marcador)
+        if (a && b) distancias.push(distancia(a, b))
+      })
+    }
+    distancias.sort((x, y) => x - y)
+    expect(distancias.length).toBeGreaterThan(50)
+    return distancias[Math.floor(distancias.length / 2)]
+  }
+
+  it('sem a bola, o marcador anda colado no marcado (bem mais perto que na marcacao por zona)', () => {
+    const zona = medianaColada(false)
+    const individual = medianaColada(true)
+    expect(individual).toBeLessThan(zona * 0.5)
+    expect(individual).toBeLessThan(6)
   })
 })

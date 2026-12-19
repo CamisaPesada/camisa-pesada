@@ -480,3 +480,18 @@
 * Sintoma: os testes de ponta a ponta leram "CAMISA PESADA" no lugar do codigo da liga e os amigos nao conseguiram entrar (fluxo-completo, mercado e sair-da-liga).
 * Causa Raiz: os testes achavam o codigo pelo primeiro `header button span.titulo-pixel`; o selo novo da marca (`MarcaJogo`) tambem e um botao no cabecalho com um `span.titulo-pixel`, e veio antes. Alem disso, o fechador automatico do aviso de boas-vindas (`addLocatorHandler`) fechava o aviso antes do teste que confere o texto dele.
 * Regra Preventiva: elemento novo de cabecalho nao repete a estrutura que um teste usa para achar outro (o selo usa `strong`); prefira seletores por papel e nome acessivel. Teste que confere um aviso desliga o fechador automatico (`entrar(..., { fecharBoasVindas: false })`).
+
+### [2026-12-19] - Falta sem adversario por perto e bote atravessando o campo
+* Sintoma: na transmissao o jogador caia "sofrendo falta" com o rival mais perto a ate 21 m, e no bote o marcador percorria 20 a 39 m num piscar (saltos de mais de 1 m por quadro em 877 quadros de 3 jogos); a bola de reposicao rolava sozinha ate 20 m.
+* Causa Raiz: o motor escolhe quem comete a falta/da o bote pela forca, sem saber onde o boneco esta; a coreografia derrubava a vitima depois de 0,6 s mesmo sem contato e acelerava o marcador o quanto fosse preciso para chegar em ate 1,1 s.
+* Regra Preventiva: lance de contato (bote, falta, corte) so acontece com o contato: quem o motor escolheu ja comeca a encostar no adversario nas acoes anteriores (`encostarParaOProximoLance`), corre na velocidade de gente (`BOTE`) e o lance espera a chegada. Um teste mede em jogos inteiros a distancia na queda e os saltos no bote. Nunca resolver distancia com velocidade multiplicada sem limite.
+
+### [2026-12-19] - Goleiro batedor chutava do outro lado do campo
+* Sintoma: na disputa de penaltis, quando o goleiro era o batedor, ele vinha do proprio gol (do outro lado do campo) e a cobranca saia com ele longe da bola; o batedor tambem nao corria para a bola e o goleiro errado entrava no gol logo depois do chute.
+* Causa Raiz: a disputa comecava com cada um onde estava no jogo (o goleiro no proprio gol); a bola parada do penalti usava o ponto aproximado do motor (nao a marca da cal); depois do chute a coreografia ja trocava os goleiros.
+* Regra Preventiva: ao comecar a disputa todos vao para o meio-campo de uma vez (corte de TV); a cobranca usa a marca da cal da coreografia, o batedor espera a uns passos e corre ate a bola (`CORRIDA_PENALTI`), e quem defendeu fica no gol ate o proximo duelo. Teste com o goleiro como 1o batedor.
+
+### [2026-12-19] - Teste de tela contava trocas sem a nova troca do Campinho
+* Sintoma: o teste da partida esperava "Trocas restantes: 4" no vestiario e encontrou 3.
+* Causa Raiz: o passo novo da Prancheta ao vivo (arrastar um reserva no Campinho e confirmar) ja gasta uma substituicao antes do intervalo.
+* Regra Preventiva: ao acrescentar um passo num teste de tela longo, procurar adiante no mesmo teste os contadores que ele muda (trocas, cargas, paradas) e ajustar com um comentario dizendo de onde veio a diferenca.

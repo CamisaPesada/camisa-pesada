@@ -1,7 +1,8 @@
 // Prancheta ao vivo: uma prancheta temporaria, valida so neste jogo (a da Sede nao muda). Abre com o
-// jogo pausado e cada escolha vale na hora: formacao e as 5 instrucoes com o efeito escrito, a leitura
-// do plano, trocas de posicao entre quem esta em campo, substituicoes e capitao/batedores.
-import { ClipboardList, Play } from 'lucide-react'
+// jogo pausado: no Campinho o tecnico arrasta jogadores e confirma as mudancas; na Lista clica em dois
+// para trocar ou substituir; na Marcacao escolhe a marcacao individual. Formacao, as 5 instrucoes com o
+// efeito escrito, a leitura do plano e capitao/batedores valem na hora.
+import { ClipboardList, Crosshair, LayoutGrid, List, Play } from 'lucide-react'
 import { useState } from 'react'
 import { Modal } from '../../componentes/Modal'
 import { perfilDoElenco } from '../../lib/motor/amistoso'
@@ -10,7 +11,9 @@ import { lerPlano, type Tatica } from '../../lib/motor/tatica'
 import type { Batedores, Comando, JogadorPartida, Lado } from '../../lib/motor/tipos'
 import { LISTA_FORMACOES, type Formacao } from '../../lib/prancheta'
 import { som } from '../../lib/som'
+import { CampinhoAoVivo } from './CampinhoAoVivo'
 import { ListaDoElenco, PainelDoJogador, type LinhaElenco } from './ElencoTatico'
+import { MarcacaoAoVivo } from './MarcacaoAoVivo'
 import { InstrucoesTaticas } from './OpcoesTaticas'
 
 interface Props {
@@ -31,7 +34,15 @@ const PAPEIS: ReadonlyArray<[keyof Batedores, string, (j: JogadorPartida) => num
   ['escanteio', 'Escanteios', (j) => j.ficha.escanteio, 'Escanteio'],
 ]
 
+type Aba = 'campinho' | 'lista' | 'marcacao'
+const ABAS: ReadonlyArray<[Aba, string, typeof List]> = [
+  ['campinho', 'Campinho', LayoutGrid],
+  ['lista', 'Lista', List],
+  ['marcacao', 'Marcação', Crosshair],
+]
+
 export function PranchetaAoVivo({ motor, lado, fichas, comandar, avisar, aberta, aoFechar }: Props) {
+  const [aba, setAba] = useState<Aba>('campinho')
   const [selecionado, setSelecionado] = useState<string | null>(null)
   const [retorno, setRetorno] = useState<{ texto: string; erro: boolean } | null>(null)
   const tatica = motor.tatica(lado)
@@ -91,15 +102,41 @@ export function PranchetaAoVivo({ motor, lado, fichas, comandar, avisar, aberta,
             <p className="font-texto text-[13px]">
               Trocas restantes: <b>{motor.substituicoesRestantes(lado)}</b> • paradas: <b>{motor.paradasRestantes(lado)}</b>
             </p>
-            <p className="font-texto text-[12px] text-apagado">Clique num jogador para ver a ficha. Depois clique em outro: em campo + em campo = trocam de posição; em campo + banco = substituição.</p>
+            <nav className="flex flex-wrap gap-1" role="tablist" aria-label="Visão da prancheta ao vivo">
+              {ABAS.map(([id, rotulo, Icone]) => (
+                <button key={id} type="button" role="tab" aria-selected={aba === id} className="aba-pixel" onClick={() => setAba(id)}>
+                  <Icone size={14} className="mr-1 inline" />
+                  {rotulo}
+                </button>
+              ))}
+            </nav>
             {retorno && (
               <p role="status" className={`border-4 px-2 py-1 font-texto text-[13px] font-bold ${retorno.erro ? 'border-perigo-vivo' : 'border-gramado-vivo'}`}>
                 {retorno.texto}
               </p>
             )}
-            {escolhido && <PainelDoJogador linha={escolhido} aoFechar={() => setSelecionado(null)} />}
-            <ListaDoElenco titulo="Em campo" linhas={linhasCampo} selecionado={selecionado} aoClicar={clicar} comEnergia />
-            <ListaDoElenco titulo="Banco" linhas={linhasBanco} selecionado={selecionado} aoClicar={clicar} comEnergia />
+            {escolhido && aba !== 'marcacao' && <PainelDoJogador linha={escolhido} aoFechar={() => setSelecionado(null)} />}
+            {aba === 'campinho' && (
+              <CampinhoAoVivo
+                motor={motor}
+                lado={lado}
+                fichas={fichas}
+                comandar={comandar}
+                aoEscolher={setSelecionado}
+                aoConfirmar={(texto, erro) => {
+                  avisar(texto)
+                  setRetorno({ texto, erro })
+                }}
+              />
+            )}
+            {aba === 'lista' && (
+              <>
+                <p className="font-texto text-[12px] text-apagado">Clique num jogador para ver a ficha. Depois clique em outro: em campo + em campo = trocam de posição; em campo + banco = substituição.</p>
+                <ListaDoElenco titulo="Em campo" linhas={linhasCampo} selecionado={selecionado} aoClicar={clicar} comEnergia />
+                <ListaDoElenco titulo="Banco" linhas={linhasBanco} selecionado={selecionado} aoClicar={clicar} comEnergia />
+              </>
+            )}
+            {aba === 'marcacao' && <MarcacaoAoVivo motor={motor} lado={lado} fichas={fichas} executar={executar} />}
           </section>
           <div className="space-y-3">
             <section className="space-y-3 border-4 border-sombra p-2" aria-label="Instruções ao vivo">

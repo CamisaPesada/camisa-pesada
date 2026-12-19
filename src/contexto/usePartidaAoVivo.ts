@@ -66,7 +66,7 @@ function lerGravacao(chave: string): Gravacao {
 
 /** O que a transmissao precisa saber dos times agora (quem esta em campo, taticas, disputa). */
 export function estadoDosTimes(m: Motor): EstadoDosTimes {
-  return { emCampo: [m.emCampo(0), m.emCampo(1)], taticas: [m.tatica(0), m.tatica(1)], disputa: m.estado().fase === 'penaltis' }
+  return { emCampo: [m.emCampo(0), m.emCampo(1)], taticas: [m.tatica(0), m.tatica(1)], disputa: m.estado().fase === 'penaltis', marcacao: [m.marcacao(0), m.marcacao(1)] }
 }
 
 export interface PartidaAoVivo {

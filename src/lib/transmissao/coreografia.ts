@@ -10,7 +10,7 @@
 // So depende do tempo que passa (atualizar(dt)): nada de DOM, para rodar igual em teste e na tela.
 import type { EmCampoPublico } from '../motor/partida'
 import type { Tatica } from '../motor/tatica'
-import type { Acao, Lado, TipoBolaParada } from '../motor/tipos'
+import type { Acao, Lado, MarcacaoIndividual, TipoBolaParada } from '../motor/tipos'
 import type { VagaFormacao } from '../prancheta'
 import { hashSeed } from '../prng'
 import {
@@ -50,6 +50,8 @@ export interface EstadoDosTimes {
   taticas: readonly [Tatica, Tatica]
   /** Disputa de penaltis: todos no meio-campo, cobrancas no gol da direita. */
   disputa: boolean
+  /** Marcacao individual que cada time faz (o marcador anda colado no marcado quando o rival tem a bola). */
+  marcacao?: readonly [MarcacaoIndividual | null, MarcacaoIndividual | null]
 }
 
 export interface JogadorNoQuadro {
@@ -95,6 +97,12 @@ export interface QuadroTransmissao {
 export const NOTA_GRANDE_FASE = 7.5
 
 /** Velocidades da bola (m/s) e duracoes das paradas (s), no ritmo 1x. */
+/** Bote e falta: o marcador corre um pouco acima do normal (arranque) e o lance espera no maximo isso. */
+const BOTE = { mult: 1.15, maximo: 2.2, maximoDesarme: 6, antecedencia: 4 }
+
+/** Corrida do batedor de penalti: espera uns passos atras e de lado e chega na bola no tempo do chute. */
+const CORRIDA_PENALTI = { atras: 2.8, lado: 1.4, tempo: 0.8 }
+
 export const RITMO = {
   passe: 21,
   lancamento: 24,
@@ -197,13 +205,15 @@ export class Transmissao {
   private exec: Execucao | null = null
   private tAcao = 0
   private respiro = 0
+  /** Ja esta na disputa de penaltis (para arrumar todo mundo uma vez so, quando ela comeca). */
+  private naDisputa = false
   private ordens = new Map<string, Ordem>()
   private arrumacao: Arrumacao | null = null
   /** A arrumacao da bola parada vale ate a bola sair do pe do batedor. */
   private soltarArrumacaoNoFim = false
   private festa: { time: Lado; autor: string } | null = null
   /** Vista atras do batedor que fica mais um pouco depois da cobranca (para ver a bola na rede ou a defesa). */
-  private vistaPenalti: { marca: number; gol: number; ate: number } | null = null
+  private vistaPenalti: { marca: number; gol: number; ate: number; batedorId: string; time: Lado } | null = null
   private balao: { texto: string; pos: Vec; ate: number } | null = null
   private cartao: { cor: 'amarelo' | 'vermelho'; ate: number } | null = null
   /** Placa do 4o arbitro na troca (quem sai e quem entra). */
@@ -227,6 +237,7 @@ export class Transmissao {
     this.arrumacao = { tipo: 'saida', time: 0, ponto: vec(MEIO_X, MEIO_Z), batedorId: '' }
     for (const a of this.atores.values()) a.pos = this.alvoDeForma(a)
     this.arrumacao = null
+    this.naDisputa = estado.disputa
   }
 
   // ---------------------------------------------------------------- entrada
@@ -259,6 +270,24 @@ export class Transmissao {
       }
     }
     for (const a of this.atores.values()) a.foraDoMotor = !noMotor.has(a.id)
+    // A disputa de penaltis comeca com o corte da TV: todos ja no meio-campo e os goleiros no gol da cobranca
+    if (estado.disputa && !this.naDisputa) for (const a of this.atores.values()) if (!a.saindo) a.pos = this.alvoNaDisputa(a)
+    this.naDisputa = estado.disputa
+  }
+
+  /**
+   * Cobranca da disputa: quem bate sai do meio-campo e o goleiro que defende vai para o gol. Se estao
+   * longe (o goleiro que bate vem do outro lado), a TV corta: o batedor aparece a poucos passos da bola e o
+   * goleiro na linha, para ninguem chutar de longe nem atravessar o campo.
+   */
+  private aproximarDaCobranca(arr: Arrumacao): void {
+    const batedor = this.ator(arr.batedorId)
+    if (batedor && distancia(batedor.pos, arr.ponto) > 8) batedor.pos = vec(arr.ponto.x - 6, arr.ponto.z + 1.5)
+    for (const a of this.atores.values()) {
+      if (!a.goleiro || a.time === arr.time || a.saindo) continue
+      const linha = vec(COMPRIMENTO - 0.4, MEIO_Z)
+      if (distancia(a.pos, linha) > 6) a.pos = linha
+    }
   }
 
   /** O tecnico grita a ordem na beira do campo (some depois de alguns segundos de jogo). */
@@ -271,7 +300,7 @@ export class Transmissao {
    * para o desenho novo, sem esperar o proximo minuto. Nao cria nem tira ninguem (trocas tem acao propria).
    */
   ajustarTaticas(estado: EstadoDosTimes): void {
-    this.estado = { ...this.estado, taticas: estado.taticas, emCampo: estado.emCampo }
+    this.estado = { ...this.estado, taticas: estado.taticas, emCampo: estado.emCampo, marcacao: estado.marcacao }
     for (const l of [0, 1] as const) {
       for (const p of estado.emCampo[l]) {
         const a = this.atores.get(p.id)
@@ -297,13 +326,14 @@ export class Transmissao {
     this.bola.dono = null
     this.bola.pos = vec(x, MEIO_Z)
     this.bola.y = RAIO_BOLA
+    if (this.estado.disputa) this.aproximarDaCobranca(this.arrumacao)
   }
 
   /** Guarda a vista atras do batedor enquanto a cobranca esta arrumada (e um pouco depois dela). */
   private lembrarVistaPenalti() {
     const arr = this.arrumacao
     if (arr?.tipo !== 'penalti') return
-    this.vistaPenalti = { marca: arr.ponto.x, gol: this.estado.disputa ? COMPRIMENTO : golAtacado(arr.time), ate: this.relogio + 2.8 }
+    this.vistaPenalti = { marca: arr.ponto.x, gol: this.estado.disputa ? COMPRIMENTO : golAtacado(arr.time), ate: this.relogio + 2.8, batedorId: arr.batedorId, time: arr.time }
   }
 
   /** Da o roteiro carregado como ja mostrado (volta do replay para o lance em que o jogo estava). */
@@ -330,6 +360,7 @@ export class Transmissao {
     if (this.exec) {
       this.tAcao += passo
       this.exec.tick(Math.min(this.tAcao, this.exec.dur), passo)
+      this.encostarParaOProximoLance()
       if (this.tAcao >= this.exec.dur) {
         this.exec.fim()
         this.exec = null
@@ -465,6 +496,25 @@ export class Transmissao {
     if (id) this.ordens.set(id, o)
   }
 
+  /**
+   * Quem o motor escolheu para o proximo bote (desarme) ou para a proxima falta ja vai encostando no
+   * adversario durante o lance atual. Assim o bote e a falta acontecem com o marcador colado, sem
+   * ninguem correr 20 m num piscar de olhos nem cair sem ninguem por perto.
+   */
+  private encostarParaOProximoLance() {
+    if (this.arrumacao || this.festa) return
+    for (const prox of this.roteiro.slice(this.indice + 1, this.indice + 1 + BOTE.antecedencia)) {
+      const caca = prox.a === 'desarme' ? { id: prox.jogadorId, alvo: prox.vitimaId } : prox.a === 'apito' && prox.motivo !== 'impedimento' ? { id: prox.jogadorId, alvo: prox.vitimaId } : null
+      if (!caca?.id || !caca.alvo || this.ordens.has(caca.id)) continue
+      const j = this.ator(caca.id)
+      const v = this.ator(caca.alvo)
+      if (!j || !v || j.saindo) continue
+      // Chega por tras/lado, a um passo do adversario, entre ele e o proprio gol
+      const encosto = somar(v.pos, unitario(v.pos, vec(xDoProprioGol(j.time, 0), MEIO_Z)), 1.4)
+      if (distancia(j.pos, encosto) > 0.5) this.ordenar(caca.id, { alvo: encosto, sprint: true })
+    }
+  }
+
   /** Onde esta a bola do pe do jogador (um pouco a frente dele). */
   private pe(a: Ator): Vec {
     return somar(a.pos, a.frente, 0.55)
@@ -503,6 +553,8 @@ export class Transmissao {
     const t = this.estado.taticas[l]
     const posse = this.posseVisual()
     const comBola = posse === l
+    const colado = comBola ? null : this.colarNoMarcado(a)
+    if (colado) return colado
     const dBola = doProprioGol(l, this.bola.pos.x)
     if (a.goleiro) {
       const d = comBola ? limitar(dBola * 0.16, 2, 15) : limitar(2 + Math.max(0, 40 - dBola) * -0.02 + (dBola > 40 ? (dBola - 40) * 0.05 : 0), 1.2, 6)
@@ -530,11 +582,31 @@ export class Transmissao {
     return dentroDoCampo(vec(xDoProprioGol(l, d + vida * 0.5), limitar(z, 1.5, LARGURA - 1.5)), -1)
   }
 
+  /**
+   * Marcacao individual: sem a bola, o marcador fica colado no marcado, um passo do lado do proprio gol
+   * (na marcacao dobrada o segundo fecha o outro lado). Null se o ator nao marca ninguem.
+   */
+  private colarNoMarcado(a: Ator): Vec | null {
+    const m = this.estado.marcacao?.[a.time]
+    const i = m ? m.marcadores.indexOf(a.id) : -1
+    if (!m || i < 0) return null
+    const alvo = this.atores.get(m.alvoId)
+    if (!alvo || alvo.saindo) return null
+    const proprioGol = vec(xDoProprioGol(a.time, 0), MEIO_Z)
+    const u = unitario(alvo.pos, proprioGol)
+    const lado = i === 0 ? 0.4 : -1.2
+    return dentroDoCampo(somar(somar(alvo.pos, u, m.chegarJunto ? 0.9 : 1.4), vec(-u.z, u.x), lado), -1)
+  }
+
   private alvoNaDisputa(a: Ator): Vec {
     const arr = this.arrumacao
-    if (arr && a.id === arr.batedorId) return vec(COMPRIMENTO - MARCA_PENALTI - 1.2, MEIO_Z)
+    if (arr && a.id === arr.batedorId) return this.posicaoDeCorrida(arr)
+    // Quem acabou de bater fica na marca vendo o resultado (nao some atras da camera)
+    if (this.vistaPenalti && this.relogio < this.vistaPenalti.ate && a.id === this.vistaPenalti.batedorId) return a.pos
     if (a.goleiro) {
-      const defende = arr ? a.time !== arr.time : a.time === 1
+      // Sem cobranca arrumada, quem acabou de defender continua no gol ate a proxima (a troca e no duelo)
+      const bateu = arr?.time ?? this.vistaPenalti?.time
+      const defende = bateu !== undefined ? a.time !== bateu : a.time === 1
       // O goleiro que espera fica ao lado do gol, pronto para trocar com o outro
       return defende ? vec(COMPRIMENTO - 0.4, MEIO_Z) : vec(COMPRIMENTO - 3, MEIO_Z - 11)
     }
@@ -551,6 +623,7 @@ export class Transmissao {
     const bola = arr.ponto
     if (a.id === arr.batedorId) {
       if (arr.tipo === 'escanteio') return somar(bola, vec(s * 0.6, bola.z < MEIO_Z ? -0.8 : 0.8))
+      if (arr.tipo === 'penalti') return this.posicaoDeCorrida(arr)
       return somar(bola, vec(-s * 1.1, 0))
     }
     const n = fixo(a.id)
@@ -598,6 +671,13 @@ export class Transmissao {
         return null
       }
     }
+  }
+
+  /** Batedor de penalti espera a uns passos da bola, na diagonal, para correr ate ela na cobranca. */
+  private posicaoDeCorrida(arr: Arrumacao): Vec {
+    const gol = this.estado.disputa ? COMPRIMENTO : golAtacado(arr.time)
+    const s = Math.sign(gol - arr.ponto.x) || 1
+    return vec(arr.ponto.x - s * CORRIDA_PENALTI.atras, arr.ponto.z - CORRIDA_PENALTI.lado)
   }
 
   /** Forma sem arrumacao (para montar a saida a partir dela). */
@@ -898,14 +978,17 @@ export class Transmissao {
     const j = this.ator(id)
     const v = this.ator(vitimaId)
     if (!j || !v) return this.nada()
-    const chegada = limitar(distancia(j.pos, v.pos) / (this.vmax(j) * 1.3), 0.3, 1.1)
-    const mult = Math.max(1.1, distancia(j.pos, v.pos) / Math.max(0.3, chegada) / this.vmax(j))
+    // Bote na velocidade de gente: se o marcador esta longe, o lance demora o tempo da corrida
+    const chegada = limitar(distancia(j.pos, v.pos) / (this.vmax(j) * BOTE.mult), 0.3, BOTE.maximoDesarme)
     let tomou = false
     return {
       dur: chegada + 0.25,
       tick: (t) => {
-        this.ordenar(id, { alvo: v.pos, sprint: true, mult })
-        if (!tomou && (t >= chegada || distancia(j.pos, v.pos) < 1.2)) {
+        this.ordenar(id, { alvo: v.pos, sprint: true, mult: BOTE.mult })
+        // O portador segura a bola andando devagar enquanto o marcador chega
+        if (!tomou) this.ordenar(vitimaId, { alvo: v.pos })
+        if (!tomou && (distancia(j.pos, v.pos) < 1.2 || t >= chegada)) {
+          if (distancia(j.pos, v.pos) > 1.2) j.pos = somar(v.pos, unitario(v.pos, j.pos), 1.1)
           tomou = true
           this.bola.dono = id
           this.bola.voo = null
@@ -924,15 +1007,15 @@ export class Transmissao {
     const j = this.ator(id)
     if (!j) return this.nada()
     const onde = this.bola.voo ? this.bola.voo.para : this.bola.pos
-    const chegada = limitar(distancia(j.pos, onde) / (this.vmax(j) * 1.3), 0.15, 0.8)
+    const chegada = limitar(distancia(j.pos, onde) / (this.vmax(j) * BOTE.mult), 0.15, BOTE.maximo)
     const s = sentido(j.time)
     const destino = dentroDoCampo(vec(onde.x + s * (24 + fixo(id, this.indice) * 12), onde.z + (fixo(id, 'corte', this.indice) - 0.5) * 30), -1)
     let chutou = false
     return {
       dur: chegada + 1.1,
       tick: (t) => {
-        if (!chutou) this.ordenar(id, { alvo: onde, sprint: true, mult: Math.max(1.4, distancia(j.pos, onde) / Math.max(0.2, chegada - t) / this.vmax(j)) })
-        if (!chutou && t >= chegada) {
+        if (!chutou) this.ordenar(id, { alvo: onde, sprint: true, mult: BOTE.mult })
+        if (!chutou && (t >= chegada || (t > 0.15 && distancia(j.pos, onde) < 0.8))) {
           chutou = true
           this.animar(j, this.bola.y > 1.2 ? 'cabeceia' : 'chuta', 0.3)
           this.lancar(this.bola.pos, destino, 1.1, 8, this.bola.y)
@@ -958,10 +1041,20 @@ export class Transmissao {
     const gol = this.estado.disputa ? COMPRIMENTO : golAtacado(l)
     const z = (a.destino.x / 100) * LARGURA
     const naLinha = vec(gol, z)
-    const inicio = a.cabeca ? this.bola.pos : this.pe(s)
+    // Cobranca de penalti: a bola fica parada na marca e o batedor corre uns passos ate ela
+    const cobranca = this.arrumacao?.tipo === 'penalti' && this.arrumacao.batedorId === a.jogadorId
+    const marca = cobranca && this.arrumacao ? vec(this.arrumacao.ponto.x, this.arrumacao.ponto.z) : null
+    if (marca) {
+      this.bola.dono = null
+      this.bola.voo = null
+      this.bola.pos = marca
+      this.bola.y = RAIO_BOLA
+    }
+    const inicio = a.cabeca ? this.bola.pos : marca ?? this.pe(s)
     const y0 = a.cabeca ? ALTURA_CABECA : RAIO_BOLA
     const v = a.cabeca ? RITMO.cabeceio : RITMO.chute
-    const preparo = a.cabeca ? 0.12 : 0.25
+    const preparo = a.cabeca ? 0.12 : marca ? CORRIDA_PENALTI.tempo : 0.25
+    const passo = marca ? distancia(s.pos, somar(marca, vec(-dir * 0.45, 0.25))) / CORRIDA_PENALTI.tempo : 0
     const bloq = this.ator(a.bloqueadorId)
     const pontoBloqueio = somar(s.pos, unitario(s.pos, naLinha), 2.4)
     const voo = limitar(distancia(inicio, naLinha) / v, 0.25, 1.7)
@@ -981,7 +1074,11 @@ export class Transmissao {
       dur: preparo + durVoo + voo2,
       tick: (t) => {
         if (fase === 0) {
-          this.ordenar(a.jogadorId, { alvo: s.pos })
+          if (marca) {
+            // A corrida: chega no pe da bola exatamente na hora do chute
+            this.ordenar(a.jogadorId, { alvo: somar(marca, vec(-dir * 0.45, 0.25)), exata: passo })
+            this.bola.pos = marca
+          } else this.ordenar(a.jogadorId, { alvo: s.pos })
           if (bloq) this.ordenar(a.bloqueadorId, { alvo: pontoBloqueio, sprint: true, mult: 2 })
           if (t >= preparo) {
             fase = 1
@@ -1032,19 +1129,29 @@ export class Transmissao {
     const onde = v?.pos ?? j?.pos ?? this.bola.pos
     const texto = motivo === 'falta' ? 'Falta!' : motivo === 'penalti' ? 'Pênalti!' : 'Impedido!'
     let caiu = false
-    this.mostrar(texto, onde, RITMO.apito)
+    let tCaiu = 0
+    const falta = motivo !== 'impedimento' && j && v
+    // A falta so acontece no contato: o infrator corre ate a vitima (o lance espera a chegada)
+    const chegada = falta ? limitar(distancia(j.pos, v.pos) / (this.vmax(j) * BOTE.mult), 0, BOTE.maximoDesarme) : 0
+    if (!falta) this.mostrar(texto, onde, RITMO.apito)
     return {
-      dur: RITMO.apito,
+      dur: RITMO.apito + chegada,
       tick: (t) => {
-        if (motivo !== 'impedimento' && j && v) {
-          if (!caiu) this.ordenar(id, { alvo: v.pos, sprint: true, mult: 1.3 })
-          if (!caiu && (distancia(j.pos, v.pos) < 1.3 || t > 0.6)) {
+        if (falta) {
+          if (!caiu) {
+            this.ordenar(id, { alvo: v.pos, sprint: true, mult: BOTE.mult })
+            this.ordenar(vitimaId, { alvo: v.pos })
+          }
+          if (!caiu && (distancia(j.pos, v.pos) < 1.3 || t >= chegada + 0.4)) {
+            if (distancia(j.pos, v.pos) > 1.3) j.pos = somar(v.pos, unitario(v.pos, j.pos), 1.1)
             caiu = true
+            tCaiu = t
             this.animar(v, 'caido', 1.1)
             this.bola.dono = null
             this.bola.voo = null
+            this.mostrar(texto, v.pos, RITMO.apito)
           }
-          if (caiu) this.ordenar(vitimaId, { alvo: v.pos, anim: t < 1.3 ? 'caido' : undefined })
+          if (caiu) this.ordenar(vitimaId, { alvo: v.pos, anim: t - tCaiu < 1.3 ? 'caido' : undefined })
         } else if (motivo === 'impedimento') {
           this.bola.dono = null
         }
@@ -1078,22 +1185,31 @@ export class Transmissao {
   }
 
   private bolaParada(tipo: TipoBolaParada, time: Lado, batedorId: string, ponto: Vec): Execucao {
-    const local = tipo === 'saida' ? vec(MEIO_X, MEIO_Z) : tipo === 'tiro_de_meta' ? vec(xDoProprioGol(time, 5.5), MEIO_Z + 4) : tipo === 'escanteio' ? vec(ponto.x < MEIO_X ? 0.3 : COMPRIMENTO - 0.3, ponto.z < MEIO_Z ? 0.3 : LARGURA - 0.3) : dentroDoCampo(ponto)
+    // O penalti e sempre na marca da cal (a mesma do duelo), nunca no ponto aproximado do motor
+    const marca = this.estado.disputa ? COMPRIMENTO - MARCA_PENALTI : golAtacado(time) - sentido(time) * MARCA_PENALTI
+    const local = tipo === 'penalti' ? vec(marca, MEIO_Z) : tipo === 'saida' ? vec(MEIO_X, MEIO_Z) : tipo === 'tiro_de_meta' ? vec(xDoProprioGol(time, 5.5), MEIO_Z + 4) : tipo === 'escanteio' ? vec(ponto.x < MEIO_X ? 0.3 : COMPRIMENTO - 0.3, ponto.z < MEIO_Z ? 0.3 : LARGURA - 0.3) : dentroDoCampo(ponto)
     this.festa = null
     this.arrumacao = { tipo, time, ponto: local, batedorId }
+    if (tipo === 'penalti' && this.estado.disputa) this.aproximarDaCobranca(this.arrumacao)
     this.soltarArrumacaoNoFim = false
     this.bola.dono = null
-    // O gandula repoe a bola: longe, ela aparece no lugar; perto, rola ate la
-    if (distancia(this.bola.pos, local) > 20) {
+    // O gandula repoe a bola: ela aparece no lugar (nada de bola rolando sozinha pelo campo); so um
+    // ajeitado de poucos metros rola ate la
+    if (distancia(this.bola.pos, local) > 3) {
       this.bola.voo = null
       this.bola.pos = local
       this.bola.y = RAIO_BOLA
     } else this.lancar(this.bola.pos, local, 0.5, 0, this.bola.y)
     this.bola.ultimoTime = time
     const b = this.ator(batedorId)
+    // A cobranca espera o batedor chegar na bola (no maximo uns segundos; longe demais, a TV corta)
+    const lugar = b ? this.alvoDeForma(b) : local
+    const chegada = b ? distancia(b.pos, lugar) / (this.vmax(b) * 2) + 0.3 : 0
     return {
-      dur: RITMO.bolaParada[tipo],
-      tick: () => {},
+      dur: Math.max(RITMO.bolaParada[tipo], Math.min(chegada, 4)),
+      tick: () => {
+        if (b) this.ordenar(batedorId, { alvo: this.alvoDeForma(b), sprint: true, mult: 2 })
+      },
       fim: () => {
         this.bola.voo = null
         this.bola.pos = local

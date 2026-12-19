@@ -117,6 +117,7 @@ function JogoOficialMontado({ partida, todas, clubes, meu, jogadores, fichas }: 
       aoSair={sair}
       rotulo={montado.rotulo}
       soAssistir={amigos}
+      ritmoFixo={amigos}
       aoTerminar={gravar}
       rodapePosJogo={rodape}
     />
