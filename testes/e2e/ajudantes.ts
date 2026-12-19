@@ -43,6 +43,18 @@ export async function canvasDesenhado(pagina: Page, rotulo: string): Promise<voi
 }
 
 /**
+ * A transmissao da partida esta no ar: a cena (3D, ou o campo 2D de reserva) ja desenhou varios
+ * quadros e a imagem tem conteudo (uma tela lisa vira um PNG minusculo).
+ */
+export async function transmissaoNoAr(pagina: Page, modo: '3d' | '2d' | null = '3d'): Promise<void> {
+  const campo = pagina.locator('[data-transmissao]').first()
+  if (modo) await expect(campo).toHaveAttribute('data-transmissao', modo)
+  await expect.poll(async () => Number((await campo.getAttribute('data-quadros')) ?? 0), { timeout: 30_000 }).toBeGreaterThan(30)
+  const png = await campo.screenshot()
+  expect(png.length).toBeGreaterThan(15_000)
+}
+
+/**
  * Forja rapida para testes que nao sao da Forja: assina o passo 1 com o nome sorteado,
  * passa pelos passos 2 a 7 com as escolhas prontas, assina um contrato e volta ao Lobby.
  */

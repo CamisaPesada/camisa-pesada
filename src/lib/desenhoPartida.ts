@@ -1,11 +1,10 @@
 // Desenho da partida ao vivo em pixel art (Canvas 2D, resolucao baixa ampliada sem borrar).
 // Campo de TV (o mandante ataca para a direita), torcida com as cores do mandante, clima e gramado
-// do estadio. Os jogadores partem da vaga da formacao e o bloco do time acompanha a bola.
+// do estadio. Reserva da transmissao 3D: desenha o mesmo quadro da coreografia visto de cima.
 import type { Clima } from './estadio/clima'
 import { distanciaCor } from './motor/amistoso'
-import type { EmCampoPublico } from './motor/partida'
-import type { ResultadoCobranca, Zona } from './motor/penaltis'
 import type { Lado, Ponto } from './motor/tipos'
+import type { QuadroTransmissao } from './transmissao/coreografia'
 import { criarRng, hashSeed } from './prng'
 
 export const LARGURA_CAMPO_TELA = 200
@@ -49,85 +48,17 @@ export function paraTela(p: Ponto): { x: number; y: number } {
   return { x: MX + (p.y / 100) * CW, y: MY + (p.x / 100) * CH }
 }
 
-const limitar = (v: number, a: number, b: number) => Math.min(b, Math.max(a, v))
-
 /**
- * Onde cada jogador aparece agora: a vaga da formacao, o bloco do time deslocado na direcao da bola,
- * o time com a bola subindo um pouco e o mais perto de cada lado indo na bola.
+ * Quadro da transmissao (metros) no campo 2D (reserva para quem nao tem WebGL): os mesmos 22, o
+ * mesmo lance, so que vistos de cima. Devolve tambem a bola e a altura dela em pixels da tela.
  */
-export function posicoesNaTela(times: readonly [readonly EmCampoPublico[], readonly EmCampoPublico[]], bola: Ponto, posse: Lado, tique: number): JogadorNaTela[] {
-  const lista: JogadorNaTela[] = []
-  for (const l of [0, 1] as const) {
-    const ativos = times[l].filter((p) => !p.expulso && !p.lesionado)
-    const frente = l === 0 ? 1 : -1
-    let maisPerto: JogadorNaTela | null = null
-    let menorDist = Infinity
-    for (const p of ativos) {
-      const goleiro = p.vaga.posicao === 'GOL'
-      const peso = goleiro ? 0.12 : 0.32
-      const ritmo = hashSeed(p.id) % 100
-      const balanco = Math.sin((tique + ritmo) * 0.9) * 1.2
-      const y = p.ponto.y + (bola.y - 50) * peso + (posse === l ? 4 : -2) * frente * (goleiro ? 0 : 1)
-      const x = p.ponto.x + (bola.x - p.ponto.x) * (goleiro ? 0.25 : 0.16) + balanco
-      const j: JogadorNaTela = { id: p.id, time: l, goleiro, x: limitar(x, 3, 97), y: limitar(y, 2, 98) }
-      lista.push(j)
-      if (!goleiro) {
-        const d = Math.hypot(j.x - bola.x, j.y - bola.y)
-        if (d < menorDist) {
-          menorDist = d
-          maisPerto = j
-        }
-      }
-    }
-    // O mais perto da bola vai nela (quem tem a posse conduz; quem defende da o bote)
-    if (maisPerto) {
-      const alcance = posse === l ? 0.85 : 0.6
-      maisPerto.x += (bola.x - maisPerto.x) * alcance
-      maisPerto.y += (bola.y - maisPerto.y) * alcance
-    }
+export function quadroNoCampo2D(q: QuadroTransmissao): { jogadores: JogadorNaTela[]; bola: Ponto; alturaBola: number } {
+  const ponto = (x: number, z: number): Ponto => ({ x: (z / 68) * 100, y: (x / 105) * 100 })
+  return {
+    jogadores: q.jogadores.map((j) => ({ id: j.id, time: j.time, goleiro: j.goleiro, ...ponto(j.x, j.z) })),
+    bola: ponto(q.bola.x, q.bola.z),
+    alturaBola: Math.round(Math.max(0, q.bola.y - 0.11) * 1.6),
   }
-  return lista
-}
-
-/** Marca do penalti e linha do gol (coordenadas do motor) do gol da direita, onde a disputa acontece. */
-const MARCA_PENALTI: Ponto = { x: 50, y: 89 }
-const LINHA_DO_GOL = 99
-
-/**
- * Disputa de penaltis: os dois times alinhados no meio-campo, o batedor da vez na marca, o goleiro
- * dele na linha do gol e o outro goleiro esperando na lateral da area.
- */
-export function posicoesDaDisputa(times: readonly [readonly EmCampoPublico[], readonly EmCampoPublico[]], batedorId: string | null, ladoBatedor: Lado, tique: number): JogadorNaTela[] {
-  const lista: JogadorNaTela[] = []
-  for (const l of [0, 1] as const) {
-    const ativos = times[l].filter((p) => !p.expulso && !p.lesionado)
-    const linha = ativos.filter((p) => p.vaga.posicao !== 'GOL' && p.id !== batedorId)
-    linha.forEach((p, i) => {
-      const passo = linha.length > 1 ? 44 / (linha.length - 1) : 0
-      // Cada time numa fileira, lado a lado no circulo central, com um balanco de quem esta nervoso
-      const balanco = Math.sin((tique + (hashSeed(p.id) % 100)) * 0.7) * 0.4
-      lista.push({ id: p.id, time: l, goleiro: false, x: 28 + passo * i + balanco, y: l === 0 ? 47 : 53 })
-    })
-    for (const p of ativos) {
-      if (p.id === batedorId) lista.push({ id: p.id, time: l, goleiro: p.vaga.posicao === 'GOL', x: MARCA_PENALTI.x - 1, y: MARCA_PENALTI.y - 3 })
-      else if (p.vaga.posicao === 'GOL') {
-        const defende = l !== ladoBatedor
-        lista.push({ id: p.id, time: l, goleiro: true, x: defende ? 50 : 16, y: defende ? LINHA_DO_GOL : 84 })
-      }
-    }
-  }
-  return lista
-}
-
-/** Onde a bola esta na disputa: na marca antes da cobranca, no canto escolhido depois dela. */
-export function bolaDaDisputa(cobranca: { zona: Zona; resultado: ResultadoCobranca } | null): Ponto {
-  if (!cobranca) return MARCA_PENALTI
-  // Visto de tras do batedor que ataca para a direita, a esquerda dele e o alto da tela (x menor)
-  const lado = cobranca.zona.startsWith('esq') ? -1 : cobranca.zona.startsWith('dir') ? 1 : 0
-  if (cobranca.resultado === 'fora') return { x: 50 + (lado || 1) * 9, y: 100 }
-  if (cobranca.resultado === 'defesa') return { x: 50 + lado * 3, y: 96 }
-  if (cobranca.resultado === 'trave' || cobranca.resultado === 'travessao') return { x: 50 + (lado || 1) * 5, y: 97 }
-  return { x: 50 + lado * 4, y: 100 }
 }
 
 function escurecer(hex: string, f: number): string {

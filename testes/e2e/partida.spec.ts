@@ -1,5 +1,5 @@
 import { expect, test, type Page } from '@playwright/test'
-import { canvasDesenhado, dispensarDicas, entrar, forjarRapido, vigiarErros } from './ajudantes'
+import { transmissaoNoAr, dispensarDicas, entrar, forjarRapido, vigiarErros } from './ajudantes'
 
 const PASTA = process.env.CAPTURAS_PARTIDA
 
@@ -47,10 +47,21 @@ test('prancheta tática e amistoso ao vivo até o pós-jogo (com pênaltis se em
   await card.getByRole('button', { name: /Jogar amistoso/ }).click()
   await expect(page).toHaveURL(/#\/amistoso\/.+\/fora$/)
   await page.getByRole('button', { name: /Apito inicial/ }).click()
-  await canvasDesenhado(page, 'Campo:')
+  await transmissaoNoAr(page)
   await expect(page.getByRole('region', { name: 'Narração' })).toContainText(/Rola a bola|começa o jogo/)
   await captura(page, 'ao-vivo')
-  await page.getByRole('group', { name: 'Velocidade' }).getByRole('button', { name: '4x Turbo' }).click()
+  // Radar no canto da transmissao (liga e desliga) e posicao media no Stats ao Vivo
+  const radar = page.locator('[data-radar]')
+  await expect(radar).toBeVisible()
+  await page.getByRole('group', { name: 'Câmera' }).getByRole('button', { name: 'Radar' }).click()
+  await expect(radar).toHaveCount(0)
+  await page.getByRole('group', { name: 'Câmera' }).getByRole('button', { name: 'Radar' }).click()
+  await expect(radar).toBeVisible()
+  await page.getByRole('button', { name: /Stats ao Vivo/ }).click()
+  await expect(page.getByRole('img', { name: /Radar de posicionamento/ })).toBeVisible()
+  await page.keyboard.press('Escape')
+  await expect(page.getByRole('img', { name: /Radar de posicionamento/ })).toHaveCount(0)
+  await page.getByRole('group', { name: 'Velocidade' }).getByRole('button', { name: 'Turbo' }).click()
 
   // Carta de grito e postura ao vivo
   await page.getByRole('group', { name: 'Postura ao vivo' }).getByRole('button', { name: 'Defensivo' }).click()

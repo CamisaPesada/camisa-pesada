@@ -51,14 +51,11 @@ function nota(freq: number, inicio: number, duracao: number, volume = 0.06, tipo
 
 let ruidoBranco: AudioBuffer | null = null
 
-/** Chiado (caixa da bateria, estouro de fogos): ruido filtrado com volume caindo. */
-function ruido(inicio: number, duracao: number, volume: number, filtro: BiquadFilterType, freq: number) {
-  const ctx = obterContexto()
-  if (!ctx) return
+/** Buffer de ruido de sequencia fixa (sem Math.random): o mesmo chiado sempre. */
+function bufferDeRuido(ctx: AudioContext): AudioBuffer {
   if (!ruidoBranco || ruidoBranco.sampleRate !== ctx.sampleRate) {
     ruidoBranco = ctx.createBuffer(1, ctx.sampleRate * 2, ctx.sampleRate)
     const dados = ruidoBranco.getChannelData(0)
-    // ruido de sequencia fixa (sem Math.random): o mesmo chiado sempre
     let x = 0x2545f491
     for (let i = 0; i < dados.length; i++) {
       x ^= x << 13
@@ -67,8 +64,15 @@ function ruido(inicio: number, duracao: number, volume: number, filtro: BiquadFi
       dados[i] = ((x >>> 0) / 0xffffffff) * 2 - 1
     }
   }
+  return ruidoBranco
+}
+
+/** Chiado (caixa da bateria, estouro de fogos): ruido filtrado com volume caindo. */
+function ruido(inicio: number, duracao: number, volume: number, filtro: BiquadFilterType, freq: number) {
+  const ctx = obterContexto()
+  if (!ctx) return
   const fonte = ctx.createBufferSource()
-  fonte.buffer = ruidoBranco
+  fonte.buffer = bufferDeRuido(ctx)
   const passa = ctx.createBiquadFilter()
   passa.type = filtro
   passa.frequency.value = freq
@@ -198,4 +202,58 @@ export function definirMudo(valor: boolean): void {
   mudo = valor
   localStorage.setItem(CHAVE_MUDO, valor ? '1' : '0')
   if (valor && contexto) void contexto.suspend()
+}
+
+export interface TorcidaAmbiente {
+  /** 0 = murmurio do jogo parado; 1 = bola na pequena area ou festa do gol. */
+  intensidade: (x: number) => void
+  parar: () => void
+}
+
+/**
+ * Som ambiente da arquibancada durante a transmissao: um murmurio continuo que cresce quando a bola
+ * chega perto do gol. `tamanho` (0 a 1) e o tamanho do publico (estadio do mandante).
+ */
+export function criarTorcidaAmbiente(tamanho: number): TorcidaAmbiente {
+  let ganho: GainNode | null = null
+  let filtro: BiquadFilterNode | null = null
+  let fonte: AudioBufferSourceNode | null = null
+  const base = 0.006 + 0.01 * tamanho
+  const ligar = () => {
+    const ctx = obterContexto()
+    if (!ctx || ganho) return ctx
+    fonte = ctx.createBufferSource()
+    fonte.buffer = bufferDeRuido(ctx)
+    fonte.loop = true
+    filtro = ctx.createBiquadFilter()
+    filtro.type = 'bandpass'
+    filtro.frequency.value = 650
+    filtro.Q.value = 0.7
+    ganho = ctx.createGain()
+    ganho.gain.value = 0
+    fonte.connect(filtro).connect(ganho).connect(ctx.destination)
+    fonte.start()
+    return ctx
+  }
+  return {
+    intensidade: (x: number) => {
+      const ctx = ligar()
+      if (!ctx || !ganho || !filtro) return
+      const k = Math.min(1, Math.max(0, x))
+      ganho.gain.setTargetAtTime(base * (1 + 3 * k), ctx.currentTime, 0.35)
+      filtro.frequency.setTargetAtTime(600 + 700 * k, ctx.currentTime, 0.35)
+    },
+    parar: () => {
+      try {
+        fonte?.stop()
+      } catch {
+        // ja parada
+      }
+      fonte?.disconnect()
+      ganho?.disconnect()
+      fonte = null
+      ganho = null
+      filtro = null
+    },
+  }
 }

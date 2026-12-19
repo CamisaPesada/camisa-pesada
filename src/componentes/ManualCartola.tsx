@@ -290,6 +290,25 @@ export function ManualCartola() {
               <p className="mt-1">Preleção no intervalo:</p>
               <ListaEfeitos itens={Object.keys(NOME_PRELECAO) as Prelecao[]} nome={NOME_PRELECAO} efeito={EFEITO_PRELECAO} />
             </Topico>
+            <Topico titulo="Transmissão ao vivo">
+              O campo mostra o jogo que o motor está jogando, lance por lance: quem toca, quem dribla, quem desarma e quem
+              chuta são os jogadores de verdade do lance, e a bola termina onde o motor decidiu (no gol, na trave, nas mãos
+              do goleiro ou na arquibancada). O placar e a narração só mudam quando o lance chega na tela. Câmeras:
+              Transmissão TV, Visão Tática (o campo inteiro, para ver a linha e a pressão da sua tática) e Foco na Bola.
+              Velocidades 1x, 2x, 4x e Turbo (para quem só quer o resultado); o gol ganha replay. O estádio, o gramado,
+              a luz e o clima são os do mandante. Abrir Substituir/Formação pausa o jogo.
+            </Topico>
+            <Topico titulo="Suas ordens em campo">
+              Mudou a postura, a formação ou usou uma carta? O seu técnico grita a ordem na beira do campo e o time já
+              começa a se reposicionar na hora. Na troca, o 4º árbitro levanta a placa (quem entra em verde, quem sai em
+              vermelho) e o jogador sai e entra pelo lado do banco. O botão Radar mostra o campo inteiro visto de cima no
+              canto da transmissão, e o Stats ao Vivo traz a posição média de cada jogador desde o apito: dá para ver se a
+              linha alta ou as pontas abertas estão aparecendo de verdade. Na Visão Tática, a faixa na cor do seu time mostra
+              a linha defensiva (a quantos metros do seu gol) e o tamanho do bloco. Estrela dourada sobre a cabeça = jogador em
+              grande fase (nota 7,5 ou mais); cruz vermelha = machucado. Tocou no nome de um jogador no painel Em campo?
+              Ele ganha um anel e uma seta na transmissão (e no radar) por alguns segundos. Cartões, notas e estatísticas só mudam quando o
+              lance chega na tela.
+            </Topico>
             <Topico titulo="Pênaltis: duelo secreto">
               Batedor e goleiro escolhem ao mesmo tempo, sem ver o outro, em 10 segundos (acabou o tempo, a IA escolhe por
               você). O canto é visto de trás do batedor (5 zonas). Os atributos definem a precisão, a força, o alcance e o

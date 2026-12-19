@@ -1,8 +1,8 @@
 // Tela 6: Partida ao vivo (amistoso contra um clube da liga). Placar de TV, campo animado, narracao,
 // painel dos 11, cartas, Vestiario no intervalo, duelo de penaltis e Pos-jogo. Roda no navegador
 // (o motor e deterministico pela seed da URL); amistoso nao grava nada no banco.
-import { ArrowLeft, BarChart3, Cloud, CloudFog, CloudRain, CloudSun, CloudLightning, Moon, Pause, Play, Sun } from 'lucide-react'
-import { useCallback, useEffect, useMemo, useState } from 'react'
+import { ArrowLeft, BarChart3, Cloud, CloudFog, CloudRain, CloudSun, CloudLightning, Moon, Pause, Play, Radar, RotateCcw, Sun, Video } from 'lucide-react'
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { Carregando } from '../../componentes/Carregando'
 import { EscudoPixel } from '../../componentes/EscudoPixel'
 import { Modal } from '../../componentes/Modal'
@@ -10,9 +10,11 @@ import { Tutor } from '../../componentes/Tutor'
 import { useDadosLiga } from '../../contexto/useDadosLiga'
 import { useFichasReais } from '../../contexto/useFichasReais'
 import { useJogo } from '../../contexto/useJogo'
-import { usePartidaAoVivo, PAUSA_DO_GOL, type Velocidade } from '../../contexto/usePartidaAoVivo'
+import { usePartidaAoVivo, type Velocidade } from '../../contexto/usePartidaAoVivo'
 import { usePrancheta } from '../../contexto/usePrancheta'
-import { bolaDaDisputa, posicoesDaDisputa, posicoesNaTela, type CenarioPartida } from '../../lib/desenhoPartida'
+import type { CenarioPartida } from '../../lib/desenhoPartida'
+import { lerRegiao } from '../../lib/estadio/cenario'
+import { regiaoDaUf } from '../../lib/cidades'
 import { NOME_HORARIO, NOME_TEMPO } from '../../lib/estadio/clima'
 import { contextoDoAmistoso, efeitoDoClima, forcaEstimada, jogadorParaPartida, montarTime, uniformesDoJogo, type Prancheta } from '../../lib/motor/amistoso'
 import type { Motor } from '../../lib/motor/partida'
@@ -23,10 +25,16 @@ import { navegar } from '../../lib/rota'
 import { som } from '../../lib/som'
 import type { FichaAtributos } from '../../lib/atributos'
 import type { Clube, Jogador, Uniforme } from '../../tipos/dominio'
-import { CampoPartida } from './CampoPartida'
 import { DueloPenalti, RevelacaoPenalti } from './DueloPenalti'
 import { PainelTime, JanelaTrocas } from './PainelTime'
+import { LaboratorioTransmissao, type VisualLaboratorio } from './LaboratorioTransmissao'
+import { TransmissaoAoVivo } from './TransmissaoAoVivo'
+import { RadarPosicionamento } from './RadarPosicionamento'
+import { ferramentasDeTeste } from '../../dados/ambiente'
 import { PosJogo, TabelaStats, Vestiario } from './VestiarioPosJogo'
+import { NOME_CAMERA, type ModoCamera } from '../../lib/transmissao/cameras'
+import type { ConfigCena } from '../../lib/transmissao/cena'
+import { radarLigado, salvarRadar, type CoresRadar } from '../../lib/transmissao/radar'
 
 const NOME_FASE: Record<string, string> = {
   pre_jogo: 'PRÉ-JOGO',
@@ -59,18 +67,18 @@ const COR_EVENTO: Partial<Record<TipoEvento, string>> = {
   cobranca: 'border-l-8 border-ouro-vivo font-bold',
 }
 
-/** Baloes de lance sobre o campo (Secao 7.6). */
+/** Lances que ganham a legenda de TV no pe da transmissao (o gol tem o banner proprio). */
+const LEGENDA: ReadonlySet<TipoEvento> = new Set<TipoEvento>(['defesa', 'fora', 'trave', 'bloqueio', 'chance', 'falta_perigosa', 'amarelo', 'vermelho', 'penalti', 'penalti_perdido', 'lesao', 'substituicao', 'impedimento', 'escanteio'])
+
+/**
+ * Faixa de lance no alto do campo (Secao 7.6). Trave, defesa, falta, impedimento e penalti aparecem
+ * como balao dentro da propria cena, em cima do lance; aqui ficam os que nao tem balao na cena.
+ */
 const BALAO: Partial<Record<TipoEvento, string>> = {
-  trave: 'Na trave!',
-  defesa: 'Defesaça!',
   falta_perigosa: 'Falta perigosa!',
-  falta: 'Falta!',
-  impedimento: 'Impedido!',
   escanteio: 'Escanteio!',
-  bloqueio: 'Travou!',
   amarelo: 'Amarelo!',
   vermelho: 'Expulso!',
-  penalti: 'PÊNALTI!',
 }
 
 function IconeClima({ tempo, horario }: { tempo: string; horario: string }) {
@@ -84,6 +92,22 @@ function IconeClima({ tempo, horario }: { tempo: string; horario: string }) {
 
 function relogio(minuto: number, acrescimo: number): string {
   return `${String(minuto).padStart(2, '0')}'${acrescimo > 0 ? `+${acrescimo}` : ''}`
+}
+
+/** Nome que aparece sobre o portador da bola: o sobrenome (ou os dois ultimos, como "Neto 2"). */
+function nomeCurto(nome: string): string {
+  const partes = nome.trim().split(/\s+/)
+  if (partes.length <= 1) return nome
+  const ultimo = partes[partes.length - 1]
+  return ultimo.length <= 3 || /^\d+$/.test(ultimo) ? partes.slice(-2).join(' ') : ultimo
+}
+
+/** A disputa sem as ultimas `n` cobrancas (as que ainda estao passando na tela). */
+function esconderCobrancas(d: Disputa, n: number): Disputa {
+  if (n <= 0) return d
+  const cobrancas = d.cobrancas.slice(0, Math.max(0, d.cobrancas.length - n))
+  const placar: [number, number] = [0, 1].map((l) => cobrancas.filter((c) => c.time === l && c.resultado === 'gol').length) as [number, number]
+  return { ...d, cobrancas, placar, vencedor: null }
 }
 
 type Pendencia =
@@ -214,33 +238,60 @@ function AoVivo({ times, clubes, uniformes, ctx, chave, humano, aoSair, aoRevanc
   const [ordemEntregue, setOrdemEntregue] = useState(false)
   const [statsAberto, setStatsAberto] = useState(false)
   const [aviso, setAviso] = useState<string | null>(null)
+  const [camera, setCamera] = useState<ModoCamera>('tv')
+  const [comRadar, setComRadar] = useState(radarLigado)
+  // Jogador que o tecnico tocou no painel: fica destacado em campo por alguns segundos
+  const [destaque, setDestaque] = useState<{ id: string; vez: number } | null>(null)
+  useEffect(() => {
+    if (!destaque) return
+    const id = window.setTimeout(() => setDestaque(null), 6000)
+    return () => window.clearTimeout(id)
+  }, [destaque])
+  const [laboratorio, setLaboratorio] = useState<VisualLaboratorio>(() => ({ estadio: clubes[0].estadio, regiao: lerRegiao(regiaoDaUf(clubes[0].estado)), clima: ctx.clima }))
   const pararEm = useCallback((m: Motor) => pendenciaDe(m, humano) !== null, [humano])
-  const bloqueado = trocasAbertas || revelando !== null
-  const jogo = usePartidaAoVivo(times, ctx, chave, humano, pararEm, bloqueado)
-  const { motor, versao, ultimos, avancar } = jogo
+  // A revelacao do penalti segura o proximo passo; a janela de trocas pausa ate a animacao
+  const jogo = usePartidaAoVivo(times, ctx, chave, humano, pararEm, revelando !== null, trocasAbertas)
+  const { motor, ultimos, revelados, emLance, emReplay, avancar, tv } = jogo
   const estado = motor.estado()
-  const pendencia = pendenciaDe(motor, humano)
+  // O tecnico so decide depois que o lance termina de passar na tela
+  const pendencia = emLance ? null : pendenciaDe(motor, humano)
   const fichas = useMemo(() => new Map<string, JogadorPartida>([...times[0].titulares, ...times[0].reservas, ...times[1].titulares, ...times[1].reservas].map((j) => [j.id, j])), [times])
   const nomes = useMemo(() => new Map([...fichas.values()].map((j) => [j.id, j.nome])), [fichas])
 
-  // Sons dos lances
+  // Eventos do ultimo passo que a animacao ainda nao mostrou (somem do placar e da narracao)
+  const ocultos = useMemo(() => new Set(ultimos.filter((e) => !revelados.includes(e))), [ultimos, revelados])
+
+  // Sons de cada lance no momento em que ele aparece na tela (uma vez por evento)
+  const tocados = useRef(new WeakSet<Evento>())
   useEffect(() => {
-    for (const e of ultimos) {
+    if (emReplay) return
+    for (const e of revelados) {
+      if (tocados.current.has(e)) continue
+      tocados.current.add(e)
       if (e.tipo === 'gol') som.gol()
       else if (e.tipo === 'trave') som.trave()
       else if (e.tipo === 'inicio' || e.tipo === 'inicio_segundo_tempo' || e.tipo === 'intervalo' || e.tipo === 'prorrogacao') som.apito(e.tipo === 'intervalo' ? 2 : 1)
       else if (e.tipo === 'fim') som.apito(3)
-      else if (e.tipo === 'falta' || e.tipo === 'penalti') som.apito(1)
+      else if (e.tipo === 'falta' || e.tipo === 'penalti' || e.tipo === 'impedimento') som.apito(1)
       else if (e.tipo === 'defesa') som.torcida()
     }
-  }, [ultimos])
+  }, [revelados, emReplay])
 
-  // Revelacao do penalti some sozinha
+  // Penalti esperando o duelo secreto: a cena ja arruma batedor na marca e goleiro na linha
+  const penaltiPendente = pendencia?.tipo === 'penalti' ? pendencia : null
   useEffect(() => {
-    if (!revelando) return
+    if (!penaltiPendente) return
+    const timeBatedor: Lado = penaltiPendente.modo === 'bater' ? humano : humano === 0 ? 1 : 0
+    tv.prepararPenalti(timeBatedor, penaltiPendente.batedorId)
+  }, [penaltiPendente, tv, humano])
+
+  // O cartao da revelacao entra quando a bola chega no gol (a cobranca passa na tela antes)
+  const revelacaoVisivel = revelando !== null && !ocultos.has(revelando)
+  useEffect(() => {
+    if (!revelacaoVisivel) return
     const id = window.setTimeout(() => setRevelando(null), 2600)
     return () => window.clearTimeout(id)
-  }, [revelando])
+  }, [revelacaoVisivel])
 
   const avisar = useCallback((t: string) => {
     setAviso(t)
@@ -257,29 +308,35 @@ function AoVivo({ times, clubes, uniformes, ctx, chave, humano, aoSair, aoRevanc
     () => ({ clima: ctx.clima, gramado: ctx.gramado, seed: ctx.seed, cores: [[uniformes[0].cores[0], uniformes[0].cores[1]], [uniformes[1].cores[0], uniformes[1].cores[1]]] }),
     [ctx, uniformes],
   )
-  // Posicoes do campo mudam so a cada passo (versao), nao a cada redesenho da tela
-  const quadro = useMemo(() => {
-    const e = motor.estado()
-    const times = [motor.emCampo(0), motor.emCampo(1)] as const
-    const d = e.disputa
-    if (d && e.fase === 'penaltis') {
-      // Na revelacao o batedor continua na marca e a bola vai para onde foi chutada
-      const cobrada = revelando?.escolhasPenalti && revelando.resultadoCobranca && revelando.time !== null ? revelando : null
-      const vez = cobrada?.time ?? vezDe(d)
-      const batedor = cobrada ? cobrada.jogadorId : vez !== null ? proximoBatedor(d, vez) : null
-      const bola = bolaDaDisputa(cobrada?.escolhasPenalti && cobrada.resultadoCobranca ? { zona: cobrada.escolhasPenalti.batedor.zona, resultado: cobrada.resultadoCobranca } : null)
-      return { versao, bola, jogadores: posicoesDaDisputa(times, batedor, vez ?? 0, versao) }
-    }
-    return { versao, bola: e.bola, jogadores: posicoesNaTela(times, e.bola, e.posse, versao) }
-  }, [motor, versao, revelando])
+  const coresRadar: CoresRadar | null = useMemo(
+    () => (comRadar ? { times: [uniformes[0].cores[0], uniformes[1].cores[0]], humano } : null),
+    [comRadar, uniformes, humano],
+  )
+  const configCena: ConfigCena = useMemo(
+    () => ({
+      // Visual do estadio do mandante (o Laboratorio, so na Previa, troca para conferir)
+      clima: laboratorio.clima,
+      estadio: laboratorio.estadio,
+      regiao: laboratorio.regiao,
+      uniformes,
+      siglas: [times[0].sigla, times[1].sigla],
+      nomes: new Map([...fichas.values()].map((j) => [j.id, nomeCurto(j.nome)])),
+      seed: ctx.seed,
+      humano,
+    }),
+    [ctx, laboratorio, uniformes, times, fichas, humano],
+  )
 
-  const gol = ultimos.find((e) => e.tipo === 'gol')
-  const balao = [...ultimos].reverse().find((e) => BALAO[e.tipo])
+  const gol = revelados.find((e) => e.tipo === 'gol')
+  const balao = [...revelados].reverse().find((e) => BALAO[e.tipo])
+  const legenda = emReplay ? null : ([...revelados].reverse().find((e) => LEGENDA.has(e.tipo)) ?? null)
   const eventos = motor.eventos()
-  const narracao = [...eventos].reverse().slice(0, 60)
+  const narracao = eventos.filter((e) => !ocultos.has(e)).reverse().slice(0, 60)
   const siglas: [string, string] = [times[0].sigla, times[1].sigla]
+  // Placar da tela: o do motor menos os gols que a animacao ainda nao mostrou
+  const placar: [number, number] = [0, 1].map((l) => estado.placar[l] - ultimos.filter((e) => e.tipo === 'gol' && e.time === l && ocultos.has(e)).length) as [number, number]
 
-  if (motor.terminou() && !revelando) {
+  if (motor.terminou() && !emLance && !revelando) {
     return (
       <PosJogo
         resultado={motor.resultado()}
@@ -298,12 +355,15 @@ function AoVivo({ times, clubes, uniformes, ctx, chave, humano, aoSair, aoRevanc
     [0, 'Pausar'],
     [1, '1x'],
     [2, '2x'],
-    [4, '4x Turbo'],
+    [4, '4x'],
+    [16, 'Turbo'],
   ]
 
   const penalti = pendencia?.tipo === 'penalti' && !revelando ? pendencia : null
   // A ordem dos batedores e pedida antes da 1a cobranca (cada cobranca ja espera o tecnico)
-  const precisaOrdem = estado.fase === 'penaltis' && estado.disputa && estado.disputa.cobrancas.length === 0 && !ordemEntregue
+  const precisaOrdem = !emLance && estado.fase === 'penaltis' && estado.disputa && estado.disputa.cobrancas.length === 0 && !ordemEntregue
+  // Disputa: a cobranca que ainda esta passando na tela nao entra nas bolinhas
+  const disputaVisivel = estado.disputa ? esconderCobrancas(estado.disputa, ultimos.filter((e) => e.tipo === 'cobranca' && ocultos.has(e)).length) : null
 
   return (
     <div className="space-y-3">
@@ -313,8 +373,8 @@ function AoVivo({ times, clubes, uniformes, ctx, chave, humano, aoSair, aoRevanc
           <EscudoPixel escudo={clubes[0].escudo} escala={1} titulo={clubes[0].nome} />
           <span className="h-6 w-2 border-2 border-sombra" style={{ background: uniformes[0].cores[0] }} aria-hidden />
           <span className="titulo-pixel text-[28px]">{siglas[0]}</span>
-          <span className="titulo-pixel min-w-[90px] bg-sombra px-2 text-center text-[34px] text-ouro-vivo" aria-label={`Placar ${estado.placar[0]} a ${estado.placar[1]}`}>
-            {estado.placar[0]} x {estado.placar[1]}
+          <span className="titulo-pixel min-w-[90px] bg-sombra px-2 text-center text-[34px] text-ouro-vivo" aria-label={`Placar ${placar[0]} a ${placar[1]}`}>
+            {placar[0]} x {placar[1]}
           </span>
           <span className="titulo-pixel text-[28px]">{siglas[1]}</span>
           <span className="h-6 w-2 border-2 border-sombra" style={{ background: uniformes[1].cores[0] }} aria-hidden />
@@ -325,9 +385,9 @@ function AoVivo({ times, clubes, uniformes, ctx, chave, humano, aoSair, aoRevanc
             {relogio(estado.minuto, estado.acrescimo)}
           </span>
           <span className="font-texto text-[12px] font-extrabold">{NOME_FASE[estado.fase]}</span>
-          {estado.disputa && (
+          {disputaVisivel && (
             <span className="titulo-pixel bg-sombra px-2 text-[22px] text-ouro-vivo" aria-label="Placar dos pênaltis">
-              ({estado.disputa.placar[0]} x {estado.disputa.placar[1]})
+              ({disputaVisivel.placar[0]} x {disputaVisivel.placar[1]})
             </span>
           )}
         </div>
@@ -336,7 +396,7 @@ function AoVivo({ times, clubes, uniformes, ctx, chave, humano, aoSair, aoRevanc
         </span>
         <div className="ml-auto flex flex-wrap items-center gap-1" role="group" aria-label="Velocidade">
           {velocidades.map(([v, n]) => (
-            <button key={v} type="button" className="aba-pixel !px-2 !text-[12px]" aria-pressed={jogo.velocidade === v} onClick={() => jogo.mudarVelocidade(v)}>
+            <button key={v} type="button" className="aba-pixel !px-2 !text-[12px]" aria-pressed={jogo.velocidade === v} onClick={() => jogo.mudarVelocidade(v)} title={v === 16 ? 'Turbo: o jogo passa rapidinho, para quem só quer o resultado' : undefined}>
               {v === 0 ? <Pause size={12} aria-label={n} /> : n}
             </button>
           ))}
@@ -344,17 +404,59 @@ function AoVivo({ times, clubes, uniformes, ctx, chave, humano, aoSair, aoRevanc
             <BarChart3 size={12} /> Stats ao Vivo
           </button>
         </div>
+        <div className="flex w-full flex-wrap items-center gap-1" role="group" aria-label="Câmera">
+          <Video size={14} aria-hidden />
+          {(Object.keys(NOME_CAMERA) as ModoCamera[]).map((c) => (
+            <button key={c} type="button" className="aba-pixel !px-2 !text-[12px]" aria-pressed={camera === c} onClick={() => setCamera(c)}>
+              {NOME_CAMERA[c]}
+            </button>
+          ))}
+          <button
+            type="button"
+            className="aba-pixel !px-2 !text-[12px]"
+            aria-pressed={comRadar}
+            title="Mostra o campo inteiro visto de cima no canto da transmissão, com os 22 na posição exata"
+            onClick={() => {
+              salvarRadar(!comRadar)
+              setComRadar(!comRadar)
+            }}
+          >
+            <Radar size={12} aria-hidden /> Radar
+          </button>
+          {jogo.temReplay && (
+            <button
+              type="button"
+              className="botao-pixel fantasma ml-auto !px-2 !py-1 !text-[12px]"
+              disabled={emReplay}
+              title="Repete o último gol, bola na trave ou defesa assim que o lance atual terminar"
+              onClick={() => jogo.replay()}
+            >
+              <RotateCcw size={12} /> Ver o lance de novo
+            </button>
+          )}
+        </div>
       </header>
 
       <div className="grid gap-3 lg:grid-cols-[1fr_330px]">
         <div className="space-y-3">
-          {/* 2. Campo */}
-          <CampoPartida cenario={cenario} jogadores={quadro.jogadores} bola={quadro.bola} ms={jogo.msPorPasso} rotulo={`Campo: ${siglas[0]} ${estado.placar[0]} x ${estado.placar[1]} ${siglas[1]}`}>
-            {gol && (
-              <div className="pointer-events-none absolute inset-0 flex flex-col items-center justify-center bg-black/30" style={{ animationDuration: `${PAUSA_DO_GOL}ms` }}>
+          {/* 2. Campo (transmissao 2.5D) */}
+          <TransmissaoAoVivo config={configCena} cenario2D={cenario} camera={emReplay ? 'bola' : camera} desenhoRef={jogo.desenhoRef} radar={coresRadar} destaque={destaque?.id ?? null} rotulo={`Campo: ${siglas[0]} ${placar[0]} x ${placar[1]} ${siglas[1]}`}>
+            {emReplay && <span className="titulo-pixel pointer-events-none absolute right-2 top-2 bg-perigo-vivo px-2 text-[22px] text-white drop-shadow-[2px_2px_0_#000]">REPLAY</span>}
+            {gol && !emReplay && (
+              <div className="pointer-events-none absolute inset-0 flex flex-col items-center justify-center bg-black/25">
                 <p className="titulo-pixel entrar-pixel text-[64px] leading-none text-ouro-vivo drop-shadow-[4px_4px_0_#000] sm:text-[96px]">GOOOOL!</p>
                 <p className="bg-sombra px-2 font-texto text-[16px] font-extrabold text-white">{gol.texto}</p>
               </div>
+            )}
+            {!gol && legenda && (
+              <p
+                key={`${legenda.minuto}-${legenda.texto}`}
+                className="entrar-pixel pointer-events-none absolute bottom-1 left-1/2 max-w-[94%] -translate-x-1/2 truncate border-2 border-sombra bg-sombra/85 px-2 py-0.5 font-texto text-[12px] font-bold text-white sm:text-[13px]"
+                aria-hidden
+              >
+                <span className="mr-1 text-ouro-vivo">{relogio(legenda.minuto, legenda.acrescimo)}</span>
+                {legenda.texto}
+              </p>
             )}
             {!gol && balao && (
               <p className="entrar-pixel pointer-events-none absolute left-1/2 top-3 -translate-x-1/2 border-4 border-sombra bg-papel px-2 font-texto text-[14px] font-extrabold text-tinta">{BALAO[balao.tipo]}</p>
@@ -372,14 +474,18 @@ function AoVivo({ times, clubes, uniformes, ctx, chave, humano, aoSair, aoRevanc
                 </button>
               </div>
             )}
-          </CampoPartida>
+            {trocasAbertas && (
+              <p className="pointer-events-none absolute left-2 top-2 bg-sombra px-2 font-texto text-[12px] font-extrabold text-white">Jogo parado para a substituição</p>
+            )}
+          </TransmissaoAoVivo>
+          {ferramentasDeTeste && <LaboratorioTransmissao visual={laboratorio} aoMudar={setLaboratorio} />}
           {aviso && (
             <p role="alert" className="border-4 border-perigo-vivo bg-papel px-2 py-1 font-texto text-[14px] font-bold text-tinta">
               {aviso}
             </p>
           )}
 
-          {revelando?.escolhasPenalti && revelando.resultadoCobranca && (
+          {revelacaoVisivel && revelando?.escolhasPenalti && revelando.resultadoCobranca && (
             <RevelacaoPenalti
               batedor={revelando.escolhasPenalti.batedor}
               goleiro={revelando.escolhasPenalti.goleiro}
@@ -432,7 +538,7 @@ function AoVivo({ times, clubes, uniformes, ctx, chave, humano, aoSair, aoRevanc
               motor={motor}
               lado={humano}
               comandar={jogo.comandar}
-              titulo={estado.fase === 'intervalo' ? `Vestiário • ${siglas[0]} ${estado.placar[0]} x ${estado.placar[1]} ${siglas[1]}` : 'Pausa antes da prorrogação'}
+              titulo={estado.fase === 'intervalo' ? `Vestiário • ${siglas[0]} ${placar[0]} x ${placar[1]} ${siglas[1]}` : 'Pausa antes da prorrogação'}
               aoVoltar={() => jogo.avancar()}
               aoAbrirTrocas={() => setTrocasAbertas(true)}
             />
@@ -442,8 +548,8 @@ function AoVivo({ times, clubes, uniformes, ctx, chave, humano, aoSair, aoRevanc
           <section className="caixa-rpg !p-2" aria-label="Narração">
             <h2 className="titulo-pixel mb-1 text-[20px] text-ouro">Narração</h2>
             <ol className="max-h-64 space-y-0.5 overflow-y-auto pr-1" aria-live="polite">
-              {narracao.map((e, i) => (
-                <li key={`${eventos.length - i}`} className={`px-1 font-texto text-[13px] ${COR_EVENTO[e.tipo] ?? ''}`}>
+              {narracao.map((e) => (
+                <li key={eventos.indexOf(e)} className={`px-1 font-texto text-[13px] ${COR_EVENTO[e.tipo] ?? ''}`}>
                   <span className="mr-1 font-extrabold">{relogio(e.minuto, e.acrescimo)}</span>
                   {e.texto}
                 </li>
@@ -453,17 +559,20 @@ function AoVivo({ times, clubes, uniformes, ctx, chave, humano, aoSair, aoRevanc
         </div>
 
         {/* 4. Painel lateral */}
-        {estado.disputa && estado.fase === 'penaltis' ? (
-          <PlacarDisputa disputa={estado.disputa} siglas={siglas} cores={[uniformes[0].cores[0], uniformes[1].cores[0]]} nomes={nomes} humano={humano} />
+        {disputaVisivel && estado.fase === 'penaltis' ? (
+          <PlacarDisputa disputa={disputaVisivel} siglas={siglas} cores={[uniformes[0].cores[0], uniformes[1].cores[0]]} nomes={nomes} humano={humano} />
         ) : (
-          <PainelTime motor={motor} lado={humano} comandar={jogo.comandar} aoAbrirTrocas={setTrocasAbertas} avisar={avisar} />
+          <PainelTime motor={motor} lado={humano} comandar={jogo.comandar} aoAbrirTrocas={setTrocasAbertas} avisar={avisar} emCampoVisivel={jogo.numeros.emCampo[humano]} aoDestacar={(id) => setDestaque((d) => ({ id, vez: (d?.vez ?? 0) + 1 }))} />
         )}
       </div>
       {pendencia?.tipo === 'vestiario' && (
         <JanelaTrocas motor={motor} lado={humano} comandar={jogo.comandar} aberta={trocasAbertas} aoFechar={() => setTrocasAbertas(false)} avisar={avisar} />
       )}
       <Modal aberto={statsAberto} titulo="Stats ao Vivo" aoFechar={() => setStatsAberto(false)}>
-        <TabelaStats stats={motor.estatisticas()} siglas={siglas} />
+        <TabelaStats stats={jogo.numeros.stats} siglas={siglas} />
+        {statsAberto && (
+          <RadarPosicionamento medias={jogo.posicoes.medias()} cores={[uniformes[0].cores[0], uniformes[1].cores[0]]} siglas={siglas} nomes={nomes} humano={humano} />
+        )}
       </Modal>
     </div>
   )

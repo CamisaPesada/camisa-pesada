@@ -156,7 +156,52 @@ export interface Evento {
   resultadoCobranca?: ResultadoCobranca
   /** Penalti: o que cada um escolheu (a tela revela depois do chute). */
   escolhasPenalti?: { batedor: EscolhaBatedor; goleiro: EscolhaGoleiro }
+  /**
+   * Transmissao: quantas acoes do roteiro do passo ja tinham acontecido quando o evento nasceu. A tela
+   * so mostra o evento (narracao, placar, banner) quando a animacao chega nesse ponto do lance.
+   */
+  acao?: number
 }
+
+/** Resultado de uma finalizacao como a transmissao mostra. */
+export type ResultadoChute = 'gol' | 'defesa' | 'fora' | 'trave' | 'travessao' | 'bloqueio'
+
+/** Bolas paradas que a transmissao arma (posicao dos jogadores antes da cobranca). */
+export type TipoBolaParada = 'saida' | 'escanteio' | 'falta' | 'penalti' | 'tiro_de_meta'
+
+/**
+ * Roteiro do lance (Transmissao): o que a bola fez em cada passo do motor, na ordem, com os jogadores
+ * de verdade que o motor sorteou. So descreve o que ja foi decidido: nunca muda o resultado. Os pontos
+ * sao do campo absoluto (mesmo sistema de Ponto).
+ */
+export type Acao =
+  /** O jogador esta com a bola (comeco da jogada ou bola recuperada). */
+  | { a: 'domina'; jogadorId: string; ponto: Ponto }
+  /** Passe (alto = lancamento ou cruzamento); o receptor domina no ponto. */
+  | { a: 'passe'; de: string; para: string; ponto: Ponto; alto: boolean }
+  /** Conducao com a bola ate o ponto; o marcador acompanha. */
+  | { a: 'conduz'; jogadorId: string; ponto: Ponto; marcadorId: string | null }
+  /** Drible no marcador, saindo com a bola no ponto. */
+  | { a: 'drible'; jogadorId: string; marcadorId: string; ponto: Ponto }
+  /** O defensor toma a bola de quem estava com ela. */
+  | { a: 'desarme'; jogadorId: string; vitimaId: string }
+  /** O defensor tira a bola de cabeca ou de bico (a jogada morre). */
+  | { a: 'corte'; jogadorId: string }
+  /**
+   * Finalizacao. destino.x = onde a bola cruza a linha do gol (mesma escala de largura de Ponto) e
+   * destino.z = altura em metros. Bloqueio para no bloqueador; defesa para nas maos do goleiro.
+   */
+  | { a: 'chute'; jogadorId: string; goleiroId: string; cabeca: boolean; resultado: ResultadoChute; destino: { x: number; z: number }; bloqueadorId: string | null }
+  /** Apito do arbitro (o jogo para). */
+  | { a: 'apito'; motivo: 'falta' | 'impedimento' | 'penalti'; jogadorId: string | null; vitimaId: string | null }
+  | { a: 'cartao'; jogadorId: string; cor: 'amarelo' | 'vermelho' }
+  /** Os times se arrumam para a cobranca e o batedor vai para a bola. */
+  | { a: 'bola_parada'; tipo: TipoBolaParada; time: Lado; batedorId: string; ponto: Ponto }
+  | { a: 'gol'; time: Lado; autorId: string }
+  | { a: 'troca'; time: Lado; saiId: string; entraId: string }
+  | { a: 'lesao'; jogadorId: string }
+  /** Time segura a bola (cera): toques curtos e lentos. */
+  | { a: 'cera'; time: Lado; jogadorId: string }
 
 export interface Estatisticas {
   posseMinutos: number
