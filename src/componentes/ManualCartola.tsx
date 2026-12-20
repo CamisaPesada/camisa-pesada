@@ -307,6 +307,15 @@ export function ManualCartola() {
                 <ListaEfeitos itens={LINHAS} nome={NOME_LINHA} efeito={EFEITO_LINHA} />
               </div>
             </Topico>
+            <Topico titulo="Duelo tático (quem vence quem)">
+              Ninguém é forte contra tudo: cada escolha tem um counter, e acertar o counter vale tanto quanto um bom reforço.
+              Contra-ataque e Jogo Direto castigam a Linha Alta; Linha Baixa e Retranca anulam o Contra-ataque e fecham o
+              meio; Pelas Pontas abre a Linha Baixa e a Retranca, mas sofre contra 3 zagueiros; Pressão Alta rouba a saída
+              da Posse e o Jogo Direto passa por cima dela. Na Prancheta ao vivo o quadro Duelo tático mostra o plano do
+              rival, o saldo e o porquê. Os atributos decidem dentro disso: um time de velocistas no Contra-ataque, de
+              passadores na Posse ou de cabeceadores nas Pontas rende ainda mais. A IA também lê o jogo: se no intervalo
+              estiver levando a pior no duelo, ela troca uma peça do plano, e aí é a sua vez de responder.
+            </Topico>
             <Topico titulo="Fora de posição">
               Cada jogador rende conforme os atributos que a vaga pede, vezes a familiaridade:{' '}
               {(Object.keys(FATOR_FAMILIARIDADE) as Array<keyof typeof FATOR_FAMILIARIDADE>)
@@ -315,8 +324,9 @@ export function ManualCartola() {
               . Goleiro na linha (ou o contrário) rende muito menos.
             </Topico>
             <Topico titulo="Ao vivo">
-              O jogo é decidido lance a lance pelos atributos de quem está com a bola e de quem marca, pela tática, pela
-              energia (cai mais com pressão e no clima forte) e pela moral. São 5 substituições em 3 paradas (+1 na
+              O jogo é decidido lance a lance pelos atributos de quem está com a bola e de quem marca, pela tática e o duelo
+              tático, pela energia (cai mais com pressão e no clima forte), pela moral, pelo mando e pelos eventos, tudo
+              somado no mesmo lance. São 5 substituições em 3 paradas (+1 na
               prorrogação); no intervalo trocar não gasta parada. Cartas de grito (3 por tempo):
               <div className="mt-1">
                 <ListaEfeitos itens={Object.keys(NOME_CARTA) as CartaTatica[]} nome={NOME_CARTA} efeito={EFEITO_CARTA} />
@@ -351,8 +361,8 @@ export function ManualCartola() {
               Bubassauro: ele some na neblina e leva os bônus de mandante junto. Churrasco (20% dos clássicos e mata-matas):
               liberar dá +3 de moral e de entrosamento, mas a maionese pode estar fora da geladeira (2 titulares enjoados
               perdem 30 de energia aos 15&apos;; às vezes o seu 9 vira o Romário de 94: lento, mas mortal na área). Apagão (só à
-              noite com iluminação nível 1 ou 2, no 2º tempo, quando o técnico não está ganhando): esfriar anula o ataque do
-              rival por 10 minutos; pressionar no escuro dobra marcação e desarme por 5 minutos, mas cada falta pode virar
+              noite com iluminação nível 1 ou 2, no 2º tempo, quando o técnico não está ganhando): esfriar trava o jogo por 10 minutos
+              (metade dos lances some e o ataque do rival cai 6 pontos: bom para segurar o empate, ruim para buscar o gol); pressionar no escuro dobra marcação e desarme por 5 minutos, mas cada falta pode virar
               vermelho direto. Cachorro Caramelo (arquibancada nível 1 ou 2): invade o campo num contra-ataque do rival e
               anula o lance. O jogo para, todo mundo corre atrás dele até ele sair, e depois de 5 minutos de relógio a bola
               volta a rolar; às vezes ele faz xixi na sua trave e as 2 próximas bolas do rival que iam entrar batem nela.

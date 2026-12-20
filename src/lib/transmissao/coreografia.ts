@@ -582,11 +582,13 @@ export class Transmissao {
       relAtk = Math.max(relAtk, 100 - p.vaga.y)
     }
     const frac = relAtk > relDef ? (100 - a.vaga.y - relDef) / (relAtk - relDef) : 0.5
-    const profundidade = (comBola ? 34 : 25) + (t.estilo === 'contra_ataque' && !comBola ? 4 : 0)
+    // Contra-ataque deixa gente la na frente esperando a roubada; Jogo Direto estica o time para a bola longa
+    const profundidade = (comBola ? 34 : 25) + (t.estilo === 'contra_ataque' && !comBola ? 4 : 0) + (t.estilo === 'jogo_direto' && comBola ? 5 : 0)
     let d = linhas[l] + frac * profundidade
     // Ninguem fica impedido parado: o ataque respeita a linha do rival
     d = Math.min(d, COMPRIMENTO - linhas[l === 0 ? 1 : 0] + 0.5)
-    const largura = (comBola ? 58 : 40) + (t.foco === 'pontas' && comBola ? 6 : 0) - (t.foco === 'centro' && comBola ? 6 : 0)
+    // Pelas Pontas abre o campo todo com a bola; o foco pelo Centro aperta o time por dentro
+    const largura = (comBola ? 58 : 40) + (t.foco === 'pontas' && comBola ? 6 : 0) + (t.estilo === 'pelas_pontas' && comBola ? 4 : 0) - (t.foco === 'centro' && comBola ? 6 : 0)
     const vx = l === 0 ? a.vaga.x : 100 - a.vaga.x
     let z = MEIO_Z + ((vx - 50) / 50) * (largura / 2) + (this.bola.pos.z - MEIO_Z) * (comBola ? 0.15 : 0.35)
     // Ninguem fica parado como estatua: um balanco leve, diferente para cada um

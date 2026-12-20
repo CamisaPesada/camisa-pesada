@@ -81,7 +81,7 @@ export function tituloDoEvento(e: Evento, ctx: ContextoTitulo): TituloEvento | n
     case 'apagao_escolha':
       return ctx.escolhaApagao === 'pressionar'
         ? { titulo: 'Pressão no escuro', detalhe: `${A.pressionar.minutos} min de marcação x${A.pressionar.fator}, mas falta = ${pct(A.pressionar.vermelhoNaFalta)} de vermelho`, icone: 'pressao', cores: VERMELHO }
-        : { titulo: 'Esfriar o jogo', detalhe: `${A.esfriar.minutos} min: ${rival} sem bônus de ataque e jogo travado`, icone: 'gelo', cores: CELESTE }
+        : { titulo: 'Esfriar o jogo', detalhe: `${A.esfriar.minutos} min: ${rival} com ataque -${-A.esfriar.ataqueRival} e jogo travado`, icone: 'gelo', cores: CELESTE }
     case 'luz_volta':
       return { titulo: 'A luz voltou', detalhe: 'Refletores acesos: jogo normal de novo', icone: 'luz', cores: OURO }
     case 'caramelo':

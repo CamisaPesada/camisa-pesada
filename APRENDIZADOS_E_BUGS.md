@@ -552,3 +552,14 @@
 * Sintoma: (achado pelo dono na Previa) com a Bencao do Caramelo, a poca amarela ja estava ao lado da trave quando o cachorro ainda entrava pela lateral; tambem nao havia titulo na tela avisando da Bencao e a narracao dos eventos era curta, sem dizer o efeito no jogo.
 * Causa Raiz: a poca era desenhada sempre que a Bencao valia (`bencaoValendo`), sem olhar o momento do show; e a Bencao era narrada (e revelada) no comeco da parada, junto com a entrada do cachorro, porque o motor gravava a narracao antes de uma parada unica de 12 s.
 * Regra Preventiva: marca deixada por um personagem (poca, pegada, objeto) nasce do momento do show em que ele a deixa (`tamanhoPoca` cresce entre `chegaNaTrave` e `fimDoXixi`) e so depois vira estado permanente. Momento que acontece NO MEIO de uma parada divide a parada em trechos (`pausa` com `de`/`ate`) e a narracao dele e gravada entre os trechos, para aparecer na hora certa. Todo momento especial tem narracao com a cena e o efeito em numeros e um titulo na tela (`tituloDoEvento`, teste cobre todos os `MomentoEspecial`).
+
+### [2026-12-20] - Atributos e escolhas que o motor nao lia (ou quase nao pesavam)
+* Sintoma: a auditoria por simulacao (milhares de jogos por cenario) mostrou que Raca, Decisao Tatica, Jogo com os Pes e Reposicao com as Maos entravam no OVR e no preco, mas +20 neles nao mudava nada em campo; o "esfriar" do apagao tirava so bonus que quase nunca existiam; os counters escritos na Prancheta (Contra-ataque x Linha Alta, Jogo Direto x Pressao Alta) mexiam menos de 0,05 ponto por jogo; a Retranca era a melhor escolha em quase todo jogo.
+* Causa Raiz: o motor foi escrito por composicoes de atributos (construir, pressionar, bloquear...) e ninguem conferia se cada atributo e cada escolha aparecia em alguma composicao; os counters eram bonus espalhados em um passo so de uma jogada longa, que se diluiam; a defesa da postura valia inteira no ultimo terco e o ataque so pela metade.
+* Regra Preventiva:
+  * Todo atributo novo ou escolha nova precisa de um cenario na simulacao que prove o efeito na direcao certa (ex.: `confronto.test.ts` para o duelo tatico).
+  * Counters ficam numa tabela unica (`REGRAS_CONFRONTO`) somada em TODOS os duelos do ataque, e a tela le a mesma tabela (`lerConfronto`): numero e texto nunca se separam.
+  * Medir com elencos variados (siglas diferentes): com um par fixo de elencos o resultado mede o elenco, nao a tatica.
+  * Bonus de ataque e de defesa da mesma escolha entram com o mesmo peso no mesmo duelo (simetria), senao uma postura domina.
+  * A IA so reage ao duelo tatico quando esta perdendo o confronto: com os dois planos iguais ela "inventava" um counter e mudava jogos de IA x IA e a calibracao.
+

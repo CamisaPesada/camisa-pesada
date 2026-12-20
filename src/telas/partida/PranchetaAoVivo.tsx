@@ -7,7 +7,7 @@ import { useState } from 'react'
 import { Modal } from '../../componentes/Modal'
 import { perfilDoElenco } from '../../lib/motor/amistoso'
 import type { Motor } from '../../lib/motor/partida'
-import { lerPlano, type Tatica } from '../../lib/motor/tatica'
+import { lerConfronto, lerPlano, NOME_ESTILO, NOME_FOCO, NOME_LINHA, NOME_MARCACAO, NOME_POSTURA, type Tatica } from '../../lib/motor/tatica'
 import type { Batedores, Comando, JogadorPartida, Lado } from '../../lib/motor/tipos'
 import { LISTA_FORMACOES, type Formacao } from '../../lib/prancheta'
 import { som } from '../../lib/som'
@@ -56,6 +56,9 @@ export function PranchetaAoVivo({ motor, lado, fichas, comandar, avisar, aberta,
   const linhasBanco: LinhaElenco[] = banco.map((j) => ({ jogador: j, vaga: null, energia: j.energia }))
   const escolhido = [...linhasCampo, ...linhasBanco].find((l) => l.jogador.id === selecionado) ?? null
   const leitura = lerPlano(tatica, perfilDoElenco(linhasCampo.map((l) => l.jogador)))
+  // Duelo tatico: em campo o plano do rival aparece (formacao, linha, pressao), entao o tecnico le o confronto
+  const rival = motor.tatica(lado === 0 ? 1 : 0)
+  const duelo = lerConfronto(tatica, rival)
 
   const executar = (c: Comando, ok: string) => {
     const motivo = comandar(c)
@@ -163,6 +166,28 @@ export function PranchetaAoVivo({ motor, lado, fichas, comandar, avisar, aberta,
                     ⚠ {r}
                   </li>
                 ))}
+              </ul>
+            </section>
+            <section className="caixa-papel p-3" aria-label="Duelo tático ao vivo">
+              <h3 className="titulo-pixel !text-[20px] !text-tinta">
+                Duelo tático{' '}
+                <span className={duelo.saldo > 0 ? 'text-gramado-escuro' : duelo.saldo < 0 ? 'text-perigo-escuro' : 'text-apagado'}>
+                  {duelo.saldo > 0 ? `+${duelo.saldo}` : duelo.saldo}
+                </span>
+              </h3>
+              <p className="font-texto text-[13px] text-apagado">
+                Rival: {rival.formacao}, {NOME_POSTURA[rival.postura]}, {NOME_ESTILO[rival.estilo]}, marcação {NOME_MARCACAO[rival.marcacao].toLowerCase()}, linha {NOME_LINHA[rival.linha].toLowerCase()}, foco {NOME_FOCO[rival.foco].toLowerCase()}.
+              </p>
+              <ul className="mt-1 space-y-0.5 font-texto text-[13px]">
+                {duelo.fortes.map((f) => (
+                  <li key={f}>✔ {f}</li>
+                ))}
+                {duelo.riscos.map((r) => (
+                  <li key={r} className="font-bold text-perigo-escuro">
+                    ⚠ {r}
+                  </li>
+                ))}
+                {duelo.fortes.length + duelo.riscos.length === 0 && <li>Nenhum counter em jogo: vence quem tiver os melhores jogadores.</li>}
               </ul>
             </section>
             <section className="grid gap-2 sm:grid-cols-2" aria-label="Capitão e batedores ao vivo">

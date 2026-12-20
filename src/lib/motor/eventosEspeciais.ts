@@ -65,7 +65,8 @@ export const EVENTOS_ESPECIAIS = {
     ate: 85,
     /** O relogio parou: minutos a mais de acrescimo no 2o tempo. */
     acrescimo: 3,
-    esfriar: { minutos: 10, semLance: 0.5 },
+    /** Esfriar: metade dos lances anulados e o rival perde os bonus de ataque e ainda -6 (jogo travado). */
+    esfriar: { minutos: 10, semLance: 0.5, ataqueRival: -6 },
     pressionar: { minutos: 5, fator: 2, vermelhoNaFalta: 0.3 },
     /** Segundos para o tecnico escolher (depois vale esfriar). */
     segundos: 10,
@@ -89,7 +90,7 @@ export const EVENTOS_ESPECIAIS = {
 export type EscolhaApagao = 'esfriar' | 'pressionar'
 export const LISTA_ESCOLHAS_APAGAO: readonly EscolhaApagao[] = ['esfriar', 'pressionar']
 export const NOME_ESCOLHA_APAGAO: Readonly<Record<EscolhaApagao, { nome: string; efeito: string }>> = {
-  esfriar: { nome: 'Esfriar o jogo', efeito: '10 minutos no escuro, jogo travado e o rival perde os bônus de ataque.' },
+  esfriar: { nome: 'Esfriar o jogo', efeito: '10 minutos de jogo travado: metade dos lances some e o ataque do rival cai 6 pontos (sem bônus). Segura o placar, mas você também ataca menos.' },
   pressionar: { nome: 'Pressionar no escuro', efeito: '5 minutos de marcação e desarme em dobro, mas cada falta pode virar vermelho direto (30%).' },
 }
 

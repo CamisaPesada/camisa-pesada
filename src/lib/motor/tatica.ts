@@ -35,32 +35,32 @@ export const NOME_FOCO: Readonly<Record<FocoAtaque, string>> = { centro: 'Pelo C
 
 /** O que cada escolha faz, em palavras curtas (tooltip e Manual do Cartola). */
 export const EFEITO_POSTURA: Readonly<Record<Postura, string>> = {
-  retranca: 'Ataque -14, defesa +12. Cansa menos. Bom para segurar o placar.',
+  retranca: 'Ataque -14, defesa +9. Cansa menos. Segura o placar e fecha o meio, mas entrega os lados aos cruzamentos.',
   defensivo: 'Ataque -6, defesa +6.',
   equilibrado: 'Sem bônus nem riscos.',
-  ofensivo: 'Ataque +6, defesa -6. Cansa um pouco mais.',
-  tudo_ou_nada: 'Ataque +13, defesa -13. Cansa muito e expõe a defesa. Para buscar o resultado no fim.',
+  ofensivo: 'Ataque +6, defesa -6. Cansa um pouco mais e abre espaço para o Contra-ataque rival.',
+  tudo_ou_nada: 'Ataque +13, defesa -13. Cansa muito e expõe a defesa ao Contra-ataque. Para buscar o resultado no fim.',
 }
 export const EFEITO_ESTILO: Readonly<Record<EstiloDeJogo, string>> = {
-  posse: 'Mais posse e chances bem trabalhadas (Passe Curto, Visão). Sofre contra Pressão Alta se o time erra passes.',
-  contra_ataque: 'Menos posse, mas cada roubada vira ataque rápido (Velocidade). Forte contra Linha Alta, fraco contra Retranca.',
-  jogo_direto: 'Pula o meio com bolas longas (Passe Longo, Cabeceio, Força). Fura a Pressão Alta; perde a bola mais vezes.',
-  pelas_pontas: 'Ataca pelos lados e cruza (Cruzamento, Velocidade dos laterais). Bom com centroavante alto.',
+  posse: 'Mais posse e chances trabalhadas (Passe Curto, Visão). Forte contra quem abre mão da bola e contra marcação leve; sofre contra Pressão Alta e Linha Alta.',
+  contra_ataque: 'Menos posse, cada roubada vira ataque rápido (Velocidade). Forte contra Linha Alta e time que sobe; fraco contra Linha Baixa e Retranca.',
+  jogo_direto: 'Pula o meio com bolas longas (Passe Longo, Cabeceio, Força). Fura a Pressão Alta e a Linha Alta; sofre contra Linha Baixa.',
+  pelas_pontas: 'Ataca pelos lados e cruza com gente na área (Cruzamento, Cabeceio). Abre Linha Baixa e Retranca; sofre contra 3 zagueiros (3-5-2, 5-4-1).',
 }
 export const EFEITO_MARCACAO: Readonly<Record<Marcacao, string>> = {
-  leve: 'Menos faltas e cartões; cansa menos; rouba menos bolas.',
+  leve: 'Menos faltas e cartões; cansa menos; rouba menos bolas e deixa a Posse rival tocar à vontade.',
   normal: 'Equilíbrio entre roubar a bola e se poupar.',
-  pressao_alta: 'Rouba bolas perto do gol rival (+12 contra a saída de bola deles), mas faz mais faltas e cansa muito.',
+  pressao_alta: 'Rouba bolas perto do gol rival e sufoca a Posse, mas faz mais faltas, cansa muito e o Jogo Direto passa por cima.',
 }
 export const EFEITO_LINHA: Readonly<Record<LinhaDefensiva, string>> = {
-  baixa: 'Pouco espaço nas costas (anula contra-ataques); cede chutes de longe e posse.',
+  baixa: 'Pouco espaço nas costas: anula Contra-ataque, bolas longas e o jogo pelo meio; entrega os lados e os chutes de longe.',
   media: 'Equilibrada.',
-  alta: 'Compacta o meio (+posse) e provoca impedimentos, mas atacantes velozes e lançamentos ganham espaço nas costas.',
+  alta: 'Compacta o meio contra a Posse e provoca impedimentos, mas Contra-ataque e Jogo Direto ganham as costas da zaga.',
 }
 export const EFEITO_FOCO: Readonly<Record<FocoAtaque, string>> = {
-  centro: 'Tabelas e dribles pelo meio (Meias e Atacantes).',
+  centro: 'Tabelas e dribles pelo meio (Meias e Atacantes). Forte contra Linha Alta; trava contra Linha Baixa e Retranca.',
   equilibrado: 'Usa todo o campo.',
-  pontas: 'Jogadas pelos lados (Laterais e Pontas) e cruzamentos.',
+  pontas: 'Jogadas pelos lados (Laterais e Pontas) e cruzamentos. Abre Linha Baixa e Retranca.',
 }
 
 export interface Tatica {
@@ -87,8 +87,8 @@ export const TATICA_PADRAO: Tatica = {
  */
 export const EFEITOS_TATICA = {
   postura: {
-    retranca: { ataque: -14, defesa: 12, cansaco: 0.85, risco: 0.7 },
-    defensivo: { ataque: -6, defesa: 6, cansaco: 0.93, risco: 0.85 },
+    retranca: { ataque: -14, defesa: 9, cansaco: 0.85, risco: 0.85 },
+    defensivo: { ataque: -6, defesa: 6, cansaco: 0.93, risco: 0.92 },
     equilibrado: { ataque: 0, defesa: 0, cansaco: 1, risco: 1 },
     ofensivo: { ataque: 6, defesa: -6, cansaco: 1.07, risco: 1.15 },
     tudo_ou_nada: { ataque: 13, defesa: -13, cansaco: 1.18, risco: 1.35 },
@@ -108,9 +108,88 @@ export const EFEITOS_TATICA = {
     posse: { posse: 5, construcao: 3, transicao: 0, bolaLonga: 0.05 },
     contra_ataque: { posse: -4, construcao: 0, transicao: 7, bolaLonga: 0.2 },
     jogo_direto: { posse: -3, construcao: -2, transicao: 2, bolaLonga: 0.6 },
-    pelas_pontas: { posse: 0, construcao: 2, transicao: 0, bolaLonga: 0.12 },
+    pelas_pontas: { posse: 2, construcao: 3, transicao: 0, bolaLonga: 0.12 },
   },
 } as const
+
+/** Bloco baixo (Linha Baixa ou Retranca). */
+export function blocoBaixo(t: Tatica) {
+  return t.linha === 'baixa' || t.postura === 'retranca'
+}
+const tresZagueiros = (t: Tatica) => t.formacao === '3-5-2' || t.formacao === '5-4-1'
+
+/** Pontos de um counter cheio (somados em cada duelo do ataque: saida, progressao e criacao da chance). */
+export const PONTOS_CONFRONTO = 6
+
+/**
+ * Duelos taticos (pedra, papel e tesoura): ninguem e forte contra tudo. Cada regra olha o plano de
+ * quem ATACA contra o plano de quem DEFENDE; os pontos (fracao de PONTOS_CONFRONTO) entram nos duelos
+ * do ataque. A mesma tabela escreve a leitura do confronto na tela.
+ */
+export const REGRAS_CONFRONTO: ReadonlyArray<{
+  id: string
+  quando: (ataque: Tatica, defesa: Tatica) => boolean
+  peso: number
+  /** Texto para quem ataca (ganha se peso > 0, perde se < 0) e para quem defende. */
+  ataque: string
+  defesa: string
+}> = [
+  { id: 'costas', quando: (a, d) => (a.estilo === 'contra_ataque' || a.estilo === 'jogo_direto') && d.linha === 'alta', peso: 1, ataque: 'A Linha Alta deles deixa espaço nas costas para os seus lançamentos e velocistas.', defesa: 'O {estilo} deles mira as costas da sua Linha Alta.' },
+  { id: 'semEspaco', quando: (a, d) => a.estilo === 'contra_ataque' && blocoBaixo(d), peso: -1, ataque: 'O bloco baixo deles não deixa espaço para contra-atacar.', defesa: 'Seu bloco baixo tira o espaço do Contra-ataque deles.' },
+  { id: 'porCima', quando: (a, d) => a.estilo === 'jogo_direto' && d.marcacao === 'pressao_alta', peso: 1, ataque: 'Suas bolas longas passam por cima da Pressão Alta deles.', defesa: 'O Jogo Direto deles passa por cima da sua Pressão Alta.' },
+  { id: 'saidaRoubada', quando: (a, d) => a.estilo === 'posse' && d.marcacao === 'pressao_alta', peso: -1, ataque: 'A Pressão Alta deles rouba a sua saída curta.', defesa: 'Sua Pressão Alta rouba a saída curta da Posse deles.' },
+  { id: 'meioCompacto', quando: (a, d) => a.estilo === 'posse' && d.linha === 'alta', peso: -0.5, ataque: 'A Linha Alta deles compacta o meio contra a sua Posse.', defesa: 'Sua Linha Alta compacta o meio contra a Posse deles.' },
+  { id: 'posseNaLeve', quando: (a, d) => a.estilo === 'posse' && d.marcacao === 'leve', peso: 0.5, ataque: 'Com a marcação leve deles, sua Posse troca passes à vontade.', defesa: 'Sua marcação leve deixa a Posse deles tocar à vontade.' },
+  { id: 'lados', quando: (a, d) => a.estilo === 'pelas_pontas' && blocoBaixo(d), peso: 1.5, ataque: 'O bloco baixo deles entrega os lados: seus cruzamentos saem com tempo.', defesa: 'Seu bloco baixo entrega os lados para os cruzamentos deles.' },
+  { id: 'ladosFoco', quando: (a, d) => a.estilo !== 'pelas_pontas' && a.foco === 'pontas' && blocoBaixo(d), peso: 0.75, ataque: 'O bloco baixo deles entrega os lados para as suas jogadas pelas pontas.', defesa: 'Seu bloco baixo entrega os lados para as jogadas deles pelas pontas.' },
+  { id: 'meioFechado', quando: (a, d) => a.foco === 'centro' && blocoBaixo(d), peso: -1, ataque: 'O bloco baixo deles fecha o meio, onde você insiste.', defesa: 'Seu bloco baixo fecha o meio, onde eles insistem.' },
+  { id: 'entreLinhas', quando: (a, d) => a.foco === 'centro' && d.linha === 'alta', peso: 0.5, ataque: 'Sobra espaço entre as linhas deles para tabelar pelo meio.', defesa: 'Sua Linha Alta abre espaço entre as linhas para o Foco no Centro deles.' },
+  { id: 'aereo', quando: (a, d) => a.estilo === 'pelas_pontas' && tresZagueiros(d), peso: -1, ataque: 'Com 3 zagueiros eles ganham as bolas aéreas na área.', defesa: 'Seus 3 zagueiros ganham os cruzamentos deles.' },
+  { id: 'aereoFoco', quando: (a, d) => a.estilo !== 'pelas_pontas' && a.foco === 'pontas' && tresZagueiros(d), peso: -0.5, ataque: 'Com 3 zagueiros eles fecham a área para as suas jogadas pelas pontas.', defesa: 'Seus 3 zagueiros fecham a área para as jogadas deles pelas pontas.' },
+  { id: 'areaLotada', quando: (a, d) => a.estilo === 'jogo_direto' && d.linha === 'baixa', peso: -0.5, ataque: 'A área lotada deles corta as suas bolas longas.', defesa: 'Sua Linha Baixa lota a área contra as bolas longas deles.' },
+  { id: 'sobeOTime', quando: (a, d) => a.estilo === 'contra_ataque' && (d.postura === 'ofensivo' || d.postura === 'tudo_ou_nada'), peso: 1, ataque: 'Eles subiram o time: o campo fica aberto para o seu Contra-ataque.', defesa: 'Com o time todo no ataque você fica exposto ao Contra-ataque deles.' },
+  { id: 'donoDaBola', quando: (a, d) => a.estilo === 'posse' && d.estilo === 'contra_ataque' && d.linha !== 'baixa', peso: 0.5, ataque: 'Eles abrem mão da bola: sua Posse dita o ritmo e chega mais.', defesa: 'Esperando o rival sem Linha Baixa, a Posse deles dita o ritmo.' },
+]
+
+/** Pontos de vantagem do ataque contra a defesa (positivo ajuda quem ataca). */
+export function vantagemNoConfronto(ataque: Tatica, defesa: Tatica): number {
+  return REGRAS_CONFRONTO.reduce((s, r) => s + (r.quando(ataque, defesa) ? r.peso * PONTOS_CONFRONTO : 0), 0)
+}
+
+/**
+ * Leitura do duelo tatico: o que o MEU plano ganha e perde contra o plano do rival (mesma tabela do
+ * motor). Usado na Prancheta ao vivo, onde o tecnico ve a tatica do rival.
+ */
+export function lerConfronto(meu: Tatica, rival: Tatica): LeituraTatica & { saldo: number } {
+  const fortes: string[] = []
+  const riscos: string[] = []
+  for (const r of REGRAS_CONFRONTO) {
+    if (r.quando(meu, rival)) (r.peso > 0 ? fortes : riscos).push(r.ataque)
+    if (r.quando(rival, meu)) (r.peso > 0 ? riscos : fortes).push(r.defesa.replace('{estilo}', NOME_ESTILO[rival.estilo]))
+  }
+  return { fortes, riscos, saldo: vantagemNoConfronto(meu, rival) - vantagemNoConfronto(rival, meu) }
+}
+
+/**
+ * Melhor resposta de UMA peca do plano (estilo, linha, marcacao ou foco) contra o plano do rival: a que
+ * mais melhora o saldo do duelo tatico. Nada muda se a melhora for menor que meio counter. A IA usa no
+ * intervalo, como um tecnico que le o jogo (o tecnico humano ve a mesma leitura na Prancheta ao vivo).
+ */
+export function melhorResposta(meu: Tatica, rival: Tatica): Partial<Tatica> | null {
+  const atual = lerConfronto(meu, rival).saldo
+  let melhor: { mudanca: Partial<Tatica>; saldo: number } | null = null
+  const opcoes: Partial<Tatica>[] = [
+    ...ESTILOS.map((estilo) => ({ estilo })),
+    ...LINHAS.map((linha) => ({ linha })),
+    ...MARCACOES.map((marcacao) => ({ marcacao })),
+    ...FOCOS.map((foco) => ({ foco })),
+  ]
+  for (const mudanca of opcoes) {
+    const saldo = lerConfronto({ ...meu, ...mudanca }, rival).saldo
+    if (saldo > (melhor?.saldo ?? atual)) melhor = { mudanca, saldo }
+  }
+  return melhor && melhor.saldo - atual >= PONTOS_CONFRONTO / 2 ? melhor.mudanca : null
+}
 
 /** Le uma tatica salva (navegador ou banco); qualquer campo estranho volta ao padrao. */
 export function lerTatica(valor: unknown): Tatica {
