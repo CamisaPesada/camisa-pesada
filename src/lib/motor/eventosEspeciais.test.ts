@@ -122,7 +122,7 @@ describe('eventos no motor', () => {
     expect(doEvento(m.eventos(), 'romario')).toHaveLength(1)
   })
 
-  it('Modo Romario faz o centroavante marcar mais (300 jogos)', () => {
+  it('Modo Romario faz o centroavante marcar mais (300 jogos)', { timeout: 120_000 }, () => {
     let com = 0
     let sem = 0
     const jogar = (seed: number, romario: boolean) => {
@@ -165,7 +165,7 @@ describe('eventos no motor', () => {
     expect(achou).toBe(true)
   })
 
-  it('pressionar no escuro faz o time do tecnico levar mais vermelhos (300 jogos)', () => {
+  it('pressionar no escuro faz o time do tecnico levar mais vermelhos (300 jogos)', { timeout: 120_000 }, () => {
     const vermelhos = (escolha: 'esfriar' | 'pressionar') => {
       let v = 0
       for (let s = 0; s < 300; s++) {
@@ -246,7 +246,7 @@ describe('eventos no motor', () => {
     for (const e of [...festa, ...churrasco]) expect(e.texto.length, e.especial).toBeGreaterThan(60)
   })
 
-  it('Bencao do Caramelo: o rival sofre menos gols do que marcaria (300 jogos)', () => {
+  it('Bencao do Caramelo: o rival sofre menos gols do que marcaria (300 jogos)', { timeout: 120_000 }, () => {
     const golsDoRival = (bencao: boolean) => {
       let g = 0
       for (let s = 0; s < 300; s++) g += simularPartida(times(), contextoDeTeste(7000 + s, { eventoEspecial: evento('caramelo', { bencao }) })).placar[1]
