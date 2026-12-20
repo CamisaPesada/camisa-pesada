@@ -6,6 +6,7 @@ import { criarMotor, simularPartida, type Motor } from './partida'
 import { contextoDeTeste, timeDeTeste } from './paraTestes'
 import { comandosDoPasso, comandosVisiveis, decidirPasso, juntarComandos, passoLiberado, refazerJogo, SINCRONIA, type ComandoNaRede } from './sincronia'
 import type { Comando, Lado, TimePartida } from './tipos'
+import type { EventoEspecialDoJogo } from './eventosEspeciais'
 
 const cmd = (id: number, lado: Lado, passo: number, comando: Comando): ComandoNaRede => ({ id, lado, passo, comando })
 
@@ -194,6 +195,49 @@ describe('Dois tecnicos no mesmo jogo pelo banco', () => {
       expect(simularPartida(times, ctx, lista).placar).toEqual(a.motor.resultado().placar)
     }
   }, 30_000)
+
+  it('eventos especiais (festa, churrasco, apagao com escolha, caramelo com Bencao) saem iguais nos dois navegadores', () => {
+    const planos: EventoEspecialDoJogo[] = [
+      { id: 'festa_torcida', lado: 0, sinalizadores: true, bubassauro: true, intoxicacao: false, romario: false, bencao: false, aceito: true },
+      { id: 'churrasco', lado: 1, sinalizadores: false, bubassauro: false, intoxicacao: true, romario: true, bencao: false, aceito: true },
+      { id: 'apagao', lado: 0, sinalizadores: false, bubassauro: false, intoxicacao: false, romario: false, bencao: false, aceito: true },
+      { id: 'apagao', lado: 1, sinalizadores: false, bubassauro: false, intoxicacao: false, romario: false, bencao: false, aceito: true },
+      { id: 'caramelo', lado: 1, sinalizadores: false, bubassauro: false, intoxicacao: false, romario: false, bencao: true, aceito: true },
+    ]
+    const vistos = new Set<string>()
+    for (const [i, plano] of planos.entries()) {
+      for (let seed = 1; seed <= 6; seed++) {
+        const times: [TimePartida, TimePartida] = [timeDeTeste('AAA', 70, { controle: 'humano' }), timeDeTeste('BBB', 71, { controle: 'humano' })]
+        const ctx = { ...contextoDeTeste(seed * 13 + i), eventoEspecial: plano }
+        const base = baseDeTeste()
+        const a = new ClienteDeTeste(base, 'ana', 0, times, ctx)
+        const b = new ClienteDeTeste(base, 'bia', 1, times, ctx)
+        const rng = criarRng(seed * 7 + i)
+        let guarda = 0
+        while ((!a.motor.terminou() || !b.motor.terminou()) && guarda++ < 5000) {
+          for (const c of rng.chance(0.5) ? [a, b] : [b, a]) {
+            if (c.motor.terminou()) continue
+            // Apagao: o tecnico do evento decide (as vezes nao responde e vale esfriar)
+            const esp = c.motor.estado().especial
+            if (esp?.apagaoPendente && esp.lado === c.lado && rng.chance(0.7)) c.ordem({ tipo: 'apagao', time: c.lado, escolha: rng.chance(0.5) ? 'pressionar' : 'esfriar' })
+            if (rng.chance(0.08)) c.ordem(ordemAleatoria(rng, c.lado, c.motor, times[c.lado === 0 ? 1 : 0]))
+            if (rng.chance(0.6)) c.tentar()
+          }
+        }
+        expect(a.motor.terminou() && b.motor.terminou()).toBe(true)
+        expect(a.motor.resultado().placar).toEqual(b.motor.resultado().placar)
+        const especiais = (m: Motor) => m.eventos().filter((e) => e.especial).map((e) => `${e.minuto} ${e.especial} ${e.texto}`)
+        expect(especiais(a.motor)).toEqual(especiais(b.motor))
+        expect(a.motor.eventos().map((e) => e.texto)).toEqual(b.motor.eventos().map((e) => e.texto))
+        for (const e of a.motor.eventos()) if (e.especial) vistos.add(e.especial)
+        // O jogo gravado refaz o mesmo placar (F5 no meio do evento)
+        const lista = base.aoVivo![0].comandos.map((c) => ({ passo: c.passo, comando: c.comando }))
+        expect(simularPartida(times, ctx, lista).placar).toEqual(a.motor.resultado().placar)
+      }
+    }
+    // Os momentos principais apareceram de verdade nesses jogos
+    for (const m of ['festa', 'sinalizadores', 'bubassauro', 'churrasco', 'intoxicacao', 'apagao', 'apagao_escolha', 'caramelo', 'bencao']) expect(vistos.has(m), m).toBe(true)
+  }, 60_000)
 
   it('quem some vira ausente, o jogo segue e ele volta ao comando com o mesmo jogo', () => {
     const { times, ctx } = montar(5)
