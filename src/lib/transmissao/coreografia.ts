@@ -93,6 +93,11 @@ export interface QuadroTransmissao {
    * A camera da TV vai para tras do batedor, a mesma vista do duelo (esquerda e direita batem).
    */
   penalti?: { marca: number; gol: number }
+  /**
+   * Parada de evento especial em curso (o jogo esta parado para o caramelo, o apagao ou a festa):
+   * progresso de 0 a 1 da parada. A camada do evento anima o show por ele, no ritmo do jogo.
+   */
+  especial?: { motivo: 'festa' | 'apagao' | 'caramelo'; progresso: number }
 }
 
 /** Nota a partir da qual o jogador ganha o icone de grande fase. */
@@ -228,6 +233,8 @@ export class Transmissao {
   /** Ordem gritada pelo tecnico na beira do campo. */
   private grito: { time: Lado; texto: string; ate: number } | null = null
   private relogio = 0
+  /** Parada de evento especial que esta tocando agora (null = jogo normal). */
+  private pausaEspecial: { motivo: 'festa' | 'apagao' | 'caramelo'; progresso: number } | null = null
   private ordemArbitro: Vec | null = null
   /** Acoes do roteiro atual ja concluidas (a tela revela os eventos por aqui). */
   concluidas = 0
@@ -419,6 +426,7 @@ export class Transmissao {
       placa: placa ? { time: placa.time, saiId: placa.saiId, entraId: placa.entraId, x: MEIO_X, z: -1.2 } : null,
       foco: dentroDoCampo(foco, 0),
       ...(vista ? { penalti: { marca: vista.marca, gol: vista.gol } } : {}),
+      ...(this.pausaEspecial ? { especial: { ...this.pausaEspecial } } : {}),
     }
   }
 
@@ -443,6 +451,7 @@ export class Transmissao {
     const voo = f.bola.voo
     this.bola = { pos: { ...f.bola.pos }, y: f.bola.y, dono: f.bola.dono, voo: voo ? { ...voo, de: { ...voo.de }, para: { ...voo.para } } : null, ultimoTime: f.bola.ultimoTime }
     this.relogio = f.relogio
+    this.pausaEspecial = null
     this.arbitro = { ...f.arbitro, pos: { ...f.arbitro.pos } }
     this.arrumacao = f.arrumacao ? { ...f.arrumacao, ponto: { ...f.arrumacao.ponto } } : null
     this.soltarArrumacaoNoFim = f.soltarArrumacaoNoFim
@@ -862,7 +871,15 @@ export class Transmissao {
       case 'pausa':
         // Evento especial: a bola para e a camada do evento (cachorro, escuro, fumaca) faz o show
         this.bola.dono = null
-        return this.nada(a.segundos)
+        return {
+          dur: a.segundos,
+          tick: (t) => {
+            this.pausaEspecial = { motivo: a.motivo, progresso: Math.min(1, t / a.segundos) }
+          },
+          fim: () => {
+            this.pausaEspecial = null
+          },
+        }
     }
   }
 

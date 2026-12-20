@@ -7,12 +7,14 @@
 //  * cachorro caramelo correndo pelo campo com os jogadores correndo em circulo atras dele (e, com a
 //    Bencao, o xixi na trave do tecnico).
 // So desenha: nao muda nada do jogo. Os pontos sao do campo em metros (geometria.ts).
+import { EVENTOS_ESPECIAIS } from '../motor/eventosEspeciais'
 import type { QuadroTransmissao } from './coreografia'
 import { AREA, COMPRIMENTO, LARGURA, MEIO_GOL, MEIO_X, MEIO_Z, PEQUENA_AREA, RAIO_CIRCULO, limitar, type Vec } from './geometria'
 
 export interface EfeitoVisualEspecial {
   fumaca: boolean
   escuro: boolean
+  /** So o Laboratorio liga: o show do caramelo no relogio real. No jogo, o cachorro vem da parada do quadro. */
   caramelo: boolean
   bubassauro: boolean
   /** Bencao do Caramelo: x da linha do gol do tecnico (o cachorro faz xixi na trave dele). null = sem bencao. */
@@ -136,15 +138,18 @@ export class CamadaEspecial {
   /** Opacidade atual de cada efeito (entram e saem devagar). */
   private nivelFumaca = 0
   private nivelEscuro = 0
-  private inicioCaramelo: number | null = null
+  /** So no Laboratorio: o show do caramelo comeca no relogio real (no jogo, quem manda e a parada do quadro). */
+  private inicioDemoCaramelo: number | null = null
+  /** Progresso (0 a 1) do show do caramelo neste quadro; null = sem cachorro em campo. */
+  private showCaramelo: number | null = null
   private inicioBubassauro: number | null = null
   private nuvens = nuvensDaFumaca()
   private offscreen: HTMLCanvasElement | null = null
 
   definir(e: EfeitoVisualEspecial | null) {
     const novo = e ?? SEM_EFEITO
-    if (novo.caramelo && !this.efeito.caramelo) this.inicioCaramelo = this.tempo
-    if (!novo.caramelo) this.inicioCaramelo = null
+    if (novo.caramelo && !this.efeito.caramelo) this.inicioDemoCaramelo = this.relogio
+    if (!novo.caramelo) this.inicioDemoCaramelo = null
     if (novo.bubassauro && !this.efeito.bubassauro) this.inicioBubassauro = this.relogio
     this.efeito = novo
   }
@@ -166,50 +171,72 @@ export class CamadaEspecial {
 
   /** Ha algo para desenhar (para a tela nao gastar tempo a toa). */
   ativa(): boolean {
-    return this.nivelFumaca > 0 || this.nivelEscuro > 0 || this.inicioCaramelo !== null || this.bubassauroVisivel() || this.efeito.bencaoValendo
+    return this.nivelFumaca > 0 || this.nivelEscuro > 0 || this.showCaramelo !== null || this.bubassauroVisivel() || this.efeito.bencaoValendo
   }
 
   private bubassauroVisivel() {
     return this.inicioBubassauro !== null && this.relogio - this.inicioBubassauro < 4.5
   }
 
-  /** Onde esta o caramelo agora: com a Bencao, ele vai primeiro ate a trave do tecnico. */
-  posicaoCaramelo(): (Vec & { dir: 1 | -1; xixi: boolean }) | null {
-    if (this.inicioCaramelo === null) return null
-    const t = this.tempo - this.inicioCaramelo
-    const entrada: Vec = { x: MEIO_X + 6, z: LARGURA + 2 }
-    const passeio = (s: number): Vec => ({
-      x: limitar(MEIO_X + Math.sin(s * 0.9) * 30 + Math.sin(s * 2.7) * 7, 4, COMPRIMENTO - 4),
-      z: limitar(MEIO_Z + Math.cos(s * 0.7) * 20 + Math.sin(s * 3.3) * 5, 3, LARGURA - 3),
-    })
-    const gol = this.efeito.golDaBencao
-    if (gol !== null) {
-      // 0 a 3 s: corre ate a trave; 3 a 4,5 s: xixi; depois o passeio com os jogadores atras
-      const trave: Vec = { x: gol === 0 ? 0.6 : COMPRIMENTO - 0.6, z: MEIO_Z + MEIO_GOL + 0.4 }
-      if (t < 3) {
-        const k = t / 3
-        return { x: entrada.x + (trave.x - entrada.x) * k, z: entrada.z + (trave.z - entrada.z) * k, dir: trave.x > entrada.x ? 1 : -1, xixi: false }
-      }
-      if (t < 4.5) return { ...trave, dir: gol === 0 ? 1 : -1, xixi: true }
-      const s = t - 4.5
-      const p = passeio(s)
-      const p2 = passeio(s + 0.05)
-      const k = Math.min(1, s / 2)
-      return { x: trave.x + (p.x - trave.x) * k, z: trave.z + (p.z - trave.z) * k, dir: p2.x >= p.x ? 1 : -1, xixi: false }
-    }
-    const k = Math.min(1, t / 1.5)
-    const p = passeio(t)
-    const p2 = passeio(t + 0.05)
-    return { x: entrada.x + (p.x - entrada.x) * k, z: entrada.z + (p.z - entrada.z) * k, dir: p2.x >= p.x ? 1 : -1, xixi: false }
+  /**
+   * Progresso do show do caramelo: no jogo vem da parada do quadro (o jogo esta parado, a bola tambem);
+   * no Laboratorio, do relogio real desde o clique. Fora disso nao ha cachorro.
+   */
+  private progressoCaramelo(q: QuadroTransmissao | null): number | null {
+    if (q?.especial?.motivo === 'caramelo') return q.especial.progresso
+    if (this.inicioDemoCaramelo === null) return null
+    const p = (this.relogio - this.inicioDemoCaramelo) / EVENTOS_ESPECIAIS.caramelo.segundosNaTela
+    return p <= 1 ? p : null
   }
 
-  /** Com o caramelo em campo, os jogadores de linha correm em circulo atras dele. */
+  /**
+   * Onde esta o caramelo no show (p de 0 a 1): entra pela lateral, corre pelo campo com todo mundo atras
+   * e sai pela outra lateral. Com a Bencao, antes do passeio ele vai ate a trave do tecnico e faz xixi.
+   */
+  posicaoCaramelo(p: number | null = this.showCaramelo): (Vec & { dir: 1 | -1; xixi: boolean }) | null {
+    if (p === null) return null
+    const D = EVENTOS_ESPECIAIS.caramelo.segundosNaTela
+    // Zigue-zague de vira-lata: no maximo uns 10 m/s (a camera da TV consegue acompanhar)
+    const onda = (s: number): Vec => ({ x: Math.sin(s * 0.35) * 22 + Math.sin(s * 1.1) * 4, z: Math.cos(s * 0.28) * 14 + Math.sin(s * 1.3) * 3 })
+    const mistura = (a: Vec, b: Vec, k: number): Vec => ({ x: a.x + (b.x - a.x) * k, z: a.z + (b.z - a.z) * k })
+    const comDir = (pos: Vec, prox: Vec, xixi = false) => ({ ...pos, dir: (prox.x >= pos.x ? 1 : -1) as 1 | -1, xixi })
+    const gol = this.efeito.golDaBencao
+    const trave: Vec | null = gol === null ? null : { x: gol === 0 ? 0.6 : COMPRIMENTO - 0.6, z: MEIO_Z + MEIO_GOL + 0.4 }
+    // Entra pela lateral de baixo, do lado da trave quando tem a Bencao
+    const entrada: Vec = { x: trave ? (gol === 0 ? 10 : COMPRIMENTO - 10) : MEIO_X + 6, z: LARGURA + 3 }
+    const primeiroPonto: Vec = trave ?? { x: entrada.x, z: LARGURA - 14 }
+    // Fases do show: entrada, (xixi na trave), passeio com os jogadores atras, saida pela lateral mais perto
+    const fimEntrada = trave ? 0.26 : 0.12
+    const fimXixi = trave ? 0.38 : fimEntrada
+    const fimPasseio = 0.8
+    // O passeio comeca exatamente onde ele parou (sem saltos), preso dentro do campo
+    const passeio = (q: number): Vec => {
+      const a = onda(fimXixi * D)
+      const b = onda(q * D)
+      return { x: limitar(primeiroPonto.x + b.x - a.x, 0.5, COMPRIMENTO - 0.5), z: limitar(primeiroPonto.z + b.z - a.z, 1, LARGURA - 1) }
+    }
+    if (p < fimEntrada) return comDir(mistura(entrada, primeiroPonto, p / fimEntrada), primeiroPonto)
+    if (trave && p < fimXixi) return { ...trave, dir: gol === 0 ? 1 : -1, xixi: true }
+    if (p < fimPasseio) return comDir(passeio(p), passeio(p + 0.004))
+    const ultimo = passeio(fimPasseio)
+    const saida: Vec = { x: ultimo.x - 4, z: ultimo.z < MEIO_Z ? -3 : LARGURA + 3 }
+    return comDir(mistura(ultimo, saida, (p - fimPasseio) / (1 - fimPasseio)), saida)
+  }
+
+  /**
+   * Com o caramelo em campo, os jogadores de linha correm em circulo atras dele. Entram na correria aos
+   * poucos e voltam para o lugar no fim do show (o jogo so recomeca depois que ele saiu).
+   */
   ajustarQuadro(q: QuadroTransmissao): QuadroTransmissao {
-    const dog = this.posicaoCaramelo()
-    if (!dog || this.inicioCaramelo === null) return q
-    const t = this.tempo - this.inicioCaramelo
-    const k = Math.min(1, Math.max(0, (t - 0.6) / 1.4))
-    if (k <= 0) return q
+    this.showCaramelo = this.progressoCaramelo(q)
+    const p = this.showCaramelo
+    const dog = this.posicaoCaramelo(p)
+    if (p === null || !dog) return q
+    const k = Math.min(1, Math.max(0, (p - 0.08) / 0.12), Math.max(0, (0.97 - p) / 0.12))
+    // A camera acompanha o cachorro durante o show (o jogo esta parado)
+    const foco = { x: dog.x, z: limitar(dog.z, 0, LARGURA) }
+    if (k <= 0) return { ...q, portador: null, balao: null, foco }
+    const t = p * EVENTOS_ESPECIAIS.caramelo.segundosNaTela
     let n = 0
     const jogadores = q.jogadores.map((j) => {
       if (j.goleiro) return j
@@ -223,7 +250,7 @@ export class CamadaEspecial {
       const vx = -Math.sin(ang) * (i % 2 === 0 ? 1 : -1)
       return { ...j, x, z, dir: (vx >= 0 ? 1 : -1) as 1 | -1, anim: 'corre' as const, passada: j.passada + t * 7 }
     })
-    return { ...q, jogadores, portador: null, balao: null }
+    return { ...q, jogadores, portador: null, balao: null, foco }
   }
 
   /**
@@ -339,9 +366,10 @@ export class CamadaEspecial {
     if (!dog) return
     const p = proj(dog.x, 0, dog.z)
     if (!p.visivel) return
-    // 1 metro e pouco de cachorro: 18 pixels de desenho em ~1,3 m
-    const px = Math.max(1, (metro(dog.x, dog.z) * 1.3) / 18)
-    const quadro = Math.floor(this.tempo * 10) % 2
+    // Cachorro um pouco maior que o de verdade (~1,9 m de desenho) para ser visto na camera da TV
+    const px = Math.max(1, (metro(dog.x, dog.z) * 1.9) / 18)
+    // Patas no tempo do jogo (pausou, para); no Laboratorio o jogo fica pausado, entao vale o relogio real
+    const quadro = Math.floor((this.inicioDemoCaramelo !== null ? this.relogio : this.tempo) * 10) % 2
     const mapa = dog.xixi ? CACHORRO[0] : CACHORRO[quadro]
     const w = mapa[0].length * px
     const h = mapa.length * px
@@ -374,15 +402,17 @@ export class CamadaEspecial {
 }
 
 /** Visual do evento a partir do estado do motor (null = nenhum evento visivel). */
-export function efeitoVisual(e: { id: string; lado: 0 | 1; fumaca: boolean; bubassauro: boolean; escuro: boolean; caramelo: boolean; bencaoRestante: number } | null, temBencao: boolean): EfeitoVisualEspecial | null {
+export function efeitoVisual(e: { id: string; lado: 0 | 1; fumaca: boolean; bubassauro: boolean; escuro: boolean; bencaoRestante: number } | null, temBencao: boolean): EfeitoVisualEspecial | null {
   if (!e) return null
   const gol = e.lado === 0 ? 0 : COMPRIMENTO
   return {
     fumaca: e.fumaca,
     escuro: e.escuro,
-    caramelo: e.caramelo,
+    // O cachorro do jogo aparece pela parada do quadro (jogo parado); este campo e so do Laboratorio
+    caramelo: false,
     bubassauro: e.bubassauro,
-    golDaBencao: temBencao ? gol : null,
+    // A Bencao ja vale quando o cachorro entra (ele vai ate a trave no show), mesmo antes da narracao
+    golDaBencao: temBencao || e.bencaoRestante > 0 ? gol : null,
     bencaoValendo: temBencao && e.bencaoRestante > 0,
   }
 }

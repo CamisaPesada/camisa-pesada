@@ -68,7 +68,9 @@ test('prancheta tática e amistoso ao vivo até o pós-jogo (com pênaltis se em
   for (const nome of ['Fumaça', 'Bubassauro', 'Apagão', 'Caramelo + Bênção']) {
     await eventoLab.getByRole('button', { name: nome, exact: true }).click()
     await expect(eventoLab.getByRole('button', { name: nome, exact: true })).toHaveAttribute('aria-pressed', 'true')
-    await page.waitForTimeout(1500)
+    // O caramelo para o jogo (como no jogo de verdade) e faz o show; os outros so cobrem o campo
+    if (nome === 'Caramelo + Bênção') await expect(page.getByRole('group', { name: 'Velocidade' }).getByRole('button', { name: 'Pausar' })).toHaveAttribute('aria-pressed', 'true')
+    await page.waitForTimeout(nome === 'Caramelo + Bênção' ? 6000 : 1500)
     await captura(page, `evento-${nome.replace(/[^a-zA-Z]/g, '').toLowerCase()}`)
     // Na fumaca e no apagao o radar some (visibilidade prejudicada); com o cachorro ele continua
     if (nome === 'Caramelo + Bênção') await expect(radar).toBeVisible()

@@ -45,6 +45,27 @@ function jogo(seed: number, cada: (ctx: { m: Motor; tv: Transmissao; a: Acao; ro
 }
 
 describe('transmissao (coreografia)', { timeout: 120_000 }, () => {
+  it('parada do caramelo: o quadro mostra o progresso do show e a bola fica parada ate acabar', () => {
+    const { tv, estado } = montar(3)
+    const roteiro: Acao[] = [{ a: 'pausa', motivo: 'caramelo', segundos: 12 }]
+    tv.carregar(roteiro, estado())
+    const bola0 = { ...tv.quadro().bola }
+    const progressos: number[] = []
+    assistir(tv, roteiro, () => {}, () => {
+      const q = tv.quadro()
+      if (q.especial) {
+        expect(q.especial.motivo).toBe('caramelo')
+        progressos.push(q.especial.progresso)
+        expect(Math.hypot(q.bola.x - bola0.x, q.bola.z - bola0.z)).toBeLessThan(0.5)
+        expect(q.portador).toBeNull()
+      }
+    })
+    // O show dura a parada inteira (12 s no ritmo 1x) e termina antes do jogo voltar
+    expect(progressos.length).toBeGreaterThan(300)
+    expect(progressos.every((p, i) => i === 0 || p >= progressos[i - 1])).toBe(true)
+    expect(tv.quadro().especial).toBeUndefined()
+  })
+
   it('o gol do motor entra no gol certo, e o passe chega no pe do receptor', () => {
     let gols = 0
     let passes = 0

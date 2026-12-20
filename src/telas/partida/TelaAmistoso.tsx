@@ -390,7 +390,6 @@ export function AoVivo({ times, clubes, uniformes, ctx, chave, humano, aoSair, a
       ? {
           ...esp,
           escuro: esp.escuro && momentoVisto('apagao'),
-          caramelo: esp.caramelo && momentoVisto('caramelo'),
           bubassauro: esp.bubassauro && momentoVisto('bubassauro'),
         }
       : null,
@@ -619,7 +618,11 @@ export function AoVivo({ times, clubes, uniformes, ctx, chave, humano, aoSair, a
               />
             )}
           </TransmissaoAoVivo>
-          {ferramentasDeTeste && <LaboratorioTransmissao visual={laboratorio} aoMudar={setLaboratorio} />}
+          {ferramentasDeTeste && <LaboratorioTransmissao visual={laboratorio} aoMudar={(v) => {
+                // Caramelo no Laboratorio: o jogo para enquanto o cachorro faz o show, igual ao jogo de verdade
+                if ((v.evento === 'caramelo' || v.evento === 'bencao') && v.evento !== laboratorio.evento && !ritmoFixo) jogo.mudarVelocidade(0)
+                setLaboratorio(v)
+              }} />}
           {sinc && (sinc.foraDoComando || sinc.outroAusente || sinc.versaoDiferente || sinc.erro || sinc.adiadas > 0) && (
             <div className="caixa-rpg space-y-2 !p-2" aria-label="Jogo ao vivo entre técnicos">
               {sinc.foraDoComando && (

@@ -76,6 +76,8 @@ export const EVENTOS_ESPECIAIS = {
     /** Arquibancada do mandante (estadio pequeno, portao aberto). */
     arquibancadaMaxima: 2,
     minutos: 5,
+    /** Duracao do show na transmissao (no ritmo 1x): o jogo fica parado enquanto o cachorro corre e sai. */
+    segundosNaTela: 12,
     bencao: { chance: 0.15, defesas: 2 },
   },
 } as const

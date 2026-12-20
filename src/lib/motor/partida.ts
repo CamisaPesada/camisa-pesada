@@ -1062,12 +1062,13 @@ export function criarMotor(times: [TimePartida, TimePartida], ctx: ContextoParti
     segura(null)
     bola = { x: 50, y: 50 }
     reinicio = null
-    gravar({ a: 'pausa', motivo: 'caramelo', segundos: 3 })
+    // Narracao antes da parada: aparece quando o cachorro entra (o evento e revelado no comeco da acao seguinte)
     evento('especial', especial.lado, 'Um cachorro caramelo invadiu o campo! O contra-ataque morreu ali: os jogadores correm em círculos atrás dele e o jogo parou.', null, null, bola).especial = 'caramelo'
     if (especial.bencao) {
       bencaoRestante = EV.caramelo.bencao.defesas
-      evento('especial', especial.lado, `Bênção do Caramelo: antes de ser pego, ele fez xixi na trave do ${t[especial.lado].base.nome}. Dizem que dá sorte...`, null, null, bola).especial = 'bencao'
+      evento('especial', especial.lado, `Bênção do Caramelo: ele correu até a trave do ${t[especial.lado].base.nome} e fez xixi. Dizem que dá sorte...`, null, null, bola).especial = 'bencao'
     }
+    gravar({ a: 'pausa', motivo: 'caramelo', segundos: EV.caramelo.segundosNaTela })
   }
 
   type Metodo = 'cruzamento' | 'enfiada' | 'drible' | 'longe'
@@ -1390,8 +1391,9 @@ export function criarMotor(times: [TimePartida, TimePartida], ctx: ContextoParti
     if (especial?.id === 'festa_torcida') {
       evento('especial', 0, `Festa da torcida do ${t[0].base.nome}: mosaico, bandeirão e a arquibancada cantando sem parar.`, null, null, bola).especial = 'festa'
       if (especial.sinalizadores) evento('especial', 0, 'Sua torcida levou sinalizadores e fumaças e a neblina tomou conta do campo.', null, null, bola).especial = 'sinalizadores'
-      if (especial.sinalizadores) gravar({ a: 'pausa', motivo: 'festa', segundos: especial.bubassauro ? 4.5 : 2.5 })
       if (especial.bubassauro) evento('especial', 0, 'Efeito Flávio Bubassauro sumindo na neblina, os bônus de mandante foram anulados.', null, null, bola).especial = 'bubassauro'
+      // A parada vem depois da narracao: o Bubassauro anda ate a neblina com o jogo parado
+      if (especial.sinalizadores) gravar({ a: 'pausa', motivo: 'festa', segundos: especial.bubassauro ? 4.5 : 2.5 })
     }
   }
 
@@ -1430,10 +1432,11 @@ export function criarMotor(times: [TimePartida, TimePartida], ctx: ContextoParti
     const l = especial.lado
     if (minuto < A.aPartirDe || minuto > A.ate || placar[l] > placar[outro(l)]) return false
     apagao = { pendente: true, escolha: null, ate: minuto }
-    gravar({ a: 'pausa', motivo: 'apagao', segundos: 2.5 })
     acrescimos.segundo += A.acrescimo
     segura(null)
+    // Narracao antes da parada: o campo apaga junto com ela
     evento('especial', l, 'Apagão! O gerador falhou e o estádio ficou no escuro. O relógio parou e a narração reclama: "assim não dá para trabalhar, gente!"', null, null, bola).especial = 'apagao'
+    gravar({ a: 'pausa', motivo: 'apagao', segundos: 2.5 })
     return true
   }
 
@@ -1467,10 +1470,8 @@ export function criarMotor(times: [TimePartida, TimePartida], ctx: ContextoParti
       reinicio = { tipo: 'saida', time: posse }
       return true
     }
-    if (carameloEmCampo()) {
-      gravar({ a: 'pausa', motivo: 'caramelo', segundos: 2.2 })
-      return true
-    }
+    // Caramelo: o show inteiro ja passou na parada da invasao; os minutos seguintes correm sem lance
+    if (carameloEmCampo()) return true
     if (tentarApagao()) return true
     // Esfriar no escuro: metade dos minutos passa sem lance
     if (apagao && !apagao.pendente && apagao.escolha === 'esfriar' && minuto <= apagao.ate && rngEv.chance(EV.apagao.esfriar.semLance)) return true

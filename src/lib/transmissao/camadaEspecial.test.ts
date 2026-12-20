@@ -1,5 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import { CamadaEspecial, efeitoDoLaboratorio, SEM_EFEITO } from './camadaEspecial'
+import type { QuadroTransmissao } from './coreografia'
+import { EVENTOS_ESPECIAIS } from '../motor/eventosEspeciais'
 
 describe('camada dos eventos especiais', () => {
   it('fumaca e escuro entram mesmo com o jogo pausado (dt de jogo = 0)', () => {
@@ -11,15 +13,58 @@ describe('camada dos eventos especiais', () => {
     expect(camada.ativa()).toBe(true)
   })
 
-  it('o cachorro anda no tempo do jogo: pausado, fica parado', () => {
+  it('caramelo so existe durante a parada do jogo: entra, corre com os jogadores atras e sai', () => {
     const camada = new CamadaEspecial()
-    camada.definir({ ...SEM_EFEITO, caramelo: true })
-    camada.atualizar(0, 0)
-    const antes = camada.posicaoCaramelo()
-    for (let ms = 16; ms < 1000; ms += 16) camada.atualizar(0, ms)
-    expect(camada.posicaoCaramelo()).toEqual(antes)
-    camada.atualizar(0.5, 1016)
-    expect(camada.posicaoCaramelo()).not.toEqual(antes)
+    camada.definir(SEM_EFEITO)
+    const jogadores: QuadroTransmissao['jogadores'] = Array.from({ length: 22 }, (_, i) => ({
+      id: `j${i}`, time: (i < 11 ? 0 : 1) as 0 | 1, x: 20 + i * 3, z: 34, dir: 1 as const, anim: 'parado' as const, passada: 0, goleiro: i === 0 || i === 11, energia: 100, amarelos: 0, lesionado: false, emAlta: false,
+    }))
+    const base = { jogadores, bola: { x: 52, z: 34, y: 0 }, arbitro: { x: 50, z: 30, dir: 1 as const, passada: 0 }, portador: 'j5', balao: null, cartao: null, grito: null, placa: null, foco: { x: 52, z: 34 } } as QuadroTransmissao
+    // Jogo rolando: nada de cachorro e ninguem sai do lugar
+    expect(camada.ajustarQuadro(base)).toBe(base)
+    expect(camada.posicaoCaramelo()).toBeNull()
+    // Comeco da parada: ele entra pela lateral, fora do campo
+    camada.ajustarQuadro({ ...base, especial: { motivo: 'caramelo', progresso: 0 } })
+    expect(camada.posicaoCaramelo()?.z).toBeGreaterThan(68)
+    // Meio do show: os jogadores de linha correm atras dele (perto do cachorro), o goleiro fica
+    const meio = camada.ajustarQuadro({ ...base, especial: { motivo: 'caramelo', progresso: 0.5 } })
+    const dog = camada.posicaoCaramelo()
+    expect(dog).not.toBeNull()
+    const linha = meio.jogadores.filter((j) => !j.goleiro)
+    expect(linha.every((j) => Math.hypot(j.x - (dog?.x ?? 0), j.z - (dog?.z ?? 0)) < 12)).toBe(true)
+    expect(meio.jogadores[0]).toEqual(jogadores[0])
+    expect(meio.portador).toBeNull()
+    // Fim da parada: ele sai do campo e todo mundo volta para o lugar
+    const fim = camada.ajustarQuadro({ ...base, especial: { motivo: 'caramelo', progresso: 1 } })
+    expect(camada.posicaoCaramelo()?.z).toBeLessThan(0)
+    expect(fim.jogadores.map((j) => [j.x, j.z])).toEqual(jogadores.map((j) => [j.x, j.z]))
+    // Acabou a parada: o cachorro nao existe mais
+    camada.ajustarQuadro(base)
+    expect(camada.posicaoCaramelo()).toBeNull()
+  })
+
+  it('com a Bencao ele faz xixi na trave do tecnico antes do passeio', () => {
+    const camada = new CamadaEspecial()
+    camada.definir({ ...SEM_EFEITO, golDaBencao: 0, bencaoValendo: true })
+    const xixi = camada.posicaoCaramelo(0.28)
+    expect(xixi?.xixi).toBe(true)
+    expect(xixi?.x).toBeLessThan(2)
+  })
+
+  it('o cachorro corre como cachorro (a camera acompanha): nunca mais que 14 m/s', () => {
+    for (const golDaBencao of [null, 0, 105]) {
+      const camada = new CamadaEspecial()
+      camada.definir({ ...SEM_EFEITO, golDaBencao })
+      const passos = 1200
+      const dur = EVENTOS_ESPECIAIS.caramelo.segundosNaTela
+      let max = 0
+      for (let i = 1; i <= passos; i++) {
+        const a = camada.posicaoCaramelo((i - 1) / passos)
+        const b = camada.posicaoCaramelo(i / passos)
+        if (a && b) max = Math.max(max, Math.hypot(b.x - a.x, b.z - a.z) / (dur / passos))
+      }
+      expect(max).toBeLessThan(14)
+    }
   })
 
   it('laboratorio: bencao na trave do tecnico e Bubassauro com fumaca', () => {

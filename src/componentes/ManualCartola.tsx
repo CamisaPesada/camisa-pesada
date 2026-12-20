@@ -353,9 +353,9 @@ export function ManualCartola() {
               perdem 30 de energia aos 15&apos;; às vezes o seu 9 vira o Romário de 94: lento, mas mortal na área). Apagão (só à
               noite com iluminação nível 1 ou 2, no 2º tempo, quando o técnico não está ganhando): esfriar anula o ataque do
               rival por 10 minutos; pressionar no escuro dobra marcação e desarme por 5 minutos, mas cada falta pode virar
-              vermelho direto. Cachorro Caramelo (arquibancada nível 1 ou 2): invade o campo num contra-ataque do rival,
-              anula o lance e para o jogo; às vezes faz xixi na sua trave e as 2 próximas bolas do rival que iam entrar
-              batem nela.
+              vermelho direto. Cachorro Caramelo (arquibancada nível 1 ou 2): invade o campo num contra-ataque do rival e
+              anula o lance. O jogo para, todo mundo corre atrás dele até ele sair, e depois de 5 minutos de relógio a bola
+              volta a rolar; às vezes ele faz xixi na sua trave e as 2 próximas bolas do rival que iam entrar batem nela.
             </Topico>
             <Topico titulo="Pênaltis: duelo secreto">
               Batedor e goleiro escolhem ao mesmo tempo, sem ver o outro, em 10 segundos (acabou o tempo, a IA escolhe por
