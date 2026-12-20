@@ -200,6 +200,52 @@ describe('eventos no motor', () => {
     expect(achou).toBe(true)
   })
 
+  it('caramelo com Bencao: a Bencao e narrada quando ele chega na trave (meio do show), nao na entrada', () => {
+    let achou = false
+    for (let seed = 1; seed < 40 && !achou; seed++) {
+      const m = criarMotor(times(), contextoDeTeste(seed, { eventoEspecial: evento('caramelo', { bencao: true }) }))
+      let passo: readonly Evento[] = []
+      while (!m.terminou() && !m.estado().especial?.caramelo) passo = m.avancar()
+      if (m.terminou()) continue
+      achou = true
+      const roteiro = m.roteiro()
+      const entrada = passo.find((e) => e.especial === 'caramelo')
+      const bencao = passo.find((e) => e.especial === 'bencao')
+      expect(entrada?.acao).toBeDefined()
+      expect(bencao?.acao).toBeDefined()
+      const trecho1 = roteiro[entrada?.acao ?? -1]
+      const trecho2 = roteiro[bencao?.acao ?? -1]
+      const chegada = EVENTOS_ESPECIAIS.caramelo.bencao.chegaNaTrave
+      expect(trecho1).toMatchObject({ a: 'pausa', motivo: 'caramelo', de: 0, ate: chegada })
+      expect(trecho2).toMatchObject({ a: 'pausa', motivo: 'caramelo', de: chegada, ate: 1 })
+      // Os dois trechos somam o show inteiro
+      const total = [trecho1, trecho2].reduce((s, a) => s + (a?.a === 'pausa' ? a.segundos : 0), 0)
+      expect(total).toBeCloseTo(EVENTOS_ESPECIAIS.caramelo.segundosNaTela, 5)
+      // A narracao conta o efeito em numeros
+      expect(bencao?.texto).toContain(`${EVENTOS_ESPECIAIS.caramelo.bencao.defesas} próximas bolas`)
+      expect(bencao?.texto).toContain('trave')
+    }
+    expect(achou).toBe(true)
+  })
+
+  it('narracao dos eventos: cada momento descreve a cena e o efeito no jogo', () => {
+    const textos = (ev: Parameters<typeof evento>[0], extra: Parameters<typeof evento>[1]) => {
+      const m = criarMotor(times(), contextoDeTeste(11, { eventoEspecial: evento(ev, extra) }))
+      while (!m.terminou() && m.estado().minuto < 20) m.avancar()
+      return m.eventos().filter((e) => e.especial)
+    }
+    const festa = textos('festa_torcida', { sinalizadores: true, bubassauro: true })
+    expect(festa.find((e) => e.especial === 'festa')?.texto).toMatch(/\+1% de força/)
+    expect(festa.find((e) => e.especial === 'sinalizadores')?.texto).toMatch(/^Sua torcida levou sinalizadores e fumaças e a neblina tomou conta do campo\./)
+    expect(festa.find((e) => e.especial === 'sinalizadores')?.texto).toContain("até os 18'")
+    expect(festa.find((e) => e.especial === 'bubassauro')?.texto).toMatch(/^Efeito Flávio Bubassauro sumindo na neblina, os bônus de mandante foram anulados\./)
+    expect(festa.find((e) => e.especial === 'fumaca_some')?.texto).toContain('Radar de volta')
+    const churrasco = textos('churrasco', { intoxicacao: true })
+    expect(churrasco.find((e) => e.especial === 'churrasco')?.texto).toContain('+3 de moral e +3 de entrosamento')
+    expect(churrasco.find((e) => e.especial === 'intoxicacao')?.texto).toContain('-30 de energia')
+    for (const e of [...festa, ...churrasco]) expect(e.texto.length, e.especial).toBeGreaterThan(60)
+  })
+
   it('Bencao do Caramelo: o rival sofre menos gols do que marcaria (300 jogos)', () => {
     const golsDoRival = (bencao: boolean) => {
       let g = 0

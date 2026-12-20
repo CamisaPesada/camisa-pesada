@@ -78,7 +78,11 @@ export const EVENTOS_ESPECIAIS = {
     minutos: 5,
     /** Duracao do show na transmissao (no ritmo 1x): o jogo fica parado enquanto o cachorro corre e sai. */
     segundosNaTela: 12,
-    bencao: { chance: 0.15, defesas: 2 },
+    /**
+     * Bencao: em que ponto do show (0 a 1) o caramelo chega na trave e em que ponto termina o xixi.
+     * O motor narra a Bencao na chegada (o titulo aparece junto) e a poca cresce durante o xixi.
+     */
+    bencao: { chance: 0.15, defesas: 2, chegaNaTrave: 0.26, fimDoXixi: 0.4 },
   },
 } as const
 

@@ -43,6 +43,32 @@ describe('camada dos eventos especiais', () => {
     expect(camada.posicaoCaramelo()).toBeNull()
   })
 
+  it('a poca da Bencao so aparece quando o cachorro chega na trave e cresce durante o xixi', () => {
+    const camada = new CamadaEspecial()
+    camada.definir({ ...SEM_EFEITO, golDaBencao: 105, bencaoValendo: true })
+    const B = EVENTOS_ESPECIAIS.caramelo.bencao
+    const quadro = (progresso: number) => ({ jogadores: [], bola: { x: 52, z: 34, y: 0 }, arbitro: { x: 50, z: 30, dir: 1, passada: 0 }, portador: null, balao: null, cartao: null, grito: null, placa: null, foco: { x: 52, z: 34 }, especial: { motivo: 'caramelo', progresso } }) as unknown as QuadroTransmissao
+    // Entrando pela lateral: longe da trave e sem poca nenhuma
+    for (const p of [0, 0.1, B.chegaNaTrave - 0.01]) {
+      camada.ajustarQuadro(quadro(p))
+      expect(camada.tamanhoPoca(), `p=${p}`).toBe(0)
+      expect(camada.posicaoCaramelo()?.xixi).toBe(false)
+    }
+    // Chegou: faz xixi e a poca cresce
+    camada.ajustarQuadro(quadro((B.chegaNaTrave + B.fimDoXixi) / 2))
+    expect(camada.posicaoCaramelo()?.xixi).toBe(true)
+    expect(camada.tamanhoPoca()).toBeGreaterThan(0.3)
+    expect(camada.tamanhoPoca()).toBeLessThan(0.7)
+    // Depois do xixi ela fica la, inteira, durante o passeio e depois do show
+    camada.ajustarQuadro(quadro(0.7))
+    expect(camada.tamanhoPoca()).toBe(1)
+    camada.ajustarQuadro({ ...quadro(0), especial: undefined })
+    expect(camada.tamanhoPoca()).toBe(1)
+    // Acabou a Bencao: a poca some
+    camada.definir({ ...SEM_EFEITO, golDaBencao: null, bencaoValendo: false })
+    expect(camada.tamanhoPoca()).toBe(0)
+  })
+
   it('com a Bencao ele faz xixi na trave do tecnico antes do passeio', () => {
     const camada = new CamadaEspecial()
     camada.definir({ ...SEM_EFEITO, golDaBencao: 0, bencaoValendo: true })

@@ -31,6 +31,12 @@ export type Projetar = (x: number, y: number, z: number) => { x: number; y: numb
 // ---------------------------------------------------------------- sprites em pixel art (originais)
 
 /** Cachorro caramelo (vira-lata brasileiro), 2 quadros de corrida, olhando para a direita. */
+/** Fases do show do caramelo (0 a 1): fim da entrada e fim do xixi (sem Bencao nao ha xixi). */
+function fasesDoShow(comBencao: boolean): { fimEntrada: number; fimXixi: number } {
+  const B = EVENTOS_ESPECIAIS.caramelo.bencao
+  return comBencao ? { fimEntrada: B.chegaNaTrave, fimXixi: B.fimDoXixi } : { fimEntrada: 0.12, fimXixi: 0.12 }
+}
+
 const CACHORRO: readonly (readonly string[])[] = [
   [
     '..............dd..',
@@ -206,8 +212,7 @@ export class CamadaEspecial {
     const entrada: Vec = { x: trave ? (gol === 0 ? 10 : COMPRIMENTO - 10) : MEIO_X + 6, z: LARGURA + 3 }
     const primeiroPonto: Vec = trave ?? { x: entrada.x, z: LARGURA - 14 }
     // Fases do show: entrada, (xixi na trave), passeio com os jogadores atras, saida pela lateral mais perto
-    const fimEntrada = trave ? 0.26 : 0.12
-    const fimXixi = trave ? 0.38 : fimEntrada
+    const { fimEntrada, fimXixi } = fasesDoShow(trave !== null)
     const fimPasseio = 0.8
     // O passeio comeca exatamente onde ele parou (sem saltos), preso dentro do campo
     const passeio = (q: number): Vec => {
@@ -266,7 +271,8 @@ export class CamadaEspecial {
       const b = proj(x + 1, 0, z)
       return Math.max(0.5, Math.hypot(b.x - a.x, b.y - a.y))
     }
-    if (this.efeito.bencaoValendo && this.efeito.golDaBencao !== null) this.desenharPoca(c, proj, metro)
+    const poca = this.tamanhoPoca()
+    if (poca > 0) this.desenharPoca(c, proj, metro, poca)
     if (this.nivelEscuro > 0) this.desenharEscuro(c, proj, W, H, k, q)
     this.desenharCaramelo(c, proj, metro)
     if (this.nivelFumaca > 0) this.desenharFumaca(c, proj, W, H, metro)
@@ -274,7 +280,21 @@ export class CamadaEspecial {
     c.restore()
   }
 
-  private desenharPoca(c: CanvasRenderingContext2D, proj: Projetar, metro: (x: number, z: number) => number) {
+  /**
+   * Tamanho da poca da Bencao (0 a 1). Durante o show ela so nasce quando o cachorro chega na trave e
+   * cresce enquanto ele faz xixi; depois do show fica la enquanto a Bencao vale.
+   */
+  tamanhoPoca(): number {
+    if (this.efeito.golDaBencao === null) return 0
+    const p = this.showCaramelo
+    if (p !== null) {
+      const { fimEntrada, fimXixi } = fasesDoShow(true)
+      return p < fimEntrada ? 0 : Math.min(1, (p - fimEntrada) / (fimXixi - fimEntrada))
+    }
+    return this.efeito.bencaoValendo ? 1 : 0
+  }
+
+  private desenharPoca(c: CanvasRenderingContext2D, proj: Projetar, metro: (x: number, z: number) => number, tamanho: number) {
     const gol = this.efeito.golDaBencao ?? 0
     const x = gol === 0 ? 0.9 : COMPRIMENTO - 0.9
     const z = MEIO_Z + MEIO_GOL + 0.5
@@ -283,7 +303,7 @@ export class CamadaEspecial {
     const m = metro(x, z)
     c.fillStyle = 'rgba(240,214,60,0.75)'
     c.beginPath()
-    c.ellipse(p.x, p.y, Math.max(2, m * 0.7), Math.max(1, m * 0.3), 0, 0, Math.PI * 2)
+    c.ellipse(p.x, p.y, Math.max(1, m * 0.7 * tamanho), Math.max(0.5, m * 0.3 * tamanho), 0, 0, Math.PI * 2)
     c.fill()
   }
 

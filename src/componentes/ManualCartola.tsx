@@ -356,6 +356,7 @@ export function ManualCartola() {
               vermelho direto. Cachorro Caramelo (arquibancada nível 1 ou 2): invade o campo num contra-ataque do rival e
               anula o lance. O jogo para, todo mundo corre atrás dele até ele sair, e depois de 5 minutos de relógio a bola
               volta a rolar; às vezes ele faz xixi na sua trave e as 2 próximas bolas do rival que iam entrar batem nela.
+              Cada evento aparece com um título na transmissão e o efeito em números, e a narração conta o que aconteceu.
             </Topico>
             <Topico titulo="Pênaltis: duelo secreto">
               Batedor e goleiro escolhem ao mesmo tempo, sem ver o outro, em 10 segundos (acabou o tempo, a IA escolhe por

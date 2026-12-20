@@ -514,6 +514,23 @@ body {
   animation: entrar-pixel 200ms steps(4) 900ms both;
 }
 
+/* Titulo dos eventos especiais da partida: entra de lado em degraus de pixel e a barra esvazia */
+@keyframes titulo-evento {
+  from { transform: translateX(-40px) scaleX(0.6); opacity: 0; }
+  60% { transform: translateX(6px) scaleX(1.04); opacity: 1; }
+  to { transform: translateX(0) scaleX(1); opacity: 1; }
+}
+.titulo-evento {
+  animation: titulo-evento 320ms steps(5) both;
+}
+@keyframes titulo-evento-tempo {
+  from { width: 100%; }
+  to { width: 0%; }
+}
+.titulo-evento-tempo {
+  animation: titulo-evento-tempo linear both;
+}
+
 @keyframes carimbar {
   from { transform: rotate(-10deg) scale(1.8); opacity: 0; }
   to { transform: rotate(-10deg) scale(1); opacity: 1; }
@@ -535,6 +552,7 @@ body {
   .flutuar-pixel,
   .piscar-pixel,
   .entrar-pixel,
+  .titulo-evento,
   .aparecer-devagar {
     animation: none;
   }

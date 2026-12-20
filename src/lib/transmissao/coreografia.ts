@@ -874,10 +874,13 @@ export class Transmissao {
         return {
           dur: a.segundos,
           tick: (t) => {
-            this.pausaEspecial = { motivo: a.motivo, progresso: Math.min(1, t / a.segundos) }
+            const de = a.de ?? 0
+            const ate = a.ate ?? 1
+            this.pausaEspecial = { motivo: a.motivo, progresso: de + (ate - de) * Math.min(1, t / a.segundos) }
           },
           fim: () => {
-            this.pausaEspecial = null
+            // Trecho do meio do show: o proximo trecho continua dali (sem um quadro sem o cachorro)
+            this.pausaEspecial = (a.ate ?? 1) < 1 ? { motivo: a.motivo, progresso: a.ate ?? 1 } : null
           },
         }
     }

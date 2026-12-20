@@ -65,7 +65,7 @@ import type {
   TimePartida,
   TipoEvento,
 } from './tipos'
-import { EVENTOS_ESPECIAIS, type EfeitoEspecialAoVivo, type EscolhaApagao } from './eventosEspeciais'
+import { bonusDaFesta, EVENTOS_ESPECIAIS, type EfeitoEspecialAoVivo, type EscolhaApagao } from './eventosEspeciais'
 
 /** Todos os numeros do motor (calibrados por src/lib/motor/calibracao.test.ts). */
 export const BALANCEAMENTO_MOTOR = {
@@ -730,7 +730,10 @@ export function criarMotor(times: [TimePartida, TimePartida], ctx: ContextoParti
       bencaoRestante--
       atirador.nota -= 0.05
       gravarChute(atirador, l, cabeca, rngV.chance(0.3) ? 'travessao' : 'trave')
-      evento('trave', l, `Na trave! ${atirador.j.nome} já comemorava, mas a Bênção do Caramelo segurou mais uma${bencaoRestante === 0 ? ' (a última)' : ''}.`, atirador, null, pt).especial = 'bencao_trave'
+      const fimDaBencao = bencaoRestante === 0 ? 'Foi a última: a poça secou e a sorte acabou.' : `Ainda ${bencaoRestante === 1 ? 'resta 1 bola salva' : `restam ${bencaoRestante} bolas salvas`} pela Bênção.`
+      const trave = evento('trave', l, `Na trave! ${atirador.j.nome} já comemorava, mas a bola explode na trave abençoada pelo caramelo e volta para o campo. ${fimDaBencao}`, atirador, null, pt)
+      trave.especial = 'bencao_trave'
+      trave.bencaoRestante = bencaoRestante
       return
     }
     if (s < xg) {
@@ -1062,13 +1065,35 @@ export function criarMotor(times: [TimePartida, TimePartida], ctx: ContextoParti
     segura(null)
     bola = { x: 50, y: 50 }
     reinicio = null
+    const C = EV.caramelo
+    const dono = t[especial.lado].base.nome
+    const rival = t[outro(especial.lado)].base.nome
     // Narracao antes da parada: aparece quando o cachorro entra (o evento e revelado no comeco da acao seguinte)
-    evento('especial', especial.lado, 'Um cachorro caramelo invadiu o campo! O contra-ataque morreu ali: os jogadores correm em círculos atrás dele e o jogo parou.', null, null, bola).especial = 'caramelo'
-    if (especial.bencao) {
-      bencaoRestante = EV.caramelo.bencao.defesas
-      evento('especial', especial.lado, `Bênção do Caramelo: ele correu até a trave do ${t[especial.lado].base.nome} e fez xixi. Dizem que dá sorte...`, null, null, bola).especial = 'bencao'
+    evento(
+      'especial',
+      especial.lado,
+      `Um cachorro caramelo invadiu o campo! Ele entra pela lateral, atravessa na frente do contra-ataque do ${rival} e o lance morre ali. Os jogadores correm em círculos atrás dele, o juiz para o jogo e a arquibancada vai à loucura.`,
+      null,
+      null,
+      bola,
+    ).especial = 'caramelo'
+    if (!especial.bencao) {
+      gravar({ a: 'pausa', motivo: 'caramelo', segundos: C.segundosNaTela })
+      return
     }
-    gravar({ a: 'pausa', motivo: 'caramelo', segundos: EV.caramelo.segundosNaTela })
+    // Com a Bencao o show tem 2 trechos: a Bencao e narrada (e o titulo aparece) quando ele chega na trave
+    const chegada = C.bencao.chegaNaTrave
+    gravar({ a: 'pausa', motivo: 'caramelo', segundos: C.segundosNaTela * chegada, de: 0, ate: chegada })
+    bencaoRestante = C.bencao.defesas
+    evento(
+      'especial',
+      especial.lado,
+      `Bênção do Caramelo! Ele vai direto na trave do ${dono}, levanta a perninha e faz xixi. Dizem que dá sorte: as ${C.bencao.defesas} próximas bolas do ${rival} que iam entrar vão parar na trave.`,
+      null,
+      null,
+      bola,
+    ).especial = 'bencao'
+    gravar({ a: 'pausa', motivo: 'caramelo', segundos: C.segundosNaTela * (1 - chegada), de: chegada, ate: 1 })
   }
 
   type Metodo = 'cruzamento' | 'enfiada' | 'drible' | 'longe'
@@ -1389,11 +1414,49 @@ export function criarMotor(times: [TimePartida, TimePartida], ctx: ContextoParti
     segura(null)
     evento('inicio', posse, dizer('inicio', { time: t[posse].base.nome }), null, null, { x: 50, y: 50 })
     if (especial?.id === 'festa_torcida') {
-      evento('especial', 0, `Festa da torcida do ${t[0].base.nome}: mosaico, bandeirão e a arquibancada cantando sem parar.`, null, null, bola).especial = 'festa'
-      if (especial.sinalizadores) evento('especial', 0, 'Sua torcida levou sinalizadores e fumaças e a neblina tomou conta do campo.', null, null, bola).especial = 'sinalizadores'
-      if (especial.bubassauro) evento('especial', 0, 'Efeito Flávio Bubassauro sumindo na neblina, os bônus de mandante foram anulados.', null, null, bola).especial = 'bubassauro'
+      const F = EV.festa_torcida
+      const casa = t[0].base.nome
+      evento(
+        'especial',
+        0,
+        `Festa da torcida do ${casa}! Mosaico nas cores do clube, bandeirão descendo pela arquibancada, papel picado e a torcida cantando sem parar. A diretoria bancou a festa: +${Math.round(F.bonus * 100)}% de força para o ${casa} em casa.`,
+        null,
+        null,
+        bola,
+      ).especial = 'festa'
+      if (especial.sinalizadores) {
+        evento(
+          'especial',
+          0,
+          `Sua torcida levou sinalizadores e fumaças e a neblina tomou conta do campo. Fumaça vermelha cobrindo o gramado: mais +${Math.round(F.sinalizadores.bonus * 100)}% para o ${casa}, mas ninguém enxerga direito. Stats ao Vivo e Radar fora do ar até os ${F.sinalizadores.fumacaAte}'.`,
+          null,
+          null,
+          bola,
+        ).especial = 'sinalizadores'
+      }
+      if (especial.bubassauro) {
+        evento(
+          'especial',
+          0,
+          `Efeito Flávio Bubassauro sumindo na neblina, os bônus de mandante foram anulados. O dinossaurinho de terno preto e gravata vermelha atravessa o gramado, acena para a torcida e desaparece na fumaça levando junto o +${Math.round((F.bonus + F.sinalizadores.bonus) * 100)}% da festa. A fumaça fica.`,
+          null,
+          null,
+          bola,
+        ).especial = 'bubassauro'
+      }
       // A parada vem depois da narracao: o Bubassauro anda ate a neblina com o jogo parado
       if (especial.sinalizadores) gravar({ a: 'pausa', motivo: 'festa', segundos: especial.bubassauro ? 4.5 : 2.5 })
+    }
+    if (especial?.id === 'churrasco') {
+      const C = EV.churrasco
+      evento(
+        'especial',
+        especial.lado,
+        `Churrasco liberado na concentração do ${t[especial.lado].base.nome}: picanha na brasa, pagode e resenha até tarde. O grupo entra em campo fechado: +${C.moral} de moral e +${C.entrosamento} de entrosamento.`,
+        null,
+        null,
+        bola,
+      ).especial = 'churrasco'
     }
   }
 
@@ -1418,10 +1481,25 @@ export function criarMotor(times: [TimePartida, TimePartida], ctx: ContextoParti
       enjoados.add(p.j.id)
     }
     const nomesDoentes = doentes.map((p) => p.j.nome).join(' e ')
-    evento('especial', l, `Intoxicação alimentar: a maionese estava fora da geladeira. ${nomesDoentes} ${doentes.length > 1 ? 'passam' : 'passa'} mal em campo — substituição urgente!`, doentes[0] ?? null, doentes[1] ?? null, bola).especial = 'intoxicacao'
+    const varios = doentes.length > 1
+    evento(
+      'especial',
+      l,
+      `Intoxicação alimentar no ${t[l].base.nome}! A maionese do churrasco ficou fora da geladeira: ${nomesDoentes} ${varios ? 'passam' : 'passa'} mal em campo, ${varios ? 'verdes' : 'verde'} de enjoo e com a mão na barriga. -${C.intoxicacao.energia} de energia e cansaço 50% mais rápido: hora de pensar numa substituição.`,
+      doentes[0] ?? null,
+      doentes[1] ?? null,
+      bola,
+    ).especial = 'intoxicacao'
     if (romario) {
       romarioId = romario.j.id
-      evento('especial', l, `Modo Romário 94: ${romario.j.nome} comeu por dois, quase não sai do lugar... mas dentro da área virou matador.`, romario, null, pontoDe(romario)).especial = 'romario'
+      evento(
+        'especial',
+        l,
+        `Modo Romário 94! ${romario.j.nome} comeu por dois no churrasco e quase não sai do lugar (velocidade, aceleração e fôlego ${Math.round((1 - C.romario.lentidao) * 100)}% menores)... mas dentro da área virou matador: finalização e compostura ${C.romario.finalizacao}.`,
+        romario,
+        null,
+        pontoDe(romario),
+      ).especial = 'romario'
     }
   }
 
@@ -1435,7 +1513,14 @@ export function criarMotor(times: [TimePartida, TimePartida], ctx: ContextoParti
     acrescimos.segundo += A.acrescimo
     segura(null)
     // Narracao antes da parada: o campo apaga junto com ela
-    evento('especial', l, 'Apagão! O gerador falhou e o estádio ficou no escuro. O relógio parou e a narração reclama: "assim não dá para trabalhar, gente!"', null, null, bola).especial = 'apagao'
+    evento(
+      'especial',
+      l,
+      `Apagão! O gerador falhou e os refletores se apagam um a um: no escuro só aparecem as linhas do campo e a bola. O relógio parou (+${A.acrescimo} minutos de acréscimo) e a narração reclama: "assim não dá para trabalhar, gente!" O técnico do ${t[l].base.nome} decide: esfriar ou pressionar no escuro?`,
+      null,
+      null,
+      bola,
+    ).especial = 'apagao'
     gravar({ a: 'pausa', motivo: 'apagao', segundos: 2.5 })
     return true
   }
@@ -1446,10 +1531,11 @@ export function criarMotor(times: [TimePartida, TimePartida], ctx: ContextoParti
     const l = especial.lado
     const escolha: EscolhaApagao = t[l].escolhaApagao ?? 'esfriar'
     apagao = { pendente: false, escolha, ate: minuto + EV.apagao[escolha].minutos }
+    const A = EV.apagao
     const texto =
       escolha === 'esfriar'
-        ? `${t[l].base.nome} manda esfriar o jogo no escuro: bola no pé, ninguém se arrisca até a luz voltar.`
-        : `${t[l].base.nome} aproveita a confusão e pressiona no escuro! Marcação dobrada... e o juiz de olho em cada falta.`
+        ? `${t[l].base.nome} manda esfriar o jogo no escuro: bola no pé, toque para o lado e ninguém se arrisca. Por ${A.esfriar.minutos} minutos o ${t[outro(l)].base.nome} perde os bônus de ataque e metade dos lances morre antes de nascer.`
+        : `${t[l].base.nome} aproveita a confusão e pressiona no escuro! Por ${A.pressionar.minutos} minutos, marcação e desarme em dobro... mas o juiz está de olho: cada falta pode virar vermelho direto (${Math.round(A.pressionar.vermelhoNaFalta * 100)}%).`
     evento('especial', l, texto, null, null, bola).especial = 'apagao_escolha'
     return eventos.slice(inicio)
   }
@@ -1459,14 +1545,23 @@ export function criarMotor(times: [TimePartida, TimePartida], ctx: ContextoParti
     if (!especial) return false
     if (especial.id === 'churrasco' && especial.intoxicacao && !intoxicou && fase === 'primeiro_tempo' && minuto >= EV.churrasco.intoxicacao.minuto) intoxicacao()
     if (especial.id === 'festa_torcida' && especial.sinalizadores && fase === 'primeiro_tempo' && minuto === EV.festa_torcida.sinalizadores.fumacaAte) {
-      evento('especial', 0, 'A fumaça dos sinalizadores se dissipa: dá para ver o jogo de novo.', null, null, bola).especial = 'fumaca_some'
+      const segue = especial.bubassauro ? 'A festa já não vale nada (culpa do Bubassauro).' : `O +${Math.round(bonusDaFesta(especial) * 100)}% da festa continua valendo.`
+      evento('especial', 0, `A fumaça dos sinalizadores se dissipa: dá para ver o jogo de novo. Stats ao Vivo e Radar de volta. ${segue}`, null, null, bola).especial = 'fumaca_some'
     }
     if (apagao && !apagao.pendente && minuto === apagao.ate + 1) {
-      evento('especial', especial.lado, 'A luz voltou! Os refletores acendem de novo e o jogo segue normal.', null, null, bola).especial = 'luz_volta'
+      const fim = apagao.escolha === 'esfriar' ? 'O jogo travado acabou' : 'Acabou a pressão no escuro (e o risco de vermelho)'
+      evento('especial', especial.lado, `A luz voltou! Os refletores acendem de novo, a torcida aplaude o eletricista e o jogo segue normal. ${fim}.`, null, null, bola).especial = 'luz_volta'
     }
     if (caramelo && minuto === caramelo.ate) {
       bola = { x: 50, y: 50 }
-      evento('especial', especial.lado, 'O gandula pegou o caramelo no colo e levou para fora, sob aplausos. Bola ao chão!', null, null, bola).especial = 'caramelo_sai'
+      evento(
+        'especial',
+        especial.lado,
+        `O gandula pegou o caramelo no colo e levou para fora, sob aplausos da arquibancada. Foram ${EV.caramelo.minutos} minutos de jogo parado: bola ao chão!${bencaoRestante > 0 ? ' A poça continua lá na trave...' : ''}`,
+        null,
+        null,
+        bola,
+      ).especial = 'caramelo_sai'
       reinicio = { tipo: 'saida', time: posse }
       return true
     }

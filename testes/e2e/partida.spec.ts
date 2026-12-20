@@ -65,12 +65,24 @@ test('prancheta tática e amistoso ao vivo até o pós-jogo (com pênaltis se em
   await page.getByRole('group', { name: 'Velocidade' }).getByRole('button', { name: '1x' }).click()
   await page.getByText('Laboratório da Transmissão (teste)').click()
   const eventoLab = page.getByRole('group', { name: 'Evento' })
+  // Cada evento mostra o titulo na tela (letreiro com o efeito em numeros)
+  const TITULO_LAB: Record<string, RegExp> = { Fumaça: /^Sinalizadores!/, Bubassauro: /^Efeito Flávio Bubassauro/, Apagão: /^Apagão!/, 'Caramelo + Bênção': /^Cachorro em campo!/ }
   for (const nome of ['Fumaça', 'Bubassauro', 'Apagão', 'Caramelo + Bênção']) {
     await eventoLab.getByRole('button', { name: nome, exact: true }).click()
     await expect(eventoLab.getByRole('button', { name: nome, exact: true })).toHaveAttribute('aria-pressed', 'true')
+    await expect(page.getByRole('status', { name: TITULO_LAB[nome] })).toBeVisible()
     // O caramelo para o jogo (como no jogo de verdade) e faz o show; os outros so cobrem o campo
-    if (nome === 'Caramelo + Bênção') await expect(page.getByRole('group', { name: 'Velocidade' }).getByRole('button', { name: 'Pausar' })).toHaveAttribute('aria-pressed', 'true')
-    await page.waitForTimeout(nome === 'Caramelo + Bênção' ? 6000 : 1500)
+    if (nome === 'Caramelo + Bênção') {
+      await expect(page.getByRole('group', { name: 'Velocidade' }).getByRole('button', { name: 'Pausar' })).toHaveAttribute('aria-pressed', 'true')
+      // Entrando pela lateral (ainda sem xixi nem poca na trave)
+      await page.waitForTimeout(1200)
+      await captura(page, 'evento-caramelo-entrada')
+      // Chegou na trave: o titulo da Bencao aparece na hora do xixi
+      await expect(page.getByRole('status', { name: /^Bênção do Caramelo/ })).toBeVisible({ timeout: 4000 })
+      await page.waitForTimeout(400)
+      await captura(page, 'evento-caramelo-xixi')
+    }
+    await page.waitForTimeout(nome === 'Caramelo + Bênção' ? 3000 : 1500)
     await captura(page, `evento-${nome.replace(/[^a-zA-Z]/g, '').toLowerCase()}`)
     // Na fumaca e no apagao o radar some (visibilidade prejudicada); com o cachorro ele continua
     if (nome === 'Caramelo + Bênção') await expect(radar).toBeVisible()

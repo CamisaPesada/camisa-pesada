@@ -66,6 +66,26 @@ describe('transmissao (coreografia)', { timeout: 120_000 }, () => {
     expect(tv.quadro().especial).toBeUndefined()
   })
 
+  it('parada do caramelo em 2 trechos (Bencao no meio): o show continua sem pular nem sumir', () => {
+    const { tv, estado } = montar(3)
+    const roteiro: Acao[] = [
+      { a: 'pausa', motivo: 'caramelo', segundos: 3, de: 0, ate: 0.25 },
+      { a: 'pausa', motivo: 'caramelo', segundos: 9, de: 0.25, ate: 1 },
+    ]
+    tv.carregar(roteiro, estado())
+    const progressos: number[] = []
+    let semCachorroNoMeio = 0
+    assistir(tv, roteiro, () => {}, () => {
+      const q = tv.quadro()
+      if (q.especial) progressos.push(q.especial.progresso)
+      else if (progressos.length > 0 && progressos[progressos.length - 1] < 0.999) semCachorroNoMeio++
+    })
+    expect(semCachorroNoMeio).toBe(0)
+    expect(progressos.every((p, i) => i === 0 || (p >= progressos[i - 1] && p - progressos[i - 1] < 0.05))).toBe(true)
+    expect(progressos.some((p) => p > 0.2 && p < 0.3)).toBe(true)
+    expect(tv.quadro().especial).toBeUndefined()
+  })
+
   it('o gol do motor entra no gol certo, e o passe chega no pe do receptor', () => {
     let gols = 0
     let passes = 0

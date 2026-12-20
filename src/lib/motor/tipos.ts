@@ -192,6 +192,8 @@ export interface Evento {
   acao?: number
   /** Evento Aleatorio de Partida: qual momento (a tela dispara a animacao junto com a narracao). */
   especial?: MomentoEspecial
+  /** Bencao do Caramelo (trave abencoada): bolas salvas que ainda restam depois desta. */
+  bencaoRestante?: number
 }
 
 export type MomentoEspecial =
@@ -199,6 +201,7 @@ export type MomentoEspecial =
   | 'sinalizadores'
   | 'bubassauro'
   | 'fumaca_some'
+  | 'churrasco'
   | 'intoxicacao'
   | 'romario'
   | 'apagao'
@@ -259,7 +262,12 @@ export type Acao =
   /** Time segura a bola (cera): toques curtos e lentos. */
   | { a: 'cera'; time: Lado; jogadorId: string }
   /** Evento Aleatorio de Partida: o jogo fica parado na tela (cachorro em campo, apagao, festa). */
-  | { a: 'pausa'; motivo: 'festa' | 'apagao' | 'caramelo'; segundos: number }
+  /**
+   * Parada de evento especial: a bola fica parada enquanto a camada do evento faz o show. `de` e `ate`
+   * (0 a 1) dividem um show em trechos seguidos (o caramelo para na trave no meio do show e a Bencao e
+   * narrada nessa hora); sem eles o trecho e o show inteiro.
+   */
+  | { a: 'pausa'; motivo: 'festa' | 'apagao' | 'caramelo'; segundos: number; de?: number; ate?: number }
 
 export interface Estatisticas {
   posseMinutos: number

@@ -19,8 +19,12 @@ import { regiaoDaUf } from '../../lib/cidades'
 import { NOME_HORARIO, NOME_TEMPO } from '../../lib/estadio/clima'
 import { contextoDoAmistoso, efeitoDoClima, forcaEstimada, jogadorParaPartida, montarTime, uniformesDoJogo, type Prancheta } from '../../lib/motor/amistoso'
 import type { Motor } from '../../lib/motor/partida'
-import { eventoDoJogo, sortearEventoEspecial } from '../../lib/motor/eventosEspeciais'
+import { EVENTOS_ESPECIAIS, eventoDoJogo, sortearEventoEspecial } from '../../lib/motor/eventosEspeciais'
 import { efeitoDoLaboratorio, efeitoVisual } from '../../lib/transmissao/camadaEspecial'
+import { tituloDoEvento } from '../../lib/transmissao/tituloEvento'
+import { TituloEventoNaTela } from './TituloEventoNaTela'
+import { useTitulosDeEvento } from './useTitulosDeEvento'
+import type { EventoLaboratorio } from './LaboratorioTransmissao'
 import { EscolhaApagao } from './EscolhaApagao'
 import { COBRANCAS_REGULARES, dossie, proximoBatedor, rodadaDaDisputa, vezDe, type Disputa } from '../../lib/motor/penaltis'
 import type { Comando, Evento, JogadorPartida, Lado, ResultadoPartida, TimePartida, TipoEvento } from '../../lib/motor/tipos'
@@ -84,6 +88,16 @@ const BALAO: Partial<Record<TipoEvento, string>> = {
   escanteio: 'Escanteio!',
   amarelo: 'Amarelo!',
   vermelho: 'Expulso!',
+}
+
+/** Laboratorio da Transmissao: o titulo que cada evento forcado mostra (como no jogo de verdade). */
+const MOMENTO_DO_LABORATORIO: Readonly<Record<EventoLaboratorio, Evento['especial'] | null>> = {
+  nenhum: null,
+  fumaca: 'sinalizadores',
+  bubassauro: 'bubassauro',
+  escuro: 'apagao',
+  caramelo: 'caramelo',
+  bencao: 'caramelo',
 }
 
 function IconeClima({ tempo, horario }: { tempo: string; horario: string }) {
@@ -270,6 +284,10 @@ export function AoVivo({ times, clubes, uniformes, ctx, chave, humano, aoSair, a
     const id = window.setTimeout(() => setDestaque(null), 6000)
     return () => window.clearTimeout(id)
   }, [destaque])
+  // Laboratorio: o titulo do evento escolhido aparece como no jogo (a Bencao quando o cachorro chega na trave)
+  const [titulosDoLaboratorio, setTitulosDoLaboratorio] = useState<readonly Evento[]>([])
+  const timerTituloLab = useRef(0)
+  useEffect(() => () => window.clearTimeout(timerTituloLab.current), [])
   const [laboratorio, setLaboratorio] = useState<VisualLaboratorio>(() => ({ estadio: clubes[0].estadio, regiao: lerRegiao(regiaoDaUf(clubes[0].estado)), clima: ctx.clima, evento: 'nenhum' }))
   // Assistindo (jogo pela Prancheta): so o apito inicial espera; o resto o Auxiliar e o motor decidem
   const pendenciaAgora = useCallback((m: Motor): Pendencia => {
@@ -398,6 +416,20 @@ export function AoVivo({ times, clubes, uniformes, ctx, chave, humano, aoSair, a
   // Laboratorio (so na Previa): forca o visual de um evento para conferir a camada, sem mudar o jogo
   const efeitoNaTela = ferramentasDeTeste && laboratorio.evento !== 'nenhum' ? efeitoDoLaboratorio(laboratorio.evento, humano) : efeitoDoJogo
   const fumacaNaTela = efeitoNaTela?.fumaca ?? false
+  const mostrarTituloDoLaboratorio = (evento: EventoLaboratorio) => {
+    window.clearTimeout(timerTituloLab.current)
+    const falso = (especial: NonNullable<Evento['especial']>): Evento => ({ minuto: 0, acrescimo: 0, tipo: 'especial', time: humano, jogadorId: null, outroId: null, texto: '', bola: { x: 50, y: 50 }, especial })
+    const primeiro = MOMENTO_DO_LABORATORIO[evento]
+    setTitulosDoLaboratorio(primeiro ? [falso(primeiro)] : [])
+    if (evento === 'bencao') {
+      const K = EVENTOS_ESPECIAIS.caramelo
+      timerTituloLab.current = window.setTimeout(() => setTitulosDoLaboratorio((l) => [...l, falso('bencao')]), K.segundosNaTela * K.bencao.chegaNaTrave * 1000)
+    }
+  }
+  const eventoDoTitulo = useTitulosDeEvento(ferramentasDeTeste ? [...revelados, ...titulosDoLaboratorio] : revelados, emReplay)
+  const titulo = eventoDoTitulo
+    ? tituloDoEvento(eventoDoTitulo, { nomes: [times[0].nome, times[1].nome], nomeDoJogador: (id) => (id ? (nomes.get(id) ?? null) : null), escolhaApagao: esp?.escolhaApagao ?? null })
+    : null
   const gol = revelados.find((e) => e.tipo === 'gol')
   const balao = [...revelados].reverse().find((e) => BALAO[e.tipo])
   const legenda = emReplay ? null : ([...revelados].reverse().find((e) => LEGENDA.has(e.tipo)) ?? null)
@@ -432,6 +464,8 @@ export function AoVivo({ times, clubes, uniformes, ctx, chave, humano, aoSair, a
   ]
 
   const penalti = pendencia?.tipo === 'penalti' && !revelando ? pendencia : null
+  // O radar some no penalti e quando a visibilidade cai (fumaca, apagao)
+  const radarNaTela = coresRadar !== null && !(penalti || revelacaoVisivel || fumacaNaTela || efeitoNaTela?.escuro)
   // A ordem dos batedores e pedida antes da 1a cobranca (cada cobranca ja espera o tecnico)
   const precisaOrdem = !emLance && estado.fase === 'penaltis' && estado.disputa && estado.disputa.cobrancas.length === 0 && !ordemEntregue
   // Disputa: a cobranca que ainda esta passando na tela nao entra nas bolinhas
@@ -519,7 +553,7 @@ export function AoVivo({ times, clubes, uniformes, ctx, chave, humano, aoSair, a
       <div className="grid gap-3 lg:grid-cols-[1fr_330px]">
         <div className="space-y-3">
           {/* 2. Campo (transmissao 2.5D) */}
-          <TransmissaoAoVivo config={configCena} cenario2D={cenario} camera={emReplay ? 'bola' : camera} desenhoRef={jogo.desenhoRef} radar={penalti || revelacaoVisivel || fumacaNaTela || efeitoNaTela?.escuro ? null : coresRadar} destaque={destaque?.id ?? null} especial={emReplay ? null : efeitoNaTela} rotulo={`Campo: ${siglas[0]} ${placar[0]} x ${placar[1]} ${siglas[1]}`}>
+          <TransmissaoAoVivo config={configCena} cenario2D={cenario} camera={emReplay ? 'bola' : camera} desenhoRef={jogo.desenhoRef} radar={radarNaTela ? coresRadar : null} destaque={destaque?.id ?? null} especial={emReplay ? null : efeitoNaTela} rotulo={`Campo: ${siglas[0]} ${placar[0]} x ${placar[1]} ${siglas[1]}`}>
             {emReplay && <span className="titulo-pixel pointer-events-none absolute right-2 top-2 bg-perigo-vivo px-2 text-[22px] text-white drop-shadow-[2px_2px_0_#000]">REPLAY</span>}
             {gol && !emReplay && (
               <div className="pointer-events-none absolute inset-0 flex flex-col items-center justify-center bg-black/25">
@@ -527,6 +561,7 @@ export function AoVivo({ times, clubes, uniformes, ctx, chave, humano, aoSair, a
                 <p className="bg-sombra px-2 font-texto text-[16px] font-extrabold text-white">{gol.texto}</p>
               </div>
             )}
+            {titulo && !gol && !penalti && <TituloEventoNaTela key={`${eventoDoTitulo?.minuto}-${titulo.titulo}`} titulo={titulo} aoLadoDoRadar={radarNaTela} />}
             {!gol && !penalti && legenda && (
               <p
                 key={`${legenda.minuto}-${legenda.texto}`}
@@ -537,7 +572,7 @@ export function AoVivo({ times, clubes, uniformes, ctx, chave, humano, aoSair, a
                 {legenda.texto}
               </p>
             )}
-            {!gol && balao && (
+            {!gol && !titulo && balao && (
               <p className="entrar-pixel pointer-events-none absolute left-1/2 top-3 -translate-x-1/2 border-4 border-sombra bg-papel px-2 font-texto text-[14px] font-extrabold text-tinta">{BALAO[balao.tipo]}</p>
             )}
             {motivoEspera && (
@@ -621,6 +656,7 @@ export function AoVivo({ times, clubes, uniformes, ctx, chave, humano, aoSair, a
           {ferramentasDeTeste && <LaboratorioTransmissao visual={laboratorio} aoMudar={(v) => {
                 // Caramelo no Laboratorio: o jogo para enquanto o cachorro faz o show, igual ao jogo de verdade
                 if ((v.evento === 'caramelo' || v.evento === 'bencao') && v.evento !== laboratorio.evento && !ritmoFixo) jogo.mudarVelocidade(0)
+                if (v.evento !== laboratorio.evento) mostrarTituloDoLaboratorio(v.evento)
                 setLaboratorio(v)
               }} />}
           {sinc && (sinc.foraDoComando || sinc.outroAusente || sinc.versaoDiferente || sinc.erro || sinc.adiadas > 0) && (
