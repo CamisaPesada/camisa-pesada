@@ -588,3 +588,8 @@
 * Sintoma: com a Bencao, o cachorro aparecia no meio do campo e se teletransportava para o gol.
 * Causa Raiz: ao espalhar o show pelos minutos, a Bencao passou a valer so quando ele chegava na trave; ate la a transmissao desenhava o caminho sem Bencao (entrada pelo meio) e trocava de caminho no meio do show.
 * Regra Preventiva: o que muda o caminho de uma animacao precisa ser conhecido no primeiro quadro dela. Teste que roda motor + transmissao juntos e mede a distancia entre quadros seguidos (`camadaEspecial.test.ts`).
+
+### [2026-12-20] - Escanteio sem a bola sair pela linha de fundo
+* Sintoma: o goleiro segurava a bola (ou o zagueiro afastava para o meio) e logo depois era marcado escanteio, com a bola surgindo no canto.
+* Causa Raiz: o motor marcava certo (defesa, bloqueio ou corte que desviam para fora), mas a transmissao desenhava a defesa, o bloqueio e o corte sem saber que o lance virava escanteio.
+* Regra Preventiva: a acao que antecede uma bola parada olha a proxima acao do roteiro (`saidaParaEscanteio`) e leva a bola para fora antes da reposicao; teste confere que antes de todo escanteio a bola cruza a linha de fundo. Tempo de espera que depende da posicao dos jogadores e medido no 1o quadro da acao (igual no replay e ao vivo).

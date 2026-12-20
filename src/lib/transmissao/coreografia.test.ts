@@ -15,7 +15,7 @@ function montar(seed: number) {
   const info = new Map<string, InfoJogador>()
   for (const l of [0, 1] as const) for (const j of [...times[l].titulares, ...times[l].reservas]) info.set(j.id, { id: j.id, time: l, velocidade: j.ficha.velocidade })
   const estado = (): EstadoDosTimes => ({ emCampo: [m.emCampo(0), m.emCampo(1)], taticas: [m.tatica(0), m.tatica(1)], disputa: m.estado().fase === 'penaltis' })
-  return { m, tv: new Transmissao(info, estado()), estado }
+  return { m, tv: new Transmissao(info, estado()), estado, info }
 }
 
 /** Toca o roteiro inteiro; `aoConcluir(acao)` roda logo depois de cada acao terminar. */
@@ -115,6 +115,35 @@ describe('transmissao (coreografia)', { timeout: 120_000 }, () => {
     }
     expect(gols).toBeGreaterThan(3)
     expect(passes).toBeGreaterThan(500)
+  })
+
+  it('escanteio so depois da bola sair pela linha de fundo (defesa, bloqueio ou corte)', () => {
+    let escanteios = 0
+    for (const seed of [3, 7, 11]) {
+      const { m, tv, estado } = montar(seed)
+      while (!m.terminou()) {
+        m.avancar()
+        const roteiro = [...m.roteiro()]
+        tv.carregar(roteiro, estado())
+        // A bola cruzou a linha de fundo enquanto a acao de antes do escanteio rolava?
+        let saiu = false
+        let acaoAtual = -1
+        assistir(tv, roteiro, () => {}, () => {
+          if (tv.concluidas !== acaoAtual) {
+            const prox = roteiro[tv.concluidas]
+            if (prox?.a === 'bola_parada' && prox.tipo === 'escanteio') {
+              escanteios++
+              expect(saiu, `${roteiro[tv.concluidas - 1]?.a} antes do escanteio nao tirou a bola`).toBe(true)
+            }
+            acaoAtual = tv.concluidas
+            saiu = false
+          }
+          const x = tv.quadro().bola.x
+          if (x < 0 || x > COMPRIMENTO) saiu = true
+        })
+      }
+    }
+    expect(escanteios).toBeGreaterThan(10)
   })
 
   it('ninguem sai do estadio, a bola nao some e o roteiro sempre termina', () => {
@@ -389,7 +418,7 @@ describe('transmissao: replay curto', () => {
   /** Joga ate achar um minuto com gol; devolve o roteiro, a acao do gol e o quadro a quadro ao vivo. */
   function minutoComGol() {
     for (let seed = 1; seed <= 8; seed++) {
-      const { m, tv, estado } = montar(seed)
+      const { m, tv, estado, info } = montar(seed)
       while (!m.terminou()) {
         const novos = m.avancar()
         const roteiro = m.roteiro()
@@ -400,19 +429,20 @@ describe('transmissao: replay curto', () => {
           aoVivo.push({ t: tv.fotografia().relogio, x: q.bola.x, z: q.bola.z })
         })
         const gol = novos.find((e) => e.tipo === 'gol' && e.acao !== undefined)
-        if (gol?.acao !== undefined) return { tv, roteiro, estado: estado(), acao: gol.acao, aoVivo }
+        if (gol?.acao !== undefined) return { tv, roteiro, estado: estado(), acao: gol.acao, aoVivo, info }
       }
     }
     throw new Error('nenhum gol em 8 jogos')
   }
 
   it('comeca uns segundos antes do gol e repete exatamente o que passou ao vivo dali em diante', () => {
-    const { tv, roteiro, estado, acao, aoVivo } = minutoComGol()
+    const { tv, roteiro, estado, acao, aoVivo, info } = minutoComGol()
     const marco = tv.marcoAntes(acao - 1, 5.5)
     expect(marco).not.toBeNull()
     if (!marco) return
     expect(marco.indice).toBeLessThanOrEqual(acao - 1)
-    const replay = new Transmissao(new Map(), estado)
+    // O replay do jogo usa a mesma transmissao (mesmas velocidades dos jogadores)
+    const replay = new Transmissao(info, estado)
     replay.restaurar(marco.foto, roteiro, estado, marco.indice)
     let comparados = 0
     let maior = 0

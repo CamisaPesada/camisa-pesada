@@ -1033,13 +1033,26 @@ export class Transmissao {
     }
   }
 
+  /**
+   * Lance que vira escanteio (a proxima acao do roteiro e o escanteio): ponto alem da linha de fundo,
+   * do lado do canto da cobranca, para a bola sair de verdade antes do gandula repor. null = nao vira.
+   */
+  private saidaParaEscanteio(): Vec | null {
+    const prox = this.roteiro[this.indice + 1]
+    if (!prox || prox.a !== 'bola_parada' || prox.tipo !== 'escanteio') return null
+    const canto = paraMetros(prox.ponto)
+    const lado = canto.z < MEIO_Z ? -1 : 1
+    return vec(canto.x < MEIO_X ? -1.5 : COMPRIMENTO + 1.5, MEIO_Z + lado * (MEIO_GOL + 3 + fixo(this.indice, 'escanteio') * 12))
+  }
+
   private corte(id: string): Execucao {
     const j = this.ator(id)
     if (!j) return this.nada()
     const onde = this.bola.voo ? this.bola.voo.para : this.bola.pos
     const chegada = limitar(distancia(j.pos, onde) / (this.vmax(j) * BOTE.mult), 0.15, BOTE.maximo)
     const s = sentido(j.time)
-    const destino = dentroDoCampo(vec(onde.x + s * (24 + fixo(id, this.indice) * 12), onde.z + (fixo(id, 'corte', this.indice) - 0.5) * 30), -1)
+    // Corte para escanteio sai pela linha de fundo; o resto afasta para dentro do campo
+    const destino = this.saidaParaEscanteio() ?? dentroDoCampo(vec(onde.x + s * (24 + fixo(id, this.indice) * 12), onde.z + (fixo(id, 'corte', this.indice) - 0.5) * 30), -1)
     let chutou = false
     return {
       dur: chegada + 1.1,
@@ -1088,7 +1101,9 @@ export class Transmissao {
     const bloq = this.ator(a.bloqueadorId)
     const pontoBloqueio = somar(s.pos, unitario(s.pos, naLinha), 2.4)
     const voo = limitar(distancia(inicio, naLinha) / v, 0.25, 1.7)
-    const voo2 = a.resultado === 'bloqueio' ? 0.5 : a.resultado === 'trave' || a.resultado === 'travessao' ? 0.7 : a.resultado === 'gol' ? 0.35 : 0
+    // Defesa ou bloqueio que vira escanteio: a bola sai pela linha de fundo (o goleiro espalma, nao segura)
+    const escanteio = a.resultado === 'defesa' || a.resultado === 'bloqueio' ? this.saidaParaEscanteio() : null
+    const voo2 = escanteio ? 0.6 : a.resultado === 'bloqueio' ? 0.5 : a.resultado === 'trave' || a.resultado === 'travessao' ? 0.7 : a.resultado === 'gol' ? 0.35 : 0
     const durVoo = a.resultado === 'bloqueio' ? 0.18 : voo
     let fase = 0
     // No penalti o goleiro pula para o canto que escolheu no duelo (se defendeu, chegou na bola)
@@ -1130,10 +1145,14 @@ export class Transmissao {
             this.lancar(aqui, vec(gol + dir * 1.6, limitar(z, MEIO_Z - MEIO_GOL + 0.3, MEIO_Z + MEIO_GOL - 0.3)), voo2, 0, a.destino.z, RAIO_BOLA)
           } else if (a.resultado === 'bloqueio') {
             if (bloq) this.mostrar('Bloqueado!', bloq.pos, 1)
-            this.lancar(aqui, dentroDoCampo(somar(aqui, vec(-dir * 3, (fixo(a.jogadorId, this.indice) - 0.5) * 12))), voo2, 1.2, 0.6)
+            if (escanteio) this.lancar(aqui, escanteio, voo2, 1.2, 0.6)
+            else this.lancar(aqui, dentroDoCampo(somar(aqui, vec(-dir * 3, (fixo(a.jogadorId, this.indice) - 0.5) * 12))), voo2, 1.2, 0.6)
           } else if (a.resultado === 'trave' || a.resultado === 'travessao') {
             this.mostrar(a.resultado === 'trave' ? 'Na trave!' : 'No travessão!', naLinha)
             this.lancar(aqui, dentroDoCampo(somar(aqui, vec(-dir * (6 + fixo(a.jogadorId) * 4), (fixo(this.indice, a.jogadorId) - 0.5) * 10))), voo2, 1.5, a.destino.z)
+          } else if (a.resultado === 'defesa' && escanteio) {
+            this.mostrar('Espalmou para escanteio!', naLinha)
+            this.lancar(aqui, escanteio, voo2, 1.5, a.destino.z)
           } else if (a.resultado === 'defesa') {
             if (mergulho) this.mostrar('Defesaça!', naLinha)
             this.bola.voo = null
@@ -1144,7 +1163,11 @@ export class Transmissao {
       fim: () => {
         this.soltarBolaParada()
         this.bola.voo = null
-        if (a.resultado === 'defesa' && g) {
+        if (escanteio) {
+          this.bola.pos = escanteio
+          this.bola.y = RAIO_BOLA
+          this.bola.dono = null
+        } else if (a.resultado === 'defesa' && g) {
           this.bola.dono = g.id
           this.animar(g, 'parado', 0.2)
         } else this.bola.dono = null
@@ -1233,11 +1256,17 @@ export class Transmissao {
     this.bola.ultimoTime = time
     const b = this.ator(batedorId)
     // A cobranca espera o batedor chegar na bola (no maximo uns segundos; longe demais, a TV corta)
-    const lugar = b ? this.alvoDeForma(b) : local
-    const chegada = b ? distancia(b.pos, lugar) / (this.vmax(b) * 2) + 0.3 : 0
-    return {
-      dur: Math.max(RITMO.bolaParada[tipo], Math.min(chegada, 4)),
+    // A espera e medida no 1o quadro da cobranca (nao ao comecar): o replay parte da fotografia do fim do
+    // quadro anterior e precisa medir a mesma distancia que o jogo ao vivo mediu
+    let medida = false
+    const exec: Execucao = {
+      dur: RITMO.bolaParada[tipo],
       tick: () => {
+        if (!medida && b) {
+          medida = true
+          const chegada = distancia(b.pos, this.alvoDeForma(b)) / (this.vmax(b) * 2) + 0.3
+          exec.dur = Math.max(RITMO.bolaParada[tipo], Math.min(chegada, 4))
+        }
         if (b) this.ordenar(batedorId, { alvo: this.alvoDeForma(b), sprint: true, mult: 2 })
       },
       fim: () => {
@@ -1251,6 +1280,7 @@ export class Transmissao {
         this.soltarArrumacaoNoFim = true
       },
     }
+    return exec
   }
 
   private gol(time: Lado, autorId: string): Execucao {
