@@ -18,6 +18,8 @@ import type { JogadorPartida, RegraTroca } from '../../lib/motor/tipos'
 import { FORMACOES, LISTA_FORMACOES, type Formacao } from '../../lib/prancheta'
 import { ListaDoElenco, PainelDoJogador, type LinhaElenco } from './ElencoTatico'
 import { InstrucoesTaticas } from './OpcoesTaticas'
+import { PainelPlanoDeJogo } from './PainelPlanoDeJogo'
+import { lerTreino } from '../../lib/motor/planoDeJogo'
 import { navegar } from '../../lib/rota'
 import { COR_FAMILIARIDADE, nomeCurto } from '../../lib/campinho'
 import { som } from '../../lib/som'
@@ -221,6 +223,7 @@ function Conteudo({ clube, elencoBase, avisos }: { clube: Clube; elencoBase: rea
   const tatica = prancheta.planos[plano]
   const perfil = perfilDoElenco(titulares)
   const leitura = lerPlano(tatica, perfil)
+  const treino = lerTreino(clube.treino)
   const daBase = elenco.length - elencoBase.length
   // Titulares na ordem do campinho, cada um com a vaga que ocupa no plano
   const linhasTitulares: LinhaElenco[] = (plano === 0
@@ -343,8 +346,9 @@ function Conteudo({ clube, elencoBase, avisos }: { clube: Clube; elencoBase: rea
         <div className="space-y-4">
           <section className="caixa-rpg space-y-3" aria-label="Instruções">
             <h2 className="titulo-pixel text-[24px] text-ouro">Instruções do {NOME_PLANO[plano]}</h2>
-            <InstrucoesTaticas tatica={tatica} aoMudar={mudarTatica} />
+            <InstrucoesTaticas tatica={tatica} aoMudar={mudarTatica} treino={treino} />
           </section>
+          <PainelPlanoDeJogo tatica={tatica} treino={clube.treino ? treino : null} ehPlanoA={plano === 0} />
           <section className="caixa-papel p-4" aria-label="Leitura do plano">
             <h2 className="titulo-pixel !text-[24px] !text-tinta">Leitura do plano</h2>
             <p className="font-texto text-[12px]">

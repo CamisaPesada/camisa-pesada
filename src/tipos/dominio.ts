@@ -192,6 +192,8 @@ export interface Clube {
   encerrouCompras: boolean
   /** Prancheta salva no banco (JSON cru; lerPrancheta em lib/motor/amistoso corrige). Vazio = nunca salvou. */
   prancheta?: unknown
+  /** Estilo da casa: treino de cada estilo e formacao (JSON cru; lerTreino corrige). Vazio = sem historico. */
+  treino?: unknown
   /** Temporada que o tecnico ja confirmou que esta pronto para comecar (fim de temporada). */
   prontoTemporada?: number | null
 }

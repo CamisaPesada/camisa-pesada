@@ -2,6 +2,8 @@
 // e concluir_rodada do supabase_schema.sql (mesmas regras e mensagens), sobre o banco do navegador.
 // O Leilao da Divida (leilaoDividaLocal.ts) e o Vai e vem da IA (lib/mercadoIA.ts) tambem rodam aqui.
 import { DIVISOES } from '../lib/divisoes'
+import { lerPrancheta } from '../lib/motor/amistoso'
+import { lerTreino, treinarNaRodada } from '../lib/motor/planoDeJogo'
 import { folhaSalarial, premiacao, processarRodadaFinanceira } from '../lib/financas'
 import { completarElencosIA } from '../lib/mercado'
 import { negociosDaIA } from '../lib/mercadoIA'
@@ -340,6 +342,12 @@ export function concluirRodada(
     const v = clube(p.visitanteId)
     if (m) m.moral = moralDepoisDoJogo(m.moral, p.golsMandante, p.golsVisitante, m.arquetipo)
     if (v) v.moral = moralDepoisDoJogo(v.moral, p.golsVisitante, p.golsMandante, v.arquetipo)
+  }
+  // Estilo da casa: cada clube de tecnico treina o Plano A da Prancheta (treino_depois_da_rodada)
+  for (const c of base.clubes) {
+    if (c.ligaId !== ligaId || !c.donoId) continue
+    const planoA = lerPrancheta(c.prancheta).planos[0]
+    c.treino = treinarNaRodada(lerTreino(c.treino), planoA, c.arquetipo)
   }
   // Energia, lesoes e suspensoes passam para a proxima rodada
   aplicarCondicaoDaRodada(

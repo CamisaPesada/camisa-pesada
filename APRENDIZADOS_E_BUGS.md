@@ -563,3 +563,8 @@
   * Bonus de ataque e de defesa da mesma escolha entram com o mesmo peso no mesmo duelo (simetria), senao uma postura domina.
   * A IA so reage ao duelo tatico quando esta perdendo o confronto: com os dois planos iguais ela "inventava" um counter e mudava jogos de IA x IA e a calibracao.
 
+### [2026-12-20] - Bonus prometido no contrato que nunca existiu (Estrategista) e selos "Em breve" vencidos
+* Sintoma: o contrato do Estrategista prometia "entrosamento da tatica 2x mais rapido", mas o entrosamento do clube era um numero fixo no banco (30) que nenhuma rodada mudava; os contratos do Negociador e do Paizao seguiam com "Em breve" mesmo com o bonus ja valendo.
+* Causa Raiz: o texto do bonus (`INFO_ARQUETIPO`) foi escrito antes do sistema que ele descrevia e ninguem conferiu quando o sistema chegou (ou deixou de chegar); `jaVale` era trocado a mao.
+* Regra Preventiva: todo bonus escrito na tela le o numero da mesma constante que o motor usa (o treino do Estrategista usa `BONUS_ARQUETIPO.ritmoEntrosamento` em `treinarNaRodada`) e tem teste que mede o efeito; ao terminar um marco, conferir os textos "Em breve" e as promessas dos contratos.
+

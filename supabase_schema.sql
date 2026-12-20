@@ -575,6 +575,12 @@ alter table public.clubes add column if not exists prancheta jsonb;
 alter table public.clubes drop constraint if exists clubes_prancheta_valida;
 alter table public.clubes add constraint clubes_prancheta_valida
   check (prancheta is null or (jsonb_typeof(prancheta) = 'object' and octet_length(prancheta::text) <= 8000));
+-- Estilo da casa (2026-12-20): treino de cada estilo e formacao, 0 a 100 (planoDeJogo.ts). Null = sem
+-- historico (todos em 50). So o fechamento da rodada escreve (treino_depois_da_rodada).
+alter table public.clubes add column if not exists treino jsonb;
+alter table public.clubes drop constraint if exists clubes_treino_valido;
+alter table public.clubes add constraint clubes_treino_valido
+  check (treino is null or (jsonb_typeof(treino) = 'object' and octet_length(treino::text) <= 1000));
 
 -- 2026-12-19: Marco 5d, Fim de temporada (decisoes do dono em 2026-12-19). 2a fase da Serie C em
 -- grupos (fase 'segunda_fase' + grupo), mata-mata em ida e volta com penaltis no jogo de volta,
@@ -2631,6 +2637,32 @@ as $$
     else -6 end));
 $$;
 
+-- Estilo da casa: uma rodada de treino com o Plano A (treinarNaRodada em planoDeJogo.ts). O estilo e a
+-- formacao do Plano A sobem 8 (Estrategista 16, teto 95); os outros caem 3 (piso 25). Sem historico = 50.
+create or replace function public.treino_depois_da_rodada(p_treino jsonb, p_estilo text, p_formacao text, p_arquetipo text)
+returns jsonb
+language sql
+immutable
+set search_path = public
+as $$
+  with v as (
+    select k, grupo, alvo,
+      coalesce(case when jsonb_typeof(p_treino -> grupo -> k) = 'number' then least(100, greatest(0, round((p_treino -> grupo ->> k)::numeric)))::integer end, 50) as atual
+    from (
+      select unnest(array['posse', 'contra_ataque', 'jogo_direto', 'pelas_pontas']) as k, 'estilos' as grupo, p_estilo as alvo
+      union all
+      select unnest(array['4-4-2', '4-3-3', '3-5-2', '4-2-3-1', '5-4-1']), 'formacoes', p_formacao
+    ) b
+  ), n as (
+    select grupo, k, case when k = alvo then least(95, atual + case when p_arquetipo = 'estrategista' then 16 else 8 end)
+                          else greatest(25, atual - 3) end as novo
+    from v
+  )
+  select jsonb_build_object(
+    'estilos', (select jsonb_object_agg(k, novo) from n where grupo = 'estilos'),
+    'formacoes', (select jsonb_object_agg(k, novo) from n where grupo = 'formacoes'));
+$$;
+
 -- Gera os jogos de pontos corridos da temporada atual (uma vez so) e abre a rodada 1.
 create or replace function public.temporada_gerar_calendario(p_liga uuid)
 returns integer
@@ -3001,6 +3033,10 @@ begin
     update public.clubes set moral = public.temporada_moral_depois(v_m.moral, v_p.gols_mandante, v_p.gols_visitante, v_m.arquetipo) where id = v_m.id;
     update public.clubes set moral = public.temporada_moral_depois(v_v.moral, v_p.gols_visitante, v_p.gols_mandante, v_v.arquetipo) where id = v_v.id;
   end loop;
+  -- Estilo da casa: cada clube de tecnico treina o Plano A da Prancheta
+  update public.clubes c set treino = public.treino_depois_da_rodada(c.treino,
+      coalesce(c.prancheta -> 'planos' -> 0 ->> 'estilo', 'posse'), coalesce(c.prancheta -> 'planos' -> 0 ->> 'formacao', '4-4-2'), c.arquetipo)
+    where c.liga_id = p_liga and c.dono_id is not null;
   -- Marco 6: energia, lesoes e suspensoes passam para a proxima rodada
   perform public.condicao_depois_da_rodada(p_liga, p_rodada);
   perform public.processar_financas_rodada(p_liga, p_rodada);
@@ -5261,6 +5297,7 @@ grant execute on function public.concluir_rodada(uuid, integer, jsonb) to authen
 revoke all on function public.temporada_gerar_calendario(uuid) from public, anon, authenticated;
 revoke all on function public.temporada_chave_sorteio(integer, bigint) from public, anon, authenticated;
 revoke all on function public.temporada_moral_depois(integer, integer, integer, text) from public, anon, authenticated;
+revoke all on function public.treino_depois_da_rodada(jsonb, text, text, text) from public, anon, authenticated;
 revoke all on function public.temporada_resultado_valido(jsonb) from public, anon, authenticated;
 revoke all on function public.condicao_valida(jsonb) from public, anon, authenticated;
 revoke all on function public.condicao_depois_da_rodada(uuid, integer) from public, anon, authenticated;

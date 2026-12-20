@@ -7,7 +7,7 @@ export const LISTA_ARQUETIPOS: readonly Arquetipo[] = ['estrategista', 'negociad
 
 /** Bonus em numeros (cada um vale "mais ou menos um bom reforco por temporada"). */
 export const BONUS_ARQUETIPO = {
-  /** Estrategista: o entrosamento da tatica sobe este tanto mais rapido por rodada. */
+  /** Estrategista: o treino do Plano A (estilo da casa, planoDeJogo.ts) sobe este tanto mais rapido por rodada. */
   ritmoEntrosamento: 2,
   /** Negociador: fracao do salario que ele paga (10% menor). */
   fatorSalario: 0.9,
@@ -49,10 +49,10 @@ export const INFO_ARQUETIPO: Record<Arquetipo, InfoArquetipo> = {
   estrategista: {
     nome: 'O Estrategista',
     lema: 'Jogo se ganha na prancheta.',
-    clausulas: [`O entrosamento da formação escolhida sobe ${BONUS_ARQUETIPO.ritmoEntrosamento}x mais rápido a cada rodada.`],
-    resumo: `Entrosamento ${BONUS_ARQUETIPO.ritmoEntrosamento}x mais rápido`,
-    vale: 'Em breve: Prancheta Tática',
-    jaVale: false,
+    clausulas: [`O time aprende o estilo e a formação do Plano A ${BONUS_ARQUETIPO.ritmoEntrosamento}x mais rápido a cada rodada (o estilo da casa).`],
+    resumo: `Treino tático ${BONUS_ARQUETIPO.ritmoEntrosamento}x mais rápido`,
+    vale: 'Já vale: a cada rodada',
+    jaVale: true,
     cor: '#22386e',
     fundo: '#d4e0f4',
     falaEurico: 'quero ver esse time jogando por música!',
@@ -66,8 +66,8 @@ export const INFO_ARQUETIPO: Record<Arquetipo, InfoArquetipo> = {
       `No leilão, pode cobrir com +${reais(BONUS_ARQUETIPO.incrementoLance)}.`,
     ],
     resumo: `Salários ${porcento(BONUS_ARQUETIPO.fatorSalario)} menores e compras mais baratas`,
-    vale: 'Em breve: Leilão',
-    jaVale: false,
+    vale: 'Já vale: Leilão e mercado',
+    jaVale: true,
     cor: '#7a5208',
     fundo: '#f2e0a8',
     falaEurico: 'o tesoureiro já está sorrindo!',
@@ -80,8 +80,8 @@ export const INFO_ARQUETIPO: Record<Arquetipo, InfoArquetipo> = {
       `Lesão leve recupera ${BONUS_ARQUETIPO.rodadasMenosLesaoLeve} rodada antes.`,
     ],
     resumo: 'Moral firme nas derrotas e lesão leve curta',
-    vale: 'Em breve: Partida ao vivo',
-    jaVale: false,
+    vale: 'Já vale: depois de cada derrota',
+    jaVale: true,
     cor: '#185a2e',
     fundo: '#d0ecd6',
     falaEurico: 'esse vestiário vai ser uma família!',

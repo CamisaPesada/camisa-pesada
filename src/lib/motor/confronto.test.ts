@@ -10,8 +10,9 @@ const plano = (p: Partial<Tatica>): Tatica => ({ ...TATICA_PADRAO, ...p })
 function golsDoVisitante(a: Partial<Tatica>, b: Partial<Tatica>, n: number) {
   let gols = 0
   for (let s = 0; s < n; s++) {
-    const ma = timeDeTeste(`A${String.fromCharCode(65 + (s % 8))}A`, 70, { tatica: a })
-    const mb = timeDeTeste(`B${String.fromCharCode(65 + ((s * 3) % 8))}B`, 70, { tatica: b })
+    // Os dois sob comando 'humano' (sem tecnico mexendo): mede o counter puro, sem a IA reagir
+    const ma = timeDeTeste(`A${String.fromCharCode(65 + (s % 8))}A`, 70, { tatica: a, controle: 'humano' })
+    const mb = timeDeTeste(`B${String.fromCharCode(65 + ((s * 3) % 8))}B`, 70, { tatica: b, controle: 'humano' })
     const m = criarMotor([ma, mb], contextoDeTeste(52000 + s))
     let g = 0
     while (!m.terminou() && g++ < 400) m.avancar()

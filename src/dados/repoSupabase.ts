@@ -126,6 +126,7 @@ interface LinhaClube {
   caixa: number | string
   moral: number
   entrosamento: number
+  treino?: unknown
   formacao: string
   postura: string
   manto_sagrado: boolean
@@ -225,6 +226,7 @@ function clubeDoBanco(c: LinhaClube): Clube {
     caixa: Number(c.caixa),
     moral: c.moral,
     entrosamento: c.entrosamento,
+    treino: c.treino ?? null,
     formacao: c.formacao,
     postura: c.postura,
     mantoSagrado: c.manto_sagrado,

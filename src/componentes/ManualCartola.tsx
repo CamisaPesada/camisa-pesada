@@ -38,7 +38,8 @@ import { INFO_TRACOS } from '../lib/tracos'
 import type { TracoRPG } from '../tipos/dominio'
 import { Modal } from './Modal'
 import { EFEITO_ESTILO, EFEITO_LINHA, EFEITO_MARCACAO, EFEITO_POSTURA, ESTILOS, LINHAS, MARCACOES, NOME_ESTILO, NOME_LINHA, NOME_MARCACAO, NOME_POSTURA, POSTURAS } from '../lib/motor/tatica'
-import { EFEITO_CARTA, EFEITO_PRELECAO, NOME_CARTA, NOME_PRELECAO } from '../lib/motor/partida'
+import { BALANCEAMENTO_MOTOR, EFEITO_CARTA, EFEITO_PRELECAO, NOME_CARTA, NOME_PRELECAO } from '../lib/motor/partida'
+import { TREINO } from '../lib/motor/planoDeJogo'
 import { COBRANCAS_REGULARES, EFEITO_EXECUCAO, EFEITO_MIND_GAME, EFEITO_POSTURA_GOLEIRO, EXECUCOES, NOME_EXECUCAO, NOME_MIND_GAME, NOME_POSTURA_GOLEIRO, POSTURAS_GOLEIRO } from '../lib/motor/penaltis'
 import { FATOR_FAMILIARIDADE, NOME_FAMILIARIDADE } from '../lib/motor/jogador'
 import type { CartaTatica, Prelecao } from '../lib/motor/tipos'
@@ -312,9 +313,33 @@ export function ManualCartola() {
               Contra-ataque e Jogo Direto castigam a Linha Alta; Linha Baixa e Retranca anulam o Contra-ataque e fecham o
               meio; Pelas Pontas abre a Linha Baixa e a Retranca, mas sofre contra 3 zagueiros; Pressão Alta rouba a saída
               da Posse e o Jogo Direto passa por cima dela. Na Prancheta ao vivo o quadro Duelo tático mostra o plano do
-              rival, o saldo e o porquê. Os atributos decidem dentro disso: um time de velocistas no Contra-ataque, de
-              passadores na Posse ou de cabeceadores nas Pontas rende ainda mais. A IA também lê o jogo: se no intervalo
-              estiver levando a pior no duelo, ela troca uma peça do plano, e aí é a sua vez de responder.
+              rival que o seu auxiliar já leu, o saldo e o porquê. Os atributos decidem dentro disso: um time de velocistas
+              no Contra-ataque, de passadores na Posse ou de cabeceadores nas Pontas rende ainda mais. A IA também lê o jogo:
+              no intervalo e aos 70', se estiver levando a pior no duelo, ela troca uma peça do plano, e aí é a sua vez.
+            </Topico>
+            <Topico titulo="Por que não dá para só copiar o counter">
+              Três coisas seguram a troca fácil. 1) Neblina: no apito você vê só a formação e a postura do rival; o estilo,
+              a linha, a marcação e o foco o seu auxiliar descobre olhando o jogo (palpite por volta dos 8', certeza por
+              volta dos 18'; o Olheiro lê na metade do tempo, um time com boa Decisão Tática lê mais rápido e o Treino
+              Secreto do rival atrasa 50%). Quando o rival muda uma peça, a leitura dela recomeça; a narração só conta
+              "novas instruções". 2) Custo de troca: mudar estilo, linha, marcação, foco ou formação com a bola rolando deixa
+              o time −{BALANCEAMENTO_MOTOR.trocaDePlano.pontos} em tudo por {BALANCEAMENTO_MOTOR.trocaDePlano.minutos} minutos
+              (trocas seguidas somam até −{BALANCEAMENTO_MOTOR.trocaDePlano.teto}; no intervalo custa a metade). Postura e cartas
+              são de graça. 3) Estilo da casa: a cada rodada o time treina o estilo e a formação do Plano A (sobem{' '}
+              {TREINO.ganho} pontos; o Estrategista {TREINO.ganho * 2}) e esquece um pouco o resto (caem {TREINO.perda}). Um
+              estilo bem treinado vale até +{(((TREINO.teto - 50) / 10) * TREINO.pontosPorDez).toFixed(1).replace('.', ',')}{' '}
+              em tudo; um esquecido, até {(((TREINO.piso - 50) / 10) * TREINO.pontosPorDez).toFixed(1).replace('.', ',')}. Assim o
+              counter perfeito que o time nunca treinou pode render menos que o seu plano de sempre.
+            </Topico>
+            <Topico titulo="Encaixe: formação e estilo">
+              Cada formação tem escolhas que combinam (✓ verde nos botões) e que não combinam (✗ vermelho): 4-4-2 gosta de
+              Jogo Direto e Linha Baixa e sofre insistindo pelo centro; 4-3-3 gosta de Pelas Pontas e Pressão Alta e não de
+              Retranca; 4-2-3-1 gosta de Posse e Foco no Centro e não de Jogo Direto; 3-5-2 gosta de Posse e Contra-ataque e
+              não de Pelas Pontas; 5-4-1 gosta de Retranca, Linha Baixa e Contra-ataque e não de Pressão Alta nem de Tudo ou
+              Nada. Cada escolha que combina vale +1 em tudo e cada uma que não combina −1 (de −2 a +2). O quadro Plano de jogo
+              da Prancheta mostra o selo (Ótimo, Bom, Neutro ou Ruim), o porquê e o treino do time. As formações também se
+              enfrentam: o 3-5-2 sobra no meio contra 4-4-2 e 5-4-1, mas deixa as costas dos alas para o Contra-ataque; três
+              zagueiros sofrem para sair contra o 4-3-3 na Pressão Alta.
             </Topico>
             <Topico titulo="Fora de posição">
               Cada jogador rende conforme os atributos que a vaga pede, vezes a familiaridade:{' '}

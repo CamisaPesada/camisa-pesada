@@ -148,6 +148,9 @@ export const REGRAS_CONFRONTO: ReadonlyArray<{
   { id: 'aereoFoco', quando: (a, d) => a.estilo !== 'pelas_pontas' && a.foco === 'pontas' && tresZagueiros(d), peso: -0.5, ataque: 'Com 3 zagueiros eles fecham a área para as suas jogadas pelas pontas.', defesa: 'Seus 3 zagueiros fecham a área para as jogadas deles pelas pontas.' },
   { id: 'areaLotada', quando: (a, d) => a.estilo === 'jogo_direto' && d.linha === 'baixa', peso: -0.5, ataque: 'A área lotada deles corta as suas bolas longas.', defesa: 'Sua Linha Baixa lota a área contra as bolas longas deles.' },
   { id: 'sobeOTime', quando: (a, d) => a.estilo === 'contra_ataque' && (d.postura === 'ofensivo' || d.postura === 'tudo_ou_nada'), peso: 1, ataque: 'Eles subiram o time: o campo fica aberto para o seu Contra-ataque.', defesa: 'Com o time todo no ataque você fica exposto ao Contra-ataque deles.' },
+  { id: 'meioDeCinco', quando: (a, d) => a.formacao === '3-5-2' && (d.formacao === '4-4-2' || d.formacao === '5-4-1'), peso: 0.5, ataque: 'Cinco no meio contra quatro: sempre sobra alguém livre para tocar.', defesa: 'Seu meio de 4 fica em inferioridade contra os 5 deles.' },
+  { id: 'costasDosAlas', quando: (a, d) => a.estilo === 'contra_ataque' && d.formacao === '3-5-2', peso: 0.5, ataque: 'Os alas deles sobem e deixam as costas livres para o seu Contra-ataque.', defesa: 'As costas dos seus alas ficam livres para o Contra-ataque deles.' },
+  { id: 'saidaDeTres', quando: (a, d) => tresZagueiros(a) && d.formacao === '4-3-3' && d.marcacao === 'pressao_alta', peso: -0.5, ataque: 'Seus 3 zagueiros encaram os 3 atacantes deles na pressão: a saída sai apertada.', defesa: 'Seus 3 atacantes na pressão apertam a saída de 3 zagueiros deles.' },
   { id: 'donoDaBola', quando: (a, d) => a.estilo === 'posse' && d.estilo === 'contra_ataque' && d.linha !== 'baixa', peso: 0.5, ataque: 'Eles abrem mão da bola: sua Posse dita o ritmo e chega mais.', defesa: 'Esperando o rival sem Linha Baixa, a Posse deles dita o ritmo.' },
 ]
 
@@ -160,14 +163,35 @@ export function vantagemNoConfronto(ataque: Tatica, defesa: Tatica): number {
  * Leitura do duelo tatico: o que o MEU plano ganha e perde contra o plano do rival (mesma tabela do
  * motor). Usado na Prancheta ao vivo, onde o tecnico ve a tatica do rival.
  */
-export function lerConfronto(meu: Tatica, rival: Tatica): LeituraTatica & { saldo: number } {
+export function lerConfronto(meu: Tatica, rival: Tatica, ocultas: readonly PecaLida[] = []): LeituraTatica & { saldo: number } {
   const fortes: string[] = []
   const riscos: string[] = []
+  let saldo = 0
+  // Com pecas do rival ainda nao lidas, so conta o que vale para QUALQUER valor delas (nada vaza)
+  const possiveis = completarPlano(rival, ocultas)
+  const sempre = (f: (rv: Tatica) => boolean) => possiveis.every(f)
   for (const r of REGRAS_CONFRONTO) {
-    if (r.quando(meu, rival)) (r.peso > 0 ? fortes : riscos).push(r.ataque)
-    if (r.quando(rival, meu)) (r.peso > 0 ? riscos : fortes).push(r.defesa.replace('{estilo}', NOME_ESTILO[rival.estilo]))
+    if (sempre((rv) => r.quando(meu, rv))) {
+      ;(r.peso > 0 ? fortes : riscos).push(r.ataque)
+      saldo += r.peso * PONTOS_CONFRONTO
+    }
+    if (sempre((rv) => r.quando(rv, meu))) {
+      ;(r.peso > 0 ? riscos : fortes).push(r.defesa.replace('{estilo}', ocultas.includes('estilo') ? 'jogo' : NOME_ESTILO[rival.estilo]))
+      saldo -= r.peso * PONTOS_CONFRONTO
+    }
   }
-  return { fortes, riscos, saldo: vantagemNoConfronto(meu, rival) - vantagemNoConfronto(rival, meu) }
+  return { fortes, riscos, saldo }
+}
+
+/** Pecas do plano que o auxiliar precisa observar para ler (formacao e postura se veem na hora). */
+export type PecaLida = 'estilo' | 'linha' | 'marcacao' | 'foco'
+const VALORES_DA_PECA: Readonly<Record<PecaLida, readonly string[]>> = { estilo: ESTILOS, linha: LINHAS, marcacao: MARCACOES, foco: FOCOS }
+
+/** Todos os planos possiveis trocando as pecas ocultas (no maximo 4 x 3 x 3 x 3). */
+function completarPlano(t: Tatica, ocultas: readonly PecaLida[]): Tatica[] {
+  let planos: Tatica[] = [t]
+  for (const p of ocultas) planos = planos.flatMap((pl) => VALORES_DA_PECA[p].map((v) => ({ ...pl, [p]: v }) as Tatica))
+  return planos
 }
 
 /**
@@ -175,8 +199,8 @@ export function lerConfronto(meu: Tatica, rival: Tatica): LeituraTatica & { sald
  * mais melhora o saldo do duelo tatico. Nada muda se a melhora for menor que meio counter. A IA usa no
  * intervalo, como um tecnico que le o jogo (o tecnico humano ve a mesma leitura na Prancheta ao vivo).
  */
-export function melhorResposta(meu: Tatica, rival: Tatica): Partial<Tatica> | null {
-  const atual = lerConfronto(meu, rival).saldo
+export function melhorResposta(meu: Tatica, rival: Tatica, ocultas: readonly PecaLida[] = []): Partial<Tatica> | null {
+  const atual = lerConfronto(meu, rival, ocultas).saldo
   let melhor: { mudanca: Partial<Tatica>; saldo: number } | null = null
   const opcoes: Partial<Tatica>[] = [
     ...ESTILOS.map((estilo) => ({ estilo })),
@@ -185,7 +209,7 @@ export function melhorResposta(meu: Tatica, rival: Tatica): Partial<Tatica> | nu
     ...FOCOS.map((foco) => ({ foco })),
   ]
   for (const mudanca of opcoes) {
-    const saldo = lerConfronto({ ...meu, ...mudanca }, rival).saldo
+    const saldo = lerConfronto({ ...meu, ...mudanca }, rival, ocultas).saldo
     if (saldo > (melhor?.saldo ?? atual)) melhor = { mudanca, saldo }
   }
   return melhor && melhor.saldo - atual >= PONTOS_CONFRONTO / 2 ? melhor.mudanca : null

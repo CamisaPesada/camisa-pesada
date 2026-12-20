@@ -3,6 +3,7 @@ import type { Arquetipo, Posicao, TracoRPG } from '../../tipos/dominio'
 import type { FichaAtributos } from '../atributos'
 import type { Clima } from '../estadio/clima'
 import type { Tatica } from './tatica'
+import type { TreinoTatico } from './planoDeJogo'
 import type { EscolhaApagao, EventoEspecialDoJogo } from './eventosEspeciais'
 import type { EscolhaBatedor, EscolhaGoleiro, HistoricoPenaltis, MindGame, ResultadoCobranca } from './penaltis'
 
@@ -67,6 +68,8 @@ export interface TimePartida {
   moral: number
   /** 0 a 100. */
   entrosamento: number
+  /** Estilo da casa: treino de cada estilo e formacao (sem historico = IA treina o proprio plano; tecnico sem treino fica neutro). */
+  treino?: TreinoTatico | null
   /** Ate 3 planos (slots); o primeiro e o que comeca o jogo. */
   planos: Tatica[]
   /** 11 titulares na ordem das vagas da formacao do plano 1. */
@@ -95,6 +98,8 @@ export interface ContextoPartida {
   soPenaltis?: boolean
   /** Ritual Bicho Dobrado de cada lado: +4% em velocidade, aceleracao e finalizacao no 1o tempo. */
   bichoDobrado?: [boolean, boolean]
+  /** Ritual Treino Secreto de cada lado: o auxiliar do rival le o plano deste time mais devagar. */
+  treinoSecreto?: [boolean, boolean]
   /** Evento Aleatorio de Partida sorteado antes do jogo (no maximo 1), ja com a decisao do tecnico. */
   eventoEspecial?: EventoEspecialDoJogo | null
 }

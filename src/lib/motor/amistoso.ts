@@ -9,6 +9,7 @@ import { FORMACOES, type Formacao } from '../prancheta'
 import { escalarNaFormacao, melhorFormacao, rendimento, type JogadorDisponivel } from './escalacao'
 import { fichaEvoluida, fichaSintetica } from './jogador'
 import { TATICA_PADRAO, lerTatica, type Tatica } from './tatica'
+import { lerTreino } from './planoDeJogo'
 import { uniformesParecidos } from '../uniforme'
 import { condicaoDe, disponivelParaJogo } from '../temporada/condicao'
 import { AUXILIAR_PADRAO, type Auxiliar, type Batedores, type ContextoPartida, type JogadorPartida, type RegraTroca, type TimePartida } from './tipos'
@@ -230,6 +231,7 @@ export function montarTime(clube: Clube, elenco: readonly JogadorPartida[], opco
     arquetipo: clube.arquetipo,
     moral: clube.moral,
     entrosamento: clube.entrosamento,
+    treino: clube.treino ? lerTreino(clube.treino) : null,
     planos,
     titulares,
     reservas,

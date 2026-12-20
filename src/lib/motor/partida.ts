@@ -45,6 +45,7 @@ import {
   type EscolhaBatedor,
   type EscolhaGoleiro,
 } from './penaltis'
+import { encaixeDoPlano, LEITURA, nivelDaLeitura, PECAS_LIDAS, pontosDoTreino, ritmoDeLeitura, treinoDaIA, type LeituraDoRival, type PecaLida, type TreinoTatico } from './planoDeJogo'
 import { EFEITOS_TATICA, lerConfronto, lerTatica, melhorResposta, NOME_ESTILO, NOME_FOCO, NOME_LINHA, NOME_MARCACAO, NOME_POSTURA, vantagemNoConfronto, type Tatica } from './tatica'
 import type {
   Batedores,
@@ -101,6 +102,12 @@ export const BALANCEAMENTO_MOTOR = {
   copero: { grande: 3, contraZona: -2 },
   carta: { duracao: 10, cargasPorTempo: 3, blitz: 10, anular: 12, chuveirinho: 6, ceraSemLance: 0.45 },
   /**
+   * Custo de trocar o plano (estilo, linha, marcacao, foco ou formacao) com a bola rolando: o time se
+   * reorganiza e perde `pontos` em tudo por `minutos`; trocas seguidas somam ate o `teto`. No vestiario
+   * (intervalo) custa a metade; antes do apito e de graca. Postura e cartas nao custam.
+   */
+  trocaDePlano: { pontos: 3, minutos: 10, teto: 6, noIntervalo: 0.5 },
+  /**
    * Marcacao individual (Prancheta ao vivo). O marcado perde pontos em tudo (o marcador bom tira mais) e
    * recebe menos a bola; em troca o marcador deixa a zona dele (vale menos na defesa do setor) e cansa mais.
    * Dobrar tira mais do marcado e abre mais espaco para os outros. Chegar junto tira ainda mais, cansa e
@@ -124,6 +131,14 @@ export const BALANCEAMENTO_MOTOR = {
 } as const
 
 const B = BALANCEAMENTO_MOTOR
+
+/** Nome de uma peca lida do plano para a narracao ("Contra-ataque", "linha alta"...). */
+function nomeDaPecaLida(p: PecaLida, v: string): string {
+  if (p === 'estilo') return NOME_ESTILO[v as keyof typeof NOME_ESTILO] ?? v
+  if (p === 'linha') return `linha ${(NOME_LINHA[v as keyof typeof NOME_LINHA] ?? v).toLowerCase()}`
+  if (p === 'marcacao') return `marcação ${(NOME_MARCACAO[v as keyof typeof NOME_MARCACAO] ?? v).toLowerCase()}`
+  return `foco ${(NOME_FOCO[v as keyof typeof NOME_FOCO] ?? v).toLowerCase()}`
+}
 
 // ---------------------------------------------------------------- estado interno
 
@@ -225,6 +240,14 @@ export interface Motor {
   emCampo(time: Lado): ReadonlyArray<Readonly<EmCampoPublico>>
   banco(time: Lado): readonly JogadorPartida[]
   tatica(time: Lado): Tatica
+  /** O que o auxiliar deste time ja leu do plano do rival (neblina tatica). */
+  leituraDoRival(time: Lado): LeituraDoRival
+  /** Time se reorganizando depois de trocar o plano: pontos a menos em tudo e ate que minuto (null = nada). */
+  ajuste(time: Lado): { pontos: number; ate: number } | null
+  /** Pontos em tudo pelo encaixe do plano na formacao e pelo treino do plano (estilo da casa). */
+  planoDeJogo(time: Lado): { encaixe: number; treino: number }
+  /** Treino (estilo da casa) com que o time entrou em campo (null = sem historico). */
+  treino(time: Lado): TreinoTatico | null
   /** Capitao e batedores valendo agora (a Prancheta ao vivo muda so para este jogo). */
   batedores(time: Lado): Batedores
   /** Marcacao individual que o time faz agora (null = nenhuma). */
@@ -395,6 +418,49 @@ export function criarMotor(times: [TimePartida, TimePartida], ctx: ContextoParti
   }
   const t: [TimeVivo, TimeVivo] = [montarTime(times[0], 0), montarTime(times[1], 1)]
   const outro = (l: Lado): Lado => (l === 0 ? 1 : 0)
+
+  // ------------------------------------------------------------ plano de jogo (travas do counter)
+  // Estilo da casa: o tecnico usa o treino salvo do clube; a IA treinou o proprio plano.
+  const treinos = ([0, 1] as const).map((l) => times[l].treino ?? (times[l].controle === 'ia' ? treinoDaIA(t[l].tatica) : null))
+  const pontosPlano: [number, number] = [0, 0]
+  const recalcularPlano = (l: Lado) => {
+    pontosPlano[l] = encaixeDoPlano(t[l].tatica).pontos + pontosDoTreino(treinos[l], t[l].tatica)
+  }
+  recalcularPlano(0)
+  recalcularPlano(1)
+  /** Time se reorganizando depois de trocar o plano. */
+  const ajuste: [{ pontos: number; ate: number } | null, { pontos: number; ate: number } | null] = [null, null]
+  const ajusteAgora = (l: Lado) => {
+    const a = ajuste[l]
+    return a && minuto < a.ate ? a : null
+  }
+  /** Minuto em que cada peca do plano de cada time mudou pela ultima vez (a leitura do rival recomeca). */
+  const mudouEm = ([0, 1] as const).map(() => Object.fromEntries(PECAS_LIDAS.map((p) => [p, 0])) as Record<PecaLida, number>)
+  const ritmoLeitura = ([0, 1] as const).map((l) => {
+    const xi = t[l].emCampo
+    const decisao = xi.length ? xi.reduce((s2, p) => s2 + p.j.ficha.decisaoTatica, 0) / xi.length : 60
+    return ritmoDeLeitura({ olheiro: times[l].arquetipo === 'olheiro', rivalTreinoSecreto: !!ctx.treinoSecreto?.[outro(l)], decisaoTaticaMedia: decisao })
+  })
+  /** O que o auxiliar do time `o` ja leu do plano do rival. */
+  const leituraDoRival = (o: Lado): LeituraDoRival => {
+    const r2 = outro(o)
+    const tr = t[r2].tatica
+    const pecas = Object.fromEntries(
+      PECAS_LIDAS.map((p) => {
+        const vendo = minuto - mudouEm[r2][p]
+        const nivel = nivelDaLeitura(vendo, ritmoLeitura[o])
+        const alvo = nivel === 'oculto' ? LEITURA.palpite : LEITURA.certeza
+        return [p, { nivel, valor: nivel === 'oculto' ? null : tr[p], faltam: nivel === 'certeza' ? 0 : Math.max(1, Math.ceil(alvo * ritmoLeitura[o] - vendo)) }]
+      }),
+    ) as LeituraDoRival['pecas']
+    return { formacao: tr.formacao, postura: tr.postura, pecas }
+  }
+  /** Pecas do plano rival que o auxiliar ainda nao confirmou. */
+  const naoConfirmadas = (o: Lado): PecaLida[] => {
+    const l2 = leituraDoRival(o)
+    return PECAS_LIDAS.filter((p) => l2.pecas[p].nivel !== 'certeza')
+  }
+  const confirmadasAntes: [Set<PecaLida>, Set<PecaLida>] = [new Set(), new Set()]
   const ativos = (l: Lado) => t[l].emCampo.filter((p) => !p.expulso && !p.saiu && !p.lesionado)
 
   // ------------------------------------------------------------ evento aleatorio de partida
@@ -553,6 +619,9 @@ export function criarMotor(times: [TimePartida, TimePartida], ctx: ContextoParti
     let b = ((tv.moral - 70) / 10) * B.moral.pontosPorDez + ((tv.base.entrosamento - 50) / 10) * B.entrosamento.pontosPorDez
     if (l === 0 && !ataqueApagado(l)) b += ctx.bonusMandante * 65
     if (metade() === 1 && tv.prelecao === 'corrigir') b += 1
+    b += pontosPlano[l]
+    const aj = ajusteAgora(l)
+    if (aj) b -= aj.pontos
     return b
   }
 
@@ -1327,7 +1396,16 @@ export function criarMotor(times: [TimePartida, TimePartida], ctx: ContextoParti
   }
 
   /** Decisoes automaticas: IA (clubes da IA) e Auxiliar Tecnico (regras do tecnico humano). */
-  const iaLeuOJogo: [boolean, boolean] = [false, false]
+  const iaLeuOJogo: [number, number] = [0, 0]
+  /** A IA le o duelo so com o que o auxiliar dela ja confirmou do plano do rival (neblina). */
+  const iaResponde = (l: Lado, vestiario: boolean) => {
+    const tv = t[l]
+    const rival = t[outro(l)].tatica
+    const ocultas = naoConfirmadas(l)
+    if (lerConfronto(tv.tatica, rival, ocultas).saldo >= 0) return
+    const resposta = melhorResposta(tv.tatica, rival, ocultas)
+    if (resposta) mudarTatica(l, resposta, vestiario)
+  }
   const decisoes = () => {
     for (const l of [0, 1] as const) {
       const tv = t[l]
@@ -1344,10 +1422,14 @@ export function criarMotor(times: [TimePartida, TimePartida], ctx: ContextoParti
       })
       if (ia) {
         // No 2o tempo a IA le o duelo tatico: se esta levando a pior, troca a peca do plano que o rival castiga
-        if (fase === 'segundo_tempo' && !iaLeuOJogo[l]) {
-          iaLeuOJogo[l] = true
-          const resposta = lerConfronto(tv.tatica, t[outro(l)].tatica).saldo < 0 ? melhorResposta(tv.tatica, t[outro(l)].tatica) : null
-          if (resposta) mudarTatica(l, resposta)
+        // (no vestiario, saindo para o 2o tempo, e de novo aos 70')
+        if (fase === 'segundo_tempo' && iaLeuOJogo[l] === 0) {
+          iaLeuOJogo[l] = 1
+          iaResponde(l, true)
+        }
+        if (fase === 'segundo_tempo' && minuto === 70 && iaLeuOJogo[l] === 1) {
+          iaLeuOJogo[l] = 2
+          iaResponde(l, false)
         }
         if (minuto === 65 && dif < 0) mudarTatica(l, { postura: 'ofensivo' })
         if (minuto === 80 && dif === -1) mudarTatica(l, { postura: 'tudo_ou_nada' })
@@ -1376,26 +1458,43 @@ export function criarMotor(times: [TimePartida, TimePartida], ctx: ContextoParti
     }
   }
 
-  const mudarTatica = (l: Lado, parcial: Partial<Tatica>) => {
+  /** `vestiario`: a troca foi feita com o time parado (intervalo), custa menos. */
+  const mudarTatica = (l: Lado, parcial: Partial<Tatica>, vestiario = false) => {
     const tv = t[l]
-    const nova = lerTatica({ ...tv.tatica, ...parcial })
-    const mudouFormacao = nova.formacao !== tv.tatica.formacao
+    const antiga = tv.tatica
+    const nova = lerTatica({ ...antiga, ...parcial })
+    const mudouFormacao = nova.formacao !== antiga.formacao
+    const pecasMudadas = PECAS_LIDAS.filter((p) => nova[p] !== antiga[p])
     tv.tatica = nova
     if (mudouFormacao) reposicionar(l)
-    const detalhe = parcial.postura
-      ? NOME_POSTURA[parcial.postura]
-      : parcial.formacao
-        ? `formação ${parcial.formacao}`
-        : parcial.estilo
-          ? `estilo ${NOME_ESTILO[parcial.estilo]}`
-          : parcial.linha
-            ? `linha ${NOME_LINHA[parcial.linha].toLowerCase()}`
-            : parcial.marcacao
-              ? `marcação ${NOME_MARCACAO[parcial.marcacao].toLowerCase()}`
-              : parcial.foco
-                ? `foco ${NOME_FOCO[parcial.foco].toLowerCase()}`
-                : 'novas instruções'
+    // Custo de troca: o time precisa se reorganizar (antes do apito e de graca)
+    if ((mudouFormacao || pecasMudadas.length) && fase !== 'pre_jogo') {
+      const C = B.trocaDePlano
+      const custo = C.pontos * (vestiario || fase === 'intervalo' || fase === 'intervalo_prorrogacao' ? C.noIntervalo : 1)
+      ajuste[l] = { pontos: Math.min(C.teto, (ajusteAgora(l)?.pontos ?? 0) + custo), ate: minuto + C.minutos }
+    }
+    for (const p of pecasMudadas) {
+      mudouEm[l][p] = minuto
+      confirmadasAntes[outro(l)].delete(p)
+    }
+    recalcularPlano(l)
+    // A torcida (e o rival) ve a formacao e a postura; o resto do plano so o auxiliar do rival le com o tempo
+    const visivel = [parcial.postura && parcial.postura !== antiga.postura ? NOME_POSTURA[parcial.postura] : null, mudouFormacao ? `formação ${nova.formacao}` : null].filter(Boolean)
+    const detalhe = visivel.length ? visivel.join(', ') + (pecasMudadas.length ? ' e novas instruções' : '') : 'novas instruções'
     evento('tatica', l, dizer('tatica', { time: tv.base.nome, detalhe }), null, null, bola)
+  }
+
+  /** Narracao quando o auxiliar de um tecnico confirma pecas do plano do rival. */
+  const narrarLeituras = () => {
+    for (const o of [0, 1] as const) {
+      if (t[o].base.controle === 'ia') continue
+      const l2 = leituraDoRival(o)
+      const novas = PECAS_LIDAS.filter((p) => l2.pecas[p].nivel === 'certeza' && !confirmadasAntes[o].has(p))
+      if (!novas.length) continue
+      for (const p of novas) confirmadasAntes[o].add(p)
+      const nomes = novas.map((p) => nomeDaPecaLida(p, l2.pecas[p].valor ?? ''))
+      evento('lance', o, `Leitura do auxiliar do ${t[o].base.nome}: o ${t[outro(o)].base.nome} joga com ${nomes.join(', ')}.`, null, null, bola)
+    }
   }
 
   const trocarPlano = (l: Lado, plano: number) => {
@@ -1612,6 +1711,7 @@ export function criarMotor(times: [TimePartida, TimePartida], ctx: ContextoParti
     drenar()
     sortearLesoes()
     decisoes()
+    narrarLeituras()
     if (especialNoMinuto()) return
     posse = disputaDePosse()
     t[posse].stats.posseMinutos++
@@ -1941,6 +2041,13 @@ export function criarMotor(times: [TimePartida, TimePartida], ctx: ContextoParti
     emCampo: (l) => t[l].emCampo.filter((p) => !p.saiu).map(publico),
     banco: (l) => t[l].banco,
     tatica: (l) => t[l].tatica,
+    leituraDoRival: (l) => leituraDoRival(l),
+    ajuste: (l) => {
+      const a = ajusteAgora(l)
+      return a ? { ...a } : null
+    },
+    treino: (l) => treinos[l],
+    planoDeJogo: (l) => ({ encaixe: encaixeDoPlano(t[l].tatica).pontos, treino: pontosDoTreino(treinos[l], t[l].tatica) }),
     batedores: (l) => t[l].base.batedores,
     marcacao: (l) => {
       const m = marcacaoValendo(l)
