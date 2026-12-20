@@ -7,6 +7,8 @@
 import type { AtributoVisivel } from '../atributos'
 import { criarRng, hashSeed } from '../prng'
 import type { ContextoPartida, JogadorPartida, Lado, TimePartida } from '../motor/tipos'
+import { bonusDaFesta, custoFesta, EVENTOS_ESPECIAIS, eventoDoJogo, sortearEventoEspecial, type EventoDePreJogo, type PlanoEventoEspecial } from '../motor/eventosEspeciais'
+import { FATOR_CASA } from '../estadio/clima'
 import type { Divisao, Posicao } from '../../tipos/dominio'
 
 // ---------------------------------------------------------------- viagem
@@ -120,6 +122,8 @@ export interface PreparoDoClube {
   transporte: Transporte | null
   ritual: Ritual | null
   coletiva: Coletiva | null
+  /** Resposta ao evento do pre-jogo (Festa da Torcida ou Churrasco); null = nao respondeu. */
+  evento?: { id: EventoDePreJogo; aceito: boolean } | null
 }
 
 export interface DadosPreJogo {
@@ -131,6 +135,10 @@ export interface DadosPreJogo {
   classico: boolean
   /** Posicoes com idolo Auxiliar Tecnico em cada clube. */
   idolos: [readonly Posicao[], readonly Posicao[]]
+  /** Clubes com tecnico (o Evento Aleatorio de Partida e de um deles). */
+  humanos?: readonly [boolean, boolean]
+  /** Niveis do estadio do mandante (o apagao e o caramelo so acontecem nos pequenos). */
+  estadioMandante?: { iluminacao: number; arquibancada: number }
 }
 
 const ajustarEnergia = (j: JogadorPartida, delta: number): JogadorPartida => ({ ...j, energia: Math.max(0, Math.min(100, j.energia + delta)) })
@@ -202,12 +210,45 @@ export function aplicarPreJogo(times: readonly [TimePartida, TimePartida], ctx: 
   }
   const importancia = d.classico && ctx.importancia === 'normal' ? 'classico' : ctx.importancia
   if (importancia === 'classico') avisos.unshift(`CLÁSSICO! ${novos[0].sigla} x ${novos[1].sigla}: rivalidade em jogo, nervos à flor da pele.`)
-  return { times: novos, ctx: { ...ctx, importancia, bichoDobrado: bicho[0] || bicho[1] ? bicho : undefined }, avisos }
+  // Evento Aleatorio de Partida (no maximo 1): sorteado pela seed, com a resposta do tecnico
+  let bonus = ctx.bonusMandante
+  const plano = d.humanos && d.estadioMandante ? planoDoEvento(d.seed, { humanos: d.humanos, horario: ctx.clima.horario, importancia, estadioMandante: d.estadioMandante, soPenaltis: ctx.soPenaltis }) : null
+  const resposta = plano ? d.preparos[plano.lado]?.evento : null
+  const evento = eventoDoJogo(plano, resposta && resposta.id === plano?.id ? resposta.aceito : null)
+  if (evento?.id === 'festa_torcida' && evento.aceito) {
+    // A festa soma no mando, sem passar do teto do Fator Casa (+5%)
+    bonus = Math.min(FATOR_CASA.teto, bonus + bonusDaFesta(evento))
+    avisos.push(`${novos[0].sigla}: a diretoria patrocinou a festa da torcida.`)
+  }
+  if (evento?.id === 'churrasco' && evento.aceito) {
+    const l = evento.lado
+    novos[l].moral = limitar(novos[l].moral + EVENTOS_ESPECIAIS.churrasco.moral)
+    novos[l].entrosamento = limitar(novos[l].entrosamento + EVENTOS_ESPECIAIS.churrasco.entrosamento)
+    avisos.push(`${novos[l].sigla}: churrasco de confraternização na concentração (+${EVENTOS_ESPECIAIS.churrasco.moral} de moral e +${EVENTOS_ESPECIAIS.churrasco.entrosamento} de entrosamento).`)
+  }
+  return { times: novos, ctx: { ...ctx, importancia, bonusMandante: bonus, bichoDobrado: bicho[0] || bicho[1] ? bicho : undefined, eventoEspecial: evento }, avisos }
+}
+
+/** Evento Aleatorio de Partida de um jogo oficial (o card do pre-jogo e a partida usam a mesma conta). */
+export function planoDoEvento(
+  seed: number,
+  o: { humanos: readonly [boolean, boolean]; horario: 'dia' | 'entardecer' | 'noite'; importancia: ContextoPartida['importancia']; estadioMandante: { iluminacao: number; arquibancada: number }; soPenaltis?: boolean },
+): PlanoEventoEspecial | null {
+  return sortearEventoEspecial(seed, {
+    humanos: o.humanos,
+    horario: o.horario,
+    importancia: o.importancia,
+    iluminacaoMandante: o.estadioMandante.iluminacao,
+    arquibancadaMandante: o.estadioMandante.arquibancada,
+    oficial: true,
+    soPenaltis: o.soPenaltis,
+  })
 }
 
 // ---------------------------------------------------------------- custos e regras de escolha
 
 export interface CustoPreJogo {
+  /** A Festa da Torcida entra como 'ritual' (mesma linha do extrato "Viagens e rituais"). */
   tipo: 'viagem' | 'ritual'
   descricao: string
   /** Valor positivo a pagar. */
@@ -222,6 +263,7 @@ export function custosDoPreJogo(o: { visitante: boolean; km: number; divisao: Di
     custos.push({ tipo: 'viagem', descricao: `Viagem: ${TRANSPORTES[t].nome} (${o.km} km)`, valor: custoViagem(t, o.km) })
   }
   if (o.preparo?.ritual === 'bicho_dobrado') custos.push({ tipo: 'ritual', descricao: 'Ritual: Bicho Dobrado', valor: custoBicho(o.divisao) })
+  if (!o.visitante && o.preparo?.evento?.id === 'festa_torcida' && o.preparo.evento.aceito) custos.push({ tipo: 'ritual', descricao: 'Festa da Torcida', valor: custoFesta(o.divisao) })
   return custos
 }
 
@@ -237,6 +279,9 @@ export const MSG_PRE_JOGO = {
   legadoFechado: 'O legado é decidido no fim da temporada.',
   legadoSemIdolo: 'Só ídolos com 4 temporadas ou mais no clube, marcados para se aposentar, ganham legado.',
   legadoAuxiliarRepetido: 'O clube já tem um Auxiliar Técnico ídolo nesta posição.',
+  eventoInvalido: 'Evento inválido.',
+  festaSoMandante: 'A festa da torcida é do mandante.',
+  semCaixaFesta: 'Sem caixa para patrocinar a festa.',
 } as const
 
 /** Tudo que a tela precisa saber da partida para validar a escolha (preparo_salvar no banco). */
@@ -280,6 +325,7 @@ export function lerPreparo(v: unknown): PreparoDoClube | null {
     transporte: ehDe(LISTA_TRANSPORTES, o.transporte) ? o.transporte : null,
     ritual: ehDe(LISTA_RITUAIS, o.ritual) ? o.ritual : null,
     coletiva: ehDe(LISTA_COLETIVAS, o.coletiva) ? o.coletiva : null,
+    evento: (o.evento === 'festa_torcida' || o.evento === 'churrasco') && typeof o.evento_aceito === 'boolean' ? { id: o.evento, aceito: o.evento_aceito } : null,
   }
 }
 
@@ -294,7 +340,7 @@ export function lerPreparosDoJogo(v: unknown): PreparosDoJogo {
   }
 }
 
-export const PREPARO_VAZIO: PreparoDoClube = { transporte: null, ritual: null, coletiva: null }
+export const PREPARO_VAZIO: PreparoDoClube = { transporte: null, ritual: null, coletiva: null, evento: null }
 
 /** Os dois clubes sao rivais? */
 export function saoRivais(rivalidades: ReadonlyArray<{ clubeAId: string; clubeBId: string }>, a: string, b: string): boolean {
@@ -371,12 +417,12 @@ export interface ExtrasDoPreJogo {
   legado: ReadonlyArray<{ clubeId: string; tipo: string; posicao: Posicao }>
 }
 
-export function dadosPreJogoDe(
-  seed: number,
-  clubes: readonly [{ id: string; lat: number; lng: number }, { id: string; lat: number; lng: number }],
-  e: ExtrasDoPreJogo,
-): DadosPreJogo {
+type ClubeDoPreJogo = { id: string; lat: number; lng: number; donoId?: string | null; estadio?: { iluminacao: number; arquibancada: number } }
+
+export function dadosPreJogoDe(seed: number, clubes: readonly [ClubeDoPreJogo, ClubeDoPreJogo], e: ExtrasDoPreJogo): DadosPreJogo {
   return {
+    humanos: [!!clubes[0].donoId, !!clubes[1].donoId],
+    estadioMandante: clubes[0].estadio ? { iluminacao: clubes[0].estadio.iluminacao, arquibancada: clubes[0].estadio.arquibancada } : undefined,
     seed,
     km: distanciaKm(clubes[0], clubes[1]),
     preparos: [e.preparos?.mandante ?? null, e.preparos?.visitante ?? null],

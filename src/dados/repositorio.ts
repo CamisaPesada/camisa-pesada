@@ -5,6 +5,7 @@ import type { NivelPeneira, PeneiraDoClube, PropostaTroca } from '../lib/mercado
 import type { RespostaAoVivo } from './aoVivoLocal'
 import type { Comando } from '../lib/motor/tipos'
 import type { PreparoDoClube, PreparosDoJogo } from '../lib/temporada/preJogo'
+import type { EventoDePreJogo } from '../lib/motor/eventosEspeciais'
 import type {
   Arquetipo,
   Clube,
@@ -163,6 +164,8 @@ export interface Repositorio {
   /** Viagem, ritual e coletiva da partida: o meu sempre, o do rival so depois do apito. */
   preparosDoJogo(partidaId: string): Promise<PreparosDoJogo>
   salvarPreparo(partidaId: string, preparo: PreparoDoClube): Promise<void>
+  /** Resposta ao Evento Aleatorio de Partida do pre-jogo (Festa da Torcida ou Churrasco). */
+  responderEvento(partidaId: string, evento: EventoDePreJogo, aceito: boolean): Promise<void>
   /** Fim de temporada: o tecnico avisa que esta pronto para a temporada nova. */
   confirmarVirada(ligaId: string): Promise<void>
   /** Criador: comeca a temporada nova (aposentadorias, evolucao, acesso/rebaixamento, calendario). */

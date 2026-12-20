@@ -773,6 +773,13 @@ export function criarRepoLocal(): Repositorio {
     async preparosDoJogo(partidaId) {
       return preJogoLocal.preparosDoJogoLocal(lerBanco(), partidaId, perfilDaSessao())
     },
+    async responderEvento(partidaId, evento, aceito) {
+      const banco = lerBanco()
+      preJogoLocal.responderEventoLocal(banco, partidaId, evento, aceito, perfilDaSessao())
+      gravarBanco(banco)
+      const p = banco.partidas?.find((x) => x.id === partidaId)
+      if (p) avisarMudanca(p.ligaId)
+    },
     async salvarPreparo(partidaId, preparo) {
       const banco = lerBanco()
       preJogoLocal.salvarPreparoLocal(banco, partidaId, preparo, perfilDaSessao())

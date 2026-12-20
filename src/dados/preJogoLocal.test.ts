@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import { MSG_PRE_JOGO } from '../lib/temporada/preJogo'
 import type { Clube, Jogador, Liga, Partida } from '../tipos/dominio'
-import { escolherLegadoLocal, preparosDoJogoLocal, salvarPreparoLocal } from './preJogoLocal'
+import { escolherLegadoLocal, preparosDoJogoLocal, responderEventoLocal, salvarPreparoLocal } from './preJogoLocal'
 import type { BaseTemporadaLocal } from './temporadaLocal'
 
 const M = 1_000_000
@@ -51,8 +51,26 @@ describe('pre-jogo no modo local (igual ao banco)', () => {
     b.salasRodada = [{ ligaId: 'L', temporada: 1, rodada: 2, abertaEm: 0, comecaEm: 1, prontos: [] }]
     const p = preparosDoJogoLocal(b, 'p1', 'u1')
     expect(p.aberto).toBe(true)
-    expect(p.visitante).toEqual({ transporte: 'onibus', ritual: null, coletiva: 'mind_games' })
+    expect(p.visitante).toEqual({ transporte: 'onibus', ritual: null, coletiva: 'mind_games', evento: null })
     expect(() => salvarPreparoLocal(b, 'p1', { transporte: null, ritual: null, coletiva: null }, 'u2')).toThrow(MSG_PRE_JOGO.fechado)
+  })
+
+  it('evento do pre-jogo: festa so do mandante com caixa, junto do preparo e fechado no apito', () => {
+    const b = base(false)
+    salvarPreparoLocal(b, 'p1', { transporte: null, ritual: 'bicho_dobrado', coletiva: null }, 'u1')
+    responderEventoLocal(b, 'p1', 'festa_torcida', true, 'u1')
+    expect(preparosDoJogoLocal(b, 'p1', 'u1').mandante).toEqual({ transporte: null, ritual: 'bicho_dobrado', coletiva: null, evento: { id: 'festa_torcida', aceito: true } })
+    expect(() => responderEventoLocal(b, 'p1', 'festa_torcida', true, 'u2')).toThrow(MSG_PRE_JOGO.festaSoMandante)
+    expect(() => responderEventoLocal(b, 'p1', 'churrasco', true, 'u3')).toThrow(MSG_PRE_JOGO.soTecnicos)
+    responderEventoLocal(b, 'p1', 'churrasco', false, 'u2')
+    expect(preparosDoJogoLocal(b, 'p1', 'u2').visitante?.evento).toEqual({ id: 'churrasco', aceito: false })
+    const pobre = base(false)
+    const rec = pobre.clubes.find((c) => c.id === 'rec')
+    if (rec) rec.caixa = 0
+    expect(() => responderEventoLocal(pobre, 'p1', 'festa_torcida', true, 'u1')).toThrow(MSG_PRE_JOGO.semCaixaFesta)
+    responderEventoLocal(pobre, 'p1', 'festa_torcida', false, 'u1')
+    b.salasRodada = [{ ligaId: 'L', temporada: 1, rodada: 2, abertaEm: 0, comecaEm: 1, prontos: [] }]
+    expect(() => responderEventoLocal(b, 'p1', 'festa_torcida', false, 'u1')).toThrow(MSG_PRE_JOGO.fechado)
   })
 
   it('legado so para o idolo, no fim da temporada', () => {

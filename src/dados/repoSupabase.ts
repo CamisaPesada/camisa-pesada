@@ -1008,6 +1008,11 @@ export function criarRepoSupabase(): Repositorio {
       return lerPreparosDoJogo(data)
     },
 
+    async responderEvento(partidaId, evento, aceito) {
+      const { error } = await sb.rpc('preparo_evento', { p_partida: partidaId, p_evento: evento, p_aceito: aceito })
+      if (error) throw erroAmigavel(error)
+    },
+
     async salvarPreparo(partidaId, preparo) {
       const { error } = await sb.rpc('preparo_salvar', { p_partida: partidaId, p_transporte: preparo.transporte, p_ritual: preparo.ritual, p_coletiva: preparo.coletiva })
       if (error) throw erroAmigavel(error)

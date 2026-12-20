@@ -61,6 +61,22 @@ test('prancheta tática e amistoso ao vivo até o pós-jogo (com pênaltis se em
   await expect(page.getByRole('img', { name: /Radar de posicionamento/ })).toBeVisible()
   await page.keyboard.press('Escape')
   await expect(page.getByRole('img', { name: /Radar de posicionamento/ })).toHaveCount(0)
+  // Laboratorio (so na Previa/Modo Local): forca o visual de cada Evento Especial por cima da transmissao
+  await page.getByRole('group', { name: 'Velocidade' }).getByRole('button', { name: '1x' }).click()
+  await page.getByText('Laboratório da Transmissão (teste)').click()
+  const eventoLab = page.getByRole('group', { name: 'Evento' })
+  for (const nome of ['Fumaça', 'Bubassauro', 'Apagão', 'Caramelo + Bênção']) {
+    await eventoLab.getByRole('button', { name: nome, exact: true }).click()
+    await expect(eventoLab.getByRole('button', { name: nome, exact: true })).toHaveAttribute('aria-pressed', 'true')
+    await page.waitForTimeout(1500)
+    await captura(page, `evento-${nome.replace(/[^a-zA-Z]/g, '').toLowerCase()}`)
+    // Na fumaca e no apagao o radar some (visibilidade prejudicada); com o cachorro ele continua
+    if (nome === 'Caramelo + Bênção') await expect(radar).toBeVisible()
+    else await expect(radar).toHaveCount(0)
+  }
+  await eventoLab.getByRole('button', { name: 'Nenhum', exact: true }).click()
+  await expect(radar).toBeVisible()
+  await page.getByText('Laboratório da Transmissão (teste)').click()
   await page.getByRole('group', { name: 'Velocidade' }).getByRole('button', { name: 'Turbo' }).click()
 
   // Prancheta ao vivo (so para este jogo): troca de posicao entre dois titulares

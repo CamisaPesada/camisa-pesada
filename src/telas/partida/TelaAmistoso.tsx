@@ -19,6 +19,9 @@ import { regiaoDaUf } from '../../lib/cidades'
 import { NOME_HORARIO, NOME_TEMPO } from '../../lib/estadio/clima'
 import { contextoDoAmistoso, efeitoDoClima, forcaEstimada, jogadorParaPartida, montarTime, uniformesDoJogo, type Prancheta } from '../../lib/motor/amistoso'
 import type { Motor } from '../../lib/motor/partida'
+import { eventoDoJogo, sortearEventoEspecial } from '../../lib/motor/eventosEspeciais'
+import { efeitoDoLaboratorio, efeitoVisual } from '../../lib/transmissao/camadaEspecial'
+import { EscolhaApagao } from './EscolhaApagao'
 import { COBRANCAS_REGULARES, dossie, proximoBatedor, rodadaDaDisputa, vezDe, type Disputa } from '../../lib/motor/penaltis'
 import type { Comando, Evento, JogadorPartida, Lado, ResultadoPartida, TimePartida, TipoEvento } from '../../lib/motor/tipos'
 import { novaSeedAleatoria } from '../../lib/prng'
@@ -66,10 +69,11 @@ const COR_EVENTO: Partial<Record<TipoEvento, string>> = {
   fim: 'bg-painel-2 font-bold',
   inicio: 'bg-painel-2 font-bold',
   cobranca: 'border-l-8 border-ouro-vivo font-bold',
+  especial: 'border-l-8 border-ouro bg-ouro/15 font-bold',
 }
 
 /** Lances que ganham a legenda de TV no pe da transmissao (o gol tem o banner proprio). */
-const LEGENDA: ReadonlySet<TipoEvento> = new Set<TipoEvento>(['defesa', 'fora', 'trave', 'bloqueio', 'chance', 'falta_perigosa', 'amarelo', 'vermelho', 'penalti', 'penalti_perdido', 'lesao', 'substituicao', 'impedimento', 'escanteio'])
+const LEGENDA: ReadonlySet<TipoEvento> = new Set<TipoEvento>(['especial', 'defesa', 'fora', 'trave', 'bloqueio', 'chance', 'falta_perigosa', 'amarelo', 'vermelho', 'penalti', 'penalti_perdido', 'lesao', 'substituicao', 'impedimento', 'escanteio'])
 
 /**
  * Faixa de lance no alto do campo (Secao 7.6). Trave, defesa, falta, impedimento e penalti aparecem
@@ -116,6 +120,8 @@ type Pendencia =
   | { tipo: 'vestiario' }
   | { tipo: 'ordem' }
   | { tipo: 'penalti'; modo: 'bater' | 'defender'; batedorId: string; goleiroId: string; disputa: boolean }
+  /** Apagao do refletor: o tecnico escolhe esfriar ou pressionar no escuro. */
+  | { tipo: 'apagao' }
   | null
 
 /** O que o jogo espera do tecnico humano agora (null = a bola pode rolar). */
@@ -123,6 +129,7 @@ function pendenciaDe(m: Motor, humano: Lado): Pendencia {
   const e = m.estado()
   if (e.fase === 'pre_jogo') return { tipo: 'apito' }
   if (e.fase === 'intervalo' || e.fase === 'fim_tempo_normal' || e.fase === 'intervalo_prorrogacao') return { tipo: 'vestiario' }
+  if (e.especial?.apagaoPendente && e.especial.lado === humano) return { tipo: 'apagao' }
   if (e.penaltiPendente) {
     const p = e.penaltiPendente
     return { tipo: 'penalti', modo: p.time === humano ? 'bater' : 'defender', batedorId: p.batedorId, goleiroId: p.goleiroId, disputa: false }
@@ -263,7 +270,7 @@ export function AoVivo({ times, clubes, uniformes, ctx, chave, humano, aoSair, a
     const id = window.setTimeout(() => setDestaque(null), 6000)
     return () => window.clearTimeout(id)
   }, [destaque])
-  const [laboratorio, setLaboratorio] = useState<VisualLaboratorio>(() => ({ estadio: clubes[0].estadio, regiao: lerRegiao(regiaoDaUf(clubes[0].estado)), clima: ctx.clima }))
+  const [laboratorio, setLaboratorio] = useState<VisualLaboratorio>(() => ({ estadio: clubes[0].estadio, regiao: lerRegiao(regiaoDaUf(clubes[0].estado)), clima: ctx.clima, evento: 'nenhum' }))
   // Assistindo (jogo pela Prancheta): so o apito inicial espera; o resto o Auxiliar e o motor decidem
   const pendenciaAgora = useCallback((m: Motor): Pendencia => {
     const p = pendenciaDe(m, humano)
@@ -289,7 +296,7 @@ export function AoVivo({ times, clubes, uniformes, ctx, chave, humano, aoSair, a
   // Esperando o outro tecnico fechar o lance: nada para decidir ate o passo ser jogado
   const pendencia = emLance || sinc?.esperando ? null : pendenciaAgora(motor)
   const outroLado: Lado = humano === 0 ? 1 : 0
-  const motivoEspera = sinc?.esperando && !emLance ? (pendenciaAgora(motor)?.tipo ?? 'lance') : null
+  const motivoEspera = sinc?.esperando && !emLance ? (estado.especial?.apagaoPendente && estado.especial.lado !== humano ? 'apagao' : (pendenciaAgora(motor)?.tipo ?? 'lance')) : null
   const fichas = useMemo(() => new Map<string, JogadorPartida>([...times[0].titulares, ...times[0].reservas, ...times[1].titulares, ...times[1].reservas].map((j) => [j.id, j])), [times])
   const nomes = useMemo(() => new Map([...fichas.values()].map((j) => [j.id, j.nome])), [fichas])
 
@@ -309,6 +316,9 @@ export function AoVivo({ times, clubes, uniformes, ctx, chave, humano, aoSair, a
       else if (e.tipo === 'fim') som.apito(3)
       else if (e.tipo === 'falta' || e.tipo === 'penalti' || e.tipo === 'impedimento') som.apito(1)
       else if (e.tipo === 'defesa') som.torcida()
+      else if (e.especial === 'caramelo') som.latido()
+      else if (e.especial === 'apagao') som.apagao()
+      else if (e.especial === 'sinalizadores') som.sinalizador()
     }
   }, [revelados, emReplay])
 
@@ -371,10 +381,27 @@ export function AoVivo({ times, clubes, uniformes, ctx, chave, humano, aoSair, a
     aoTerminar(motor.resultado(), jogo.comandos())
   }, [terminouNaTela, aoTerminar, motor, jogo])
 
+  const eventos = motor.eventos()
+  // Evento Aleatorio de Partida na tela: comeca quando a narracao dele aparece (a animacao chegou la)
+  const momentoVisto = (m: Evento['especial']) => eventos.some((e) => e.especial === m && !ocultos.has(e))
+  const esp = estado.especial
+  const efeitoDoJogo = efeitoVisual(
+    esp
+      ? {
+          ...esp,
+          escuro: esp.escuro && momentoVisto('apagao'),
+          caramelo: esp.caramelo && momentoVisto('caramelo'),
+          bubassauro: esp.bubassauro && momentoVisto('bubassauro'),
+        }
+      : null,
+    momentoVisto('bencao'),
+  )
+  // Laboratorio (so na Previa): forca o visual de um evento para conferir a camada, sem mudar o jogo
+  const efeitoNaTela = ferramentasDeTeste && laboratorio.evento !== 'nenhum' ? efeitoDoLaboratorio(laboratorio.evento, humano) : efeitoDoJogo
+  const fumacaNaTela = efeitoNaTela?.fumaca ?? false
   const gol = revelados.find((e) => e.tipo === 'gol')
   const balao = [...revelados].reverse().find((e) => BALAO[e.tipo])
   const legenda = emReplay ? null : ([...revelados].reverse().find((e) => LEGENDA.has(e.tipo)) ?? null)
-  const eventos = motor.eventos()
   const narracao = eventos.filter((e) => !ocultos.has(e)).reverse().slice(0, 60)
   const siglas: [string, string] = [times[0].sigla, times[1].sigla]
   // Placar da tela: o do motor menos os gols que a animacao ainda nao mostrou
@@ -493,7 +520,7 @@ export function AoVivo({ times, clubes, uniformes, ctx, chave, humano, aoSair, a
       <div className="grid gap-3 lg:grid-cols-[1fr_330px]">
         <div className="space-y-3">
           {/* 2. Campo (transmissao 2.5D) */}
-          <TransmissaoAoVivo config={configCena} cenario2D={cenario} camera={emReplay ? 'bola' : camera} desenhoRef={jogo.desenhoRef} radar={penalti || revelacaoVisivel ? null : coresRadar} destaque={destaque?.id ?? null} rotulo={`Campo: ${siglas[0]} ${placar[0]} x ${placar[1]} ${siglas[1]}`}>
+          <TransmissaoAoVivo config={configCena} cenario2D={cenario} camera={emReplay ? 'bola' : camera} desenhoRef={jogo.desenhoRef} radar={penalti || revelacaoVisivel || fumacaNaTela || efeitoNaTela?.escuro ? null : coresRadar} destaque={destaque?.id ?? null} especial={emReplay ? null : efeitoNaTela} rotulo={`Campo: ${siglas[0]} ${placar[0]} x ${placar[1]} ${siglas[1]}`}>
             {emReplay && <span className="titulo-pixel pointer-events-none absolute right-2 top-2 bg-perigo-vivo px-2 text-[22px] text-white drop-shadow-[2px_2px_0_#000]">REPLAY</span>}
             {gol && !emReplay && (
               <div className="pointer-events-none absolute inset-0 flex flex-col items-center justify-center bg-black/25">
@@ -539,6 +566,16 @@ export function AoVivo({ times, clubes, uniformes, ctx, chave, humano, aoSair, a
                   <Play size={16} strokeWidth={3} /> {ctx.soPenaltis ? 'Para a marca da cal' : 'Apito inicial'}
                 </button>
               </div>
+            )}
+            {pendencia?.tipo === 'apagao' && (
+              <EscolhaApagao
+                key={`apagao-${eventos.length}`}
+                aoEscolher={(escolha) => {
+                  jogo.comandar({ tipo: 'apagao', time: humano, escolha })
+                  jogo.avancar()
+                }}
+                aoEsgotar={() => jogo.avancar()}
+              />
             )}
             {trocasAbertas && (
               <p className="pointer-events-none absolute left-2 top-2 bg-sombra px-2 font-texto text-[12px] font-extrabold text-white">Jogo parado para a substituição</p>
@@ -657,8 +694,12 @@ export function AoVivo({ times, clubes, uniformes, ctx, chave, humano, aoSair, a
         <JanelaTrocas motor={motor} lado={humano} comandar={jogo.comandar} aberta={trocasAbertas} aoFechar={() => setTrocasAbertas(false)} avisar={avisar} />
       )}
       <Modal aberto={statsAberto} titulo="Stats ao Vivo" aoFechar={() => setStatsAberto(false)}>
-        <TabelaStats stats={jogo.numeros.stats} siglas={siglas} />
-        {statsAberto && (
+        {fumacaNaTela ? (
+          <p className="border-4 border-dashed border-borda p-4 text-center font-texto text-[16px] font-bold">Visibilidade prejudicada pela fumaça. Os números voltam quando a fumaça baixar (18' do 1º tempo).</p>
+        ) : (
+          <TabelaStats stats={jogo.numeros.stats} siglas={siglas} />
+        )}
+        {statsAberto && !fumacaNaTela && (
           <RadarPosicionamento medias={jogo.posicoes.medias()} cores={[uniformes[0].cores[0], uniformes[1].cores[0]]} siglas={siglas} nomes={nomes} humano={humano} />
         )}
       </Modal>
@@ -689,7 +730,18 @@ function JogoMontado({ meu, rival, jogadores, fichas, ligaId, seed, mando, soPen
     const montar = (c: Clube, l: Lado, p: Prancheta | null) =>
       montarTime(c, elenco(c), { prancheta: p, controle: p ? 'humano' : 'ia', forcaRival: forcas[1 - l], uniforme: uniformes[l] })
     const times: [TimePartida, TimePartida] = [montar(mandante, 0, humano === 0 ? prancheta : null), montar(visitante, 1, humano === 1 ? prancheta : null)]
-    return { times, clubes: [mandante, visitante] as [Clube, Clube], uniformes, ctx: contextoDoAmistoso(seed, mandante, true, soPenaltis) }
+    const ctx = contextoDoAmistoso(seed, mandante, true, soPenaltis)
+    // Amistoso: so os eventos de dentro de campo (apagao e caramelo); festa e churrasco sao do campeonato
+    const plano = sortearEventoEspecial(seed, {
+      humanos: [humano === 0, humano === 1],
+      horario: ctx.clima.horario,
+      importancia: ctx.importancia,
+      iluminacaoMandante: mandante.estadio.iluminacao,
+      arquibancadaMandante: mandante.estadio.arquibancada,
+      oficial: false,
+      soPenaltis,
+    })
+    return { times, clubes: [mandante, visitante] as [Clube, Clube], uniformes, ctx: { ...ctx, eventoEspecial: eventoDoJogo(plano, null) } }
   })
   const sair = () => navegar({ tela: 'sede', ligaId, aba: 'time' })
   const chave = `camisapesada_amistoso_${ligaId}_${rival.id}_${seed}_${mando}${soPenaltis ? '_penaltis' : ''}`

@@ -264,7 +264,8 @@ export function ManualCartola() {
             <Topico titulo="Lado de campo (E, D, E/D)">
               Ao lado da posição aparece o lado em que o jogador real joga: E (esquerda), D (direita) ou E/D (os dois). O selo cheio é o
               lado que a fonte diz (ficha e texto do artigo da Wikipédia, elencos com lateral-direito e lateral-esquerdo). O selo
-              tracejado com ~ é um palpite pelo pé preferido, para quem nenhuma fonte diz o lado. Goleiro não tem lado.
+              tracejado com ~ é um palpite pelo pé preferido, só para laterais e pontas que nenhuma fonte diz o lado. Goleiro e
+              quem joga pelo meio sem fonte ficam sem selo.
             </Topico>
           </>
         )}
@@ -342,6 +343,19 @@ export function ManualCartola() {
               grande fase (nota 7,5 ou mais); cruz vermelha = machucado. Tocou no nome de um jogador no painel Em campo?
               Ele ganha um anel e uma seta na transmissão (e no radar) por alguns segundos. Cartões, notas e estatísticas só mudam quando o
               lance chega na tela.
+            </Topico>
+            <Topico titulo="Eventos especiais da partida">
+              No máximo 1 por jogo, num único sorteio. Festa da Torcida (33% dos jogos oficiais em casa): antes do jogo a
+              diretoria pergunta se patrocina a festa (Série C $ 0,1M, B $ 0,2M, A $ 0,4M); sim dá +1% de força em casa e,
+              às vezes, sinalizadores (+1% e fumaça escondendo as estatísticas até os 18&apos;). Cuidado com o Efeito Flávio
+              Bubassauro: ele some na neblina e leva os bônus de mandante junto. Churrasco (20% dos clássicos e mata-matas):
+              liberar dá +3 de moral e de entrosamento, mas a maionese pode estar fora da geladeira (2 titulares enjoados
+              perdem 30 de energia aos 15&apos;; às vezes o seu 9 vira o Romário de 94: lento, mas mortal na área). Apagão (só à
+              noite com iluminação nível 1 ou 2, no 2º tempo, quando o técnico não está ganhando): esfriar anula o ataque do
+              rival por 10 minutos; pressionar no escuro dobra marcação e desarme por 5 minutos, mas cada falta pode virar
+              vermelho direto. Cachorro Caramelo (arquibancada nível 1 ou 2): invade o campo num contra-ataque do rival,
+              anula o lance e para o jogo; às vezes faz xixi na sua trave e as 2 próximas bolas do rival que iam entrar
+              batem nela.
             </Topico>
             <Topico titulo="Pênaltis: duelo secreto">
               Batedor e goleiro escolhem ao mesmo tempo, sem ver o outro, em 10 segundos (acabou o tempo, a IA escolhe por

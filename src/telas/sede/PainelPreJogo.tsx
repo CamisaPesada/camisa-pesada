@@ -29,6 +29,11 @@ import {
   type Transporte,
 } from '../../lib/temporada/preJogo'
 import type { Clube, Partida, Rivalidade } from '../../tipos/dominio'
+import { contextoDoAmistoso } from '../../lib/motor/amistoso'
+import { ehEventoDePreJogo, type EventoDePreJogo } from '../../lib/motor/eventosEspeciais'
+import { importanciaDoJogo } from '../../lib/temporada/fases'
+import { planoDoEvento } from '../../lib/temporada/preJogo'
+import { EventoPreJogo } from './EventoPreJogo'
 
 interface Props {
   partida: Partida
@@ -69,6 +74,34 @@ export function PainelPreJogo({ partida, clube, rival }: Props) {
   const mapa = useMemo(() => desenharMapaViagem(visitante, mandante, veiculo), [visitante, mandante, veiculo])
   const classico = !!atual && saoRivais(atual.rivalidades, clube.id, rival.id)
   const amigos = !!rival.donoId
+  // Evento Aleatorio de Partida: a mesma conta que a partida faz antes do apito
+  const plano = useMemo(() => {
+    if (!atual) return null
+    const base = importanciaDoJogo(partida)
+    return planoDoEvento(partida.seed, {
+      humanos: [!!mandante.donoId, !!visitante.donoId],
+      horario: contextoDoAmistoso(partida.seed, mandante, false).clima.horario,
+      importancia: classico && base === 'normal' ? 'classico' : base,
+      estadioMandante: mandante.estadio,
+    })
+  }, [atual, partida, mandante, visitante, classico])
+  const ladoMeu = souMandante ? 0 : 1
+  const eventoMeu: EventoDePreJogo | null = plano && plano.lado === ladoMeu && ehEventoDePreJogo(plano.id) ? plano.id : null
+
+  const responderEvento = async (evento: EventoDePreJogo, aceito: boolean) => {
+    if (!atual) return
+    setSalvando(true)
+    setErro(null)
+    try {
+      await repo.responderEvento(partida.id, evento, aceito)
+      som.confirmar()
+      setLido({ ...atual, preparos: { ...atual.preparos, [souMandante ? 'mandante' : 'visitante']: { ...meu, evento: { id: evento, aceito } } } })
+    } catch (e) {
+      setErro(e instanceof Error ? e.message : 'Não deu para salvar a resposta.')
+    } finally {
+      setSalvando(false)
+    }
+  }
 
   const salvar = async (novo: PreparoDoClube) => {
     if (!atual) return
@@ -107,6 +140,18 @@ export function PainelPreJogo({ partida, clube, rival }: Props) {
         </p>
       )}
       {classico && <p className="font-texto text-[13px] text-apagado">Rivalidade em jogo: bilheteria em dobro para o mandante, nervos à flor da pele (mais cartões).</p>}
+
+      {eventoMeu && (
+        <EventoPreJogo
+          key={`${partida.id}-${eventoMeu}`}
+          partidaId={partida.id}
+          evento={eventoMeu}
+          divisao={partida.divisao}
+          resposta={meu.evento?.id === eventoMeu ? meu.evento.aceito : null}
+          salvando={salvando}
+          aoResponder={(aceito) => void responderEvento(eventoMeu, aceito)}
+        />
+      )}
 
       {precisaViajar(km) && (
         <section className="space-y-2">

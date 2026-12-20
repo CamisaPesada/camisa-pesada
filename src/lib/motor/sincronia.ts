@@ -56,7 +56,7 @@ export const COMANDOS_SECRETOS: ReadonlySet<Comando['tipo']> = new Set<Comando['
 
 /** Tipos de ordem que o jogo ao vivo aceita (o banco confere a mesma lista). */
 export const COMANDOS_AO_VIVO: ReadonlySet<Comando['tipo']> = new Set<Comando['tipo']>([
-  'substituir', 'tatica', 'plano', 'carta', 'prelecao', 'penalti_batedor', 'penalti_goleiro', 'ordem_penaltis', 'mind_game', 'trocar_posicao', 'batedores', 'marcacao_individual',
+  'substituir', 'tatica', 'plano', 'carta', 'prelecao', 'penalti_batedor', 'penalti_goleiro', 'ordem_penaltis', 'mind_game', 'trocar_posicao', 'batedores', 'marcacao_individual', 'apagao',
 ])
 
 /** Fronteira que vale para esperar: o lado ausente nao segura ninguem. */
@@ -135,7 +135,8 @@ export function comandoValido(c: unknown, lado: Lado): c is Comando {
 }
 
 /** Texto de espera para o tecnico (o que o outro esta fazendo). */
-export function textoDeEspera(sigla: string, motivo: 'apito' | 'vestiario' | 'penalti' | 'lance'): string {
+export function textoDeEspera(sigla: string, motivo: 'apito' | 'vestiario' | 'penalti' | 'lance' | 'apagao'): string {
+  if (motivo === 'apagao') return `Apagão! Esperando o técnico do ${sigla} decidir no escuro...`
   if (motivo === 'apito') return `Esperando o técnico do ${sigla} entrar em campo...`
   if (motivo === 'vestiario') return `Esperando o técnico do ${sigla} sair do vestiário...`
   if (motivo === 'penalti') return `Esperando o técnico do ${sigla} escolher...`

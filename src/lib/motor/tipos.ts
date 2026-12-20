@@ -3,6 +3,7 @@ import type { Arquetipo, Posicao, TracoRPG } from '../../tipos/dominio'
 import type { FichaAtributos } from '../atributos'
 import type { Clima } from '../estadio/clima'
 import type { Tatica } from './tatica'
+import type { EscolhaApagao, EventoEspecialDoJogo } from './eventosEspeciais'
 import type { EscolhaBatedor, EscolhaGoleiro, HistoricoPenaltis, MindGame, ResultadoCobranca } from './penaltis'
 
 export type Lado = 0 | 1
@@ -94,6 +95,8 @@ export interface ContextoPartida {
   soPenaltis?: boolean
   /** Ritual Bicho Dobrado de cada lado: +4% em velocidade, aceleracao e finalizacao no 1o tempo. */
   bichoDobrado?: [boolean, boolean]
+  /** Evento Aleatorio de Partida sorteado antes do jogo (no maximo 1), ja com a decisao do tecnico. */
+  eventoEspecial?: EventoEspecialDoJogo | null
 }
 
 export type CartaTatica = 'blitz' | 'cera' | 'chuveirinho' | 'anular_craque'
@@ -118,6 +121,8 @@ export type Comando =
    * marcadorId vazio = o melhor marcador para a vaga dele; dobrar poe um segundo marcador; chegarJunto e a
    * marcacao fisica (mais faltas e cartoes, cansa e machuca mais o marcado).
    */
+  /** Apagao do Refletor: o tecnico escolhe esfriar o jogo ou pressionar no escuro. */
+  | { tipo: 'apagao'; time: Lado; escolha: EscolhaApagao }
   | { tipo: 'marcacao_individual'; time: Lado; alvoId: string | null; marcadorId?: string | null; dobrar?: boolean; chegarJunto?: boolean }
 
 /** Marcacao individual valendo (time que marca -> jogador do rival). */
@@ -155,6 +160,8 @@ export type TipoEvento =
   | 'disputa_penaltis'
   | 'cobranca'
   | 'lance'
+  /** Evento Aleatorio de Partida (festa, churrasco, apagao, caramelo). */
+  | 'especial'
 
 export interface Ponto {
   /** 0 a 100, largura do campo (esquerda -> direita da TV). */
@@ -183,7 +190,24 @@ export interface Evento {
    * so mostra o evento (narracao, placar, banner) quando a animacao chega nesse ponto do lance.
    */
   acao?: number
+  /** Evento Aleatorio de Partida: qual momento (a tela dispara a animacao junto com a narracao). */
+  especial?: MomentoEspecial
 }
+
+export type MomentoEspecial =
+  | 'festa'
+  | 'sinalizadores'
+  | 'bubassauro'
+  | 'fumaca_some'
+  | 'intoxicacao'
+  | 'romario'
+  | 'apagao'
+  | 'apagao_escolha'
+  | 'luz_volta'
+  | 'caramelo'
+  | 'bencao'
+  | 'caramelo_sai'
+  | 'bencao_trave'
 
 /** Resultado de uma finalizacao como a transmissao mostra. */
 export type ResultadoChute = 'gol' | 'defesa' | 'fora' | 'trave' | 'travessao' | 'bloqueio'
@@ -234,6 +258,8 @@ export type Acao =
   | { a: 'lesao'; jogadorId: string }
   /** Time segura a bola (cera): toques curtos e lentos. */
   | { a: 'cera'; time: Lado; jogadorId: string }
+  /** Evento Aleatorio de Partida: o jogo fica parado na tela (cachorro em campo, apagao, festa). */
+  | { a: 'pausa'; motivo: 'festa' | 'apagao' | 'caramelo'; segundos: number }
 
 export interface Estatisticas {
   posseMinutos: number

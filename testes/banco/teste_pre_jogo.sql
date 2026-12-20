@@ -1,5 +1,5 @@
 -- =====================================================================
--- Testes do pre-jogo RPG (preparo_salvar, preparos_do_jogo, custos da viagem e do Bicho Dobrado,
+-- Testes do pre-jogo RPG (preparo_salvar, preparo_evento, preparos_do_jogo, custos da viagem e do Bicho Dobrado,
 -- classico com bilheteria em dobro e rivalidades_atualizar). Mesma conta de
 -- src/lib/temporada/preJogo.ts e src/dados/preJogoLocal.ts.
 -- Usuarios desta bateria: ...0111 a ...0113.
@@ -57,11 +57,20 @@ select teste.como('00000000-0000-0000-0000-000000000112');
 select teste.esperar_erro($$select public.preparo_salvar((select id from pj where seed = 11), 'jatinho', null, null)$$, 'Só o visitante');
 select teste.esperar_erro($$select public.preparo_salvar((select id from pj where seed = 11), null, 'caldeirao', null)$$, 'só vale em casa');
 select public.preparo_salvar((select id from pj where seed = 11), 'fretado', 'treino_secreto', 'provocador');
+select teste.esperar_erro($$select public.preparo_evento((select id from pj where seed = 11), 'festa_torcida', true)$$, 'festa da torcida é do mandante');
+select public.preparo_evento((select id from pj where seed = 11), 'churrasco', false);
 select teste.como('00000000-0000-0000-0000-000000000111');
 select teste.esperar_erro($$select public.preparo_salvar((select id from pj where seed = 11), 'onibus', null, null)$$, 'Só o visitante');
 select teste.esperar_erro($$select public.preparo_salvar((select id from pj where seed = 11), null, 'caldeirao', null)$$, 'já foi usado');
 select teste.esperar_erro($$select public.preparo_salvar((select id from pj where seed = 12), null, null, null)$$, 'Só os técnicos');
 select public.preparo_salvar((select id from pj where seed = 11), null, 'bicho_dobrado', 'respeitoso');
+-- Evento do pre-jogo: a festa e do mandante, precisa de caixa e convive com o ritual ja salvo
+select teste.esperar_erro($$select public.preparo_evento((select id from pj where seed = 11), 'show', true)$$, 'Evento inválido');
+select teste.esperar_erro($$select public.preparo_evento((select id from pj where seed = 12), 'festa_torcida', true)$$, 'Só os técnicos');
+select public.preparo_evento((select id from pj where seed = 11), 'festa_torcida', true);
+select teste.afirmar((select r -> 'mandante' ->> 'ritual' = 'bicho_dobrado' and r -> 'mandante' ->> 'evento' = 'festa_torcida' and (r -> 'mandante' ->> 'evento_aceito')::boolean
+  from (select public.preparos_do_jogo((select id from pj where seed = 11)) as r) x), 'Resposta ao evento salva junto do preparo');
+select teste.afirmar(public.pre_jogo_custo_festa('C') = 100000 and public.pre_jogo_custo_festa('B') = 200000 and public.pre_jogo_custo_festa('A') = 400000, 'Custo da festa igual ao do TS');
 -- Cada um ve so o seu; o Treino Secreto do rival esconde a formacao dele
 select teste.afirmar((select r -> 'visitante' = 'null'::jsonb and r -> 'mandante' ->> 'ritual' = 'bicho_dobrado' and not (r ->> 'aberto')::boolean
   and r -> 'rival_formacao' = 'null'::jsonb and r -> 'rituais_usados' = '["caldeirao"]'::jsonb
@@ -112,6 +121,8 @@ select teste.afirmar((select count(*) = 1 from ex where sigla = 'SAO' and tipo =
                 where m.sigla = 'REC' and v.sigla = 'SAO' and m.liga_id = v.liga_id and m.liga_id = (select id from public.ligas where codigo = 'PRE245'))), 'Visitante paga o voo fretado');
 select teste.afirmar((select count(*) = 1 from ex where sigla = 'REC' and tipo = 'ritual' and descricao = 'Ritual: Bicho Dobrado' and valor = -300000), 'Mandante paga o Bicho Dobrado');
 select teste.afirmar(not exists (select 1 from ex where sigla = 'REC' and tipo = 'viagem'), 'Mandante nao viaja');
+select teste.afirmar((select count(*) = 1 from ex where sigla = 'REC' and tipo = 'ritual' and descricao = 'Festa da Torcida' and valor = -100000), 'Mandante paga a festa da torcida');
+select teste.afirmar(not exists (select 1 from ex where sigla = 'SAO' and descricao = 'Festa da Torcida'), 'Visitante nao paga festa');
 select teste.afirmar(public.sao_rivais((select id from public.ligas where codigo = 'PRE245'),
   (select id from public.clubes where sigla = 'REC' and liga_id = (select id from public.ligas where codigo = 'PRE245')),
   (select id from public.clubes where sigla = 'SAO' and liga_id = (select id from public.ligas where codigo = 'PRE245'))), 'Final de mata-mata virou classico');
@@ -136,5 +147,6 @@ select teste.afirmar((select count(*) = 1 from public.extrato_financeiro e join 
 set role anon;
 select teste.esperar_erro($$select public.preparo_salvar(gen_random_uuid(), null, null, null)$$, 'permission denied');
 select teste.esperar_erro($$select public.preparos_do_jogo(gen_random_uuid())$$, 'permission denied');
+select teste.esperar_erro($$select public.preparo_evento(gen_random_uuid(), 'churrasco', true)$$, 'permission denied');
 select teste.esperar_erro($$select public.escolher_legado(gen_random_uuid(), null)$$, 'permission denied');
 reset role;

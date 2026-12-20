@@ -515,3 +515,30 @@
 * Sintoma: (corrigido pelo dono antes de subir) o pedido era mostrar o lado em que o jogador joga (E, D ou E/D) e a primeira versao usava o pe preferido; um destro que joga de ponta-esquerda apareceria como D.
 * Causa Raiz: o dado mais facil de achar (o pe, ja na base) foi tratado como se fosse o dado pedido (o lado de campo); os dois andam juntos com frequencia, mas nao sao a mesma coisa.
 * Regra Preventiva: dado de jogador real so vem de fonte que diz exatamente aquilo ("lateral-esquerdo", "extremo derecho", codigo LE). Quando nao ha fonte e for preciso um palpite, ele aparece marcado como estimado na tela (selo tracejado e dica), nunca igual ao dado real. Ao ler texto da fonte, palavras do pe (canhoto, zurdo, pie izquierdo, perna direita) nao contam como lado (`src/lib/ladoNatural.ts`, testes em `ladoNatural.test.ts`).
+
+### [2026-12-20] - Exportacao da Wikipedia em ingles devolvia pagina vazia
+* Sintoma: a coleta do lado de campo em ingles lia 0 artigos; a pagina pedida voltava sem o XML do artigo.
+* Causa Raiz: o script usava o nome portugues da pagina especial ("Especial:Exportar"), que so existe na Wikipedia em portugues; a em ingles responde por "Special:Export".
+* Regra Preventiva: pagina especial da Wikipedia sempre pelo nome canonico em ingles ("Special:Export"), que funciona em todos os idiomas. Coleta nova roda primeiro num lote pequeno (`--so-ingles` com poucos titulos) e confere a contagem antes da coleta inteira.
+
+### [2026-12-20] - Decisoes de arquitetura dos Eventos Especiais da Partida
+* Sintoma: (decisao de projeto, pedida pelo dono) quatro eventos raros (Festa da Torcida, Churrasco, Apagao, Cachorro Caramelo) com sub-eventos, efeitos no motor, decisoes do tecnico e visual proprio, sem quebrar o determinismo nem a sincronia do jogo amigo x amigo.
+* Causa Raiz: cada evento solto com o proprio sorteio deixaria cair 2 eventos no mesmo jogo, mudaria os resultados de jogos sem evento (o sorteio consumiria numeros do RNG do motor) e espalharia o visual por varios arquivos.
+* Regra Preventiva:
+  * Sorteio unico ponderado (`sortearEventoEspecial` em `src/lib/motor/eventosEspeciais.ts`): no maximo 1 evento por jogo; os sub-eventos (sinalizadores, Bubassauro, intoxicacao, Romario, bencao) so existem dentro do pai, num RNG separado.
+  * RNGs com rotulo proprio (`hashSeed(seed, 'evento_especial')`, `'sub'`, `'motor'`): jogo sem evento fica IDENTICO ao de antes (teste em `eventosEspeciais.test.ts`).
+  * Decisao de pre-jogo (festa, churrasco) e mais um preparo secreto (`preparo_evento`, colunas `evento`/`evento_aceito` em `partida_preparos`): entra nos dois navegadores por `aplicarPreJogo`, igual aos rituais; o custo da festa sai em `pre_jogo_custos`.
+  * Decisao ao vivo (apagao) e um comando do motor (`{tipo: 'apagao'}`) com pendencia, como o duelo de penalti: entra em `COMANDOS_AO_VIVO` e na lista do `ao_vivo_sincronizar`; sem resposta em 10 s vale "esfriar".
+  * Paradas sem bola (cachorro, apagao, festa) sao uma acao de roteiro propria (`{a: 'pausa'}`), para a transmissao esperar sem inventar lance.
+  * Todo o visual fica numa camada unica por cima da cena (`src/lib/transmissao/camadaEspecial.ts`, a MatchOverlayLayer): fumaca, escuro, cachorro e Bubassauro, ligada pelo estado `especial` do motor e revelada so quando o lance chega na tela; a mesma camada desenha no campo 2D de reserva. O Stats ao Vivo fica escondido durante a fumaca ("Visibilidade prejudicada pela fumaca") e o radar some na fumaca e no apagao.
+  * "Humano" para os eventos e clube com dono (`donoId`), nunca o modo de controle da tela: o jogo assistido pela Prancheta sorteia igual ao jogo ao vivo.
+
+### [2026-12-20] - Funcao nova do banco sem o revoke para visitante sem login
+* Sintoma: o teste de banco "visitante sem login nao chama preparo_evento" falhou: a chamada como `anon` entrou na funcao (respondeu "Partida nao encontrada" em vez de "permission denied").
+* Causa Raiz: no Postgres toda funcao nova nasce executavel por `public`; o `grant ... to authenticated` sozinho nao tira esse acesso. Faltou a linha `revoke all ... from public, anon` que as outras funcoes do pre-jogo tem.
+* Regra Preventiva: toda funcao nova do schema ganha SEMPRE o par `revoke all on function ... from public, anon;` + `grant execute ... to authenticated;`, e o teste de banco da bateria confere `permission denied` para `anon`.
+
+### [2026-12-20] - Fumaca e apagao nao apareciam com o jogo parado
+* Sintoma: no Laboratorio da Transmissao, com o jogo pausado, o radar sumia (o efeito estava valendo) mas a fumaca, o escuro e o Bubassauro nao apareciam na cena.
+* Causa Raiz: a camada dos eventos acende os efeitos aos poucos pelo `dt` que a transmissao manda; com o jogo pausado ou um aviso aberto (`congelado`), o `dt` e 0 e o efeito nunca passava de opacidade 0. O mesmo aconteceria enquanto o tecnico decide o apagao, justo quando o campo precisa estar escuro.
+* Regra Preventiva: efeito visual que nao faz parte do lance (fumaca, escuro, fade de personagem) anda no relogio real (`performance.now()`, `relogio` em `CamadaEspecial`); so o que se mexe junto com os jogadores (o cachorro) anda no tempo do jogo. Teste em `camadaEspecial.test.ts` com `dt = 0`.

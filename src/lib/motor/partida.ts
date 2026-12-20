@@ -65,6 +65,7 @@ import type {
   TimePartida,
   TipoEvento,
 } from './tipos'
+import { EVENTOS_ESPECIAIS, type EfeitoEspecialAoVivo, type EscolhaApagao } from './eventosEspeciais'
 
 /** Todos os numeros do motor (calibrados por src/lib/motor/calibracao.test.ts). */
 export const BALANCEAMENTO_MOTOR = {
@@ -169,6 +170,8 @@ interface TimeVivo {
   regrasUsadas: Set<number>
   /** Marcacao individual que este time faz num jogador do rival (so neste jogo). */
   marcacao: MarcacaoIndividual | null
+  /** Apagao do Refletor: o que o tecnico escolheu (null = ainda nao escolheu). */
+  escolhaApagao: EscolhaApagao | null
 }
 
 export type Fase =
@@ -201,6 +204,8 @@ export interface EstadoVisivel {
   bola: Ponto
   disputa: Disputa | null
   penaltiPendente: PenaltiPendente | null
+  /** Evento Aleatorio de Partida valendo agora (null = nenhum). */
+  especial: EfeitoEspecialAoVivo | null
 }
 
 export interface Motor {
@@ -244,6 +249,8 @@ export interface EmCampoPublico {
   familiaridade: number
   /** Jogador real: id na base real (a tela mostra o lado de campo). */
   realId: string | null
+  /** Evento Churrasco: passou mal (icone de nausea). */
+  enjoado: boolean
   /** Ponto do jogador no campo absoluto (para desenhar). */
   ponto: Ponto
 }
@@ -379,12 +386,31 @@ export function criarMotor(times: [TimePartida, TimePartida], ctx: ContextoParti
     return {
       base, tatica, emCampo, banco: [...base.reservas], todos, moral: limitar(base.moral, 0, 100),
       subsFeitas: 0, paradas: 0, paradaNoMinuto: -1, cartas: [], cargasUsadas: [0, 0], prelecao: null, stats: novaStats(),
-      escolhaBatedor: null, escolhaGoleiro: null, ordemPenaltis: null, regrasUsadas: new Set(), marcacao: null,
+      escolhaBatedor: null, escolhaGoleiro: null, ordemPenaltis: null, regrasUsadas: new Set(), marcacao: null, escolhaApagao: null,
     }
   }
   const t: [TimeVivo, TimeVivo] = [montarTime(times[0], 0), montarTime(times[1], 1)]
   const outro = (l: Lado): Lado => (l === 0 ? 1 : 0)
   const ativos = (l: Lado) => t[l].emCampo.filter((p) => !p.expulso && !p.saiu && !p.lesionado)
+
+  // ------------------------------------------------------------ evento aleatorio de partida
+  // Festa e churrasco que o tecnico recusou nao acontecem em campo; apagao e caramelo vem sempre aceitos.
+  const EV = EVENTOS_ESPECIAIS
+  const especial = ctx.eventoEspecial?.aceito ? ctx.eventoEspecial : null
+  // Gerador proprio: os sorteios do evento nao mexem no gerador do jogo antes do evento acontecer
+  const rngEv = criarRng(hashSeed(ctx.seed, 'evento_especial', 'motor'))
+  const enjoados = new Set<string>()
+  let romarioId: string | null = null
+  let intoxicou = false
+  let apagao: { pendente: boolean; escolha: EscolhaApagao | null; ate: number } | null = null
+  let caramelo: { ate: number } | null = null
+  let bencaoRestante = 0
+  /** O time do tecnico decidiu pressionar no escuro e o apagao ainda dura. */
+  const pressionandoNoEscuro = (l: Lado) => !!apagao && !apagao.pendente && apagao.escolha === 'pressionar' && minuto <= apagao.ate && especial?.lado === l
+  /** O tecnico mandou esfriar: o rival dele fica sem os bonus de ataque enquanto dura o escuro. */
+  const ataqueApagado = (l: Lado) => !!apagao && !apagao.pendente && apagao.escolha === 'esfriar' && minuto <= apagao.ate && especial !== null && especial.lado !== l
+  const escuro = () => !!apagao && (apagao.pendente || minuto <= apagao.ate)
+  const carameloEmCampo = () => !!caramelo && minuto <= caramelo.ate
 
   // ------------------------------------------------------------ marcacao individual
   const MI = B.marcacaoIndividual
@@ -414,7 +440,7 @@ export function criarMotor(times: [TimePartida, TimePartida], ctx: ContextoParti
     return a.find((p) => p.vaga.posicao === 'GOL') ?? a[0] ?? t[l].emCampo[0]
   }
   const metade = (): 0 | 1 => (fase === 'primeiro_tempo' || fase === 'pre_jogo' || fase === 'prorrogacao_1' ? 0 : 1)
-  const cartaAtiva = (l: Lado, c: CartaTatica) => t[l].cartas.some((x) => x.carta === c && x.ate >= minuto)
+  const cartaAtiva = (l: Lado, c: CartaTatica) => t[l].cartas.some((x) => x.carta === c && x.ate >= minuto) && !((c === 'blitz' || c === 'chuveirinho') && ataqueApagado(l))
 
   // ------------------------------------------------------------ roteiro da transmissao
 
@@ -521,7 +547,7 @@ export function criarMotor(times: [TimePartida, TimePartida], ctx: ContextoParti
   const bonusTime = (l: Lado): number => {
     const tv = t[l]
     let b = ((tv.moral - 70) / 10) * B.moral.pontosPorDez + ((tv.base.entrosamento - 50) / 10) * B.entrosamento.pontosPorDez
-    if (l === 0) b += ctx.bonusMandante * 65
+    if (l === 0 && !ataqueApagado(l)) b += ctx.bonusMandante * 65
     if (metade() === 1 && tv.prelecao === 'corrigir') b += 1
     return b
   }
@@ -544,6 +570,11 @@ export function criarMotor(times: [TimePartida, TimePartida], ctx: ContextoParti
     // Marcacao individual: o marcado joga com alguem colado nele o jogo todo
     const m = marcadoPor(p)
     if (m) v -= perdaDoMarcado(m)
+    // Apagao: pressao no escuro dobra marcacao e desarme
+    if ((a === 'marcacao' || a === 'desarme') && pressionandoNoEscuro(p.time)) v *= EV.apagao.pressionar.fator
+    // Modo Romario 94: o centroavante passeia (mas na area e fatal: ver finalizar)
+    if (p.j.id === romarioId && (a === 'velocidade' || a === 'aceleracao' || a === 'agilidade' || a === 'resistencia')) v *= EV.churrasco.romario.lentidao
+    if (p.j.id === romarioId && (a === 'finalizacao' || a === 'compostura')) v = Math.max(v, EV.churrasco.romario.finalizacao)
     return v
   }
   const craqueAnulado: [string | null, string | null] = [null, null]
@@ -576,6 +607,8 @@ export function criarMotor(times: [TimePartida, TimePartida], ctx: ContextoParti
       const principal = tipo === 'falta' ? at(p, 'cobrancaDeFalta') : at(p, 'chuteDeLonge')
       return 0.6 * principal + 0.2 * at(p, 'tecnica') + 0.2 * at(p, 'compostura')
     }
+    // Modo Romario 94: dentro da area a finalizacao e a frieza vao ao maximo
+    if (p.j.id === romarioId) return 0.75 * EV.churrasco.romario.finalizacao + 0.15 * at(p, 'tecnica') + 0.1 * at(p, 'equilibrio')
     return 0.5 * at(p, 'finalizacao') + 0.25 * at(p, 'compostura') + 0.15 * at(p, 'tecnica') + 0.1 * at(p, 'equilibrio')
   }
   const defender = (g: EmCampo, tipo: TipoChute) => {
@@ -602,13 +635,19 @@ export function criarMotor(times: [TimePartida, TimePartida], ctx: ContextoParti
   const numeros = (l: Lado, atacando: boolean) =>
     ativos(l).reduce((s, p) => s + (atacando ? pesoAtaque(p.vaga, t[l].tatica) : pesoDefesa(p.vaga) * (1 + postura(l).defesa * 0.03) * (ehMarcador(p) ? ((marcacaoValendo(l)?.marcadores.length ?? 1) > 1 ? MI.zonaDobrada : MI.zonaDoMarcador) : 1)), 0)
   /** Vantagem do ataque pelos numeros: mais gente atacando que defendendo. */
-  const superioridade = (atk: Lado) => 2 * (numeros(atk, true) - REF.ataque) - 2 * (numeros(outro(atk), false) - REF.defesa)
+  const superioridade = (atk: Lado) => {
+    const v = 2 * (numeros(atk, true) - REF.ataque) - 2 * (numeros(outro(atk), false) - REF.defesa)
+    return ataqueApagado(atk) ? Math.min(0, v) : v
+  }
 
-  const postura = (l: Lado) => EFEITOS_TATICA.postura[t[l].tatica.postura]
+  const postura = (l: Lado) => {
+    const p = EFEITOS_TATICA.postura[t[l].tatica.postura]
+    return ataqueApagado(l) && p.ataque > 0 ? { ...p, ataque: 0 } : p
+  }
   const marcacao = (l: Lado) => EFEITOS_TATICA.marcacao[t[l].tatica.marcacao]
   const linha = (l: Lado) => EFEITOS_TATICA.linha[t[l].tatica.linha]
   const estilo = (l: Lado) => EFEITOS_TATICA.estilo[t[l].tatica.estilo]
-  const raca = (l: Lado) => (metade() === 1 && t[l].prelecao === 'cobrar_raca' ? 2 : 0)
+  const raca = (l: Lado) => (metade() === 1 && t[l].prelecao === 'cobrar_raca' && !ataqueApagado(l) ? 2 : 0)
 
   /** O marcado de perto recebe menos a bola (o time procura quem esta livre). */
   const fatorMarcado = (p: EmCampo) => {
@@ -686,6 +725,14 @@ export function criarMotor(times: [TimePartida, TimePartida], ctx: ContextoParti
     const noAlvo = limitar(B.noAlvoBase + (q - 65) * 0.006, 0.2, 0.85)
     const s = rng.proximo()
     const frase: Frase = tipo === 'cabeca' || tipo === 'escanteio' ? 'golCabeca' : longe ? (tipo === 'falta' ? 'golFalta' : 'golLonge') : tipo === 'contra' ? 'golContra' : assist ? 'golAssist' : 'gol'
+    // Bencao do Caramelo: a trave do tecnico segura as proximas bolas do rival que seriam gol
+    if (s < xg && bencaoRestante > 0 && especial && l !== especial.lado) {
+      bencaoRestante--
+      atirador.nota -= 0.05
+      gravarChute(atirador, l, cabeca, rngV.chance(0.3) ? 'travessao' : 'trave')
+      evento('trave', l, `Na trave! ${atirador.j.nome} já comemorava, mas a Bênção do Caramelo segurou mais uma${bencaoRestante === 0 ? ' (a última)' : ''}.`, atirador, null, pt).especial = 'bencao_trave'
+      return
+    }
     if (s < xg) {
       st.noAlvo++
       gravarChute(atirador, l, cabeca, 'gol')
@@ -723,6 +770,11 @@ export function criarMotor(times: [TimePartida, TimePartida], ctx: ContextoParti
 
   const cartao = (faltoso: EmCampo, chanceExtra = 1) => {
     const l = faltoso.time
+    // Apagao: no escuro o juiz nao perdoa quem pressiona (cada falta pode ser vermelho direto)
+    if (pressionandoNoEscuro(l) && rng.chance(EV.apagao.pressionar.vermelhoNaFalta)) {
+      expulsar(faltoso, 'vermelho')
+      return
+    }
     // Classico: nervos a flor da pele, o juiz puxa mais cartao (+20%)
     const agr = (faltoso.j.ficha.agressividade / 60) * (ctx.importancia === 'classico' ? 1.2 : 1)
     if (rng.chance(B.falta.vermelhoDireto * agr)) {
@@ -982,6 +1034,11 @@ export function criarMotor(times: [TimePartida, TimePartida], ctx: ContextoParti
     // So vira contra-ataque de verdade se houver espaco ou o time for de transicao
     // Quem perdeu a bola com o time todo no ataque (postura de risco) se expoe mais
     if (!rng.chance(limitar((0.18 + bonus * 0.03) * postura(d).risco, 0.04, 0.6))) return
+    // Cachorro Caramelo: invade no primeiro contra-ataque perigoso do rival do tecnico e anula o lance
+    if (especial?.id === 'caramelo' && !caramelo && l !== especial.lado && minuto >= 3) {
+      entraCaramelo()
+      return
+    }
     const corredor = escolherPortador(l, (p) => pesoAtaque(p.vaga, t[l].tatica) * (arrancar(p) / 60) ** 3)
     if (!corredor) return
     const zagueiro = escolherMarcador(d, corredor, pesoDefesa)
@@ -996,6 +1053,20 @@ export function criarMotor(times: [TimePartida, TimePartida], ctx: ContextoParti
       conduzir(corredor, pontoAtaque(l, corredor.vaga.x, 72), zagueiro)
       // Sem falta tatica, o zagueiro chega no bote
       if (!falta(d, zagueiro, corredor, 'meio', true)) desarmeVisual(zagueiro, corredor)
+    }
+  }
+
+  const entraCaramelo = () => {
+    if (!especial) return
+    caramelo = { ate: minuto + EV.caramelo.minutos }
+    segura(null)
+    bola = { x: 50, y: 50 }
+    reinicio = null
+    gravar({ a: 'pausa', motivo: 'caramelo', segundos: 3 })
+    evento('especial', especial.lado, 'Um cachorro caramelo invadiu o campo! O contra-ataque morreu ali: os jogadores correm em círculos atrás dele e o jogo parou.', null, null, bola).especial = 'caramelo'
+    if (especial.bencao) {
+      bencaoRestante = EV.caramelo.bencao.defesas
+      evento('especial', especial.lado, `Bênção do Caramelo: antes de ser pego, ele fez xixi na trave do ${t[especial.lado].base.nome}. Dizem que dá sorte...`, null, null, bola).especial = 'bencao'
     }
   }
 
@@ -1107,7 +1178,8 @@ export function criarMotor(times: [TimePartida, TimePartida], ctx: ContextoParti
         const mi = marcacaoValendo(l)
         const marcado = marcadoPor(p)
         const miFator = (mi?.marcadores.includes(p) ? (mi.chegarJunto ? MI.cansacoChegarJunto : MI.cansacoMarcador) : 1) * (marcado?.chegarJunto ? MI.cansacoDoMarcado : 1)
-        p.energia = Math.max(0, p.energia - B.energia.porMinuto * (1.7 - p.j.ficha.resistencia / 100) * fator * goleiroFator * miFator)
+        const enjoo = enjoados.has(p.j.id) ? 1.5 : 1
+        p.energia = Math.max(0, p.energia - B.energia.porMinuto * (1.7 - p.j.ficha.resistencia / 100) * fator * goleiroFator * miFator * enjoo)
       }
     }
   }
@@ -1315,6 +1387,12 @@ export function criarMotor(times: [TimePartida, TimePartida], ctx: ContextoParti
     reinicio = { tipo: 'saida', time: posse }
     segura(null)
     evento('inicio', posse, dizer('inicio', { time: t[posse].base.nome }), null, null, { x: 50, y: 50 })
+    if (especial?.id === 'festa_torcida') {
+      evento('especial', 0, `Festa da torcida do ${t[0].base.nome}: mosaico, bandeirão e a arquibancada cantando sem parar.`, null, null, bola).especial = 'festa'
+      if (especial.sinalizadores) evento('especial', 0, 'Sua torcida levou sinalizadores e fumaças e a neblina tomou conta do campo.', null, null, bola).especial = 'sinalizadores'
+      if (especial.sinalizadores) gravar({ a: 'pausa', motivo: 'festa', segundos: especial.bubassauro ? 4.5 : 2.5 })
+      if (especial.bubassauro) evento('especial', 0, 'Efeito Flávio Bubassauro sumindo na neblina, os bônus de mandante foram anulados.', null, null, bola).especial = 'bubassauro'
+    }
   }
 
   const disputaDePosse = (): Lado => {
@@ -1323,10 +1401,87 @@ export function criarMotor(times: [TimePartida, TimePartida], ctx: ContextoParti
     return rng.chance(chanceDuelo(v0, v1, 0.5)) ? 0 : 1
   }
 
+  /** Intoxicacao do churrasco (e o Modo Romario 94 do centroavante). */
+  const intoxicacao = () => {
+    if (!especial) return
+    intoxicou = true
+    const l = especial.lado
+    const C = EV.churrasco
+    const atacantes = ativos(l).filter((p) => p.vaga.posicao === 'ATA' || p.j.posicao === 'ATA')
+    const romario = especial.romario && atacantes.length > 0 ? atacantes.reduce((m, p) => (p.j.ficha.finalizacao > m.j.ficha.finalizacao ? p : m), atacantes[0]) : null
+    const candidatos = ativos(l).filter((p) => p.vaga.posicao !== 'GOL' && p !== romario).sort((a, b) => (a.j.id < b.j.id ? -1 : 1))
+    const doentes = rngEv.embaralhar(candidatos).slice(0, C.intoxicacao.jogadores)
+    for (const p of doentes) {
+      p.energia = Math.max(0, p.energia - C.intoxicacao.energia)
+      enjoados.add(p.j.id)
+    }
+    const nomesDoentes = doentes.map((p) => p.j.nome).join(' e ')
+    evento('especial', l, `Intoxicação alimentar: a maionese estava fora da geladeira. ${nomesDoentes} ${doentes.length > 1 ? 'passam' : 'passa'} mal em campo — substituição urgente!`, doentes[0] ?? null, doentes[1] ?? null, bola).especial = 'intoxicacao'
+    if (romario) {
+      romarioId = romario.j.id
+      evento('especial', l, `Modo Romário 94: ${romario.j.nome} comeu por dois, quase não sai do lugar... mas dentro da área virou matador.`, romario, null, pontoDe(romario)).especial = 'romario'
+    }
+  }
+
+  /** Apagao do refletor no 2o tempo, quando o time do tecnico nao esta ganhando. */
+  const tentarApagao = (): boolean => {
+    if (especial?.id !== 'apagao' || apagao || fase !== 'segundo_tempo') return false
+    const A = EV.apagao
+    const l = especial.lado
+    if (minuto < A.aPartirDe || minuto > A.ate || placar[l] > placar[outro(l)]) return false
+    apagao = { pendente: true, escolha: null, ate: minuto }
+    gravar({ a: 'pausa', motivo: 'apagao', segundos: 2.5 })
+    acrescimos.segundo += A.acrescimo
+    segura(null)
+    evento('especial', l, 'Apagão! O gerador falhou e o estádio ficou no escuro. O relógio parou e a narração reclama: "assim não dá para trabalhar, gente!"', null, null, bola).especial = 'apagao'
+    return true
+  }
+
+  const resolverApagao = (): Evento[] => {
+    const inicio = eventos.length
+    if (!apagao || !especial) return []
+    const l = especial.lado
+    const escolha: EscolhaApagao = t[l].escolhaApagao ?? 'esfriar'
+    apagao = { pendente: false, escolha, ate: minuto + EV.apagao[escolha].minutos }
+    const texto =
+      escolha === 'esfriar'
+        ? `${t[l].base.nome} manda esfriar o jogo no escuro: bola no pé, ninguém se arrisca até a luz voltar.`
+        : `${t[l].base.nome} aproveita a confusão e pressiona no escuro! Marcação dobrada... e o juiz de olho em cada falta.`
+    evento('especial', l, texto, null, null, bola).especial = 'apagao_escolha'
+    return eventos.slice(inicio)
+  }
+
+  /** Efeitos do evento no minuto. true = o minuto passou sem lance (jogo parado ou travado). */
+  const especialNoMinuto = (): boolean => {
+    if (!especial) return false
+    if (especial.id === 'churrasco' && especial.intoxicacao && !intoxicou && fase === 'primeiro_tempo' && minuto >= EV.churrasco.intoxicacao.minuto) intoxicacao()
+    if (especial.id === 'festa_torcida' && especial.sinalizadores && fase === 'primeiro_tempo' && minuto === EV.festa_torcida.sinalizadores.fumacaAte) {
+      evento('especial', 0, 'A fumaça dos sinalizadores se dissipa: dá para ver o jogo de novo.', null, null, bola).especial = 'fumaca_some'
+    }
+    if (apagao && !apagao.pendente && minuto === apagao.ate + 1) {
+      evento('especial', especial.lado, 'A luz voltou! Os refletores acendem de novo e o jogo segue normal.', null, null, bola).especial = 'luz_volta'
+    }
+    if (caramelo && minuto === caramelo.ate) {
+      bola = { x: 50, y: 50 }
+      evento('especial', especial.lado, 'O gandula pegou o caramelo no colo e levou para fora, sob aplausos. Bola ao chão!', null, null, bola).especial = 'caramelo_sai'
+      reinicio = { tipo: 'saida', time: posse }
+      return true
+    }
+    if (carameloEmCampo()) {
+      gravar({ a: 'pausa', motivo: 'caramelo', segundos: 2.2 })
+      return true
+    }
+    if (tentarApagao()) return true
+    // Esfriar no escuro: metade dos minutos passa sem lance
+    if (apagao && !apagao.pendente && apagao.escolha === 'esfriar' && minuto <= apagao.ate && rngEv.chance(EV.apagao.esfriar.semLance)) return true
+    return false
+  }
+
   const minutoDeJogo = () => {
     drenar()
     sortearLesoes()
     decisoes()
+    if (especialNoMinuto()) return
     posse = disputaDePosse()
     t[posse].stats.posseMinutos++
     // Cera: quem esta ganhando e usa a carta faz o tempo passar sem lance
@@ -1421,6 +1576,7 @@ export function criarMotor(times: [TimePartida, TimePartida], ctx: ContextoParti
     const inicio = eventos.length
     if (fase === 'encerrada') return []
     if (penaltiPendente) return cobrarPenaltiDoJogo()
+    if (apagao?.pendente) return resolverApagao()
     if (fase === 'pre_jogo') {
       // Treino de penaltis: os dois times vao direto para a marca da cal
       if (ctx.soPenaltis) iniciarDisputa()
@@ -1587,6 +1743,10 @@ export function criarMotor(times: [TimePartida, TimePartida], ctx: ContextoParti
         evento('tatica', c.time, dizer('tatica', { time: tv.base.nome, detalhe: `${quem} ${marcadores.length > 1 ? 'vão' : 'vai'} marcar ${alvo.j.nome} de perto${jeito}` }), null, null, bola)
         return null
       }
+      case 'apagao':
+        if (!apagao?.pendente || especial?.lado !== c.time) return 'Não há apagão para decidir.'
+        tv.escolhaApagao = c.escolha
+        return null
       case 'batedores': {
         const ids = new Set([...tv.emCampo.map((p) => p.j.id), ...tv.banco.map((j) => j.id)])
         for (const id of Object.values(c.batedores)) if (id && !ids.has(id)) return 'Esse jogador não está no seu time.'
@@ -1598,7 +1758,7 @@ export function criarMotor(times: [TimePartida, TimePartida], ctx: ContextoParti
 
   const publico = (p: EmCampo): EmCampoPublico => ({
     id: p.j.id, nome: p.j.nome, posicao: p.j.posicao, vaga: p.vaga, energia: Math.round(p.energia), amarelos: p.amarelos,
-    expulso: p.expulso, lesionado: p.lesionado, nota: Math.round(limitar(p.nota, 3, 10) * 10) / 10, gols: p.gols, familiaridade: p.fam, realId: p.j.realId ?? null, ponto: pontoDe(p),
+    expulso: p.expulso, lesionado: p.lesionado, nota: Math.round(limitar(p.nota, 3, 10) * 10) / 10, gols: p.gols, familiaridade: p.fam, realId: p.j.realId ?? null, enjoado: enjoados.has(p.j.id), ponto: pontoDe(p),
   })
 
   const desempenho = (p: EmCampo): DesempenhoJogador => {
@@ -1622,11 +1782,30 @@ export function criarMotor(times: [TimePartida, TimePartida], ctx: ContextoParti
     }
   }
 
+  const efeitoAoVivo = (): EfeitoEspecialAoVivo | null => {
+    if (!especial) return null
+    const antesDoJogo = fase === 'pre_jogo'
+    const primeiro = fase === 'primeiro_tempo'
+    return {
+      id: especial.id,
+      lado: especial.lado,
+      fumaca: especial.id === 'festa_torcida' && especial.sinalizadores && (antesDoJogo || (primeiro && minuto < EV.festa_torcida.sinalizadores.fumacaAte)),
+      bubassauro: especial.bubassauro && primeiro && minuto <= 1,
+      escuro: escuro() && fase !== 'encerrada',
+      apagaoPendente: !!apagao?.pendente,
+      escolhaApagao: apagao?.escolha ?? null,
+      caramelo: carameloEmCampo(),
+      bencaoRestante,
+      enjoados: [...enjoados],
+      romarioId,
+    }
+  }
+
   const motor: Motor = {
     aplicar,
     avancar: avancarComRoteiro,
     roteiro: () => roteiro,
-    estado: () => ({ fase, minuto, acrescimo, placar: [placar[0], placar[1]], posse, bola, disputa, penaltiPendente }),
+    estado: () => ({ fase, minuto, acrescimo, placar: [placar[0], placar[1]], posse, bola, disputa, penaltiPendente, especial: efeitoAoVivo() }),
     terminou: () => fase === 'encerrada',
     emCampo: (l) => t[l].emCampo.filter((p) => !p.saiu).map(publico),
     banco: (l) => t[l].banco,

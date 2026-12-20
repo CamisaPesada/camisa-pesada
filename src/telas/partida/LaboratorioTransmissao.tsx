@@ -8,10 +8,23 @@ import { SETORES_ESTADIO } from '../../lib/estadio/comum'
 import { NOME_SETOR } from '../../lib/estadio/obras'
 import type { NivelEstadio } from '../../tipos/dominio'
 
+/** Visual de evento especial forcado no Laboratorio (so a camada por cima da cena; o jogo nao muda). */
+export type EventoLaboratorio = 'nenhum' | 'fumaca' | 'bubassauro' | 'escuro' | 'caramelo' | 'bencao'
+
+const EVENTOS_LAB: readonly { id: EventoLaboratorio; nome: string }[] = [
+  { id: 'nenhum', nome: 'Nenhum' },
+  { id: 'fumaca', nome: 'Fumaça' },
+  { id: 'bubassauro', nome: 'Bubassauro' },
+  { id: 'escuro', nome: 'Apagão' },
+  { id: 'caramelo', nome: 'Caramelo' },
+  { id: 'bencao', nome: 'Caramelo + Bênção' },
+]
+
 export interface VisualLaboratorio {
   estadio: NivelEstadio
   regiao: Regiao
   clima: Clima
+  evento: EventoLaboratorio
 }
 
 function Grupo({ rotulo, children }: { rotulo: string; children: ReactNode }) {
@@ -58,6 +71,13 @@ export function LaboratorioTransmissao({ visual, aoMudar }: { visual: VisualLabo
           {HORARIOS.map((h) => (
             <button key={h} type="button" className="chip-pixel" aria-pressed={visual.clima.horario === h} onClick={() => aoMudar({ ...visual, clima: { ...visual.clima, horario: h } })}>
               {NOME_HORARIO[h]}
+            </button>
+          ))}
+        </Grupo>
+        <Grupo rotulo="Evento">
+          {EVENTOS_LAB.map((ev) => (
+            <button key={ev.id} type="button" className="chip-pixel" aria-pressed={visual.evento === ev.id} onClick={() => aoMudar({ ...visual, evento: ev.id })}>
+              {ev.nome}
             </button>
           ))}
         </Grupo>

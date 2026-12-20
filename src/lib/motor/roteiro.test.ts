@@ -43,6 +43,8 @@ const ids = (a: Acao): string[] => {
       return [a.autorId]
     case 'troca':
       return [a.saiId, a.entraId]
+    case 'pausa':
+      return []
     default:
       return [a.jogadorId]
   }

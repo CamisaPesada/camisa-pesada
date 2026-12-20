@@ -4039,7 +4039,7 @@ begin
     for v_item in select * from jsonb_array_elements(p_comandos) loop
       if jsonb_typeof(v_item) <> 'object' or octet_length(v_item::text) > 2000
          or coalesce(v_item ->> 'tipo', '') not in ('substituir', 'tatica', 'plano', 'carta', 'prelecao', 'penalti_batedor', 'penalti_goleiro',
-           'ordem_penaltis', 'mind_game', 'trocar_posicao', 'batedores', 'marcacao_individual')
+           'ordem_penaltis', 'mind_game', 'trocar_posicao', 'batedores', 'marcacao_individual', 'apagao')
          or jsonb_typeof(v_item -> 'time') is distinct from 'number' or (v_item ->> 'time')::numeric <> v_lado then
         raise exception 'Ordem inválida.';
       end if;
@@ -4592,6 +4592,14 @@ create table if not exists public.partida_preparos (
 );
 create unique index if not exists partida_preparos_ritual_unico on public.partida_preparos (clube_id, temporada, ritual) where ritual is not null;
 alter table public.partida_preparos enable row level security;
+-- Eventos Aleatorios de Partida (2026-12-20): resposta do tecnico ao evento do pre-jogo (Festa da
+-- Torcida ou Churrasco na Concentracao). O sorteio e deterministico pela seed da partida e roda no
+-- navegador (src/lib/motor/eventosEspeciais.ts); aqui fica so a resposta (e a festa e cobrada).
+alter table public.partida_preparos add column if not exists evento text;
+alter table public.partida_preparos add column if not exists evento_aceito boolean;
+alter table public.partida_preparos drop constraint if exists preparos_evento_valido;
+alter table public.partida_preparos add constraint preparos_evento_valido
+  check (evento is null or evento in ('festa_torcida', 'churrasco'));
 
 alter table public.jogadores add column if not exists legado_escolha text;
 alter table public.jogadores drop constraint if exists jogadores_legado_valido;
@@ -4647,6 +4655,15 @@ as $$
   select case p_divisao when 'A' then 1200000 when 'B' then 600000 else 300000 end::bigint;
 $$;
 
+-- custoFesta: Festa da Torcida pela divisao.
+create or replace function public.pre_jogo_custo_festa(p_divisao text)
+returns bigint
+language sql
+immutable
+as $$
+  select case p_divisao when 'A' then 400000 when 'B' then 200000 else 100000 end::bigint;
+$$;
+
 create or replace function public.sao_rivais(p_liga uuid, p_a uuid, p_b uuid)
 returns boolean
 language sql
@@ -4693,6 +4710,13 @@ begin
     tipo := 'ritual';
     descricao := 'Ritual: Bicho Dobrado';
     valor := public.pre_jogo_custo_bicho(v_p.divisao);
+    return next;
+  end if;
+  -- Festa da Torcida patrocinada pela diretoria (so o mandante; custoFesta)
+  if v_prep.evento = 'festa_torcida' and v_prep.evento_aceito and v_p.mandante_id = p_clube then
+    tipo := 'ritual';
+    descricao := 'Festa da Torcida';
+    valor := public.pre_jogo_custo_festa(v_p.divisao);
     return next;
   end if;
 end;
@@ -4756,6 +4780,51 @@ begin
 end;
 $$;
 
+-- Resposta do tecnico ao evento do pre-jogo (Festa da Torcida so para o mandante; Churrasco para o
+-- tecnico sorteado). A festa custa caixa: so aceita com dinheiro para pagar.
+create or replace function public.preparo_evento(p_partida uuid, p_evento text, p_aceito boolean)
+returns void
+language plpgsql
+security definer
+set search_path = public
+as $$
+declare
+  v_p public.partidas;
+  v_liga public.ligas;
+  v_meu public.clubes;
+begin
+  if auth.uid() is null then
+    raise exception 'Entre com seu apelido antes de jogar.';
+  end if;
+  select * into v_p from public.partidas where id = p_partida;
+  if v_p.id is null then
+    raise exception 'Partida não encontrada.';
+  end if;
+  select * into v_meu from public.clubes where id in (v_p.mandante_id, v_p.visitante_id) and dono_id = auth.uid() for update;
+  if v_meu.id is null then
+    raise exception 'Só os técnicos da partida preparam o jogo.';
+  end if;
+  select * into v_liga from public.ligas where id = v_p.liga_id;
+  if v_liga.status <> 'temporada' or v_p.temporada <> v_liga.temporada_atual or v_p.rodada <> v_liga.rodada_atual
+     or v_p.status = 'encerrada' or public.rodada_comecou(v_p.liga_id, v_p.temporada, v_p.rodada) then
+    raise exception 'O pré-jogo fecha quando a bola rola.';
+  end if;
+  if p_evento is null or p_evento not in ('festa_torcida', 'churrasco') or p_aceito is null then
+    raise exception 'Evento inválido.';
+  end if;
+  if p_evento = 'festa_torcida' and v_p.mandante_id <> v_meu.id then
+    raise exception 'A festa da torcida é do mandante.';
+  end if;
+  if p_evento = 'festa_torcida' and p_aceito and v_meu.caixa < public.pre_jogo_custo_festa(v_p.divisao) then
+    raise exception 'Sem caixa para patrocinar a festa.';
+  end if;
+  insert into public.partida_preparos (partida_id, clube_id, liga_id, temporada, evento, evento_aceito)
+  values (p_partida, v_meu.id, v_p.liga_id, v_p.temporada, p_evento, p_aceito)
+  on conflict (partida_id, clube_id) do update set
+    evento = excluded.evento, evento_aceito = excluded.evento_aceito, atualizado_em = now();
+end;
+$$;
+
 -- Preparos da partida: o meu sempre; o do rival so depois que a bola rola (ou o jogo acabou).
 -- rival_formacao: o olheiro ve a formacao do rival, menos com Treino Secreto (null).
 create or replace function public.preparos_do_jogo(p_partida uuid)
@@ -4780,10 +4849,10 @@ begin
   end if;
   select id into v_meu from public.clubes where id in (v_p.mandante_id, v_p.visitante_id) and dono_id = auth.uid();
   v_aberto := v_p.status = 'encerrada' or public.rodada_comecou(v_p.liga_id, v_p.temporada, v_p.rodada);
-  select jsonb_build_object('transporte', x.transporte, 'ritual', x.ritual, 'coletiva', x.coletiva) into v_m
+  select jsonb_build_object('transporte', x.transporte, 'ritual', x.ritual, 'coletiva', x.coletiva, 'evento', x.evento, 'evento_aceito', x.evento_aceito) into v_m
   from public.partida_preparos x where x.partida_id = p_partida and x.clube_id = v_p.mandante_id
     and (v_aberto or x.clube_id = v_meu);
-  select jsonb_build_object('transporte', x.transporte, 'ritual', x.ritual, 'coletiva', x.coletiva) into v_v
+  select jsonb_build_object('transporte', x.transporte, 'ritual', x.ritual, 'coletiva', x.coletiva, 'evento', x.evento, 'evento_aceito', x.evento_aceito) into v_v
   from public.partida_preparos x where x.partida_id = p_partida and x.clube_id = v_p.visitante_id
     and (v_aberto or x.clube_id = v_meu);
   select * into v_rival from public.clubes where id in (v_p.mandante_id, v_p.visitante_id) and id is distinct from v_meu
@@ -5241,6 +5310,8 @@ revoke all on function public.mercado_ia_rodada(uuid, integer) from public, anon
 revoke all on function public.sao_rivais(uuid, uuid, uuid) from public, anon, authenticated;
 revoke all on function public.preparo_salvar(uuid, text, text, text) from public, anon;
 grant execute on function public.preparo_salvar(uuid, text, text, text) to authenticated;
+revoke all on function public.preparo_evento(uuid, text, boolean) from public, anon;
+grant execute on function public.preparo_evento(uuid, text, boolean) to authenticated;
 revoke all on function public.preparos_do_jogo(uuid) from public, anon;
 grant execute on function public.preparos_do_jogo(uuid) to authenticated;
 revoke all on function public.escolher_legado(uuid, text) from public, anon;

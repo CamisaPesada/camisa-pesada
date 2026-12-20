@@ -184,6 +184,11 @@ export function PainelTime({ motor, lado, comandar, aoAbrirTrocas, avisar, emCam
               )}
               {p.gols > 0 && <span title={`${p.gols} gol(s)`}>{'●'.repeat(Math.min(3, p.gols))}</span>}
               {p.amarelos > 0 && !p.expulso && <span className="inline-block h-3 w-2 bg-ouro-vivo" title="Amarelo" />}
+              {p.enjoado && (
+                <span className="rounded border border-sombra bg-[#7ed04a] px-1 text-[10px] font-extrabold text-[#102a08]" title="Passou mal no churrasco: perdeu energia e cansa mais rápido. Troque!">
+                  enjoado
+                </span>
+              )}
               {p.expulso && <span className="inline-block h-3 w-2 bg-perigo-vivo" title="Vermelho" />}
               <span className={`w-8 text-right ${corNota(p.nota)}`}>{p.nota.toFixed(1)}</span>
               <span className="h-2 w-10 border border-sombra bg-[var(--barra-vazia)]" title={`Energia ${p.energia}%`}>

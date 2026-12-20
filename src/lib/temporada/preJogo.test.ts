@@ -1,6 +1,8 @@
 import { describe, expect, it } from 'vitest'
 import { contextoDoAmistoso, jogadorParaPartida, montarTime } from '../motor/amistoso'
 import { simularPartida } from '../motor/partida'
+import { custoFesta, EVENTOS_ESPECIAIS } from '../motor/eventosEspeciais'
+import { FATOR_CASA } from '../estadio/clima'
 import { dentroDoBrasil, desenharMapaViagem, MAPA_ALTURA, MAPA_LARGURA } from '../mapaBrasil'
 import {
   aplicarPreJogo,
@@ -17,6 +19,7 @@ import {
   podeTerLegado,
   problemaNoPreparo,
   resultadoColetiva,
+  planoDoEvento,
   temporadasNoClubeAtual,
   type DadosPreJogo,
 } from './preJogo'
@@ -101,8 +104,9 @@ describe('regras de escolha', () => {
   })
 
   it('le o que o banco devolve e corrige lixo', () => {
-    const p = lerPreparosDoJogo({ mandante: { transporte: 'jato', ritual: 'caldeirao', coletiva: 'xingar' }, visitante: null, aberto: true, rival_formacao: '4-3-3', rituais_usados: ['bicho_dobrado', 'outro'] })
-    expect(p).toEqual({ mandante: { transporte: null, ritual: 'caldeirao', coletiva: null }, visitante: null, aberto: true, rivalFormacao: '4-3-3', rituaisUsados: ['bicho_dobrado'] })
+    const p = lerPreparosDoJogo({ mandante: { transporte: 'jato', ritual: 'caldeirao', coletiva: 'xingar', evento: 'show_de_drones', evento_aceito: true }, visitante: null, aberto: true, rival_formacao: '4-3-3', rituais_usados: ['bicho_dobrado', 'outro'] })
+    expect(p).toEqual({ mandante: { transporte: null, ritual: 'caldeirao', coletiva: null, evento: null }, visitante: null, aberto: true, rivalFormacao: '4-3-3', rituaisUsados: ['bicho_dobrado'] })
+    expect(lerPreparosDoJogo({ mandante: { evento: 'churrasco', evento_aceito: false }, aberto: true }).mandante?.evento).toEqual({ id: 'churrasco', aceito: false })
     expect(lerPreparosDoJogo(null).aberto).toBe(false)
   })
 })
@@ -199,5 +203,55 @@ describe('mapa do Brasil', () => {
     expect(dentroDoBrasil(-58.4, -34.6)).toBe(false) // Buenos Aires
     const px = desenharMapaViagem(SAO_PAULO, RECIFE, 'aviao')
     expect(px.length).toBe(MAPA_LARGURA * MAPA_ALTURA * 4)
+  })
+})
+
+describe('eventos especiais no pre-jogo', () => {
+  const casa = clubeDeTeste('c1', RECIFE)
+  const fora = clubeDeTeste('c2', SANTOS)
+  const ESTADIO = { iluminacao: 3, arquibancada: 3 }
+  const base = (seed: number, mudar: Partial<DadosPreJogo>): DadosPreJogo => ({ seed, km: 50, preparos: [null, null], classico: false, idolos: [[], []], humanos: [true, false], estadioMandante: ESTADIO, ...mudar })
+  /** Primeira seed em que o sorteio cai no evento pedido (o card e a partida usam a mesma conta). */
+  function seedCom(id: 'festa_torcida' | 'churrasco', importancia: 'normal' | 'classico', ctxHorario: 'dia' | 'entardecer' | 'noite') {
+    for (let s = 1; s < 5000; s++) {
+      const p = planoDoEvento(s, { humanos: [true, false], horario: ctxHorario, importancia, estadioMandante: ESTADIO })
+      if (p?.id === id && !p.bubassauro) return s
+    }
+    throw new Error('seed nao encontrada')
+  }
+
+  it('festa aceita soma no mando sem passar do teto e entra no evento do jogo', () => {
+    const ctx0 = contextoDoAmistoso(7, casa, false)
+    const seed = seedCom('festa_torcida', 'normal', ctx0.clima.horario)
+    const ctx = { ...ctx0, importancia: 'normal' as const }
+    const times = timesDeTeste(casa, fora)
+    const sim = aplicarPreJogo(times, ctx, base(seed, { preparos: [{ transporte: null, ritual: null, coletiva: null, evento: { id: 'festa_torcida', aceito: true } }, null] }))
+    const nao = aplicarPreJogo(times, ctx, base(seed, {}))
+    expect(sim.ctx.eventoEspecial?.id).toBe('festa_torcida')
+    expect(sim.ctx.eventoEspecial?.aceito).toBe(true)
+    expect(nao.ctx.eventoEspecial?.aceito).toBe(false)
+    expect(sim.ctx.bonusMandante).toBeGreaterThan(nao.ctx.bonusMandante)
+    expect(sim.ctx.bonusMandante).toBeLessThanOrEqual(FATOR_CASA.teto)
+    expect(sim.avisos.some((a) => /festa da torcida/.test(a))).toBe(true)
+  })
+
+  it('churrasco liberado sobe moral e entrosamento; resposta de outro evento nao vale', () => {
+    const ctx0 = contextoDoAmistoso(7, casa, false)
+    const seed = seedCom('churrasco', 'classico', ctx0.clima.horario)
+    const ctx = { ...ctx0, importancia: 'classico' as const }
+    const times = timesDeTeste(casa, fora)
+    const r = aplicarPreJogo(times, ctx, base(seed, { preparos: [{ transporte: null, ritual: null, coletiva: null, evento: { id: 'churrasco', aceito: true } }, null] }))
+    expect(r.times[0].moral - times[0].moral).toBe(Math.min(EVENTOS_ESPECIAIS.churrasco.moral, 100 - times[0].moral))
+    expect(r.times[0].entrosamento - times[0].entrosamento).toBe(EVENTOS_ESPECIAIS.churrasco.entrosamento)
+    const errado = aplicarPreJogo(times, ctx, base(seed, { preparos: [{ transporte: null, ritual: null, coletiva: null, evento: { id: 'festa_torcida', aceito: true } }, null] }))
+    expect(errado.ctx.eventoEspecial?.aceito).toBe(false)
+    expect(errado.times[0].moral).toBe(times[0].moral)
+  })
+
+  it('sem tecnico nao ha evento; custo da festa so para o mandante que aceitou', () => {
+    for (let s = 1; s < 300; s++) expect(planoDoEvento(s, { humanos: [false, false], horario: 'noite', importancia: 'classico', estadioMandante: { iluminacao: 1, arquibancada: 1 } })).toBeNull()
+    const preparo = { transporte: null, ritual: null, coletiva: null, evento: { id: 'festa_torcida' as const, aceito: true } }
+    expect(custosDoPreJogo({ visitante: false, km: 0, divisao: 'B', preparo })).toEqual([{ tipo: 'ritual', descricao: 'Festa da Torcida', valor: custoFesta('B') }])
+    expect(custosDoPreJogo({ visitante: false, km: 0, divisao: 'B', preparo: { ...preparo, evento: { id: 'festa_torcida', aceito: false } } })).toEqual([])
   })
 })
