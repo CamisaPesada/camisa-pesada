@@ -568,3 +568,8 @@
 * Causa Raiz: o texto do bonus (`INFO_ARQUETIPO`) foi escrito antes do sistema que ele descrevia e ninguem conferiu quando o sistema chegou (ou deixou de chegar); `jaVale` era trocado a mao.
 * Regra Preventiva: todo bonus escrito na tela le o numero da mesma constante que o motor usa (o treino do Estrategista usa `BONUS_ARQUETIPO.ritmoEntrosamento` em `treinarNaRodada`) e tem teste que mede o efeito; ao terminar um marco, conferir os textos "Em breve" e as promessas dos contratos.
 
+
+### [2026-12-20] - Testes de simulacao estourando 5 s so no GitHub
+* Sintoma: a Verificacao do GitHub falhou com "Test timed out in 5000ms" em testes de 300 jogos que passavam na maquina local.
+* Causa Raiz: o prazo padrao do Vitest e 5 s; a maquina do GitHub e mais lenta e o motor ficou ~10% mais pesado com a leitura do rival (neblina) calculada a cada minuto.
+* Regra Preventiva: `testTimeout` de 60 s no `vitest.config.ts` para os testes de simulacao; calculo feito a cada minuto do motor sai cedo quando nao ha nada a mudar (a leitura do rival para quando todas as pecas ja foram lidas); medir a velocidade do motor (ms por jogo) antes e depois de mexer no laco do minuto.

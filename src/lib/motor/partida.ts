@@ -1487,7 +1487,8 @@ export function criarMotor(times: [TimePartida, TimePartida], ctx: ContextoParti
   /** Narracao quando o auxiliar de um tecnico confirma pecas do plano do rival. */
   const narrarLeituras = () => {
     for (const o of [0, 1] as const) {
-      if (t[o].base.controle === 'ia') continue
+      // Tudo ja lido (o caso comum depois dos 18'): nada a calcular neste minuto
+      if (t[o].base.controle === 'ia' || confirmadasAntes[o].size === PECAS_LIDAS.length) continue
       const l2 = leituraDoRival(o)
       const novas = PECAS_LIDAS.filter((p) => l2.pecas[p].nivel === 'certeza' && !confirmadasAntes[o].has(p))
       if (!novas.length) continue
