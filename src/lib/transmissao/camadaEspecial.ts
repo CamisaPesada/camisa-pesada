@@ -14,8 +14,6 @@ import { AREA, COMPRIMENTO, LARGURA, MEIO_GOL, MEIO_X, MEIO_Z, PEQUENA_AREA, RAI
 export interface EfeitoVisualEspecial {
   fumaca: boolean
   escuro: boolean
-  /** So o Laboratorio liga: o show do caramelo no relogio real. No jogo, o cachorro vem da parada do quadro. */
-  caramelo: boolean
   bubassauro: boolean
   /** Bencao do Caramelo: x da linha do gol do tecnico (o cachorro faz xixi na trave dele). null = sem bencao. */
   golDaBencao: number | null
@@ -23,7 +21,7 @@ export interface EfeitoVisualEspecial {
   bencaoValendo: boolean
 }
 
-export const SEM_EFEITO: EfeitoVisualEspecial = { fumaca: false, escuro: false, caramelo: false, bubassauro: false, golDaBencao: null, bencaoValendo: false }
+export const SEM_EFEITO: EfeitoVisualEspecial = { fumaca: false, escuro: false, bubassauro: false, golDaBencao: null, bencaoValendo: false }
 
 /** Projeta um ponto do campo (metros) na tela; visivel = esta na frente da camera. */
 export type Projetar = (x: number, y: number, z: number) => { x: number; y: number; visivel: boolean }
@@ -144,8 +142,6 @@ export class CamadaEspecial {
   /** Opacidade atual de cada efeito (entram e saem devagar). */
   private nivelFumaca = 0
   private nivelEscuro = 0
-  /** So no Laboratorio: o show do caramelo comeca no relogio real (no jogo, quem manda e a parada do quadro). */
-  private inicioDemoCaramelo: number | null = null
   /** Progresso (0 a 1) do show do caramelo neste quadro; null = sem cachorro em campo. */
   private showCaramelo: number | null = null
   private inicioBubassauro: number | null = null
@@ -154,8 +150,6 @@ export class CamadaEspecial {
 
   definir(e: EfeitoVisualEspecial | null) {
     const novo = e ?? SEM_EFEITO
-    if (novo.caramelo && !this.efeito.caramelo) this.inicioDemoCaramelo = this.relogio
-    if (!novo.caramelo) this.inicioDemoCaramelo = null
     if (novo.bubassauro && !this.efeito.bubassauro) this.inicioBubassauro = this.relogio
     this.efeito = novo
   }
@@ -184,15 +178,9 @@ export class CamadaEspecial {
     return this.inicioBubassauro !== null && this.relogio - this.inicioBubassauro < 4.5
   }
 
-  /**
-   * Progresso do show do caramelo: no jogo vem da parada do quadro (o jogo esta parado, a bola tambem);
-   * no Laboratorio, do relogio real desde o clique. Fora disso nao ha cachorro.
-   */
+  /** Progresso do show do caramelo, que vem do quadro (a bola parada, o relogio correndo); null = sem cachorro. */
   private progressoCaramelo(q: QuadroTransmissao | null): number | null {
-    if (q?.especial?.motivo === 'caramelo') return q.especial.progresso
-    if (this.inicioDemoCaramelo === null) return null
-    const p = (this.relogio - this.inicioDemoCaramelo) / EVENTOS_ESPECIAIS.caramelo.segundosNaTela
-    return p <= 1 ? p : null
+    return q?.especial?.motivo === 'caramelo' ? q.especial.progresso : null
   }
 
   /**
@@ -388,8 +376,8 @@ export class CamadaEspecial {
     if (!p.visivel) return
     // Cachorro um pouco maior que o de verdade (~1,9 m de desenho) para ser visto na camera da TV
     const px = Math.max(1, (metro(dog.x, dog.z) * 1.9) / 18)
-    // Patas no tempo do jogo (pausou, para); no Laboratorio o jogo fica pausado, entao vale o relogio real
-    const quadro = Math.floor((this.inicioDemoCaramelo !== null ? this.relogio : this.tempo) * 10) % 2
+    // Patas no tempo do jogo (pausou, para)
+    const quadro = Math.floor(this.tempo * 10) % 2
     const mapa = dog.xixi ? CACHORRO[0] : CACHORRO[quadro]
     const w = mapa[0].length * px
     const h = mapa.length * px
@@ -428,8 +416,6 @@ export function efeitoVisual(e: { id: string; lado: 0 | 1; fumaca: boolean; buba
   return {
     fumaca: e.fumaca,
     escuro: e.escuro,
-    // O cachorro do jogo aparece pela parada do quadro (jogo parado); este campo e so do Laboratorio
-    caramelo: false,
     bubassauro: e.bubassauro,
     // A Bencao ja vale quando o cachorro entra (ele vai ate a trave no show), mesmo antes da narracao
     golDaBencao: temBencao || e.bencaoRestante > 0 ? gol : null,
@@ -438,15 +424,11 @@ export function efeitoVisual(e: { id: string; lado: 0 | 1; fumaca: boolean; buba
 }
 
 /** Visual forcado pelo Laboratorio da Transmissao (so na Previa): confere a camada sem sortear o evento. */
-export function efeitoDoLaboratorio(evento: 'fumaca' | 'bubassauro' | 'escuro' | 'caramelo' | 'bencao', ladoDoTecnico: 0 | 1): EfeitoVisualEspecial {
-  const gol = ladoDoTecnico === 0 ? 0 : COMPRIMENTO
+export function efeitoDoLaboratorio(evento: 'fumaca' | 'bubassauro' | 'escuro'): EfeitoVisualEspecial {
   return {
     ...SEM_EFEITO,
     fumaca: evento === 'fumaca' || evento === 'bubassauro',
     bubassauro: evento === 'bubassauro',
     escuro: evento === 'escuro',
-    caramelo: evento === 'caramelo' || evento === 'bencao',
-    golDaBencao: evento === 'bencao' ? gol : null,
-    bencaoValendo: evento === 'bencao',
   }
 }

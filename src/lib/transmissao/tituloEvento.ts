@@ -85,7 +85,7 @@ export function tituloDoEvento(e: Evento, ctx: ContextoTitulo): TituloEvento | n
     case 'luz_volta':
       return { titulo: 'A luz voltou', detalhe: 'Refletores acesos: jogo normal de novo', icone: 'luz', cores: OURO }
     case 'caramelo':
-      return { titulo: 'Cachorro em campo!', detalhe: `Contra-ataque do ${rival} anulado, jogo parado por ${K.minutos} min`, icone: 'cachorro', cores: CARAMELO }
+      return { titulo: 'Cachorro em campo!', detalhe: `Contra-ataque do ${rival} anulado, ${K.minutos} min sem a bola rolar (o relógio segue)`, icone: 'cachorro', cores: CARAMELO }
     case 'bencao':
       return { titulo: 'Bênção do Caramelo', detalhe: `Xixi na trave do ${time}: as ${K.bencao.defesas} próximas bolas do ${rival} que iam entrar batem na trave`, icone: 'bencao', cores: BENCAO }
     case 'caramelo_sai':

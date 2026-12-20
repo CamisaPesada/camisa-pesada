@@ -65,28 +65,16 @@ test('prancheta tática e amistoso ao vivo até o pós-jogo (com pênaltis se em
   await page.getByRole('group', { name: 'Velocidade' }).getByRole('button', { name: '1x' }).click()
   await page.getByText('Laboratório da Transmissão (teste)').click()
   const eventoLab = page.getByRole('group', { name: 'Evento' })
-  // Cada evento mostra o titulo na tela (letreiro com o efeito em numeros)
-  const TITULO_LAB: Record<string, RegExp> = { Fumaça: /^Sinalizadores!/, Bubassauro: /^Efeito Flávio Bubassauro/, Apagão: /^Apagão!/, 'Caramelo + Bênção': /^Cachorro em campo!/ }
-  for (const nome of ['Fumaça', 'Bubassauro', 'Apagão', 'Caramelo + Bênção']) {
+  // Cada evento mostra o titulo na tela (letreiro com o efeito em numeros); o Bubassauro vem dentro da fumaca
+  const TITULO_LAB: Record<string, RegExp> = { 'Festa: sinalizadores': /^Sinalizadores!/, 'Festa: sinalizadores + Bubassauro': /^Efeito Flávio Bubassauro/, Apagão: /^Apagão!/ }
+  for (const nome of Object.keys(TITULO_LAB)) {
     await eventoLab.getByRole('button', { name: nome, exact: true }).click()
     await expect(eventoLab.getByRole('button', { name: nome, exact: true })).toHaveAttribute('aria-pressed', 'true')
     await expect(page.getByRole('status', { name: TITULO_LAB[nome] })).toBeVisible()
-    // O caramelo para o jogo (como no jogo de verdade) e faz o show; os outros so cobrem o campo
-    if (nome === 'Caramelo + Bênção') {
-      await expect(page.getByRole('group', { name: 'Velocidade' }).getByRole('button', { name: 'Pausar' })).toHaveAttribute('aria-pressed', 'true')
-      // Entrando pela lateral (ainda sem xixi nem poca na trave)
-      await page.waitForTimeout(1200)
-      await captura(page, 'evento-caramelo-entrada')
-      // Chegou na trave: o titulo da Bencao aparece na hora do xixi
-      await expect(page.getByRole('status', { name: /^Bênção do Caramelo/ })).toBeVisible({ timeout: 4000 })
-      await page.waitForTimeout(400)
-      await captura(page, 'evento-caramelo-xixi')
-    }
-    await page.waitForTimeout(nome === 'Caramelo + Bênção' ? 3000 : 1500)
+    await page.waitForTimeout(1500)
     await captura(page, `evento-${nome.replace(/[^a-zA-Z]/g, '').toLowerCase()}`)
-    // Na fumaca e no apagao o radar some (visibilidade prejudicada); com o cachorro ele continua
-    if (nome === 'Caramelo + Bênção') await expect(radar).toBeVisible()
-    else await expect(radar).toHaveCount(0)
+    // Na fumaca e no apagao o radar some (visibilidade prejudicada)
+    await expect(radar).toHaveCount(0)
   }
   await eventoLab.getByRole('button', { name: 'Nenhum', exact: true }).click()
   await expect(radar).toBeVisible()
@@ -229,5 +217,46 @@ test('treino de pênaltis: ordem, duelo secreto com revelação, mind game e cav
   await expect(pos.getByLabel('Placar final')).toContainText('0 x 0')
   await expect(pos).toContainText(/Pênaltis: \d+ x \d+/)
   await captura(page, 'treino-pos-jogo')
+  expect(erros).toEqual([])
+})
+
+test('caramelo com Bênção: a bola para, mas o relógio segue (o jogo nunca fica pausado)', async ({ page }) => {
+  test.setTimeout(240_000)
+  const erros = vigiarErros(page)
+  await page.goto('/')
+  await dispensarDicas(page)
+  await entrar(page, 'Caramelo', '7171')
+  await page.getByRole('button', { name: /Criar Nova Liga/ }).click()
+  await page.getByRole('button', { name: /Criar Liga/ }).click()
+  await page.getByRole('region', { name: 'Série C' }).getByRole('button', { name: 'Entrar aqui' }).first().click()
+  await forjarRapido(page, 'Arena do Cachorro')
+  await page.getByRole('button', { name: /Ir para a Sede/ }).click()
+  const card = page.getByRole('region', { name: 'Prancheta e amistoso' })
+  await card.getByRole('button', { name: /Jogar amistoso/ }).click()
+  await page.getByRole('button', { name: /Apito inicial/ }).click()
+  await transmissaoNoAr(page)
+  // Laboratorio: o Caramelo comeca um jogo novo com o cachorro de verdade
+  const url = page.url()
+  await page.getByText('Laboratório da Transmissão (teste)').click()
+  await page.getByRole('group', { name: 'Jogo novo com' }).getByRole('button', { name: 'Caramelo + Bênção' }).click()
+  await expect(page).not.toHaveURL(url)
+  await page.getByRole('button', { name: /Apito inicial/ }).click()
+  await transmissaoNoAr(page)
+  // O cachorro entra no 1o contra-ataque perigoso do rival (pode demorar): Turbo ate ele aparecer
+  const velocidade = page.getByRole('group', { name: 'Velocidade' })
+  await velocidade.getByRole('button', { name: 'Turbo' }).click()
+  const narracao = page.getByRole('region', { name: 'Narração' })
+  const linha = (texto: RegExp) => narracao.getByText(texto)
+  await expect(linha(/Um cachorro caramelo invadiu o campo/)).toBeVisible({ timeout: 200_000 })
+  await velocidade.getByRole('button', { name: '1x' }).click()
+  await captura(page, 'evento-caramelo-entrada')
+  // Ele chega na trave e faz xixi: a Bencao e narrada num minuto DEPOIS da entrada (o relogio nao parou)
+  await expect(linha(/Bênção do Caramelo!/)).toBeVisible({ timeout: 15_000 })
+  await captura(page, 'evento-caramelo-xixi')
+  const minuto = async (texto: RegExp) => Number(((await narracao.locator('li').filter({ hasText: texto }).last().innerText()).match(/(\d+)'/) ?? [])[1])
+  expect(await minuto(/Bênção do Caramelo!/)).toBeGreaterThan(await minuto(/Um cachorro caramelo invadiu/))
+  await expect(narracao).toContainText('o relógio segue correndo')
+  // Ninguem apertou pausa
+  await expect(velocidade.getByRole('button', { name: 'Pausar' })).toHaveAttribute('aria-pressed', 'false')
   expect(erros).toEqual([])
 })

@@ -17,7 +17,8 @@
 //    de ataque) ou pressionar (5 minutos, marcacao e desarme em dobro, mas cada falta pode ser vermelho
 //    direto em 30%).
 // 4. Cachorro Caramelo (7%, so em estadio com arquibancada nivel 1 ou 2): entra no primeiro contra-ataque
-//    perigoso do rival do tecnico, anula o lance e para o jogo por 5 minutos. Bencao do Caramelo (15%):
+//    perigoso do rival do tecnico, anula o lance e a bola fica 5 minutos sem rolar (o relogio segue; o show
+//    do cachorro passa nesses minutos). Bencao do Caramelo (15%):
 //    ele faz xixi na trave do tecnico e as 2 proximas bolas do rival que seriam gol batem na trave.
 //
 // Nao ha evento em jogo IA x IA (formula rapida) nem no treino de penaltis.
@@ -77,7 +78,7 @@ export const EVENTOS_ESPECIAIS = {
     /** Arquibancada do mandante (estadio pequeno, portao aberto). */
     arquibancadaMaxima: 2,
     minutos: 5,
-    /** Duracao do show na transmissao (no ritmo 1x): o jogo fica parado enquanto o cachorro corre e sai. */
+    /** Duracao do show na transmissao (no ritmo 1x), dividida pelos `minutos`: a bola fica parada e o relogio corre. */
     segundosNaTela: 12,
     /**
      * Bencao: em que ponto do show (0 a 1) o caramelo chega na trave e em que ponto termina o xixi.
@@ -231,7 +232,7 @@ export interface EfeitoEspecialAoVivo {
   /** Apagao: esperando o tecnico escolher. */
   apagaoPendente: boolean
   escolhaApagao: EscolhaApagao | null
-  /** Caramelo em campo (jogo parado). */
+  /** Caramelo em campo (bola parada, relogio correndo). */
   caramelo: boolean
   /** Bencao do Caramelo: defesas da trave que ainda restam. */
   bencaoRestante: number

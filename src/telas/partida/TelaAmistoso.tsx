@@ -19,7 +19,7 @@ import { regiaoDaUf } from '../../lib/cidades'
 import { NOME_HORARIO, NOME_TEMPO } from '../../lib/estadio/clima'
 import { contextoDoAmistoso, efeitoDoClima, forcaEstimada, jogadorParaPartida, montarTime, uniformesDoJogo, type Prancheta } from '../../lib/motor/amistoso'
 import type { Motor } from '../../lib/motor/partida'
-import { EVENTOS_ESPECIAIS, eventoDoJogo, sortearEventoEspecial } from '../../lib/motor/eventosEspeciais'
+import { eventoDoJogo, sortearEventoEspecial } from '../../lib/motor/eventosEspeciais'
 import { efeitoDoLaboratorio, efeitoVisual } from '../../lib/transmissao/camadaEspecial'
 import { tituloDoEvento } from '../../lib/transmissao/tituloEvento'
 import { TituloEventoNaTela } from './TituloEventoNaTela'
@@ -96,8 +96,17 @@ const MOMENTO_DO_LABORATORIO: Readonly<Record<EventoLaboratorio, Evento['especia
   fumaca: 'sinalizadores',
   bubassauro: 'bubassauro',
   escuro: 'apagao',
-  caramelo: 'caramelo',
-  bencao: 'caramelo',
+}
+
+const CHAVE_CARAMELO_LAB = 'camisapesada_lab_caramelo'
+/** Laboratorio: guarda o pedido do Caramelo para o proximo amistoso (sobrevive a troca de tela). */
+function pedirCarameloNoLaboratorio(bencao: boolean) {
+  sessionStorage.setItem(CHAVE_CARAMELO_LAB, bencao ? 'bencao' : 'caramelo')
+}
+/** Pedido do Caramelo: true = com Bencao, false = sem, null = nenhum (o jogo apaga depois de montar). */
+function carameloPedidoNoLaboratorio(): boolean | null {
+  const v = sessionStorage.getItem(CHAVE_CARAMELO_LAB)
+  return v === null ? null : v === 'bencao'
 }
 
 function IconeClima({ tempo, horario }: { tempo: string; horario: string }) {
@@ -286,8 +295,6 @@ export function AoVivo({ times, clubes, uniformes, ctx, chave, humano, aoSair, a
   }, [destaque])
   // Laboratorio: o titulo do evento escolhido aparece como no jogo (a Bencao quando o cachorro chega na trave)
   const [titulosDoLaboratorio, setTitulosDoLaboratorio] = useState<readonly Evento[]>([])
-  const timerTituloLab = useRef(0)
-  useEffect(() => () => window.clearTimeout(timerTituloLab.current), [])
   const [laboratorio, setLaboratorio] = useState<VisualLaboratorio>(() => ({ estadio: clubes[0].estadio, regiao: lerRegiao(regiaoDaUf(clubes[0].estado)), clima: ctx.clima, evento: 'nenhum' }))
   // Assistindo (jogo pela Prancheta): so o apito inicial espera; o resto o Auxiliar e o motor decidem
   const pendenciaAgora = useCallback((m: Motor): Pendencia => {
@@ -414,17 +421,12 @@ export function AoVivo({ times, clubes, uniformes, ctx, chave, humano, aoSair, a
     momentoVisto('bencao'),
   )
   // Laboratorio (so na Previa): forca o visual de um evento para conferir a camada, sem mudar o jogo
-  const efeitoNaTela = ferramentasDeTeste && laboratorio.evento !== 'nenhum' ? efeitoDoLaboratorio(laboratorio.evento, humano) : efeitoDoJogo
+  const efeitoNaTela = ferramentasDeTeste && laboratorio.evento !== 'nenhum' ? efeitoDoLaboratorio(laboratorio.evento) : efeitoDoJogo
   const fumacaNaTela = efeitoNaTela?.fumaca ?? false
   const mostrarTituloDoLaboratorio = (evento: EventoLaboratorio) => {
-    window.clearTimeout(timerTituloLab.current)
     const falso = (especial: NonNullable<Evento['especial']>): Evento => ({ minuto: 0, acrescimo: 0, tipo: 'especial', time: humano, jogadorId: null, outroId: null, texto: '', bola: { x: 50, y: 50 }, especial })
     const primeiro = MOMENTO_DO_LABORATORIO[evento]
     setTitulosDoLaboratorio(primeiro ? [falso(primeiro)] : [])
-    if (evento === 'bencao') {
-      const K = EVENTOS_ESPECIAIS.caramelo
-      timerTituloLab.current = window.setTimeout(() => setTitulosDoLaboratorio((l) => [...l, falso('bencao')]), K.segundosNaTela * K.bencao.chegaNaTrave * 1000)
-    }
   }
   const eventoDoTitulo = useTitulosDeEvento(ferramentasDeTeste ? [...revelados, ...titulosDoLaboratorio] : revelados, emReplay)
   const titulo = eventoDoTitulo
@@ -653,12 +655,23 @@ export function AoVivo({ times, clubes, uniformes, ctx, chave, humano, aoSair, a
               />
             )}
           </TransmissaoAoVivo>
-          {ferramentasDeTeste && <LaboratorioTransmissao visual={laboratorio} aoMudar={(v) => {
-                // Caramelo no Laboratorio: o jogo para enquanto o cachorro faz o show, igual ao jogo de verdade
-                if ((v.evento === 'caramelo' || v.evento === 'bencao') && v.evento !== laboratorio.evento && !ritmoFixo) jogo.mudarVelocidade(0)
+          {ferramentasDeTeste && (
+            <LaboratorioTransmissao
+              visual={laboratorio}
+              aoMudar={(v) => {
                 if (v.evento !== laboratorio.evento) mostrarTituloDoLaboratorio(v.evento)
                 setLaboratorio(v)
-              }} />}
+              }}
+              aoForcarCaramelo={
+                aoNovoJogo
+                  ? (bencao) => {
+                      pedirCarameloNoLaboratorio(bencao)
+                      aoNovoJogo()
+                    }
+                  : undefined
+              }
+            />
+          )}
           {sinc && (sinc.foraDoComando || sinc.outroAusente || sinc.versaoDiferente || sinc.erro || sinc.adiadas > 0) && (
             <div className="caixa-rpg space-y-2 !p-2" aria-label="Jogo ao vivo entre técnicos">
               {sinc.foraDoComando && (
@@ -780,8 +793,15 @@ function JogoMontado({ meu, rival, jogadores, fichas, ligaId, seed, mando, soPen
       oficial: false,
       soPenaltis,
     })
-    return { times, clubes: [mandante, visitante] as [Clube, Clube], uniformes, ctx: { ...ctx, eventoEspecial: eventoDoJogo(plano, null) } }
+    // Laboratorio (so na Previa): o Caramelo pedido entra de verdade neste jogo
+    const pedido = ferramentasDeTeste ? carameloPedidoNoLaboratorio() : null
+    const planoDoJogo = pedido === null ? plano : { id: 'caramelo' as const, lado: humano, sinalizadores: false, bubassauro: false, intoxicacao: false, romario: false, bencao: pedido }
+    return { times, clubes: [mandante, visitante] as [Clube, Clube], uniformes, ctx: { ...ctx, eventoEspecial: eventoDoJogo(planoDoJogo, null) } }
   })
+  // O pedido do Laboratorio vale para 1 jogo so (apaga depois de montar, fora do useState do modo estrito)
+  useEffect(() => {
+    if (ferramentasDeTeste) sessionStorage.removeItem(CHAVE_CARAMELO_LAB)
+  }, [])
   const sair = () => navegar({ tela: 'sede', ligaId, aba: 'time' })
   const chave = `camisapesada_amistoso_${ligaId}_${rival.id}_${seed}_${mando}${soPenaltis ? '_penaltis' : ''}`
   return (

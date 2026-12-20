@@ -478,7 +478,8 @@ export function criarMotor(times: [TimePartida, TimePartida], ctx: ContextoParti
   let romarioId: string | null = null
   let intoxicou = false
   let apagao: { pendente: boolean; escolha: EscolhaApagao | null; ate: number } | null = null
-  let caramelo: { ate: number } | null = null
+  /** Cachorro em campo: o show (segundosNaTela) e dividido em trechos, 1 por minuto, com o relogio correndo. */
+  let caramelo: { ate: number; trecho: number } | null = null
   let bencaoRestante = 0
   /** O time do tecnico decidiu pressionar no escuro e o apagao ainda dura. */
   const pressionandoNoEscuro = (l: Lado) => !!apagao && !apagao.pendente && apagao.escolha === 'pressionar' && minuto <= apagao.ate && especial?.lado === l
@@ -1131,14 +1132,15 @@ export function criarMotor(times: [TimePartida, TimePartida], ctx: ContextoParti
   const contraAtaque = (l: Lado) => {
     const d = outro(l)
     const bonus = estilo(l).transicao + linha(d).espacoNasCostas
-    // So vira contra-ataque de verdade se houver espaco ou o time for de transicao
-    // Quem perdeu a bola com o time todo no ataque (postura de risco) se expoe mais
-    if (!rng.chance(limitar((0.18 + bonus * 0.03) * postura(d).risco * (t[d].tatica.estilo === 'posse' ? 1.15 : 1), 0.04, 0.6))) return
-    // Cachorro Caramelo: invade no primeiro contra-ataque perigoso do rival do tecnico e anula o lance
+    // Cachorro Caramelo: invade na primeira bola roubada pelo rival do tecnico (o contra-ataque que ia
+    // nascer) e anula o lance. Antes do sorteio do contra-ataque: o evento sorteado sempre acontece.
     if (especial?.id === 'caramelo' && !caramelo && l !== especial.lado && minuto >= 3) {
       entraCaramelo()
       return
     }
+    // So vira contra-ataque de verdade se houver espaco ou o time for de transicao
+    // Quem perdeu a bola com o time todo no ataque (postura de risco) se expoe mais
+    if (!rng.chance(limitar((0.18 + bonus * 0.03) * postura(d).risco * (t[d].tatica.estilo === 'posse' ? 1.15 : 1), 0.04, 0.6))) return
     const corredor = escolherPortador(l, (p) => pesoAtaque(p.vaga, t[l].tatica) * (arrancar(p) / 60) ** 3)
     if (!corredor) return
     const zagueiro = escolherMarcador(d, corredor, pesoDefesa)
@@ -1159,30 +1161,46 @@ export function criarMotor(times: [TimePartida, TimePartida], ctx: ContextoParti
 
   const entraCaramelo = () => {
     if (!especial) return
-    caramelo = { ate: minuto + EV.caramelo.minutos }
+    caramelo = { ate: minuto + EV.caramelo.minutos, trecho: 0 }
     segura(null)
     bola = { x: 50, y: 50 }
     reinicio = null
-    const C = EV.caramelo
-    const dono = t[especial.lado].base.nome
     const rival = t[outro(especial.lado)].base.nome
     // Narracao antes da parada: aparece quando o cachorro entra (o evento e revelado no comeco da acao seguinte)
     evento(
       'especial',
       especial.lado,
-      `Um cachorro caramelo invadiu o campo! Ele entra pela lateral, atravessa na frente do contra-ataque do ${rival} e o lance morre ali. Os jogadores correm em círculos atrás dele, o juiz para o jogo e a arquibancada vai à loucura.`,
+      `Um cachorro caramelo invadiu o campo! Ele entra pela lateral, atravessa na frente do contra-ataque do ${rival} e o lance morre ali. Ninguém mais toca na bola: os jogadores correm em círculos atrás dele, o relógio segue correndo e a arquibancada vai à loucura.`,
       null,
       null,
       bola,
     ).especial = 'caramelo'
-    if (!especial.bencao) {
-      gravar({ a: 'pausa', motivo: 'caramelo', segundos: C.segundosNaTela })
+    trechoDoCaramelo()
+  }
+
+  /**
+   * Proximo trecho do show do caramelo (1 por minuto): a bola fica parada e os jogadores correm atras
+   * do cachorro, mas o relogio do jogo segue (nada de jogo pausado, nem no amigo x amigo).
+   * Com a Bencao, ela e narrada (e o titulo aparece) no trecho em que ele chega na trave.
+   */
+  const trechoDoCaramelo = () => {
+    if (!especial || !caramelo) return
+    const C = EV.caramelo
+    const n = C.minutos
+    if (caramelo.trecho >= n) return
+    const de = caramelo.trecho / n
+    const ate = (caramelo.trecho + 1) / n
+    caramelo.trecho++
+    const pedaco = (a: number, b: number) => gravar({ a: 'pausa', motivo: 'caramelo', segundos: C.segundosNaTela * (b - a), de: a, ate: b })
+    const chegada = C.bencao.chegaNaTrave
+    if (!especial.bencao || chegada < de || chegada >= ate) {
+      pedaco(de, ate)
       return
     }
-    // Com a Bencao o show tem 2 trechos: a Bencao e narrada (e o titulo aparece) quando ele chega na trave
-    const chegada = C.bencao.chegaNaTrave
-    gravar({ a: 'pausa', motivo: 'caramelo', segundos: C.segundosNaTela * chegada, de: 0, ate: chegada })
+    pedaco(de, chegada)
     bencaoRestante = C.bencao.defesas
+    const dono = t[especial.lado].base.nome
+    const rival = t[outro(especial.lado)].base.nome
     evento(
       'especial',
       especial.lado,
@@ -1191,7 +1209,7 @@ export function criarMotor(times: [TimePartida, TimePartida], ctx: ContextoParti
       null,
       bola,
     ).especial = 'bencao'
-    gravar({ a: 'pausa', motivo: 'caramelo', segundos: C.segundosNaTela * (1 - chegada), de: chegada, ate: 1 })
+    pedaco(chegada, ate)
   }
 
   type Metodo = 'cruzamento' | 'enfiada' | 'drible' | 'longe'
@@ -1700,12 +1718,15 @@ export function criarMotor(times: [TimePartida, TimePartida], ctx: ContextoParti
       const fim = apagao.escolha === 'esfriar' ? 'O jogo travado acabou' : 'Acabou a pressão no escuro (e o risco de vermelho)'
       evento('especial', especial.lado, `A luz voltou! Os refletores acendem de novo, a torcida aplaude o eletricista e o jogo segue normal. ${fim}.`, null, null, bola).especial = 'luz_volta'
     }
-    if (caramelo && minuto === caramelo.ate) {
+    if (caramelo && minuto >= caramelo.ate && caramelo.trecho >= 0) {
+      // Trechos que sobraram (fim de tempo no meio do show) entram antes da saida
+      while (caramelo.trecho < EV.caramelo.minutos) trechoDoCaramelo()
+      caramelo.trecho = -1
       bola = { x: 50, y: 50 }
       evento(
         'especial',
         especial.lado,
-        `O gandula pegou o caramelo no colo e levou para fora, sob aplausos da arquibancada. Foram ${EV.caramelo.minutos} minutos de jogo parado: bola ao chão!${bencaoRestante > 0 ? ' A poça continua lá na trave...' : ''}`,
+        `O gandula pegou o caramelo no colo e levou para fora, sob aplausos da arquibancada. Foram ${EV.caramelo.minutos} minutos sem a bola rolar: bola ao chão!${bencaoRestante > 0 ? ' A poça continua lá na trave...' : ''}`,
         null,
         null,
         bola,
@@ -1713,8 +1734,11 @@ export function criarMotor(times: [TimePartida, TimePartida], ctx: ContextoParti
       reinicio = { tipo: 'saida', time: posse }
       return true
     }
-    // Caramelo: o show inteiro ja passou na parada da invasao; os minutos seguintes correm sem lance
-    if (carameloEmCampo()) return true
+    // Caramelo: o relogio corre, a bola nao; cada minuto mostra mais um trecho do show
+    if (carameloEmCampo()) {
+      trechoDoCaramelo()
+      return true
+    }
     if (tentarApagao()) return true
     // Esfriar no escuro: metade dos minutos passa sem lance
     if (apagao && !apagao.pendente && apagao.escolha === 'esfriar' && minuto <= apagao.ate && rngEv.chance(EV.apagao.esfriar.semLance)) return true

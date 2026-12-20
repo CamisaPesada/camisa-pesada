@@ -573,3 +573,13 @@
 * Sintoma: a Verificacao do GitHub falhou com "Test timed out in 5000ms" em testes de 300 jogos que passavam na maquina local.
 * Causa Raiz: o prazo padrao do Vitest e 5 s; a maquina do GitHub e mais lenta e o motor ficou ~10% mais pesado com a leitura do rival (neblina) calculada a cada minuto.
 * Regra Preventiva: `testTimeout` de 60 s no `vitest.config.ts` para os testes de simulacao; calculo feito a cada minuto do motor sai cedo quando nao ha nada a mudar (a leitura do rival para quando todas as pecas ja foram lidas); medir a velocidade do motor (ms por jogo) antes e depois de mexer no laco do minuto.
+
+### [2026-12-20] - Cachorro Caramelo pausava o jogo de verdade
+* Sintoma: no Laboratorio da Transmissao, escolher "Caramelo" ou "Caramelo + Bencao" apertava o botao Pausar; no jogo, o relogio ficava congelado 12 s no minuto da invasao e depois pulava 5 minutos vazios. O dono pediu que parasse so a troca de bola, nunca o jogo (no usuario x usuario ninguem pode pausar).
+* Causa Raiz: o show do cachorro foi gravado como uma unica parada no minuto da invasao, e o Laboratorio (so visual) pausava o motor para esconder que os jogadores continuavam tocando a bola por baixo do cachorro.
+* Regra Preventiva: evento que "para a bola" nunca para o relogio: a animacao e dividida em trechos, 1 por minuto de jogo (`trechoDoCaramelo` em `partida.ts`). O Laboratorio nunca muda a velocidade do jogo; evento que mexe na jogada e conferido num jogo novo com o evento de verdade, e nao por cima de um jogo que segue normal.
+
+### [2026-12-20] - Caramelo sorteado que nunca entrava em campo
+* Sintoma: o teste de tela do Caramelo falhava de vez em quando; medindo, em ~1 de cada 4 jogos com o evento sorteado o cachorro nunca aparecia.
+* Causa Raiz: o gatilho ficava depois do sorteio do contra-ataque (`rng.chance` de 4% a 60%); contra time que quase nao contra-ataca, a condicao nunca era satisfeita.
+* Regra Preventiva: evento sorteado precisa de gatilho que acontece em todo jogo (aqui, a bola roubada pelo rival, antes do sorteio do contra-ataque) e de teste que confere, em elencos fortes e fracos, que ele sempre entra.

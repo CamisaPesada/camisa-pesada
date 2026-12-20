@@ -93,9 +93,8 @@ describe('camada dos eventos especiais', () => {
     }
   })
 
-  it('laboratorio: bencao na trave do tecnico e Bubassauro com fumaca', () => {
-    expect(efeitoDoLaboratorio('bencao', 1).golDaBencao).toBeGreaterThan(50)
-    expect(efeitoDoLaboratorio('bencao', 0).golDaBencao).toBe(0)
-    expect(efeitoDoLaboratorio('bubassauro', 0)).toMatchObject({ fumaca: true, bubassauro: true })
+  it('laboratorio: o Bubassauro vem dentro da fumaca dos sinalizadores', () => {
+    expect(efeitoDoLaboratorio('fumaca')).toMatchObject({ fumaca: true, bubassauro: false })
+    expect(efeitoDoLaboratorio('bubassauro')).toMatchObject({ fumaca: true, bubassauro: true })
   })
 })

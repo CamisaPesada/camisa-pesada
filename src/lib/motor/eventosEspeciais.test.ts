@@ -3,7 +3,7 @@ import { describe, expect, it } from 'vitest'
 import { bonusDaFesta, EVENTOS_ESPECIAIS, eventoDoJogo, eventosElegiveis, fumacaAte, sortearEventoEspecial, type ElegibilidadeEvento, type EventoEspecialDoJogo } from './eventosEspeciais'
 import { criarMotor, simularPartida } from './partida'
 import { contextoDeTeste, timeDeTeste } from './paraTestes'
-import type { Evento, TimePartida } from './tipos'
+import type { Evento, Lado, TimePartida } from './tipos'
 
 const BASE: ElegibilidadeEvento = { humanos: [true, false], horario: 'noite', importancia: 'classico', iluminacaoMandante: 2, arquibancadaMandante: 1, oficial: true }
 
@@ -181,7 +181,21 @@ describe('eventos no motor', () => {
     expect(vermelhos('pressionar')).toBeGreaterThan(vermelhos('esfriar'))
   })
 
-  it('caramelo: anula o contra-ataque do rival e para o jogo 5 minutos', () => {
+  it('caramelo sorteado sempre entra em campo, mesmo com o time do tecnico muito mais fraco ou mais forte', () => {
+    for (const [a, b] of [[55, 72], [68, 68], [75, 55]]) {
+      for (let seed = 1; seed <= 25; seed++) {
+        const lado = (seed % 2) as Lado
+        const ts: [TimePartida, TimePartida] = [timeDeTeste('CAS', a, { controle: 'humano' }), timeDeTeste('VIS', b, { controle: 'humano' })]
+        const m = criarMotor(ts, contextoDeTeste(seed, { eventoEspecial: { ...evento('caramelo', { bencao: false }), lado } }))
+        while (!m.terminou() && !m.estado().especial?.caramelo) m.avancar()
+        expect(m.terminou(), `${a}x${b} seed ${seed}`).toBe(false)
+        // Entra antes do fim (sobra tempo para o show inteiro)
+        expect(m.estado().minuto).toBeLessThan(80)
+      }
+    }
+  })
+
+  it('caramelo: anula o contra-ataque do rival e a bola fica 5 minutos sem rolar', () => {
     let achou = false
     for (let seed = 1; seed < 40 && !achou; seed++) {
       const m = criarMotor(times(), contextoDeTeste(seed, { eventoEspecial: evento('caramelo', { bencao: true }) }))
@@ -191,7 +205,7 @@ describe('eventos no motor', () => {
       const minuto = m.estado().minuto
       const total = m.eventos().length
       while (m.estado().minuto < minuto + 4) m.avancar()
-      // Jogo parado: so passa o tempo (nenhum lance novo)
+      // Bola parada: o relogio passa sem nenhum lance novo
       expect(m.eventos().slice(total).filter((e) => e.tipo !== 'especial' && e.tipo !== 'intervalo' && e.tipo !== 'inicio_segundo_tempo' && e.tipo !== 'lesao' && e.tipo !== 'substituicao')).toHaveLength(0)
       while (m.estado().minuto < minuto + 5) m.avancar()
       expect(doEvento(m.eventos(), 'caramelo_sai')).toHaveLength(1)
@@ -200,29 +214,44 @@ describe('eventos no motor', () => {
     expect(achou).toBe(true)
   })
 
-  it('caramelo com Bencao: a Bencao e narrada quando ele chega na trave (meio do show), nao na entrada', () => {
+  it('caramelo com Bencao: o relogio corre durante o show (1 trecho por minuto) e a Bencao e narrada quando ele chega na trave', () => {
     let achou = false
+    const C = EVENTOS_ESPECIAIS.caramelo
     for (let seed = 1; seed < 40 && !achou; seed++) {
       const m = criarMotor(times(), contextoDeTeste(seed, { eventoEspecial: evento('caramelo', { bencao: true }) }))
       let passo: readonly Evento[] = []
       while (!m.terminou() && !m.estado().especial?.caramelo) passo = m.avancar()
-      if (m.terminou()) continue
+      if (m.terminou() || m.estado().minuto > 80) continue
       achou = true
-      const roteiro = m.roteiro()
       const entrada = passo.find((e) => e.especial === 'caramelo')
-      const bencao = passo.find((e) => e.especial === 'bencao')
       expect(entrada?.acao).toBeDefined()
-      expect(bencao?.acao).toBeDefined()
-      const trecho1 = roteiro[entrada?.acao ?? -1]
-      const trecho2 = roteiro[bencao?.acao ?? -1]
-      const chegada = EVENTOS_ESPECIAIS.caramelo.bencao.chegaNaTrave
-      expect(trecho1).toMatchObject({ a: 'pausa', motivo: 'caramelo', de: 0, ate: chegada })
-      expect(trecho2).toMatchObject({ a: 'pausa', motivo: 'caramelo', de: chegada, ate: 1 })
-      // Os dois trechos somam o show inteiro
-      const total = [trecho1, trecho2].reduce((s, a) => s + (a?.a === 'pausa' ? a.segundos : 0), 0)
-      expect(total).toBeCloseTo(EVENTOS_ESPECIAIS.caramelo.segundosNaTela, 5)
-      // A narracao conta o efeito em numeros
-      expect(bencao?.texto).toContain(`${EVENTOS_ESPECIAIS.caramelo.bencao.defesas} próximas bolas`)
+      // Junta os trechos do show passo a passo, com o minuto de cada um
+      const trechos: { minuto: number; de: number; ate: number; segundos: number }[] = []
+      const guardar = () => {
+        for (const a of m.roteiro()) if (a.a === 'pausa' && a.motivo === 'caramelo') trechos.push({ minuto: m.estado().minuto, de: a.de ?? 0, ate: a.ate ?? 1, segundos: a.segundos })
+      }
+      guardar()
+      let bencao: Evento | undefined
+      let minutoBencao = -1
+      while (!m.terminou() && trechos.length > 0 && trechos[trechos.length - 1].ate < 1) {
+        const ev = m.avancar()
+        guardar()
+        const b = ev.find((e) => e.especial === 'bencao')
+        if (b) {
+          bencao = b
+          minutoBencao = m.estado().minuto
+        }
+      }
+      // O show inteiro, em ordem e sem buracos, espalhado por varios minutos (o relogio nao para)
+      expect(trechos[0].de).toBe(0)
+      expect(trechos[trechos.length - 1].ate).toBe(1)
+      for (let i = 1; i < trechos.length; i++) expect(trechos[i].de).toBeCloseTo(trechos[i - 1].ate, 9)
+      expect(trechos.reduce((s, t) => s + t.segundos, 0)).toBeCloseTo(C.segundosNaTela, 5)
+      expect(new Set(trechos.map((t) => t.minuto)).size).toBe(C.minutos)
+      // A Bencao vem depois da entrada, no ponto em que ele chega na trave
+      expect(minutoBencao).toBeGreaterThan(entrada!.minuto)
+      expect(trechos.some((t) => t.ate === C.bencao.chegaNaTrave)).toBe(true)
+      expect(bencao?.texto).toContain(`${C.bencao.defesas} próximas bolas`)
       expect(bencao?.texto).toContain('trave')
     }
     expect(achou).toBe(true)
