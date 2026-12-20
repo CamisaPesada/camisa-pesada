@@ -4,7 +4,6 @@ import base from '../dados/baseReal.json'
 import {
   codigoDoLado,
   descricaoLado,
-  ladoDoArtigo,
   ladoDoCodigoDeElenco,
   ladoDoTexto,
   ladoEstimadoPeloPe,
@@ -46,10 +45,13 @@ describe('lado de campo pelo texto da fonte', () => {
     expect(ladoDoTexto('atua como meia pela esquerda')).toBe('E')
   })
 
-  it('a ficha manda; a abertura so entra quando a ficha nao fala de lado', () => {
-    expect(ladoDoArtigo('[[lateral-direito]]', 'juega como lateral izquierdo')).toBe('D')
-    expect(ladoDoArtigo('[[Defensa (fútbol)|Defensa]]', 'juega como lateral izquierdo')).toBe('E')
-    expect(ladoDoArtigo('[[Delantero]]', 'es un futbolista uruguayo')).toBeNull()
+  it('Wikipedia em ingles', () => {
+    expect(ladoDoTexto('[[Full-back (association football)|Left-back]]')).toBe('E')
+    expect(ladoDoTexto('[[Winger (association football)|Right winger]]')).toBe('D')
+    expect(ladoDoTexto('who plays as a winger on the left flank for Palmeiras')).toBe('E')
+    expect(ladoDoTexto('a full-back who can play on the left or right')).toBe('ED')
+    expect(ladoDoTexto('[[Midfielder]]')).toBeNull()
+    expect(ladoDoTexto('a left-footed centre-forward')).toBeNull()
   })
 
   it('codigos do elenco da Wikipedia', () => {
@@ -61,11 +63,15 @@ describe('lado de campo pelo texto da fonte', () => {
 })
 
 describe('palpite pelo pe e codigo gravado', () => {
-  it('goleiro e pe desconhecido ficam sem lado', () => {
-    expect(ladoEstimadoPeloPe('esquerdo', 'GOL')).toBeNull()
-    expect(ladoEstimadoPeloPe(null, 'LAT')).toBeNull()
-    expect(ladoEstimadoPeloPe('esquerdo', 'LAT')).toBe('E')
-    expect(ladoEstimadoPeloPe('ambos', 'ATA')).toBe('ED')
+  it('so laterais e pontas ganham palpite; goleiro, meio e pe desconhecido ficam sem lado', () => {
+    expect(ladoEstimadoPeloPe('esquerdo', 'GOL', 'goleiro-tradicional')).toBeNull()
+    expect(ladoEstimadoPeloPe(null, 'LAT', 'lateral-defensivo')).toBeNull()
+    expect(ladoEstimadoPeloPe('esquerdo', 'LAT', 'ala-ofensivo')).toBe('E')
+    expect(ladoEstimadoPeloPe('ambos', 'ATA', 'ponta')).toBe('ED')
+    expect(ladoEstimadoPeloPe('direito', 'ATA', 'centroavante')).toBeNull()
+    expect(ladoEstimadoPeloPe('direito', 'VOL', 'volante-marcador')).toBeNull()
+    expect(ladoEstimadoPeloPe('esquerdo', 'ZAG', 'zagueiro-classico')).toBeNull()
+    expect(ladoEstimadoPeloPe('direito', 'MEI', 'meia-armador')).toBeNull()
   })
 
   it('maiusculas = fonte, minusculas = estimado, e a dica diz qual e', () => {
@@ -80,6 +86,13 @@ describe('palpite pelo pe e codigo gravado', () => {
 describe('arquivo congelado src/dados/ladosReais.json', () => {
   const lados = (arquivo as unknown as ArquivoLados).jogadores
   const jogadores = base.jogadores as { id: string; posicao: string; nome: string }[]
+
+  it('palpite (minusculas) so em laterais e atacantes', () => {
+    const porId = new Map(jogadores.map((j) => [j.id, j]))
+    for (const [id, codigo] of Object.entries(lados)) {
+      if (codigo === codigo.toLowerCase()) expect(['LAT', 'ATA'], id).toContain(porId.get(id)?.posicao)
+    }
+  })
 
   it('so tem jogadores da base e nenhum goleiro', () => {
     const porId = new Map(jogadores.map((j) => [j.id, j]))

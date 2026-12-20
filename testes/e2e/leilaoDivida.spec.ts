@@ -93,7 +93,8 @@ test('Lado de campo real na Prancheta: selo cheio (fonte) e tracejado (estimado)
     const sessao = sessionStorage.getItem('camisapesada_local_sessao')
     const clube = banco.clubes.find((c: { donoId: string | null }) => c.donoId === sessao)
     for (const j of banco.jogadores as { realId: string | null; clubeId: string | null }[]) {
-      if (j.realId?.startsWith('flamengo-')) j.clubeId = clube.id
+      // Flamengo inteiro + pontas sem lado na fonte (palpite pelo pe, selo tracejado)
+      if (j.realId?.startsWith('flamengo-') || ['palmeiras-vitor-roque', 'palmeiras-ramon-sosa', 'santos-barreal'].includes(j.realId ?? '')) j.clubeId = clube.id
     }
     localStorage.setItem(chave, JSON.stringify(banco))
   })

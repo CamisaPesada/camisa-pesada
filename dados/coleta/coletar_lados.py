@@ -6,10 +6,36 @@
 # O artigo que nao existe na Wikipedia em espanhol (elenco brasileiro com link vermelho) e
 # procurado com o mesmo titulo na Wikipedia em portugues. Se o arquivo de saida ja existe, so
 # busca o que falta (retomar depois de uma queda).
-# Uso: python3 -I coletar_lados.py <src/dados/baseReal.json> <arquivo de saida .json>
-import json, os, re, sys
+# Depois le a Wikipedia em ingles: o titulo em ingles vem do link entre idiomas do artigo pt/es
+# (nunca por busca de nome, para nao pegar um homonimo) e fica guardado em "en" pelo titulo original.
+# Uso: python3 -I coletar_lados.py <src/dados/baseReal.json> <arquivo de saida .json> [--so-ingles]
+import json, os, re, sys, urllib.parse, urllib.request
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
-from coletar_artigos import REF, exportar, parametros, CAMPOS_INFOBOX
+from coletar_artigos import REF, UA, exportar, parametros, pedir, CAMPOS_INFOBOX
+
+def posicao_en(texto):
+    campos = parametros(texto[:12000], r"[^|=\n{}\[\]]+?")
+    return re.sub(REF, "", campos.get("position", "") or campos.get("positions", ""), flags=re.S).strip()
+
+def titulos_em_ingles(wiki, titulos):
+    """{titulo pt/es: titulo en} pelos links entre idiomas (50 por pedido, seguindo redirecionamentos)."""
+    saida = {}
+    titulos = sorted(titulos)
+    for i in range(0, len(titulos), 50):
+        lote = titulos[i:i + 50]
+        url = f"https://{wiki}.wikipedia.org/w/api.php?" + urllib.parse.urlencode(
+            {"action": "query", "prop": "langlinks", "lllang": "en", "lllimit": "max", "redirects": "1", "format": "json", "titles": "|".join(lote)})
+        resposta = pedir(urllib.request.Request(url, headers={"User-Agent": UA}))
+        if not resposta: continue
+        q = json.loads(resposta).get("query", {})
+        volta = {t: t for t in lote}
+        for m in q.get("normalized", []) + q.get("redirects", []):
+            volta[m["to"]] = volta.get(m["from"], m["from"])
+        for pg in q.get("pages", {}).values():
+            for ll in pg.get("langlinks", []):
+                saida[volta.get(pg["title"], pg["title"])] = ll["*"]
+        print(f"  {wiki}->en: lote {i // 50 + 1} ({len(saida)} titulos)", flush=True)
+    return saida
 
 def abertura(texto):
     """Primeiro paragrafo de texto corrido (comeca com o nome em negrito), sem referencias."""
@@ -35,9 +61,20 @@ if __name__ == "__main__":
         faltam = sorted(t for t in titulos if t not in saida[wiki])
         for titulo, texto in exportar(wiki, faltam).items():
             saida[wiki][titulo] = {"posicao": posicao(wiki, texto), "abertura": abertura(texto)}
-    ler("pt", pedidos["pt"])
-    ler("es", pedidos["es"])
-    ler("pt", {t for t in pedidos["es"] if t not in saida["es"]})
+    if "--so-ingles" not in sys.argv:
+        ler("pt", pedidos["pt"])
+        ler("es", pedidos["es"])
+        ler("pt", {t for t in pedidos["es"] if t not in saida["es"]})
+    # Wikipedia em ingles, pelo titulo que achou o artigo (pt ou es)
+    saida.setdefault("en", {})
+    for wiki in ("pt", "es"):
+        faltam = sorted(t for t in saida[wiki] if t not in saida["en"])
+        ingles = titulos_em_ingles(wiki, faltam)
+        textos = exportar("en", sorted(set(ingles.values())))
+        for original, titulo in ingles.items():
+            if titulo in textos:
+                saida["en"][original] = {"titulo": titulo, "posicao": posicao_en(textos[titulo]), "abertura": abertura(textos[titulo])}
     json.dump(saida, open(sys.argv[2], "w"), ensure_ascii=False, indent=1, sort_keys=True)
+    print("artigos em ingles:", len(saida["en"]))
     achados = sum(1 for w in ("pt", "es") for t in pedidos[w] if t in saida["es"] or t in saida["pt"])
     print("artigos lidos:", achados, "de", len(pedidos["pt"]) + len(pedidos["es"]))

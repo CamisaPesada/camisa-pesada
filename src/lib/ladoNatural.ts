@@ -5,6 +5,7 @@
 // O montador (ferramentas/montarLadosReais.ts) congela o resultado em src/dados/ladosReais.json.
 // Importado por ferramenta do node: imports relativos com extensao .ts.
 import type { Posicao } from '../tipos/dominio.ts'
+import type { Funcao } from './atributos.ts'
 import type { Pe } from './baseReal.ts'
 
 export type LadoNatural = 'E' | 'D' | 'ED'
@@ -44,6 +45,12 @@ const LADO_APOS_FUNCAO = new RegExp(
 // "pela esquerda", "pelo lado direito", "por la banda izquierda", "por derecha"
 const LADO_POR_FAIXA =
   /\b(?:pel[oa]s?|por|na|no|en)\s+(?:(?:a|o|la|el)\s+)?(?:(?:lado|banda|faixa|flanco|costado|carril|beirada)\s+)?(esquerd[oa]|izquierd[oa]|direit[oa]|derech[oa])\b/g
+// Ingles (Wikipedia em ingles): "left-back", "right winger", "plays on the left", "left or right"
+const INGLES_FUNCAO =
+  /\b(left|right)[\s-]+(?:back|full[\s-]?back|wing[\s-]?back|winger|wing|midfielder|midfield|forward|centre[\s-]?back|center[\s-]?back|defender|half|sided)\b/g
+const INGLES_FAIXA = /\b(?:on|down|along) the (left|right)(?:[\s-]+(?:flank|wing|side|hand side))?\b/g
+const INGLES_DOIS = /\b(?:both flanks|either flank|both wings|either wing|both sides|either side|left or right|right or left)\b/
+
 // "pelos dois lados", "ambas as laterais", "ambos costados", "por ambas bandas"
 const DOS_DOIS_LADOS =
   /\b(?:ambas?|ambos|os dois|as duas|dois|duas|los dos|las dos)\s+(?:(?:as|os|las|los)\s+)?(?:lados|laterais|laterales|bandas|pontas|flancos|costados|extremos|lateral(?:es)?)\b|\blateral(?:es)? (?:izquierdo|esquerdo|derecho|direito) (?:ou|o|y|e) (?:lateral )?(?:izquierdo|esquerdo|derecho|direito)\b/
@@ -57,6 +64,7 @@ export function ladoDoTexto(texto: string): LadoNatural | null {
   const t = normalizar(texto)
   if (DOS_DOIS_LADOS.test(t)) return 'ED'
   const lado = ladoSimples(t)
+  if (lado !== null && INGLES_DOIS.test(t)) return 'ED'
   // "esquerda ou direita" so conta quando o texto ja fala de lado de campo (nao de pe ou de politica)
   if (lado !== null && UM_E_OUTRO.test(t)) return 'ED'
   return lado
@@ -65,10 +73,10 @@ export function ladoDoTexto(texto: string): LadoNatural | null {
 function ladoSimples(t: string): LadoNatural | null {
   let esquerda = false
   let direita = false
-  for (const re of [LADO_APOS_FUNCAO, LADO_POR_FAIXA]) {
+  for (const re of [LADO_APOS_FUNCAO, LADO_POR_FAIXA, INGLES_FUNCAO, INGLES_FAIXA]) {
     for (const m of t.matchAll(re)) {
       const lado = m[1] ?? ''
-      if (/^(esquerd|izquierd)/.test(lado)) esquerda = true
+      if (/^(esquerd|izquierd|left)/.test(lado)) esquerda = true
       else direita = true
     }
   }
@@ -76,11 +84,6 @@ function ladoSimples(t: string): LadoNatural | null {
   if (esquerda) return 'E'
   if (direita) return 'D'
   return null
-}
-
-/** Ficha manda; a abertura do artigo so entra quando a ficha nao fala de lado. */
-export function ladoDoArtigo(posicaoDaFicha: string, abertura: string): LadoNatural | null {
-  return ladoDoTexto(posicaoDaFicha) ?? ladoDoTexto(abertura)
 }
 
 /** Codigo do elenco da Wikipedia: LD = lateral-direito, LE = lateral-esquerdo, Z/LE = zagueiro e lateral-esquerdo. */
@@ -91,9 +94,14 @@ export function ladoDoCodigoDeElenco(codigo: string): LadoNatural | null {
   return null
 }
 
-/** Palpite pelo pe preferido real, so quando nenhuma fonte fala do lado. Goleiro nao tem lado. */
-export function ladoEstimadoPeloPe(pe: Pe | null, posicao: Posicao): LadoNatural | null {
-  if (posicao === 'GOL' || pe === null) return null
+/**
+ * Palpite pelo pe preferido real, so quando nenhuma fonte fala do lado e so para quem joga aberto:
+ * laterais e atacantes de funcao Ponta. Quem joga pelo meio (zagueiro, volante, meia, centroavante,
+ * falso 9) fica sem lado: dizer "~D" para um volante destro seria inventar (decisao do dono em 2026-12-20).
+ */
+export function ladoEstimadoPeloPe(pe: Pe | null, posicao: Posicao, funcao: Funcao): LadoNatural | null {
+  const aberto = posicao === 'LAT' || (posicao === 'ATA' && funcao === 'ponta')
+  if (!aberto || pe === null) return null
   if (pe === 'esquerdo') return 'E'
   if (pe === 'direito') return 'D'
   return 'ED'
