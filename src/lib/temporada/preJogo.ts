@@ -80,17 +80,19 @@ export function eventoDeEstrada(seed: number, clubeId: string, km: number): Even
 
 export type Ritual = 'bicho_dobrado' | 'treino_secreto' | 'caldeirao'
 export const LISTA_RITUAIS: readonly Ritual[] = ['bicho_dobrado', 'treino_secreto', 'caldeirao']
+export const BICHO_DOBRADO = { bonus: 0.06, atributos: ['velocidade', 'aceleracao', 'finalizacao', 'raca'] as readonly AtributoVisivel[] }
+/** Caldeirao Lotado: o visitante perde `pontos` em tudo no 1o tempo e `concentracao` o jogo todo. */
+export const CALDEIRAO = { pontos: 1.5, concentracao: 3 }
+const virgula = (n: number) => String(n).replace('.', ',')
 export const RITUAIS: Readonly<Record<Ritual, { nome: string; efeito: string; soEmCasa: boolean }>> = {
-  bicho_dobrado: { nome: 'Bicho Dobrado', efeito: '+4% em velocidade, aceleração e finalização no 1º tempo (custa caixa).', soEmCasa: false },
+  bicho_dobrado: { nome: 'Bicho Dobrado', efeito: `+${Math.round(BICHO_DOBRADO.bonus * 100)}% em velocidade, aceleração, finalização e raça no jogo todo (custa caixa).`, soEmCasa: false },
   treino_secreto: { nome: 'Treino Secreto', efeito: 'Portões fechados: o rival não vê sua escalação, entra com -5 de entrosamento e o auxiliar dele demora 50% mais para ler o seu plano.', soEmCasa: false },
-  caldeirao: { nome: 'Caldeirão Lotado', efeito: 'Ingresso barato e estádio cheio: o visitante joga com -3 de concentração.', soEmCasa: true },
+  caldeirao: { nome: 'Caldeirão Lotado', efeito: `Ingresso barato e estádio cheio: o visitante joga o 1º tempo com -${virgula(CALDEIRAO.pontos)} em tudo e o jogo todo com -${CALDEIRAO.concentracao} de concentração.`, soEmCasa: true },
 }
-export const BICHO_DOBRADO = { bonus: 0.04, atributos: ['velocidade', 'aceleracao', 'finalizacao'] as readonly AtributoVisivel[] }
 const CUSTO_BICHO: Readonly<Record<Divisao, number>> = { C: 300_000, B: 600_000, A: 1_200_000 }
 export function custoBicho(divisao: Divisao): number {
   return CUSTO_BICHO[divisao]
 }
-export const CALDEIRAO_CONCENTRACAO = 3
 export const TREINO_SECRETO_ENTROSAMENTO = 5
 
 // ---------------------------------------------------------------- coletiva (amigo x amigo)
@@ -190,6 +192,7 @@ export function aplicarPreJogo(times: readonly [TimePartida, TimePartida], ctx: 
   // Rituais
   let bicho: [boolean, boolean] = [false, false]
   let secreto: [boolean, boolean] = [false, false]
+  let caldeirao = false
   for (const l of [0, 1] as const) {
     const r = d.preparos[l]?.ritual
     if (!r) continue
@@ -197,7 +200,10 @@ export function aplicarPreJogo(times: readonly [TimePartida, TimePartida], ctx: 
     if (r === 'bicho_dobrado') bicho = l === 0 ? [true, bicho[1]] : [bicho[0], true]
     if (r === 'treino_secreto') secreto = l === 0 ? [true, secreto[1]] : [secreto[0], true]
     if (r === 'treino_secreto') novos[rival].entrosamento = limitar(novos[rival].entrosamento - TREINO_SECRETO_ENTROSAMENTO)
-    if (r === 'caldeirao' && l === 0) todos(1, (j) => ajustarFicha(j, { concentracao: -CALDEIRAO_CONCENTRACAO }))
+    if (r === 'caldeirao' && l === 0) {
+      caldeirao = true
+      todos(1, (j) => ajustarFicha(j, { concentracao: -CALDEIRAO.concentracao }))
+    }
     if (r === 'caldeirao' && l !== 0) continue
     avisos.push(`${novos[l].sigla} usou o ritual ${RITUAIS[r].nome}: ${RITUAIS[r].efeito}`)
   }
@@ -228,7 +234,7 @@ export function aplicarPreJogo(times: readonly [TimePartida, TimePartida], ctx: 
     novos[l].entrosamento = limitar(novos[l].entrosamento + EVENTOS_ESPECIAIS.churrasco.entrosamento)
     avisos.push(`${novos[l].sigla}: churrasco de confraternização na concentração (+${EVENTOS_ESPECIAIS.churrasco.moral} de moral e +${EVENTOS_ESPECIAIS.churrasco.entrosamento} de entrosamento).`)
   }
-  return { times: novos, ctx: { ...ctx, importancia, bonusMandante: bonus, bichoDobrado: bicho[0] || bicho[1] ? bicho : undefined, treinoSecreto: secreto[0] || secreto[1] ? secreto : undefined, eventoEspecial: evento }, avisos }
+  return { times: novos, ctx: { ...ctx, importancia, bonusMandante: bonus, bichoDobrado: bicho[0] || bicho[1] ? bicho : undefined, treinoSecreto: secreto[0] || secreto[1] ? secreto : undefined, caldeirao: caldeirao || undefined, eventoEspecial: evento }, avisos }
 }
 
 /** Evento Aleatorio de Partida de um jogo oficial (o card do pre-jogo e a partida usam a mesma conta). */

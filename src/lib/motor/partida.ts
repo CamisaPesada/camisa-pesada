@@ -17,7 +17,7 @@
 // forma do dia (Regularidade, Irregular), moral, entrosamento, familiaridade com a posicao, mando,
 // clima, gramado, tracos RPG, cartas de Grito Tatico e prelecao do intervalo.
 // Deterministico (Regra R2): mesma seed + mesmos comandos nos mesmos minutos = mesmo jogo.
-import { BICHO_DOBRADO } from '../temporada/preJogo'
+import { BICHO_DOBRADO, CALDEIRAO } from '../temporada/preJogo'
 import type { Posicao } from '../../tipos/dominio'
 import { FUNCOES_DA_POSICAO, forcaNaFuncao, type AtributoVisivel } from '../atributos'
 import { climaForte } from '../estadio/clima'
@@ -92,7 +92,7 @@ export const BALANCEAMENTO_MOTOR = {
   /** visitanteClimaForte: em chuva pesada ou neblina o visitante (fora do seu clima) cansa 10% mais (Secao 3, Fator Casa). */
   energia: { porMinuto: 0.45, fisico: 0.005, tecnico: 0.0025, solDia: 1.08, visitanteClimaForte: 1.1 },
   lesao: { porMinuto: 0.00007, gramadoRuim: 2, canelaDeVidro: 2, cansado: 1.5 },
-  moral: { gol: 3, golSofrido: 3, pontosPorDez: 0.6 },
+  moral: { gol: 3, golSofrido: 3, pontosPorDez: 1 },
   /** Capitao com esta lideranca (ou mais) vale como Lider de Vestiario depois de gol sofrido. */
   capitao: { lideranca: 65 },
   /** Goleiro: Jogo com os Pes ajuda a sair jogando; Reposicao com as Maos puxa o contra-ataque depois da defesa. */
@@ -100,7 +100,12 @@ export const BALANCEAMENTO_MOTOR = {
   entrosamento: { pontosPorDez: 1 },
   /** Pontos que o Copeiro ganha em mata-mata e classicos / perde contra o Z4. */
   copero: { grande: 3, contraZona: -2 },
-  carta: { duracao: 10, cargasPorTempo: 3, blitz: 10, anular: 12, chuveirinho: 6, ceraSemLance: 0.45 },
+  /**
+   * Cartas de grito (10 minutos cada). Blitz: +pressao, +ataque e o time fica exposto atras; Chuveirinho:
+   * cruza muito mais e ganha nas bolas altas; Anular: o craque rival perde pontos em tudo e recebe menos a
+   * bola; Cera: vencendo, o tempo passa sem lance.
+   */
+  carta: { duracao: 10, cargasPorTempo: 3, blitz: 12, blitzAtaque: 13, blitzExposto: 4, anular: 30, anularBola: 0.6, chuveirinho: 16, chuveirinhoCruzar: 10, chuveirinhoAtaque: 8, ceraSemLance: 0.45 },
   /**
    * Custo de trocar o plano (estilo, linha, marcacao, foco ou formacao) com a bola rolando: o time se
    * reorganiza e perde `pontos` em tudo por `minutos`; trocas seguidas somam ate o `teto`. No vestiario
@@ -637,7 +642,9 @@ export function criarMotor(times: [TimePartida, TimePartida], ctx: ContextoParti
     if (ctx.importancia !== 'normal') v += (p.j.ficha.jogosGrandes - 50) / 10
     if (ATRIBUTOS_FISICOS.has(a)) v += B.gramadoFisico[ctx.gramado] ?? 0
     // Ritual Bicho Dobrado: o elenco voa no 1o tempo
-    if (ctx.bichoDobrado?.[p.time] && metade() === 0 && BICHO_DOBRADO.atributos.includes(a)) v *= 1 + BICHO_DOBRADO.bonus
+    if (ctx.bichoDobrado?.[p.time] && BICHO_DOBRADO.atributos.includes(a)) v *= 1 + BICHO_DOBRADO.bonus
+    // Ritual Caldeirao Lotado: a torcida engole o visitante no 1o tempo
+    if (ctx.caldeirao && p.time === 1 && metade() === 0) v -= CALDEIRAO.pontos
     // Anular craque: o melhor do rival fica marcado de perto
     if (cartaAtiva(outro(p.time), 'anular_craque') && craqueAnulado[outro(p.time)] === p.j.id) v -= B.carta.anular
     // Marcacao individual: o marcado joga com alguem colado nele o jogo todo
@@ -723,7 +730,10 @@ export function criarMotor(times: [TimePartida, TimePartida], ctx: ContextoParti
   }
   const marcacao = (l: Lado) => EFEITOS_TATICA.marcacao[t[l].tatica.marcacao]
   /** Duelo tatico (pedra, papel e tesoura): pontos do plano de quem ataca contra o plano de quem defende. */
-  const confronto = (l: Lado) => vantagemNoConfronto(t[l].tatica, t[outro(l)].tatica)
+  /** Impulso das cartas de grito nos duelos do ataque (Blitz e Chuveirinho empurram; Blitz do rival expoe). */
+  const impulsoDaCarta = (l: Lado) =>
+    (cartaAtiva(l, 'blitz') ? B.carta.blitzAtaque : 0) + (cartaAtiva(outro(l), 'blitz') ? B.carta.blitzExposto : 0) + (cartaAtiva(l, 'chuveirinho') ? B.carta.chuveirinhoAtaque : 0)
+  const confronto = (l: Lado) => vantagemNoConfronto(t[l].tatica, t[outro(l)].tatica) + impulsoDaCarta(l)
   const linha = (l: Lado) => EFEITOS_TATICA.linha[t[l].tatica.linha]
   const estilo = (l: Lado) => EFEITOS_TATICA.estilo[t[l].tatica.estilo]
   const raca = (l: Lado) => (metade() === 1 && t[l].prelecao === 'cobrar_raca' && !ataqueApagado(l) ? 2 : 0)
@@ -731,7 +741,10 @@ export function criarMotor(times: [TimePartida, TimePartida], ctx: ContextoParti
   /** O marcado de perto recebe menos a bola (o time procura quem esta livre). */
   const fatorMarcado = (p: EmCampo) => {
     const m = marcadoPor(p)
-    return !m ? 1 : m.marcadores.length > 1 ? MI.bolaNoMarcadoDobrado : MI.bolaNoMarcado
+    const mi = !m ? 1 : m.marcadores.length > 1 ? MI.bolaNoMarcadoDobrado : MI.bolaNoMarcado
+    // Carta Anular Craque do rival: o craque tambem recebe menos a bola
+    const anulado = cartaAtiva(outro(p.time), 'anular_craque') && craqueAnulado[outro(p.time)] === p.j.id
+    return mi * (anulado ? 1 - B.carta.anularBola : 1)
   }
   const escolherPortador = (l: Lado, peso: (p: EmCampo) => number) => sortearPonderado(rng, ativos(l).filter((p) => p.vaga.posicao !== 'GOL'), (p) => peso(p) * fatorMarcado(p))
   /** Marcador do rival mais perto do portador (lados espelhados) e com o peso do setor. */
@@ -1186,7 +1199,7 @@ export function criarMotor(times: [TimePartida, TimePartida], ctx: ContextoParti
     const d = outro(l)
     const tl = t[l].tatica
     const pesos: Record<Metodo, number> = {
-      cruzamento: (tl.foco === 'pontas' ? 3 : tl.foco === 'equilibrado' ? 1.5 : 0.8) + (tl.estilo === 'pelas_pontas' ? 1.5 : 0) + (cartaAtiva(l, 'chuveirinho') ? 3 : 0),
+      cruzamento: (tl.foco === 'pontas' ? 3 : tl.foco === 'equilibrado' ? 1.5 : 0.8) + (tl.estilo === 'pelas_pontas' ? 1.5 : 0) + (cartaAtiva(l, 'chuveirinho') ? B.carta.chuveirinhoCruzar : 0),
       enfiada: 1.2 + Math.max(0, linha(d).espacoNasCostas) * 0.25 + (tl.estilo === 'contra_ataque' ? 0.6 : 0),
       drible: (tl.foco === 'centro' ? 1.3 : 1) + (tl.estilo === 'posse' ? 0.4 : 0),
       longe: 0.7 + linha(d).chuteDeLonge * 0.15 + (t[d].tatica.postura === 'retranca' ? 0.3 : 0),
@@ -2102,10 +2115,10 @@ export const NOME_CARTA: Readonly<Record<CartaTatica, string>> = {
 }
 
 export const EFEITO_CARTA: Readonly<Record<CartaTatica, string>> = {
-  blitz: `+${B.carta.blitz} na pressão sobre a saída de bola rival por 10 minutos; o time cansa 40% mais rápido.`,
+  blitz: `Por 10 minutos: +${B.carta.blitz} na pressão sobre a saída rival e +${B.carta.blitzAtaque} no ataque; o time fica exposto atrás (rival +${B.carta.blitzExposto}) e cansa 40% mais rápido.`,
   cera: `Vencendo: o tempo passa sem lance em ${Math.round(B.carta.ceraSemLance * 100)}% dos minutos e o time segura mais a bola por 10 minutos (risco de amarelo).`,
-  chuveirinho: `Por 10 minutos o time cruza muito mais e ganha +${B.carta.chuveirinho} nas bolas altas.`,
-  anular_craque: `O melhor jogador rival perde ${B.carta.anular} pontos em tudo por 10 minutos (marcação individual).`,
+  chuveirinho: `Por 10 minutos o time cruza muito mais, ganha +${B.carta.chuveirinho} nas bolas altas e +${B.carta.chuveirinhoAtaque} no ataque.`,
+  anular_craque: `O melhor jogador rival perde ${B.carta.anular} pontos em tudo e recebe ${Math.round(B.carta.anularBola * 100)}% menos a bola por 10 minutos.`,
 }
 
 export const NOME_PRELECAO: Readonly<Record<Prelecao, string>> = {

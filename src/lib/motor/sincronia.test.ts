@@ -7,6 +7,7 @@ import { contextoDeTeste, timeDeTeste } from './paraTestes'
 import { comandosDoPasso, comandosVisiveis, decidirPasso, juntarComandos, passoLiberado, refazerJogo, SINCRONIA, type ComandoNaRede } from './sincronia'
 import type { Comando, Lado, TimePartida } from './tipos'
 import type { EventoEspecialDoJogo } from './eventosEspeciais'
+import { treinarNaRodada, treinoInicial } from './planoDeJogo'
 
 const cmd = (id: number, lado: Lado, passo: number, comando: Comando): ComandoNaRede => ({ id, lado, passo, comando })
 
@@ -237,6 +238,61 @@ describe('Dois tecnicos no mesmo jogo pelo banco', () => {
     }
     // Os momentos principais apareceram de verdade nesses jogos
     for (const m of ['festa', 'sinalizadores', 'bubassauro', 'churrasco', 'intoxicacao', 'apagao', 'apagao_escolha', 'caramelo', 'bencao']) expect(vistos.has(m), m).toBe(true)
+  }, 60_000)
+
+  it('neblina, custo de troca, estilo da casa, cartas novas e rituais saem iguais nos dois navegadores', () => {
+    const estilos = ['posse', 'contra_ataque', 'jogo_direto', 'pelas_pontas'] as const
+    const formacoes = ['4-4-2', '4-3-3', '3-5-2', '4-2-3-1', '5-4-1'] as const
+    const cartas = ['blitz', 'chuveirinho', 'anular_craque', 'cera'] as const
+    /** Ordens que mexem nas novidades: troca de peca com a bola rolando (custo), formacao, cartas. */
+    const ordemNova = (rng: ReturnType<typeof criarRng>, lado: Lado, m: Motor, rival: TimePartida): Comando => {
+      const s = rng.inteiro(0, 6)
+      if (s === 0) return { tipo: 'tatica', time: lado, tatica: { estilo: rng.escolher(estilos) } }
+      if (s === 1) return { tipo: 'tatica', time: lado, tatica: { linha: rng.escolher(['baixa', 'media', 'alta'] as const), marcacao: rng.escolher(['leve', 'normal', 'pressao_alta'] as const) } }
+      if (s === 2) return { tipo: 'tatica', time: lado, tatica: { formacao: rng.escolher(formacoes), foco: rng.escolher(['centro', 'equilibrado', 'pontas'] as const) } }
+      if (s <= 4) return { tipo: 'carta', time: lado, carta: rng.escolher(cartas) }
+      return ordemAleatoria(rng, lado, m, rival)
+    }
+    let comAjuste = 0
+    let comLeitura = 0
+    for (let seed = 1; seed <= 8; seed++) {
+      const treino = treinoInicial()
+      const times: [TimePartida, TimePartida] = [
+        { ...timeDeTeste('AAA', 70, { controle: 'humano' }), treino: treinarNaRodada(treinarNaRodada(treino, { estilo: 'posse', formacao: '4-4-2' }, 'estrategista'), { estilo: 'posse', formacao: '4-4-2' }, 'estrategista') },
+        { ...timeDeTeste('BBB', 71, { controle: 'humano', tatica: { estilo: 'contra_ataque', formacao: '3-5-2' } }), treino: treinarNaRodada(treino, { estilo: 'contra_ataque', formacao: '3-5-2' }, null) },
+      ]
+      const ctx = { ...contextoDeTeste(seed * 17), caldeirao: seed % 2 === 0, bichoDobrado: [seed % 3 === 0, seed % 3 === 1] as [boolean, boolean], treinoSecreto: [seed % 4 === 1, seed % 4 === 2] as [boolean, boolean] }
+      const base = baseDeTeste()
+      const a = new ClienteDeTeste(base, 'ana', 0, times, ctx)
+      const b = new ClienteDeTeste(base, 'bia', 1, times, ctx)
+      const rng = criarRng(seed * 53)
+      let guarda = 0
+      while ((!a.motor.terminou() || !b.motor.terminou()) && guarda++ < 5000) {
+        for (const c of rng.chance(0.5) ? [a, b] : [b, a]) {
+          if (c.motor.terminou()) continue
+          if (rng.chance(0.1)) c.ordem(ordemNova(rng, c.lado, c.motor, times[c.lado === 0 ? 1 : 0]))
+          if (rng.chance(0.6)) c.tentar()
+        }
+        const quieto = (c: ClienteDeTeste) => c.adiadas.length === 0 && (c.aplicados.get(c.passo) ?? 0) === 0
+        if (a.passo === b.passo && quieto(a) && quieto(b)) {
+          // O que cada tecnico ve do rival e o castigo da troca sao iguais nos dois navegadores
+          for (const l of [0, 1] as Lado[]) {
+            expect(a.motor.leituraDoRival(l)).toEqual(b.motor.leituraDoRival(l))
+            expect(a.motor.ajuste(l)).toEqual(b.motor.ajuste(l))
+            if (a.motor.ajuste(l)) comAjuste++
+          }
+          if (Object.values(a.motor.leituraDoRival(0).pecas).some((p) => p.nivel === 'certeza')) comLeitura++
+        }
+      }
+      expect(a.motor.terminou() && b.motor.terminou()).toBe(true)
+      expect(a.motor.resultado().placar).toEqual(b.motor.resultado().placar)
+      expect(a.motor.eventos().map((e) => e.texto)).toEqual(b.motor.eventos().map((e) => e.texto))
+      const lista = base.aoVivo![0].comandos.map((c) => ({ passo: c.passo, comando: c.comando }))
+      expect(simularPartida(times, ctx, lista).placar).toEqual(a.motor.resultado().placar)
+    }
+    // As novidades apareceram de verdade nesses jogos
+    expect(comAjuste).toBeGreaterThan(0)
+    expect(comLeitura).toBeGreaterThan(0)
   }, 60_000)
 
   it('quem some vira ausente, o jogo segue e ele volta ao comando com o mesmo jogo', () => {

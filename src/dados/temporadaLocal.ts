@@ -12,7 +12,9 @@ import { calendarioDaTemporada } from '../lib/temporada/calendario'
 import { divisaoConcluida, jogosDaProximaFase, penaltisDoRegistro, resultadoDaDivisao, trocasDaVirada, type JogoDeFase, type ResultadoDaDivisao } from '../lib/temporada/fases'
 import { ESPERA_SALA_MS, ESPERA_SEM_QUEM_FALTA_MS, MSG_SALA, MSG_TEMPORADA, moralDepoisDoJogo, resultadoValido } from '../lib/temporada/rodada'
 import { aplicarCondicaoDaRodada, CONDICAO_INICIAL, condicaoValida } from '../lib/temporada/condicao'
-import { castigoSerieD, iaAposenta, jogadorDepoisDaVirada, podeAposentar, REGRAS_VIRADA } from '../lib/temporada/virada'
+import { castigoSerieD, iaAposenta, jogadorDepoisDaVirada, jovensDaBaseIA, podeAposentar, REGRAS_VIRADA } from '../lib/temporada/virada'
+import { contratoDaBase } from '../lib/mercadoAberto'
+import { arredondarDinheiro } from '../lib/economia'
 import { custosDoPreJogo, distanciaKm, novasRivalidades, podeTerLegado, saoRivais, temporadasNoClubeAtual, type PreparoDoClube } from '../lib/temporada/preJogo'
 import type { Clube, Divisao, IdoloLegado, Jogador, LancamentoExtrato, Liga, Partida, ResultadoParaGravar, Rivalidade, SalaDaRodada, TipoTrofeu, TransferenciaIA, Trofeu } from '../tipos/dominio'
 import { abrirLeilaoDividaLocal, fecharLeiloesDividaLocal, type LeilaoDividaLocal } from './leilaoDividaLocal'
@@ -527,6 +529,18 @@ export function virarTemporada(base: BaseTemporadaLocal, ligaId: string, uid: st
     c.moral = REGRAS_VIRADA.castigoMoral
     if (multa > 0) {
       ;(base.extrato ??= []).push({ id: gerarId(), clubeId: c.id, temporada: liga.temporadaAtual, rodada: null, tipo: 'castigo', descricao: 'Castigo da Série D (30% do caixa)', valor: -multa, criadoEm: new Date().toISOString() })
+    }
+  }
+
+  // Base da IA: cada clube da IA sobe garotos da base (posicao mais carente, OVR pela divisao nova)
+  for (const c of clubes.filter((x) => !x.donoId)) {
+    const posicoes = base.jogadores.filter((j) => j.clubeId === c.id).map((j) => j.posicao)
+    for (const g of jovensDaBaseIA(liga.seed, liga.temporadaAtual, c.id, c.divisao as Divisao, posicoes)) {
+      const { precoBase, salario } = contratoDaBase(g.overall)
+      base.jogadores.push({
+        id: gerarId(), ligaId, clubeId: c.id, nome: g.nome, posicao: g.posicao, overall: g.overall, potencial: g.potencial, idade: g.idade, tracos: g.tracos,
+        precoBase, salario, valorMercado: arredondarDinheiro(precoBase), origem: 'base', realId: null,
+      })
     }
   }
 

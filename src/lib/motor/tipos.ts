@@ -96,8 +96,10 @@ export interface ContextoPartida {
   decisao: { prorrogacao: boolean; penaltis: boolean; agregado: [number, number] } | null
   /** Treino de penaltis: o jogo comeca direto na disputa. */
   soPenaltis?: boolean
-  /** Ritual Bicho Dobrado de cada lado: +4% em velocidade, aceleracao e finalizacao no 1o tempo. */
+  /** Ritual Bicho Dobrado de cada lado: +6% em velocidade, aceleracao, finalizacao e raca no jogo todo. */
   bichoDobrado?: [boolean, boolean]
+  /** Ritual Caldeirao Lotado do mandante: o visitante perde pontos em tudo no 1o tempo. */
+  caldeirao?: boolean
   /** Ritual Treino Secreto de cada lado: o auxiliar do rival le o plano deste time mais devagar. */
   treinoSecreto?: [boolean, boolean]
   /** Evento Aleatorio de Partida sorteado antes do jogo (no maximo 1), ja com a decisao do tecnico. */

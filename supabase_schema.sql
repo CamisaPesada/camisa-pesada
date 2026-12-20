@@ -3526,6 +3526,39 @@ begin
 end;
 $$;
 
+-- Base da IA: um garoto da base sobe para o clube da IA (chamada so por virar_temporada).
+create or replace function public.base_ia_subir(p_liga uuid, p_clube uuid, p_divisao text, p_seed bigint, p_temporada integer, p_i integer)
+returns uuid
+language plpgsql
+security definer
+set search_path = public
+as $$
+declare
+  v_h bigint := abs(hashtext(p_seed::text || ':base_ia:' || p_temporada || ':' || p_clube::text || ':' || p_i)::bigint);
+  v_min integer := case p_divisao when 'A' then 56 when 'B' then 52 else 48 end;
+  v_o integer;
+  v_pos text;
+  v_preco bigint;
+  v_id uuid;
+  v_nomes text[] := array['Kauã', 'Davi', 'Enzo', 'Ryan', 'Arthur', 'Pietro', 'Wesley', 'Luan', 'Thiago', 'Gabriel', 'Matheus', 'Juan', 'Kaio', 'Yuri', 'Samuel', 'Vitinho', 'Pedrinho', 'Breno'];
+  v_sobrenomes text[] := array['Silva', 'Souza', 'Oliveira', 'Santos', 'Lima', 'Pereira', 'Costa', 'Rocha', 'Almeida', 'Nunes', 'Moraes', 'Barbosa', 'Ribeiro', 'Teixeira'];
+begin
+  -- Posicao mais longe do elenco ideal (3 GOL, 5 ZAG, 4 nas outras; empate: GOL, ZAG, LAT, VOL, MEI, ATA)
+  select p.pos into v_pos
+  from unnest(array['GOL', 'ZAG', 'LAT', 'VOL', 'MEI', 'ATA'], array[3, 5, 4, 4, 4, 4]) with ordinality as p(pos, ideal, ordem)
+  order by (select count(*) from public.jogadores j where j.clube_id = p_clube and j.posicao = p.pos)::numeric / p.ideal, p.ordem
+  limit 1;
+  v_o := v_min + (v_h % 9);
+  v_preco := public.temporada_preco_base(v_o);
+  insert into public.jogadores (liga_id, clube_id, nome, posicao, overall, potencial, idade, preco_base, salario, valor_mercado, origem)
+  values (p_liga, p_clube, v_nomes[1 + (v_h / 7) % array_length(v_nomes, 1)] || ' ' || v_sobrenomes[1 + (v_h / 131) % array_length(v_sobrenomes, 1)],
+          v_pos, v_o, least(92, v_o + 12 + (v_h / 17) % 11), 17 + (v_h / 11) % 2, v_preco,
+          greatest(10000, round(v_preco * 0.015 / 1000) * 1000), v_preco, 'base')
+  returning id into v_id;
+  return v_id;
+end;
+$$;
+
 -- Virada (virarTemporada em temporadaLocal.ts): historico, aposentadorias, +1 ano e evolucao,
 -- acesso e rebaixamento (troca de divisao e vaga), castigo da Serie D, a IA completa os elencos com
 -- os livres e a temporada nova comeca com o calendario sorteado. So o criador da liga.
@@ -3641,6 +3674,18 @@ begin
       insert into public.extrato_financeiro (liga_id, clube_id, temporada, rodada, tipo, descricao, valor)
       values (p_liga, v_clube.id, v_liga.temporada_atual, null, 'castigo', 'Castigo da Série D (30% do caixa)', -v_multa);
     end if;
+  end loop;
+
+  -- Base da IA (jovensDaBaseIA em virada.ts): cada clube da IA sobe 2 garotos de 17-18 anos na posicao
+  -- mais longe do elenco ideal, OVR pela divisao nova (C 48-56, B 52-60, A 56-64) e Potencial +12 a +22 (max 92);
+  -- clube com 28 ou mais nao sobe ninguem.
+  for v_ia in
+    select c.id, c.divisao from public.clubes c where c.liga_id = p_liga and c.dono_id is null order by c.divisao, c.vaga
+  loop
+    for v_i in 0..1 loop
+      exit when (select count(*) from public.jogadores where clube_id = v_ia.id) >= 28;
+      perform public.base_ia_subir(p_liga, v_ia.id, v_ia.divisao, v_liga.seed, v_liga.temporada_atual, v_i);
+    end loop;
   end loop;
 
   -- A IA completa os elencos com os livres (como no fim do Mercado: A, depois B, depois C)
@@ -5298,6 +5343,7 @@ revoke all on function public.temporada_gerar_calendario(uuid) from public, anon
 revoke all on function public.temporada_chave_sorteio(integer, bigint) from public, anon, authenticated;
 revoke all on function public.temporada_moral_depois(integer, integer, integer, text) from public, anon, authenticated;
 revoke all on function public.treino_depois_da_rodada(jsonb, text, text, text) from public, anon, authenticated;
+revoke all on function public.base_ia_subir(uuid, uuid, text, bigint, integer, integer) from public, anon, authenticated;
 revoke all on function public.temporada_resultado_valido(jsonb) from public, anon, authenticated;
 revoke all on function public.condicao_valida(jsonb) from public, anon, authenticated;
 revoke all on function public.condicao_depois_da_rodada(uuid, integer) from public, anon, authenticated;

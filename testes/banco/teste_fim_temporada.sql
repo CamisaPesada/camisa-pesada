@@ -252,6 +252,12 @@ select teste.como('00000000-0000-0000-0000-000000000081');
 select teste.afirmar(public.virar_temporada((select id from public.ligas where codigo = 'FIM234')) = 2, 'Temporada 2 comecou');
 reset role;
 select teste.afirmar((select status = 'temporada' and temporada_atual = 2 and rodada_atual = 1 from public.ligas where codigo = 'FIM234'), 'Liga na rodada 1 da temporada 2');
+-- Base da IA: cada clube da IA com menos de 28 subiu garotos de 17-18 anos (2 no maximo), nenhum para os tecnicos
+select teste.afirmar((select count(*) > 0 from public.jogadores j join public.ligas l on l.id = j.liga_id where l.codigo = 'FIM234' and j.origem = 'base'), 'IA subiu garotos da base');
+select teste.afirmar(not exists (select 1 from public.jogadores j join public.clubes c on c.id = j.clube_id join public.ligas l on l.id = j.liga_id
+  where l.codigo = 'FIM234' and j.origem = 'base' and (c.dono_id is not null or j.idade not between 17 and 18 or j.overall not between 48 and 64 or j.potencial > 92)), 'Garotos da base da IA dentro das faixas');
+select teste.afirmar(not exists (select 1 from public.jogadores j join public.ligas l on l.id = j.liga_id where l.codigo = 'FIM234' and j.origem = 'base'
+  group by j.clube_id having count(*) > 2), 'No maximo 2 garotos por clube da IA na virada');
 select teste.afirmar((select count(*) = 656 from public.partidas p join public.ligas l on l.id = p.liga_id where l.codigo = 'FIM234' and p.temporada = 2), 'Calendario novo (190 + 190 + 276)');
 select teste.afirmar((select count(*) = 20 from public.clubes c join public.ligas l on l.id = c.liga_id where l.codigo = 'FIM234' and c.divisao = 'A')
   and (select count(*) = 20 from public.clubes c join public.ligas l on l.id = c.liga_id where l.codigo = 'FIM234' and c.divisao = 'B')

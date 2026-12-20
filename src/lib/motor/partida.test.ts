@@ -125,10 +125,24 @@ describe('calibracao (300 jogos por cenario)', { timeout: 60_000 }, () => {
   })
 
   it('mando: vantagem pequena entre iguais, e nada em campo neutro', () => {
-    expect(iguais.vitoriasA).toBeGreaterThan(iguais.vitoriasB)
-    expect(iguais.vitoriasA - iguais.vitoriasB).toBeLessThan(0.3)
-    const neutro = serie(time('AAA', 65), time('BBB', 65), N, { bonusMandante: 0 })
-    expect(Math.abs(neutro.vitoriasA - neutro.vitoriasB)).toBeLessThan(0.1)
+    // Elencos variados (o mesmo par de elencos sempre mistura o mando com quem tem o elenco melhor)
+    const variada = (extra: Partial<ContextoPartida>) => {
+      let casa = 0
+      let fora = 0
+      for (let i = 0; i < 600; i++) {
+        const a = time(`A${String.fromCharCode(65 + (i % 8))}A`, 65)
+        const b = time(`B${String.fromCharCode(65 + ((i * 3) % 8))}B`, 65)
+        const r = simularPartida(i % 2 ? [b, a] : [a, b], contextoDeTeste(8000 + i, extra))
+        if (r.placar[0] > r.placar[1]) casa += 1 / 600
+        else if (r.placar[1] > r.placar[0]) fora += 1 / 600
+      }
+      return { casa, fora }
+    }
+    const comMando = variada({})
+    expect(comMando.casa).toBeGreaterThan(comMando.fora)
+    expect(comMando.casa - comMando.fora).toBeLessThan(0.3)
+    const neutro = variada({ bonusMandante: 0 })
+    expect(Math.abs(neutro.casa - neutro.fora)).toBeLessThan(0.1)
   })
 
   it('o time mais forte ganha mais, e a diferenca cresce com o OVR', () => {
