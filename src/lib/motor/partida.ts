@@ -1165,6 +1165,9 @@ export function criarMotor(times: [TimePartida, TimePartida], ctx: ContextoParti
     segura(null)
     bola = { x: 50, y: 50 }
     reinicio = null
+    // A Bencao vale desde a entrada: a transmissao precisa saber ja no 1o trecho que o caminho do
+    // cachorro vai ate a trave (senao ele entra pelo meio e "pula" para o gol). Ninguem chuta no show.
+    if (especial.bencao) bencaoRestante = EV.caramelo.bencao.defesas
     const rival = t[outro(especial.lado)].base.nome
     // Narracao antes da parada: aparece quando o cachorro entra (o evento e revelado no comeco da acao seguinte)
     evento(
@@ -1198,7 +1201,6 @@ export function criarMotor(times: [TimePartida, TimePartida], ctx: ContextoParti
       return
     }
     pedaco(de, chegada)
-    bencaoRestante = C.bencao.defesas
     const dono = t[especial.lado].base.nome
     const rival = t[outro(especial.lado)].base.nome
     evento(

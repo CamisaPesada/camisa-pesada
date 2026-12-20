@@ -1,5 +1,7 @@
 import { describe, expect, it } from 'vitest'
-import { CamadaEspecial, efeitoDoLaboratorio, SEM_EFEITO } from './camadaEspecial'
+import { CamadaEspecial, efeitoDoLaboratorio, efeitoVisual, SEM_EFEITO } from './camadaEspecial'
+import { criarMotor } from '../motor/partida'
+import { contextoDeTeste, timeDeTeste } from '../motor/paraTestes'
 import type { QuadroTransmissao } from './coreografia'
 import { EVENTOS_ESPECIAIS } from '../motor/eventosEspeciais'
 
@@ -96,5 +98,42 @@ describe('camada dos eventos especiais', () => {
   it('laboratorio: o Bubassauro vem dentro da fumaca dos sinalizadores', () => {
     expect(efeitoDoLaboratorio('fumaca')).toMatchObject({ fumaca: true, bubassauro: false })
     expect(efeitoDoLaboratorio('bubassauro')).toMatchObject({ fumaca: true, bubassauro: true })
+  })
+})
+
+describe('caramelo do jogo de verdade (motor + transmissao)', () => {
+  it('o cachorro anda sem saltos do comeco ao fim do show, com e sem Bencao (o caminho nao muda no meio)', () => {
+    for (const bencao of [false, true]) {
+      let conferidos = 0
+      for (let seed = 1; seed <= 12; seed++) {
+        const ev = { id: 'caramelo' as const, lado: (seed % 2) as 0 | 1, sinalizadores: false, bubassauro: false, intoxicacao: false, romario: false, bencao, aceito: true }
+        const m = criarMotor([timeDeTeste('CAS', 68, { controle: 'humano' }), timeDeTeste('VIS', 68)], contextoDeTeste(seed, { eventoEspecial: ev }))
+        const camada = new CamadaEspecial()
+        let narrouBencao = false
+        let anterior: { x: number; z: number } | null = null
+        let terminou = false
+        // Cada passo do motor: a transmissao recebe o efeito da tela e anda o trecho do show daquele minuto
+        while (!m.terminou() && !terminou) {
+          const eventos = m.avancar()
+          if (eventos.some((e) => e.especial === 'bencao')) narrouBencao = true
+          const esp = m.estado().especial
+          camada.definir(efeitoVisual(esp ? { ...esp, escuro: false, bubassauro: false } : null, narrouBencao))
+          for (const a of m.roteiro()) {
+            if (a.a !== 'pausa' || a.motivo !== 'caramelo') continue
+            for (let i = 0; i <= 20; i++) {
+              const p = (a.de ?? 0) + ((a.ate ?? 1) - (a.de ?? 0)) * (i / 20)
+              const dog = camada.posicaoCaramelo(p)
+              if (!dog) continue
+              // Entre dois quadros seguidos o cachorro anda pouco (nunca um "teletransporte")
+              if (anterior) expect(Math.hypot(dog.x - anterior.x, dog.z - anterior.z), `seed ${seed} bencao ${bencao} p ${p.toFixed(2)}`).toBeLessThan(6)
+              anterior = dog
+            }
+            if ((a.ate ?? 1) >= 1) terminou = true
+          }
+        }
+        if (terminou) conferidos++
+      }
+      expect(conferidos).toBeGreaterThan(8)
+    }
   })
 })

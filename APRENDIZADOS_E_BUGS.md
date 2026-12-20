@@ -583,3 +583,8 @@
 * Sintoma: o teste de tela do Caramelo falhava de vez em quando; medindo, em ~1 de cada 4 jogos com o evento sorteado o cachorro nunca aparecia.
 * Causa Raiz: o gatilho ficava depois do sorteio do contra-ataque (`rng.chance` de 4% a 60%); contra time que quase nao contra-ataca, a condicao nunca era satisfeita.
 * Regra Preventiva: evento sorteado precisa de gatilho que acontece em todo jogo (aqui, a bola roubada pelo rival, antes do sorteio do contra-ataque) e de teste que confere, em elencos fortes e fracos, que ele sempre entra.
+
+### [2026-12-20] - Caramelo entrava pelo meio do campo e "pulava" para a trave da Bencao
+* Sintoma: com a Bencao, o cachorro aparecia no meio do campo e se teletransportava para o gol.
+* Causa Raiz: ao espalhar o show pelos minutos, a Bencao passou a valer so quando ele chegava na trave; ate la a transmissao desenhava o caminho sem Bencao (entrada pelo meio) e trocava de caminho no meio do show.
+* Regra Preventiva: o que muda o caminho de uma animacao precisa ser conhecido no primeiro quadro dela. Teste que roda motor + transmissao juntos e mede a distancia entre quadros seguidos (`camadaEspecial.test.ts`).
