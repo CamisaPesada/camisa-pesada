@@ -1,5 +1,5 @@
 import { expect, test, type Page } from '@playwright/test'
-import { dispensarDicas, entrar, forjarRapido, transmissaoNoAr, vigiarErros } from './ajudantes'
+import { abrirCriarLiga, dispensarDicas, entrar, forjarRapido, transmissaoNoAr, vigiarErros } from './ajudantes'
 
 const PASTA = process.env.CAPTURAS_TEMPORADA
 
@@ -43,8 +43,8 @@ test('temporada: jogo oficial ao vivo vale pontos, a rodada fecha sozinha e a ta
   await page.goto('/')
   await dispensarDicas(page)
   await entrar(page, 'Campeao', '2323')
-  await page.getByRole('button', { name: /Criar Nova Liga/ }).click()
-  await page.getByRole('button', { name: /Criar Liga/ }).click()
+  await abrirCriarLiga(page)
+  await page.getByRole('button', { name: 'Criar a liga' }).click()
   await page.getByRole('region', { name: 'Série C' }).getByRole('button', { name: 'Entrar aqui' }).first().click()
   await forjarRapido(page, 'Arena da Rodada')
   await page.getByRole('button', { name: /Ir para a Sede/ }).click()
@@ -119,8 +119,8 @@ test('Sala da Rodada: com dois técnicos, a rodada só começa com todos prontos
   await page.goto('/')
   await dispensarDicas(page)
   await entrar(page, 'Anfitriao', '2323')
-  await page.getByRole('button', { name: /Criar Nova Liga/ }).click()
-  await page.getByRole('button', { name: /Criar Liga/ }).click()
+  await abrirCriarLiga(page)
+  await page.getByRole('button', { name: 'Criar a liga' }).click()
   await page.getByRole('region', { name: 'Série C' }).getByRole('button', { name: 'Entrar aqui' }).first().click()
   await forjarRapido(page, 'Arena da Sala')
   await page.getByRole('button', { name: /Ir para a Sede/ }).click()

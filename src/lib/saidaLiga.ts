@@ -1,7 +1,7 @@
 // Sair da liga e apagar a liga (decisao de 2026-12-15). Mesmas regras e mensagens das funcoes
 // sair_da_liga e apagar_liga do supabase_schema.sql (secao 11c).
 //  * O amigo que entrou (nao o criador) sai enquanto a liga esta no lobby: a vaga volta para a IA.
-//  * O criador apaga a liga digitando o codigo: no lobby sempre; depois, so se ele for o unico
+//  * O criador apaga a liga digitando o codigo: no lobby sempre; depois (ou com a Copa encerrada), so se ele for o unico
 //    tecnico humano (nunca apaga o jogo dos amigos).
 import type { Clube, Liga } from '../tipos/dominio'
 
@@ -25,7 +25,7 @@ type ClubeMinimo = Pick<Clube, 'donoId'>
 export function saidaDaLiga(liga: LigaMinima, clubes: readonly ClubeMinimo[], perfilId: string): SaidaDaLiga | null {
   if (liga.criadorId === perfilId) {
     const amigos = clubes.some((c) => c.donoId !== null && c.donoId !== perfilId)
-    return { acao: 'apagar', bloqueio: liga.status !== 'lobby' && amigos ? MSG_AMIGOS_JOGANDO : null }
+    return { acao: 'apagar', bloqueio: liga.status !== 'lobby' && liga.status !== 'encerrada' && amigos ? MSG_AMIGOS_JOGANDO : null }
   }
   if (!clubes.some((c) => c.donoId === perfilId)) return null
   return { acao: 'sair', bloqueio: liga.status !== 'lobby' ? MSG_JA_COMECOU : null }

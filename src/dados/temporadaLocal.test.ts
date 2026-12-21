@@ -28,7 +28,9 @@ function jogador(id: string, clubeId: string | null, posicao: Posicao, overall: 
 }
 
 function montar(): BaseTemporadaLocal {
-  const liga: Liga = { id: 'L', codigo: 'FIM234', nome: 'Liga', criadorId: 'fabi', formato: 'turno_unico', orcamentoInicial: 70 * M, status: 'temporada', temporadaAtual: 1, rodadaAtual: 0, seed: 31, criadoEm: '' }
+  const liga: Liga = { id: 'L', codigo: 'FIM234', nome: 'Liga', criadorId: 'fabi', formato: 'turno_unico', modo: 'carreira',
+    copa: null,
+    orcamentoInicial: 70 * M, status: 'temporada', temporadaAtual: 1, rodadaAtual: 0, seed: 31, criadoEm: '' }
   const clubes: Clube[] = []
   for (const d of DIVISOES) for (let v = 1; v <= TAMANHO[d]; v++) clubes.push(clube(`${d}${String(v).padStart(2, '0')}`, d, v, null))
   // Os dois tecnicos na Serie C: FAB (forte) e LAN (fraco)

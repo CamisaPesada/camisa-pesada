@@ -6,6 +6,7 @@ import type { Arquetipo, Clube, DadosIdentidade, Liga, ReceitaEscudo, Uniforme }
 import { lerArquetipo } from './arquetipos'
 import { acharCidade, cidadesDoEstado } from './cidades'
 import { gerarIdentidadeProvisoria, gerarSigla } from './clubesIA'
+import { divisaoDeEntrada } from './copa'
 import { DIVISAO_DE_ENTRADA } from './divisoes'
 import {
   comporEscudo,
@@ -271,7 +272,7 @@ export interface BloqueioForja {
 export function bloqueioDaForja(
   clube: Clube | undefined,
   clubes: readonly Clube[],
-  liga: Pick<Liga, 'status' | 'temporadaAtual' | 'rodadaAtual'>,
+  liga: Pick<Liga, 'status' | 'temporadaAtual' | 'rodadaAtual'> & Partial<Pick<Liga, 'modo'>>,
   perfilId: string,
 ): BloqueioForja | null {
   if (!clube) return { motivo: 'Esta vaga não existe nesta liga.', irPara: null }
@@ -283,6 +284,6 @@ export function bloqueioDaForja(
   const meu = clubes.find((c) => c.donoId === perfilId)
   if (meu) return { motivo: `Você já comanda o ${meu.nome} nesta liga.`, irPara: meu }
   if (liga.status !== 'lobby') return { motivo: 'Esta liga já começou: as vagas estão fechadas.', irPara: null }
-  if (clube.divisao !== DIVISAO_DE_ENTRADA) return { motivo: `Toda carreira começa na Série ${DIVISAO_DE_ENTRADA}.`, irPara: null }
+  if (clube.divisao !== divisaoDeEntrada(liga.modo)) return { motivo: `Toda carreira começa na Série ${DIVISAO_DE_ENTRADA}.`, irPara: null }
   return null
 }

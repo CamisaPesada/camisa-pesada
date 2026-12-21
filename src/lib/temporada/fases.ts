@@ -11,6 +11,7 @@ import type { ContextoPartida, Importancia } from '../motor/tipos'
 import type { Divisao, FasePartida, Partida } from '../../tipos/dominio'
 import { turnoDeIda } from './calendario'
 import { classificar, type LinhaClassificacao } from './classificacao'
+import { ehMataMataCopa, letraDoGrupo } from '../copa'
 
 /** Jogo novo de uma fase final (o banco sorteia a seed). */
 export interface JogoDeFase {
@@ -85,6 +86,8 @@ export function vencedorDoConfronto(ida: JogoDaFase, volta: JogoDaFase): string 
 
 /** O jogo precisa de vencedor? (volta do mata-mata: penaltis se o placar somado empatar) */
 export function decisaoDoJogo(p: JogoDaFase, partidas: readonly JogoDaFase[]): ContextoPartida['decisao'] {
+  // Copa Relampago: mata-mata em jogo unico, empate vai direto para os penaltis
+  if (ehMataMataCopa(p.fase)) return { prorrogacao: false, penaltis: true, agregado: [0, 0] }
   const ida = jogoDeIda(p, partidas)
   if (!ida || ida.status !== 'encerrada') return null
   return { prorrogacao: false, penaltis: true, agregado: [ida.golsVisitante, ida.golsMandante] }
@@ -92,7 +95,7 @@ export function decisaoDoJogo(p: JogoDaFase, partidas: readonly JogoDaFase[]): C
 
 /** Peso do jogo para o motor: semifinal e final sao mata-mata (o Copeiro cresce). */
 export function importanciaDoJogo(p: Pick<Partida, 'fase'>): Importancia {
-  return p.fase === 'semifinal' || p.fase === 'final' ? 'mata_mata' : 'normal'
+  return p.fase === 'semifinal' || p.fase === 'final' || ehMataMataCopa(p.fase) ? 'mata_mata' : 'normal'
 }
 
 export const NOME_FASE: Readonly<Record<FasePartida, string>> = {
@@ -100,12 +103,19 @@ export const NOME_FASE: Readonly<Record<FasePartida, string>> = {
   segunda_fase: '2ª fase',
   semifinal: 'Semifinal',
   final: 'Final',
+  grupos: 'Fase de grupos',
+  oitavas: 'Oitavas de final',
+  quartas: 'Quartas de final',
+  semifinal_unica: 'Semifinal',
+  final_unica: 'Final',
 }
 
 /** Rotulo do jogo no placar de TV: "Série C • Rodada 3", "Série A • Semifinal (volta)". */
 export function rotuloDoJogo(p: Pick<Partida, 'divisao' | 'fase' | 'rodada' | 'grupo' | 'mandanteId' | 'visitanteId'>, partidas: readonly JogoDaFase[]): string {
   if (p.fase === 'pontos_corridos') return `Série ${p.divisao} • Rodada ${p.rodada}`
   if (p.fase === 'segunda_fase') return `Série ${p.divisao} • 2ª fase, Grupo ${p.grupo ?? '?'}`
+  if (p.fase === 'grupos') return `Copa • Grupo ${letraDoGrupo(p.grupo ?? 1)}, rodada ${p.rodada}`
+  if (ehMataMataCopa(p.fase)) return `Copa • ${NOME_FASE[p.fase]}`
   const volta = partidas.some((x) => x.fase === p.fase && x.divisao === p.divisao && x.rodada === p.rodada - 1 && x.mandanteId === p.visitanteId && x.visitanteId === p.mandanteId)
   return `Série ${p.divisao} • ${NOME_FASE[p.fase]} (${volta ? 'volta' : 'ida'})`
 }
@@ -275,6 +285,11 @@ export function penaltisDoRegistro(
   gols: readonly [number, number],
   penaltis: readonly [number, number] | null,
 ): { ok: true; penaltis: [number, number] | null } | { ok: false } {
+  if (ehMataMataCopa(volta.fase)) {
+    if (gols[0] !== gols[1]) return { ok: true, penaltis: null }
+    if (!penaltis || penaltis[0] === penaltis[1]) return { ok: false }
+    return { ok: true, penaltis: [penaltis[0], penaltis[1]] }
+  }
   const ida = jogoDeIda(volta, partidas)
   if (!ida || ida.status !== 'encerrada') return { ok: true, penaltis: null }
   const empatado = gols[0] + ida.golsVisitante === gols[1] + ida.golsMandante

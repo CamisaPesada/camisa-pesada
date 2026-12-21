@@ -51,12 +51,17 @@ function proximaAcao({ liga, clube, souCriador, elenco, abaAtual, partidas }: Pr
     if (abaAtual !== 'time') return { texto: 'Fim de Temporada', executar: () => navegar({ tela: 'sede', ligaId: liga.id, aba: 'time' }) }
     return { texto: 'Ver Chaveamento', executar: () => navegar({ tela: 'sede', ligaId: liga.id, aba: 'liga' }) }
   }
+  // Copa Relampago terminada: o campeao e a chave ficam na aba da Copa
+  if (liga.status === 'encerrada') {
+    if (abaAtual === 'liga') return { texto: 'Minhas Ligas', executar: () => navegar({ tela: 'entrada' }) }
+    return { texto: 'Ver o Campeão', executar: () => navegar({ tela: 'sede', ligaId: liga.id, aba: 'liga' }) }
+  }
   if (liga.status === 'mercado' || elenco.length < ELENCO_MINIMO) {
     if (abaAtual === 'mercado') return { texto: 'Ver meu Elenco', executar: () => navegar({ tela: 'sede', ligaId: liga.id, aba: 'time' }) }
     return { texto: 'Ir para o Mercado', executar: () => navegar({ tela: 'sede', ligaId: liga.id, aba: 'mercado' }) }
   }
   if (abaAtual === 'liga' && liga.status === 'temporada') return { texto: 'Ver Próximo Jogo', executar: () => navegar({ tela: 'sede', ligaId: liga.id, aba: 'time' }) }
-  return { texto: 'Ver Tabela', executar: () => navegar({ tela: 'sede', ligaId: liga.id, aba: 'liga' }) }
+  return { texto: liga.copa ? 'Ver a Copa' : 'Ver Tabela', executar: () => navegar({ tela: 'sede', ligaId: liga.id, aba: 'liga' }) }
 }
 
 export function BotaoGuia(props: Props) {

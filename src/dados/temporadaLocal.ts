@@ -9,6 +9,7 @@ import { completarElencosIA } from '../lib/mercado'
 import { negociosDaIA } from '../lib/mercadoIA'
 import { hashSeed } from '../lib/prng'
 import { calendarioDaTemporada } from '../lib/temporada/calendario'
+import { jogosDaProximaFaseCopa, jogosDosGrupos, podioDaCopa, sortearGrupos } from '../lib/copa'
 import { divisaoConcluida, jogosDaProximaFase, penaltisDoRegistro, resultadoDaDivisao, trocasDaVirada, type JogoDeFase, type ResultadoDaDivisao } from '../lib/temporada/fases'
 import { ESPERA_SALA_MS, ESPERA_SEM_QUEM_FALTA_MS, MSG_SALA, MSG_TEMPORADA, moralDepoisDoJogo, resultadoValido } from '../lib/temporada/rodada'
 import { aplicarCondicaoDaRodada, CONDICAO_INICIAL, condicaoValida } from '../lib/temporada/condicao'
@@ -67,6 +68,15 @@ export function gerarCalendario(base: BaseTemporadaLocal, liga: Liga): number {
   const partidas = (base.partidas ??= [])
   if (partidas.some((p) => p.ligaId === liga.id && p.temporada === liga.temporadaAtual)) return 0
   const clubes = base.clubes.filter((c) => c.ligaId === liga.id)
+  if (liga.modo === 'copa') {
+    // Copa Relampago: grupos em potes e turno unico (copa_gerar_calendario no banco)
+    const grupos = sortearGrupos(clubes.map((c) => ({ id: c.id, vaga: c.vaga, humano: !!c.donoId, forca: c.forcaReal ?? 0 })), liga.seed)
+    const jogosCopa = jogosDosGrupos(grupos)
+    for (const j of jogosCopa) partidas.push(novaPartida(liga, j))
+    liga.rodadaAtual = Math.max(liga.rodadaAtual, 1)
+    abrirSala(base, liga)
+    return jogosCopa.length
+  }
   const jogos = calendarioDaTemporada(clubes, liga.seed, liga.formato)
   for (const j of jogos) partidas.push(novaPartida(liga, { ...j, fase: 'pontos_corridos', grupo: null }))
   liga.rodadaAtual = Math.max(liga.rodadaAtual, 1)
@@ -357,8 +367,11 @@ export function concluirRodada(
     base.clubes.filter((c) => c.ligaId === ligaId),
     daRodada,
   )
-  fecharContas(base, liga, rodada)
-  negociarIA(base, liga, rodada)
+  // Copa Relampago: sem financas por rodada nem vai e vem da IA (torneio curto)
+  if (liga.modo !== 'copa') {
+    fecharContas(base, liga, rodada)
+    negociarIA(base, liga, rodada)
+  }
   liga.rodadaAtual = rodada + 1
   avancarFases(base, liga)
   atualizarRivalidades(base, liga)
@@ -407,6 +420,17 @@ function avancarFases(base: BaseTemporadaLocal, liga: Liga): void {
   const clubes = base.clubes.filter((c) => c.ligaId === liga.id)
   const nomes = new Map(clubes.map((c) => [c.id, c.nome]))
   const trofeus = (base.trofeus ??= [])
+  if (liga.modo === 'copa') {
+    // Copa Relampago: proxima fase; terminada a final, trofeus e a copa encerrada (sem premiacao)
+    for (const j of jogosDaProximaFaseCopa(daTemporada(base, liga), (id) => nomes.get(id) ?? '')) base.partidas?.push(novaPartida(liga, j))
+    const podio = podioDaCopa(daTemporada(base, liga))
+    if (podio && !trofeus.some((t) => t.ligaId === liga.id && t.temporada === liga.temporadaAtual)) {
+      trofeus.push({ id: gerarId(), ligaId: liga.id, clubeId: podio.campeao, temporada: liga.temporadaAtual, tipo: 'campeao', divisao: 'A', descricao: `Campeão da ${liga.nome}` })
+      trofeus.push({ id: gerarId(), ligaId: liga.id, clubeId: podio.vice, temporada: liga.temporadaAtual, tipo: 'vice', divisao: 'A', descricao: `Vice-campeão da ${liga.nome}` })
+      liga.status = 'encerrada'
+    }
+    return
+  }
   for (const d of DIVISOES) {
     const partidas = daTemporada(base, liga)
     const ids = clubes.filter((c) => c.divisao === d).map((c) => c.id)

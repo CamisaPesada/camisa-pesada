@@ -43,7 +43,7 @@ export function jogoNoturno(seed: number, mandante: Clube): boolean {
 
 /** Placar de um IA x IA pela formula rapida (os 11 que a escalacao automatica poria em campo). */
 export function jogarIAxIA(
-  partida: Pick<Partida, 'seed'>,
+  partida: Pick<Partida, 'seed'> & Partial<Pick<Partida, 'fase'>>,
   mandante: Clube,
   visitante: Clube,
   elencos: readonly [readonly JogadorPartida[], readonly JogadorPartida[]],
@@ -55,7 +55,8 @@ export function jogarIAxIA(
     return { clubeId: c.id, formacao, titulares: escalarNaFormacao(completo, formacao).titulares, moral: c.moral }
   }
   const times = [time(mandante, elencos[0]), time(visitante, elencos[1])] as const
-  const r = jogoRapido([times[0], times[1]], partida.seed, bonusMandante())
+  // Final da Copa em campo neutro: sem o bonus do mandante
+  const r = jogoRapido([times[0], times[1]], partida.seed, partida.fase === 'final_unica' ? 0 : bonusMandante())
   const nomes = new Map([...times[0].titulares, ...times[1].titulares].map((j) => [j.id, j.nome]))
   // Volta do mata-mata empatada no placar somado: penaltis
   const empatado = decisao?.penaltis && r.placar[0] + decisao.agregado[0] === r.placar[1] + decisao.agregado[1]
@@ -160,6 +161,8 @@ export function montarJogoOficial(
   ) as [TimePartida, TimePartida]
   // Volta do mata-mata: penaltis se o placar somado empatar (sem prorrogacao)
   const ctx: ContextoPartida = { ...contextoDoAmistoso(partida.seed, clubes[0], false), decisao, importancia: importanciaDoJogo({ fase: partida.fase ?? 'pontos_corridos' }) }
+  // Final da Copa Relampago em campo neutro (no estadio escolhido pelo criador)
+  if (partida.fase === 'final_unica') ctx.bonusMandante = 0
   if (!preJogo) return { times, ctx, uniformes, avisos: [] as string[] }
   // Marco 6: viagem, carta de estrada, rituais, coletiva, classico e idolos (iguais nos dois navegadores)
   const r = aplicarPreJogo(times, ctx, dadosPreJogoDe(partida.seed, clubes, preJogo))

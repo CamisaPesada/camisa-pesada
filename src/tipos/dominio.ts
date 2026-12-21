@@ -13,7 +13,20 @@ export const NOME_POSICAO: Record<Posicao, string> = {
 
 export type Divisao = 'A' | 'B' | 'C'
 export type FormatoLiga = 'turno_unico' | 'turno_returno'
-export type StatusLiga = 'lobby' | 'mercado' | 'temporada' | 'mata_mata' | 'entre_temporadas'
+export type StatusLiga = 'lobby' | 'mercado' | 'temporada' | 'mata_mata' | 'entre_temporadas' | 'encerrada'
+/** Carreira do Heroi (temporadas infinitas) ou Copa Relampago (torneio curto; lib/copa.ts). */
+export type ModoLiga = 'carreira' | 'copa'
+/** Os 7 estadios reais com desenho proprio (lib/estadio/clubesReais.ts). */
+export type EstadioEspecial = 'maracana' | 'mineirao' | 'arenaMrv' | 'saoJanuario' | 'oba' | 'neoQuimica' | 'morumbis'
+export type TamanhoCopa = 8 | 16 | 32
+/** Quem completa as vagas da copa: os mais fortes, um terco de cada Serie ou sorteio. */
+export type VagasIACopa = 'serie_a' | 'mistura' | 'sorteio'
+export interface ConfigCopa {
+  tamanho: TamanhoCopa
+  vagasIA: VagasIACopa
+  /** Estadio da final (campo neutro). */
+  estadioFinal: EstadioEspecial
+}
 export type Arquetipo = 'estrategista' | 'negociador' | 'paizao' | 'olheiro'
 export type TracoRPG = 'copero' | 'lider' | 'irregular' | 'canela_vidro'
 export type OrigemJogador = 'importado' | 'ficticio' | 'base' | 'ia' | 'real'
@@ -90,6 +103,9 @@ export interface Liga {
   criadorId: string
   formato: FormatoLiga
   orcamentoInicial: number
+  modo: ModoLiga
+  /** So na Copa Relampago (lerConfigCopa em lib/copa.ts). */
+  copa: ConfigCopa | null
   status: StatusLiga
   temporadaAtual: number
   rodadaAtual: number
@@ -202,7 +218,8 @@ export interface Clube {
 export type StatusPartida = 'agendada' | 'pre_jogo' | 'em_andamento' | 'intervalo' | 'encerrada'
 
 /** Fase do jogo: pontos corridos, 2a fase em grupos (Serie C), semifinal ou final (ida e volta). */
-export type FasePartida = 'pontos_corridos' | 'segunda_fase' | 'semifinal' | 'final'
+/** Fases da carreira e da Copa Relampago (grupos e mata-mata em jogo unico; lib/copa.ts). */
+export type FasePartida = 'pontos_corridos' | 'segunda_fase' | 'semifinal' | 'final' | 'grupos' | 'oitavas' | 'quartas' | 'semifinal_unica' | 'final_unica'
 
 /** Gol guardado no jogo encerrado (regras em lib/temporada/classificacao). */
 export interface GolDaPartida {
@@ -221,7 +238,7 @@ export interface Partida {
   rodada: number
   divisao: Divisao
   fase: FasePartida
-  /** Grupo da 2a fase da Serie C (1 ou 2); null nas outras fases. */
+  /** Grupo da 2a fase da Serie C (1 ou 2) e da fase de grupos da Copa; no mata-mata da Copa, a posicao na chave. */
   grupo: number | null
   mandanteId: string
   visitanteId: string
@@ -405,6 +422,8 @@ export interface NovaLiga {
   nome: string
   formato: FormatoLiga
   orcamentoInicial: number
+  modo: ModoLiga
+  copa: ConfigCopa | null
 }
 
 /** Dados que o tecnico informa ao assumir uma vaga no lobby. */

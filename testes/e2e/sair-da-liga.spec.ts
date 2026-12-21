@@ -1,14 +1,14 @@
 // Sair da liga (amigo, no lobby) e apagar a liga (criador, digitando o codigo).
 import { expect, test } from '@playwright/test'
-import { dispensarDicas, entrar, vigiarErros } from './ajudantes'
+import { abrirCriarLiga, dispensarDicas, entrar, vigiarErros } from './ajudantes'
 
 test('amigo sai da liga e libera a vaga; criador apaga a liga com o codigo', async ({ context, page }) => {
   const erros = vigiarErros(page, 'Criador')
   await page.goto('/')
   await dispensarDicas(page)
   await entrar(page, 'Criador', '1234')
-  await page.getByRole('button', { name: /Criar Nova Liga/ }).click()
-  await page.getByRole('button', { name: /Criar Liga/ }).click()
+  await abrirCriarLiga(page)
+  await page.getByRole('button', { name: 'Criar a liga' }).click()
   await expect(page).toHaveURL(/#\/liga\//)
   const codigo = (await page.locator('header button span.titulo-pixel').first().textContent())?.trim() ?? ''
   const nomeLiga = (await page.getByRole('heading', { level: 1 }).textContent())?.trim() ?? ''

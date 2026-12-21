@@ -472,7 +472,7 @@ function Forja({ liga, clube, clubes, perfil, aoAssinar, aoFundar }: PropsForja)
       )}
 
       <Tutor tela="forja" />
-      <BoasVindasLiga ligaId={liga.id} perfilId={perfil.id} apelido={perfil.apelido} nomeLiga={liga.nome} />
+      <BoasVindasLiga ligaId={liga.id} perfilId={perfil.id} apelido={perfil.apelido} nomeLiga={liga.nome} copa={liga.modo === 'copa'} />
       {aperto && (
         <ApertoDeMaos
           arquetipo={aperto}

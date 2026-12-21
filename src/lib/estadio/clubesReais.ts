@@ -2,11 +2,11 @@
 // equilibrados. Arquibancada pela capacidade real em faixas; gramado, CT e iluminacao pelo porte do
 // clube na divisao; os clubes reais da Serie C ficam perto do nivel dos usuarios (que comecam no 1).
 // Sete estadios tem desenho proprio e niveis fixos.
-import type { Divisao, NivelEstadio } from '../../tipos/dominio'
+import type { Divisao, EstadioEspecial, NivelEstadio } from '../../tipos/dominio'
 import type { ClubeReal } from '../baseReal'
 import { grupoDoClube, type BancoMontado } from '../bancoDeDados'
 
-export type EstadioEspecial = 'maracana' | 'mineirao' | 'arenaMrv' | 'saoJanuario' | 'oba' | 'neoQuimica' | 'morumbis'
+export type { EstadioEspecial }
 
 export const ESTADIOS_ESPECIAIS: readonly EstadioEspecial[] = ['maracana', 'mineirao', 'arenaMrv', 'saoJanuario', 'oba', 'neoQuimica', 'morumbis']
 

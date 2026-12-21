@@ -40,13 +40,19 @@ export function BarraSuperior({ clube, liga, posicao }: Props) {
         </div>
 
         <div className="flex flex-wrap items-center gap-3 sm:ml-auto">
-          <Dica texto={dicaDaDivisao(clube.divisao)}>
-            <span className={`selo-pixel ${COR_SELO_DIVISAO[clube.divisao]}`}>
-              Série {clube.divisao}
-            </span>
-          </Dica>
+          {liga.copa ? (
+            <Dica texto={`Copa Relâmpago: ${liga.copa.tamanho} clubes, grupos e mata-mata em jogo único.`}>
+              <span className="selo-pixel !border-sombra !bg-ouro-vivo !text-sombra">Copa</span>
+            </Dica>
+          ) : (
+            <Dica texto={dicaDaDivisao(clube.divisao)}>
+              <span className={`selo-pixel ${COR_SELO_DIVISAO[clube.divisao]}`}>
+                Série {clube.divisao}
+              </span>
+            </Dica>
+          )}
           <Dica texto={posicao ? `${posicao}º lugar na classificação da Série ${clube.divisao}.` : 'A tabela começa a valer na 1ª rodada.'}>
-            <span className="selo-pixel">{posicao ? `${posicao}º lugar` : liga.status === 'temporada' ? `Rodada ${liga.rodadaAtual}` : 'Pré-temporada'}</span>
+            <span className="selo-pixel">{posicao ? `${posicao}º lugar` : liga.status === 'temporada' ? `Rodada ${liga.rodadaAtual}` : liga.status === 'encerrada' ? 'Encerrada' : 'Pré-temporada'}</span>
           </Dica>
           <Dica texto={`Caixa: ${formatarDinheiroCompleto(clube.caixa)}`}>
             <span className={`flex items-center gap-1 font-texto text-[16px] ${clube.caixa < 0 ? 'text-perigo' : 'text-gramado'}`}>{formatarDinheiro(clube.caixa)}</span>

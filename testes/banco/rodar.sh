@@ -26,6 +26,7 @@ for CONCEDER in on off; do
   rodar testes/banco/teste_mercado_aberto.sql
   rodar testes/banco/teste_pre_jogo.sql
   rodar testes/banco/teste_mercado_ia.sql
+  rodar testes/banco/teste_copa.sql
 done
 
 # Atualizacao a partir da main (Regra R3.15) e compatibilidade com o site no ar (Regra R3.17):

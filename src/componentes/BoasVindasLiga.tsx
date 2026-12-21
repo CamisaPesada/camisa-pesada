@@ -24,7 +24,14 @@ const PASSOS = [
   { icone: Trophy, titulo: 'Suba de divisão', texto: 'Da Série C para a B, da B para a A. E levante taças.' },
 ]
 
-export function BoasVindasLiga({ ligaId, perfilId, apelido, nomeLiga }: { ligaId: string; perfilId: string; apelido: string; nomeLiga: string }) {
+const PASSOS_COPA = [
+  PASSOS[0],
+  PASSOS[1],
+  { icone: Flag, titulo: 'Passe dos grupos', texto: '3 jogos no grupo: os 2 primeiros vão para o mata-mata.' },
+  { icone: Trophy, titulo: 'Levante a taça', texto: 'Jogo único, pênaltis no empate e final em campo neutro.' },
+]
+
+export function BoasVindasLiga({ ligaId, perfilId, apelido, nomeLiga, copa = false }: { ligaId: string; perfilId: string; apelido: string; nomeLiga: string; copa?: boolean }) {
   const [aberta, setAberta] = useState(() => !jaViu(ligaId, perfilId))
   const fechar = () => {
     try {
@@ -43,10 +50,17 @@ export function BoasVindasLiga({ ligaId, perfilId, apelido, nomeLiga }: { ligaId
           </div>
           <div className="space-y-3 font-texto text-[16px] leading-relaxed">
             <p className="titulo-pixel text-[30px] leading-none text-ouro">Parabéns, professor {apelido}!</p>
-            <p>
-              Depois de anos de várzea, o seu clube <strong>conquistou o direito de começar na Série C</strong> do Brasileirão. Pouca grana,
-              estádio de madeira e uma torcida que ainda nem sabe o seu nome.
-            </p>
+            {copa ? (
+              <p>
+                O seu clube foi convidado para a <strong>Copa Relâmpago</strong>: poucos jogos, nenhuma segunda chance. Quem perder no
+                mata-mata volta para casa.
+              </p>
+            ) : (
+              <p>
+                Depois de anos de várzea, o seu clube <strong>conquistou o direito de começar na Série C</strong> do Brasileirão. Pouca grana,
+                estádio de madeira e uma torcida que ainda nem sabe o seu nome.
+              </p>
+            )}
             <p>
               Lá em cima estão os gigantes de verdade, geridos pela IA, e os seus amigos querendo a mesma coisa que você. A{' '}
               <strong>glória</strong> está ao alcance de quem souber o que fazer: contratar bem, cuidar do caixa, acertar a tática e não tremer
@@ -55,7 +69,7 @@ export function BoasVindasLiga({ ligaId, perfilId, apelido, nomeLiga }: { ligaId
           </div>
         </div>
         <ol className="grid gap-2 sm:grid-cols-2">
-          {PASSOS.map(({ icone: Icone, titulo, texto }, i) => (
+          {(copa ? PASSOS_COPA : PASSOS).map(({ icone: Icone, titulo, texto }, i) => (
             <li key={titulo} className="flex items-start gap-3 border-4 border-sombra bg-noite-2 p-2">
               <span className="titulo-pixel flex h-9 w-9 shrink-0 items-center justify-center bg-ouro-vivo text-[22px] text-sombra">{i + 1}</span>
               <span>

@@ -1,5 +1,5 @@
 import { expect, test, type Page } from '@playwright/test'
-import { dispensarDicas, entrar, forjarRapido, vigiarErros } from './ajudantes'
+import { abrirCriarLiga, dispensarDicas, entrar, forjarRapido, vigiarErros } from './ajudantes'
 
 const PASTA = process.env.CAPTURAS_TEMPORADA
 
@@ -58,8 +58,8 @@ test('fim de temporada: fases finais, card do fim, aposentadoria e a temporada 2
   await page.goto('/')
   await dispensarDicas(page)
   await entrar(page, 'Lanterna', '2424')
-  await page.getByRole('button', { name: /Criar Nova Liga/ }).click()
-  await page.getByRole('button', { name: /Criar Liga/ }).click()
+  await abrirCriarLiga(page)
+  await page.getByRole('button', { name: 'Criar a liga' }).click()
   await page.getByRole('region', { name: 'Série C' }).getByRole('button', { name: 'Entrar aqui' }).first().click()
   await forjarRapido(page, 'Arena do Fim')
   await page.getByRole('button', { name: /Ir para a Sede/ }).click()

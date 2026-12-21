@@ -3,6 +3,7 @@
 // Antes do campeonato sai a edicao de pre-temporada. Tudo deterministico (Regra R2): a mesma
 // edicao em qualquer navegador e a cada F5.
 import { hashSeed } from './prng'
+import { letraDoGrupo, tabelaDoGrupoCopa } from './copa'
 import { artilharia, classificar, type LinhaClassificacao } from './temporada/classificacao'
 import { formatarDinheiro } from './formatacao'
 import type { Clube, Divisao, Jogador, LigaResumo, Partida } from '../tipos/dominio'
@@ -56,6 +57,14 @@ function tabelaDaDivisao(divisao: Divisao, clubes: readonly Clube[], partidas: r
   const nome = (id: string) => clubes.find((c) => c.id === id)?.nome ?? id
   const jogos = partidas.filter((p) => p.divisao === divisao && p.fase === 'pontos_corridos' && p.status === 'encerrada')
   return classificar(ids, jogos, nome)
+}
+
+/** Copa Relampago: a tabela que importa e a do grupo do clube (vazia antes do sorteio). */
+function tabelaDoMeuGrupo(clube: Clube, clubes: readonly Clube[], partidas: readonly Partida[]): { tabela: LinhaClassificacao[]; nome: string } {
+  const jogo = partidas.find((p) => p.fase === 'grupos' && (p.mandanteId === clube.id || p.visitanteId === clube.id))
+  if (!jogo || jogo.grupo === null) return { tabela: [], nome: 'Copa' }
+  const nome = (id: string) => clubes.find((c) => c.id === id)?.nome ?? id
+  return { tabela: tabelaDoGrupoCopa(jogo.grupo, partidas, nome), nome: `Grupo ${letraDoGrupo(jogo.grupo)}` }
 }
 
 function nomeDe(clubes: readonly Clube[], id: string): string {
@@ -132,7 +141,9 @@ function edicaoPreTemporada(clube: Clube, liga: LigaResumo, clubes: readonly Clu
     manchete: {
       chapeu: 'Exclusivo',
       titulo: `${clube.nome.toUpperCase()} APRESENTA NOVO COMANDANTE: ${(clube.donoApelido ?? 'o professor').toUpperCase()}!`,
-      texto: `O clube de ${clube.cidade} conquistou o direito de disputar a Série ${clube.divisao} e promete brigar pelo acesso. Na apresentação, o técnico garantiu: "a camisa pesa, e nós vamos honrar".`,
+      texto: liga.copa
+        ? `O clube de ${clube.cidade} foi convidado para a ${liga.nome} e promete brigar pela taça. Na apresentação, o técnico garantiu: "a camisa pesa, e nós vamos honrar".`
+        : `O clube de ${clube.cidade} conquistou o direito de disputar a Série ${clube.divisao} e promete brigar pelo acesso. Na apresentação, o técnico garantiu: "a camisa pesa, e nós vamos honrar".`,
       clubeId: clube.id,
     },
     materias: [
@@ -146,7 +157,9 @@ function edicaoPreTemporada(clube: Clube, liga: LigaResumo, clubes: readonly Clu
       {
         chapeu: 'A liga',
         titulo: `"${liga.nome.toUpperCase()}" REÚNE ${humanos.length} TÉCNICO${humanos.length === 1 ? '' : 'S'}`,
-        texto: `São ${humanos.length} clube${humanos.length === 1 ? '' : 's'} de técnicos e ${clubes.length - humanos.length} clubes da IA nas Séries A, B e C. Todos os técnicos começam na Série C.`,
+        texto: liga.copa
+          ? `São ${humanos.length} clube${humanos.length === 1 ? '' : 's'} de técnicos e ${clubes.length - humanos.length} clubes da IA na copa: grupos de 4 e mata-mata em jogo único, com pênaltis no empate.`
+          : `São ${humanos.length} clube${humanos.length === 1 ? '' : 's'} de técnicos e ${clubes.length - humanos.length} clubes da IA nas Séries A, B e C. Todos os técnicos começam na Série C.`,
       },
     ],
     notas: [`Torcida do ${clube.sigla} já sonha com reformas no ${clube.nomeEstadio}.`, 'Cartolas das antigas apostam: o primeiro clássico entre amigos vai lotar o estádio.'],
@@ -163,7 +176,10 @@ export function edicaoDaGazeta(clube: Clube, liga: LigaResumo, clubes: readonly 
   const rodada = Math.max(...encerradas.map((p) => p.rodada))
   const daRodada = encerradas.filter((p) => p.rodada === rodada)
   const h = hashSeed('gazeta', liga.id, liga.temporadaAtual, rodada)
-  const tabela = tabelaDaDivisao(clube.divisao, clubes, partidas)
+  const grupoCopa = liga.copa ? tabelaDoMeuGrupo(clube, clubes, partidas) : null
+  const tabela = grupoCopa ? grupoCopa.tabela : tabelaDaDivisao(clube.divisao, clubes, partidas)
+  // Rotulo da disputa nas materias: "Série B" na carreira, "Copa" na Copa Relampago
+  const serie = (d: Divisao) => (liga.copa ? 'Copa' : `Série ${d}`)
   const posicaoDe = (id: string) => {
     const i = tabela.findIndex((l) => l.clubeId === id)
     return i >= 0 ? i + 1 : null
@@ -177,7 +193,7 @@ export function edicaoDaGazeta(clube: Clube, liga: LigaResumo, clubes: readonly 
   let zebra: Partida | undefined
   const tabelas = new Map<Divisao, LinhaClassificacao[]>()
   for (const p of daRodada) {
-    if (p.golsMandante === p.golsVisitante || p.fase !== 'pontos_corridos') continue
+    if (liga.copa || p.golsMandante === p.golsVisitante || p.fase !== 'pontos_corridos') continue
     const t = tabelas.get(p.divisao) ?? tabelaDaDivisao(p.divisao, clubes, partidas)
     tabelas.set(p.divisao, t)
     const vencedor = p.golsMandante > p.golsVisitante ? p.mandanteId : p.visitanteId
@@ -192,22 +208,22 @@ export function edicaoDaGazeta(clube: Clube, liga: LigaResumo, clubes: readonly 
     : {
         chapeu: 'Goleada da rodada',
         titulo: `${placar(goleada, clubes).toUpperCase()}`,
-        texto: `O maior placar da rodada ${rodada} foi na Série ${goleada.divisao}. ${ponto(autores(goleada, goleada.golsMandante >= goleada.golsVisitante ? goleada.mandanteId : goleada.visitanteId) || 'Gols para todos os gostos')}`,
+        texto: `O maior placar da rodada ${rodada} foi na ${serie(goleada.divisao)}. ${ponto(autores(goleada, goleada.golsMandante >= goleada.golsVisitante ? goleada.mandanteId : goleada.visitanteId) || 'Gols para todos os gostos')}`,
         clubeId: goleada.golsMandante >= goleada.golsVisitante ? goleada.mandanteId : goleada.visitanteId,
       }
 
   if (meuJogo && goleada && goleada !== meuJogo && Math.abs(goleada.golsMandante - goleada.golsVisitante) >= 3) {
     const vencedor = goleada.golsMandante > goleada.golsVisitante ? goleada.mandanteId : goleada.visitanteId
-    materias.push({ chapeu: `Goleada • Série ${goleada.divisao}`, titulo: placar(goleada, clubes), texto: autores(goleada, vencedor).includes(' e ') ? `${autores(goleada, vencedor)} comandaram o massacre da rodada ${rodada}.` : `${autores(goleada, vencedor) || 'O ataque'} comandou o massacre da rodada ${rodada}.`, clubeId: vencedor })
+    materias.push({ chapeu: `Goleada • ${serie(goleada.divisao)}`, titulo: placar(goleada, clubes), texto: autores(goleada, vencedor).includes(' e ') ? `${autores(goleada, vencedor)} comandaram o massacre da rodada ${rodada}.` : `${autores(goleada, vencedor) || 'O ataque'} comandou o massacre da rodada ${rodada}.`, clubeId: vencedor })
   }
   if (zebra && zebra !== meuJogo) {
     const vencedor = zebra.golsMandante > zebra.golsVisitante ? zebra.mandanteId : zebra.visitanteId
-    materias.push({ chapeu: `Zebra • Série ${zebra.divisao}`, titulo: `ZEBRA! ${nomeDe(clubes, vencedor).toUpperCase()} SURPREENDE`, texto: `${ponto(placar(zebra, clubes))} Ninguém apostava nesse resultado.`, clubeId: vencedor })
+    materias.push({ chapeu: `Zebra • ${serie(zebra.divisao)}`, titulo: `ZEBRA! ${nomeDe(clubes, vencedor).toUpperCase()} SURPREENDE`, texto: `${ponto(placar(zebra, clubes))} Ninguém apostava nesse resultado.`, clubeId: vencedor })
   }
   const lider = tabela[0]
   if (lider && lider.jogos > 0) {
     materias.push({
-      chapeu: `Série ${clube.divisao}`,
+      chapeu: grupoCopa ? `Copa • ${grupoCopa.nome}` : `Série ${clube.divisao}`,
       titulo: lider.clubeId === clube.id ? `${clube.sigla} DORME NA LIDERANÇA!` : `${nomeDe(clubes, lider.clubeId).toUpperCase()} LIDERA`,
       texto: `${nomeDe(clubes, lider.clubeId)} tem ${lider.pontos} ponto${lider.pontos === 1 ? '' : 's'} em ${lider.jogos} jogo${lider.jogos === 1 ? '' : 's'} (${lider.aproveitamento}% de aproveitamento).`,
       clubeId: lider.clubeId,
@@ -218,7 +234,7 @@ export function edicaoDaGazeta(clube: Clube, liga: LigaResumo, clubes: readonly 
   const goleador = artilharia(encerradas, 1)[0]
   if (goleador) notas.push(`Artilharia: ${goleador.nome} (${nomeDe(clubes, goleador.clubeId)}) tem ${goleador.gols} gol${goleador.gols === 1 ? '' : 's'} na temporada.`)
   const lanterna = tabela[tabela.length - 1]
-  if (lanterna && lanterna.jogos > 0 && lanterna.clubeId !== lider?.clubeId) notas.push(`Lanterna da Série ${clube.divisao}: ${nomeDe(clubes, lanterna.clubeId)}, com ${lanterna.pontos} ponto${lanterna.pontos === 1 ? '' : 's'}.`)
+  if (lanterna && lanterna.jogos > 0 && lanterna.clubeId !== lider?.clubeId) notas.push(`Lanterna ${grupoCopa ? `do ${grupoCopa.nome}` : `da Série ${clube.divisao}`}: ${nomeDe(clubes, lanterna.clubeId)}, com ${lanterna.pontos} ponto${lanterna.pontos === 1 ? '' : 's'}.`)
   for (const p of daRodada) {
     if (p === meuJogo) continue
     const tecnico = clubes.find((c) => c.donoId && (c.id === p.mandanteId || c.id === p.visitanteId))

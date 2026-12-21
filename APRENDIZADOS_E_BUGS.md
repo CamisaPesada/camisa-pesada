@@ -614,3 +614,24 @@
 * Sintoma: `teste_mercado.sql` falhou na trava anti-falencia depois que o orcamento padrao foi para $ 63M.
 * Causa Raiz: o teste montava compras contando com o caixa de $ 70M do padrao antigo, sem declarar esse valor.
 * Regra Preventiva: teste que depende de um valor de caixa cria a liga com `orcamento_inicial` explicito; mudou um padrao de economia, procurar o valor antigo em `testes/banco` e `testes/e2e`.
+
+### [2026-12-21] - CASE dentro de IF no plpgsql deu erro de sintaxe
+* Sintoma: o `supabase_schema.sql` nao aplicava: "syntax error at or near" numa linha `if x <> case when ... end then`.
+* Causa Raiz: no plpgsql o `then` do CASE confunde o parser do IF quando a expressao CASE nao esta entre parenteses.
+* Regra Preventiva: dentro de `if ... then`, todo CASE vai entre parenteses: `if x <> (case when ... end) then`.
+
+### [2026-12-21] - Vaga 21 da Serie A barrada pela constraint em vez da regra da copa
+* Sintoma: a copa de 32 clubes nao conseguia criar as vagas 21 a 32 da "divisao" A; o teste de regras esperava `clubes_vaga_valida`.
+* Causa Raiz: o limite de 20 vagas na Serie A era uma constraint fixa da tabela, que nao sabe o modo da liga.
+* Regra Preventiva: limite que depende da configuracao da liga fica na politica RLS (com uma funcao security definer como `liga_eh_copa`), e a constraint guarda so o limite maximo possivel.
+
+### [2026-12-21] - "Resultado invalido" ao registrar placar em teste de banco
+* Sintoma: `registrar_partida` recusava o placar montado no teste da copa.
+* Causa Raiz: o array `gols` precisa ter exatamente um item por gol do placar; o teste mandava o placar sem os gols.
+* Regra Preventiva: placar de teste sempre montado pelo mesmo construtor de gols do `placar_fim` (um gol por item, do clube certo).
+
+### [2026-12-21] - Testes e2e quebrariam com o "Criar Nova Liga" em passos
+* Sintoma: todos os testes que criavam liga clicavam em "Criar Liga" direto, que deixou de existir no passo 1 (escolha do modo).
+* Causa Raiz: o fluxo de criacao ganhou um passo novo e cada teste repetia os cliques na mao.
+* Regra Preventiva: fluxo repetido nos testes vira ajudante (`abrirCriarLiga` em `testes/e2e/ajudantes.ts`); mudou a tela, muda so o ajudante.
+

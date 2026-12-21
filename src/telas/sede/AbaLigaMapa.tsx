@@ -35,7 +35,7 @@ const COR_FORMA: Record<ResultadoLetra, string> = {
 }
 
 /** Placares de uma rodada da divisao, com setas para andar pelo calendario. */
-function ResultadosDaRodada({ divisao, partidas, porId, rodadaAtual, meuId }: { divisao: Divisao; partidas: readonly Partida[]; porId: ReadonlyMap<string, Clube>; rodadaAtual: number; meuId: string }) {
+export function ResultadosDaRodada({ divisao, partidas, porId, rodadaAtual, meuId }: { divisao: Divisao; partidas: readonly Partida[]; porId: ReadonlyMap<string, Clube>; rodadaAtual: number; meuId: string }) {
   const total = ultimaRodada(partidas, divisao)
   // Comeca na ultima rodada com placar (ou na 1a): quem chega quer ver o que acabou de acontecer
   const inicial = Math.max(1, Math.min(total, rodadaAtual > 1 ? rodadaAtual - 1 : 1))
@@ -51,7 +51,7 @@ function ResultadosDaRodada({ divisao, partidas, porId, rodadaAtual, meuId }: { 
         <h3 className="titulo-pixel text-[20px] text-ouro">Rodada {rodada}</h3>
         <span className="font-texto text-[13px] text-apagado">
           de {total}
-          {jogos[0] && jogos[0].fase !== 'pontos_corridos' ? ` • ${rotuloDoJogo(jogos[0], partidas).replace(`Série ${divisao} • `, '')}` : ''}
+          {jogos[0] && jogos[0].fase !== 'pontos_corridos' ? ` • ${rotuloDoJogo(jogos[0], partidas).replace(`Série ${divisao} • `, '').replace('Copa • ', '')}` : ''}
         </span>
         <span className="ml-auto flex gap-1">
           <button type="button" className="botao-pixel fantasma !px-2 !py-1" aria-label="Rodada anterior" disabled={rodada <= 1} onClick={() => setEscolhida(rodada - 1)}>
@@ -88,12 +88,12 @@ function ResultadosDaRodada({ divisao, partidas, porId, rodadaAtual, meuId }: { 
   )
 }
 
-function Artilharia({ divisao, partidas, porId }: { divisao: Divisao; partidas: readonly Partida[]; porId: ReadonlyMap<string, Clube> }) {
+export function Artilharia({ divisao, partidas, porId, titulo }: { divisao: Divisao; partidas: readonly Partida[]; porId: ReadonlyMap<string, Clube>; titulo?: string }) {
   const lista = artilharia(partidas.filter((p) => p.divisao === divisao && p.status === 'encerrada'), 10)
   return (
     <section className="caixa-rpg">
       <h3 className="titulo-pixel mb-2 flex items-center gap-2 text-[20px] text-ouro">
-        <Goal size={14} /> Artilharia — Série {divisao}
+        <Goal size={14} /> {titulo ?? `Artilharia — Série ${divisao}`}
       </h3>
       {lista.length === 0 ? (
         <p className="font-texto text-[14px] text-apagado">Nenhum gol ainda. A bola vai rolar!</p>

@@ -107,6 +107,13 @@ export function ManualCartola() {
               sonha com a Série A. São {TOTAL_CLUBES} clubes ({CLUBES_POR_DIVISAO.A} na Série A, {CLUBES_POR_DIVISAO.B} na B e{' '}
               {CLUBES_POR_DIVISAO.C} na C); as vagas sem amigos ficam com a IA.
             </Topico>
+            <Topico titulo="Modos de jogo">
+              Ao criar a liga o criador escolhe 1 de 3 modos. Carreira do Herói (clássico): começa na Série C e sobe até a A, temporada
+              após temporada, com obras, Banco e finanças. Copa Relâmpago: 8, 16 ou 32 clubes, grupos de 4 em turno único (os 2
+              primeiros passam) e mata-mata em jogo único, com pênaltis no empate e final em campo neutro; sem obras, sem Banco e sem
+              finanças por rodada (o dinheiro é só do leilão), e a copa termina com o campeão. Clube Real (em breve): dirigir um time
+              real de qualquer série.
+            </Topico>
             <Topico titulo="Passo a passo">
               1. Entre com apelido + PIN. 2. Crie uma liga ou entre com o código. 3. Assuma uma vaga da Série C no lobby. 4. Forje
               seu clube (escudo, uniforme, arquétipo). 5. Monte o elenco no Mercado Inicial. 6. Jogue as rodadas!

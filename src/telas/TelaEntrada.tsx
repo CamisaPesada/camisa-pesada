@@ -1,18 +1,17 @@
 // Tela 1 (parte 1): Entrada com apelido/PIN, Criar Nova Liga e lista de ligas abertas.
-import { Database, DoorOpen, KeyRound, LogOut, Plus, RefreshCw, Trophy, Users } from 'lucide-react'
+import { Database, DoorOpen, KeyRound, LogOut, Plus, RefreshCw, Users } from 'lucide-react'
 import { useCallback, useEffect, useState, type FormEvent } from 'react'
 import { BotaoTema } from '../componentes/BotaoTema'
 import { Carregando } from '../componentes/Carregando'
 import { LogoCamisaPesada, LogoDeitado } from '../componentes/LogoCamisaPesada'
-import { Modal } from '../componentes/Modal'
 import { Tutor } from '../componentes/Tutor'
 import { useJogo } from '../contexto/useJogo'
-import { ORCAMENTO_PADRAO } from '../lib/economia'
-import { CLUBES_POR_DIVISAO, SERIE_C, TOTAL_CLUBES, VAGAS_HUMANAS, rodadasPrimeiraFase } from '../lib/divisoes'
+import { VAGAS_HUMANAS } from '../lib/divisoes'
 import { formatarDinheiro } from '../lib/formatacao'
 import { navegar } from '../lib/rota'
 import { som } from '../lib/som'
-import type { FormatoLiga, LigaResumo } from '../tipos/dominio'
+import type { LigaResumo } from '../tipos/dominio'
+import { ModalCriarLiga, SeloModo } from './entrada/CriarLiga'
 
 const NOME_STATUS: Record<LigaResumo['status'], string> = {
   lobby: 'Lobby aberto',
@@ -20,6 +19,7 @@ const NOME_STATUS: Record<LigaResumo['status'], string> = {
   temporada: 'Temporada',
   mata_mata: 'Mata-Mata',
   entre_temporadas: 'Entre temporadas',
+  encerrada: 'Encerrada',
 }
 
 /**
@@ -117,88 +117,6 @@ function FormularioLogin() {
   )
 }
 
-function ModalCriarLiga({ aberto, aoFechar }: { aberto: boolean; aoFechar: () => void }) {
-  const { repo, perfil, avisar } = useJogo()
-  const [nome, setNome] = useState('Liga dos Amigos')
-  const [formato, setFormato] = useState<FormatoLiga>('turno_returno')
-  const [orcamento, setOrcamento] = useState(ORCAMENTO_PADRAO)
-  const [criando, setCriando] = useState(false)
-
-  const criar = async () => {
-    if (!perfil) return
-    if (nome.trim().length < 3) return avisar('Dê um nome com pelo menos 3 letras para a liga.', 'erro')
-    setCriando(true)
-    try {
-      const liga = await repo.criarLiga(perfil, { nome: nome.trim(), formato, orcamentoInicial: orcamento })
-      avisar(`Liga criada! Código de convite: ${liga.codigo}`, 'sucesso')
-      aoFechar()
-      navegar({ tela: 'lobby', ligaId: liga.id, aba: 'vagas' })
-    } catch (erro) {
-      avisar(erro instanceof Error ? erro.message : 'Erro ao criar liga.', 'erro')
-    } finally {
-      setCriando(false)
-    }
-  }
-
-  return (
-    <Modal aberto={aberto} titulo="Criar Nova Liga" aoFechar={aoFechar}>
-      <label className="rotulo-pixel" htmlFor="nome-liga">
-        Nome da liga
-      </label>
-      <input id="nome-liga" className="campo-pixel mb-5" maxLength={40} value={nome} onChange={(e) => setNome(e.target.value)} />
-
-      <span className="rotulo-pixel">Formato das Séries A e B</span>
-      <div className="mb-5 grid grid-cols-2 gap-3">
-        {(
-          [
-            ['turno_unico', 'Turno Único'],
-            ['turno_returno', 'Turno e Returno'],
-          ] as const
-        ).map(([valor, titulo]) => (
-          <button
-            key={valor}
-            type="button"
-            onClick={() => setFormato(valor)}
-            className={`border-4 p-3 text-left ${formato === valor ? 'border-ouro bg-painel-2' : 'border-sombra bg-noite-2'}`}
-            aria-pressed={formato === valor}
-          >
-            <span className="titulo-pixel block text-[20px]">{titulo}</span>
-            <span className="font-texto text-[14px] text-apagado">{rodadasPrimeiraFase('A', valor)} rodadas + Mata-Mata G4</span>
-          </button>
-        ))}
-      </div>
-
-      <p className="-mt-3 mb-5 font-texto text-[14px] text-apagado">
-        Série C sempre no formato real: {rodadasPrimeiraFase('C', formato)} rodadas em turno único, os {SERIE_C.classificadosSegundaFase} primeiros
-        vão para a 2ª fase em 2 grupos de 4 e os líderes decidem o título na final.
-      </p>
-
-      <span className="rotulo-pixel">Orçamento inicial (igual para todos)</span>
-      <div className="mb-6 grid grid-cols-4 gap-2">
-        {[50_000_000, ORCAMENTO_PADRAO, 100_000_000, 150_000_000].map((valor) => (
-          <button
-            key={valor}
-            type="button"
-            onClick={() => setOrcamento(valor)}
-            aria-pressed={orcamento === valor}
-            className={`border-4 px-2 py-3 font-texto text-[15px] ${orcamento === valor ? 'border-ouro bg-painel-2 text-ouro' : 'border-sombra bg-noite-2'}`}
-          >
-            {formatarDinheiro(valor)}
-          </button>
-        ))}
-      </div>
-      <p className="mb-5 font-texto text-[13px] text-apagado">
-        {CLUBES_POR_DIVISAO.A} clubes na Série A, {CLUBES_POR_DIVISAO.B} na B e {CLUBES_POR_DIVISAO.C} na C. Os amigos começam na Série C;
-        as vagas sem amigos viram clubes IA com nomes, escudos e uniformes próprios.
-      </p>
-      <button type="button" className="botao-pixel grande verde w-full" onClick={criar} disabled={criando}>
-        <Trophy size={18} strokeWidth={3} />
-        {criando ? `Gerando ${TOTAL_CLUBES} clubes...` : 'Criar Liga'}
-      </button>
-    </Modal>
-  )
-}
-
 function CartaoLiga({ liga, minha }: { liga: LigaResumo; minha: boolean }) {
   return (
     <button
@@ -210,16 +128,19 @@ function CartaoLiga({ liga, minha }: { liga: LigaResumo; minha: boolean }) {
       className="flex w-full items-center justify-between gap-3 border-4 border-sombra bg-noite-2 p-3 text-left hover:border-ouro"
     >
       <span className="min-w-0">
-        <span className="block truncate font-texto text-[16px] text-texto">{liga.nome}</span>
+        <span className="flex min-w-0 items-center gap-2">
+          <SeloModo modo={liga.modo} />
+          <span className="truncate font-texto text-[16px] text-texto">{liga.nome}</span>
+        </span>
         <span className="font-texto text-[13px] text-apagado">
-          por {liga.criadorApelido} • {liga.formato === 'turno_unico' ? 'Turno único' : 'Turno e returno'} •{' '}
+          por {liga.criadorApelido} • {liga.copa ? `${liga.copa.tamanho} clubes` : liga.formato === 'turno_unico' ? 'Turno único' : 'Turno e returno'} •{' '}
           {formatarDinheiro(liga.orcamentoInicial)}
         </span>
       </span>
       <span className="flex shrink-0 flex-col items-end gap-1">
         <span className="selo-pixel !bg-ouro-vivo !text-sombra">{liga.codigo}</span>
         <span className="flex items-center gap-1 font-texto text-[13px] text-celeste">
-          <Users size={12} /> {liga.vagasHumanas}/{VAGAS_HUMANAS} {minha ? '• minha' : ''}
+          <Users size={12} /> {liga.vagasHumanas}/{liga.copa ? liga.copa.tamanho : VAGAS_HUMANAS} {minha ? '• minha' : ''}
         </span>
         <span className="font-texto text-[12px] text-apagado">{NOME_STATUS[liga.status]}</span>
       </span>

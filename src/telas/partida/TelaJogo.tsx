@@ -24,6 +24,7 @@ import { navegar } from '../../lib/rota'
 import { decisaoDoJogo, jogoDeIda, rotuloDoJogo } from '../../lib/temporada/fases'
 import type { ExtrasDoPreJogo } from '../../lib/temporada/preJogo'
 import { montarJogoOficial, pranchetaDoClube, registroDoMotor } from '../../lib/temporada/rodada'
+import { mandanteNaFinal } from '../../lib/copa'
 import type { Clube, Jogador, Partida } from '../../tipos/dominio'
 import { SalaDaRodadaPainel } from '../sede/SalaDaRodada'
 import { AoVivo } from './TelaAmistoso'
@@ -283,6 +284,8 @@ export function TelaJogo({ ligaId, partidaId }: { ligaId: string; partidaId: str
     )
   }
   // Primeira leitura valida: congela o jogo (setState durante a renderizacao, padrao do React para estado derivado)
-  setEmCampo({ partida, todas: partidas, clubes: [m, v], extras: preJogo.extras })
+  // Final da Copa Relampago: no estadio escolhido pelo criador (campo neutro)
+  const casa = partida.fase === 'final_unica' && liga.copa ? mandanteNaFinal(m, liga.copa) : m
+  setEmCampo({ partida, todas: partidas, clubes: [casa, v], extras: preJogo.extras })
   return <Carregando texto="Entrando em campo" />
 }

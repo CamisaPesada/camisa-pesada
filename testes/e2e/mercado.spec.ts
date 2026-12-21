@@ -2,7 +2,7 @@
 // relogio), Prancheta, Selecao Oculta, compra direta, Palco do Leilao ao vivo com lance automatico,
 // pausa do criador, aviso de desconexao e a trava anti-falencia.
 import { expect, test, type Page } from '@playwright/test'
-import { dispensarDicas, entrar, forjarRapido, vigiarErros } from './ajudantes'
+import { abrirCriarLiga, dispensarDicas, entrar, forjarRapido, vigiarErros } from './ajudantes'
 
 const cardDe = (pagina: Page, nome: string) => pagina.getByRole('region', { name: 'Vitrine do Mercado' }).getByRole('article', { name: nome, exact: true })
 
@@ -14,8 +14,8 @@ test('Mercado Inicial: sala, prancheta, selecao oculta, leilao com lance automat
   await page.goto('/')
   await dispensarDicas(page)
   await entrar(page, 'Zeca', '1234')
-  await page.getByRole('button', { name: /Criar Nova Liga/ }).click()
-  await page.getByRole('button', { name: /Criar Liga/ }).click()
+  await abrirCriarLiga(page)
+  await page.getByRole('button', { name: 'Criar a liga' }).click()
   await expect(page).toHaveURL(/#\/liga\//)
   const codigo = (await page.locator('header button span.titulo-pixel').first().textContent())?.trim() ?? ''
   await page.getByRole('region', { name: 'Série C' }).getByRole('button', { name: 'Entrar aqui' }).first().click()
