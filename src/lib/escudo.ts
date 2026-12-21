@@ -306,6 +306,8 @@ export type SimboloId =
   | 'cavalo' | 'touro' | 'raposa' | 'coruja' | 'tucano' | 'peixe'
   | 'tridente' | 'martelo' | 'raio' | 'torre' | 'lua' | 'chave'
   | 'ferradura' | 'louros' | 'araucaria' | 'montanha' | 'taca' | 'bandeira'
+  | 'espadas' | 'chama' | 'flordelis' | 'trevo' | 'mandacaru' | 'caravela'
+  | 'coracao' | 'diamante' | 'coqueiro' | 'bigorna' | 'capivara' | 'asas'
 export const TAMANHO_SIMBOLO = 15
 
 export const SIMBOLOS: Record<SimboloId, { nome: string; linhas: readonly string[] }> = {
@@ -909,6 +911,246 @@ export const SIMBOLOS: Record<SimboloId, { nome: string; linhas: readonly string
       '...............',
     ],
   },
+  espadas: {
+    nome: 'Espadas Cruzadas',
+    linhas: [
+      '#.............#',
+      '##...........##',
+      '.##.........##.',
+      '..##.......##..',
+      '...##.....##...',
+      '....##...##....',
+      '.....##.##.....',
+      '......###......',
+      '.....##.##.....',
+      '..#.##...##.#..',
+      '..###.....###..',
+      '...#.......#...',
+      '..###.....###..',
+      '.##.........##.',
+      '##...........##',
+    ],
+  },
+  chama: {
+    nome: 'Chama',
+    linhas: [
+      '......#........',
+      '......##.......',
+      '.....###.......',
+      '.....####......',
+      '....#####...#..',
+      '..#.######..##.',
+      '..########.###.',
+      '.###########.#.',
+      '.#####o#######.',
+      '.####ooo######.',
+      '.###ooooo#####.',
+      '.###oooooo###..',
+      '..###oooo####..',
+      '...#########...',
+      '.....#####.....',
+    ],
+  },
+  flordelis: {
+    nome: 'Flor-de-lis',
+    linhas: [
+      '.......#.......',
+      '......###......',
+      '.....#####.....',
+      '.##..#####..##.',
+      '####.#####.####',
+      '#..#.#####.#..#',
+      '....#######....',
+      '.....#####.....',
+      '###############',
+      '###############',
+      '.....#####.....',
+      '....##.#.##....',
+      '...##..#..##...',
+      '..##...#...##..',
+      '.......#.......',
+    ],
+  },
+  trevo: {
+    nome: 'Trevo',
+    linhas: [
+      '...####.####...',
+      '..#####o#####..',
+      '..#####o#####..',
+      '..#####o#####..',
+      '...####o####...',
+      '...ooooooooo...',
+      '...####o####...',
+      '..#####o#####..',
+      '..#####o#####..',
+      '..#####o#####..',
+      '...####.####...',
+      '.......##......',
+      '........##.....',
+      '.........##....',
+      '..........#....',
+    ],
+  },
+  mandacaru: {
+    nome: 'Mandacaru',
+    linhas: [
+      '......###......',
+      '......###......',
+      '.###..###......',
+      '.###..###..###.',
+      '.###..###..###.',
+      '.###..###..###.',
+      '.#########.###.',
+      '..########.###.',
+      '......########.',
+      '......#######..',
+      '......###......',
+      '......###......',
+      '......###......',
+      '......###......',
+      '...#########...',
+    ],
+  },
+  caravela: {
+    nome: 'Caravela',
+    linhas: [
+      '.......#.......',
+      '.......####....',
+      '..####.#####...',
+      '.#####.######..',
+      '.#####.######..',
+      '.#####.#######.',
+      '..####.######..',
+      '.......#.......',
+      '###############',
+      '.#############.',
+      '..###########..',
+      '...#########...',
+      '...............',
+      '.###...###...##',
+      '#...###...###..',
+    ],
+  },
+  coracao: {
+    nome: 'Coração',
+    linhas: [
+      '...............',
+      '..####...####..',
+      '.######.######.',
+      '###############',
+      '###############',
+      '###############',
+      '###############',
+      '.#############.',
+      '..###########..',
+      '...#########...',
+      '....#######....',
+      '.....#####.....',
+      '......###......',
+      '.......#.......',
+      '...............',
+    ],
+  },
+  diamante: {
+    nome: 'Diamante',
+    linhas: [
+      '...............',
+      '...............',
+      '...#########...',
+      '..###o###o###..',
+      '.###o#####o###.',
+      '###############',
+      'ooooooooooooooo',
+      '.###o#####o###.',
+      '..###o###o###..',
+      '...###o#o###...',
+      '....###o###....',
+      '.....##o##.....',
+      '......#o#......',
+      '.......#.......',
+      '...............',
+    ],
+  },
+  coqueiro: {
+    nome: 'Coqueiro',
+    linhas: [
+      '....###.###....',
+      '..#####.#####..',
+      '.###..###..###.',
+      '##...#####...##',
+      '#...##.#.##...#',
+      '...##..#..##...',
+      '.......#.......',
+      '.......##......',
+      '.......##......',
+      '......##.......',
+      '......##.......',
+      '......##.......',
+      '.......##......',
+      '.......##......',
+      '...#########...',
+    ],
+  },
+  bigorna: {
+    nome: 'Bigorna',
+    linhas: [
+      '...............',
+      '...............',
+      '...............',
+      '##############.',
+      '.#############.',
+      '...###########.',
+      '.......######..',
+      '.......#####...',
+      '.......#####...',
+      '......#######..',
+      '.....#########.',
+      '.....#########.',
+      '...............',
+      '...............',
+      '...............',
+    ],
+  },
+  capivara: {
+    nome: 'Capivara',
+    linhas: [
+      '...............',
+      '...............',
+      '..........##...',
+      '.....#########.',
+      '...######o#####',
+      '..#############',
+      '.##############',
+      '.#############.',
+      '.############..',
+      '.###########...',
+      '..##.##...##.#.',
+      '..##.##...##.#.',
+      '...............',
+      '...............',
+      '...............',
+    ],
+  },
+  asas: {
+    nome: 'Asas',
+    linhas: [
+      '...............',
+      '#.............#',
+      '##...........##',
+      '###.........###',
+      '####..###..####',
+      '.####.###.####.',
+      '.#####ooo#####.',
+      '..####ooo####..',
+      '..###.###.###..',
+      '...##.###.##...',
+      '...#..###..#...',
+      '......###......',
+      '.....#####.....',
+      '...............',
+      '...............',
+    ],
+  },
 }
 
 // ---------------------------------------------------------------------
@@ -946,7 +1188,9 @@ const FONTE_5X7: Record<string, readonly string[]> = {
 // ---------------------------------------------------------------------
 // Gerador procedural de escudos (clubes IA e escudo provisorio do humano)
 // ---------------------------------------------------------------------
-export type PadraoEscudo = 'liso' | 'listras' | 'metade' | 'diagonal' | 'faixa' | 'xadrez' | 'vertical'
+export type PadraoEscudo =
+  | 'liso' | 'listras' | 'metade' | 'diagonal' | 'faixa' | 'xadrez' | 'vertical'
+  | 'horizontais' | 'cortado' | 'esquartelado' | 'cruz' | 'aspa' | 'divisa' | 'bordadura' | 'bolinhas'
 
 /** Nomes do fundo do escudo no editor (primaria = fundo, secundaria = faixa ou listra). */
 export const NOMES_PADROES_ESCUDO: Record<PadraoEscudo, string> = {
@@ -957,6 +1201,14 @@ export const NOMES_PADROES_ESCUDO: Record<PadraoEscudo, string> = {
   listras: 'Listras',
   metade: 'Metade',
   xadrez: 'Xadrez',
+  horizontais: 'Listras horizontais',
+  cortado: 'Cortado',
+  esquartelado: 'Esquartelado',
+  cruz: 'Cruz',
+  aspa: 'Aspa (X)',
+  divisa: 'Divisa (V)',
+  bordadura: 'Bordadura',
+  bolinhas: 'Bolinhas',
 }
 
 export interface OpcoesEscudo {
@@ -1001,7 +1253,8 @@ const LAYOUT: Record<FormaEscudo, { faixaY: number | null; simboloY: number }> =
   gota: { faixaY: null, simboloY: 13 },
 }
 
-function corDoPadraoEscudo(padrao: PadraoEscudo, x: number, y: number, p: number, s: number): number {
+/** n = distancia ate a borda (4 = bisel, 5 e 6 = primeiros aneis do campo, 99 = miolo). */
+function corDoPadraoEscudo(padrao: PadraoEscudo, x: number, y: number, p: number, s: number, n: number): number {
   switch (padrao) {
     case 'liso':
       return p
@@ -1017,6 +1270,27 @@ function corDoPadraoEscudo(padrao: PadraoEscudo, x: number, y: number, p: number
       return Math.abs(x - 15.5) <= 3 ? s : p
     case 'xadrez':
       return (Math.floor(x / 5) + Math.floor(y / 5)) % 2 === 0 ? p : s
+    case 'horizontais':
+      return Math.floor((y - 2) / 4) % 2 === 0 ? p : s
+    case 'cortado':
+      return y < 16 ? p : s
+    case 'esquartelado':
+      return x < 16 === y < 16 ? p : s
+    case 'cruz':
+      return Math.abs(x - 15.5) <= 2.5 || Math.abs(y - 15.5) <= 2.5 ? s : p
+    case 'aspa':
+      return Math.abs(x - y) <= 2 || Math.abs(x + y - 31) <= 2 ? s : p
+    case 'divisa': {
+      const v = y - Math.abs(x - 15.5) * 0.9
+      return v >= 12 && v < 18 ? s : p
+    }
+    case 'bordadura':
+      return n <= 6 ? s : p
+    case 'bolinhas': {
+      const linha = Math.floor(y / 5)
+      const dx = (x + (linha % 2) * 3) % 6
+      return dx >= 1 && dx <= 2 && y % 5 >= 1 && y % 5 <= 2 ? s : p
+    }
   }
 }
 
@@ -1027,10 +1301,10 @@ export function gerarEscudo(op: OpcoesEscudo): Escudo {
   const mascara = FORMAS[forma].dentro
   const dentro = (x: number, y: number) => x >= 0 && y >= 0 && x < N && y < N && mascara(x, y)
 
-  // Distancia (em aneis) ate a borda: 1 contorno, 2-3 aro metalico, 4 bisel, 5+ campo
+  // Distancia (em aneis) ate a borda: 1 contorno, 2-3 aro metalico, 4 bisel, 5-6 beirada do campo (bordadura), 99 miolo
   const nivel = new Array<number>(N * N).fill(0)
   for (let y = 0; y < N; y++) for (let x = 0; x < N; x++) if (dentro(x, y)) nivel[y * N + x] = 99
-  for (let anel = 1; anel <= 4; anel++) {
+  for (let anel = 1; anel <= 6; anel++) {
     for (let y = 0; y < N; y++) {
       for (let x = 0; x < N; x++) {
         const i = y * N + x
@@ -1059,7 +1333,7 @@ export function gerarEscudo(op: OpcoesEscudo): Escudo {
       else if (n === 2) grade[i] = iluminado(x, y) ? luzDe(op.anel) : op.anel
       else if (n === 3) grade[i] = sombraDe(op.anel)
       else {
-        const base = corDoPadraoEscudo(op.padrao, x, y, op.primaria, op.secundaria)
+        const base = corDoPadraoEscudo(op.padrao, x, y, op.primaria, op.secundaria, n)
         grade[i] = n === 4 ? (iluminado(x, y) ? luzDe(base) : sombraDe(base)) : base
       }
     }
@@ -1154,7 +1428,10 @@ export const LISTA_SIMBOLOS = Object.keys(SIMBOLOS) as SimboloId[]
 /** Sorteio dos escudos provisorios: so os 6 simbolos originais, para os clubes ja gerados nao mudarem (Regra R2). */
 const SIMBOLOS_DO_SORTEIO: readonly SimboloId[] = ['estrela', 'bola', 'coroa', 'ancora', 'aguia', 'lobo']
 /** Ordem do editor: os 4 fundos principais primeiro. */
-export const LISTA_PADROES_ESCUDO: readonly PadraoEscudo[] = ['liso', 'diagonal', 'vertical', 'faixa', 'listras', 'metade', 'xadrez']
+export const LISTA_PADROES_ESCUDO: readonly PadraoEscudo[] = [
+  'liso', 'diagonal', 'vertical', 'faixa', 'listras', 'metade', 'xadrez',
+  'horizontais', 'cortado', 'esquartelado', 'cruz', 'aspa', 'divisa', 'bordadura', 'bolinhas',
+]
 /** Sorteio dos escudos provisorios: so os 6 fundos originais, na ordem original (Regra R2). */
 const PADROES_DO_SORTEIO: readonly PadraoEscudo[] = ['liso', 'listras', 'metade', 'diagonal', 'faixa', 'xadrez']
 

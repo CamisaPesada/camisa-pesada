@@ -95,18 +95,19 @@ describe('Escudos sorteados estaveis (Regra R2)', () => {
   it('as 16 molduras de antes das formas novas continuam desenhando os mesmos escudos', () => {
     const pixels: string[] = []
     for (const moldura of LISTA_MOLDURAS.slice(0, 16)) {
-      for (const padrao of LISTA_PADROES_ESCUDO) {
-        for (const simbolo of [...LISTA_SIMBOLOS, null]) pixels.push(gerarEscudo({ moldura, padrao, primaria: 4, secundaria: 1, detalhe: 8, anel: 9, simbolo, sigla: 'ABC' }).pixels)
+      for (const padrao of LISTA_PADROES_ESCUDO.slice(0, 7)) {
+        for (const simbolo of [...LISTA_SIMBOLOS.slice(0, 30), null]) pixels.push(gerarEscudo({ moldura, padrao, primaria: 4, secundaria: 1, detalhe: 8, anel: 9, simbolo, sigla: 'ABC' }).pixels)
       }
     }
     expect(hashSeed(...pixels)).toBe(2177158522)
   })
 
-  it('a biblioteca tem 24 formas + 20 versoes sem faixa, 30 simbolos e os 4 fundos principais primeiro', () => {
+  it('a biblioteca tem 24 formas + 20 versoes sem faixa, 42 simbolos, 15 fundos e os 4 fundos principais primeiro', () => {
     expect(LISTA_MOLDURAS.length).toBe(44)
     expect(LISTA_MOLDURAS.filter((m) => m.endsWith('_limpo'))).toHaveLength(20)
     expect(MOLDURAS.classico_limpo.nome).toBe('Clássico sem faixa')
-    expect(LISTA_SIMBOLOS.length).toBe(30)
+    expect(LISTA_SIMBOLOS.length).toBe(42)
+    expect(LISTA_PADROES_ESCUDO.length).toBe(15)
     expect(LISTA_PADROES_ESCUDO.slice(0, 4)).toEqual(['liso', 'diagonal', 'vertical', 'faixa'])
   })
 })
@@ -141,5 +142,12 @@ describe('Molduras sem a faixa da sigla', () => {
     expect(linhaPreta(comFaixa)).toBe(true)
     expect(linhaPreta(semFaixa)).toBe(false)
     expect(semFaixa.filter((v) => v === 8).length).toBeGreaterThan(20)
+  })
+
+  it('cada fundo novo desenha diferente do liso e usa as duas cores', () => {
+    const escudo = (padrao: (typeof LISTA_PADROES_ESCUDO)[number]) =>
+      gerarEscudo({ moldura: 'classico_limpo', padrao, primaria: 12, secundaria: 8, detalhe: 1, anel: 3, simbolo: null, sigla: 'ABC' }).pixels
+    const liso = escudo('liso')
+    for (const padrao of LISTA_PADROES_ESCUDO.slice(7)) expect(escudo(padrao), padrao).not.toBe(liso)
   })
 })
