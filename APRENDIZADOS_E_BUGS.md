@@ -599,3 +599,8 @@
 * Causa Raiz: a animacao `entrar-pixel` das janelas (Modal) ia de opacity 0 a 1 em 4 degraus; qualquer atraso na animacao (pagina pesada, captura de tela, aba sem foco) deixava a janela parada num degrau transparente.
 * Regra Preventiva: janela e painel de leitura nunca animam a transparencia; entram so com movimento (`entrar-pixel` sobe 16 px ja solida). Fade fica para avisos que precisam ficar escondidos ate a hora (`aparecer-pixel`, usada pelo `aparecer-devagar`).
 
+### [2026-12-21] - Teste de tela quebrou com as formas "sem faixa"
+* Sintoma: a Verificacao falhou no fluxo completo: o botao "Português" virou 2 botoes ("Português" e "Português sem faixa").
+* Causa Raiz: `getByRole('button', { name })` casa por pedaco do nome; a forma nova "X sem faixa" contem o nome da forma antiga.
+* Regra Preventiva: em listas onde um nome pode conter outro, o teste usa `exact: true`; mudou rotulo de lista, roda os testes de tela antes do push.
+

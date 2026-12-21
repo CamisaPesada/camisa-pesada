@@ -57,7 +57,8 @@ export function escudoParaRgba(escudo: Escudo): Uint8ClampedArray<ArrayBuffer> {
 // ---------------------------------------------------------------------
 // Molduras de brasao (mascaras 32x32)
 // ---------------------------------------------------------------------
-export type MolduraId =
+/** Formas desenhadas; cada uma com faixa ganha tambem a versao sem faixa (`<forma>_limpo`). */
+export type FormaEscudo =
   | 'classico'
   | 'redondo'
   | 'frances'
@@ -74,6 +75,17 @@ export type MolduraId =
   | 'oval'
   | 'medalha'
   | 'quadrado'
+  | 'coroado'
+  | 'ingles'
+  | 'distintivo'
+  | 'cartela'
+  | 'octogono'
+  | 'torneio'
+  | 'coracao'
+  | 'gota'
+/** Formas estreitas demais para a faixa da sigla: so existem sem ela. */
+type FormaSemFaixa = 'triangulo' | 'losango' | 'coracao' | 'gota'
+export type MolduraId = FormaEscudo | `${Exclude<FormaEscudo, FormaSemFaixa>}_limpo`
 const CX = 15.5
 
 /** Ponta convexa que fecha o escudo de `inicio` ate `fim` (cosseno: lados cheios e ponta fina). */
@@ -83,7 +95,7 @@ function ponta(y: number, inicio: number, fim: number, largura: number, curva: n
   return t >= 1 ? -1 : largura * Math.pow(Math.cos((t * Math.PI) / 2), curva)
 }
 
-export const MOLDURAS: Record<MolduraId, { nome: string; dentro: (x: number, y: number) => boolean }> = {
+const FORMAS: Record<FormaEscudo, { nome: string; dentro: (x: number, y: number) => boolean }> = {
   classico: {
     nome: 'Clássico',
     dentro: (x, y) => {
@@ -201,6 +213,85 @@ export const MOLDURAS: Record<MolduraId, { nome: string; dentro: (x: number, y: 
       const dx = Math.max(0, Math.abs(x - CX) - 9.5)
       const dy = Math.max(0, Math.abs(y - CX) - 9.5)
       return dx * dx + dy * dy <= 5.2 ** 2
+    },
+  },
+  // Classico com uma coroa de 3 pontas no topo
+  coroado: {
+    nome: 'Coroado',
+    dentro: (x, y) => {
+      const d = Math.abs(x - CX)
+      if (d > 14 || y > 31) return false
+      // 3 pontas (meio e lados) com vales em degrau
+      const pico = Math.min(d, Math.abs(d - 10))
+      const topo = y < 6 ? 0.5 + pico * 1.2 : 0
+      if (y < topo) return false
+      const meio = y <= 18 ? 14 : 14 * (1 - Math.pow((y - 18) / 13.5, 1.6))
+      return d <= meio
+    },
+  },
+  // Topo com pico no meio e quinas erguidas, ponta embaixo
+  ingles: {
+    nome: 'Inglês',
+    dentro: (x, y) => {
+      const d = Math.abs(x - CX)
+      if (d > 14 || y > 31.8) return false
+      const topo = 1 + 2.4 * Math.sin((Math.PI * d) / 14)
+      return y >= topo && d <= ponta(y, 17, 31.8, 14, 0.9)
+    },
+  },
+  // Retangulo com base em V, como um distintivo de camisa
+  distintivo: {
+    nome: 'Distintivo',
+    dentro: (x, y) => {
+      const d = Math.abs(x - CX)
+      if (y < 1 || y > 31 || d > 13.5) return false
+      return y <= 19 || d <= 13.5 * (31 - y) / 12
+    },
+  },
+  // Retangulo com as quinas recortadas para dentro
+  cartela: {
+    nome: 'Cartela',
+    dentro: (x, y) => {
+      const dx = Math.abs(x - CX)
+      const dy = Math.abs(y - CX)
+      if (dx > 14 || dy > 15) return false
+      return (dx - 14) ** 2 + (dy - 15) ** 2 >= 4.6 ** 2
+    },
+  },
+  octogono: {
+    nome: 'Octógono',
+    dentro: (x, y) => {
+      const dx = Math.abs(x - CX)
+      const dy = Math.abs(y - CX)
+      return dx <= 14.5 && dy <= 15 && dx + dy <= 24
+    },
+  },
+  // Escudo de torneio: recorte redondo no alto, a direita (onde a lanca apoiava)
+  torneio: {
+    nome: 'Torneio',
+    dentro: (x, y) => {
+      const d = Math.abs(x - CX)
+      if (y < 1 || d > 14 || y > 31.8) return false
+      if ((x - 30) ** 2 + (y - 6) ** 2 < 3.2 ** 2) return false
+      return d <= ponta(y, 16, 31.8, 14, 0.85)
+    },
+  },
+  coracao: {
+    nome: 'Coração',
+    dentro: (x, y) => {
+      const u = ((x - CX) / 14.6) * 1.14
+      const v = (17.5 - y) / 12.9
+      return (u * u + v * v - 1) ** 3 - u * u * v * v * v <= 0
+    },
+  },
+  // Gota de cabeca para baixo: ponta no alto, cheia embaixo
+  gota: {
+    nome: 'Gota',
+    dentro: (x, y) => {
+      const d = Math.abs(x - CX)
+      if (y < 0.5 || y > 31.5) return false
+      if (y >= 17) return d ** 2 + (y - 17) ** 2 <= 14.4 ** 2
+      return d <= 14.4 * Math.sin((Math.PI / 2) * ((y - 0.5) / 16.5)) ** 1.3
     },
   },
 }
@@ -882,7 +973,8 @@ export interface OpcoesEscudo {
 }
 
 // Altura da faixa da sigla (null = sem faixa: forma estreita demais) e do simbolo em cada moldura
-const LAYOUT: Record<MolduraId, { faixaY: number | null; simboloY: number }> = {
+// (nas versoes `_limpo` a faixa sai e o simbolo vai para o meio do campo)
+const LAYOUT: Record<FormaEscudo, { faixaY: number | null; simboloY: number }> = {
   classico: { faixaY: 4, simboloY: 14 },
   redondo: { faixaY: 4, simboloY: 14 },
   frances: { faixaY: 4, simboloY: 14 },
@@ -899,6 +991,14 @@ const LAYOUT: Record<MolduraId, { faixaY: number | null; simboloY: number }> = {
   oval: { faixaY: 5, simboloY: 15 },
   medalha: { faixaY: 5, simboloY: 15 },
   quadrado: { faixaY: 4, simboloY: 14 },
+  coroado: { faixaY: 8, simboloY: 18 },
+  ingles: { faixaY: 5, simboloY: 15 },
+  distintivo: { faixaY: 4, simboloY: 14 },
+  cartela: { faixaY: 5, simboloY: 15 },
+  octogono: { faixaY: 5, simboloY: 15 },
+  torneio: { faixaY: 4, simboloY: 14 },
+  coracao: { faixaY: null, simboloY: 8 },
+  gota: { faixaY: null, simboloY: 13 },
 }
 
 function corDoPadraoEscudo(padrao: PadraoEscudo, x: number, y: number, p: number, s: number): number {
@@ -923,7 +1023,8 @@ function corDoPadraoEscudo(padrao: PadraoEscudo, x: number, y: number, p: number
 export function gerarEscudo(op: OpcoesEscudo): Escudo {
   const N = TAMANHO_ESCUDO
   const grade = new Array<number>(N * N).fill(TRANSPARENTE)
-  const mascara = MOLDURAS[op.moldura].dentro
+  const { forma, limpo } = partesDaMoldura(op.moldura)
+  const mascara = FORMAS[forma].dentro
   const dentro = (x: number, y: number) => x >= 0 && y >= 0 && x < N && y < N && mascara(x, y)
 
   // Distancia (em aneis) ate a borda: 1 contorno, 2-3 aro metalico, 4 bisel, 5+ campo
@@ -964,8 +1065,10 @@ export function gerarEscudo(op: OpcoesEscudo): Escudo {
     }
   }
 
-  const { faixaY, simboloY } = LAYOUT[op.moldura]
   const campo = (x: number, y: number) => x >= 0 && y >= 0 && x < N && y < N && nivel[y * N + x] >= 4
+  const layout = LAYOUT[forma]
+  const faixaY = limpo ? null : layout.faixaY
+  const simboloY = limpo ? simboloNoMeio(campo) : layout.simboloY
   const pintar = (x: number, y: number, cor: number) => {
     if (campo(x, y)) grade[y * N + x] = cor
   }
@@ -1015,6 +1118,34 @@ export function gerarEscudo(op: OpcoesEscudo): Escudo {
 
   return codificarEscudo(grade)
 }
+
+/** Linha do alto do simbolo 15x15 centrado na altura do campo (molduras sem a faixa da sigla). */
+function simboloNoMeio(campo: (x: number, y: number) => boolean): number {
+  let cima = TAMANHO_ESCUDO
+  let baixo = 0
+  for (let y = 0; y < TAMANHO_ESCUDO; y++) {
+    if (campo(Math.floor(CX), y) || campo(Math.ceil(CX), y)) {
+      cima = Math.min(cima, y)
+      baixo = Math.max(baixo, y)
+    }
+  }
+  return Math.round((cima + baixo) / 2 - (TAMANHO_SIMBOLO - 1) / 2)
+}
+
+function partesDaMoldura(id: MolduraId): { forma: FormaEscudo; limpo: boolean } {
+  return id.endsWith('_limpo') ? { forma: id.slice(0, -'_limpo'.length) as FormaEscudo, limpo: true } : { forma: id as FormaEscudo, limpo: false }
+}
+
+/**
+ * Todas as molduras do editor (pedido do dono em 2026-12-21): as 24 formas e, depois, a versao sem a
+ * faixa da sigla de cada forma que tem faixa (o simbolo desce para o meio do escudo).
+ */
+export const MOLDURAS = Object.fromEntries([
+  ...Object.entries(FORMAS),
+  ...(Object.keys(FORMAS) as FormaEscudo[])
+    .filter((f) => LAYOUT[f].faixaY !== null)
+    .map((f) => [`${f}_limpo`, { nome: `${FORMAS[f].nome} sem faixa`, dentro: FORMAS[f].dentro }]),
+]) as Record<MolduraId, { nome: string; dentro: (x: number, y: number) => boolean }>
 
 export const LISTA_MOLDURAS = Object.keys(MOLDURAS) as MolduraId[]
 /** Sorteio dos escudos provisorios: so as 4 molduras originais, para os clubes ja gerados nao mudarem (Regra R2). */
