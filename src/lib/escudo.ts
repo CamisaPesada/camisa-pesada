@@ -57,7 +57,8 @@ export function escudoParaRgba(escudo: Escudo): Uint8ClampedArray<ArrayBuffer> {
 // ---------------------------------------------------------------------
 // Molduras de brasao (mascaras 32x32)
 // ---------------------------------------------------------------------
-export type MolduraId =
+/** Formas desenhadas; cada uma com faixa ganha tambem a versao sem faixa (`<forma>_limpo`). */
+export type FormaEscudo =
   | 'classico'
   | 'redondo'
   | 'frances'
@@ -82,6 +83,9 @@ export type MolduraId =
   | 'torneio'
   | 'coracao'
   | 'gota'
+/** Formas estreitas demais para a faixa da sigla: so existem sem ela. */
+type FormaSemFaixa = 'triangulo' | 'losango' | 'coracao' | 'gota'
+export type MolduraId = FormaEscudo | `${Exclude<FormaEscudo, FormaSemFaixa>}_limpo`
 const CX = 15.5
 
 /** Ponta convexa que fecha o escudo de `inicio` ate `fim` (cosseno: lados cheios e ponta fina). */
@@ -91,7 +95,7 @@ function ponta(y: number, inicio: number, fim: number, largura: number, curva: n
   return t >= 1 ? -1 : largura * Math.pow(Math.cos((t * Math.PI) / 2), curva)
 }
 
-export const MOLDURAS: Record<MolduraId, { nome: string; dentro: (x: number, y: number) => boolean }> = {
+const FORMAS: Record<FormaEscudo, { nome: string; dentro: (x: number, y: number) => boolean }> = {
   classico: {
     nome: 'Clássico',
     dentro: (x, y) => {
@@ -966,13 +970,11 @@ export interface OpcoesEscudo {
   /** null = sem simbolo (fundo liso ou faixa a mostra). */
   simbolo: SimboloId | null
   sigla: string
-  /** true = sem a faixa da sigla: o simbolo desce para o meio do campo (escolha do editor). */
-  semFaixa?: boolean
 }
 
 // Altura da faixa da sigla (null = sem faixa: forma estreita demais) e do simbolo em cada moldura
-// e, nas que nao tem faixa, onde fica o simbolo (sem `semFaixaY`: no meio do campo)
-const LAYOUT: Record<MolduraId, { faixaY: number | null; simboloY: number; semFaixaY?: number }> = {
+// (nas versoes `_limpo` a faixa sai e o simbolo vai para o meio do campo)
+const LAYOUT: Record<FormaEscudo, { faixaY: number | null; simboloY: number }> = {
   classico: { faixaY: 4, simboloY: 14 },
   redondo: { faixaY: 4, simboloY: 14 },
   frances: { faixaY: 4, simboloY: 14 },
@@ -1021,7 +1023,8 @@ function corDoPadraoEscudo(padrao: PadraoEscudo, x: number, y: number, p: number
 export function gerarEscudo(op: OpcoesEscudo): Escudo {
   const N = TAMANHO_ESCUDO
   const grade = new Array<number>(N * N).fill(TRANSPARENTE)
-  const mascara = MOLDURAS[op.moldura].dentro
+  const { forma, limpo } = partesDaMoldura(op.moldura)
+  const mascara = FORMAS[forma].dentro
   const dentro = (x: number, y: number) => x >= 0 && y >= 0 && x < N && y < N && mascara(x, y)
 
   // Distancia (em aneis) ate a borda: 1 contorno, 2-3 aro metalico, 4 bisel, 5+ campo
@@ -1063,9 +1066,9 @@ export function gerarEscudo(op: OpcoesEscudo): Escudo {
   }
 
   const campo = (x: number, y: number) => x >= 0 && y >= 0 && x < N && y < N && nivel[y * N + x] >= 4
-  const layout = LAYOUT[op.moldura]
-  const faixaY = op.semFaixa ? null : layout.faixaY
-  const simboloY = faixaY !== null || layout.faixaY === null ? layout.simboloY : (layout.semFaixaY ?? simboloNoMeio(campo))
+  const layout = LAYOUT[forma]
+  const faixaY = limpo ? null : layout.faixaY
+  const simboloY = limpo ? simboloNoMeio(campo) : layout.simboloY
   const pintar = (x: number, y: number, cor: number) => {
     if (campo(x, y)) grade[y * N + x] = cor
   }
@@ -1129,10 +1132,20 @@ function simboloNoMeio(campo: (x: number, y: number) => boolean): number {
   return Math.round((cima + baixo) / 2 - (TAMANHO_SIMBOLO - 1) / 2)
 }
 
-/** A moldura tem faixa da sigla (algumas formas sao estreitas demais para ela). */
-export function molduraTemFaixa(moldura: MolduraId): boolean {
-  return LAYOUT[moldura].faixaY !== null
+function partesDaMoldura(id: MolduraId): { forma: FormaEscudo; limpo: boolean } {
+  return id.endsWith('_limpo') ? { forma: id.slice(0, -'_limpo'.length) as FormaEscudo, limpo: true } : { forma: id as FormaEscudo, limpo: false }
 }
+
+/**
+ * Todas as molduras do editor (pedido do dono em 2026-12-21): as 24 formas e, depois, a versao sem a
+ * faixa da sigla de cada forma que tem faixa (o simbolo desce para o meio do escudo).
+ */
+export const MOLDURAS = Object.fromEntries([
+  ...Object.entries(FORMAS),
+  ...(Object.keys(FORMAS) as FormaEscudo[])
+    .filter((f) => LAYOUT[f].faixaY !== null)
+    .map((f) => [`${f}_limpo`, { nome: `${FORMAS[f].nome} sem faixa`, dentro: FORMAS[f].dentro }]),
+]) as Record<MolduraId, { nome: string; dentro: (x: number, y: number) => boolean }>
 
 export const LISTA_MOLDURAS = Object.keys(MOLDURAS) as MolduraId[]
 /** Sorteio dos escudos provisorios: so as 4 molduras originais, para os clubes ja gerados nao mudarem (Regra R2). */

@@ -4,6 +4,7 @@ import {
   LISTA_MOLDURAS,
   LISTA_PADROES_ESCUDO,
   LISTA_SIMBOLOS,
+  MOLDURAS,
   SIMBOLOS,
   TAMANHO_ESCUDO,
   TAMANHO_SIMBOLO,
@@ -91,8 +92,20 @@ describe('Escudos sorteados estaveis (Regra R2)', () => {
     expect(hashSeed(...pixels)).toBe(347025468)
   })
 
-  it('a biblioteca tem 16 molduras, 30 simbolos e os 4 fundos principais primeiro', () => {
-    expect(LISTA_MOLDURAS.length).toBe(16)
+  it('as 16 molduras de antes das formas novas continuam desenhando os mesmos escudos', () => {
+    const pixels: string[] = []
+    for (const moldura of LISTA_MOLDURAS.slice(0, 16)) {
+      for (const padrao of LISTA_PADROES_ESCUDO) {
+        for (const simbolo of [...LISTA_SIMBOLOS, null]) pixels.push(gerarEscudo({ moldura, padrao, primaria: 4, secundaria: 1, detalhe: 8, anel: 9, simbolo, sigla: 'ABC' }).pixels)
+      }
+    }
+    expect(hashSeed(...pixels)).toBe(2177158522)
+  })
+
+  it('a biblioteca tem 24 formas + 20 versoes sem faixa, 30 simbolos e os 4 fundos principais primeiro', () => {
+    expect(LISTA_MOLDURAS.length).toBe(44)
+    expect(LISTA_MOLDURAS.filter((m) => m.endsWith('_limpo'))).toHaveLength(20)
+    expect(MOLDURAS.classico_limpo.nome).toBe('Clássico sem faixa')
     expect(LISTA_SIMBOLOS.length).toBe(30)
     expect(LISTA_PADROES_ESCUDO.slice(0, 4)).toEqual(['liso', 'diagonal', 'vertical', 'faixa'])
   })
@@ -116,5 +129,17 @@ describe('Escudo sem simbolo', () => {
       expect([1, 3]).toContain(grade[y * TAMANHO_ESCUDO + 15])
       expect([13, 16, 14]).toContain(grade[y * TAMANHO_ESCUDO + 8])
     }
+  })
+})
+
+describe('Molduras sem a faixa da sigla', () => {
+  it('a versao sem faixa nao tem a fita preta da sigla e mostra o simbolo no meio', () => {
+    const op = { padrao: 'liso', primaria: 4, secundaria: 1, detalhe: 8, anel: 9, simbolo: 'lobo', sigla: 'ABC' } as const
+    const linhaPreta = (g: number[]) => Array.from({ length: 8 }, (_, i) => i + 5).map((y) => g.slice(y * N, y * N + N).filter((v) => v === 0).length).some((n) => n >= 18)
+    const comFaixa = decodificarEscudo(gerarEscudo({ ...op, moldura: 'classico' }))
+    const semFaixa = decodificarEscudo(gerarEscudo({ ...op, moldura: 'classico_limpo' }))
+    expect(linhaPreta(comFaixa)).toBe(true)
+    expect(linhaPreta(semFaixa)).toBe(false)
+    expect(semFaixa.filter((v) => v === 8).length).toBeGreaterThan(20)
   })
 })
