@@ -101,7 +101,7 @@ select teste.esperar_erro(
 select teste.como('00000000-0000-0000-0000-00000000000b');
 select teste.afirmar((select apelido from public.entrar_com_apelido('Bia', '9999')) = 'Bia', 'B deveria entrar como Bia');
 select teste.afirmar(
-  (select caixa from public.assumir_vaga((select id from public.clubes where vaga = 2), 'Bia FC', 'bia', 'RJ', 'Rio de Janeiro', -22.9, -43.2, teste.escudo(), teste.uniforme(), teste.uniforme())) = 70000000,
+  (select caixa from public.assumir_vaga((select id from public.clubes where vaga = 2), 'Bia FC', 'bia', 'RJ', 'Rio de Janeiro', -22.9, -43.2, teste.escudo(), teste.uniforme(), teste.uniforme())) = 63000000,
   'Ao assumir a vaga o caixa deve ser o orcamento inicial da liga');
 select teste.afirmar((select sigla from public.clubes where vaga = 2) = 'BIA', 'Sigla deve ser gravada em maiusculas');
 select teste.afirmar((select count(*) from public.extrato_financeiro) = 1, 'Deve existir o lancamento do orcamento inicial no extrato');
@@ -162,7 +162,7 @@ reset role;
 select teste.afirmar((select nome from public.ligas) = 'Liga Teste', 'Ninguem renomeia a liga direto');
 select teste.afirmar((select status from public.ligas) = 'lobby', 'Ninguem muda o status da liga direto');
 select teste.afirmar((select count(*) from public.clubes where caixa <> 0 and vaga <> 2) = 0, 'Ninguem altera caixa de clube direto');
-select teste.afirmar((select caixa from public.clubes where vaga = 2) = 70000000, 'Caixa de B intacto');
+select teste.afirmar((select caixa from public.clubes where vaga = 2) = 63000000, 'Caixa de B intacto');
 select teste.afirmar((select max(estadio_arquibancada) from public.clubes) = 1, 'Ninguem sobe o estadio direto');
 select teste.afirmar((select count(*) from public.jogadores) = 2, 'Criador importou 3 e apagou 1 atleta livre');
 select teste.afirmar((select count(*) from public.jogadores where overall = 95) = 0, 'Ninguem altera OVR direto');
@@ -412,7 +412,7 @@ select teste.afirmar(
 select teste.esperar_erro($$select public.sair_da_liga((select id from public.ligas where codigo = 'SAI234'))$$, 'não comanda nenhum clube');
 -- a vaga fica livre: entra de novo e recebe o orcamento uma vez so
 select teste.afirmar(
-  (select caixa from public.assumir_vaga((select id from public.clubes where sigla = 'EFC'), 'Edu de Volta', 'EDV', 'SP', 'Campinas', 0, 0, teste.escudo(), teste.uniforme(), teste.uniforme())) = 70000000,
+  (select caixa from public.assumir_vaga((select id from public.clubes where sigla = 'EFC'), 'Edu de Volta', 'EDV', 'SP', 'Campinas', 0, 0, teste.escudo(), teste.uniforme(), teste.uniforme())) = 63000000,
   'A vaga devolvida pode ser assumida de novo');
 select teste.afirmar(
   (select count(*) from public.extrato_financeiro where clube_id = (select id from public.clubes where sigla = 'EDV')) = 1,

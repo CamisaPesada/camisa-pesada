@@ -47,6 +47,7 @@ import {
 } from './penaltis'
 import { encaixeDoPlano, LEITURA, nivelDaLeitura, PECAS_LIDAS, pontosDoTreino, ritmoDeLeitura, treinoDaIA, type LeituraDoRival, type PecaLida, type TreinoTatico } from './planoDeJogo'
 import { EFEITOS_TATICA, lerConfronto, lerTatica, melhorResposta, NOME_ESTILO, NOME_FOCO, NOME_LINHA, NOME_MARCACAO, NOME_POSTURA, vantagemNoConfronto, type Tatica } from './tatica'
+import { FATORES_DO_JOGO } from './tipos'
 import type {
   Batedores,
   Acao,
@@ -56,6 +57,7 @@ import type {
   DesempenhoJogador,
   Estatisticas,
   Evento,
+  FatoresDoJogo,
   JogadorPartida,
   Lado,
   MarcacaoIndividual,
@@ -1747,11 +1749,53 @@ export function criarMotor(times: [TimePartida, TimePartida], ctx: ContextoParti
     return false
   }
 
+  // ------------------------------------------------------------ o que decidiu o jogo (so leitura, sem rng)
+  const fatorZero = (): FatoresDoJogo => ({ elenco: 0, mando: 0, moral: 0, plano: 0, counter: 0, cartas: 0, rituais: 0, trocas: 0 })
+  const somaFatores: [FatoresDoJogo, FatoresDoJogo] = [fatorZero(), fatorZero()]
+  let minutosAmostrados = 0
+  const forcaGuardada = new Map<string, number>()
+  const forcaEmCampo = (p: EmCampo) => {
+    const chave = `${p.j.id}|${p.vaga.posicao}`
+    let f = forcaGuardada.get(chave)
+    if (f === undefined) {
+      f = forcaNaVaga(p.j, p.vaga.posicao)
+      forcaGuardada.set(chave, f)
+    }
+    return f
+  }
+  /** Fotografa, a cada minuto, quanto cada fator soma nos duelos de cada lado. */
+  const amostrarFatores = () => {
+    minutosAmostrados++
+    for (const l of [0, 1] as const) {
+      const tv = t[l]
+      const s = somaFatores[l]
+      const rival = outro(l)
+      // Elenco: forca media dos 11 em campo (expulsao conta como vaga vazia)
+      s.elenco += ativos(l).reduce((n, p) => n + forcaEmCampo(p), 0) / 11
+      if (l === 0 && !ataqueApagado(l)) s.mando += ctx.bonusMandante * 65
+      s.moral += ((tv.moral - 70) / 10) * B.moral.pontosPorDez + ((tv.base.entrosamento - 50) / 10) * B.entrosamento.pontosPorDez + (metade() === 1 && tv.prelecao === 'corrigir' ? 1 : 0) + raca(l)
+      s.plano += pontosPlano[l]
+      s.counter += vantagemNoConfronto(tv.tatica, t[rival].tatica)
+      const nRival = ativos(rival).length
+      s.cartas += impulsoDaCarta(l) + (cartaAtiva(l, 'anular_craque') && craqueAnulado[l] && nRival > 0 ? B.carta.anular / nRival : 0)
+      if (ctx.bichoDobrado?.[l]) s.rituais += BICHO_DOBRADO.bonus * 65 * (BICHO_DOBRADO.atributos.length / 10)
+      if (ctx.caldeirao && l === 1 && metade() === 0) s.rituais -= CALDEIRAO.pontos
+      const aj = ajusteAgora(l)
+      if (aj) s.trocas -= aj.pontos
+    }
+  }
+  const fatoresMedios = (l: Lado): FatoresDoJogo => {
+    const m = fatorZero()
+    for (const f of FATORES_DO_JOGO) m[f] = minutosAmostrados ? Math.round((somaFatores[l][f] / minutosAmostrados) * 10) / 10 : 0
+    return m
+  }
+
   const minutoDeJogo = () => {
     drenar()
     sortearLesoes()
     decisoes()
     narrarLeituras()
+    amostrarFatores()
     if (especialNoMinuto()) return
     posse = disputaDePosse()
     t[posse].stats.posseMinutos++
@@ -2127,6 +2171,7 @@ export function criarMotor(times: [TimePartida, TimePartida], ctx: ContextoParti
         energias,
         lesoes: [...lesoes],
         cartoes,
+        fatores: [fatoresMedios(0), fatoresMedios(1)],
       }
     },
   }

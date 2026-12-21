@@ -311,6 +311,11 @@ export interface DesempenhoJogador {
   energiaFinal: number
 }
 
+/** O que pesou nos duelos, em pontos de atributo (media dos minutos jogados; 1 ponto = +1 em todos os atributos). */
+export type FatorDoJogo = 'elenco' | 'mando' | 'moral' | 'plano' | 'counter' | 'cartas' | 'rituais' | 'trocas'
+export const FATORES_DO_JOGO: readonly FatorDoJogo[] = ['elenco', 'mando', 'moral', 'plano', 'counter', 'cartas', 'rituais', 'trocas']
+export type FatoresDoJogo = Record<FatorDoJogo, number>
+
 export interface ResultadoPartida {
   placar: [number, number]
   /** Placar dos penaltis, se houve disputa. */
@@ -324,4 +329,6 @@ export interface ResultadoPartida {
   energias: Record<string, number>
   lesoes: Array<{ jogadorId: string; rodadas: number }>
   cartoes: Array<{ jogadorId: string; tipo: 'amarelo' | 'vermelho' }>
+  /** Quanto cada fator valeu para cada lado (quadro "O que decidiu o jogo" no Pos-jogo). */
+  fatores: [FatoresDoJogo, FatoresDoJogo]
 }

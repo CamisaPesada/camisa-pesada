@@ -604,3 +604,13 @@
 * Causa Raiz: `getByRole('button', { name })` casa por pedaco do nome; a forma nova "X sem faixa" contem o nome da forma antiga.
 * Regra Preventiva: em listas onde um nome pode conter outro, o teste usa `exact: true`; mudou rotulo de lista, roda os testes de tela antes do push.
 
+
+### [2026-12-21] - Auditoria de equilibrio simulou clubes sem tecnico
+* Sintoma: a auditoria concluiu que subir para a Serie A era quase impossivel; o dono questionou ("as habilidades dos usuarios nao influenciam?") e a conta refeita mostrou o contrario.
+* Causa Raiz: a simulacao da carreira usou o clube do usuario como um clube da IA (plano padrao, sem counter, sem treino, moral media), ignorando o que o tecnico faz; um tecnico bom vale ~+6 de forca.
+* Regra Preventiva: medir equilibrio sempre com faixas de tecnico (passivo, medio, bom) e travar as faixas em teste (`src/lib/equilibrio.test.ts`); conclusao sobre dificuldade so depois de medir o peso das escolhas.
+
+### [2026-12-21] - Teste do mercado no banco quebrou com o orcamento novo
+* Sintoma: `teste_mercado.sql` falhou na trava anti-falencia depois que o orcamento padrao foi para $ 63M.
+* Causa Raiz: o teste montava compras contando com o caixa de $ 70M do padrao antigo, sem declarar esse valor.
+* Regra Preventiva: teste que depende de um valor de caixa cria a liga com `orcamento_inicial` explicito; mudou um padrao de economia, procurar o valor antigo em `testes/banco` e `testes/e2e`.

@@ -20,7 +20,8 @@ select public.entrar_com_apelido('Hugo', '3333');
 
 -- Liga com 3 vagas na Serie C e 1 clube da IA na Serie A (montada como o banco, sem o lobby)
 reset role;
-insert into public.ligas (codigo, nome, criador_id, seed) values ('MER234', 'Liga do Mercado', '00000000-0000-0000-0000-0000000000f1', 9);
+-- Orcamento de $ 70M fixo: as contas da trava abaixo foram feitas com ele (o padrao de liga nova e $ 63M)
+insert into public.ligas (codigo, nome, criador_id, seed, orcamento_inicial) values ('MER234', 'Liga do Mercado', '00000000-0000-0000-0000-0000000000f1', 9, 70000000);
 insert into public.clubes (liga_id, divisao, vaga, nome, sigla, estado, cidade, lat, lng, escudo, uniforme_titular, uniforme_reserva)
 select l.id, d, v, 'Clube ' || s, s, 'SP', 'Campinas', -22.9, -47.06, teste.escudo(), teste.uniforme(), teste.uniforme()
 from public.ligas l, (values ('C', 1, 'MCA'), ('C', 2, 'MCB'), ('C', 3, 'MCC'), ('A', 1, 'MIA')) as x(d, v, s)
@@ -45,7 +46,7 @@ select teste.como('00000000-0000-0000-0000-0000000000f1');
 select public.assumir_vaga((select id from public.clubes where sigla = 'MCA'), 'Fabi FC', 'FAB', 'SP', 'Campinas', 0, 0, teste.escudo(), teste.uniforme(), teste.uniforme());
 select teste.como('00000000-0000-0000-0000-0000000000f2');
 select public.assumir_vaga((select id from public.clubes where sigla = 'MCB'), 'Gil FC', 'GIL', 'SP', 'Campinas', 0, 0, teste.escudo(), teste.uniforme(), teste.uniforme());
-select teste.afirmar((select caixa from public.clubes where sigla = 'GIL') = 70000000, 'Orcamento padrao de $ 70M');
+select teste.afirmar((select caixa from public.clubes where sigla = 'GIL') = 70000000, 'Clube recebe o orcamento da liga');
 
 -- 1. Abrir o Mercado: so o criador, no lobby, com todos os tecnicos de Forja pronta
 select teste.esperar_erro($$select public.abrir_mercado((select id from public.ligas where codigo = 'MER234'))$$, 'Só o criador');

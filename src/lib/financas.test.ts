@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest'
-import { salarioPorRodada } from './economia'
+import { ORCAMENTO_PADRAO, precoBasePorOvr, salarioPorRodada } from './economia'
+import { custosDoPreJogo } from './temporada/preJogo'
 import { avancarObra, DURACAO_OBRA_RODADAS, type ObraEmAndamento } from './estadio/obras'
 import { SETORES_ESTADIO } from './estadio/comum'
 import {
@@ -198,28 +199,43 @@ describe('rodada', () => {
 })
 
 describe('simulacao C -> B -> A (meta: estadio maximo depois de 2 a 3 temporadas na Serie A)', () => {
-  // Trajetoria tipica: sobe da C pela 2a fase (29 jogos), sobe da B em 4o e fica no meio da A,
-  // reforcando o elenco a cada temporada. A diretoria guarda 6 rodadas de salario antes de cada obra.
+  // Carreira realista (revista em 2026-12-21): orcamento de $ 63M, tecnico medio, 1 temporada na C,
+  // 2 na B e a Serie A no meio da tabela. No comeco de cada temporada a diretoria reforca o elenco ate
+  // o nivel da divisao (guardando 10 rodadas de salario) e so faz obra com o elenco no nivel; a viagem
+  // de voo comercial (900 km) sai do caixa em todo jogo fora.
+  const valorDoElenco = (ovr: number) => 11 * precoBasePorOvr(ovr) + 7 * precoBasePorOvr(55)
   function carreira(rodadasPorTemporada: number) {
-    let caixa = 5 * M
+    let valor = valorDoElenco(67)
+    let caixa = ORCAMENTO_PADRAO - valor
     let niveis: NivelEstadio = { ...NIVEL_1 }
     let obra: ObraEmAndamento | null = null
-    const temporadas: Array<{ divisao: Divisao; rodadas: number; valorElenco: number; colocacao: number; reforco: number }> = [
-      { divisao: 'C', rodadas: 29, valorElenco: 65 * M, colocacao: 3, reforco: 0 },
-      { divisao: 'B', rodadas: rodadasPorTemporada, valorElenco: 90 * M, colocacao: 4, reforco: 25 * M },
+    const temporadas: Array<{ divisao: Divisao; rodadas: number; colocacao: number; ovrAlvo: number }> = [
+      { divisao: 'C', rodadas: 29, colocacao: 2, ovrAlvo: 67 },
+      { divisao: 'B', rodadas: rodadasPorTemporada, colocacao: 6, ovrAlvo: 71 },
+      { divisao: 'B', rodadas: rodadasPorTemporada, colocacao: 3, ovrAlvo: 72 },
     ]
-    for (let t = 1; t <= 8; t++) temporadas.push({ divisao: 'A', rodadas: rodadasPorTemporada, valorElenco: 130 * M, colocacao: 8, reforco: t === 1 ? 40 * M : 15 * M })
+    for (let t = 1; t <= 8; t++) temporadas.push({ divisao: 'A', rodadas: rodadasPorTemporada, colocacao: 10, ovrAlvo: 77 })
     const maximoNaTemporada: number[] = []
+    const elencoNoNivel: boolean[] = []
     for (const temp of temporadas) {
-      const salario = salarioPorRodada(temp.valorElenco)
+      const alvo = valorDoElenco(temp.ovrAlvo)
+      const reforco = Math.min(Math.max(0, alvo - valor), Math.max(0, caixa - salarioPorRodada(valor) * 10))
+      caixa -= reforco
+      valor += reforco
+      elencoNoNivel.push(valor >= alvo)
+      const salario = salarioPorRodada(valor)
       for (let r = 0; r < temp.rodadas; r++) {
+        const fora = r % 2 === 1
         const res = processarRodadaFinanceira(
           { caixa, moral: 70, emprestimo: null, rodadasNoVermelho: 0 },
-          { divisao: temp.divisao, emCasa: r % 2 === 0, noturno: false, niveis, obra, folhaSalarial: salario, elenco: [] },
+          {
+            divisao: temp.divisao, emCasa: !fora, noturno: false, niveis, obra, folhaSalarial: salario, elenco: [],
+            custosPreJogo: custosDoPreJogo({ visitante: fora, km: 900, divisao: temp.divisao, preparo: null }),
+          },
         )
         caixa = res.situacao.caixa
         ;({ niveis, obra } = avancarObra(niveis, obra))
-        if (!obra) {
+        if (!obra && valor >= alvo) {
           for (const setor of SETORES_ESTADIO) {
             const custo = custoProximaObra(niveis, setor)
             if (custo !== null && caixa - custo >= salario * 6) {
@@ -230,20 +246,22 @@ describe('simulacao C -> B -> A (meta: estadio maximo depois de 2 a 3 temporadas
           }
         }
       }
-      caixa += premiacao(temp.divisao, temp.colocacao) - temp.reforco
+      caixa += premiacao(temp.divisao, temp.colocacao)
       maximoNaTemporada.push(custoAteOMaximo(niveis) === 0 && !obra ? 1 : 0)
     }
     // Temporada (contando so a Serie A) em que o estadio ficou completo
     const indice = maximoNaTemporada.indexOf(1)
-    return indice < 0 ? Infinity : indice - 1
+    return { temporadaNaA: indice < 0 ? Infinity : indice - 2, elencoNoNivelNaA: elencoNoNivel.slice(4) }
   }
-  it('turno e returno: estadio maximo na 2a ou 3a temporada da Serie A', () => {
-    const t = carreira(38)
-    expect(t).toBeGreaterThanOrEqual(2)
-    expect(t).toBeLessThanOrEqual(3)
+  it('turno e returno: estadio maximo na 2a ou 3a temporada da Serie A, sem largar o elenco', () => {
+    const c = carreira(38)
+    expect(c.temporadaNaA).toBeGreaterThanOrEqual(2)
+    expect(c.temporadaNaA).toBeLessThanOrEqual(3)
+    // Da 2a temporada da A em diante o elenco esta no nivel da divisao (com o tecnico, meio da tabela)
+    expect(c.elencoNoNivelNaA.every(Boolean)).toBe(true)
   })
   it('turno unico: as contas sao por rodada, entao leva mais temporadas (mas chega)', () => {
-    const t = carreira(19)
+    const t = carreira(19).temporadaNaA
     expect(t).toBeGreaterThan(3)
     expect(t).toBeLessThanOrEqual(8)
   })

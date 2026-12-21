@@ -28,7 +28,7 @@ import {
   type PreparosDoJogo,
   type Transporte,
 } from '../../lib/temporada/preJogo'
-import type { Clube, Partida, Rivalidade } from '../../tipos/dominio'
+import type { Clube, Divisao, Partida, Rivalidade } from '../../tipos/dominio'
 import { contextoDoAmistoso } from '../../lib/motor/amistoso'
 import { ehEventoDePreJogo, type EventoDePreJogo } from '../../lib/motor/eventosEspeciais'
 import { importanciaDoJogo } from '../../lib/temporada/fases'
@@ -167,7 +167,7 @@ export function PainelPreJogo({ partida, clube, rival }: Props) {
             ) : (
               <div className="grid flex-1 gap-2">
                 {LISTA_TRANSPORTES.map((t) => (
-                  <BotaoTransporte key={t} t={t} km={km} escolhido={transporte === t} padrao={meu.transporte === null && t === TRANSPORTE_PADRAO} desativado={salvando} aoEscolher={() => void salvar({ ...meu, transporte: t })} />
+                  <BotaoTransporte key={t} t={t} km={km} divisao={partida.divisao} escolhido={transporte === t} padrao={meu.transporte === null && t === TRANSPORTE_PADRAO} desativado={salvando} aoEscolher={() => void salvar({ ...meu, transporte: t })} />
                 ))}
                 <p className="font-texto text-[12px] text-apagado">Quem não escolhe vai de voo comercial. O custo sai do caixa quando a rodada fecha; 35% das viagens têm uma carta de estrada.</p>
               </div>
@@ -250,7 +250,7 @@ export function PainelPreJogo({ partida, clube, rival }: Props) {
   )
 }
 
-function BotaoTransporte({ t, km, escolhido, padrao, desativado, aoEscolher }: { t: Transporte; km: number; escolhido: boolean; padrao: boolean; desativado: boolean; aoEscolher: () => void }) {
+function BotaoTransporte({ t, km, divisao, escolhido, padrao, desativado, aoEscolher }: { t: Transporte; km: number; divisao: Divisao; escolhido: boolean; padrao: boolean; desativado: boolean; aoEscolher: () => void }) {
   const d = TRANSPORTES[t]
   const energia = energiaDaViagem(t, km)
   const Icone = t === 'onibus' ? Bus : Plane
@@ -267,7 +267,7 @@ function BotaoTransporte({ t, km, escolhido, padrao, desativado, aoEscolher }: {
         <span className="font-bold">{d.nome}</span>
         {padrao && <span className="text-apagado"> (padrão)</span>}
         <span className="block text-apagado">
-          {formatarDinheiro(custoViagem(t, km))} • {energia ? `-${energia} de energia` : 'sem desgaste'}
+          {formatarDinheiro(custoViagem(t, km, divisao))} • {energia ? `-${energia} de energia` : 'sem desgaste'}
           {d.moral ? ` • +${d.moral} de moral` : ''}
         </span>
       </span>

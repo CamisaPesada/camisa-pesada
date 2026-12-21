@@ -40,11 +40,17 @@ export function precisaViajar(km: number): boolean {
   return km >= PERTO_KM
 }
 
+/**
+ * Fator do preco da viagem pela divisao (decisao do dono em 2026-12-21): na Serie C a cota e 4x menor
+ * que na A, entao a viagem custa 40% (B 70%); assim o voo pesa parecido no caixa de todas as divisoes.
+ */
+export const FATOR_VIAGEM_DIVISAO: Readonly<Record<Divisao, number>> = { C: 0.4, B: 0.7, A: 1 }
+
 /** Custo da viagem em dinheiro inteiro (multiplos de $ 10 mil). O banco faz a mesma conta. */
-export function custoViagem(t: Transporte, km: number): number {
+export function custoViagem(t: Transporte, km: number, divisao: Divisao): number {
   if (!precisaViajar(km)) return 0
   const d = TRANSPORTES[t]
-  return Math.round((d.fixo + d.porKm * km) / 10_000) * 10_000
+  return Math.round(((d.fixo + d.porKm * km) * FATOR_VIAGEM_DIVISAO[divisao]) / 10_000) * 10_000
 }
 
 export function energiaDaViagem(t: Transporte, km: number): number {
@@ -268,7 +274,7 @@ export function custosDoPreJogo(o: { visitante: boolean; km: number; divisao: Di
   const custos: CustoPreJogo[] = []
   if (o.visitante && precisaViajar(o.km)) {
     const t = o.preparo?.transporte ?? TRANSPORTE_PADRAO
-    custos.push({ tipo: 'viagem', descricao: `Viagem: ${TRANSPORTES[t].nome} (${o.km} km)`, valor: custoViagem(t, o.km) })
+    custos.push({ tipo: 'viagem', descricao: `Viagem: ${TRANSPORTES[t].nome} (${o.km} km)`, valor: custoViagem(t, o.km, o.divisao) })
   }
   if (o.preparo?.ritual === 'bicho_dobrado') custos.push({ tipo: 'ritual', descricao: 'Ritual: Bicho Dobrado', valor: custoBicho(o.divisao) })
   if (!o.visitante && o.preparo?.evento?.id === 'festa_torcida' && o.preparo.evento.aceito) custos.push({ tipo: 'ritual', descricao: 'Festa da Torcida', valor: custoFesta(o.divisao) })

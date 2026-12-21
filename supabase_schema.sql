@@ -490,9 +490,9 @@ alter table public.clubes add column if not exists escudo_receita jsonb;
 -- 2026-12-15: Marco 2b, Estudio de Uniformes. salvar_identidade_clube passou a receber os 2
 -- uniformes: a assinatura antiga (12 parametros) sai para nao sobrar uma versao sem validacao.
 drop function if exists public.salvar_identidade_clube(uuid, text, text, text, text, double precision, double precision, integer, text, text, jsonb, jsonb);
--- 2026-12-16: Marco 3, Mercado Inicial. Orcamento padrao de $ 70M (decisao do dono) e prazo da
+-- 2026-12-16: Marco 3, Mercado Inicial. Orcamento padrao (era $ 70M; $ 63M desde 2026-12-21, decisao do dono) e prazo da
 -- rodada de selecao pelo relogio do banco (5 minutos).
-alter table public.ligas alter column orcamento_inicial set default 70000000;
+alter table public.ligas alter column orcamento_inicial set default 63000000;
 alter table public.mercado_rodadas add column if not exists termina_em timestamptz;
 alter table public.clubes add column if not exists encerrou_compras boolean not null default false;
 -- 2026-12-16: Mercado v2 (pedido do dono). Sala do Mercado (rodada 1 em 'espera' ate todos ficarem
@@ -4717,16 +4717,21 @@ as $$
   from public.clubes a, public.clubes b where a.id = p_a and b.id = p_b;
 $$;
 
--- custoViagem: fixo + por km, em multiplos de $ 10 mil; abaixo de 100 km nao ha viagem.
-create or replace function public.pre_jogo_custo_viagem(p_transporte text, p_km integer)
+-- custoViagem: (fixo + por km) x fator da divisao (C 40%, B 70%, A 100%; decisao do dono em 2026-12-21),
+-- em multiplos de $ 10 mil; abaixo de 100 km nao ha viagem.
+drop function if exists public.pre_jogo_custo_viagem(text, integer);
+create or replace function public.pre_jogo_custo_viagem(p_transporte text, p_km integer, p_divisao text)
 returns bigint
 language sql
 immutable
 as $$
   select case when p_km < 100 then 0::bigint else
     (round((case p_transporte when 'onibus' then 20000 + 30 * p_km::numeric when 'fretado' then 600000 + 400 * p_km::numeric
-                              else 150000 + 150 * p_km::numeric end) / 10000) * 10000)::bigint end;
+                              else 150000 + 150 * p_km::numeric end)
+           * (case p_divisao when 'A' then 1.0 when 'B' then 0.7 else 0.4 end) / 10000) * 10000)::bigint end;
 $$;
+revoke all on function public.pre_jogo_custo_viagem(text, integer, text) from public, anon;
+grant execute on function public.pre_jogo_custo_viagem(text, integer, text) to authenticated;
 
 create or replace function public.pre_jogo_custo_bicho(p_divisao text)
 returns bigint
@@ -4783,7 +4788,7 @@ begin
       tipo := 'viagem';
       descricao := 'Viagem: ' || case v_t when 'onibus' then 'Ônibus interestadual' when 'fretado' then 'Voo fretado' else 'Voo comercial' end
         || ' (' || v_km || ' km)';
-      valor := public.pre_jogo_custo_viagem(v_t, v_km);
+      valor := public.pre_jogo_custo_viagem(v_t, v_km, v_p.divisao);
       return next;
     end if;
   end if;
