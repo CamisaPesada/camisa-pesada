@@ -123,6 +123,8 @@ test('Mercado Inicial: sala, prancheta, selecao oculta, leilao com lance automat
     await expect(cardDe(page, nome).getByRole('button', { name: `Desmarcar ${nome}` })).toHaveAttribute('aria-pressed', 'true')
   }
   await expect(page.getByText(/Alvos marcados: 2/)).toBeVisible()
+  // canto do Botao Guia: quanto sobra no caixa se os 2 marcados vierem
+  await expect(page.getByLabel(/^Sobra se vierem todos os marcados: \$/)).toBeVisible()
   // os alvos aparecem pontilhados nas vagas de ataque da prancheta
   await expect(prancheta.locator('[title*="alvo marcado"]')).toHaveCount(2)
 
@@ -142,7 +144,8 @@ test('Mercado Inicial: sala, prancheta, selecao oculta, leilao com lance automat
   await page.getByRole('button', { name: 'Confirmar Alvos da Rodada' }).click()
   await expect(page.getByText(/Alvos confirmados! Esperando/)).toBeVisible()
   await expect(cardDe(page, direto).getByRole('button', { name: `Desmarcar ${direto}` })).toBeDisabled()
-  await bia.getByRole('button', { name: 'Confirmar Alvos da Rodada' }).click()
+  // a Bia confirma pelo ok do canto (mesma funcao do botao da Selecao Oculta)
+  await bia.getByRole('button', { name: 'Ok: confirmar alvos' }).click()
 
   // --- Apuracao: 1 compra direta e 1 leilao; o Palco abre nas duas telas ---
   const apuracao = page.getByRole('region', { name: 'Apuração' })
@@ -158,6 +161,8 @@ test('Mercado Inicial: sala, prancheta, selecao oculta, leilao com lance automat
   // Zeca abre pelo Preco Base; a Bia (Negociadora) cobre com +$ 0,25M
   await palco.getByRole('button', { name: /^Abrir o leilão/ }).click()
   await expect(palco.getByText('Você está ganhando')).toBeVisible()
+  await expect(palco.getByText(/Se o martelo bater agora, sobra/)).toBeVisible()
+  await expect(palcoBia.getByText(/Se este lance vencer, sobra/)).toBeVisible()
   await expect(palco.getByRole('button', { name: /^Dar lance/ })).toBeDisabled()
   await expect(palcoBia.getByRole('button', { name: /^Dar lance \+\$ 250mil/ })).toBeEnabled()
   await palcoBia.getByRole('button', { name: /^Dar lance/ }).click()

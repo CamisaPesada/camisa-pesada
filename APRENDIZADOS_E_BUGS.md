@@ -593,3 +593,9 @@
 * Sintoma: o goleiro segurava a bola (ou o zagueiro afastava para o meio) e logo depois era marcado escanteio, com a bola surgindo no canto.
 * Causa Raiz: o motor marcava certo (defesa, bloqueio ou corte que desviam para fora), mas a transmissao desenhava a defesa, o bloqueio e o corte sem saber que o lance virava escanteio.
 * Regra Preventiva: a acao que antecede uma bola parada olha a proxima acao do roteiro (`saidaParaEscanteio`) e leva a bola para fora antes da reposicao; teste confere que antes de todo escanteio a bola cruza a linha de fundo. Tempo de espera que depende da posicao dos jogadores e medido no 1o quadro da acao (igual no replay e ao vivo).
+
+### [2026-12-21] - Janelas abriam translucidas, mostrando a pagina de fundo
+* Sintoma: as vezes a Ficha do jogador e a janela Criar Nova Liga apareciam meio transparentes, com os cards e textos da pagina vistos atraves delas.
+* Causa Raiz: a animacao `entrar-pixel` das janelas (Modal) ia de opacity 0 a 1 em 4 degraus; qualquer atraso na animacao (pagina pesada, captura de tela, aba sem foco) deixava a janela parada num degrau transparente.
+* Regra Preventiva: janela e painel de leitura nunca animam a transparencia; entram so com movimento (`entrar-pixel` sobe 16 px ja solida). Fade fica para avisos que precisam ficar escondidos ate a hora (`aparecer-pixel`, usada pelo `aparecer-devagar`).
+

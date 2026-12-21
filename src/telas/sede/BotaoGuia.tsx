@@ -1,4 +1,4 @@
-// Botao Guia Pulsante (canto inferior direito): mostra a proxima acao obrigatoria.
+// Botao Guia Pulsante (canto inferior direito, posicionado pela TelaSede): mostra a proxima acao obrigatoria.
 import { ChevronRight } from 'lucide-react'
 import { navegar, type AbaSede } from '../../lib/rota'
 import { som } from '../../lib/som'
@@ -63,17 +63,19 @@ export function BotaoGuia(props: Props) {
   const acao = proximaAcao(props)
   // Pulsa so na primeira vez de cada proximo passo nesta liga (menos cansaco visual)
   const pulso = usePulso(props.liga.id, `guia:${acao.texto}`)
+  // No Mercado o botao fica menor para nao cobrir a vitrine e a Prancheta
+  const tamanho = props.abaAtual === 'mercado' ? '!px-3 !py-2 !text-[14px]' : 'grande !text-[15px] sm:!text-[19px]'
   return (
     <button
       type="button"
-      className={`botao-pixel grande ${pulso.classe} fixed bottom-4 right-4 z-30 !text-[15px] sm:!text-[19px]`}
+      className={`botao-pixel ${tamanho} ${pulso.classe}`}
       onClick={() => {
         som.confirmar()
         pulso.usar()
         acao.executar()
       }}
     >
-      {acao.texto} <ChevronRight size={20} strokeWidth={4} />
+      {acao.texto} <ChevronRight size={props.abaAtual === 'mercado' ? 16 : 20} strokeWidth={4} />
     </button>
   )
 }

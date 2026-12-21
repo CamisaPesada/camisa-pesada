@@ -41,6 +41,8 @@ interface Props {
   lance: LanceDisponivel
   enviando: boolean
   aoDarLance: () => void
+  /** Caixa total do clube (o lance so sai do caixa quando o martelo bate). */
+  caixa: number
   caixaLivre: number
   reserva: number
   /** Relogio parado (Mercado pausado pelo criador): hora da pausa. */
@@ -151,6 +153,17 @@ export function PalcoLeilao(p: Props) {
                 {lider ? `Dar lance +${formatarDinheiro(incrementoLance(meuClube.arquetipo))}` : 'Abrir o leilão'} ({formatarDinheiro(p.lance.valor)})
               </button>
               {p.lance.bloqueio && <p className="mt-2 font-texto text-[15px] font-extrabold text-celeste">{p.lance.bloqueio}</p>}
+              <p className="mt-2 font-texto text-[15px] font-extrabold" aria-live="polite">
+                {lider?.id === meuClube.id ? (
+                  <>
+                    Se o martelo bater agora, sobra <span className="text-gramado">{formatarDinheiro(p.caixa - leilao.lanceAtual)}</span> no caixa
+                  </>
+                ) : (
+                  <>
+                    Se este lance vencer, sobra <span className="text-gramado">{formatarDinheiro(p.caixa - p.lance.valor)}</span> no caixa
+                  </>
+                )}
+              </p>
             </>
           ) : (
             <p className="mt-5 font-texto text-[15px] font-extrabold text-apagado">Você não marcou este jogador: assista ao vivo.</p>
