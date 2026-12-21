@@ -91,8 +91,8 @@ test('criar liga, importar jogadores, assumir vagas e navegar pela sede', async 
 
   // Passos 2 a 4: forma, fundo e cores, simbolo
   await expect(page.getByRole('heading', { name: '2. Forma' })).toBeVisible()
-  await page.getByRole('group', { name: 'Forma do escudo' }).getByRole('button', { name: 'Português' }).click()
-  await expect(page.getByRole('button', { name: 'Português' })).toHaveAttribute('aria-pressed', 'true')
+  await page.getByRole('group', { name: 'Forma do escudo' }).getByRole('button', { name: 'Português', exact: true }).click()
+  await expect(page.getByRole('button', { name: 'Português', exact: true })).toHaveAttribute('aria-pressed', 'true')
   await page.getByRole('button', { name: /^Avançar/ }).click()
   await page.getByRole('group', { name: 'Fundo do escudo' }).getByRole('button', { name: 'Faixa diagonal' }).click()
   await page.getByRole('button', { name: /^Avançar/ }).click()
