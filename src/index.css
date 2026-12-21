@@ -502,7 +502,12 @@ body {
   animation: piscar-pixel 1s steps(1) infinite;
 }
 
+/* Entra subindo, sempre solida: sem transparencia (janela meio transparente mostrava o fundo) */
 @keyframes entrar-pixel {
+  from { transform: translateY(16px); }
+  to { transform: translateY(0); }
+}
+@keyframes aparecer-pixel {
   from { transform: translateY(16px); opacity: 0; }
   to { transform: translateY(0); opacity: 1; }
 }
@@ -511,7 +516,7 @@ body {
 }
 /* Aviso que so aparece se a espera demorar (sincronia com o outro tecnico): sem piscar a cada lance */
 .aparecer-devagar {
-  animation: entrar-pixel 200ms steps(4) 900ms both;
+  animation: aparecer-pixel 200ms steps(4) 900ms both;
 }
 
 /* Titulo dos eventos especiais da partida: entra de lado em degraus de pixel e a barra esvazia */

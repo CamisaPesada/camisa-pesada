@@ -1,6 +1,6 @@
 // Tela 3: Sede Principal do Clube (HUD Global) com 4 abas limpas.
 import { ArrowLeft } from 'lucide-react'
-import { useEffect } from 'react'
+import { useEffect, useState } from 'react'
 import { Carregando } from '../../componentes/Carregando'
 import { Tutor } from '../../componentes/Tutor'
 import type { TelaDica } from '../../contexto/dicas'
@@ -43,6 +43,8 @@ export function TelaSede({ ligaId, aba }: { ligaId: string; aba: AbaSede }) {
   const { fichas } = useFichasReais(emTemporada)
   const rodada = useRodada(liga, clubes, jogadores, partidas, fichas)
   const trofeus = useTrofeus(liga)
+  // Canto do Botao Guia: a aba do Mercado poe ali a sobra do caixa e o ok dos alvos (createPortal)
+  const [cantoGuia, setCantoGuia] = useState<HTMLDivElement | null>(null)
 
   // Sem clube nesta liga: volta para o lobby para assumir uma vaga
   useEffect(() => {
@@ -100,12 +102,15 @@ export function TelaSede({ ligaId, aba }: { ligaId: string; aba: AbaSede }) {
         </div>
         <div className="border-4 border-sombra bg-noite-2/60 p-3 sm:p-5">
           {aba === 'time' && <AbaSedeTime clube={clube} liga={liga} clubes={clubes} elenco={elenco} livres={livres} partidas={partidas} rodada={rodada} souCriador={souCriador} trofeus={trofeus} online={online} />}
-          {aba === 'mercado' && <AbaMercado clube={clube} liga={liga} clubes={clubes} jogadores={jogadores} elenco={elenco} online={online} />}
+          {aba === 'mercado' && <AbaMercado clube={clube} liga={liga} clubes={clubes} jogadores={jogadores} elenco={elenco} online={online} cantoGuia={cantoGuia} />}
           {aba === 'liga' && <AbaLigaMapa clube={clube} liga={liga} clubes={clubes} partidas={partidas} trofeus={trofeus} />}
           {aba === 'estadio' && <AbaEstadioCaixa clube={clube} liga={liga} elenco={elenco} />}
         </div>
       </main>
-      <BotaoGuia liga={liga} clube={clube} souCriador={souCriador} elenco={elenco} abaAtual={aba} partidas={partidas} />
+      <div className="fixed bottom-4 right-4 z-30 flex items-center gap-2">
+        <div ref={setCantoGuia} className="contents" />
+        <BotaoGuia liga={liga} clube={clube} souCriador={souCriador} elenco={elenco} abaAtual={aba} partidas={partidas} />
+      </div>
       <Tutor tela={dicaAtual} />
     </div>
   )

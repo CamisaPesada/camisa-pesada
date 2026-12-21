@@ -4,8 +4,9 @@
 // Prancheta ao lado (no celular, botao "Meu time"). O criador pausa e retoma o relogio.
 // O relogio e as regras sao do servidor (useMercado); aqui as mesmas regras puras de lib/mercado
 // so desenham o cadeado e o botao certo antes de perguntar ao banco.
-import { CheckCircle2, Clock, Hourglass, Lock, Pause, Play, ScrollText, Shirt, Star, WifiOff } from 'lucide-react'
+import { Check, CheckCircle2, Clock, Hourglass, Lock, Pause, Play, ScrollText, Shirt, Star, WifiOff } from 'lucide-react'
 import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
+import { createPortal } from 'react-dom'
 import { Dica } from '../../componentes/Dica'
 import { Modal } from '../../componentes/Modal'
 import { useJogo } from '../../contexto/useJogo'
@@ -48,6 +49,8 @@ interface Props {
   elenco: Jogador[]
   /** Perfis com o jogo aberto agora (null = ainda carregando). */
   online: ReadonlySet<string> | null
+  /** Canto do Botao Guia (TelaSede): recebe a sobra do caixa e o ok dos alvos. */
+  cantoGuia?: HTMLElement | null
 }
 
 function Indicador({ titulo, valor, dica, cor = 'text-texto', icone }: { titulo: string; valor: string; dica: string; cor?: string; icone?: ReactNode }) {
@@ -93,7 +96,7 @@ const contarPorPosicao = (js: readonly Jogador[]): Record<Posicao, number> => {
   return c
 }
 
-export function AbaMercado({ clube, liga, clubes, jogadores, elenco, online }: Props) {
+export function AbaMercado({ clube, liga, clubes, jogadores, elenco, online, cantoGuia = null }: Props) {
   const { repo, avisar } = useJogo()
   const pulsoConfirmar = usePulso(liga.id, 'confirmar_alvos')
   const { estado, agora, erro, recarregar } = useMercado(liga.id, liga.status)
@@ -194,6 +197,7 @@ export function AbaMercado({ clube, liga, clubes, jogadores, elenco, online }: P
     [marcados, jogadoresPorId],
   )
   const custoMarcados = marcadosComPreco.reduce((s, m) => s + m.preco, 0)
+  const sobraSeVieremTodos = clube.caixa - custoMarcados
   // Trava anti-falencia de toda a vitrine (cadeados e "So quem cabe no caixa"): ordena uma vez so
   const cabeMarcar = useMemo(
     () => testadorDeMarcacao(clube.caixa, posicoesElenco, marcadosComPreco, disponiveisComPreco),
@@ -246,6 +250,12 @@ export function AbaMercado({ clube, liga, clubes, jogadores, elenco, online }: P
       setEnviando(false)
       recarregar()
     }
+  }
+
+  const naoConfirma = enviando || confirmou || clube.encerrouCompras || pausado || antesDaLargada
+  const confirmarAlvos = () => {
+    pulsoConfirmar.usar()
+    void executar(() => repo.confirmarAlvos(liga.id), 'Alvos confirmados!', 'Não foi possível confirmar os alvos.')
   }
 
   /** Marca de novo os observados que continuam disponiveis (para na trava, sem perder os ja marcados). */
@@ -311,6 +321,32 @@ export function AbaMercado({ clube, liga, clubes, jogadores, elenco, online }: P
 
   return (
     <div className="lg:grid lg:grid-cols-[minmax(0,1fr)_320px] lg:items-start lg:gap-6">
+      {cantoGuia &&
+        emSelecao &&
+        !clube.encerrouCompras &&
+        createPortal(
+          <>
+            <div
+              className="border-4 border-sombra bg-painel px-2 py-1 text-right shadow-[3px_3px_0_0_rgba(0,0,0,0.35)]"
+              title={`Caixa ${formatarDinheiroCompleto(clube.caixa)} menos o Preço Base dos ${marcados.size} marcados (${formatarDinheiroCompleto(custoMarcados)}). Em leilão o preço pode subir.`}
+              aria-label={`Sobra se vierem todos os marcados: ${formatarDinheiro(sobraSeVieremTodos)}`}
+            >
+              <p className="font-texto text-[11px] font-extrabold leading-tight text-apagado">Sobra se vierem todos</p>
+              <p className="font-texto text-[15px] font-extrabold leading-tight text-gramado">{formatarDinheiro(sobraSeVieremTodos)}</p>
+            </div>
+            <button
+              type="button"
+              className="botao-pixel verde !px-2 !py-2"
+              disabled={naoConfirma}
+              onClick={confirmarAlvos}
+              aria-label={confirmou ? 'Ok: alvos confirmados' : 'Ok: confirmar alvos'}
+              title={confirmou ? 'Alvos confirmados' : 'Confirmar Alvos da Rodada'}
+            >
+              <Check size={18} strokeWidth={4} />
+            </button>
+          </>,
+          cantoGuia,
+        )}
       <div className="space-y-6">
         <section className="caixa-rpg">
           <div className="grid grid-cols-2 gap-2 sm:flex sm:flex-wrap sm:gap-3">
@@ -440,11 +476,8 @@ export function AbaMercado({ clube, liga, clubes, jogadores, elenco, online }: P
               <button
                 type="button"
                 className={`botao-pixel verde ${pulsoConfirmar.classe}`}
-                disabled={enviando || confirmou || clube.encerrouCompras || pausado || antesDaLargada}
-                onClick={() => {
-                  pulsoConfirmar.usar()
-                  void executar(() => repo.confirmarAlvos(liga.id), 'Alvos confirmados!', 'Não foi possível confirmar os alvos.')
-                }}
+                disabled={naoConfirma}
+                onClick={confirmarAlvos}
               >
                 <CheckCircle2 size={16} strokeWidth={3} /> {confirmou ? 'Alvos confirmados' : 'Confirmar Alvos da Rodada'}
               </button>
@@ -528,6 +561,7 @@ export function AbaMercado({ clube, liga, clubes, jogadores, elenco, online }: P
               lance={lance}
               enviando={enviando}
               aoDarLance={darLance}
+              caixa={clube.caixa}
               caixaLivre={caixaLivre}
               reserva={reserva}
               pausadaEm={rodada.pausadaEm}
