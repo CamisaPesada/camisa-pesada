@@ -165,7 +165,7 @@ def exportar(wiki, titulos):
         for i in range(0, len(pendentes), LOTE):
             lote = pendentes[i:i + LOTE]
             dados = urllib.parse.urlencode({"pages": "\n".join(lote), "curonly": "1", "action": "submit"}).encode()
-            xml = pedir(urllib.request.Request(f"https://{wiki}.wikipedia.org/w/index.php?title=Especial:Exportar", data=dados, headers={"User-Agent": UA}))
+            xml = pedir(urllib.request.Request(f"https://{wiki}.wikipedia.org/w/index.php?title=" + ("Special:Export" if wiki == "en" else "Especial:Exportar"), data=dados, headers={"User-Agent": UA}))
             if not xml: continue
             for pg in re.findall(r"<page>.*?</page>", xml, re.S):
                 titulo = html.unescape(re.search(r"<title>(.*?)</title>", pg).group(1))

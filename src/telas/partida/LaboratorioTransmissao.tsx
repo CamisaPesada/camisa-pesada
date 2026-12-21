@@ -8,10 +8,22 @@ import { SETORES_ESTADIO } from '../../lib/estadio/comum'
 import { NOME_SETOR } from '../../lib/estadio/obras'
 import type { NivelEstadio } from '../../tipos/dominio'
 
+/** Visual de evento especial forcado no Laboratorio (so a camada por cima da cena; o jogo nao muda). */
+export type EventoLaboratorio = 'nenhum' | 'fumaca' | 'bubassauro' | 'escuro'
+
+// Bubassauro e uma chance dentro dos sinalizadores, que sao uma chance dentro da Festa da Torcida
+const EVENTOS_LAB: readonly { id: EventoLaboratorio; nome: string }[] = [
+  { id: 'nenhum', nome: 'Nenhum' },
+  { id: 'fumaca', nome: 'Festa: sinalizadores' },
+  { id: 'bubassauro', nome: 'Festa: sinalizadores + Bubassauro' },
+  { id: 'escuro', nome: 'Apagão' },
+]
+
 export interface VisualLaboratorio {
   estadio: NivelEstadio
   regiao: Regiao
   clima: Clima
+  evento: EventoLaboratorio
 }
 
 function Grupo({ rotulo, children }: { rotulo: string; children: ReactNode }) {
@@ -23,13 +35,20 @@ function Grupo({ rotulo, children }: { rotulo: string; children: ReactNode }) {
   )
 }
 
-export function LaboratorioTransmissao({ visual, aoMudar }: { visual: VisualLaboratorio; aoMudar: (v: VisualLaboratorio) => void }) {
+interface Props {
+  visual: VisualLaboratorio
+  aoMudar: (v: VisualLaboratorio) => void
+  /** Comeca um amistoso novo com o cachorro de verdade (a Bencao e uma chance dentro do caramelo). */
+  aoForcarCaramelo?: (bencao: boolean) => void
+}
+
+export function LaboratorioTransmissao({ visual, aoMudar, aoForcarCaramelo }: Props) {
   return (
     <details className="border-4 border-dashed border-sombra bg-noite-2 p-2" aria-label="Laboratório da Transmissão">
       <summary className="titulo-pixel flex cursor-pointer items-center gap-2 text-[18px] text-celeste">
         <FlaskConical size={16} /> Laboratório da Transmissão (teste)
       </summary>
-      <p className="my-1 font-texto text-[12px] text-apagado">Só aparece na Prévia. Muda apenas o visual da transmissão: o jogo continua o mesmo.</p>
+      <p className="my-1 font-texto text-[12px] text-apagado">Só aparece na Prévia. Muda apenas o visual da transmissão: o jogo continua o mesmo (o Caramelo começa um jogo novo, com o evento de verdade).</p>
       <div className="grid gap-1.5">
         {SETORES_ESTADIO.map((s) => (
           <Grupo key={s} rotulo={NOME_SETOR[s]}>
@@ -61,6 +80,24 @@ export function LaboratorioTransmissao({ visual, aoMudar }: { visual: VisualLabo
             </button>
           ))}
         </Grupo>
+        <Grupo rotulo="Evento">
+          {EVENTOS_LAB.map((ev) => (
+            <button key={ev.id} type="button" className="chip-pixel" aria-pressed={visual.evento === ev.id} onClick={() => aoMudar({ ...visual, evento: ev.id })}>
+              {ev.nome}
+            </button>
+          ))}
+        </Grupo>
+        {aoForcarCaramelo && (
+          <Grupo rotulo="Jogo novo com">
+            <button type="button" className="chip-pixel" onClick={() => aoForcarCaramelo(false)}>
+              Caramelo
+            </button>
+            <button type="button" className="chip-pixel" onClick={() => aoForcarCaramelo(true)}>
+              Caramelo + Bênção
+            </button>
+            <span className="font-texto text-[11px] text-apagado">o cachorro entra na 1ª bola roubada pelo rival (a partir dos 3')</span>
+          </Grupo>
+        )}
       </div>
     </details>
   )

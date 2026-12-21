@@ -7,7 +7,11 @@
 //    ou 34+ com OVR baixo.
 //  * Serie D (decisao do dono em 2026-12-19): os 2 ultimos da 1a fase da Serie C ficam na Serie C;
 //    o clube de tecnico paga o castigo (30% do caixa positivo e a moral cai para 30).
+import type { Divisao, Posicao } from '../../tipos/dominio'
 import { arredondarDinheiro, precoBasePorOvr, salarioPorRodada } from '../economia'
+import { gerarNome } from '../jogadores'
+import { criarRng, hashSeed } from '../prng'
+import { sortearTracos } from '../tracos'
 import { LIMITES_JOGADOR_NO_BANCO } from '../ligaReal'
 
 /** Idade a partir da qual o tecnico pode aposentar um jogador do proprio elenco. */
@@ -84,3 +88,49 @@ export function jogadorDepoisDaVirada(j: JogadorNaVirada, sorteio: number) {
 export function castigoSerieD(caixa: number): number {
   return caixa > 0 ? arredondarDinheiro(caixa * REGRAS_VIRADA.castigoCaixa) : 0
 }
+
+/**
+ * Base da IA (pedido do dono em 2026-12-20: "a IA nao sobe jogadores da base"): na virada, cada clube da
+ * IA sobe `porTemporada` garotos de 17-18 anos, na posicao mais longe do elenco ideal (3 GOL, 5 ZAG e 4 nas outras), com OVR pela divisao
+ * (o clube da Serie A tem base melhor) e Potencial para crescer. Clube com `maxElenco` ou mais nao sobe.
+ * O banco faz a mesma regra em `virar_temporada` (sorteio pelo hashtext da seed).
+ */
+export const BASE_DA_IA = {
+  porTemporada: 2,
+  maxElenco: 28,
+  ovr: { C: [48, 56], B: [52, 60], A: [56, 64] } as Readonly<Record<Divisao, readonly [number, number]>>,
+  crescimento: [12, 22] as const,
+  idade: [17, 18] as const,
+  potencialMax: 92,
+}
+const ORDEM_POSICOES: readonly Posicao[] = ['GOL', 'ZAG', 'LAT', 'VOL', 'MEI', 'ATA']
+/** Elenco ideal de 24 por posicao: o garoto sobe onde o clube esta mais longe dele. */
+const ELENCO_IDEAL: Readonly<Record<Posicao, number>> = { GOL: 3, ZAG: 5, LAT: 4, VOL: 4, MEI: 4, ATA: 4 }
+
+export interface JovemDaBase {
+  nome: string
+  posicao: Posicao
+  idade: number
+  overall: number
+  potencial: number
+  tracos: ReturnType<typeof sortearTracos>
+}
+
+/** Garotos que o clube da IA sobe nesta virada (posicoes = as do elenco atual). */
+export function jovensDaBaseIA(seed: number, temporada: number, clubeId: string, divisao: Divisao, posicoes: readonly Posicao[]): JovemDaBase[] {
+  const B = BASE_DA_IA
+  const elenco = [...posicoes]
+  const jovens: JovemDaBase[] = []
+  for (let i = 0; i < B.porTemporada && elenco.length < B.maxElenco; i++) {
+    const rng = criarRng(hashSeed(seed, 'base_ia', temporada, clubeId, i))
+    const conta = (p: Posicao) => elenco.filter((x) => x === p).length / ELENCO_IDEAL[p]
+    const posicao = ORDEM_POSICOES.reduce((m, p) => (conta(p) < conta(m) ? p : m), ORDEM_POSICOES[0])
+    const [min, max] = B.ovr[divisao]
+    const overall = rng.inteiro(min, max)
+    const idade = rng.inteiro(B.idade[0], B.idade[1])
+    jovens.push({ nome: gerarNome(rng), posicao, idade, overall, potencial: Math.min(B.potencialMax, overall + rng.inteiro(B.crescimento[0], B.crescimento[1])), tracos: sortearTracos(rng, idade) })
+    elenco.push(posicao)
+  }
+  return jovens
+}
+

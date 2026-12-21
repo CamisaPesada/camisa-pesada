@@ -28,6 +28,7 @@ import { formatarDinheiro } from '../../lib/formatacao'
 import { navegar } from '../../lib/rota'
 import { EstadioClubeReal } from './EstadioClubeReal'
 import { NOME_POSICAO } from '../../tipos/dominio'
+import { PosicaoComLado } from '../../componentes/SeloLado'
 
 function classeOvr(ovr: number): string {
   if (ovr >= 85) return 'text-ouro font-extrabold'
@@ -75,7 +76,9 @@ function TabelaJogadores({
                 className="cursor-pointer"
                 style={ativo ? { background: 'var(--linha-destaque)', outline: '3px solid var(--sombra)', outlineOffset: '-3px' } : undefined}
               >
-                <td title={NOME_POSICAO[j.posicao]}>{j.posicao}</td>
+                <td title={NOME_POSICAO[j.posicao]}>
+                  <PosicaoComLado posicao={j.posicao} realId={j.id} />
+                </td>
                 <td>
                   <button
                     type="button"

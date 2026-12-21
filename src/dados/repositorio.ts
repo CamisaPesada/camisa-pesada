@@ -1,13 +1,20 @@
 // Contrato unico de acesso a dados. Duas implementacoes:
 //  * repoSupabase: modo oficial (online, multiplayer, Realtime gratuito)
 //  * repoLocal: modo de teste sem chaves (localStorage + BroadcastChannel entre abas)
+import type { NivelPeneira, PeneiraDoClube, PropostaTroca } from '../lib/mercadoAberto'
+import type { RespostaAoVivo } from './aoVivoLocal'
+import type { Comando } from '../lib/motor/tipos'
+import type { PreparoDoClube, PreparosDoJogo } from '../lib/temporada/preJogo'
+import type { EventoDePreJogo } from '../lib/motor/eventosEspeciais'
 import type {
   Arquetipo,
   Clube,
   DadosIdentidade,
   DadosVaga,
   EstadoMercado,
+  IdoloLegado,
   Jogador,
+  LeilaoDividaInfo,
   LancamentoExtrato,
   Liga,
   LigaResumo,
@@ -18,7 +25,10 @@ import type {
   Perfil,
   PlanoEmprestimo,
   ResultadoParaGravar,
+  Rivalidade,
   SalaDaRodada,
+  TipoLegado,
+  TransferenciaIA,
   Trofeu,
 } from '../tipos/dominio'
 
@@ -107,11 +117,55 @@ export interface Repositorio {
   comecarRodadaSemQuemFalta(ligaId: string): Promise<void>
   /** Assina a Sala da Rodada. Retorna a funcao de cancelamento. */
   ouvirSalaDaRodada(ligaId: string, aoMudar: () => void): () => void
+  // ---- Partida ao vivo entre amigos (regras em lib/motor/sincronia; funcoes ao_vivo_* no banco) ----
+  /** Entra (ou volta) no jogo ao vivo: devolve o lado, as fronteiras e todas as ordens ja dadas. */
+  aoVivoEntrar(partidaId: string, versao: string): Promise<RespostaAoVivo>
+  /** Manda ordens (valem no passo seguinte a fronteira), fecha a fronteira e devolve as ordens desde um passo. */
+  aoVivoSincronizar(partidaId: string, comandos: readonly Comando[], selar: number | null, desde: number): Promise<RespostaAoVivo>
+  /** O outro sumiu: o Auxiliar assume o time dele (o banco confere o tempo sem sinal). */
+  aoVivoAssumirAusente(partidaId: string): Promise<RespostaAoVivo>
+  /** Aviso rapido entre os dois navegadores ("mandei ordem", "fechei o passo"): so acorda a consulta. */
+  ouvirAoVivo(partidaId: string, aoMudar: () => void): { avisar: () => void; parar: () => void }
+  // ---- Mercado durante e entre temporadas (regras em lib/mercadoAberto; funcoes mercado_aberto_*, troca_* e peneira_*) ----
+  /** Compra um livre (Preco Base) ou de um clube da IA (125%). */
+  mercadoComprar(jogadorId: string): Promise<void>
+  /** Vende para a IA (80% do Preco Base); devolve o clube que comprou. */
+  mercadoVender(jogadorId: string): Promise<string>
+  /** Paga a multa rescisoria (2,5x o valor de mercado) e leva o jogador de um amigo. */
+  pagarMulta(jogadorId: string): Promise<void>
+  /** Renova o contrato (salario +30%): protegido da multa ate o fim da temporada. */
+  renovarContrato(jogadorId: string): Promise<void>
+  listarPropostasTroca(ligaId: string): Promise<PropostaTroca[]>
+  proporTroca(paraClubeId: string, oferecidos: readonly string[], pedidos: readonly string[], dinheiro: number): Promise<string>
+  responderTroca(propostaId: string, aceitar: boolean): Promise<void>
+  cancelarTroca(propostaId: string): Promise<void>
+  /** A Peneira da Base do clube do tecnico nesta temporada (null = ainda nao abriu). */
+  peneiraDaTemporada(ligaId: string): Promise<PeneiraDoClube | null>
+  abrirPeneira(ligaId: string, nivel: NivelPeneira): Promise<PeneiraDoClube>
+  escolherNaPeneira(ligaId: string, indice: number): Promise<void>
+  /** Leiloes da Divida da liga (os 20 mais recentes, abertos e encerrados), o mais novo primeiro. */
+  listarLeiloesDivida(ligaId: string): Promise<LeilaoDividaInfo[]>
+  /** Lance no Leilao da Divida (regras em problemaNoLanceDivida; fecha quando a rodada seguinte fecha). */
+  darLanceDivida(leilaoId: string, clubeId: string, valor: number): Promise<void>
+  /** Vai e vem da IA: os 30 negocios mais recentes entre clubes da IA, o mais novo primeiro. */
+  listarTransferenciasIA(ligaId: string): Promise<TransferenciaIA[]>
   // ---- Fim de temporada ----
   /** Trofeus de todas as temporadas da liga (Sala de Trofeus e Historico de Campeoes). */
   listarTrofeus(ligaId: string): Promise<Trofeu[]>
   /** Fim de temporada: o tecnico marca (ou desmarca) um veterano (34+) do proprio elenco para se aposentar. */
   marcarAposentadoria(jogadorId: string, aposentar: boolean): Promise<void>
+  /** Fim de temporada: o Legado do idolo que se aposenta (camisa aposentada ou Auxiliar Tecnico; null desfaz). */
+  escolherLegado(jogadorId: string, escolha: TipoLegado | null): Promise<void>
+  /** Idolos do Legado da liga (Sala de Trofeus e bonus do Auxiliar Tecnico). */
+  listarLegado(ligaId: string): Promise<IdoloLegado[]>
+  // ---- Pre-jogo RPG (Marco 6) ----
+  /** Classicos da liga (rivalidades organicas). */
+  listarRivalidades(ligaId: string): Promise<Rivalidade[]>
+  /** Viagem, ritual e coletiva da partida: o meu sempre, o do rival so depois do apito. */
+  preparosDoJogo(partidaId: string): Promise<PreparosDoJogo>
+  salvarPreparo(partidaId: string, preparo: PreparoDoClube): Promise<void>
+  /** Resposta ao Evento Aleatorio de Partida do pre-jogo (Festa da Torcida ou Churrasco). */
+  responderEvento(partidaId: string, evento: EventoDePreJogo, aceito: boolean): Promise<void>
   /** Fim de temporada: o tecnico avisa que esta pronto para a temporada nova. */
   confirmarVirada(ligaId: string): Promise<void>
   /** Criador: comeca a temporada nova (aposentadorias, evolucao, acesso/rebaixamento, calendario). */

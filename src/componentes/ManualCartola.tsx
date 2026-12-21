@@ -1,5 +1,7 @@
 // Manual do Cartola: regras do jogo com numeros exatos (botao "?" no topo).
+import { REGRAS_MERCADO_IA } from '../lib/mercadoIA'
 import { MORAL_RESULTADO } from '../lib/temporada/rodada'
+import { LISTA_RITUAIS, RITUAIS, custoBicho } from '../lib/temporada/preJogo'
 import { useState, type ReactNode } from 'react'
 import { MINIMO_POSICAO, RODADA_PARA_COMPLETAR, SALA_MERCADO, TEMPO_MERCADO } from '../lib/mercado'
 import { INFO_ARQUETIPO, LISTA_ARQUETIPOS } from '../lib/arquetipos'
@@ -36,7 +38,8 @@ import { INFO_TRACOS } from '../lib/tracos'
 import type { TracoRPG } from '../tipos/dominio'
 import { Modal } from './Modal'
 import { EFEITO_ESTILO, EFEITO_LINHA, EFEITO_MARCACAO, EFEITO_POSTURA, ESTILOS, LINHAS, MARCACOES, NOME_ESTILO, NOME_LINHA, NOME_MARCACAO, NOME_POSTURA, POSTURAS } from '../lib/motor/tatica'
-import { EFEITO_CARTA, EFEITO_PRELECAO, NOME_CARTA, NOME_PRELECAO } from '../lib/motor/partida'
+import { BALANCEAMENTO_MOTOR, EFEITO_CARTA, EFEITO_PRELECAO, NOME_CARTA, NOME_PRELECAO } from '../lib/motor/partida'
+import { TREINO } from '../lib/motor/planoDeJogo'
 import { COBRANCAS_REGULARES, EFEITO_EXECUCAO, EFEITO_MIND_GAME, EFEITO_POSTURA_GOLEIRO, EXECUCOES, NOME_EXECUCAO, NOME_MIND_GAME, NOME_POSTURA_GOLEIRO, POSTURAS_GOLEIRO } from '../lib/motor/penaltis'
 import { FATOR_FAMILIARIDADE, NOME_FAMILIARIDADE } from '../lib/motor/jogador'
 import type { CartaTatica, Prelecao } from '../lib/motor/tipos'
@@ -195,7 +198,8 @@ export function ManualCartola() {
               Preço Base e leva o jogador ao Leilão da Dívida entre os amigos, aberto até a rodada seguinte (lance mínimo: esses{' '}
               {Math.round(FATOR_VENDA_FORCADA * 100)}%). O maior lance leva, e o que passar dos {Math.round(FATOR_VENDA_FORCADA * 100)}% vai
               para o clube endividado. Sem lances, o jogador fica livre no mercado. Se só restarem os 18, a moral do time cai a cada
-              rodada até o caixa voltar ao azul.
+              rodada até o caixa voltar ao azul. Os lances ficam na aba Leilão da Dívida do Mercado (a Sede avisa quando abre um);
+              vale lance também entre as temporadas, e o que ainda estiver aberto fecha na virada.
             </Topico>
           </>
         )}
@@ -252,6 +256,18 @@ export function ManualCartola() {
               Multa rescisória ({MULTIPLICADOR_MULTA}x o valor de mercado), trocas diretas (jogador + dinheiro) e
               Peneira da Base (1x por temporada, 3 cartas de jovens de 17 a 19 anos).
             </Topico>
+            <Topico titulo="Vai e vem da IA">
+              Quando a rodada fecha, os clubes da IA negociam entre si (até {REGRAS_MERCADO_IA.negociosPorRodada} negócios por rodada):
+              quem tem caixa reforça a posição mais fraca com um jogador pelo menos {REGRAS_MERCADO_IA.ganhoMinimoOvr} de OVR melhor, de
+              até {REGRAS_MERCADO_IA.idadeMaxima} anos, de outro clube da IA da mesma divisão ou de baixo, pelo Preço Base. A aba Vai e vem
+              da IA do Mercado mostra quem foi para onde: o rival da IA pode chegar mais forte.
+            </Topico>
+            <Topico titulo="Lado de campo (E, D, E/D)">
+              Ao lado da posição aparece o lado em que o jogador real joga: E (esquerda), D (direita) ou E/D (os dois). O selo cheio é o
+              lado que a fonte diz (ficha e texto do artigo da Wikipédia, elencos com lateral-direito e lateral-esquerdo). O selo
+              tracejado com ~ é um palpite pelo pé preferido, só para laterais e pontas que nenhuma fonte diz o lado. Goleiro e
+              quem joga pelo meio sem fonte ficam sem selo.
+            </Topico>
           </>
         )}
         {secao === 'partida' && (
@@ -292,6 +308,39 @@ export function ManualCartola() {
                 <ListaEfeitos itens={LINHAS} nome={NOME_LINHA} efeito={EFEITO_LINHA} />
               </div>
             </Topico>
+            <Topico titulo="Duelo tático (quem vence quem)">
+              Ninguém é forte contra tudo: cada escolha tem um counter, e acertar o counter vale tanto quanto um bom reforço.
+              Contra-ataque e Jogo Direto castigam a Linha Alta; Linha Baixa e Retranca anulam o Contra-ataque e fecham o
+              meio; Pelas Pontas abre a Linha Baixa e a Retranca, mas sofre contra 3 zagueiros; Pressão Alta rouba a saída
+              da Posse e o Jogo Direto passa por cima dela. Na Prancheta ao vivo o quadro Duelo tático mostra o plano do
+              rival que o seu auxiliar já leu, o saldo e o porquê. Os atributos decidem dentro disso: um time de velocistas
+              no Contra-ataque, de passadores na Posse ou de cabeceadores nas Pontas rende ainda mais. A IA também lê o jogo:
+              no intervalo e aos 70', se estiver levando a pior no duelo, ela troca uma peça do plano, e aí é a sua vez.
+            </Topico>
+            <Topico titulo="Por que não dá para só copiar o counter">
+              Três coisas seguram a troca fácil. 1) Neblina: no apito você vê só a formação e a postura do rival; o estilo,
+              a linha, a marcação e o foco o seu auxiliar descobre olhando o jogo (palpite por volta dos 8', certeza por
+              volta dos 18'; o Olheiro lê na metade do tempo, um time com boa Decisão Tática lê mais rápido e o Treino
+              Secreto do rival atrasa 50%). Quando o rival muda uma peça, a leitura dela recomeça; a narração só conta
+              "novas instruções". 2) Custo de troca: mudar estilo, linha, marcação, foco ou formação com a bola rolando deixa
+              o time −{BALANCEAMENTO_MOTOR.trocaDePlano.pontos} em tudo por {BALANCEAMENTO_MOTOR.trocaDePlano.minutos} minutos
+              (trocas seguidas somam até −{BALANCEAMENTO_MOTOR.trocaDePlano.teto}; no intervalo custa a metade). Postura e cartas
+              são de graça. 3) Estilo da casa: a cada rodada o time treina o estilo e a formação do Plano A (sobem{' '}
+              {TREINO.ganho} pontos; o Estrategista {TREINO.ganho * 2}) e esquece um pouco o resto (caem {TREINO.perda}). Um
+              estilo bem treinado vale até +{(((TREINO.teto - 50) / 10) * TREINO.pontosPorDez).toFixed(1).replace('.', ',')}{' '}
+              em tudo; um esquecido, até {(((TREINO.piso - 50) / 10) * TREINO.pontosPorDez).toFixed(1).replace('.', ',')}. Assim o
+              counter perfeito que o time nunca treinou pode render menos que o seu plano de sempre.
+            </Topico>
+            <Topico titulo="Encaixe: formação e estilo">
+              Cada formação tem escolhas que combinam (✓ verde nos botões) e que não combinam (✗ vermelho): 4-4-2 gosta de
+              Jogo Direto e Linha Baixa e sofre insistindo pelo centro; 4-3-3 gosta de Pelas Pontas e Pressão Alta e não de
+              Retranca; 4-2-3-1 gosta de Posse e Foco no Centro e não de Jogo Direto; 3-5-2 gosta de Posse e Contra-ataque e
+              não de Pelas Pontas; 5-4-1 gosta de Retranca, Linha Baixa e Contra-ataque e não de Pressão Alta nem de Tudo ou
+              Nada. Cada escolha que combina vale +1 em tudo e cada uma que não combina −1 (de −2 a +2). O quadro Plano de jogo
+              da Prancheta mostra o selo (Ótimo, Bom, Neutro ou Ruim), o porquê e o treino do time. As formações também se
+              enfrentam: o 3-5-2 sobra no meio contra 4-4-2 e 5-4-1, mas deixa as costas dos alas para o Contra-ataque; três
+              zagueiros sofrem para sair contra o 4-3-3 na Pressão Alta.
+            </Topico>
             <Topico titulo="Fora de posição">
               Cada jogador rende conforme os atributos que a vaga pede, vezes a familiaridade:{' '}
               {(Object.keys(FATOR_FAMILIARIDADE) as Array<keyof typeof FATOR_FAMILIARIDADE>)
@@ -300,8 +349,9 @@ export function ManualCartola() {
               . Goleiro na linha (ou o contrário) rende muito menos.
             </Topico>
             <Topico titulo="Ao vivo">
-              O jogo é decidido lance a lance pelos atributos de quem está com a bola e de quem marca, pela tática, pela
-              energia (cai mais com pressão e no clima forte) e pela moral. São 5 substituições em 3 paradas (+1 na
+              O jogo é decidido lance a lance pelos atributos de quem está com a bola e de quem marca, pela tática e o duelo
+              tático, pela energia (cai mais com pressão e no clima forte), pela moral, pelo mando e pelos eventos, tudo
+              somado no mesmo lance. São 5 substituições em 3 paradas (+1 na
               prorrogação); no intervalo trocar não gasta parada. Cartas de grito (3 por tempo):
               <div className="mt-1">
                 <ListaEfeitos itens={Object.keys(NOME_CARTA) as CartaTatica[]} nome={NOME_CARTA} efeito={EFEITO_CARTA} />
@@ -329,6 +379,20 @@ export function ManualCartola() {
               Ele ganha um anel e uma seta na transmissão (e no radar) por alguns segundos. Cartões, notas e estatísticas só mudam quando o
               lance chega na tela.
             </Topico>
+            <Topico titulo="Eventos especiais da partida">
+              No máximo 1 por jogo, num único sorteio. Festa da Torcida (33% dos jogos oficiais em casa): antes do jogo a
+              diretoria pergunta se patrocina a festa (Série C $ 0,1M, B $ 0,2M, A $ 0,4M); sim dá +1% de força em casa e,
+              às vezes, sinalizadores (+1% e fumaça escondendo as estatísticas até os 18&apos;). Cuidado com o Efeito Flávio
+              Bubassauro: ele some na neblina e leva os bônus de mandante junto. Churrasco (20% dos clássicos e mata-matas):
+              liberar dá +3 de moral e de entrosamento, mas a maionese pode estar fora da geladeira (2 titulares enjoados
+              perdem 30 de energia aos 15&apos;; às vezes o seu 9 vira o Romário de 94: lento, mas mortal na área). Apagão (só à
+              noite com iluminação nível 1 ou 2, no 2º tempo, quando o técnico não está ganhando): esfriar trava o jogo por 10 minutos
+              (metade dos lances some e o ataque do rival cai 6 pontos: bom para segurar o empate, ruim para buscar o gol); pressionar no escuro dobra marcação e desarme por 5 minutos, mas cada falta pode virar
+              vermelho direto. Cachorro Caramelo (arquibancada nível 1 ou 2): invade o campo quando o rival rouba a bola para o contra-ataque e
+              anula o lance. Ninguém mais toca na bola e todo mundo corre atrás dele, mas o relógio segue: são 5 minutos sem a
+              bola rolar e depois bola ao chão; às vezes ele faz xixi na sua trave e as 2 próximas bolas do rival que iam entrar batem nela.
+              Cada evento aparece com um título na transmissão e o efeito em números, e a narração conta o que aconteceu.
+            </Topico>
             <Topico titulo="Pênaltis: duelo secreto">
               Batedor e goleiro escolhem ao mesmo tempo, sem ver o outro, em 10 segundos (acabou o tempo, a IA escolhe por
               você). O canto é visto de trás do batedor (5 zonas). Os atributos definem a precisão, a força, o alcance e o
@@ -355,8 +419,10 @@ export function ManualCartola() {
             <Topico titulo="Campeonato: rodadas e tabela">
               O calendário é sorteado quando o Mercado Inicial fecha (cada clube enfrenta todos da sua série; o mando
               alterna). Na Sede, o card da rodada mostra o seu jogo: contra a IA você joga ao vivo (vale 3 pontos) ou deixa
-              o Auxiliar jogar com a sua Prancheta. Contra um amigo, os dois assistem ao clássico pela Prancheta: o Auxiliar
-              comanda os dois lados e o jogo é o mesmo nos dois navegadores. Quando o último técnico termina, a rodada fecha
+              o Auxiliar jogar com a sua Prancheta. Contra um amigo, os dois entram em campo e jogam o clássico ao vivo,
+              sincronizado: cada um comanda o seu time (trocas, postura, cartas, pênaltis em segredo) e cada ordem vale no
+              próximo lance para os dois. Quem chega primeiro espera o outro; se o rival sumir por 45 s, o Auxiliar Técnico
+              dele assume (e ele volta ao comando quando entrar de novo). Sem pausa nem aceleração. Quando o último técnico termina, a rodada fecha
               sozinha: a IA joga os outros jogos, a moral muda (vitória +{MORAL_RESULTADO.vitoria}, empate {MORAL_RESULTADO.empate},
               derrota {MORAL_RESULTADO.derrota}; o Paizão perde só a metade) e entram cota, bilheteria e salários. O criador da
               liga pode jogar pela Prancheta os jogos de quem sumiu. Desempate na tabela: vitórias, saldo, gols pró,
@@ -398,10 +464,31 @@ export function ManualCartola() {
                 ))}
               </ul>
             </Topico>
-            <Topico titulo="Mística">
-              Manto Sagrado: 4 vitórias seguidas com o uniforme reserva = +2 de moral fora de casa até perder. Pressão
-              da Arquibancada: 3 derrotas seguidas em casa. Rituais (1x por temporada): Bicho Dobrado, Treino Secreto e
-              Caldeirão Lotado.
+            <Topico titulo="Pré-jogo: viagem">
+              Fora de casa, a 100 km ou mais, o card da rodada mostra a rota no Mapa do Brasil. Ônibus: barato, -3 de
+              energia (-8 acima de 800 km). Voo comercial (padrão): -2. Voo fretado: caro, sem desgaste e +5 de moral.
+              O custo sai do caixa quando a rodada fecha. Em 35% das viagens sai uma carta de estrada (foguetório,
+              resenha, festa na saída, atraso, feijoada do roupeiro).
+            </Topico>
+            <Topico titulo="Rituais (1 vez cada por temporada)">
+              <ul className="space-y-1">
+                {LISTA_RITUAIS.map((r) => (
+                  <li key={r}>
+                    <span className="text-celeste">{RITUAIS[r].nome}:</span> {RITUAIS[r].efeito}
+                    {r === 'bicho_dobrado' && ` Série C ${formatarDinheiro(custoBicho('C'))}, B ${formatarDinheiro(custoBicho('B'))}, A ${formatarDinheiro(custoBicho('A'))}.`}
+                  </li>
+                ))}
+              </ul>
+            </Topico>
+            <Topico titulo="Coletiva contra amigo">
+              Pedra-papel-tesoura psicológico: Provocador vence Respeitoso, Respeitoso vence Mind Games e Mind Games vence
+              Provocador. Quem ganha leva +3 de moral no jogo; quem perde, -3. As escolhas ficam secretas até a bola rolar.
+            </Topico>
+            <Topico titulo="Clássicos e Legado">
+              Mata-mata com técnico e disputa de leilão (os dois deram 3 lances ou mais pelo mesmo jogador) criam
+              rivalidades para sempre: bilheteria em dobro para o mandante, mais cartões e o banner CLÁSSICO. No fim da
+              temporada, o ídolo que se aposenta com 4 temporadas ou mais no clube pode ter a camisa aposentada (Sala de
+              Troféus) ou virar Auxiliar Técnico (+2 nos jogadores da posição dele, para sempre).
             </Topico>
           </>
         )}

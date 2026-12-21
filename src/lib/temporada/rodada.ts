@@ -17,6 +17,8 @@ import { criarRng, hashSeed } from '../prng'
 import { decisaoDoJogo, importanciaDoJogo, tabelaPontosCorridos } from './fases'
 import type { Arquetipo, Clube, Divisao, GolDaPartida, Partida, ResultadoParaGravar } from '../../tipos/dominio'
 import type { LinhaClassificacao } from './classificacao'
+import { condicaoDoMotor } from './condicao'
+import { aplicarPreJogo, dadosPreJogoDe, type ExtrasDoPreJogo } from './preJogo'
 
 // ---------------------------------------------------------------- moral
 
@@ -131,6 +133,7 @@ export function registroDoMotor(r: ResultadoPartida, noturno: boolean, automatic
     mvpNome: r.mvp?.nome ?? null,
     mvpNota: r.mvp ? Math.round(r.mvp.nota * 10) / 10 : null,
     comandos: [...comandos],
+    condicao: condicaoDoMotor(r),
   }
 }
 
@@ -141,6 +144,7 @@ export function montarJogoOficial(
   elencos: readonly [readonly JogadorPartida[], readonly JogadorPartida[]],
   pranchetas: readonly [Prancheta | null, Prancheta | null],
   decisao: ContextoPartida['decisao'] = null,
+  preJogo: ExtrasDoPreJogo | null = null,
 ) {
   const uniformes = uniformesDoJogo(clubes[0], clubes[1])
   const forcas = [forcaEstimada(clubes[0].id, elencos[0]), forcaEstimada(clubes[1].id, elencos[1])]
@@ -156,7 +160,10 @@ export function montarJogoOficial(
   ) as [TimePartida, TimePartida]
   // Volta do mata-mata: penaltis se o placar somado empatar (sem prorrogacao)
   const ctx: ContextoPartida = { ...contextoDoAmistoso(partida.seed, clubes[0], false), decisao, importancia: importanciaDoJogo({ fase: partida.fase ?? 'pontos_corridos' }) }
-  return { times, ctx, uniformes }
+  if (!preJogo) return { times, ctx, uniformes, avisos: [] as string[] }
+  // Marco 6: viagem, carta de estrada, rituais, coletiva, classico e idolos (iguais nos dois navegadores)
+  const r = aplicarPreJogo(times, ctx, dadosPreJogoDe(partida.seed, clubes, preJogo))
+  return { times: r.times, ctx: r.ctx, uniformes, avisos: r.avisos }
 }
 
 /** Jogo pela Prancheta e o Auxiliar dos dois lados (amigos x amigos, ou o tecnico que nao jogou). */
@@ -166,8 +173,9 @@ export function jogarPelaPrancheta(
   elencos: readonly [readonly JogadorPartida[], readonly JogadorPartida[]],
   pranchetas: readonly [Prancheta | null, Prancheta | null],
   decisao: ContextoPartida['decisao'] = null,
+  preJogo: ExtrasDoPreJogo | null = null,
 ): ResultadoParaGravar {
-  const { times, ctx } = montarJogoOficial(partida, clubes, elencos, pranchetas, decisao)
+  const { times, ctx } = montarJogoOficial(partida, clubes, elencos, pranchetas, decisao, preJogo)
   return registroDoMotor(simularPartida(times, ctx), ctx.clima.horario === 'noite', true, [])
 }
 
@@ -222,7 +230,8 @@ export const MSG_TEMPORADA = {
   jogoNaoEncontrado: 'Jogo não encontrado.',
   jogoDaIA: 'Jogo da IA: o placar sai quando a rodada fecha.',
   soTecnicos: 'Só os técnicos do jogo registram o resultado.',
-  amigosPelaPrancheta: 'Jogo entre amigos é pela Prancheta (a partida ao vivo entre amigos ainda não chegou).',
+  amigosPelaPrancheta: 'Jogo entre amigos é ao vivo (os dois entram em campo) ou pela Prancheta.',
+  classicoRolando: 'O clássico está rolando ao vivo agora: espere os técnicos terminarem.',
   jaTerminou: 'Este jogo já terminou.',
   foraDaRodada: 'Este jogo não é da rodada atual.',
   resultadoInvalido: 'Resultado inválido.',
@@ -309,11 +318,12 @@ export function jogoPelaPranchetaDe(
   clube: (id: string) => Clube | undefined,
   elenco: (clubeId: string) => readonly JogadorPartida[],
   todas: readonly Partida[] = [p],
+  preJogo: ExtrasDoPreJogo | null = null,
 ): ResultadoParaGravar | null {
   const m = clube(p.mandanteId)
   const v = clube(p.visitanteId)
   if (!m || !v) return null
-  return jogarPelaPrancheta(p, [m, v], [elenco(m.id), elenco(v.id)], [pranchetaDoClube(m), pranchetaDoClube(v)], decisaoDoJogo(p, todas))
+  return jogarPelaPrancheta(p, [m, v], [elenco(m.id), elenco(v.id)], [pranchetaDoClube(m), pranchetaDoClube(v)], decisaoDoJogo(p, todas), preJogo)
 }
 
 // ---------------------------------------------------------------- tabela

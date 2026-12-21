@@ -481,6 +481,11 @@
 * Causa Raiz: os testes achavam o codigo pelo primeiro `header button span.titulo-pixel`; o selo novo da marca (`MarcaJogo`) tambem e um botao no cabecalho com um `span.titulo-pixel`, e veio antes. Alem disso, o fechador automatico do aviso de boas-vindas (`addLocatorHandler`) fechava o aviso antes do teste que confere o texto dele.
 * Regra Preventiva: elemento novo de cabecalho nao repete a estrutura que um teste usa para achar outro (o selo usa `strong`); prefira seletores por papel e nome acessivel. Teste que confere um aviso desliga o fechador automatico (`entrar(..., { fecharBoasVindas: false })`).
 
+### [2026-12-19] - Commit gravado com erro de tipos no teste novo
+* Sintoma: `npx tsc -b` reprovou o teste novo da sincronia (zona de penalti inventada e `private` no construtor, proibido pelo `erasableSyntaxOnly`), mas o commit saiu mesmo assim.
+* Causa Raiz: a conferencia e o `git commit` estavam no mesmo comando separados por `;` (o commit roda mesmo com a conferencia falhando); o teste usava um valor de zona escrito de cabeca e "propriedades de parametro" no construtor da classe.
+* Regra Preventiva: conferencia e commit sempre ligados por `&&` (o commit so roda com tudo verde); valores de tipos uniao (zonas, posturas) vem do tipo do motor, nunca de cabeca; classes declaram os campos e atribuem no construtor (sem `private x` nos parametros, Regra R5.2).
+
 ### [2026-12-19] - Falta sem adversario por perto e bote atravessando o campo
 * Sintoma: na transmissao o jogador caia "sofrendo falta" com o rival mais perto a ate 21 m, e no bote o marcador percorria 20 a 39 m num piscar (saltos de mais de 1 m por quadro em 877 quadros de 3 jogos); a bola de reposicao rolava sozinha ate 20 m.
 * Causa Raiz: o motor escolhe quem comete a falta/da o bote pela forca, sem saber onde o boneco esta; a coreografia derrubava a vitima depois de 0,6 s mesmo sem contato e acelerava o marcador o quanto fosse preciso para chegar em ate 1,1 s.
@@ -495,3 +500,96 @@
 * Sintoma: o teste da partida esperava "Trocas restantes: 4" no vestiario e encontrou 3.
 * Causa Raiz: o passo novo da Prancheta ao vivo (arrastar um reserva no Campinho e confirmar) ja gasta uma substituicao antes do intervalo.
 * Regra Preventiva: ao acrescentar um passo num teste de tela longo, procurar adiante no mesmo teste os contadores que ele muda (trocas, cargas, paradas) e ajustar com um comentario dizendo de onde veio a diferenca.
+
+### [2026-12-19] - Pre-jogo secreto e o relogio do navegador adiantado
+* Sintoma: (prevenido antes de acontecer) no classico ao vivo, cada navegador monta os times com os preparos (viagem, ritual, coletiva) dos dois lados; se um deles perguntasse ao banco um instante antes da hora marcada, receberia o preparo do rival escondido e montaria um jogo diferente do outro (placares diferentes nas duas telas).
+* Causa Raiz: a Sala da Rodada libera a tela pelo relogio do navegador, mas `preparos_do_jogo` so revela o lado do rival pela hora do banco (`rodada_comecou`). Relogios diferentes por alguns segundos bastam para os dois lados verem coisas diferentes.
+* Regra Preventiva: tudo que entra no motor do jogo sincronizado precisa ser IGUAL nos dois navegadores. Dado secreto ate o apito so e usado quando o banco diz `aberto: true`; antes disso a tela espera e pergunta de novo (`useExtrasDoPreJogo`, 10 tentativas de 1,5 s) e, se nao abrir, mostra erro com "Tentar de novo" em vez de montar o jogo pela metade.
+
+### [2026-12-19] - Leilao da Divida aberto na virada: a IA podia pegar o jogador do leilao
+* Sintoma: (achado na revisao, antes de chegar ao jogo) um jogador que foi ao Leilao da Divida na ultima rodada ficava sem clube ate a 1a rodada da temporada seguinte; na virada a IA completa os elencos com os livres e podia leva-lo, e depois o leilao ainda entregava o mesmo jogador ao lider. Alem disso, entre as temporadas ninguem conseguia dar lance (so valia com a temporada em andamento).
+* Causa Raiz: o leilao so fechava dentro de `processar_financas_rodada` (rodada seguinte), e a virada nao olhava os leiloes abertos; o lance exigia status 'temporada' ou 'mata_mata'.
+* Regra Preventiva: todo estado "pendente" que prende um jogador livre (leilao, proposta, reserva) precisa fechar ANTES de qualquer rotina que distribui livres (fim do Mercado, virada). O fechamento do leilao virou uma funcao so (`leiloes_divida_fechar`, `fecharLeiloesDividaLocal`) chamada nos dois pontos; o lance vale tambem entre as temporadas, quando o Mercado Aberto esta aberto.
+
+### [2026-12-19] - Lado de campo confundido com o pe preferido
+* Sintoma: (corrigido pelo dono antes de subir) o pedido era mostrar o lado em que o jogador joga (E, D ou E/D) e a primeira versao usava o pe preferido; um destro que joga de ponta-esquerda apareceria como D.
+* Causa Raiz: o dado mais facil de achar (o pe, ja na base) foi tratado como se fosse o dado pedido (o lado de campo); os dois andam juntos com frequencia, mas nao sao a mesma coisa.
+* Regra Preventiva: dado de jogador real so vem de fonte que diz exatamente aquilo ("lateral-esquerdo", "extremo derecho", codigo LE). Quando nao ha fonte e for preciso um palpite, ele aparece marcado como estimado na tela (selo tracejado e dica), nunca igual ao dado real. Ao ler texto da fonte, palavras do pe (canhoto, zurdo, pie izquierdo, perna direita) nao contam como lado (`src/lib/ladoNatural.ts`, testes em `ladoNatural.test.ts`).
+
+### [2026-12-20] - Exportacao da Wikipedia em ingles devolvia pagina vazia
+* Sintoma: a coleta do lado de campo em ingles lia 0 artigos; a pagina pedida voltava sem o XML do artigo.
+* Causa Raiz: o script usava o nome portugues da pagina especial ("Especial:Exportar"), que so existe na Wikipedia em portugues; a em ingles responde por "Special:Export".
+* Regra Preventiva: pagina especial da Wikipedia sempre pelo nome canonico em ingles ("Special:Export"), que funciona em todos os idiomas. Coleta nova roda primeiro num lote pequeno (`--so-ingles` com poucos titulos) e confere a contagem antes da coleta inteira.
+
+### [2026-12-20] - Decisoes de arquitetura dos Eventos Especiais da Partida
+* Sintoma: (decisao de projeto, pedida pelo dono) quatro eventos raros (Festa da Torcida, Churrasco, Apagao, Cachorro Caramelo) com sub-eventos, efeitos no motor, decisoes do tecnico e visual proprio, sem quebrar o determinismo nem a sincronia do jogo amigo x amigo.
+* Causa Raiz: cada evento solto com o proprio sorteio deixaria cair 2 eventos no mesmo jogo, mudaria os resultados de jogos sem evento (o sorteio consumiria numeros do RNG do motor) e espalharia o visual por varios arquivos.
+* Regra Preventiva:
+  * Sorteio unico ponderado (`sortearEventoEspecial` em `src/lib/motor/eventosEspeciais.ts`): no maximo 1 evento por jogo; os sub-eventos (sinalizadores, Bubassauro, intoxicacao, Romario, bencao) so existem dentro do pai, num RNG separado.
+  * RNGs com rotulo proprio (`hashSeed(seed, 'evento_especial')`, `'sub'`, `'motor'`): jogo sem evento fica IDENTICO ao de antes (teste em `eventosEspeciais.test.ts`).
+  * Decisao de pre-jogo (festa, churrasco) e mais um preparo secreto (`preparo_evento`, colunas `evento`/`evento_aceito` em `partida_preparos`): entra nos dois navegadores por `aplicarPreJogo`, igual aos rituais; o custo da festa sai em `pre_jogo_custos`.
+  * Decisao ao vivo (apagao) e um comando do motor (`{tipo: 'apagao'}`) com pendencia, como o duelo de penalti: entra em `COMANDOS_AO_VIVO` e na lista do `ao_vivo_sincronizar`; sem resposta em 10 s vale "esfriar".
+  * Paradas sem bola (cachorro, apagao, festa) sao uma acao de roteiro propria (`{a: 'pausa'}`), para a transmissao esperar sem inventar lance.
+  * Todo o visual fica numa camada unica por cima da cena (`src/lib/transmissao/camadaEspecial.ts`, a MatchOverlayLayer): fumaca, escuro, cachorro e Bubassauro, ligada pelo estado `especial` do motor e revelada so quando o lance chega na tela; a mesma camada desenha no campo 2D de reserva. O Stats ao Vivo fica escondido durante a fumaca ("Visibilidade prejudicada pela fumaca") e o radar some na fumaca e no apagao.
+  * "Humano" para os eventos e clube com dono (`donoId`), nunca o modo de controle da tela: o jogo assistido pela Prancheta sorteia igual ao jogo ao vivo.
+
+### [2026-12-20] - Funcao nova do banco sem o revoke para visitante sem login
+* Sintoma: o teste de banco "visitante sem login nao chama preparo_evento" falhou: a chamada como `anon` entrou na funcao (respondeu "Partida nao encontrada" em vez de "permission denied").
+* Causa Raiz: no Postgres toda funcao nova nasce executavel por `public`; o `grant ... to authenticated` sozinho nao tira esse acesso. Faltou a linha `revoke all ... from public, anon` que as outras funcoes do pre-jogo tem.
+* Regra Preventiva: toda funcao nova do schema ganha SEMPRE o par `revoke all on function ... from public, anon;` + `grant execute ... to authenticated;`, e o teste de banco da bateria confere `permission denied` para `anon`.
+
+### [2026-12-20] - Fumaca e apagao nao apareciam com o jogo parado
+* Sintoma: no Laboratorio da Transmissao, com o jogo pausado, o radar sumia (o efeito estava valendo) mas a fumaca, o escuro e o Bubassauro nao apareciam na cena.
+* Causa Raiz: a camada dos eventos acende os efeitos aos poucos pelo `dt` que a transmissao manda; com o jogo pausado ou um aviso aberto (`congelado`), o `dt` e 0 e o efeito nunca passava de opacidade 0. O mesmo aconteceria enquanto o tecnico decide o apagao, justo quando o campo precisa estar escuro.
+* Regra Preventiva: efeito visual que nao faz parte do lance (fumaca, escuro, fade de personagem) anda no relogio real (`performance.now()`, `relogio` em `CamadaEspecial`); so o que se mexe junto com os jogadores (o cachorro) anda no tempo do jogo. Teste em `camadaEspecial.test.ts` com `dt = 0`.
+
+### [2026-12-20] - Caramelo correndo com o jogo rolando
+* Sintoma: (achado pelo dono na Previa) o cachorro caramelo ficava correndo pelo campo junto com os jogadores enquanto a bola era tocada sem ninguem perto; o certo e o jogo parar, o cachorro aparecer, sair e o jogo voltar.
+* Causa Raiz: o cachorro era desenhado por um estado de "caramelo em campo" valendo por 5 minutos de jogo, enquanto o motor so gravava paradas curtas a cada minuto; a camada puxava os jogadores para perto do cachorro em qualquer quadro, inclusive nos lances. No Laboratorio o visual era forcado com o jogo rodando. Alem disso a narracao vinha gravada depois da parada (aparecia so quando o show acabava) e o passeio do cachorro chegava a 45 m/s (a camera nao acompanhava).
+* Regra Preventiva: visual de evento que PARA o jogo e amarrado a propria acao de parada do roteiro (`QuadroTransmissao.especial` com o progresso da `pausa`), nunca a um estado que dura minutos: fora da parada ele nao existe. Narracao de evento e gravada ANTES da acao que ela anuncia. Movimento desenhado tem velocidade de gente/bicho conferida em teste (`camadaEspecial.test.ts`, no maximo 14 m/s). O Laboratorio pausa o jogo para mostrar o caramelo, igual ao jogo de verdade.
+
+### [2026-12-20] - Poca do xixi na trave antes do cachorro chegar
+* Sintoma: (achado pelo dono na Previa) com a Bencao do Caramelo, a poca amarela ja estava ao lado da trave quando o cachorro ainda entrava pela lateral; tambem nao havia titulo na tela avisando da Bencao e a narracao dos eventos era curta, sem dizer o efeito no jogo.
+* Causa Raiz: a poca era desenhada sempre que a Bencao valia (`bencaoValendo`), sem olhar o momento do show; e a Bencao era narrada (e revelada) no comeco da parada, junto com a entrada do cachorro, porque o motor gravava a narracao antes de uma parada unica de 12 s.
+* Regra Preventiva: marca deixada por um personagem (poca, pegada, objeto) nasce do momento do show em que ele a deixa (`tamanhoPoca` cresce entre `chegaNaTrave` e `fimDoXixi`) e so depois vira estado permanente. Momento que acontece NO MEIO de uma parada divide a parada em trechos (`pausa` com `de`/`ate`) e a narracao dele e gravada entre os trechos, para aparecer na hora certa. Todo momento especial tem narracao com a cena e o efeito em numeros e um titulo na tela (`tituloDoEvento`, teste cobre todos os `MomentoEspecial`).
+
+### [2026-12-20] - Atributos e escolhas que o motor nao lia (ou quase nao pesavam)
+* Sintoma: a auditoria por simulacao (milhares de jogos por cenario) mostrou que Raca, Decisao Tatica, Jogo com os Pes e Reposicao com as Maos entravam no OVR e no preco, mas +20 neles nao mudava nada em campo; o "esfriar" do apagao tirava so bonus que quase nunca existiam; os counters escritos na Prancheta (Contra-ataque x Linha Alta, Jogo Direto x Pressao Alta) mexiam menos de 0,05 ponto por jogo; a Retranca era a melhor escolha em quase todo jogo.
+* Causa Raiz: o motor foi escrito por composicoes de atributos (construir, pressionar, bloquear...) e ninguem conferia se cada atributo e cada escolha aparecia em alguma composicao; os counters eram bonus espalhados em um passo so de uma jogada longa, que se diluiam; a defesa da postura valia inteira no ultimo terco e o ataque so pela metade.
+* Regra Preventiva:
+  * Todo atributo novo ou escolha nova precisa de um cenario na simulacao que prove o efeito na direcao certa (ex.: `confronto.test.ts` para o duelo tatico).
+  * Counters ficam numa tabela unica (`REGRAS_CONFRONTO`) somada em TODOS os duelos do ataque, e a tela le a mesma tabela (`lerConfronto`): numero e texto nunca se separam.
+  * Medir com elencos variados (siglas diferentes): com um par fixo de elencos o resultado mede o elenco, nao a tatica.
+  * Bonus de ataque e de defesa da mesma escolha entram com o mesmo peso no mesmo duelo (simetria), senao uma postura domina.
+  * A IA so reage ao duelo tatico quando esta perdendo o confronto: com os dois planos iguais ela "inventava" um counter e mudava jogos de IA x IA e a calibracao.
+
+### [2026-12-20] - Bonus prometido no contrato que nunca existiu (Estrategista) e selos "Em breve" vencidos
+* Sintoma: o contrato do Estrategista prometia "entrosamento da tatica 2x mais rapido", mas o entrosamento do clube era um numero fixo no banco (30) que nenhuma rodada mudava; os contratos do Negociador e do Paizao seguiam com "Em breve" mesmo com o bonus ja valendo.
+* Causa Raiz: o texto do bonus (`INFO_ARQUETIPO`) foi escrito antes do sistema que ele descrevia e ninguem conferiu quando o sistema chegou (ou deixou de chegar); `jaVale` era trocado a mao.
+* Regra Preventiva: todo bonus escrito na tela le o numero da mesma constante que o motor usa (o treino do Estrategista usa `BONUS_ARQUETIPO.ritmoEntrosamento` em `treinarNaRodada`) e tem teste que mede o efeito; ao terminar um marco, conferir os textos "Em breve" e as promessas dos contratos.
+
+
+### [2026-12-20] - Testes de simulacao estourando 5 s so no GitHub
+* Sintoma: a Verificacao do GitHub falhou com "Test timed out in 5000ms" em testes de 300 jogos que passavam na maquina local.
+* Causa Raiz: o prazo padrao do Vitest e 5 s; a maquina do GitHub e mais lenta e o motor ficou ~10% mais pesado com a leitura do rival (neblina) calculada a cada minuto.
+* Regra Preventiva: `testTimeout` de 60 s no `vitest.config.ts` para os testes de simulacao; calculo feito a cada minuto do motor sai cedo quando nao ha nada a mudar (a leitura do rival para quando todas as pecas ja foram lidas); medir a velocidade do motor (ms por jogo) antes e depois de mexer no laco do minuto.
+
+### [2026-12-20] - Cachorro Caramelo pausava o jogo de verdade
+* Sintoma: no Laboratorio da Transmissao, escolher "Caramelo" ou "Caramelo + Bencao" apertava o botao Pausar; no jogo, o relogio ficava congelado 12 s no minuto da invasao e depois pulava 5 minutos vazios. O dono pediu que parasse so a troca de bola, nunca o jogo (no usuario x usuario ninguem pode pausar).
+* Causa Raiz: o show do cachorro foi gravado como uma unica parada no minuto da invasao, e o Laboratorio (so visual) pausava o motor para esconder que os jogadores continuavam tocando a bola por baixo do cachorro.
+* Regra Preventiva: evento que "para a bola" nunca para o relogio: a animacao e dividida em trechos, 1 por minuto de jogo (`trechoDoCaramelo` em `partida.ts`). O Laboratorio nunca muda a velocidade do jogo; evento que mexe na jogada e conferido num jogo novo com o evento de verdade, e nao por cima de um jogo que segue normal.
+
+### [2026-12-20] - Caramelo sorteado que nunca entrava em campo
+* Sintoma: o teste de tela do Caramelo falhava de vez em quando; medindo, em ~1 de cada 4 jogos com o evento sorteado o cachorro nunca aparecia.
+* Causa Raiz: o gatilho ficava depois do sorteio do contra-ataque (`rng.chance` de 4% a 60%); contra time que quase nao contra-ataca, a condicao nunca era satisfeita.
+* Regra Preventiva: evento sorteado precisa de gatilho que acontece em todo jogo (aqui, a bola roubada pelo rival, antes do sorteio do contra-ataque) e de teste que confere, em elencos fortes e fracos, que ele sempre entra.
+
+### [2026-12-20] - Caramelo entrava pelo meio do campo e "pulava" para a trave da Bencao
+* Sintoma: com a Bencao, o cachorro aparecia no meio do campo e se teletransportava para o gol.
+* Causa Raiz: ao espalhar o show pelos minutos, a Bencao passou a valer so quando ele chegava na trave; ate la a transmissao desenhava o caminho sem Bencao (entrada pelo meio) e trocava de caminho no meio do show.
+* Regra Preventiva: o que muda o caminho de uma animacao precisa ser conhecido no primeiro quadro dela. Teste que roda motor + transmissao juntos e mede a distancia entre quadros seguidos (`camadaEspecial.test.ts`).
+
+### [2026-12-20] - Escanteio sem a bola sair pela linha de fundo
+* Sintoma: o goleiro segurava a bola (ou o zagueiro afastava para o meio) e logo depois era marcado escanteio, com a bola surgindo no canto.
+* Causa Raiz: o motor marcava certo (defesa, bloqueio ou corte que desviam para fora), mas a transmissao desenhava a defesa, o bloqueio e o corte sem saber que o lance virava escanteio.
+* Regra Preventiva: a acao que antecede uma bola parada olha a proxima acao do roteiro (`saidaParaEscanteio`) e leva a bola para fora antes da reposicao; teste confere que antes de todo escanteio a bola cruza a linha de fundo. Tempo de espera que depende da posicao dos jogadores e medido no 1o quadro da acao (igual no replay e ao vivo).

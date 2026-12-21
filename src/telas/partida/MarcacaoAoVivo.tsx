@@ -6,6 +6,7 @@ import { useState } from 'react'
 import { BALANCEAMENTO_MOTOR, forcaNaVaga, type Motor } from '../../lib/motor/partida'
 import type { Comando, JogadorPartida, Lado } from '../../lib/motor/tipos'
 import { resumoDoJogador } from '../../lib/resumoJogador'
+import { PosicaoComLado } from '../../componentes/SeloLado'
 
 const MI = BALANCEAMENTO_MOTOR.marcacaoIndividual
 const pct = (fator: number) => `${Math.round(Math.abs(fator - 1) * 100)}%`
@@ -90,7 +91,7 @@ export function MarcacaoAoVivo({ motor, lado, fichas, executar }: Props) {
                 onClick={() => setAlvo(p.id)}
                 className={`flex items-center gap-2 border-2 px-1.5 py-1 text-left font-texto text-[12px] ${alvo === p.id ? 'border-ouro-vivo bg-ouro-vivo/25' : 'border-sombra bg-papel'} text-tinta`}
               >
-                <span className="w-8 font-extrabold text-apagado">{p.vaga.posicao}</span>
+                <span className="w-[4.75rem] shrink-0 font-extrabold text-apagado"><PosicaoComLado posicao={p.vaga.posicao} realId={j.realId} /></span>
                 <span className="min-w-0 flex-1">
                   <span className="block truncate font-extrabold">{j.nome}</span>
                   <span className="block truncate text-apagado">{r.naLista.map((a) => `${a.sigla} ${a.valor}`).join(' • ')}</span>

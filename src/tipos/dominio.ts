@@ -192,6 +192,8 @@ export interface Clube {
   encerrouCompras: boolean
   /** Prancheta salva no banco (JSON cru; lerPrancheta em lib/motor/amistoso corrige). Vazio = nunca salvou. */
   prancheta?: unknown
+  /** Estilo da casa: treino de cada estilo e formacao (JSON cru; lerTreino corrige). Vazio = sem historico. */
+  treino?: unknown
   /** Temporada que o tecnico ja confirmou que esta pronto para comecar (fim de temporada). */
   prontoTemporada?: number | null
 }
@@ -236,6 +238,8 @@ export interface Partida {
   automatico: boolean
   mvpNome: string | null
   mvpNota: number | null
+  /** So no modo local: energia, cartoes e lesoes do jogo (no banco fica na coluna partidas.condicao). */
+  condicao?: ResultadoParaGravar['condicao']
 }
 
 /** Sala da Rodada ("Hora marcada para todos"): a rodada so comeca com todos os tecnicos prontos. */
@@ -280,6 +284,8 @@ export interface ResultadoParaGravar {
   mvpNota: number | null
   /** Comandos do tecnico com o passo em que entraram (o jogo pode ser refeito igual). */
   comandos: unknown[]
+  /** Energia, cartoes e lesoes de quem entrou em campo (passam para a proxima rodada). */
+  condicao?: Array<{ id: string; energia: number; amarelos: number; vermelho: boolean; lesao: number }>
 }
 
 /** Linha crua vinda do CSV/JSON do usuario. */
@@ -308,7 +314,74 @@ export interface Jogador extends NovoJogador {
   realId: string | null
   /** O tecnico marcou para pendurar as chuteiras na virada de temporada (34+). */
   vaiAposentar?: boolean
+  /** Condicao entre as rodadas (regras em lib/temporada/condicao; ausente = 100 e sem pendencias). */
+  energia?: number
+  lesaoRodadas?: number
+  suspensoRodadas?: number
+  amarelosAcumulados?: number
+  /** Temporada em que o contrato foi renovado (ou chegou pela multa): protegido da multa rescisoria nela. */
+  protegidoTemporada?: number | null  /** Temporadas completas no clube atual (zera quando troca de clube; use temporadasNoClubeAtual). */
+  temporadasNoClube?: number
+  /** Modo local: clube em que a contagem de temporadas foi feita (no banco, um gatilho zera a contagem). */
+  clubeDaContagem?: string
+  /** Legado escolhido para o idolo que vai se aposentar (4+ temporadas no clube). */
+  legadoEscolha?: TipoLegado | null
 }
+
+export type TipoLegado = 'camisa_aposentada' | 'auxiliar_tecnico'
+
+/** Idolo do Legado (Sala de Trofeus; o Auxiliar Tecnico da bonus na posicao dele). */
+export interface IdoloLegado {
+  id: string
+  clubeId: string
+  nome: string
+  posicao: Posicao
+  numeroCamisa: number | null
+  temporadas: number
+  tipo: TipoLegado
+  temporada: number
+}
+
+export type OrigemRivalidade = 'mata_mata' | 'leilao' | 'disputa_acirrada'
+
+/** Rivalidade organica (classico): dobra a bilheteria e esquenta o jogo. */
+export interface Rivalidade {
+  clubeAId: string
+  clubeBId: string
+  origem: OrigemRivalidade
+}
+
+export type StatusLeilaoDivida = 'aberto' | 'vendido' | 'sem_lances'
+
+/** Leilao da Divida: o jogador que o banco tirou do clube no vermelho, em leilao entre os amigos. */
+export interface LeilaoDividaInfo {
+  id: string
+  ligaId: string
+  temporada: number
+  rodadaAberta: number
+  jogadorId: string
+  vendedorId: string
+  precoMinimo: number
+  /** 0 = ninguem deu lance ainda. */
+  lanceAtual: number
+  liderClubeId: string | null
+  status: StatusLeilaoDivida
+}
+
+/** Vai e vem da IA: negocio entre dois clubes da IA depois de uma rodada (lib/mercadoIA.ts). */
+export interface TransferenciaIA {
+  id: string
+  temporada: number
+  rodada: number
+  jogadorId: string
+  jogadorNome: string
+  posicao: Posicao
+  overall: number
+  deId: string
+  paraId: string
+  valor: number
+}
+
 
 /** Clube gerado (IA ou vaga) antes de ir para o banco. */
 export interface NovoClube {

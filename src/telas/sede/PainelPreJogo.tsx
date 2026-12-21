@@ -1,0 +1,276 @@
+// Pre-jogo RPG no card da rodada (Secoes 6 e 7.5): banner de classico, viagem no Mapa do Brasil
+// (onibus, voo comercial ou fretado), ritual unico da temporada, coletiva contra amigo e o olheiro.
+// As escolhas ficam secretas no banco ate a bola rolar; cada clique ja salva.
+import { Bus, Eye, EyeOff, Flame, Mic, Plane, Sparkles } from 'lucide-react'
+import { useEffect, useMemo, useState } from 'react'
+import { CanvasPixel } from '../../componentes/CanvasPixel'
+import { useJogo } from '../../contexto/useJogo'
+import { formatarDinheiro } from '../../lib/formatacao'
+import { MAPA_ALTURA, MAPA_LARGURA, desenharMapaViagem } from '../../lib/mapaBrasil'
+import { som } from '../../lib/som'
+import {
+  COLETIVAS,
+  LISTA_COLETIVAS,
+  LISTA_RITUAIS,
+  LISTA_TRANSPORTES,
+  PREPARO_VAZIO,
+  RITUAIS,
+  TRANSPORTES,
+  TRANSPORTE_PADRAO,
+  custoBicho,
+  custoViagem,
+  distanciaKm,
+  energiaDaViagem,
+  precisaViajar,
+  problemaNoPreparo,
+  saoRivais,
+  type PreparoDoClube,
+  type PreparosDoJogo,
+  type Transporte,
+} from '../../lib/temporada/preJogo'
+import type { Clube, Partida, Rivalidade } from '../../tipos/dominio'
+import { contextoDoAmistoso } from '../../lib/motor/amistoso'
+import { ehEventoDePreJogo, type EventoDePreJogo } from '../../lib/motor/eventosEspeciais'
+import { importanciaDoJogo } from '../../lib/temporada/fases'
+import { planoDoEvento } from '../../lib/temporada/preJogo'
+import { EventoPreJogo } from './EventoPreJogo'
+
+interface Props {
+  partida: Partida
+  clube: Clube
+  rival: Clube
+}
+
+type Lido = { partidaId: string; preparos: PreparosDoJogo; rivalidades: Rivalidade[] }
+
+export function PainelPreJogo({ partida, clube, rival }: Props) {
+  const { repo } = useJogo()
+  const [lido, setLido] = useState<Lido | null>(null)
+  const [erro, setErro] = useState<string | null>(null)
+  const [salvando, setSalvando] = useState(false)
+  useEffect(() => {
+    let ativo = true
+    Promise.all([repo.preparosDoJogo(partida.id), repo.listarRivalidades(partida.ligaId)]).then(
+      ([preparos, rivalidades]) => {
+        if (ativo) setLido({ partidaId: partida.id, preparos, rivalidades })
+      },
+      (e: unknown) => {
+        if (ativo) setErro(e instanceof Error ? e.message : 'Não deu para abrir o pré-jogo.')
+      },
+    )
+    return () => {
+      ativo = false
+    }
+  }, [repo, partida.id, partida.ligaId])
+
+  const souMandante = partida.mandanteId === clube.id
+  const mandante = souMandante ? clube : rival
+  const visitante = souMandante ? rival : clube
+  const km = distanciaKm(mandante, visitante)
+  const atual = lido?.partidaId === partida.id ? lido : null
+  const meu: PreparoDoClube = (souMandante ? atual?.preparos.mandante : atual?.preparos.visitante) ?? PREPARO_VAZIO
+  const transporte = meu.transporte ?? TRANSPORTE_PADRAO
+  const veiculo = transporte === 'onibus' ? 'onibus' : 'aviao'
+  const mapa = useMemo(() => desenharMapaViagem(visitante, mandante, veiculo), [visitante, mandante, veiculo])
+  const classico = !!atual && saoRivais(atual.rivalidades, clube.id, rival.id)
+  const amigos = !!rival.donoId
+  // Evento Aleatorio de Partida: a mesma conta que a partida faz antes do apito
+  const plano = useMemo(() => {
+    if (!atual) return null
+    const base = importanciaDoJogo(partida)
+    return planoDoEvento(partida.seed, {
+      humanos: [!!mandante.donoId, !!visitante.donoId],
+      horario: contextoDoAmistoso(partida.seed, mandante, false).clima.horario,
+      importancia: classico && base === 'normal' ? 'classico' : base,
+      estadioMandante: mandante.estadio,
+    })
+  }, [atual, partida, mandante, visitante, classico])
+  const ladoMeu = souMandante ? 0 : 1
+  const eventoMeu: EventoDePreJogo | null = plano && plano.lado === ladoMeu && ehEventoDePreJogo(plano.id) ? plano.id : null
+
+  const responderEvento = async (evento: EventoDePreJogo, aceito: boolean) => {
+    if (!atual) return
+    setSalvando(true)
+    setErro(null)
+    try {
+      await repo.responderEvento(partida.id, evento, aceito)
+      som.confirmar()
+      setLido({ ...atual, preparos: { ...atual.preparos, [souMandante ? 'mandante' : 'visitante']: { ...meu, evento: { id: evento, aceito } } } })
+    } catch (e) {
+      setErro(e instanceof Error ? e.message : 'Não deu para salvar a resposta.')
+    } finally {
+      setSalvando(false)
+    }
+  }
+
+  const salvar = async (novo: PreparoDoClube) => {
+    if (!atual) return
+    const problema = problemaNoPreparo(novo, {
+      souMandante,
+      km,
+      rivalHumano: amigos,
+      caixa: clube.caixa,
+      divisao: partida.divisao,
+      rituaisUsados: atual.preparos.rituaisUsados,
+    })
+    if (problema) {
+      setErro(problema)
+      return
+    }
+    setSalvando(true)
+    setErro(null)
+    try {
+      await repo.salvarPreparo(partida.id, novo)
+      som.confirmar()
+      setLido({ ...atual, preparos: { ...atual.preparos, [souMandante ? 'mandante' : 'visitante']: novo } })
+    } catch (e) {
+      setErro(e instanceof Error ? e.message : 'Não deu para salvar o pré-jogo.')
+    } finally {
+      setSalvando(false)
+    }
+  }
+
+  if (!atual) return erro ? <p className="font-texto text-[14px] font-bold text-perigo">{erro}</p> : <p className="font-texto text-[13px] text-apagado">Abrindo o pré-jogo...</p>
+
+  return (
+    <div className="space-y-3 rounded border-2 border-borda p-3" aria-label="Pré-jogo">
+      {classico && (
+        <p className="aparecer-devagar flex items-center justify-center gap-2 rounded border-2 border-sombra bg-perigo-escuro px-2 py-1 text-center font-titulo text-[22px] tracking-wider text-white">
+          <Flame size={16} strokeWidth={3} /> CLÁSSICO • {clube.sigla} x {rival.sigla} <Flame size={16} strokeWidth={3} />
+        </p>
+      )}
+      {classico && <p className="font-texto text-[13px] text-apagado">Rivalidade em jogo: bilheteria em dobro para o mandante, nervos à flor da pele (mais cartões).</p>}
+
+      {eventoMeu && (
+        <EventoPreJogo
+          key={`${partida.id}-${eventoMeu}`}
+          partidaId={partida.id}
+          evento={eventoMeu}
+          divisao={partida.divisao}
+          resposta={meu.evento?.id === eventoMeu ? meu.evento.aceito : null}
+          salvando={salvando}
+          aoResponder={(aceito) => void responderEvento(eventoMeu, aceito)}
+        />
+      )}
+
+      {precisaViajar(km) && (
+        <section className="space-y-2">
+          <h4 className="titulo-pixel flex items-center gap-2 text-[20px]">
+            <Plane size={14} /> Viagem • {km} km
+          </h4>
+          <div className="flex flex-wrap items-start gap-3">
+            <CanvasPixel largura={MAPA_LARGURA} altura={MAPA_ALTURA} pixels={mapa} escala={2} titulo={`Rota de ${visitante.cidade} até ${mandante.cidade}`} />
+            {souMandante ? (
+              <p className="max-w-xs font-texto text-[14px]">
+                O {rival.sigla} viaja {km} km de {visitante.cidade} até {mandante.cidade}. Você joga em casa, sem gastar com estrada.
+              </p>
+            ) : (
+              <div className="grid flex-1 gap-2">
+                {LISTA_TRANSPORTES.map((t) => (
+                  <BotaoTransporte key={t} t={t} km={km} escolhido={transporte === t} padrao={meu.transporte === null && t === TRANSPORTE_PADRAO} desativado={salvando} aoEscolher={() => void salvar({ ...meu, transporte: t })} />
+                ))}
+                <p className="font-texto text-[12px] text-apagado">Quem não escolhe vai de voo comercial. O custo sai do caixa quando a rodada fecha; 35% das viagens têm uma carta de estrada.</p>
+              </div>
+            )}
+          </div>
+        </section>
+      )}
+
+      <section className="space-y-2">
+        <h4 className="titulo-pixel flex items-center gap-2 text-[20px]">
+          <Sparkles size={14} /> Ritual da temporada
+        </h4>
+        <div className="grid gap-2 sm:grid-cols-3">
+          {LISTA_RITUAIS.map((r) => {
+            const usado = atual.preparos.rituaisUsados.includes(r)
+            const proibido = r === 'caldeirao' && !souMandante
+            const escolhido = meu.ritual === r
+            return (
+              <button
+                key={r}
+                type="button"
+                className={`rounded border-2 p-2 text-left font-texto text-[13px] transition ${escolhido ? 'border-ouro bg-ouro/15' : 'border-borda'} ${usado || proibido ? 'opacity-50' : 'hover:border-ouro'}`}
+                disabled={salvando || usado || proibido}
+                aria-pressed={escolhido}
+                onClick={() => void salvar({ ...meu, ritual: escolhido ? null : r })}
+              >
+                <span className="block font-bold">{RITUAIS[r].nome}</span>
+                <span className="block">{RITUAIS[r].efeito}</span>
+                {r === 'bicho_dobrado' && <span className="block text-apagado">Custa {formatarDinheiro(custoBicho(partida.divisao))}.</span>}
+                {usado && <span className="block font-bold text-apagado">Já usado nesta temporada.</span>}
+                {proibido && <span className="block font-bold text-apagado">Só em casa.</span>}
+              </button>
+            )
+          })}
+        </div>
+        <p className="font-texto text-[12px] text-apagado">Cada ritual vale 1 vez por temporada. Clique de novo para desistir antes da bola rolar.</p>
+      </section>
+
+      {amigos && (
+        <section className="space-y-2">
+          <h4 className="titulo-pixel flex items-center gap-2 text-[20px]">
+            <Mic size={14} /> Coletiva pré-jogo
+          </h4>
+          <div className="grid gap-2 sm:grid-cols-3">
+            {LISTA_COLETIVAS.map((c) => {
+              const escolhido = meu.coletiva === c
+              return (
+                <button
+                  key={c}
+                  type="button"
+                  className={`rounded border-2 p-2 text-left font-texto text-[13px] ${escolhido ? 'border-celeste bg-celeste/15' : 'border-borda hover:border-celeste'}`}
+                  disabled={salvando}
+                  aria-pressed={escolhido}
+                  onClick={() => void salvar({ ...meu, coletiva: escolhido ? null : c })}
+                >
+                  <span className="block font-bold">{COLETIVAS[c].nome}</span>
+                  <span className="block italic">{COLETIVAS[c].fala}</span>
+                  <span className="block text-apagado">Vence {COLETIVAS[COLETIVAS[c].vence].nome}.</span>
+                </button>
+              )
+            })}
+          </div>
+          <p className="font-texto text-[12px] text-apagado">Pedra-papel-tesoura psicológico: quem ganha leva +3 de moral no jogo e quem perde, -3. O {rival.sigla} só vê a sua fala quando a bola rolar.</p>
+        </section>
+      )}
+
+      <p className="flex items-center gap-2 font-texto text-[14px]">
+        {atual.preparos.rivalFormacao ? (
+          <>
+            <Eye size={14} /> O olheiro viu o {rival.sigla} treinando no {atual.preparos.rivalFormacao}.
+          </>
+        ) : (
+          <>
+            <EyeOff size={14} /> Portões fechados: o {rival.sigla} fez Treino Secreto e o olheiro não viu nada.
+          </>
+        )}
+      </p>
+      {erro && <p className="font-texto text-[14px] font-bold text-perigo">{erro}</p>}
+    </div>
+  )
+}
+
+function BotaoTransporte({ t, km, escolhido, padrao, desativado, aoEscolher }: { t: Transporte; km: number; escolhido: boolean; padrao: boolean; desativado: boolean; aoEscolher: () => void }) {
+  const d = TRANSPORTES[t]
+  const energia = energiaDaViagem(t, km)
+  const Icone = t === 'onibus' ? Bus : Plane
+  return (
+    <button
+      type="button"
+      className={`flex items-center gap-2 rounded border-2 px-2 py-1 text-left font-texto text-[13px] ${escolhido ? 'border-ouro bg-ouro/15' : 'border-borda hover:border-ouro'}`}
+      disabled={desativado}
+      aria-pressed={escolhido}
+      onClick={aoEscolher}
+    >
+      <Icone size={16} className="shrink-0" />
+      <span className="flex-1">
+        <span className="font-bold">{d.nome}</span>
+        {padrao && <span className="text-apagado"> (padrão)</span>}
+        <span className="block text-apagado">
+          {formatarDinheiro(custoViagem(t, km))} • {energia ? `-${energia} de energia` : 'sem desgaste'}
+          {d.moral ? ` • +${d.moral} de moral` : ''}
+        </span>
+      </span>
+    </button>
+  )
+}

@@ -1,0 +1,104 @@
+import { describe, expect, it } from 'vitest'
+import { jogadorParaPartida, montarTime, titularesDaPrancheta, PRANCHETA_PADRAO } from '../motor/amistoso'
+import { simularPartida } from '../motor/partida'
+import { aplicarCondicaoDaRodada, CONDICAO_INICIAL, condicaoDepoisDaRodada, condicaoDoMotor, condicaoValida, motivoFora, rodadasDeLesao } from './condicao'
+import { contextoDoAmistoso } from '../motor/amistoso'
+import type { Clube, Jogador, Posicao, Uniforme } from '../../tipos/dominio'
+
+const kit = (c0: string): Uniforme => ({ padrao: 'liso', cores: [c0, '#f4f4f4', '#1a1c2c'], gola: 'redonda', manga: 'curta', patrocinio: '', calcao: 0, meiao: 0 }) as unknown as Uniforme
+function clubeDeTeste(id: string): Clube {
+  return { id, nome: `Clube ${id}`, sigla: id.toUpperCase().padEnd(3, 'X'), estado: 'SP', estadio: { arquibancada: 2, gramado: 3, ct: 1, iluminacao: 3 }, moral: 70, entrosamento: 50, arquetipo: null, uniformeTitular: kit(id === 'c1' ? '#b13e53' : '#3b5dc9'), uniformeReserva: kit('#f4f4f4') } as unknown as Clube
+}
+const POSICOES: Posicao[] = ['GOL', 'GOL', 'ZAG', 'ZAG', 'ZAG', 'ZAG', 'LAT', 'LAT', 'LAT', 'VOL', 'VOL', 'VOL', 'MEI', 'MEI', 'MEI', 'ATA', 'ATA', 'ATA', 'ATA', 'MEI']
+function elencoDeTeste(clubeId: string): Jogador[] {
+  return POSICOES.map((posicao, i) => ({ id: `${clubeId}-j${i}`, ligaId: 'l', clubeId, nome: `Jogador ${i}`, posicao, overall: 60 + (i % 7), potencial: 70, idade: 25, tracos: [], realId: null }) as unknown as Jogador)
+}
+
+describe('condicao entre as rodadas', () => {
+  it('recupera energia pelo CT & DM', () => {
+    const jogou = { id: 'a', energia: 50, amarelos: 0, vermelho: false, lesao: 0 }
+    expect(condicaoDepoisDaRodada(CONDICAO_INICIAL, jogou, true, 1, null).energia).toBe(80)
+    expect(condicaoDepoisDaRodada(CONDICAO_INICIAL, jogou, true, 5, null).energia).toBe(100)
+    expect(condicaoDepoisDaRodada({ ...CONDICAO_INICIAL, energia: 40 }, null, true, 3, null).energia).toBe(80)
+  })
+
+  it('3 amarelos suspendem 1 jogo e o vermelho tambem', () => {
+    const pendurado = { ...CONDICAO_INICIAL, amarelosAcumulados: 2 }
+    const depois = condicaoDepoisDaRodada(pendurado, { id: 'a', energia: 70, amarelos: 1, vermelho: false, lesao: 0 }, true, 1, null)
+    expect(depois).toMatchObject({ suspensoRodadas: 1, amarelosAcumulados: 0 })
+    const expulso = condicaoDepoisDaRodada(pendurado, { id: 'a', energia: 70, amarelos: 0, vermelho: true, lesao: 0 }, true, 1, null)
+    expect(expulso).toMatchObject({ suspensoRodadas: 1, amarelosAcumulados: 2 })
+    // Cumpre no jogo seguinte do clube (rodada sem jogo nao conta)
+    expect(condicaoDepoisDaRodada(expulso, null, false, 1, null).suspensoRodadas).toBe(1)
+    expect(condicaoDepoisDaRodada(expulso, null, true, 1, null).suspensoRodadas).toBe(0)
+  })
+
+  it('lesao: CT & DM corta rodadas e o Paizao recupera as leves antes', () => {
+    expect(rodadasDeLesao(6, 1, null)).toBe(6)
+    expect(rodadasDeLesao(6, 3, null)).toBe(5)
+    expect(rodadasDeLesao(6, 5, null)).toBe(4)
+    expect(rodadasDeLesao(1, 5, null)).toBe(1)
+    expect(rodadasDeLesao(2, 1, 'paizao')).toBe(1)
+    expect(rodadasDeLesao(1, 1, 'paizao')).toBe(0)
+    expect(rodadasDeLesao(5, 1, 'paizao')).toBe(5)
+    const machucado = condicaoDepoisDaRodada(CONDICAO_INICIAL, { id: 'a', energia: 60, amarelos: 0, vermelho: false, lesao: 3 }, true, 1, null)
+    expect(machucado.lesaoRodadas).toBe(3)
+    expect(condicaoDepoisDaRodada(machucado, null, false, 1, null).lesaoRodadas).toBe(2)
+    expect(motivoFora(machucado)).toMatch(/Lesionado/)
+    expect(motivoFora(CONDICAO_INICIAL)).toBeNull()
+  })
+
+  it('confere a forma do registro', () => {
+    expect(condicaoValida([{ id: 'x', energia: 50, amarelos: 1, vermelho: false, lesao: 0 }])).toBe(true)
+    expect(condicaoValida([{ id: 'x', energia: 150, amarelos: 1, vermelho: false, lesao: 0 }])).toBe(false)
+    expect(condicaoValida([{ id: 'x', energia: 50, amarelos: 3, vermelho: false, lesao: 0 }])).toBe(false)
+    expect(condicaoValida('nada')).toBe(false)
+  })
+
+  it('o jogo de verdade gera a condicao e a rodada aplica so nos jogadores dos dois clubes', () => {
+    const casa = clubeDeTeste('c1')
+    const fora = clubeDeTeste('c2')
+    const jogadores = [...elencoDeTeste('c1'), ...elencoDeTeste('c2')]
+    const fichas = new Map()
+    const times = [casa, fora].map((c) =>
+      montarTime(c, jogadores.filter((j) => j.clubeId === c.id).map((j) => jogadorParaPartida(j, fichas, 'oficial')), { prancheta: null, controle: 'ia', forcaRival: 60, uniforme: c.uniformeTitular }),
+    ) as [ReturnType<typeof montarTime>, ReturnType<typeof montarTime>]
+    const r = simularPartida(times, contextoDoAmistoso(99, casa, false))
+    const condicao = condicaoDoMotor(r)
+    expect(condicaoValida(condicao)).toBe(true)
+    // Os 22 titulares estao na lista e terminam cansados
+    expect(condicao.length).toBeGreaterThanOrEqual(22)
+    const mediaEnergia = condicao.reduce((s, c) => s + c.energia, 0) / condicao.length
+    expect(mediaEnergia).toBeLessThan(95)
+    aplicarCondicaoDaRodada(jogadores, [casa, fora], [{ mandanteId: 'c1', visitanteId: 'c2', condicao: [...condicao, { id: 'base-c1-GOL-1', energia: 0, amarelos: 0, vermelho: false, lesao: 9 }] }])
+    for (const c of condicao) {
+      const j = jogadores.find((x) => x.id === c.id)
+      if (!j) continue
+      expect(j.energia).toBe(Math.min(100, c.energia + 30))
+    }
+  })
+
+  it('lesionado e suspenso ficam fora do jogo oficial; a vaga da Prancheta vai para o melhor disponivel', () => {
+    const jogadores = elencoDeTeste('c1')
+    const fichas = new Map()
+    const elenco = jogadores.map((j) => jogadorParaPartida(j, fichas, 'oficial'))
+    const { titulares } = titularesDaPrancheta(elenco, PRANCHETA_PADRAO)
+    const salvos = titulares.map((t) => t.id)
+    const fora = jogadores.find((j) => j.id === salvos[5])
+    if (!fora) throw new Error('sem titular')
+    fora.lesaoRodadas = 2
+    const depois = titularesDaPrancheta(
+      jogadores.map((j) => jogadorParaPartida(j, fichas, 'oficial')),
+      { ...PRANCHETA_PADRAO, titulares: salvos },
+    )
+    expect(depois.titulares.map((t) => t.id)).not.toContain(fora.id)
+    expect(depois.titulares).toHaveLength(11)
+    // Os outros 10 continuam nas vagas que o tecnico escolheu
+    expect(depois.titulares.filter((t, i) => t.id === salvos[i])).toHaveLength(10)
+    // No amistoso a suspensao nao vale, a lesao sim
+    fora.lesaoRodadas = 0
+    fora.suspensoRodadas = 1
+    expect(jogadorParaPartida(fora, fichas, 'amistoso').indisponivel).toBeUndefined()
+    expect(jogadorParaPartida(fora, fichas, 'oficial').indisponivel).toBe(true)
+  })
+})

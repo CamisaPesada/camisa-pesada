@@ -2,7 +2,7 @@
 // instrucoes com o efeito em numeros, leitura do plano (pontos fortes e riscos), Capitao & Batedores
 // e as regras do Auxiliar Tecnico. Clique em dois jogadores para trocar (no campinho ou no banco).
 import { MarcaJogo } from '../../componentes/Marca'
-import { ArrowLeft, Play, RotateCcw, ShieldAlert, Sparkles, UserCog } from 'lucide-react'
+import { ArrowLeft, Cross, Play, RotateCcw, ShieldAlert, Sparkles, UserCog } from 'lucide-react'
 import { useMemo, useState } from 'react'
 import { Carregando } from '../../componentes/Carregando'
 import { Tutor } from '../../componentes/Tutor'
@@ -18,10 +18,14 @@ import type { JogadorPartida, RegraTroca } from '../../lib/motor/tipos'
 import { FORMACOES, LISTA_FORMACOES, type Formacao } from '../../lib/prancheta'
 import { ListaDoElenco, PainelDoJogador, type LinhaElenco } from './ElencoTatico'
 import { InstrucoesTaticas } from './OpcoesTaticas'
+import { PainelPlanoDeJogo } from './PainelPlanoDeJogo'
+import { lerTreino } from '../../lib/motor/planoDeJogo'
 import { navegar } from '../../lib/rota'
 import { COR_FAMILIARIDADE, nomeCurto } from '../../lib/campinho'
 import { som } from '../../lib/som'
+import { condicaoDe, motivoFora, REGRAS_CONDICAO } from '../../lib/temporada/condicao'
 import { NOME_POSICAO, type Clube } from '../../tipos/dominio'
+import { PosicaoComLado, SeloLado } from '../../componentes/SeloLado'
 
 interface PropsCampinho {
   titulares: readonly JogadorPartida[]
@@ -57,6 +61,7 @@ function CampinhoTatico({ titulares, tatica, planoA, selecionado, aoClicar }: Pr
           >
             <span className="flex items-baseline gap-1 leading-none">
               <span className="font-texto text-[10px] font-extrabold">{vaga.posicao}</span>
+              <SeloLado realId={j.realId} className="selo-lado-mini" />
               <span className="titulo-pixel text-[18px]">{forca}</span>
             </span>
             <span className="w-full truncate font-texto text-[10px] font-extrabold leading-tight">{nomeCurto(j.nome)}</span>
@@ -200,7 +205,16 @@ function Auxiliar({ prancheta, aoMudar }: { prancheta: Prancheta; aoMudar: (p: P
   )
 }
 
-function Conteudo({ clube, elencoBase }: { clube: Clube; elencoBase: readonly JogadorPartida[] }) {
+interface AvisoCondicao {
+  id: string
+  nome: string
+  posicao: string
+  realId: string | null
+  texto: string
+  fora: boolean
+}
+
+function Conteudo({ clube, elencoBase, avisos }: { clube: Clube; elencoBase: readonly JogadorPartida[]; avisos: readonly AvisoCondicao[] }) {
   const [prancheta, salvar] = usePrancheta(clube)
   const [plano, setPlano] = useState(0)
   const [selecionado, setSelecionado] = useState<string | null>(null)
@@ -209,6 +223,7 @@ function Conteudo({ clube, elencoBase }: { clube: Clube; elencoBase: readonly Jo
   const tatica = prancheta.planos[plano]
   const perfil = perfilDoElenco(titulares)
   const leitura = lerPlano(tatica, perfil)
+  const treino = lerTreino(clube.treino)
   const daBase = elenco.length - elencoBase.length
   // Titulares na ordem do campinho, cada um com a vaga que ocupa no plano
   const linhasTitulares: LinhaElenco[] = (plano === 0
@@ -300,8 +315,27 @@ function Conteudo({ clube, elencoBase }: { clube: Clube; elencoBase: readonly Jo
               <PainelDoJogador linha={escolhido} aoFechar={() => setSelecionado(null)} dica="Clique em outro jogador (no campinho ou na lista) para trocar os dois de lugar." />
             </div>
           )}
-          <ListaDoElenco titulo="Titulares" linhas={linhasTitulares} selecionado={selecionado} aoClicar={clicar} />
-          <ListaDoElenco titulo="Banco" linhas={reservas.map((j) => ({ jogador: j, vaga: null }))} selecionado={selecionado} aoClicar={clicar} />
+          <ListaDoElenco titulo="Titulares" linhas={linhasTitulares.map((l) => ({ ...l, energia: l.jogador.energia }))} selecionado={selecionado} aoClicar={clicar} comEnergia />
+          <ListaDoElenco titulo="Banco" linhas={reservas.map((j) => ({ jogador: j, vaga: null, energia: j.energia }))} selecionado={selecionado} aoClicar={clicar} comEnergia />
+          {avisos.length > 0 && (
+            <section className="mt-3 border-t-4 border-sombra pt-2" aria-label="Departamento médico e cartões">
+              <h3 className="titulo-pixel flex items-center gap-1 text-[20px]">
+                <Cross size={14} className="text-perigo" /> DM e cartões
+              </h3>
+              <ul className="mt-1 space-y-1 font-texto text-[13px]">
+                {avisos.map((a) => (
+                  <li key={a.id} className={`flex items-center gap-1.5 border-2 px-1 py-0.5 ${a.fora ? 'border-perigo bg-perigo/10' : 'border-sombra bg-painel'}`}>
+                    <span className="w-[4.75rem] shrink-0 font-extrabold"><PosicaoComLado posicao={a.posicao} realId={a.realId} /></span>
+                    <span className="min-w-0 flex-1 truncate">{a.nome}</span>
+                    <span className={a.fora ? 'font-extrabold text-perigo-escuro' : 'text-apagado'}>{a.texto}</span>
+                  </li>
+                ))}
+              </ul>
+              <p className="mt-1 font-texto text-[12px] text-apagado">
+                Lesionados e suspensos ficam fora do jogo valendo pontos: a vaga vai para o melhor disponível. A energia volta entre as rodadas pelo nível do CT &amp; DM.
+              </p>
+            </section>
+          )}
           {daBase > 0 && (
             <p className="mt-2 flex items-start gap-1 font-texto text-[12px] text-ouro">
               <ShieldAlert size={14} className="shrink-0" /> {daBase} Garoto{daBase === 1 ? '' : 's'} da Base (OVR 50) completa{daBase === 1 ? '' : 'm'} o elenco até o Mercado.
@@ -312,8 +346,9 @@ function Conteudo({ clube, elencoBase }: { clube: Clube; elencoBase: readonly Jo
         <div className="space-y-4">
           <section className="caixa-rpg space-y-3" aria-label="Instruções">
             <h2 className="titulo-pixel text-[24px] text-ouro">Instruções do {NOME_PLANO[plano]}</h2>
-            <InstrucoesTaticas tatica={tatica} aoMudar={mudarTatica} />
+            <InstrucoesTaticas tatica={tatica} aoMudar={mudarTatica} treino={treino} />
           </section>
+          <PainelPlanoDeJogo tatica={tatica} treino={clube.treino ? treino : null} ehPlanoA={plano === 0} />
           <section className="caixa-papel p-4" aria-label="Leitura do plano">
             <h2 className="titulo-pixel !text-[24px] !text-tinta">Leitura do plano</h2>
             <p className="font-texto text-[12px]">
@@ -344,8 +379,24 @@ export function TelaPrancheta({ ligaId }: { ligaId: string }) {
   const { fichas, erro: erroFichas } = useFichasReais()
   const clube = clubes.find((c) => perfil && c.donoId === perfil.id) ?? null
   const elenco = useMemo(
-    () => (clube && fichas ? jogadores.filter((j) => j.clubeId === clube.id).map((j) => jogadorParaPartida(j, fichas)) : []),
+    () => (clube && fichas ? jogadores.filter((j) => j.clubeId === clube.id).map((j) => jogadorParaPartida(j, fichas, 'oficial')) : []),
     [clube, fichas, jogadores],
+  )
+  const avisos = useMemo<AvisoCondicao[]>(
+    () =>
+      clube
+        ? jogadores
+            .filter((j) => j.clubeId === clube.id)
+            .flatMap((j) => {
+              const c = condicaoDe(j)
+              const motivo = motivoFora(c)
+              if (motivo) return [{ id: j.id, nome: j.nome, posicao: j.posicao, realId: j.realId, texto: motivo, fora: true }]
+              if (c.amarelosAcumulados === REGRAS_CONDICAO.amarelosParaSuspensao - 1) return [{ id: j.id, nome: j.nome, posicao: j.posicao, realId: j.realId, texto: 'Pendurado: o próximo amarelo suspende', fora: false }]
+              return []
+            })
+            .sort((a, b) => Number(b.fora) - Number(a.fora))
+        : [],
+    [clube, jogadores],
   )
   if (carregando || (!fichas && !erroFichas)) return <Carregando texto="Abrindo a prancheta" />
   if (erro || erroFichas || !liga || !clube) {
@@ -374,7 +425,7 @@ export function TelaPrancheta({ ligaId }: { ligaId: string }) {
             <Play size={14} strokeWidth={3} /> Testar num amistoso
           </button>
         </header>
-        <Conteudo clube={clube} elencoBase={elenco} />
+        <Conteudo clube={clube} elencoBase={elenco} avisos={avisos} />
       </main>
       <Tutor tela="prancheta" />
     </div>

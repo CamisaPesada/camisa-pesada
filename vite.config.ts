@@ -7,10 +7,13 @@ import { defineConfig } from 'vite'
 // `vercel build`; na maquina e nos testes fica 'local'. Usado so para liberar ferramentas de teste
 // na Previa (Laboratorio do Estadio), nunca para regra de jogo.
 const ambiente = process.env.AMBIENTE ?? process.env.VERCEL_ENV ?? 'local'
+// Versao do jogo (commit publicado): no jogo ao vivo entre amigos os dois navegadores precisam rodar
+// o MESMO motor; versoes diferentes geram um aviso para recarregar a pagina.
+const versaoJogo = process.env.GITHUB_SHA ?? process.env.VERCEL_GIT_COMMIT_SHA ?? 'local'
 
 export default defineConfig({
   plugins: [react(), tailwindcss()],
-  define: { __AMBIENTE__: JSON.stringify(ambiente) },
+  define: { __AMBIENTE__: JSON.stringify(ambiente), __VERSAO_JOGO__: JSON.stringify(versaoJogo) },
   build: {
     // Three.js entra nos proximos marcos em pedaco separado (carregamento sob demanda).
     // A base real (baseReal.json, 1,5 MB; ~160 kB compactada) e um pedaco de DADOS carregado so

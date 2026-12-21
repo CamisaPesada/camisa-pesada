@@ -17,10 +17,10 @@ import {
 import { INCREMENTO_LANCE } from './economia'
 
 describe('Arquetipos do tecnico', () => {
-  it('tem os 4 contratos com clausulas e so o Olheiro vale desde ja', () => {
+  it('tem os 4 contratos com clausulas e todos ja valem', () => {
     expect(LISTA_ARQUETIPOS).toEqual(['estrategista', 'negociador', 'paizao', 'olheiro'])
     for (const a of LISTA_ARQUETIPOS) expect(INFO_ARQUETIPO[a].clausulas.length).toBeGreaterThan(0)
-    expect(LISTA_ARQUETIPOS.filter((a) => INFO_ARQUETIPO[a].jaVale)).toEqual(['olheiro'])
+    expect(LISTA_ARQUETIPOS.filter((a) => INFO_ARQUETIPO[a].jaVale)).toEqual(['estrategista', 'negociador', 'paizao', 'olheiro'])
   })
 
   it('o contrato do Negociador mostra os numeros aprovados pelo dono', () => {

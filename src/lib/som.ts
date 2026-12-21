@@ -187,6 +187,21 @@ export const som = {
   },
   /** Grito curto da torcida (defesa dificil, chance perdida). */
   torcida: () => ruido(0, 0.7, 0.05, 'bandpass', 900),
+  /** Latido do cachorro caramelo (dois "au" curtos). */
+  latido: () => {
+    for (const t of [0, 0.22]) {
+      nota(520, t, 0.07, 0.05, 'sawtooth')
+      nota(340, t + 0.04, 0.09, 0.05, 'sawtooth')
+      ruido(t, 0.08, 0.03, 'bandpass', 1200)
+    }
+  },
+  /** Gerador apagando: tom descendo e um estalo. */
+  apagao: () => {
+    for (const [f, t] of [[440, 0], [330, 0.12], [220, 0.24], [110, 0.38]] as const) nota(f, t, 0.14, 0.05, 'square')
+    ruido(0.5, 0.12, 0.08, 'lowpass', 400)
+  },
+  /** Sinalizadores acesos: chiado longo. */
+  sinalizador: () => ruido(0, 1.6, 0.05, 'highpass', 2500),
   /** Estouro do fogo com estalinhos depois. */
   estouro: () => {
     ruido(0, 0.4, 0.1, 'lowpass', 900)

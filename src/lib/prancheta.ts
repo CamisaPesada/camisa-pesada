@@ -89,6 +89,8 @@ export interface JogadorPrancheta {
   nome: string
   posicao: Posicao
   overall: number
+  /** Jogador real: id na base real (a tela mostra o lado de campo). */
+  realId?: string | null
 }
 
 /** Vaga escalada: o titular do elenco, um alvo marcado (pontilhado, "se vier") ou vazia. */

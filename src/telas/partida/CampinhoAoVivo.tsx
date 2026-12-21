@@ -9,6 +9,7 @@ import { familiaridade } from '../../lib/motor/jogador'
 import { forcaNaVaga, type Motor } from '../../lib/motor/partida'
 import type { Comando, JogadorPartida, Lado } from '../../lib/motor/tipos'
 import { som } from '../../lib/som'
+import { PosicaoComLado, SeloLado } from '../../componentes/SeloLado'
 
 /** Uma mudanca preparada (ids de quem esta na vaga no momento em que ela foi feita). */
 type Mudanca = { tipo: 'substituir'; sai: string; entra: string } | { tipo: 'trocar'; a: string; b: string }
@@ -169,6 +170,7 @@ export function CampinhoAoVivo({ motor, lado, fichas, comandar, aoConfirmar, aoE
             >
               <span className="flex items-baseline gap-1 leading-none">
                 <span className="font-texto text-[10px] font-extrabold">{p.vaga.posicao}</span>
+                <SeloLado realId={j.realId} className="selo-lado-mini" />
                 <span className="titulo-pixel text-[18px]">{forca}</span>
               </span>
               <span className="w-full truncate font-texto text-[10px] font-extrabold leading-tight">{nomeCurto(j.nome)}</span>
@@ -196,7 +198,7 @@ export function CampinhoAoVivo({ motor, lado, fichas, comandar, aoConfirmar, aoE
                 aria-pressed={selecionado === j.id}
                 aria-label={`Reserva ${j.posicao}: ${j.nome}, força ${Math.round(forcaNaVaga(j, j.posicao))}, energia ${en}`}
               >
-                <span className="text-apagado">{j.posicao}</span> {nomeCurto(j.nome)} <span className="titulo-pixel text-[16px] font-normal">{Math.round(forcaNaVaga(j, j.posicao))}</span>
+                <span className="text-apagado"><PosicaoComLado posicao={j.posicao} realId={j.realId} /></span> {nomeCurto(j.nome)} <span className="titulo-pixel text-[16px] font-normal">{Math.round(forcaNaVaga(j, j.posicao))}</span>
               </button>
             )
           })}

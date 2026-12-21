@@ -4,7 +4,8 @@ import { jogadorDeTeste, timeDeTeste } from '../motor/paraTestes'
 import { ovr } from '../atributos'
 import { fichaEvoluida } from '../motor/jogador'
 import { PENALTIS_RAPIDOS, penaltisDaIA } from './rodada'
-import { REGRAS_VIRADA, castigoSerieD, evolucaoDoOvr, iaAposenta, jogadorDepoisDaVirada, podeAposentar } from './virada'
+import { BASE_DA_IA, REGRAS_VIRADA, castigoSerieD, evolucaoDoOvr, iaAposenta, jogadorDepoisDaVirada, jovensDaBaseIA, podeAposentar } from './virada'
+import type { Posicao } from '../../tipos/dominio'
 
 describe('evolucao do OVR na virada', () => {
   it('jovens crescem pela faixa da idade, sem passar do Potencial', () => {
@@ -119,5 +120,29 @@ describe('ficha evoluida (jogador real com OVR da liga diferente do arquivo)', (
     expect(Math.abs(ovr(fichaEvoluida(j.ficha, 'ATA', o - 5), 'ATA') - (o - 5))).toBeLessThanOrEqual(1)
     // atributos ocultos nao mudam
     expect(fichaEvoluida(j.ficha, 'ATA', o + 4).potencial).toBe(j.ficha.potencial)
+  })
+})
+
+describe('base da IA', () => {
+  it('sobe 2 garotos de 17-18 anos na posicao mais carente, com OVR pela divisao', () => {
+    const elenco: Posicao[] = ['GOL', 'GOL', 'ZAG', 'ZAG', 'ZAG', 'LAT', 'LAT', 'VOL', 'VOL', 'MEI', 'MEI', 'ATA', 'ATA', 'ATA', 'MEI', 'VOL', 'LAT', 'ZAG']
+    const jovens = jovensDaBaseIA(123, 1, 'clube-x', 'A', elenco)
+    expect(jovens).toHaveLength(BASE_DA_IA.porTemporada)
+    expect(jovens.map((j) => j.posicao)).toEqual(['GOL', 'LAT'])
+    for (const j of jovens) {
+      expect(j.idade).toBeGreaterThanOrEqual(17)
+      expect(j.idade).toBeLessThanOrEqual(18)
+      expect(j.overall).toBeGreaterThanOrEqual(BASE_DA_IA.ovr.A[0])
+      expect(j.overall).toBeLessThanOrEqual(BASE_DA_IA.ovr.A[1])
+      expect(j.potencial).toBeGreaterThan(j.overall)
+    }
+    expect(jovensDaBaseIA(123, 1, 'clube-x', 'A', elenco)).toEqual(jovens) // deterministico
+    const serieC = jovensDaBaseIA(123, 1, 'clube-x', 'C', elenco)
+    expect(Math.max(...serieC.map((j) => j.overall))).toBeLessThanOrEqual(BASE_DA_IA.ovr.C[1])
+  })
+
+  it('elenco cheio nao sobe ninguem', () => {
+    expect(jovensDaBaseIA(1, 1, 'c', 'B', Array<Posicao>(BASE_DA_IA.maxElenco).fill('MEI'))).toEqual([])
+    expect(jovensDaBaseIA(1, 1, 'c', 'B', Array<Posicao>(BASE_DA_IA.maxElenco - 1).fill('MEI'))).toHaveLength(1)
   })
 })

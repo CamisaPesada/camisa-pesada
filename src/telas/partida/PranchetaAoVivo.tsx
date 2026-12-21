@@ -15,6 +15,7 @@ import { CampinhoAoVivo } from './CampinhoAoVivo'
 import { ListaDoElenco, PainelDoJogador, type LinhaElenco } from './ElencoTatico'
 import { MarcacaoAoVivo } from './MarcacaoAoVivo'
 import { InstrucoesTaticas } from './OpcoesTaticas'
+import { DueloComNeblina, PainelPlanoDeJogo } from './PainelPlanoDeJogo'
 
 interface Props {
   motor: Motor
@@ -56,6 +57,10 @@ export function PranchetaAoVivo({ motor, lado, fichas, comandar, avisar, aberta,
   const linhasBanco: LinhaElenco[] = banco.map((j) => ({ jogador: j, vaga: null, energia: j.energia }))
   const escolhido = [...linhasCampo, ...linhasBanco].find((l) => l.jogador.id === selecionado) ?? null
   const leitura = lerPlano(tatica, perfilDoElenco(linhasCampo.map((l) => l.jogador)))
+  // Duelo tatico com neblina: o auxiliar le o plano do rival aos poucos (motor.leituraDoRival)
+  const rival = motor.tatica(lado === 0 ? 1 : 0)
+  const leituraRival = motor.leituraDoRival(lado)
+  const ajuste = motor.ajuste(lado)
 
   const executar = (c: Comando, ok: string) => {
     const motivo = comandar(c)
@@ -72,7 +77,13 @@ export function PranchetaAoVivo({ motor, lado, fichas, comandar, avisar, aberta,
   }
   const mudarTatica = (parcial: Partial<Tatica>) => {
     som.clique()
+    const antes = motor.ajuste(lado)
     comandar({ tipo: 'tatica', time: lado, tatica: parcial })
+    const depois = motor.ajuste(lado)
+    // Avisa na hora quando a troca custou ajuste (postura e de graca)
+    if (depois && (!antes || depois.pontos !== antes.pontos || depois.ate !== antes.ate)) {
+      setRetorno({ texto: `Plano novo: o time se ajusta até os ${depois.ate}' (−${String(depois.pontos).replace('.', ',')} em tudo).`, erro: false })
+    }
   }
   const clicar = (id: string) => {
     if (!selecionado || selecionado === id) {
@@ -150,8 +161,10 @@ export function PranchetaAoVivo({ motor, lado, fichas, comandar, avisar, aberta,
                   ))}
                 </select>
               </label>
-              <InstrucoesTaticas tatica={tatica} aoMudar={mudarTatica} />
+              <InstrucoesTaticas tatica={tatica} aoMudar={mudarTatica} treino={motor.treino(lado)} />
             </section>
+            <PainelPlanoDeJogo tatica={tatica} treino={motor.treino(lado)} ajuste={ajuste} aoVivo />
+            <DueloComNeblina tatica={tatica} rival={rival} leitura={leituraRival} />
             <section className="caixa-papel p-3" aria-label="Leitura do plano ao vivo">
               <h3 className="titulo-pixel !text-[20px] !text-tinta">Leitura do plano</h3>
               <ul className="mt-1 space-y-0.5 font-texto text-[13px]">

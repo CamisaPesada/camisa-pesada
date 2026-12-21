@@ -6,10 +6,12 @@ import { regiaoDaUf } from '../cidades'
 import { lerRegiao } from '../estadio/cenario'
 import { bonusMandante, sortearClima, type Clima } from '../estadio/clima'
 import { FORMACOES, type Formacao } from '../prancheta'
-import { escalarNaFormacao, melhorFormacao, type JogadorDisponivel } from './escalacao'
+import { escalarNaFormacao, melhorFormacao, rendimento, type JogadorDisponivel } from './escalacao'
 import { fichaEvoluida, fichaSintetica } from './jogador'
 import { TATICA_PADRAO, lerTatica, type Tatica } from './tatica'
+import { lerTreino } from './planoDeJogo'
 import { uniformesParecidos } from '../uniforme'
+import { condicaoDe, disponivelParaJogo } from '../temporada/condicao'
 import { AUXILIAR_PADRAO, type Auxiliar, type Batedores, type ContextoPartida, type JogadorPartida, type RegraTroca, type TimePartida } from './tipos'
 
 // ---------------------------------------------------------------- prancheta salva
@@ -73,11 +75,18 @@ export function lerPrancheta(valor: unknown): Prancheta {
 // ---------------------------------------------------------------- elenco do jogo
 
 /** Jogador da liga pronto para o motor (fichas reais congeladas; os outros ganham ficha sintetica). */
-export function jogadorParaPartida(j: Jogador, fichasReais: ReadonlyMap<string, FichaAtributos>): JogadorPartida {
+/**
+ * Jogador pronto para o motor. Jogo oficial: com a energia de agora e fora se lesionado ou suspenso.
+ * Amistoso: energia cheia e so os lesionados ficam fora (suspensao nao vale em amistoso).
+ */
+export function jogadorParaPartida(j: Jogador, fichasReais: ReadonlyMap<string, FichaAtributos>, jogo: 'oficial' | 'amistoso' = 'amistoso'): JogadorDisponivel {
   const real = j.realId ? fichasReais.get(j.realId) : undefined
   // Real: a ficha congelada, andando o que o OVR mudou nas viradas de temporada
   const ficha = real ? fichaEvoluida(real, j.posicao, j.overall) : fichaSintetica(j.id, j.posicao, j.overall)
-  return { id: j.id, nome: j.nome, posicao: j.posicao, ficha, tracos: j.tracos, energia: 100 }
+  const c = condicaoDe(j)
+  const oficial = jogo === 'oficial'
+  const indisponivel = oficial ? !disponivelParaJogo(c) : c.lesaoRodadas > 0
+  return { id: j.id, nome: j.nome, posicao: j.posicao, ficha, tracos: j.tracos, energia: oficial ? c.energia : 100, realId: j.realId, ...(indisponivel ? { indisponivel } : {}) }
 }
 
 /** O minimo para montar 11 e um banco em qualquer formacao (5-4-1 pede 3 ZAG e 2 LAT, 3-5-2 pede 3 MEI). */
@@ -88,11 +97,11 @@ export const OVR_GAROTO_DA_BASE = 50
  * Elenco curto (antes do Mercado, ou com lesoes) completa com Garotos da Base: assim o amistoso
  * sempre acontece, e o tecnico ve na hora o buraco que precisa tapar no Mercado.
  */
-export function completarComABase(clubeId: string, elenco: readonly JogadorPartida[]): JogadorPartida[] {
+export function completarComABase(clubeId: string, elenco: readonly JogadorDisponivel[]): JogadorDisponivel[] {
   const lista = [...elenco]
   let n = 1
   for (const [posicao, minimo] of Object.entries(MINIMO_JOGO) as [Posicao, number][]) {
-    for (let falta = minimo - lista.filter((j) => j.posicao === posicao).length; falta > 0; falta--) {
+    for (let falta = minimo - lista.filter((j) => j.posicao === posicao && !j.indisponivel).length; falta > 0; falta--) {
       const id = `base-${clubeId}-${posicao}-${n}`
       lista.push({ id, nome: `Garoto da Base ${n}`, posicao, ficha: fichaSintetica(id, posicao, OVR_GAROTO_DA_BASE), tracos: [], energia: 100 })
       n++
@@ -134,19 +143,26 @@ export function taticaDaIA(elenco: readonly JogadorPartida[], forcaPropria: numb
 /** Os 11 do plano A: a escalacao salva quando ainda vale (todos no elenco), senao a automatica. */
 export function titularesDaPrancheta(elenco: readonly JogadorDisponivel[], prancheta: Prancheta): { titulares: JogadorPartida[]; reservas: JogadorPartida[] } {
   const formacao: Formacao = prancheta.planos[0].formacao
+  const vagas = FORMACOES[formacao]
   const porId = new Map(elenco.filter((j) => !j.indisponivel).map((j) => [j.id, j]))
-  const salvos = prancheta.titulares?.map((id) => porId.get(id))
-  if (salvos && salvos.every((j): j is JogadorDisponivel => j !== undefined)) {
-    const usados = new Set(salvos.map((j) => j.id))
-    const resto = escalarNaFormacao(elenco.filter((j) => !usados.has(j.id)), formacao)
-    // O banco: os que sobraram, com um goleiro reserva primeiro
-    const reservas = [...resto.titulares, ...resto.reservas]
-    const gol = reservas.find((j) => j.posicao === 'GOL')
-    const banco = gol ? [gol, ...reservas.filter((j) => j !== gol)] : reservas
-    return { titulares: salvos, reservas: banco.slice(0, 9) }
-  }
-  const { titulares, reservas } = escalarNaFormacao(elenco, formacao)
-  return { titulares, reservas }
+  const salvos = prancheta.titulares?.length === vagas.length ? prancheta.titulares.map((id) => porId.get(id) ?? null) : null
+  // Sem os 11 salvos (ou so com 1 ou 2 que sobraram): escalacao automatica
+  if (!salvos || salvos.filter((j) => j !== null).length < 6) return escalarNaFormacao(elenco, formacao)
+  // Lesionado ou suspenso fica fora: a vaga dele vai para o melhor disponivel naquela posicao
+  const usados = new Set(salvos.filter((j): j is JogadorDisponivel => j !== null).map((j) => j.id))
+  const titulares = salvos.map((j, i) => {
+    if (j) return j
+    const melhor = [...porId.values()].filter((x) => !usados.has(x.id)).sort((a, b) => rendimento(b, vagas[i].posicao) - rendimento(a, vagas[i].posicao) || (a.id < b.id ? -1 : 1))[0]
+    if (melhor) usados.add(melhor.id)
+    return melhor ?? null
+  })
+  const escalados = titulares.filter((j): j is JogadorDisponivel => j !== null)
+  const resto = escalarNaFormacao(elenco.filter((j) => !usados.has(j.id)), formacao)
+  // O banco: os que sobraram, com um goleiro reserva primeiro
+  const reservas = [...resto.titulares, ...resto.reservas]
+  const gol = reservas.find((j) => j.posicao === 'GOL')
+  const banco = gol ? [gol, ...reservas.filter((j) => j !== gol)] : reservas
+  return { titulares: escalados, reservas: banco.slice(0, 9) }
 }
 
 // ---------------------------------------------------------------- cores e contexto
@@ -215,6 +231,7 @@ export function montarTime(clube: Clube, elenco: readonly JogadorPartida[], opco
     arquetipo: clube.arquetipo,
     moral: clube.moral,
     entrosamento: clube.entrosamento,
+    treino: clube.treino ? lerTreino(clube.treino) : null,
     planos,
     titulares,
     reservas,

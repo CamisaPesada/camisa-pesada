@@ -17,6 +17,7 @@
 // forma do dia (Regularidade, Irregular), moral, entrosamento, familiaridade com a posicao, mando,
 // clima, gramado, tracos RPG, cartas de Grito Tatico e prelecao do intervalo.
 // Deterministico (Regra R2): mesma seed + mesmos comandos nos mesmos minutos = mesmo jogo.
+import { BICHO_DOBRADO, CALDEIRAO } from '../temporada/preJogo'
 import type { Posicao } from '../../tipos/dominio'
 import { FUNCOES_DA_POSICAO, forcaNaFuncao, type AtributoVisivel } from '../atributos'
 import { climaForte } from '../estadio/clima'
@@ -44,7 +45,8 @@ import {
   type EscolhaBatedor,
   type EscolhaGoleiro,
 } from './penaltis'
-import { EFEITOS_TATICA, NOME_POSTURA, lerTatica, type Tatica } from './tatica'
+import { encaixeDoPlano, LEITURA, nivelDaLeitura, PECAS_LIDAS, pontosDoTreino, ritmoDeLeitura, treinoDaIA, type LeituraDoRival, type PecaLida, type TreinoTatico } from './planoDeJogo'
+import { EFEITOS_TATICA, lerConfronto, lerTatica, melhorResposta, NOME_ESTILO, NOME_FOCO, NOME_LINHA, NOME_MARCACAO, NOME_POSTURA, vantagemNoConfronto, type Tatica } from './tatica'
 import type {
   Batedores,
   Acao,
@@ -64,6 +66,7 @@ import type {
   TimePartida,
   TipoEvento,
 } from './tipos'
+import { bonusDaFesta, EVENTOS_ESPECIAIS, type EfeitoEspecialAoVivo, type EscolhaApagao } from './eventosEspeciais'
 
 /** Todos os numeros do motor (calibrados por src/lib/motor/calibracao.test.ts). */
 export const BALANCEAMENTO_MOTOR = {
@@ -72,8 +75,10 @@ export const BALANCEAMENTO_MOTOR = {
   /** Inclinacao dos duelos decisivos (cruzamento, bola aerea, enfiada, drible na area): o especialista pesa mais. */
   kDecisivo: 0.042,
   saida: { base: 0.85, k: 0.034 },
-  progressao: { base: 0.5 },
-  criacao: { cruzamento: 0.6, enfiada: 0.38, drible: 0.45, longe: 0.8 },
+  /** ladoLivre: pelos lados ha menos gente; quem progride aberto ganha ate N pontos (vaga na linha lateral). */
+  progressao: { base: 0.5, ladoLivre: 4 },
+  /** areaCheiaNasPontas: no estilo Pelas Pontas chega mais gente na area para o cruzamento (pontos no cabeceio). */
+  criacao: { cruzamento: 0.6, enfiada: 0.38, drible: 0.45, longe: 0.8, areaCheiaNasPontas: 6 },
   aereo: { base: 0.55 },
   contra: { base: 0.24, roubadaAlta: 0.62 },
   xg: { cabeca: 0.15, enfiada: 0.24, drible: 0.14, longe: 0.03, contra: 0.21, roubadaAlta: 0.2, falta: 0.052, escanteio: 0.064, rebote: 0.11 },
@@ -87,13 +92,26 @@ export const BALANCEAMENTO_MOTOR = {
   /** visitanteClimaForte: em chuva pesada ou neblina o visitante (fora do seu clima) cansa 10% mais (Secao 3, Fator Casa). */
   energia: { porMinuto: 0.45, fisico: 0.005, tecnico: 0.0025, solDia: 1.08, visitanteClimaForte: 1.1 },
   lesao: { porMinuto: 0.00007, gramadoRuim: 2, canelaDeVidro: 2, cansado: 1.5 },
-  moral: { gol: 3, golSofrido: 3, pontosPorDez: 0.6 },
+  moral: { gol: 3, golSofrido: 3, pontosPorDez: 1 },
   /** Capitao com esta lideranca (ou mais) vale como Lider de Vestiario depois de gol sofrido. */
   capitao: { lideranca: 65 },
+  /** Goleiro: Jogo com os Pes ajuda a sair jogando; Reposicao com as Maos puxa o contra-ataque depois da defesa. */
+  goleiro: { pesNaSaida: 0.12, reposicaoContra: 0.08, reposicaoPorPonto: 0.004 },
   entrosamento: { pontosPorDez: 1 },
   /** Pontos que o Copeiro ganha em mata-mata e classicos / perde contra o Z4. */
   copero: { grande: 3, contraZona: -2 },
-  carta: { duracao: 10, cargasPorTempo: 3, blitz: 6, anular: 8, chuveirinho: 3, ceraSemLance: 0.35 },
+  /**
+   * Cartas de grito (10 minutos cada). Blitz: +pressao, +ataque e o time fica exposto atras; Chuveirinho:
+   * cruza muito mais e ganha nas bolas altas; Anular: o craque rival perde pontos em tudo e recebe menos a
+   * bola; Cera: vencendo, o tempo passa sem lance.
+   */
+  carta: { duracao: 10, cargasPorTempo: 3, blitz: 12, blitzAtaque: 13, blitzExposto: 4, anular: 30, anularBola: 0.6, chuveirinho: 16, chuveirinhoCruzar: 10, chuveirinhoAtaque: 8, ceraSemLance: 0.45 },
+  /**
+   * Custo de trocar o plano (estilo, linha, marcacao, foco ou formacao) com a bola rolando: o time se
+   * reorganiza e perde `pontos` em tudo por `minutos`; trocas seguidas somam ate o `teto`. No vestiario
+   * (intervalo) custa a metade; antes do apito e de graca. Postura e cartas nao custam.
+   */
+  trocaDePlano: { pontos: 3, minutos: 10, teto: 6, noIntervalo: 0.5 },
   /**
    * Marcacao individual (Prancheta ao vivo). O marcado perde pontos em tudo (o marcador bom tira mais) e
    * recebe menos a bola; em troca o marcador deixa a zona dele (vale menos na defesa do setor) e cansa mais.
@@ -118,6 +136,14 @@ export const BALANCEAMENTO_MOTOR = {
 } as const
 
 const B = BALANCEAMENTO_MOTOR
+
+/** Nome de uma peca lida do plano para a narracao ("Contra-ataque", "linha alta"...). */
+function nomeDaPecaLida(p: PecaLida, v: string): string {
+  if (p === 'estilo') return NOME_ESTILO[v as keyof typeof NOME_ESTILO] ?? v
+  if (p === 'linha') return `linha ${(NOME_LINHA[v as keyof typeof NOME_LINHA] ?? v).toLowerCase()}`
+  if (p === 'marcacao') return `marcação ${(NOME_MARCACAO[v as keyof typeof NOME_MARCACAO] ?? v).toLowerCase()}`
+  return `foco ${(NOME_FOCO[v as keyof typeof NOME_FOCO] ?? v).toLowerCase()}`
+}
 
 // ---------------------------------------------------------------- estado interno
 
@@ -168,6 +194,8 @@ interface TimeVivo {
   regrasUsadas: Set<number>
   /** Marcacao individual que este time faz num jogador do rival (so neste jogo). */
   marcacao: MarcacaoIndividual | null
+  /** Apagao do Refletor: o que o tecnico escolheu (null = ainda nao escolheu). */
+  escolhaApagao: EscolhaApagao | null
 }
 
 export type Fase =
@@ -200,6 +228,8 @@ export interface EstadoVisivel {
   bola: Ponto
   disputa: Disputa | null
   penaltiPendente: PenaltiPendente | null
+  /** Evento Aleatorio de Partida valendo agora (null = nenhum). */
+  especial: EfeitoEspecialAoVivo | null
 }
 
 export interface Motor {
@@ -215,6 +245,14 @@ export interface Motor {
   emCampo(time: Lado): ReadonlyArray<Readonly<EmCampoPublico>>
   banco(time: Lado): readonly JogadorPartida[]
   tatica(time: Lado): Tatica
+  /** O que o auxiliar deste time ja leu do plano do rival (neblina tatica). */
+  leituraDoRival(time: Lado): LeituraDoRival
+  /** Time se reorganizando depois de trocar o plano: pontos a menos em tudo e ate que minuto (null = nada). */
+  ajuste(time: Lado): { pontos: number; ate: number } | null
+  /** Pontos em tudo pelo encaixe do plano na formacao e pelo treino do plano (estilo da casa). */
+  planoDeJogo(time: Lado): { encaixe: number; treino: number }
+  /** Treino (estilo da casa) com que o time entrou em campo (null = sem historico). */
+  treino(time: Lado): TreinoTatico | null
   /** Capitao e batedores valendo agora (a Prancheta ao vivo muda so para este jogo). */
   batedores(time: Lado): Batedores
   /** Marcacao individual que o time faz agora (null = nenhuma). */
@@ -241,6 +279,10 @@ export interface EmCampoPublico {
   nota: number
   gols: number
   familiaridade: number
+  /** Jogador real: id na base real (a tela mostra o lado de campo). */
+  realId: string | null
+  /** Evento Churrasco: passou mal (icone de nausea). */
+  enjoado: boolean
   /** Ponto do jogador no campo absoluto (para desenhar). */
   ponto: Ponto
 }
@@ -376,12 +418,75 @@ export function criarMotor(times: [TimePartida, TimePartida], ctx: ContextoParti
     return {
       base, tatica, emCampo, banco: [...base.reservas], todos, moral: limitar(base.moral, 0, 100),
       subsFeitas: 0, paradas: 0, paradaNoMinuto: -1, cartas: [], cargasUsadas: [0, 0], prelecao: null, stats: novaStats(),
-      escolhaBatedor: null, escolhaGoleiro: null, ordemPenaltis: null, regrasUsadas: new Set(), marcacao: null,
+      escolhaBatedor: null, escolhaGoleiro: null, ordemPenaltis: null, regrasUsadas: new Set(), marcacao: null, escolhaApagao: null,
     }
   }
   const t: [TimeVivo, TimeVivo] = [montarTime(times[0], 0), montarTime(times[1], 1)]
   const outro = (l: Lado): Lado => (l === 0 ? 1 : 0)
+
+  // ------------------------------------------------------------ plano de jogo (travas do counter)
+  // Estilo da casa: o tecnico usa o treino salvo do clube; a IA treinou o proprio plano.
+  const treinos = ([0, 1] as const).map((l) => times[l].treino ?? (times[l].controle === 'ia' ? treinoDaIA(t[l].tatica) : null))
+  const pontosPlano: [number, number] = [0, 0]
+  const recalcularPlano = (l: Lado) => {
+    pontosPlano[l] = encaixeDoPlano(t[l].tatica).pontos + pontosDoTreino(treinos[l], t[l].tatica)
+  }
+  recalcularPlano(0)
+  recalcularPlano(1)
+  /** Time se reorganizando depois de trocar o plano. */
+  const ajuste: [{ pontos: number; ate: number } | null, { pontos: number; ate: number } | null] = [null, null]
+  const ajusteAgora = (l: Lado) => {
+    const a = ajuste[l]
+    return a && minuto < a.ate ? a : null
+  }
+  /** Minuto em que cada peca do plano de cada time mudou pela ultima vez (a leitura do rival recomeca). */
+  const mudouEm = ([0, 1] as const).map(() => Object.fromEntries(PECAS_LIDAS.map((p) => [p, 0])) as Record<PecaLida, number>)
+  const ritmoLeitura = ([0, 1] as const).map((l) => {
+    const xi = t[l].emCampo
+    const decisao = xi.length ? xi.reduce((s2, p) => s2 + p.j.ficha.decisaoTatica, 0) / xi.length : 60
+    return ritmoDeLeitura({ olheiro: times[l].arquetipo === 'olheiro', rivalTreinoSecreto: !!ctx.treinoSecreto?.[outro(l)], decisaoTaticaMedia: decisao })
+  })
+  /** O que o auxiliar do time `o` ja leu do plano do rival. */
+  const leituraDoRival = (o: Lado): LeituraDoRival => {
+    const r2 = outro(o)
+    const tr = t[r2].tatica
+    const pecas = Object.fromEntries(
+      PECAS_LIDAS.map((p) => {
+        const vendo = minuto - mudouEm[r2][p]
+        const nivel = nivelDaLeitura(vendo, ritmoLeitura[o])
+        const alvo = nivel === 'oculto' ? LEITURA.palpite : LEITURA.certeza
+        return [p, { nivel, valor: nivel === 'oculto' ? null : tr[p], faltam: nivel === 'certeza' ? 0 : Math.max(1, Math.ceil(alvo * ritmoLeitura[o] - vendo)) }]
+      }),
+    ) as LeituraDoRival['pecas']
+    return { formacao: tr.formacao, postura: tr.postura, pecas }
+  }
+  /** Pecas do plano rival que o auxiliar ainda nao confirmou. */
+  const naoConfirmadas = (o: Lado): PecaLida[] => {
+    const l2 = leituraDoRival(o)
+    return PECAS_LIDAS.filter((p) => l2.pecas[p].nivel !== 'certeza')
+  }
+  const confirmadasAntes: [Set<PecaLida>, Set<PecaLida>] = [new Set(), new Set()]
   const ativos = (l: Lado) => t[l].emCampo.filter((p) => !p.expulso && !p.saiu && !p.lesionado)
+
+  // ------------------------------------------------------------ evento aleatorio de partida
+  // Festa e churrasco que o tecnico recusou nao acontecem em campo; apagao e caramelo vem sempre aceitos.
+  const EV = EVENTOS_ESPECIAIS
+  const especial = ctx.eventoEspecial?.aceito ? ctx.eventoEspecial : null
+  // Gerador proprio: os sorteios do evento nao mexem no gerador do jogo antes do evento acontecer
+  const rngEv = criarRng(hashSeed(ctx.seed, 'evento_especial', 'motor'))
+  const enjoados = new Set<string>()
+  let romarioId: string | null = null
+  let intoxicou = false
+  let apagao: { pendente: boolean; escolha: EscolhaApagao | null; ate: number } | null = null
+  /** Cachorro em campo: o show (segundosNaTela) e dividido em trechos, 1 por minuto, com o relogio correndo. */
+  let caramelo: { ate: number; trecho: number } | null = null
+  let bencaoRestante = 0
+  /** O time do tecnico decidiu pressionar no escuro e o apagao ainda dura. */
+  const pressionandoNoEscuro = (l: Lado) => !!apagao && !apagao.pendente && apagao.escolha === 'pressionar' && minuto <= apagao.ate && especial?.lado === l
+  /** O tecnico mandou esfriar: o rival dele fica sem os bonus de ataque enquanto dura o escuro. */
+  const ataqueApagado = (l: Lado) => !!apagao && !apagao.pendente && apagao.escolha === 'esfriar' && minuto <= apagao.ate && especial !== null && especial.lado !== l
+  const escuro = () => !!apagao && (apagao.pendente || minuto <= apagao.ate)
+  const carameloEmCampo = () => !!caramelo && minuto <= caramelo.ate
 
   // ------------------------------------------------------------ marcacao individual
   const MI = B.marcacaoIndividual
@@ -411,7 +516,7 @@ export function criarMotor(times: [TimePartida, TimePartida], ctx: ContextoParti
     return a.find((p) => p.vaga.posicao === 'GOL') ?? a[0] ?? t[l].emCampo[0]
   }
   const metade = (): 0 | 1 => (fase === 'primeiro_tempo' || fase === 'pre_jogo' || fase === 'prorrogacao_1' ? 0 : 1)
-  const cartaAtiva = (l: Lado, c: CartaTatica) => t[l].cartas.some((x) => x.carta === c && x.ate >= minuto)
+  const cartaAtiva = (l: Lado, c: CartaTatica) => t[l].cartas.some((x) => x.carta === c && x.ate >= minuto) && !((c === 'blitz' || c === 'chuveirinho') && ataqueApagado(l))
 
   // ------------------------------------------------------------ roteiro da transmissao
 
@@ -518,8 +623,11 @@ export function criarMotor(times: [TimePartida, TimePartida], ctx: ContextoParti
   const bonusTime = (l: Lado): number => {
     const tv = t[l]
     let b = ((tv.moral - 70) / 10) * B.moral.pontosPorDez + ((tv.base.entrosamento - 50) / 10) * B.entrosamento.pontosPorDez
-    if (l === 0) b += ctx.bonusMandante * 65
+    if (l === 0 && !ataqueApagado(l)) b += ctx.bonusMandante * 65
     if (metade() === 1 && tv.prelecao === 'corrigir') b += 1
+    b += pontosPlano[l]
+    const aj = ajusteAgora(l)
+    if (aj) b -= aj.pontos
     return b
   }
 
@@ -534,11 +642,20 @@ export function criarMotor(times: [TimePartida, TimePartida], ctx: ContextoParti
     }
     if (ctx.importancia !== 'normal') v += (p.j.ficha.jogosGrandes - 50) / 10
     if (ATRIBUTOS_FISICOS.has(a)) v += B.gramadoFisico[ctx.gramado] ?? 0
+    // Ritual Bicho Dobrado: o elenco voa no 1o tempo
+    if (ctx.bichoDobrado?.[p.time] && BICHO_DOBRADO.atributos.includes(a)) v *= 1 + BICHO_DOBRADO.bonus
+    // Ritual Caldeirao Lotado: a torcida engole o visitante no 1o tempo
+    if (ctx.caldeirao && p.time === 1 && metade() === 0) v -= CALDEIRAO.pontos
     // Anular craque: o melhor do rival fica marcado de perto
     if (cartaAtiva(outro(p.time), 'anular_craque') && craqueAnulado[outro(p.time)] === p.j.id) v -= B.carta.anular
     // Marcacao individual: o marcado joga com alguem colado nele o jogo todo
     const m = marcadoPor(p)
     if (m) v -= perdaDoMarcado(m)
+    // Apagao: pressao no escuro dobra marcacao e desarme
+    if ((a === 'marcacao' || a === 'desarme') && pressionandoNoEscuro(p.time)) v *= EV.apagao.pressionar.fator
+    // Modo Romario 94: o centroavante passeia (mas na area e fatal: ver finalizar)
+    if (p.j.id === romarioId && (a === 'velocidade' || a === 'aceleracao' || a === 'agilidade' || a === 'resistencia')) v *= EV.churrasco.romario.lentidao
+    if (p.j.id === romarioId && (a === 'finalizacao' || a === 'compostura')) v = Math.max(v, EV.churrasco.romario.finalizacao)
     return v
   }
   const craqueAnulado: [string | null, string | null] = [null, null]
@@ -553,12 +670,14 @@ export function criarMotor(times: [TimePartida, TimePartida], ctx: ContextoParti
   const chuvaNaPosse = (l: Lado) => (t[l].tatica.estilo !== 'posse' ? 0 : ctx.clima.tempo === 'chuvaPesada' ? -5 : ctx.clima.tempo === 'chuva' ? -2 : 0)
 
   // Composicoes de atributos (cada uma e uma media ponderada de atributos efetivos)
-  const construir = (p: EmCampo) => 0.35 * at(p, 'passeCurto') + 0.2 * at(p, 'dominio') + 0.15 * at(p, 'compostura') + 0.15 * at(p, 'visaoDeJogo') + 0.15 * at(p, 'tecnica') + climaPasse() + gramadoPasse()
-  const pressionar = (p: EmCampo) => 0.3 * at(p, 'desarme') + 0.2 * at(p, 'antecipacao') + 0.2 * at(p, 'aceleracao') + 0.15 * at(p, 'agressividade') + 0.15 * at(p, 'trabalhoEmEquipe')
+  // Decisao Tatica (escolher a hora de tocar e de segurar) entra na construcao e na cobertura; Raca
+  // (brigar por cada bola) entra na pressao e no desarme
+  const construir = (p: EmCampo) => 0.3 * at(p, 'passeCurto') + 0.2 * at(p, 'dominio') + 0.15 * at(p, 'compostura') + 0.15 * at(p, 'visaoDeJogo') + 0.1 * at(p, 'tecnica') + 0.1 * at(p, 'decisaoTatica') + climaPasse() + gramadoPasse()
+  const pressionar = (p: EmCampo) => 0.3 * at(p, 'desarme') + 0.2 * at(p, 'antecipacao') + 0.2 * at(p, 'aceleracao') + 0.1 * at(p, 'agressividade') + 0.1 * at(p, 'trabalhoEmEquipe') + 0.1 * at(p, 'raca')
   const passar = (p: EmCampo) => 0.35 * at(p, 'passeCurto') + 0.3 * at(p, 'visaoDeJogo') + 0.2 * at(p, 'passeLongo') + 0.15 * at(p, 'tecnica') + climaPasse() + gramadoPasse()
   const driblar = (p: EmCampo) => 0.4 * at(p, 'drible') + 0.2 * at(p, 'aceleracao') + 0.15 * at(p, 'agilidade') + 0.15 * at(p, 'dominio') + 0.1 * at(p, 'equilibrio') + gramadoPasse()
-  const bloquear = (p: EmCampo) => 0.3 * at(p, 'marcacao') + 0.25 * at(p, 'posicionamento') + 0.2 * at(p, 'desarme') + 0.15 * at(p, 'antecipacao') + 0.1 * at(p, 'concentracao')
-  const desarmar = (p: EmCampo) => 0.35 * at(p, 'desarme') + 0.2 * at(p, 'velocidade') + 0.15 * at(p, 'agilidade') + 0.15 * at(p, 'antecipacao') + 0.15 * at(p, 'forcaFisica')
+  const bloquear = (p: EmCampo) => 0.3 * at(p, 'marcacao') + 0.2 * at(p, 'posicionamento') + 0.2 * at(p, 'desarme') + 0.1 * at(p, 'antecipacao') + 0.1 * at(p, 'concentracao') + 0.1 * at(p, 'decisaoTatica')
+  const desarmar = (p: EmCampo) => 0.35 * at(p, 'desarme') + 0.2 * at(p, 'velocidade') + 0.15 * at(p, 'agilidade') + 0.1 * at(p, 'antecipacao') + 0.1 * at(p, 'forcaFisica') + 0.1 * at(p, 'raca')
   const cruzar = (p: EmCampo) => 0.6 * at(p, 'cruzamento') + 0.2 * at(p, 'tecnica') + 0.2 * at(p, 'visaoDeJogo') + climaPasse()
   const aereoAtk = (p: EmCampo) => 0.45 * at(p, 'cabeceio') + 0.3 * at(p, 'impulsao') + 0.15 * at(p, 'forcaFisica') + 0.1 * at(p, 'posicionamento')
   const aereoDef = (p: EmCampo) => 0.4 * at(p, 'cabeceio') + 0.25 * at(p, 'impulsao') + 0.2 * at(p, 'forcaFisica') + 0.15 * at(p, 'posicionamento')
@@ -571,6 +690,8 @@ export function criarMotor(times: [TimePartida, TimePartida], ctx: ContextoParti
       const principal = tipo === 'falta' ? at(p, 'cobrancaDeFalta') : at(p, 'chuteDeLonge')
       return 0.6 * principal + 0.2 * at(p, 'tecnica') + 0.2 * at(p, 'compostura')
     }
+    // Modo Romario 94: dentro da area a finalizacao e a frieza vao ao maximo
+    if (p.j.id === romarioId) return 0.75 * EV.churrasco.romario.finalizacao + 0.15 * at(p, 'tecnica') + 0.1 * at(p, 'equilibrio')
     return 0.5 * at(p, 'finalizacao') + 0.25 * at(p, 'compostura') + 0.15 * at(p, 'tecnica') + 0.1 * at(p, 'equilibrio')
   }
   const defender = (g: EmCampo, tipo: TipoChute) => {
@@ -597,18 +718,34 @@ export function criarMotor(times: [TimePartida, TimePartida], ctx: ContextoParti
   const numeros = (l: Lado, atacando: boolean) =>
     ativos(l).reduce((s, p) => s + (atacando ? pesoAtaque(p.vaga, t[l].tatica) : pesoDefesa(p.vaga) * (1 + postura(l).defesa * 0.03) * (ehMarcador(p) ? ((marcacaoValendo(l)?.marcadores.length ?? 1) > 1 ? MI.zonaDobrada : MI.zonaDoMarcador) : 1)), 0)
   /** Vantagem do ataque pelos numeros: mais gente atacando que defendendo. */
-  const superioridade = (atk: Lado) => 2 * (numeros(atk, true) - REF.ataque) - 2 * (numeros(outro(atk), false) - REF.defesa)
+  const superioridade = (atk: Lado) => {
+    const v = 2 * (numeros(atk, true) - REF.ataque) - 2 * (numeros(outro(atk), false) - REF.defesa)
+    return ataqueApagado(atk) ? Math.min(0, v) : v
+  }
 
-  const postura = (l: Lado) => EFEITOS_TATICA.postura[t[l].tatica.postura]
+  const postura = (l: Lado) => {
+    const p = EFEITOS_TATICA.postura[t[l].tatica.postura]
+    // Apagao, esfriar: o rival perde os bonus de ataque e ainda joga travado (-6, como um time recuado sem a defesa extra)
+    if (ataqueApagado(l)) return { ...p, ataque: Math.min(p.ataque, 0) + EV.apagao.esfriar.ataqueRival }
+    return p
+  }
   const marcacao = (l: Lado) => EFEITOS_TATICA.marcacao[t[l].tatica.marcacao]
+  /** Duelo tatico (pedra, papel e tesoura): pontos do plano de quem ataca contra o plano de quem defende. */
+  /** Impulso das cartas de grito nos duelos do ataque (Blitz e Chuveirinho empurram; Blitz do rival expoe). */
+  const impulsoDaCarta = (l: Lado) =>
+    (cartaAtiva(l, 'blitz') ? B.carta.blitzAtaque : 0) + (cartaAtiva(outro(l), 'blitz') ? B.carta.blitzExposto : 0) + (cartaAtiva(l, 'chuveirinho') ? B.carta.chuveirinhoAtaque : 0)
+  const confronto = (l: Lado) => vantagemNoConfronto(t[l].tatica, t[outro(l)].tatica) + impulsoDaCarta(l)
   const linha = (l: Lado) => EFEITOS_TATICA.linha[t[l].tatica.linha]
   const estilo = (l: Lado) => EFEITOS_TATICA.estilo[t[l].tatica.estilo]
-  const raca = (l: Lado) => (metade() === 1 && t[l].prelecao === 'cobrar_raca' ? 2 : 0)
+  const raca = (l: Lado) => (metade() === 1 && t[l].prelecao === 'cobrar_raca' && !ataqueApagado(l) ? 2 : 0)
 
   /** O marcado de perto recebe menos a bola (o time procura quem esta livre). */
   const fatorMarcado = (p: EmCampo) => {
     const m = marcadoPor(p)
-    return !m ? 1 : m.marcadores.length > 1 ? MI.bolaNoMarcadoDobrado : MI.bolaNoMarcado
+    const mi = !m ? 1 : m.marcadores.length > 1 ? MI.bolaNoMarcadoDobrado : MI.bolaNoMarcado
+    // Carta Anular Craque do rival: o craque tambem recebe menos a bola
+    const anulado = cartaAtiva(outro(p.time), 'anular_craque') && craqueAnulado[outro(p.time)] === p.j.id
+    return mi * (anulado ? 1 - B.carta.anularBola : 1)
   }
   const escolherPortador = (l: Lado, peso: (p: EmCampo) => number) => sortearPonderado(rng, ativos(l).filter((p) => p.vaga.posicao !== 'GOL'), (p) => peso(p) * fatorMarcado(p))
   /** Marcador do rival mais perto do portador (lados espelhados) e com o peso do setor. */
@@ -681,6 +818,17 @@ export function criarMotor(times: [TimePartida, TimePartida], ctx: ContextoParti
     const noAlvo = limitar(B.noAlvoBase + (q - 65) * 0.006, 0.2, 0.85)
     const s = rng.proximo()
     const frase: Frase = tipo === 'cabeca' || tipo === 'escanteio' ? 'golCabeca' : longe ? (tipo === 'falta' ? 'golFalta' : 'golLonge') : tipo === 'contra' ? 'golContra' : assist ? 'golAssist' : 'gol'
+    // Bencao do Caramelo: a trave do tecnico segura as proximas bolas do rival que seriam gol
+    if (s < xg && bencaoRestante > 0 && especial && l !== especial.lado) {
+      bencaoRestante--
+      atirador.nota -= 0.05
+      gravarChute(atirador, l, cabeca, rngV.chance(0.3) ? 'travessao' : 'trave')
+      const fimDaBencao = bencaoRestante === 0 ? 'Foi a última: a poça secou e a sorte acabou.' : `Ainda ${bencaoRestante === 1 ? 'resta 1 bola salva' : `restam ${bencaoRestante} bolas salvas`} pela Bênção.`
+      const trave = evento('trave', l, `Na trave! ${atirador.j.nome} já comemorava, mas a bola explode na trave abençoada pelo caramelo e volta para o campo. ${fimDaBencao}`, atirador, null, pt)
+      trave.especial = 'bencao_trave'
+      trave.bencaoRestante = bencaoRestante
+      return
+    }
     if (s < xg) {
       st.noAlvo++
       gravarChute(atirador, l, cabeca, 'gol')
@@ -695,7 +843,10 @@ export function criarMotor(times: [TimePartida, TimePartida], ctx: ContextoParti
       gravarChute(atirador, l, cabeca, 'defesa')
       evento('defesa', l, dizer('defesa', { jogador: atirador.j.nome, outro: g.j.nome }), atirador, g, pt)
       if (rng.chance(B.escanteio.aposDefesa)) escanteio(l)
-      else if (rng.chance(0.08 * (1 - (at(g, 'encaixe') - 50) / 100))) {
+      else if (rng.chance(limitar(B.goleiro.reposicaoContra + (at(g, 'reposicaoComAsMaos') - 60) * B.goleiro.reposicaoPorPonto, 0, 0.3))) {
+        // Reposicao com as Maos: o goleiro encaixa e lanca o contra-ataque na hora
+        contraAtaque(outro(l))
+      } else if (rng.chance(0.08 * (1 - (at(g, 'encaixe') - 50) / 100))) {
         // Rebote: o goleiro solta a bola
         const r = escolherPortador(l, (p) => pesoAtaque(p.vaga, t[l].tatica) * at(p, 'antecipacao'))
         if (r) {
@@ -718,7 +869,13 @@ export function criarMotor(times: [TimePartida, TimePartida], ctx: ContextoParti
 
   const cartao = (faltoso: EmCampo, chanceExtra = 1) => {
     const l = faltoso.time
-    const agr = faltoso.j.ficha.agressividade / 60
+    // Apagao: no escuro o juiz nao perdoa quem pressiona (cada falta pode ser vermelho direto)
+    if (pressionandoNoEscuro(l) && rng.chance(EV.apagao.pressionar.vermelhoNaFalta)) {
+      expulsar(faltoso, 'vermelho')
+      return
+    }
+    // Classico: nervos a flor da pele, o juiz puxa mais cartao (+20%)
+    const agr = (faltoso.j.ficha.agressividade / 60) * (ctx.importancia === 'classico' ? 1.2 : 1)
     if (rng.chance(B.falta.vermelhoDireto * agr)) {
       expulsar(faltoso, 'vermelho')
       return
@@ -893,7 +1050,7 @@ export function criarMotor(times: [TimePartida, TimePartida], ctx: ContextoParti
       bola = pontoAtaque(l, alvo.vaga.x, 70)
       tocar(abrirJogada(l), lancador)
       tocar(lancador, alvo, bola, true)
-      const ataque = 0.4 * lancar(lancador) + 0.6 * Math.max(aereoAtk(alvo), arrancar(alvo) - 4) + linha(d).espacoNasCostas * 0.5
+      const ataque = 0.4 * lancar(lancador) + 0.6 * Math.max(aereoAtk(alvo), arrancar(alvo) - 4) + linha(d).espacoNasCostas * 0.5 + confronto(l)
       if (!rng.chance(chanceDuelo(ataque, aereoDef(marcador), 0.45))) {
         marcador.desarmes++
         t[d].stats.desarmes++
@@ -918,7 +1075,9 @@ export function criarMotor(times: [TimePartida, TimePartida], ctx: ContextoParti
     tocar(comBola, portador)
     const vPressao =
       pressionar(pressao) + marcacao(d).pressao + (cartaAtiva(d, 'blitz') ? B.carta.blitz : 0) + raca(d) + linha(d).posse * 0.5
-    const vSaida = construir(portador) + estilo(l).construcao + chuvaNaPosse(l)
+    // Goleiro bom com os pes vira mais uma opcao de passe contra a pressao (Jogo com os Pes)
+    const gk = goleiro(l)
+    const vSaida = construir(portador) + estilo(l).construcao + confronto(l) + chuvaNaPosse(l) + (gk ? (at(gk, 'jogoComOsPes') - 60) * B.goleiro.pesNaSaida : 0)
     if (!rng.chance(chanceDuelo(vSaida, vPressao, B.saida.base, B.saida.k))) {
       // Roubada no campo de ataque do rival: chance perigosa
       pressao.desarmes++
@@ -950,7 +1109,7 @@ export function criarMotor(times: [TimePartida, TimePartida], ctx: ContextoParti
     bola = pontoAtaque(l, meia.vaga.x, 55)
     tocar(portador, meia, bola)
     const viaDrible = driblar(meia) > passar(meia) + 2 || rng.chance(0.25)
-    const vAtk = (viaDrible ? driblar(meia) : passar(meia)) + postura(l).ataque + estilo(l).construcao * 0.5 + superioridade(l) * 0.5 + raca(l)
+    const vAtk = (viaDrible ? driblar(meia) : passar(meia)) + postura(l).ataque + estilo(l).construcao * 0.5 + superioridade(l) * 0.5 + raca(l) + largura(meia.vaga) * B.progressao.ladoLivre + confronto(l)
     const vDef = (viaDrible ? desarmar(bloqueador) : bloquear(bloqueador)) + postura(d).defesa + marcacao(d).roubo + (metade() === 1 && t[d].prelecao === 'corrigir' ? 3 : 0)
     if (!rng.chance(chanceDuelo(vAtk, vDef, B.progressao.base))) {
       bloqueador.desarmes++
@@ -973,9 +1132,15 @@ export function criarMotor(times: [TimePartida, TimePartida], ctx: ContextoParti
   const contraAtaque = (l: Lado) => {
     const d = outro(l)
     const bonus = estilo(l).transicao + linha(d).espacoNasCostas
+    // Cachorro Caramelo: invade na primeira bola roubada pelo rival do tecnico (o contra-ataque que ia
+    // nascer) e anula o lance. Antes do sorteio do contra-ataque: o evento sorteado sempre acontece.
+    if (especial?.id === 'caramelo' && !caramelo && l !== especial.lado && minuto >= 3) {
+      entraCaramelo()
+      return
+    }
     // So vira contra-ataque de verdade se houver espaco ou o time for de transicao
     // Quem perdeu a bola com o time todo no ataque (postura de risco) se expoe mais
-    if (!rng.chance(limitar((0.18 + bonus * 0.03) * postura(d).risco, 0.04, 0.6))) return
+    if (!rng.chance(limitar((0.18 + bonus * 0.03) * postura(d).risco * (t[d].tatica.estilo === 'posse' ? 1.15 : 1), 0.04, 0.6))) return
     const corredor = escolherPortador(l, (p) => pesoAtaque(p.vaga, t[l].tatica) * (arrancar(p) / 60) ** 3)
     if (!corredor) return
     const zagueiro = escolherMarcador(d, corredor, pesoDefesa)
@@ -983,7 +1148,8 @@ export function criarMotor(times: [TimePartida, TimePartida], ctx: ContextoParti
     const ladrao = portadorVisual && portadorVisual.time === l ? portadorVisual : corredor
     tocar(ladrao, corredor, bola)
     if (rng.chance(0.3)) evento('lance', l, dizer('contra', { time: t[l].base.nome, jogador: corredor.j.nome }), corredor, null, bola)
-    if (rng.chance(decisivo(arrancar(corredor) + bonus, cobrir(zagueiro) + postura(d).defesa * 0.5, B.contra.base))) {
+    // Time recuado contra-ataca com menos gente chegando (postura de ataque pesa 30%)
+    if (rng.chance(decisivo(arrancar(corredor) + bonus + postura(l).ataque * 0.3 + confronto(l), cobrir(zagueiro) + postura(d).defesa * 0.5, B.contra.base))) {
       conduzir(corredor, pontoAtaque(l, 40 + rngV.proximo() * 20, 84), zagueiro)
       finalizacao(l, corredor, null, 'contra', B.xg.contra)
     } else {
@@ -993,15 +1159,70 @@ export function criarMotor(times: [TimePartida, TimePartida], ctx: ContextoParti
     }
   }
 
+  const entraCaramelo = () => {
+    if (!especial) return
+    caramelo = { ate: minuto + EV.caramelo.minutos, trecho: 0 }
+    segura(null)
+    bola = { x: 50, y: 50 }
+    reinicio = null
+    // A Bencao vale desde a entrada: a transmissao precisa saber ja no 1o trecho que o caminho do
+    // cachorro vai ate a trave (senao ele entra pelo meio e "pula" para o gol). Ninguem chuta no show.
+    if (especial.bencao) bencaoRestante = EV.caramelo.bencao.defesas
+    const rival = t[outro(especial.lado)].base.nome
+    // Narracao antes da parada: aparece quando o cachorro entra (o evento e revelado no comeco da acao seguinte)
+    evento(
+      'especial',
+      especial.lado,
+      `Um cachorro caramelo invadiu o campo! Ele entra pela lateral, atravessa na frente do contra-ataque do ${rival} e o lance morre ali. Ninguém mais toca na bola: os jogadores correm em círculos atrás dele, o relógio segue correndo e a arquibancada vai à loucura.`,
+      null,
+      null,
+      bola,
+    ).especial = 'caramelo'
+    trechoDoCaramelo()
+  }
+
+  /**
+   * Proximo trecho do show do caramelo (1 por minuto): a bola fica parada e os jogadores correm atras
+   * do cachorro, mas o relogio do jogo segue (nada de jogo pausado, nem no amigo x amigo).
+   * Com a Bencao, ela e narrada (e o titulo aparece) no trecho em que ele chega na trave.
+   */
+  const trechoDoCaramelo = () => {
+    if (!especial || !caramelo) return
+    const C = EV.caramelo
+    const n = C.minutos
+    if (caramelo.trecho >= n) return
+    const de = caramelo.trecho / n
+    const ate = (caramelo.trecho + 1) / n
+    caramelo.trecho++
+    const pedaco = (a: number, b: number) => gravar({ a: 'pausa', motivo: 'caramelo', segundos: C.segundosNaTela * (b - a), de: a, ate: b })
+    const chegada = C.bencao.chegaNaTrave
+    if (!especial.bencao || chegada < de || chegada >= ate) {
+      pedaco(de, ate)
+      return
+    }
+    pedaco(de, chegada)
+    const dono = t[especial.lado].base.nome
+    const rival = t[outro(especial.lado)].base.nome
+    evento(
+      'especial',
+      especial.lado,
+      `Bênção do Caramelo! Ele vai direto na trave do ${dono}, levanta a perninha e faz xixi. Dizem que dá sorte: as ${C.bencao.defesas} próximas bolas do ${rival} que iam entrar vão parar na trave.`,
+      null,
+      null,
+      bola,
+    ).especial = 'bencao'
+    pedaco(chegada, ate)
+  }
+
   type Metodo = 'cruzamento' | 'enfiada' | 'drible' | 'longe'
   const criarChance = (l: Lado, criador: EmCampo) => {
     const d = outro(l)
     const tl = t[l].tatica
     const pesos: Record<Metodo, number> = {
-      cruzamento: (tl.foco === 'pontas' ? 3 : tl.foco === 'equilibrado' ? 1.5 : 0.6) + (tl.estilo === 'pelas_pontas' ? 1.5 : 0) + (cartaAtiva(l, 'chuveirinho') ? 3 : 0),
+      cruzamento: (tl.foco === 'pontas' ? 3 : tl.foco === 'equilibrado' ? 1.5 : 0.8) + (tl.estilo === 'pelas_pontas' ? 1.5 : 0) + (cartaAtiva(l, 'chuveirinho') ? B.carta.chuveirinhoCruzar : 0),
       enfiada: 1.2 + Math.max(0, linha(d).espacoNasCostas) * 0.25 + (tl.estilo === 'contra_ataque' ? 0.6 : 0),
-      drible: (tl.foco === 'centro' ? 1.8 : 1) + (tl.estilo === 'posse' ? 0.4 : 0),
-      longe: 0.7 + linha(d).chuteDeLonge * 0.15 + (t[d].tatica.postura === 'retranca' ? 0.6 : 0),
+      drible: (tl.foco === 'centro' ? 1.3 : 1) + (tl.estilo === 'posse' ? 0.4 : 0),
+      longe: 0.7 + linha(d).chuteDeLonge * 0.15 + (t[d].tatica.postura === 'retranca' ? 0.3 : 0),
     }
     const metodos: Metodo[] = ['cruzamento', 'enfiada', 'drible', 'longe']
     const metodo = sortearPonderado(rng, metodos, (m) => pesos[m]) ?? 'drible'
@@ -1012,7 +1233,7 @@ export function criarMotor(times: [TimePartida, TimePartida], ctx: ContextoParti
       tocar(criador, cruzador, pontoAtaque(l, cruzador.vaga.x < 50 ? 10 : 90, 70))
       conduzir(cruzador, bola, lateral)
       // Pelas pontas os laterais chegam em velocidade e o cruzamento sai com mais espaco
-      const apoio = tl.estilo === 'pelas_pontas' ? 4 : tl.foco === 'pontas' ? 2 : 0
+      const apoio = (tl.estilo === 'pelas_pontas' ? 9 : tl.foco === 'pontas' ? 3 : 0) + confronto(l)
       if (!rng.chance(decisivo(cruzar(cruzador) + apoio, bloquear(lateral), B.criacao.cruzamento))) {
         if (rng.chance(B.escanteio.aposCruzamento)) {
           corte(lateral)
@@ -1025,7 +1246,7 @@ export function criarMotor(times: [TimePartida, TimePartida], ctx: ContextoParti
       const zag = escolherMarcador(d, alvo, pesoDefesa)
       const g = goleiro(d)
       tocar(cruzador, alvo, pontoAtaque(l, 38 + rngV.proximo() * 24, 86 + rngV.proximo() * 6), true)
-      const vAtk = aereoAtk(alvo) + (cartaAtiva(l, 'chuveirinho') ? B.carta.chuveirinho : 0) + superioridade(l) * 0.5
+      const vAtk = aereoAtk(alvo) + (cartaAtiva(l, 'chuveirinho') ? B.carta.chuveirinho : 0) + superioridade(l) * 0.5 + (tl.estilo === 'pelas_pontas' ? B.criacao.areaCheiaNasPontas : 0)
       const vDef = 0.7 * aereoDef(zag) + 0.3 * at(g, 'jogoAereo') + postura(d).defesa * 0.5
       if (rng.chance(decisivo(vAtk, vDef, B.aereo.base))) finalizacao(l, alvo, cruzador, 'cabeca', B.xg.cabeca)
       else {
@@ -1048,8 +1269,8 @@ export function criarMotor(times: [TimePartida, TimePartida], ctx: ContextoParti
         if (rng.chance(0.5)) evento('impedimento', l, dizer('impedimento', { jogador: corredor.j.nome }), corredor, null, bola)
         return
       }
-      const vAtk = 0.5 * passar(criador) + 0.5 * arrancar(corredor) + linha(d).espacoNasCostas + postura(l).ataque * 0.5
-      const vDef = cobrir(zag) + postura(d).defesa
+      const vAtk = 0.5 * passar(criador) + 0.5 * arrancar(corredor) + linha(d).espacoNasCostas + postura(l).ataque * 0.5 + confronto(l)
+      const vDef = cobrir(zag) + postura(d).defesa * 0.5
       if (rng.chance(decisivo(vAtk, vDef, B.criacao.enfiada))) {
         conduzir(corredor, pontoAtaque(l, 40 + rngV.proximo() * 20, 89), zag)
         finalizacao(l, corredor, criador === corredor ? null : criador, 'enfiada', B.xg.enfiada)
@@ -1064,8 +1285,8 @@ export function criarMotor(times: [TimePartida, TimePartida], ctx: ContextoParti
       const zag = escolherMarcador(d, driblador, pesoDefesa)
       bola = pontoAtaque(l, 35 + rng.proximo() * 30, 80)
       tocar(criador, driblador, pontoAtaque(l, bola.x * 0.5 + driblador.vaga.x * 0.5, 74))
-      const vAtk = driblar(driblador) + postura(l).ataque * 0.5 + superioridade(l) * 0.5
-      const vDef = desarmar(zag) + postura(d).defesa
+      const vAtk = driblar(driblador) + postura(l).ataque * 0.5 + superioridade(l) * 0.5 + confronto(l)
+      const vDef = desarmar(zag) + postura(d).defesa * 0.5
       if (rng.chance(decisivo(vAtk, vDef, B.criacao.drible))) {
         gravar({ a: 'drible', jogadorId: driblador.j.id, marcadorId: zag.j.id, ponto: pontoAtaque(l, bola.x, 85) })
         segura(driblador)
@@ -1101,7 +1322,8 @@ export function criarMotor(times: [TimePartida, TimePartida], ctx: ContextoParti
         const mi = marcacaoValendo(l)
         const marcado = marcadoPor(p)
         const miFator = (mi?.marcadores.includes(p) ? (mi.chegarJunto ? MI.cansacoChegarJunto : MI.cansacoMarcador) : 1) * (marcado?.chegarJunto ? MI.cansacoDoMarcado : 1)
-        p.energia = Math.max(0, p.energia - B.energia.porMinuto * (1.7 - p.j.ficha.resistencia / 100) * fator * goleiroFator * miFator)
+        const enjoo = enjoados.has(p.j.id) ? 1.5 : 1
+        p.energia = Math.max(0, p.energia - B.energia.porMinuto * (1.7 - p.j.ficha.resistencia / 100) * fator * goleiroFator * miFator * enjoo)
       }
     }
   }
@@ -1207,6 +1429,16 @@ export function criarMotor(times: [TimePartida, TimePartida], ctx: ContextoParti
   }
 
   /** Decisoes automaticas: IA (clubes da IA) e Auxiliar Tecnico (regras do tecnico humano). */
+  const iaLeuOJogo: [number, number] = [0, 0]
+  /** A IA le o duelo so com o que o auxiliar dela ja confirmou do plano do rival (neblina). */
+  const iaResponde = (l: Lado, vestiario: boolean) => {
+    const tv = t[l]
+    const rival = t[outro(l)].tatica
+    const ocultas = naoConfirmadas(l)
+    if (lerConfronto(tv.tatica, rival, ocultas).saldo >= 0) return
+    const resposta = melhorResposta(tv.tatica, rival, ocultas)
+    if (resposta) mudarTatica(l, resposta, vestiario)
+  }
   const decisoes = () => {
     for (const l of [0, 1] as const) {
       const tv = t[l]
@@ -1222,6 +1454,16 @@ export function criarMotor(times: [TimePartida, TimePartida], ctx: ContextoParti
         trocarPlano(l, r.plano)
       })
       if (ia) {
+        // No 2o tempo a IA le o duelo tatico: se esta levando a pior, troca a peca do plano que o rival castiga
+        // (no vestiario, saindo para o 2o tempo, e de novo aos 70')
+        if (fase === 'segundo_tempo' && iaLeuOJogo[l] === 0) {
+          iaLeuOJogo[l] = 1
+          iaResponde(l, true)
+        }
+        if (fase === 'segundo_tempo' && minuto === 70 && iaLeuOJogo[l] === 1) {
+          iaLeuOJogo[l] = 2
+          iaResponde(l, false)
+        }
         if (minuto === 65 && dif < 0) mudarTatica(l, { postura: 'ofensivo' })
         if (minuto === 80 && dif === -1) mudarTatica(l, { postura: 'tudo_ou_nada' })
         if (minuto === 78 && dif > 0) mudarTatica(l, { postura: 'defensivo' })
@@ -1249,14 +1491,44 @@ export function criarMotor(times: [TimePartida, TimePartida], ctx: ContextoParti
     }
   }
 
-  const mudarTatica = (l: Lado, parcial: Partial<Tatica>) => {
+  /** `vestiario`: a troca foi feita com o time parado (intervalo), custa menos. */
+  const mudarTatica = (l: Lado, parcial: Partial<Tatica>, vestiario = false) => {
     const tv = t[l]
-    const nova = lerTatica({ ...tv.tatica, ...parcial })
-    const mudouFormacao = nova.formacao !== tv.tatica.formacao
+    const antiga = tv.tatica
+    const nova = lerTatica({ ...antiga, ...parcial })
+    const mudouFormacao = nova.formacao !== antiga.formacao
+    const pecasMudadas = PECAS_LIDAS.filter((p) => nova[p] !== antiga[p])
     tv.tatica = nova
     if (mudouFormacao) reposicionar(l)
-    const detalhe = parcial.postura ? NOME_POSTURA[parcial.postura] : parcial.formacao ? `formação ${parcial.formacao}` : 'novas instruções'
+    // Custo de troca: o time precisa se reorganizar (antes do apito e de graca)
+    if ((mudouFormacao || pecasMudadas.length) && fase !== 'pre_jogo') {
+      const C = B.trocaDePlano
+      const custo = C.pontos * (vestiario || fase === 'intervalo' || fase === 'intervalo_prorrogacao' ? C.noIntervalo : 1)
+      ajuste[l] = { pontos: Math.min(C.teto, (ajusteAgora(l)?.pontos ?? 0) + custo), ate: minuto + C.minutos }
+    }
+    for (const p of pecasMudadas) {
+      mudouEm[l][p] = minuto
+      confirmadasAntes[outro(l)].delete(p)
+    }
+    recalcularPlano(l)
+    // A torcida (e o rival) ve a formacao e a postura; o resto do plano so o auxiliar do rival le com o tempo
+    const visivel = [parcial.postura && parcial.postura !== antiga.postura ? NOME_POSTURA[parcial.postura] : null, mudouFormacao ? `formação ${nova.formacao}` : null].filter(Boolean)
+    const detalhe = visivel.length ? visivel.join(', ') + (pecasMudadas.length ? ' e novas instruções' : '') : 'novas instruções'
     evento('tatica', l, dizer('tatica', { time: tv.base.nome, detalhe }), null, null, bola)
+  }
+
+  /** Narracao quando o auxiliar de um tecnico confirma pecas do plano do rival. */
+  const narrarLeituras = () => {
+    for (const o of [0, 1] as const) {
+      // Tudo ja lido (o caso comum depois dos 18'): nada a calcular neste minuto
+      if (t[o].base.controle === 'ia' || confirmadasAntes[o].size === PECAS_LIDAS.length) continue
+      const l2 = leituraDoRival(o)
+      const novas = PECAS_LIDAS.filter((p) => l2.pecas[p].nivel === 'certeza' && !confirmadasAntes[o].has(p))
+      if (!novas.length) continue
+      for (const p of novas) confirmadasAntes[o].add(p)
+      const nomes = novas.map((p) => nomeDaPecaLida(p, l2.pecas[p].valor ?? ''))
+      evento('lance', o, `Leitura do auxiliar do ${t[o].base.nome}: o ${t[outro(o)].base.nome} joga com ${nomes.join(', ')}.`, null, null, bola)
+    }
   }
 
   const trocarPlano = (l: Lado, plano: number) => {
@@ -1309,6 +1581,51 @@ export function criarMotor(times: [TimePartida, TimePartida], ctx: ContextoParti
     reinicio = { tipo: 'saida', time: posse }
     segura(null)
     evento('inicio', posse, dizer('inicio', { time: t[posse].base.nome }), null, null, { x: 50, y: 50 })
+    if (especial?.id === 'festa_torcida') {
+      const F = EV.festa_torcida
+      const casa = t[0].base.nome
+      evento(
+        'especial',
+        0,
+        `Festa da torcida do ${casa}! Mosaico nas cores do clube, bandeirão descendo pela arquibancada, papel picado e a torcida cantando sem parar. A diretoria bancou a festa: +${Math.round(F.bonus * 100)}% de força para o ${casa} em casa.`,
+        null,
+        null,
+        bola,
+      ).especial = 'festa'
+      if (especial.sinalizadores) {
+        evento(
+          'especial',
+          0,
+          `Sua torcida levou sinalizadores e fumaças e a neblina tomou conta do campo. Fumaça vermelha cobrindo o gramado: mais +${Math.round(F.sinalizadores.bonus * 100)}% para o ${casa}, mas ninguém enxerga direito. Stats ao Vivo e Radar fora do ar até os ${F.sinalizadores.fumacaAte}'.`,
+          null,
+          null,
+          bola,
+        ).especial = 'sinalizadores'
+      }
+      if (especial.bubassauro) {
+        evento(
+          'especial',
+          0,
+          `Efeito Flávio Bubassauro sumindo na neblina, os bônus de mandante foram anulados. O dinossaurinho de terno preto e gravata vermelha atravessa o gramado, acena para a torcida e desaparece na fumaça levando junto o +${Math.round((F.bonus + F.sinalizadores.bonus) * 100)}% da festa. A fumaça fica.`,
+          null,
+          null,
+          bola,
+        ).especial = 'bubassauro'
+      }
+      // A parada vem depois da narracao: o Bubassauro anda ate a neblina com o jogo parado
+      if (especial.sinalizadores) gravar({ a: 'pausa', motivo: 'festa', segundos: especial.bubassauro ? 4.5 : 2.5 })
+    }
+    if (especial?.id === 'churrasco') {
+      const C = EV.churrasco
+      evento(
+        'especial',
+        especial.lado,
+        `Churrasco liberado na concentração do ${t[especial.lado].base.nome}: picanha na brasa, pagode e resenha até tarde. O grupo entra em campo fechado: +${C.moral} de moral e +${C.entrosamento} de entrosamento.`,
+        null,
+        null,
+        bola,
+      ).especial = 'churrasco'
+    }
   }
 
   const disputaDePosse = (): Lado => {
@@ -1317,10 +1634,125 @@ export function criarMotor(times: [TimePartida, TimePartida], ctx: ContextoParti
     return rng.chance(chanceDuelo(v0, v1, 0.5)) ? 0 : 1
   }
 
+  /** Intoxicacao do churrasco (e o Modo Romario 94 do centroavante). */
+  const intoxicacao = () => {
+    if (!especial) return
+    intoxicou = true
+    const l = especial.lado
+    const C = EV.churrasco
+    const atacantes = ativos(l).filter((p) => p.vaga.posicao === 'ATA' || p.j.posicao === 'ATA')
+    const romario = especial.romario && atacantes.length > 0 ? atacantes.reduce((m, p) => (p.j.ficha.finalizacao > m.j.ficha.finalizacao ? p : m), atacantes[0]) : null
+    const candidatos = ativos(l).filter((p) => p.vaga.posicao !== 'GOL' && p !== romario).sort((a, b) => (a.j.id < b.j.id ? -1 : 1))
+    const doentes = rngEv.embaralhar(candidatos).slice(0, C.intoxicacao.jogadores)
+    for (const p of doentes) {
+      p.energia = Math.max(0, p.energia - C.intoxicacao.energia)
+      enjoados.add(p.j.id)
+    }
+    const nomesDoentes = doentes.map((p) => p.j.nome).join(' e ')
+    const varios = doentes.length > 1
+    evento(
+      'especial',
+      l,
+      `Intoxicação alimentar no ${t[l].base.nome}! A maionese do churrasco ficou fora da geladeira: ${nomesDoentes} ${varios ? 'passam' : 'passa'} mal em campo, ${varios ? 'verdes' : 'verde'} de enjoo e com a mão na barriga. -${C.intoxicacao.energia} de energia e cansaço 50% mais rápido: hora de pensar numa substituição.`,
+      doentes[0] ?? null,
+      doentes[1] ?? null,
+      bola,
+    ).especial = 'intoxicacao'
+    if (romario) {
+      romarioId = romario.j.id
+      evento(
+        'especial',
+        l,
+        `Modo Romário 94! ${romario.j.nome} comeu por dois no churrasco e quase não sai do lugar (velocidade, aceleração e fôlego ${Math.round((1 - C.romario.lentidao) * 100)}% menores)... mas dentro da área virou matador: finalização e compostura ${C.romario.finalizacao}.`,
+        romario,
+        null,
+        pontoDe(romario),
+      ).especial = 'romario'
+    }
+  }
+
+  /** Apagao do refletor no 2o tempo, quando o time do tecnico nao esta ganhando. */
+  const tentarApagao = (): boolean => {
+    if (especial?.id !== 'apagao' || apagao || fase !== 'segundo_tempo') return false
+    const A = EV.apagao
+    const l = especial.lado
+    if (minuto < A.aPartirDe || minuto > A.ate || placar[l] > placar[outro(l)]) return false
+    apagao = { pendente: true, escolha: null, ate: minuto }
+    acrescimos.segundo += A.acrescimo
+    segura(null)
+    // Narracao antes da parada: o campo apaga junto com ela
+    evento(
+      'especial',
+      l,
+      `Apagão! O gerador falhou e os refletores se apagam um a um: no escuro só aparecem as linhas do campo e a bola. O relógio parou (+${A.acrescimo} minutos de acréscimo) e a narração reclama: "assim não dá para trabalhar, gente!" O técnico do ${t[l].base.nome} decide: esfriar ou pressionar no escuro?`,
+      null,
+      null,
+      bola,
+    ).especial = 'apagao'
+    gravar({ a: 'pausa', motivo: 'apagao', segundos: 2.5 })
+    return true
+  }
+
+  const resolverApagao = (): Evento[] => {
+    const inicio = eventos.length
+    if (!apagao || !especial) return []
+    const l = especial.lado
+    const escolha: EscolhaApagao = t[l].escolhaApagao ?? 'esfriar'
+    apagao = { pendente: false, escolha, ate: minuto + EV.apagao[escolha].minutos }
+    const A = EV.apagao
+    const texto =
+      escolha === 'esfriar'
+        ? `${t[l].base.nome} manda esfriar o jogo no escuro: bola no pé, toque para o lado e ninguém se arrisca. Por ${A.esfriar.minutos} minutos o ${t[outro(l)].base.nome} perde os bônus de ataque, joga com -${-A.esfriar.ataqueRival} no ataque e metade dos lances morre antes de nascer.`
+        : `${t[l].base.nome} aproveita a confusão e pressiona no escuro! Por ${A.pressionar.minutos} minutos, marcação e desarme em dobro... mas o juiz está de olho: cada falta pode virar vermelho direto (${Math.round(A.pressionar.vermelhoNaFalta * 100)}%).`
+    evento('especial', l, texto, null, null, bola).especial = 'apagao_escolha'
+    return eventos.slice(inicio)
+  }
+
+  /** Efeitos do evento no minuto. true = o minuto passou sem lance (jogo parado ou travado). */
+  const especialNoMinuto = (): boolean => {
+    if (!especial) return false
+    if (especial.id === 'churrasco' && especial.intoxicacao && !intoxicou && fase === 'primeiro_tempo' && minuto >= EV.churrasco.intoxicacao.minuto) intoxicacao()
+    if (especial.id === 'festa_torcida' && especial.sinalizadores && fase === 'primeiro_tempo' && minuto === EV.festa_torcida.sinalizadores.fumacaAte) {
+      const segue = especial.bubassauro ? 'A festa já não vale nada (culpa do Bubassauro).' : `O +${Math.round(bonusDaFesta(especial) * 100)}% da festa continua valendo.`
+      evento('especial', 0, `A fumaça dos sinalizadores se dissipa: dá para ver o jogo de novo. Stats ao Vivo e Radar de volta. ${segue}`, null, null, bola).especial = 'fumaca_some'
+    }
+    if (apagao && !apagao.pendente && minuto === apagao.ate + 1) {
+      const fim = apagao.escolha === 'esfriar' ? 'O jogo travado acabou' : 'Acabou a pressão no escuro (e o risco de vermelho)'
+      evento('especial', especial.lado, `A luz voltou! Os refletores acendem de novo, a torcida aplaude o eletricista e o jogo segue normal. ${fim}.`, null, null, bola).especial = 'luz_volta'
+    }
+    if (caramelo && minuto >= caramelo.ate && caramelo.trecho >= 0) {
+      // Trechos que sobraram (fim de tempo no meio do show) entram antes da saida
+      while (caramelo.trecho < EV.caramelo.minutos) trechoDoCaramelo()
+      caramelo.trecho = -1
+      bola = { x: 50, y: 50 }
+      evento(
+        'especial',
+        especial.lado,
+        `O gandula pegou o caramelo no colo e levou para fora, sob aplausos da arquibancada. Foram ${EV.caramelo.minutos} minutos sem a bola rolar: bola ao chão!${bencaoRestante > 0 ? ' A poça continua lá na trave...' : ''}`,
+        null,
+        null,
+        bola,
+      ).especial = 'caramelo_sai'
+      reinicio = { tipo: 'saida', time: posse }
+      return true
+    }
+    // Caramelo: o relogio corre, a bola nao; cada minuto mostra mais um trecho do show
+    if (carameloEmCampo()) {
+      trechoDoCaramelo()
+      return true
+    }
+    if (tentarApagao()) return true
+    // Esfriar no escuro: metade dos minutos passa sem lance
+    if (apagao && !apagao.pendente && apagao.escolha === 'esfriar' && minuto <= apagao.ate && rngEv.chance(EV.apagao.esfriar.semLance)) return true
+    return false
+  }
+
   const minutoDeJogo = () => {
     drenar()
     sortearLesoes()
     decisoes()
+    narrarLeituras()
+    if (especialNoMinuto()) return
     posse = disputaDePosse()
     t[posse].stats.posseMinutos++
     // Cera: quem esta ganhando e usa a carta faz o tempo passar sem lance
@@ -1415,6 +1847,7 @@ export function criarMotor(times: [TimePartida, TimePartida], ctx: ContextoParti
     const inicio = eventos.length
     if (fase === 'encerrada') return []
     if (penaltiPendente) return cobrarPenaltiDoJogo()
+    if (apagao?.pendente) return resolverApagao()
     if (fase === 'pre_jogo') {
       // Treino de penaltis: os dois times vao direto para a marca da cal
       if (ctx.soPenaltis) iniciarDisputa()
@@ -1581,6 +2014,10 @@ export function criarMotor(times: [TimePartida, TimePartida], ctx: ContextoParti
         evento('tatica', c.time, dizer('tatica', { time: tv.base.nome, detalhe: `${quem} ${marcadores.length > 1 ? 'vão' : 'vai'} marcar ${alvo.j.nome} de perto${jeito}` }), null, null, bola)
         return null
       }
+      case 'apagao':
+        if (!apagao?.pendente || especial?.lado !== c.time) return 'Não há apagão para decidir.'
+        tv.escolhaApagao = c.escolha
+        return null
       case 'batedores': {
         const ids = new Set([...tv.emCampo.map((p) => p.j.id), ...tv.banco.map((j) => j.id)])
         for (const id of Object.values(c.batedores)) if (id && !ids.has(id)) return 'Esse jogador não está no seu time.'
@@ -1592,7 +2029,7 @@ export function criarMotor(times: [TimePartida, TimePartida], ctx: ContextoParti
 
   const publico = (p: EmCampo): EmCampoPublico => ({
     id: p.j.id, nome: p.j.nome, posicao: p.j.posicao, vaga: p.vaga, energia: Math.round(p.energia), amarelos: p.amarelos,
-    expulso: p.expulso, lesionado: p.lesionado, nota: Math.round(limitar(p.nota, 3, 10) * 10) / 10, gols: p.gols, familiaridade: p.fam, ponto: pontoDe(p),
+    expulso: p.expulso, lesionado: p.lesionado, nota: Math.round(limitar(p.nota, 3, 10) * 10) / 10, gols: p.gols, familiaridade: p.fam, realId: p.j.realId ?? null, enjoado: enjoados.has(p.j.id), ponto: pontoDe(p),
   })
 
   const desempenho = (p: EmCampo): DesempenhoJogador => {
@@ -1616,15 +2053,41 @@ export function criarMotor(times: [TimePartida, TimePartida], ctx: ContextoParti
     }
   }
 
+  const efeitoAoVivo = (): EfeitoEspecialAoVivo | null => {
+    if (!especial) return null
+    const antesDoJogo = fase === 'pre_jogo'
+    const primeiro = fase === 'primeiro_tempo'
+    return {
+      id: especial.id,
+      lado: especial.lado,
+      fumaca: especial.id === 'festa_torcida' && especial.sinalizadores && (antesDoJogo || (primeiro && minuto < EV.festa_torcida.sinalizadores.fumacaAte)),
+      bubassauro: especial.bubassauro && primeiro && minuto <= 1,
+      escuro: escuro() && fase !== 'encerrada',
+      apagaoPendente: !!apagao?.pendente,
+      escolhaApagao: apagao?.escolha ?? null,
+      caramelo: carameloEmCampo(),
+      bencaoRestante,
+      enjoados: [...enjoados],
+      romarioId,
+    }
+  }
+
   const motor: Motor = {
     aplicar,
     avancar: avancarComRoteiro,
     roteiro: () => roteiro,
-    estado: () => ({ fase, minuto, acrescimo, placar: [placar[0], placar[1]], posse, bola, disputa, penaltiPendente }),
+    estado: () => ({ fase, minuto, acrescimo, placar: [placar[0], placar[1]], posse, bola, disputa, penaltiPendente, especial: efeitoAoVivo() }),
     terminou: () => fase === 'encerrada',
     emCampo: (l) => t[l].emCampo.filter((p) => !p.saiu).map(publico),
     banco: (l) => t[l].banco,
     tatica: (l) => t[l].tatica,
+    leituraDoRival: (l) => leituraDoRival(l),
+    ajuste: (l) => {
+      const a = ajusteAgora(l)
+      return a ? { ...a } : null
+    },
+    treino: (l) => treinos[l],
+    planoDeJogo: (l) => ({ encaixe: encaixeDoPlano(t[l].tatica).pontos, treino: pontosDoTreino(treinos[l], t[l].tatica) }),
     batedores: (l) => t[l].base.batedores,
     marcacao: (l) => {
       const m = marcacaoValendo(l)
@@ -1678,10 +2141,10 @@ export const NOME_CARTA: Readonly<Record<CartaTatica, string>> = {
 }
 
 export const EFEITO_CARTA: Readonly<Record<CartaTatica, string>> = {
-  blitz: '+6 na pressão sobre a saída de bola rival por 10 minutos; o time cansa 40% mais rápido.',
-  cera: 'Vencendo: o tempo passa sem lance em 35% dos minutos e o time segura mais a bola por 10 minutos (risco de amarelo).',
-  chuveirinho: 'Por 10 minutos o time cruza muito mais e ganha +3 nas bolas altas.',
-  anular_craque: 'O melhor jogador rival perde 8 pontos em tudo por 10 minutos (marcação individual).',
+  blitz: `Por 10 minutos: +${B.carta.blitz} na pressão sobre a saída rival e +${B.carta.blitzAtaque} no ataque; o time fica exposto atrás (rival +${B.carta.blitzExposto}) e cansa 40% mais rápido.`,
+  cera: `Vencendo: o tempo passa sem lance em ${Math.round(B.carta.ceraSemLance * 100)}% dos minutos e o time segura mais a bola por 10 minutos (risco de amarelo).`,
+  chuveirinho: `Por 10 minutos o time cruza muito mais, ganha +${B.carta.chuveirinho} nas bolas altas e +${B.carta.chuveirinhoAtaque} no ataque.`,
+  anular_craque: `O melhor jogador rival perde ${B.carta.anular} pontos em tudo e recebe ${Math.round(B.carta.anularBola * 100)}% menos a bola por 10 minutos.`,
 }
 
 export const NOME_PRELECAO: Readonly<Record<Prelecao, string>> = {

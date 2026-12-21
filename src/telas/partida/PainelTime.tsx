@@ -11,6 +11,7 @@ import { LISTA_FORMACOES, type Formacao } from '../../lib/prancheta'
 import { som } from '../../lib/som'
 import { corEnergia, corNota } from './estilos'
 import { PranchetaAoVivo } from './PranchetaAoVivo'
+import { PosicaoComLado } from '../../componentes/SeloLado'
 
 const CARTAS: readonly CartaTatica[] = ['blitz', 'cera', 'chuveirinho', 'anular_craque']
 
@@ -82,7 +83,7 @@ export function JanelaTrocas({ motor, lado, comandar, aberta, aoFechar, avisar }
                     onClick={() => setSai(p.id)}
                     aria-pressed={sai === p.id}
                   >
-                    <span className="w-8 font-extrabold">{p.vaga.posicao}</span>
+                    <span className="w-[4.75rem] shrink-0 font-extrabold"><PosicaoComLado posicao={p.vaga.posicao} realId={p.realId} /></span>
                     <span className="truncate">{p.nome}</span>
                     {p.amarelos > 0 && <span className="inline-block h-3 w-2 bg-ouro-vivo" title="Amarelo" />}
                     <span className="ml-auto flex items-center gap-1">
@@ -110,7 +111,7 @@ export function JanelaTrocas({ motor, lado, comandar, aberta, aoFechar, avisar }
                       onClick={() => setEntra(j.id)}
                       aria-pressed={entra === j.id}
                     >
-                      <span className="w-8 font-extrabold">{j.posicao}</span>
+                      <span className="w-[4.75rem] shrink-0 font-extrabold"><PosicaoComLado posicao={j.posicao} realId={j.realId} /></span>
                       <span className="truncate">{j.nome}</span>
                       <span className="ml-auto font-extrabold" title={vagaSai ? `Força na vaga de ${vagaSai}` : 'Força na posição'}>
                         {Math.round(forcaNaVaga(j, vagaSai ?? j.posicao))}
@@ -167,7 +168,7 @@ export function PainelTime({ motor, lado, comandar, aoAbrirTrocas, avisar, emCam
         <ul className="mt-1 space-y-0.5" aria-label="Jogadores em campo">
           {emCampo.map((p) => (
             <li key={p.id} className={`flex items-center gap-1 font-texto text-[13px] ${p.expulso ? 'line-through opacity-60' : ''}`}>
-              <span className="w-7 text-[11px] font-extrabold text-apagado">{p.vaga.posicao}</span>
+              <span className="w-[4rem] shrink-0 text-[11px] font-extrabold text-apagado"><PosicaoComLado posicao={p.vaga.posicao} realId={p.realId} /></span>
               {aoDestacar && !p.expulso ? (
                 <button
                   type="button"
@@ -183,6 +184,11 @@ export function PainelTime({ motor, lado, comandar, aoAbrirTrocas, avisar, emCam
               )}
               {p.gols > 0 && <span title={`${p.gols} gol(s)`}>{'●'.repeat(Math.min(3, p.gols))}</span>}
               {p.amarelos > 0 && !p.expulso && <span className="inline-block h-3 w-2 bg-ouro-vivo" title="Amarelo" />}
+              {p.enjoado && (
+                <span className="rounded border border-sombra bg-[#7ed04a] px-1 text-[10px] font-extrabold text-[#102a08]" title="Passou mal no churrasco: perdeu energia e cansa mais rápido. Troque!">
+                  enjoado
+                </span>
+              )}
               {p.expulso && <span className="inline-block h-3 w-2 bg-perigo-vivo" title="Vermelho" />}
               <span className={`w-8 text-right ${corNota(p.nota)}`}>{p.nota.toFixed(1)}</span>
               <span className="h-2 w-10 border border-sombra bg-[var(--barra-vazia)]" title={`Energia ${p.energia}%`}>

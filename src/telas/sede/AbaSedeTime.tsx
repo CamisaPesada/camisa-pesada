@@ -1,7 +1,8 @@
 // Aba 1 da Sede: identidade do clube, proximo adversario, Gazeta, Sala de Trofeus e resumo do elenco.
 import { AvisoVermelho } from '../../componentes/AvisoVermelho'
+import { AvisoLeilaoDivida } from './AvisoLeilaoDivida'
 import { CalendarDays, ClipboardList, Hammer, Swords, Target, Trophy } from 'lucide-react'
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
 import { CamisaPixel } from '../../componentes/CamisaPixel'
 import { Dica } from '../../componentes/Dica'
 import { EscudoPixel } from '../../componentes/EscudoPixel'
@@ -15,9 +16,11 @@ import { UF_POR_SIGLA } from '../../lib/geografia'
 import { situacaoEdicao } from '../../lib/identidadeClube'
 import { novaSeedAleatoria } from '../../lib/prng'
 import { navegar } from '../../lib/rota'
-import { NOME_POSICAO, POSICOES, type Clube, type Jogador, type LigaResumo, type Partida, type TipoTrofeu, type Trofeu } from '../../tipos/dominio'
+import { NOME_POSICAO, POSICOES, type Clube, type IdoloLegado, type Jogador, type LigaResumo, type Partida, type TipoTrofeu, type Trofeu } from '../../tipos/dominio'
 import type { RodadaNaTela } from '../../contexto/useRodada'
 import { TacaPixel } from '../../componentes/TacaPixel'
+import { useJogo } from '../../contexto/useJogo'
+import { BONUS_IDOLO_AUXILIAR } from '../../lib/temporada/preJogo'
 import { CardFimTemporada } from './CardFimTemporada'
 import { CardRodada } from './CardRodada'
 import { CardGazeta } from './Gazeta'
@@ -164,6 +167,53 @@ function Prateleira({ titulo, trofeus, vazio }: { titulo: string; trofeus: reado
   )
 }
 
+/** Camisas aposentadas e Auxiliares Tecnicos idolos (Legado de Idolos). */
+function PrateleiraIdolos({ clube, aberta }: { clube: Clube; aberta: boolean }) {
+  const { repo } = useJogo()
+  const [idolos, setIdolos] = useState<{ ligaId: string; lista: IdoloLegado[] } | null>(null)
+  useEffect(() => {
+    if (!aberta) return
+    let ativo = true
+    repo.listarLegado(clube.ligaId).then(
+      (lista) => {
+        if (ativo) setIdolos({ ligaId: clube.ligaId, lista })
+      },
+      () => {
+        if (ativo) setIdolos({ ligaId: clube.ligaId, lista: [] })
+      },
+    )
+    return () => {
+      ativo = false
+    }
+  }, [repo, clube.ligaId, aberta])
+  const meus = (idolos?.ligaId === clube.ligaId ? idolos.lista : []).filter((i) => i.clubeId === clube.id)
+  return (
+    <div className="mb-4 last:mb-0">
+      <div className="flex min-h-20 flex-wrap items-end justify-center gap-x-5 gap-y-2 px-2">
+        {meus.length === 0 ? (
+          <p className="pb-2 text-center font-texto text-[14px] text-[#d8b890]">Os ídolos do clube vão aparecer aqui.</p>
+        ) : (
+          meus.map((i) => (
+            <span key={i.id} className="flex max-w-[7rem] flex-col items-center gap-1 text-center">
+              {i.tipo === 'camisa_aposentada' ? (
+                <CamisaPixel uniforme={clube.uniformeTitular} escala={2} titulo={`Camisa aposentada de ${i.nome}`} />
+              ) : (
+                <span className="selo-pixel !bg-celeste-vivo !text-sombra">AUX. {i.posicao} +{BONUS_IDOLO_AUXILIAR}</span>
+              )}
+              <span className="font-texto text-[11px] font-bold text-papel">{i.nome}</span>
+              <span className="font-texto text-[10px] text-[#d8b890]">
+                {i.posicao} • {i.temporadas} temporadas • até T{i.temporada}
+              </span>
+            </span>
+          ))
+        )}
+      </div>
+      <div className="h-3 border-y-4 border-[#1e1008] bg-[#8a5a30]" />
+      <p className="pt-1 text-center font-texto text-[12px] text-[#d8b890]">Legado: camisas aposentadas e Auxiliares Técnicos ídolos</p>
+    </div>
+  )
+}
+
 function SalaDeTrofeus({ clube, trofeus }: { clube: Clube; trofeus: readonly Trofeu[] }) {
   const [aberta, setAberta] = useState(false)
   const meus = trofeus
@@ -187,7 +237,7 @@ function SalaDeTrofeus({ clube, trofeus }: { clube: Clube; trofeus: readonly Tro
         <div className="border-4 border-sombra bg-[#3a2414] p-4">
           <Prateleira titulo="Taças (campeão, vice, 3º e 4º)" trofeus={tacas} vazio={`Estante vazia. A história do ${clube.nome} começa agora.`} />
           <Prateleira titulo="Troféus de acesso" trofeus={acessos} vazio="O primeiro acesso ainda vai chegar." />
-          <Prateleira titulo="Camisas aposentadas dos ídolos" trofeus={[]} vazio="Os ídolos do clube vão aparecer aqui." />
+          <PrateleiraIdolos clube={clube} aberta={aberta} />
         </div>
       </Modal>
     </>
@@ -299,6 +349,7 @@ export function AbaSedeTime({ clube, liga, clubes, elenco, livres, partidas, rod
       </div>
       <div className="space-y-6">
         <AvisoVermelho caixa={clube.caixa} rodadasNoVermelho={clube.rodadasNoVermelho} />
+        {liga.status !== 'lobby' && liga.status !== 'mercado' && <AvisoLeilaoDivida liga={liga} clube={clube} clubes={clubes} jogadores={[...elenco, ...livres]} />}
         {liga.status === 'entre_temporadas' ? (
           <CardFimTemporada clube={clube} liga={liga} clubes={clubes} elenco={elenco} partidas={partidas} trofeus={trofeus} souCriador={souCriador} />
         ) : liga.status === 'temporada' ? (

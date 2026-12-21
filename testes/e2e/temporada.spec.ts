@@ -87,10 +87,19 @@ test('temporada: jogo oficial ao vivo vale pontos, a rodada fecha sozinha e a ta
   await expect(page.getByText('Este jogo já terminou.').or(page.getByText(/rodada 1; a liga está na rodada 2/))).toBeVisible()
   await page.getByRole('button', { name: 'Voltar para a Sede' }).click()
 
+  // Pre-jogo: ritual da temporada (salva na hora e vale 1 vez por temporada)
+  await expect(card.getByText('Ritual da temporada')).toBeVisible()
+  const treino = card.getByRole('button', { name: /Treino Secreto/ })
+  await treino.click()
+  await expect(treino).toHaveAttribute('aria-pressed', 'true')
+  await expect(card.getByText(/O olheiro viu o .* treinando no/)).toBeVisible()
+  await captura(page, 'pre-jogo')
+
   // Rodada 2 pelo Auxiliar (sem abrir a partida)
   await card.getByRole('button', { name: /Deixar o Auxiliar jogar/ }).click()
   await card.getByRole('button', { name: 'Pode jogar' }).click()
   await expect(card).toContainText('Rodada 3', { timeout: 20_000 })
+  await expect(card.getByRole('button', { name: /Treino Secreto/ })).toContainText('Já usado nesta temporada')
   await captura(page, 'sede-rodada-3')
 
   // A tabela anda: todos da Serie C com 2 jogos e a rodada 2 com placares

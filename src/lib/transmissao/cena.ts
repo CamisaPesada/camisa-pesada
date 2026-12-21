@@ -42,6 +42,7 @@ import type { NivelEstadio, Uniforme } from '../../tipos/dominio'
 import type { ModoCamera } from './cameras'
 import type { Animacao, QuadroTransmissao } from './coreografia'
 import { blocoDoTime } from './radar'
+import { CamadaEspecial, type EfeitoVisualEspecial } from './camadaEspecial'
 import { ALTURA_GOL, COMPRIMENTO, LARGURA, MEIO_GOL, MEIO_X, MEIO_Z, limitar } from './geometria'
 import {
   MARGEM_GRAMADO,
@@ -218,6 +219,8 @@ export class CenaTransmissao {
   private tempo = 0
   private ultimoQuadro: QuadroTransmissao | null = null
   private sombrasPorAtor: Array<{ dx: number; dz: number; sx: number; sz: number; rot: number }>
+  /** Eventos Aleatorios de Partida (fumaca, apagao, caramelo, Bubassauro). */
+  private camada = new CamadaEspecial()
 
   constructor(canvas: HTMLCanvasElement, sobre: HTMLCanvasElement, cfg: ConfigCena) {
     this.cfg = cfg
@@ -686,16 +689,25 @@ export class CenaTransmissao {
     this.destaque = id
   }
 
-  desenhar(q: QuadroTransmissao, modo: ModoCamera, dt: number) {
+  /** Evento Aleatorio de Partida valendo na tela (null = nenhum). */
+  efeitoEspecial(e: EfeitoVisualEspecial | null) {
+    this.camada.definir(e)
+  }
+
+  desenhar(quadro: QuadroTransmissao, modo: ModoCamera, dt: number) {
     this.tempo += dt
-    this.ultimoQuadro = q
+    this.ultimoQuadro = quadro
     this.escalaBoneco = modo === 'tatica' ? 1.9 : 1
+    this.camada.atualizar(dt)
+    // Caramelo em campo: os jogadores correm em circulo atras dele (so na tela)
+    const q = this.camada.ajustarQuadro(quadro)
     this.atualizarAtores(q)
     this.atualizarBola(q)
     this.atualizarTorcidaERede(q, dt)
     this.atualizarCamera(q, modo, dt)
     this.renderer.render(this.scene, this.camera)
     this.desenharSobreposicao(q, modo)
+    if (this.ctx2d) this.camada.desenhar(this.ctx2d, (x, y, z) => this.naTela(x, y, z), this.sobre.width, this.sobre.height, this.dpr, q)
   }
 
   private quadroDaAnimacao(anim: Animacao, passada: number, tempoNaAnim: number): number {
@@ -932,6 +944,19 @@ export class CenaTransmissao {
           px(-10, 4, 5, 2, '#f8d030')
           px(-8.5, 1, 1.5, 1, '#fff6c0')
         }
+      }
+      // Enjoado (churrasco): carinha verde de nausea
+      if (j.enjoado && !j.lesionado) {
+        const cabeca = this.naTela(j.x, ALTURA_SPRITE * s + 0.1, j.z)
+        const px = (dx: number, dy: number, w: number, h: number, cor: string) => {
+          c.fillStyle = cor
+          c.fillRect(Math.round(cabeca.x + dx * k), Math.round(cabeca.y + dy * k), Math.round(w * k), Math.round(h * k))
+        }
+        px(-4.5, -12, 9, 9, '#101014')
+        px(-3.5, -11, 7, 7, '#7ed04a')
+        px(-2.5, -9, 1.5, 1.5, '#101014')
+        px(1, -9, 1.5, 1.5, '#101014')
+        px(-2, -6.5, 4, 1, '#2c6a1c')
       }
       if (j.amarelos > 0) {
         const cabeca = this.naTela(j.x, ALTURA_SPRITE * s + 0.1, j.z)

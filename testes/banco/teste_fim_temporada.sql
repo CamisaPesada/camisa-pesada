@@ -217,6 +217,21 @@ select teste.esperar_erro($$select public.marcar_aposentadoria((select id from p
 select public.marcar_aposentadoria((select id from public.jogadores where nome = 'FAB-1'), true);
 select public.marcar_aposentadoria((select id from public.jogadores where nome = 'FAB-0'), true);
 select public.marcar_aposentadoria((select id from public.jogadores where nome = 'FAB-0'), false);
+-- Marco 6: Legado de Idolos (4 temporadas no clube contando a que terminou)
+select teste.esperar_erro($$select public.escolher_legado((select id from public.jogadores where nome = 'FAB-1'), 'camisa_aposentada')$$, 'Só ídolos');
+reset role;
+update public.jogadores set temporadas_no_clube = 3 where nome in ('FAB-1', 'FAB-0');
+set role authenticated;
+select teste.como('00000000-0000-0000-0000-000000000081');
+select teste.esperar_erro($$select public.escolher_legado((select id from public.jogadores where nome = 'FAB-0'), 'camisa_aposentada')$$, 'Só ídolos');
+select teste.esperar_erro($$select public.escolher_legado((select id from public.jogadores where nome = 'FAB-1'), 'estatua')$$, 'inválida');
+select public.escolher_legado((select id from public.jogadores where nome = 'FAB-1'), 'auxiliar_tecnico');
+select teste.como('00000000-0000-0000-0000-000000000082');
+select teste.esperar_erro($$select public.escolher_legado((select id from public.jogadores where nome = 'FAB-1'), null)$$, 'técnico do clube decide o legado');
+select teste.como('00000000-0000-0000-0000-000000000081');
+-- Classicos: a final da C e as semifinais com tecnico viraram rivalidade
+select teste.afirmar(exists (select 1 from public.rivalidades r join public.clubes c on c.id in (r.clube_a_id, r.clube_b_id)
+  where c.sigla = 'FAB' and r.origem = 'mata_mata' and r.liga_id = (select id from public.ligas where codigo = 'FIM234')), 'Mata-mata do tecnico virou classico');
 select teste.esperar_erro($$update public.jogadores set vai_aposentar = true where nome = 'FAB-2'$$, 'permission denied');
 select public.confirmar_virada((select id from public.ligas where codigo = 'FIM234'));
 select teste.afirmar((select pronto_temporada = 2 from public.clubes where sigla = 'FAB' and liga_id = (select id from public.ligas where codigo = 'FIM234')), 'Fabi pronta para a temporada 2');
@@ -237,6 +252,12 @@ select teste.como('00000000-0000-0000-0000-000000000081');
 select teste.afirmar(public.virar_temporada((select id from public.ligas where codigo = 'FIM234')) = 2, 'Temporada 2 comecou');
 reset role;
 select teste.afirmar((select status = 'temporada' and temporada_atual = 2 and rodada_atual = 1 from public.ligas where codigo = 'FIM234'), 'Liga na rodada 1 da temporada 2');
+-- Base da IA: cada clube da IA com menos de 28 subiu garotos de 17-18 anos (2 no maximo), nenhum para os tecnicos
+select teste.afirmar((select count(*) > 0 from public.jogadores j join public.ligas l on l.id = j.liga_id where l.codigo = 'FIM234' and j.origem = 'base'), 'IA subiu garotos da base');
+select teste.afirmar(not exists (select 1 from public.jogadores j join public.clubes c on c.id = j.clube_id join public.ligas l on l.id = j.liga_id
+  where l.codigo = 'FIM234' and j.origem = 'base' and (c.dono_id is not null or j.idade not between 17 and 18 or j.overall not between 48 and 64 or j.potencial > 92)), 'Garotos da base da IA dentro das faixas');
+select teste.afirmar(not exists (select 1 from public.jogadores j join public.ligas l on l.id = j.liga_id where l.codigo = 'FIM234' and j.origem = 'base'
+  group by j.clube_id having count(*) > 2), 'No maximo 2 garotos por clube da IA na virada');
 select teste.afirmar((select count(*) = 656 from public.partidas p join public.ligas l on l.id = p.liga_id where l.codigo = 'FIM234' and p.temporada = 2), 'Calendario novo (190 + 190 + 276)');
 select teste.afirmar((select count(*) = 20 from public.clubes c join public.ligas l on l.id = c.liga_id where l.codigo = 'FIM234' and c.divisao = 'A')
   and (select count(*) = 20 from public.clubes c join public.ligas l on l.id = c.liga_id where l.codigo = 'FIM234' and c.divisao = 'B')
@@ -251,6 +272,11 @@ select teste.afirmar(exists (select 1 from public.extrato_financeiro e join publ
   and c.liga_id = (select id from public.ligas where codigo = 'FIM234')), 'Castigo no extrato');
 -- Aposentadorias, idade e evolucao
 select teste.afirmar(not exists (select 1 from public.jogadores where nome = 'FAB-1'), 'Veterano marcado se aposentou');
+select teste.afirmar((select tipo = 'auxiliar_tecnico' and temporadas = 4 and bonus_overall = 2 and posicao is not null
+  from public.legado_idolos where nome = 'FAB-1'), 'Idolo virou Auxiliar Tecnico no Legado');
+select teste.afirmar((select temporadas_no_clube = 4 and legado_escolha is null from public.jogadores where nome = 'FAB-0'), 'Quem fica soma a temporada no clube');
+update public.jogadores set clube_id = null where nome = 'FAB-0';
+select teste.afirmar((select temporadas_no_clube = 0 from public.jogadores where nome = 'FAB-0'), 'Trocar de clube zera a contagem');
 select teste.afirmar((select idade = 39 and overall < 65 from public.jogadores where nome = 'FAB-0'), 'Veterano desmarcado continua (39 anos, OVR caiu)');
 select teste.afirmar(not exists (select 1 from public.jogadores where nome like 'PAE-0'), 'IA aposentou o de 38');
 select teste.afirmar((select idade = 36 from public.jogadores where nome = 'PAE-1'), 'IA manteve o de 35 bom');

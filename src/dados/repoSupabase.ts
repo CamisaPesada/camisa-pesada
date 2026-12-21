@@ -1,6 +1,7 @@
 // Implementacao oficial do repositorio sobre o Supabase (Free Tier).
 // Conversao snake_case <-> camelCase acontece SOMENTE aqui (Regra R5.3).
 import type { PostgrestError } from '@supabase/supabase-js'
+import { LISTA_NIVEIS_PENEIRA, type CartaPeneira, type NivelPeneira, type PeneiraDoClube, type PropostaTroca } from '../lib/mercadoAberto'
 import { montarLigaReal } from '../lib/ligaReal'
 import { lerGols } from '../lib/temporada/classificacao'
 import { novaSeedAleatoria } from '../lib/prng'
@@ -22,6 +23,7 @@ import type {
   NovaLiga,
   NovoJogador,
   OrigemJogador,
+  OrigemRivalidade,
   Partida,
   Perfil,
   PlanoEmprestimo,
@@ -31,15 +33,45 @@ import type {
   ResumoApuracao,
   RodadaMercado,
   SalaDaRodada,
+  StatusLeilaoDivida,
   StatusLiga,
   StatusPartida,
+  TipoLegado,
   TipoTrofeu,
   TracoRPG,
   Uniforme,
 } from '../tipos/dominio'
+import { lerPreparosDoJogo } from '../lib/temporada/preJogo'
 import { carregarBanco } from './bancoReal'
+import { lerRespostaAoVivo } from '../lib/motor/sincronia'
 import { comDebounce, gerarCodigoLiga, type Repositorio } from './repositorio'
 import { obterSupabase } from './supabaseCliente'
+
+interface LinhaLeilaoDivida {
+  id: string
+  liga_id: string
+  temporada: number
+  rodada_aberta: number
+  jogador_id: string
+  vendedor_id: string
+  preco_minimo: number | string
+  lance_atual: number | string
+  lider_clube_id: string | null
+  status: StatusLeilaoDivida
+}
+
+interface LinhaTransferenciaIA {
+  id: string
+  temporada: number
+  rodada: number
+  jogador_id: string
+  jogador_nome: string
+  posicao: Posicao
+  overall: number
+  de_id: string
+  para_id: string
+  valor: number | string
+}
 
 const TAMANHO_LOTE = 500
 const TAMANHO_PAGINA = 1000
@@ -94,6 +126,7 @@ interface LinhaClube {
   caixa: number | string
   moral: number
   entrosamento: number
+  treino?: unknown
   formacao: string
   postura: string
   manto_sagrado: boolean
@@ -129,6 +162,13 @@ interface LinhaJogador {
   origem: OrigemJogador
   real_id: string | null
   vai_aposentar?: boolean | null
+  energia?: number | null
+  lesao_rodadas?: number | null
+  suspenso_rodadas?: number | null
+  cartoes_amarelos?: number | null
+  protegido_temporada?: number | null
+  temporadas_no_clube?: number | null
+  legado_escolha?: TipoLegado | null
 }
 
 function ligaDoBanco(l: LinhaLiga): LigaResumo {
@@ -186,6 +226,7 @@ function clubeDoBanco(c: LinhaClube): Clube {
     caixa: Number(c.caixa),
     moral: c.moral,
     entrosamento: c.entrosamento,
+    treino: c.treino ?? null,
     formacao: c.formacao,
     postura: c.postura,
     mantoSagrado: c.manto_sagrado,
@@ -260,6 +301,17 @@ function partidaDoBanco(p: LinhaPartida): Partida {
   }
 }
 
+interface LinhaLegado {
+  id: string
+  clube_id: string
+  nome: string
+  posicao: Posicao
+  numero_camisa: number | null
+  temporadas: number
+  tipo: TipoLegado
+  temporada: number
+}
+
 interface LinhaTrofeu {
   id: string
   liga_id: string
@@ -301,6 +353,12 @@ function linhaNovoJogador(ligaId: string, j: NovoJogador) {
   }
 }
 
+function lerPeneira(p: { temporada: number; nivel: string; investimento: number | string; cartas: unknown; escolhida: number | null }): PeneiraDoClube {
+  const cartas = Array.isArray(p.cartas) ? (p.cartas as CartaPeneira[]).map((c) => ({ ...c, tracos: Array.isArray(c.tracos) ? c.tracos : [] })) : []
+  const nivel = (LISTA_NIVEIS_PENEIRA as readonly string[]).includes(p.nivel) ? (p.nivel as NivelPeneira) : 'basica'
+  return { temporada: p.temporada, nivel, investimento: Number(p.investimento), cartas, escolhida: p.escolhida }
+}
+
 function jogadorDoBanco(j: LinhaJogador): Jogador {
   return {
     id: j.id,
@@ -318,6 +376,13 @@ function jogadorDoBanco(j: LinhaJogador): Jogador {
     origem: j.origem,
     realId: j.real_id ?? null,
     vaiAposentar: j.vai_aposentar ?? false,
+    energia: j.energia ?? 100,
+    lesaoRodadas: j.lesao_rodadas ?? 0,
+    suspensoRodadas: j.suspenso_rodadas ?? 0,
+    amarelosAcumulados: j.cartoes_amarelos ?? 0,
+    protegidoTemporada: j.protegido_temporada ?? null,
+    temporadasNoClube: j.temporadas_no_clube ?? 0,
+    legadoEscolha: j.legado_escolha ?? null,
   }
 }
 
@@ -743,6 +808,174 @@ export function criarRepoSupabase(): Repositorio {
       }
     },
 
+    async mercadoComprar(jogadorId) {
+      const { error } = await sb.rpc('mercado_aberto_comprar', { p_jogador: jogadorId })
+      if (error) throw erroAmigavel(error)
+    },
+
+    async mercadoVender(jogadorId) {
+      const { data, error } = await sb.rpc('mercado_aberto_vender', { p_jogador: jogadorId })
+      if (error) throw erroAmigavel(error)
+      return String(data)
+    },
+
+    async pagarMulta(jogadorId) {
+      const { error } = await sb.rpc('mercado_aberto_multa', { p_jogador: jogadorId })
+      if (error) throw erroAmigavel(error)
+    },
+
+    async renovarContrato(jogadorId) {
+      const { error } = await sb.rpc('mercado_aberto_renovar', { p_jogador: jogadorId })
+      if (error) throw erroAmigavel(error)
+    },
+
+    async listarPropostasTroca(ligaId) {
+      const { data, error } = await sb
+        .from('propostas_troca')
+        .select('id, liga_id, de_clube_id, para_clube_id, jogadores_oferecidos, jogadores_pedidos, dinheiro, status, criada_em')
+        .eq('liga_id', ligaId)
+        .order('criada_em', { ascending: false })
+        .limit(60)
+      if (error) throw erroAmigavel(error)
+      return (data ?? []).map((p) => ({
+        id: p.id as string,
+        ligaId: p.liga_id as string,
+        deClubeId: p.de_clube_id as string,
+        paraClubeId: p.para_clube_id as string,
+        oferecidos: (p.jogadores_oferecidos as string[] | null) ?? [],
+        pedidos: (p.jogadores_pedidos as string[] | null) ?? [],
+        dinheiro: Number(p.dinheiro),
+        status: p.status as PropostaTroca['status'],
+        criadaEm: p.criada_em as string,
+      }))
+    },
+
+    async proporTroca(paraClubeId, oferecidos, pedidos, dinheiro) {
+      const { data, error } = await sb.rpc('troca_propor', { p_para: paraClubeId, p_oferecidos: [...oferecidos], p_pedidos: [...pedidos], p_dinheiro: dinheiro })
+      if (error) throw erroAmigavel(error)
+      return String(data)
+    },
+
+    async responderTroca(propostaId, aceitar) {
+      const { error } = await sb.rpc('troca_responder', { p_proposta: propostaId, p_aceitar: aceitar })
+      if (error) throw erroAmigavel(error)
+    },
+
+    async cancelarTroca(propostaId) {
+      const { error } = await sb.rpc('troca_cancelar', { p_proposta: propostaId })
+      if (error) throw erroAmigavel(error)
+    },
+
+    async peneiraDaTemporada(ligaId) {
+      const { data: u } = await sb.auth.getUser()
+      if (!u.user) return null
+      const { data: liga } = await sb.from('ligas').select('temporada_atual').eq('id', ligaId).maybeSingle()
+      const { data: clube } = await sb.from('clubes').select('id').eq('liga_id', ligaId).eq('dono_id', u.user.id).maybeSingle()
+      if (!liga || !clube) return null
+      const { data, error } = await sb
+        .from('peneiras_base')
+        .select('temporada, nivel, investimento, cartas, escolhida')
+        .eq('clube_id', clube.id)
+        .eq('temporada', liga.temporada_atual)
+        .maybeSingle()
+      if (error) throw erroAmigavel(error)
+      return data ? lerPeneira(data) : null
+    },
+
+    async abrirPeneira(ligaId, nivel) {
+      const { error } = await sb.rpc('peneira_abrir', { p_liga: ligaId, p_nivel: nivel })
+      if (error) throw erroAmigavel(error)
+      const p = await this.peneiraDaTemporada(ligaId)
+      if (!p) throw new Error('Não deu para abrir a Peneira. Tente de novo.')
+      return p
+    },
+
+    async escolherNaPeneira(ligaId, indice) {
+      const { error } = await sb.rpc('peneira_escolher', { p_liga: ligaId, p_indice: indice })
+      if (error) throw erroAmigavel(error)
+    },
+
+    async listarLeiloesDivida(ligaId) {
+      const { data, error } = await sb
+        .from('leiloes_divida')
+        .select('id, liga_id, temporada, rodada_aberta, jogador_id, vendedor_id, preco_minimo, lance_atual, lider_clube_id, status')
+        .eq('liga_id', ligaId)
+        .order('criado_em', { ascending: false })
+        .limit(20)
+      if (error) throw erroAmigavel(error)
+      return (data as LinhaLeilaoDivida[]).map((l) => ({
+        id: l.id,
+        ligaId: l.liga_id,
+        temporada: l.temporada,
+        rodadaAberta: l.rodada_aberta,
+        jogadorId: l.jogador_id,
+        vendedorId: l.vendedor_id,
+        precoMinimo: Number(l.preco_minimo),
+        lanceAtual: Number(l.lance_atual),
+        liderClubeId: l.lider_clube_id,
+        status: l.status,
+      }))
+    },
+
+    async darLanceDivida(leilaoId, clubeId, valor) {
+      const { error } = await sb.rpc('lance_leilao_divida', { p_leilao: leilaoId, p_clube: clubeId, p_valor: valor })
+      if (error) throw erroAmigavel(error)
+    },
+
+    async listarTransferenciasIA(ligaId) {
+      const { data, error } = await sb
+        .from('transferencias_ia')
+        .select('id, temporada, rodada, jogador_id, jogador_nome, posicao, overall, de_id, para_id, valor')
+        .eq('liga_id', ligaId)
+        .order('criado_em', { ascending: false })
+        .limit(30)
+      if (error) throw erroAmigavel(error)
+      return (data as LinhaTransferenciaIA[]).map((t) => ({
+        id: t.id,
+        temporada: t.temporada,
+        rodada: t.rodada,
+        jogadorId: t.jogador_id,
+        jogadorNome: t.jogador_nome,
+        posicao: t.posicao,
+        overall: t.overall,
+        deId: t.de_id,
+        paraId: t.para_id,
+        valor: Number(t.valor),
+      }))
+    },
+
+    async aoVivoEntrar(partidaId, versao) {
+      const { data, error } = await sb.rpc('ao_vivo_entrar', { p_partida: partidaId, p_versao: versao })
+      if (error) throw erroAmigavel(error)
+      return lerRespostaAoVivo(data)
+    },
+
+    async aoVivoSincronizar(partidaId, comandos, selar, desde) {
+      const { data, error } = await sb.rpc('ao_vivo_sincronizar', { p_partida: partidaId, p_comandos: comandos, p_selar: selar, p_desde: desde })
+      if (error) throw erroAmigavel(error)
+      return lerRespostaAoVivo(data)
+    },
+
+    async aoVivoAssumirAusente(partidaId) {
+      const { data, error } = await sb.rpc('ao_vivo_assumir_ausente', { p_partida: partidaId })
+      if (error) throw erroAmigavel(error)
+      return lerRespostaAoVivo(data)
+    },
+
+    ouvirAoVivo(partidaId, aoMudar) {
+      // Broadcast do Realtime (gratuito, sem tabela): so acorda a consulta do outro navegador
+      const canal = sb.channel(`ao-vivo-${partidaId}`, { config: { broadcast: { self: false } } })
+      canal.on('broadcast', { event: 'mudou' }, () => aoMudar()).subscribe()
+      return {
+        avisar: () => {
+          void canal.send({ type: 'broadcast', event: 'mudou', payload: {} })
+        },
+        parar: () => {
+          void sb.removeChannel(canal)
+        },
+      }
+    },
+
     async listarTrofeus(ligaId) {
       const { data, error } = await sb.from('trofeus').select('id, liga_id, clube_id, temporada, tipo, divisao, descricao').eq('liga_id', ligaId).order('temporada').order('divisao')
       if (error) throw erroAmigavel(error)
@@ -751,6 +984,39 @@ export function criarRepoSupabase(): Repositorio {
 
     async marcarAposentadoria(jogadorId, aposentar) {
       const { error } = await sb.rpc('marcar_aposentadoria', { p_jogador: jogadorId, p_aposentar: aposentar })
+      if (error) throw erroAmigavel(error)
+    },
+
+    async escolherLegado(jogadorId, escolha) {
+      const { error } = await sb.rpc('escolher_legado', { p_jogador: jogadorId, p_escolha: escolha })
+      if (error) throw erroAmigavel(error)
+    },
+
+    async listarLegado(ligaId) {
+      const { data, error } = await sb.from('legado_idolos').select('id, clube_id, nome, posicao, numero_camisa, temporadas, tipo, temporada').eq('liga_id', ligaId).order('temporada')
+      if (error) throw erroAmigavel(error)
+      return (data as LinhaLegado[]).map((l) => ({ id: l.id, clubeId: l.clube_id, nome: l.nome, posicao: l.posicao, numeroCamisa: l.numero_camisa, temporadas: l.temporadas, tipo: l.tipo, temporada: l.temporada }))
+    },
+
+    async listarRivalidades(ligaId) {
+      const { data, error } = await sb.from('rivalidades').select('clube_a_id, clube_b_id, origem').eq('liga_id', ligaId)
+      if (error) throw erroAmigavel(error)
+      return (data as Array<{ clube_a_id: string; clube_b_id: string; origem: OrigemRivalidade }>).map((r) => ({ clubeAId: r.clube_a_id, clubeBId: r.clube_b_id, origem: r.origem }))
+    },
+
+    async preparosDoJogo(partidaId) {
+      const { data, error } = await sb.rpc('preparos_do_jogo', { p_partida: partidaId })
+      if (error) throw erroAmigavel(error)
+      return lerPreparosDoJogo(data)
+    },
+
+    async responderEvento(partidaId, evento, aceito) {
+      const { error } = await sb.rpc('preparo_evento', { p_partida: partidaId, p_evento: evento, p_aceito: aceito })
+      if (error) throw erroAmigavel(error)
+    },
+
+    async salvarPreparo(partidaId, preparo) {
+      const { error } = await sb.rpc('preparo_salvar', { p_partida: partidaId, p_transporte: preparo.transporte, p_ritual: preparo.ritual, p_coletiva: preparo.coletiva })
       if (error) throw erroAmigavel(error)
     },
 
@@ -787,7 +1053,7 @@ export function criarRepoSupabase(): Repositorio {
       for (let inicio = 0; ; inicio += TAMANHO_PAGINA) {
         const { data, error } = await sb
           .from('jogadores')
-          .select('id, liga_id, clube_id, nome, posicao, overall, potencial, idade, tracos, preco_base, salario, valor_mercado, origem, real_id, vai_aposentar')
+          .select('id, liga_id, clube_id, nome, posicao, overall, potencial, idade, tracos, preco_base, salario, valor_mercado, origem, real_id, vai_aposentar, energia, lesao_rodadas, suspenso_rodadas, cartoes_amarelos, protegido_temporada, temporadas_no_clube, legado_escolha')
           .eq('liga_id', ligaId)
           .order('overall', { ascending: false })
           .order('id')
@@ -928,6 +1194,7 @@ export function criarRepoSupabase(): Repositorio {
         .on('postgres_changes', { event: '*', schema: 'public', table: 'ligas', filter: `id=eq.${ligaId}` }, aviso.disparar)
         .on('postgres_changes', { event: '*', schema: 'public', table: 'clubes', filter: `liga_id=eq.${ligaId}` }, aviso.disparar)
         .on('postgres_changes', { event: '*', schema: 'public', table: 'jogadores', filter: `liga_id=eq.${ligaId}` }, aviso.disparar)
+        .on('postgres_changes', { event: '*', schema: 'public', table: 'leiloes_divida', filter: `liga_id=eq.${ligaId}` }, aviso.disparar)
         .subscribe()
       return () => {
         aviso.cancelar()

@@ -31,3 +31,6 @@ test-results
 blob-report
 playwright/.cache
 coverage
+
+# Cache do Python dos scripts de coleta
+__pycache__/

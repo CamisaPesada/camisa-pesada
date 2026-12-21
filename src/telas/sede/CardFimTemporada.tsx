@@ -1,7 +1,7 @@
 // Card do fim da temporada na Sede (liga 'entre_temporadas'): campeoes das 3 series, o destino do
 // clube (acesso, rebaixamento ou o castigo da Serie D), a premiacao, a lista dos veteranos (34+) para
 // o tecnico decidir quem se aposenta, quem ja esta pronto e o botao do criador que comeca a temporada nova.
-import { ArrowDown, ArrowUp, Check, Crown, Flag, Hourglass, Medal, PartyPopper, Trophy, UserX } from 'lucide-react'
+import { ArrowDown, ArrowUp, Check, Crown, Flag, Hourglass, Medal, PartyPopper, Star, Trophy, UserX } from 'lucide-react'
 import { useState } from 'react'
 import { EscudoPixel } from '../../componentes/EscudoPixel'
 import { TacaPixel } from '../../componentes/TacaPixel'
@@ -11,6 +11,7 @@ import { premiacao } from '../../lib/financas'
 import { formatarDinheiro } from '../../lib/formatacao'
 import { som } from '../../lib/som'
 import { destinoNaVirada, resultadoDaDivisao, type DestinoNaVirada } from '../../lib/temporada/fases'
+import { BONUS_IDOLO_AUXILIAR, podeTerLegado, temporadasNoClubeAtual } from '../../lib/temporada/preJogo'
 import { REGRAS_VIRADA, evolucaoDoOvr, podeAposentar } from '../../lib/temporada/virada'
 import type { Clube, Divisao, Jogador, LigaResumo, Partida, Trofeu } from '../../tipos/dominio'
 
@@ -162,7 +163,7 @@ export function CardFimTemporada({ clube, liga, clubes, elenco, partidas, trofeu
           <>
             <p className="font-texto text-[13px] text-apagado">
               Veteranos de 34 anos ou mais. Quem continuar faz mais 1 ano e, a partir dos 35, perde força. Quem se aposentar sai do elenco na virada (o elenco não pode
-              ficar abaixo de 18: o Mercado repõe).
+              ficar abaixo de 18: o Mercado repõe). Ídolos com 4 temporadas ou mais no clube ganham Legado: a camisa aposentada ou um lugar de Auxiliar Técnico.
             </p>
             <ul className="space-y-1">
               {veteranos.map((j) => (
@@ -183,6 +184,27 @@ export function CardFimTemporada({ clube, liga, clubes, elenco, partidas, trofeu
                   >
                     {j.vaiAposentar ? 'Vai se aposentar' : 'Continua'}
                   </button>
+                  {podeTerLegado(j) && (
+                    <span className="flex w-full flex-wrap items-center gap-2 pl-8 text-[13px]">
+                      <Star size={12} className="text-ouro" /> Ídolo ({temporadasNoClubeAtual(j) + 1} temporadas no clube). Legado:
+                      {(['camisa_aposentada', 'auxiliar_tecnico'] as const).map((t) => (
+                        <button
+                          key={t}
+                          type="button"
+                          className={`botao-pixel !py-1 ${j.legadoEscolha === t ? 'azul' : 'fantasma'}`}
+                          aria-pressed={j.legadoEscolha === t}
+                          disabled={ocupado}
+                          title={t === 'camisa_aposentada' ? 'A camisa dele vai para a Sala de Troféus para sempre.' : `+${BONUS_IDOLO_AUXILIAR} nos atributos dos jogadores ${j.posicao} do clube, para sempre.`}
+                          onClick={() => {
+                            som.clique()
+                            void executar(() => repo.escolherLegado(j.id, j.legadoEscolha === t ? null : t))
+                          }}
+                        >
+                          {t === 'camisa_aposentada' ? 'Aposentar a camisa' : `Auxiliar Técnico (+${BONUS_IDOLO_AUXILIAR} ${j.posicao})`}
+                        </button>
+                      ))}
+                    </span>
+                  )}
                 </li>
               ))}
             </ul>

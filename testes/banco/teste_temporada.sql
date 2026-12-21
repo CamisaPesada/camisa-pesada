@@ -25,6 +25,10 @@ select teste.afirmar(public.temporada_chave_sorteio(1, 0) = 7920, 'chave(1, 0)')
 select teste.afirmar(public.temporada_chave_sorteio(2, 100002) = 7921, 'chave(2, 100002)');
 select teste.afirmar(public.temporada_chave_sorteio(24, 4294967295) = 89050, 'chave(24, 4294967295)');
 select teste.afirmar(public.temporada_chave_sorteio(5, 123456789) = 90670, 'chave(5, 123456789)');
+select teste.afirmar(public.treino_depois_da_rodada(null, 'contra_ataque', '5-4-1', 'estrategista') -> 'estilos' = '{"posse": 47, "contra_ataque": 66, "jogo_direto": 47, "pelas_pontas": 47}'::jsonb
+  and (public.treino_depois_da_rodada('{"estilos": {"posse": 94}, "formacoes": {"4-4-2": 26}}', 'posse', '4-3-3', null) -> 'estilos' ->> 'posse')::int = 95
+  and (public.treino_depois_da_rodada('{"estilos": {"posse": 94}, "formacoes": {"4-4-2": 26}}', 'posse', '4-3-3', null) -> 'formacoes' ->> '4-4-2')::int = 25,
+  'Treino por rodada (treinarNaRodada): ganho, Estrategista em dobro, teto e piso');
 select teste.afirmar(public.temporada_moral_depois(70, 2, 0, null) = 74 and public.temporada_moral_depois(70, 0, 1, null) = 64
   and public.temporada_moral_depois(70, 0, 1, 'paizao') = 67 and public.temporada_moral_depois(99, 1, 0, null) = 100
   and public.temporada_moral_depois(2, 0, 3, null) = 0, 'Moral depois do jogo (moralDepoisDoJogo)');
@@ -165,6 +169,10 @@ select teste.afirmar((select rodada_atual = 2 from public.ligas where codigo = '
 select teste.afirmar(not exists (select 1 from public.partidas where id in (select id from jogo where rodada = 1) and status <> 'encerrada'), 'Todos os jogos da rodada 1 encerrados');
 select teste.afirmar((select moral = 74 from public.clubes where sigla = 'TIA'), 'Tia venceu: moral 74');
 select teste.afirmar((select moral = 70 from public.clubes where sigla = 'TEO'), 'Teo empatou: moral 70');
+-- Estilo da casa: os clubes de tecnico treinaram o Plano A (sem Prancheta salva = Posse no 4-4-2)
+select teste.afirmar((select (treino -> 'estilos' ->> 'posse')::int = 58 and (treino -> 'estilos' ->> 'contra_ataque')::int = 47
+  and (treino -> 'formacoes' ->> '4-4-2')::int = 58 from public.clubes where sigla = 'TEO'), 'Treino da rodada 1 (treinarNaRodada)');
+select teste.afirmar((select count(*) = 0 from public.clubes c join public.ligas l on l.id = c.liga_id where l.codigo = 'TMP234' and c.dono_id is null and c.treino is not null), 'Clubes da IA nao guardam treino');
 reset role;
 select teste.afirmar((select count(*) = 1 from public.financas_rodadas f join public.ligas l on l.id = f.liga_id where l.codigo = 'TMP234' and f.rodada = 1), 'Contas da rodada 1 fechadas');
 select teste.afirmar((select count(*) = 2 from public.extrato_financeiro e join public.ligas l on l.id = e.liga_id where l.codigo = 'TMP234' and e.rodada = 1 and e.tipo = 'cota_tv'), 'Cota de TV para os 2 tecnicos');
@@ -172,6 +180,7 @@ set role authenticated;
 -- Chamar de novo (outro navegador que tambem tentou fechar) nao faz nada
 select teste.afirmar(public.concluir_rodada((select id from public.ligas where codigo = 'TMP234'), 1, (select r from ia_rodada1)) = 2, 'Fechar de novo nao muda nada');
 select teste.afirmar((select moral = 74 from public.clubes where sigla = 'TIA'), 'Moral nao muda de novo');
+select teste.afirmar((select (treino -> 'estilos' ->> 'posse')::int = 58 from public.clubes where sigla = 'TEO'), 'Treino nao sobe de novo');
 -- Rodada 1 nao aceita mais jogo
 select teste.como('00000000-0000-0000-0000-000000000071');
 select teste.esperar_erro($$select public.registrar_partida((select id from jogo where rodada = 1 and 'TIA' in (casa, fora)), '{"golsMandante": 0, "golsVisitante": 0}'::jsonb)$$, 'já terminou');

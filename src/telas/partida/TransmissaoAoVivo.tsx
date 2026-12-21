@@ -1,7 +1,7 @@
 // Transmissao ao vivo: a cena 2.5D (Three.js, carregada so quando a partida abre) desenha cada quadro
 // da coreografia. Sem WebGL (ou se o contexto cair), o mesmo quadro aparece no campo 2D de reserva.
 import { useEffect, useRef, useState, type MutableRefObject, type ReactNode } from 'react'
-import { ALTURA_CAMPO_TELA, LARGURA_CAMPO_TELA, desenharPartida, quadroNoCampo2D, type CenarioPartida } from '../../lib/desenhoPartida'
+import { ALTURA_CAMPO_TELA, LARGURA_CAMPO_TELA, desenharPartida, paraTela, quadroNoCampo2D, type CenarioPartida } from '../../lib/desenhoPartida'
 import type { ModoCamera } from '../../lib/transmissao/cameras'
 import type { ConfigCena } from '../../lib/transmissao/cena'
 import type { QuadroTransmissao } from '../../lib/transmissao/coreografia'
@@ -9,6 +9,7 @@ import { webglDisponivel } from '../../lib/transmissao/webgl'
 import { criarTorcidaAmbiente } from '../../lib/som'
 import { perigoDoQuadro } from '../../lib/transmissao/perigo'
 import { PROPORCAO_RADAR, desenharRadar, type CoresRadar } from '../../lib/transmissao/radar'
+import { CamadaEspecial, type EfeitoVisualEspecial } from '../../lib/transmissao/camadaEspecial'
 
 interface Props {
   config: ConfigCena
@@ -20,6 +21,8 @@ interface Props {
   radar: CoresRadar | null
   /** Jogador que o tecnico quer achar em campo (anel, seta e destaque no radar). */
   destaque: string | null
+  /** Evento Aleatorio de Partida na tela (fumaca, apagao, caramelo, Bubassauro); null = nenhum. */
+  especial?: EfeitoVisualEspecial | null
   children?: ReactNode
 }
 
@@ -38,7 +41,7 @@ function pintarRadar(canvas: HTMLCanvasElement | null, q: QuadroTransmissao, cor
   desenharRadar(ctx, q, cores, w, h, destaque)
 }
 
-export function TransmissaoAoVivo({ config, cenario2D, camera, desenhoRef, rotulo, radar, destaque, children }: Props) {
+export function TransmissaoAoVivo({ config, cenario2D, camera, desenhoRef, rotulo, radar, destaque, especial = null, children }: Props) {
   const caixa = useRef<HTMLDivElement>(null)
   const gl = useRef<HTMLCanvasElement>(null)
   const sobre = useRef<HTMLCanvasElement>(null)
@@ -48,11 +51,13 @@ export function TransmissaoAoVivo({ config, cenario2D, camera, desenhoRef, rotul
   const cameraAtual = useRef(camera)
   const radarAtual = useRef(radar)
   const destaqueAtual = useRef(destaque)
+  const especialAtual = useRef(especial)
   const somRef = useRef<((q: QuadroTransmissao, dt: number) => void) | null>(null)
   useEffect(() => {
     cameraAtual.current = camera
     radarAtual.current = radar
     destaqueAtual.current = destaque
+    especialAtual.current = especial
   })
 
   // Som da arquibancada: murmurio continuo que cresce quando a bola chega perto do gol (publico pelo estadio)
@@ -103,6 +108,7 @@ export function TransmissaoAoVivo({ config, cenario2D, camera, desenhoRef, rotul
         let quadros = 0
         desenhoRef.current = (q, dt) => {
           cena.destacar(destaqueAtual.current)
+          cena.efeitoEspecial(especialAtual.current)
           cena.desenhar(q, cameraAtual.current, dt)
           pintarRadar(radarTela.current, q, radarAtual.current, destaqueAtual.current)
           somRef.current?.(q, dt)
@@ -130,10 +136,17 @@ export function TransmissaoAoVivo({ config, cenario2D, camera, desenhoRef, rotul
     const div = caixa.current
     if (!ctx || !div) return
     let quadros = 0
-    desenhoRef.current = (q, dt) => {
-      somRef.current?.(q, dt)
+    // Mesma camada dos eventos especiais da cena 3D, vista de cima
+    const camada = new CamadaEspecial()
+    const proj = (x: number, _y: number, z: number) => ({ ...paraTela({ x: (z / 68) * 100, y: (x / 105) * 100 }), visivel: true })
+    desenhoRef.current = (quadro, dt) => {
+      somRef.current?.(quadro, dt)
+      camada.definir(especialAtual.current)
+      camada.atualizar(dt)
+      const q = camada.ajustarQuadro(quadro)
       const c = quadroNoCampo2D(q)
       desenharPartida(ctx, cenario2D, c.jogadores, c.bola, c.alturaBola, performance.now())
+      camada.desenhar(ctx, proj, LARGURA_CAMPO_TELA, ALTURA_CAMPO_TELA, 1, q)
       quadros++
       if (quadros % 30 === 1) div.dataset.quadros = String(quadros)
     }
