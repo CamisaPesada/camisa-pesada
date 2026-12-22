@@ -176,7 +176,7 @@ function Cabecalho({ liga, meuClube }: { liga: LigaResumo; meuClube: Clube | nul
 }
 
 export function TelaLobby({ ligaId, aba }: { ligaId: string; aba: 'vagas' | 'jogadores' }) {
-  const { perfil } = useJogo()
+  const { perfil, dicaJaVista } = useJogo()
   const { liga, clubes, jogadores, carregando, erro, recarregar } = useDadosLiga(ligaId)
 
   if (carregando) return <Carregando texto="Abrindo o lobby" />
@@ -195,6 +195,10 @@ export function TelaLobby({ ligaId, aba }: { ligaId: string; aba: 'vagas' | 'jog
 
   const meuClube = clubes.find((c) => perfil && c.donoId === perfil.id) ?? null
   const souCriador = perfil?.id === liga.criadorId
+  // Eurico: primeiro a dica de como escolher a vaga; depois, para o criador, o aviso de so abrir o
+  // Mercado com todos os amigos conectados e com a Forja pronta (as vagas fecham na abertura)
+  const dicaDaVaga = liga.modo === 'copa' ? 'lobby_copa' : 'lobby'
+  const dicaDoLobby = souCriador && liga.status === 'lobby' && dicaJaVista(dicaDaVaga) ? 'lobby_criador' : dicaDaVaga
   const podeAssumir = !meuClube && liga.status === 'lobby'
   // A vaga escolhida abre a Forja do Clube: o passo 1 (nome e cidade) assina o contrato
   const escolherVaga = (c: Clube) => navegar({ tela: 'forja', ligaId, clubeId: c.id })
@@ -270,7 +274,7 @@ export function TelaLobby({ ligaId, aba }: { ligaId: string; aba: 'vagas' | 'jog
 
       <SaidaDaLiga liga={liga} clubes={clubes} />
 
-      <Tutor tela={aba === 'vagas' ? 'lobby' : 'jogadores'} />
+      <Tutor tela={aba === 'jogadores' ? 'jogadores' : dicaDoLobby} />
     </main>
   )
 }
