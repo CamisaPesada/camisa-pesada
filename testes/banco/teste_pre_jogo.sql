@@ -44,8 +44,10 @@ select (select id from pj where seed = 13), c.id, c.liga_id, 1, 'caldeirao' from
 set role authenticated;
 
 -- 1. Contas iguais as do TS (custoViagem, custoBicho, distanciaKm)
-select teste.afirmar(public.pre_jogo_custo_viagem('onibus', 1000) = 50000 and public.pre_jogo_custo_viagem('comercial', 1000) = 300000
-  and public.pre_jogo_custo_viagem('fretado', 1000) = 1000000 and public.pre_jogo_custo_viagem('fretado', 99) = 0, 'Custo da viagem igual ao do TS');
+select teste.afirmar(public.pre_jogo_custo_viagem('onibus', 1000, 'A') = 50000 and public.pre_jogo_custo_viagem('comercial', 1000, 'A') = 300000
+  and public.pre_jogo_custo_viagem('fretado', 1000, 'A') = 1000000 and public.pre_jogo_custo_viagem('fretado', 99, 'A') = 0
+  and public.pre_jogo_custo_viagem('comercial', 1000, 'C') = 120000 and public.pre_jogo_custo_viagem('comercial', 1000, 'B') = 210000
+  and public.pre_jogo_custo_viagem('fretado', 1000, 'C') = 400000, 'Custo da viagem igual ao do TS (com o fator da divisao)');
 select teste.afirmar(public.pre_jogo_custo_bicho('C') = 300000 and public.pre_jogo_custo_bicho('B') = 600000 and public.pre_jogo_custo_bicho('A') = 1200000, 'Custo do Bicho Dobrado');
 select teste.afirmar((select public.pre_jogo_km(m.id, v.id) between 2000 and 2200 from public.clubes m, public.clubes v
   where m.sigla = 'REC' and v.sigla = 'SAO' and m.liga_id = v.liga_id and m.liga_id = (select id from public.ligas where codigo = 'PRE245')), 'Recife a Sao Paulo: uns 2.100 km');
@@ -117,7 +119,7 @@ create temporary table ex as
 select c.sigla, e.tipo, e.descricao, e.valor from public.extrato_financeiro e join public.clubes c on c.id = e.clube_id
 where c.liga_id = (select id from public.ligas where codigo = 'PRE245');
 select teste.afirmar((select count(*) = 1 from ex where sigla = 'SAO' and tipo = 'viagem' and descricao like 'Viagem: Voo fretado (%km)'
-  and valor = -(select public.pre_jogo_custo_viagem('fretado', public.pre_jogo_km(m.id, v.id)) from public.clubes m, public.clubes v
+  and valor = -(select public.pre_jogo_custo_viagem('fretado', public.pre_jogo_km(m.id, v.id), (select divisao from public.partidas where id = (select id from pj where seed = 11))) from public.clubes m, public.clubes v
                 where m.sigla = 'REC' and v.sigla = 'SAO' and m.liga_id = v.liga_id and m.liga_id = (select id from public.ligas where codigo = 'PRE245'))), 'Visitante paga o voo fretado');
 select teste.afirmar((select count(*) = 1 from ex where sigla = 'REC' and tipo = 'ritual' and descricao = 'Ritual: Bicho Dobrado' and valor = -300000), 'Mandante paga o Bicho Dobrado');
 select teste.afirmar(not exists (select 1 from ex where sigla = 'REC' and tipo = 'viagem'), 'Mandante nao viaja');

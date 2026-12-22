@@ -49,13 +49,17 @@ describe('viagem', () => {
     const km = distanciaKm(RECIFE, SAO_PAULO)
     expect(km).toBeGreaterThan(2000)
     expect(km).toBeLessThan(2200)
-    expect(custoViagem('onibus', km) % 10_000).toBe(0)
-    expect(custoViagem('onibus', 1000)).toBe(50_000)
-    expect(custoViagem('comercial', 1000)).toBe(300_000)
-    expect(custoViagem('fretado', 1000)).toBe(1_000_000)
+    expect(custoViagem('onibus', km, 'C') % 10_000).toBe(0)
+    expect(custoViagem('onibus', 1000, 'A')).toBe(50_000)
+    expect(custoViagem('comercial', 1000, 'A')).toBe(300_000)
+    expect(custoViagem('fretado', 1000, 'A')).toBe(1_000_000)
+    // Preco pela divisao: Serie C 40%, B 70% (o voo pesa parecido no caixa de todas)
+    expect(custoViagem('comercial', 1000, 'C')).toBe(120_000)
+    expect(custoViagem('comercial', 1000, 'B')).toBe(210_000)
+    expect(custoViagem('fretado', 1000, 'C')).toBe(400_000)
     // Perto (menos de 100 km) nao precisa viajar
     expect(distanciaKm(SAO_PAULO, SANTOS)).toBeLessThan(100)
-    expect(custoViagem('fretado', 60)).toBe(0)
+    expect(custoViagem('fretado', 60, 'A')).toBe(0)
     expect(energiaDaViagem('onibus', 60)).toBe(0)
   })
 
@@ -76,7 +80,7 @@ describe('viagem', () => {
   })
 
   it('custos do pre-jogo: visitante paga a viagem (padrao voo comercial) e o Bicho Dobrado', () => {
-    expect(custosDoPreJogo({ visitante: true, km: 1000, divisao: 'C', preparo: null })).toEqual([{ tipo: 'viagem', descricao: 'Viagem: Voo comercial (1000 km)', valor: 300_000 }])
+    expect(custosDoPreJogo({ visitante: true, km: 1000, divisao: 'C', preparo: null })).toEqual([{ tipo: 'viagem', descricao: 'Viagem: Voo comercial (1000 km)', valor: 120_000 }])
     expect(custosDoPreJogo({ visitante: false, km: 1000, divisao: 'B', preparo: { transporte: null, ritual: 'bicho_dobrado', coletiva: null } })).toEqual([
       { tipo: 'ritual', descricao: 'Ritual: Bicho Dobrado', valor: custoBicho('B') },
     ])

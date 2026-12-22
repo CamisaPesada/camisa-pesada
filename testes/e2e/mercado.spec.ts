@@ -82,7 +82,7 @@ test('Mercado Inicial: sala, prancheta, selecao oculta, leilao com lance automat
   await expect(page.getByRole('button', { name: 'GOL', exact: true })).toHaveAttribute('aria-pressed', 'true')
   await expect(page.getByRole('region', { name: 'Vitrine do Mercado' }).getByRole('article').first()).toContainText('Vaga aberta no seu time')
 
-  // Trava anti-falencia (nao pode): o mais caro do Brasil nao cabe nos $ 70M com a reserva dos 18
+  // Trava anti-falencia (nao pode): o mais caro do Brasil nao cabe nos $ 63M com a reserva dos 18
   await page.getByRole('button', { name: 'TODOS', exact: true }).click()
   await page.getByLabel('Ordenar').selectOption('preco')
   const maisCaro = page.getByRole('region', { name: 'Vitrine do Mercado' }).getByRole('article').first()

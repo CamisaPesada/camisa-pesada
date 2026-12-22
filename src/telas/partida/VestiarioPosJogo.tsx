@@ -8,6 +8,7 @@ import type { Comando, Estatisticas, Lado, Prelecao, ResultadoPartida } from '..
 import { criarRng, hashSeed } from '../../lib/prng'
 import type { Uniforme } from '../../tipos/dominio'
 import { corNota } from './estilos'
+import { QuadroDecisivo } from './QuadroDecisivo'
 
 const PRELECOES: readonly Prelecao[] = ['cobrar_raca', 'elogiar', 'corrigir']
 
@@ -187,6 +188,7 @@ export function PosJogo({ resultado, siglas, nomes, uniformes, lado, aoRevanche,
           <TabelaStats stats={r.estatisticas} siglas={siglas} />
         </div>
       </div>
+      <QuadroDecisivo fatores={r.fatores} lado={lado} siglas={siglas} />
       <details className="font-texto text-[14px]">
         <summary className="cursor-pointer font-extrabold">Notas de todos os jogadores</summary>
         <div className="mt-2 grid gap-3 sm:grid-cols-2">
