@@ -635,3 +635,8 @@
 * Causa Raiz: o fluxo de criacao ganhou um passo novo e cada teste repetia os cliques na mao.
 * Regra Preventiva: fluxo repetido nos testes vira ajudante (`abrirCriarLiga` em `testes/e2e/ajudantes.ts`); mudou a tela, muda so o ajudante.
 
+### [2026-12-22] - Teste do fim de temporada falhou sozinho na Verificacao
+* Sintoma: `teste_fim_temporada.sql` (e `teste_copa.sql`, "Empate no mata-mata tem penaltis" sem nenhum empate) deu "FALHOU: O roteiro do teste tem pelo menos uma disputa de penaltis" num PR que nao mexia no banco; no PR anterior tinha passado.
+* Causa Raiz: o placar de teste decidia se a volta empatava pelo hash do id da partida, que e um uuid sorteado a cada execucao; as vezes nenhuma volta (ou nenhum jogo do mata-mata da copa) empatava, e `bool_and` de zero linhas da NULL.
+* Regra Preventiva: roteiro de teste nunca depende de id sorteado (uuid, random, now); o que precisa acontecer no teste e escolhido por dados fixos (rodada, divisao, sigla).
+

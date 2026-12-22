@@ -81,8 +81,9 @@ begin
   if p.visitante_id = v_fab or p.mandante_id = v_lan then v_gm := 0; v_gv := 3; end if;
   select * into v_ida from public.partidas x where x.liga_id = p.liga_id and x.temporada = p.temporada and x.divisao = p.divisao
     and x.fase = p.fase and p.fase in ('semifinal', 'final') and x.rodada = p.rodada - 1 and x.mandante_id = p.visitante_id and x.visitante_id = p.mandante_id;
-  -- Metade das voltas repete o placar da ida (empate no somado): o roteiro sempre tem penaltis
-  if v_ida.id is not null and v_h % 2 = 0 and v_fab not in (p.mandante_id, p.visitante_id) and v_lan not in (p.mandante_id, p.visitante_id) then
+  -- Metade das voltas repete o placar da ida (empate no somado): o roteiro sempre tem penaltis.
+  -- A escolha vem da rodada e da divisao (fixas), nunca do id da partida (sorteado a cada execucao)
+  if v_ida.id is not null and (p.rodada + ascii(p.divisao)) % 2 = 0 and v_fab not in (p.mandante_id, p.visitante_id) and v_lan not in (p.mandante_id, p.visitante_id) then
     v_gm := v_ida.gols_mandante;
     v_gv := v_ida.gols_visitante;
   end if;

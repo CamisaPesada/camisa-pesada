@@ -76,16 +76,19 @@ select teste.esperar_erro($$select public.temporada_penaltis(
   jsonb_populate_record(null::public.partidas, '{"fase": "semifinal_unica", "rodada": 4, "divisao": "A"}'),
   '{"golsMandante": 1, "golsVisitante": 1}')$$, 'precisa dos pênaltis');
 
--- Placar do teste: CRI sempre ganha de 3 x 0, o resto pelo hash; no mata-mata metade empata e vai aos penaltis
+-- Placar do teste: CRI sempre ganha de 3 x 0, o resto pelo hash; no mata-mata empata e vai aos penaltis
 create or replace function teste.placar_copa(p public.partidas) returns jsonb language plpgsql as $$
 declare
   v_cri uuid := (select id from public.clubes where sigla = 'CRI' and liga_id = p.liga_id);
-  v_h bigint := abs(hashtext(p.id::text)::bigint);
+  -- Hash das siglas e da fase (fixos), nunca do id da partida (uuid sorteado a cada execucao)
+  v_h bigint := abs(hashtext((select m.sigla || v.sigla || p.fase from public.clubes m, public.clubes v
+    where m.id = p.mandante_id and v.id = p.visitante_id))::bigint);
   v_gm integer := v_h % 3;
   v_gv integer := (v_h / 3) % 3;
   v_pen jsonb := 'null'::jsonb;
 begin
-  if p.fase <> 'grupos' and v_h % 2 = 0 then v_gv := v_gm; end if;
+  -- Mata-mata sem o CRI sempre empata: o roteiro sempre passa pelos penaltis
+  if p.fase <> 'grupos' then v_gv := v_gm; end if;
   if p.mandante_id = v_cri then v_gm := 3; v_gv := 0; end if;
   if p.visitante_id = v_cri then v_gm := 0; v_gv := 3; end if;
   if p.fase <> 'grupos' and v_gm = v_gv then
