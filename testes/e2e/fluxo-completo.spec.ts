@@ -1,6 +1,6 @@
 // Fluxo completo do Marco 1 no computador: dois amigos na mesma liga, em tempo real.
 import { expect, test } from '@playwright/test'
-import { canvasDesenhado, dispensarDicas, entrar, vigiarErros } from './ajudantes'
+import { abrirCriarLiga, canvasDesenhado, dispensarDicas, entrar, vigiarErros } from './ajudantes'
 
 test('criar liga, importar jogadores, assumir vagas e navegar pela sede', async ({ context, page }) => {
   const erros = vigiarErros(page, 'Zeca')
@@ -21,11 +21,11 @@ test('criar liga, importar jogadores, assumir vagas e navegar pela sede', async 
   await entrar(page, 'Zeca', '1234', { fecharBoasVindas: false })
 
   // --- Criar liga ---
-  await page.getByRole('button', { name: /Criar Nova Liga/ }).click()
+  await abrirCriarLiga(page)
   await expect(page.getByText('19 rodadas + Mata-Mata G4')).toBeVisible()
   await expect(page.getByText('38 rodadas + Mata-Mata G4')).toBeVisible()
   await expect(page.getByText(/Série C sempre no formato real: 23 rodadas em turno único/)).toBeVisible()
-  await page.getByRole('button', { name: /Criar Liga/ }).click()
+  await page.getByRole('button', { name: 'Criar a liga' }).click()
   await expect(page).toHaveURL(/#\/liga\//)
   const codigo = (await page.locator('header button span.titulo-pixel').first().textContent())?.trim() ?? ''
   expect(codigo).toMatch(/^[A-Z0-9]{6}$/)
@@ -330,9 +330,9 @@ test('sair e entrar de novo com o mesmo apelido recupera as ligas', async ({ pag
   await page.goto('/')
   await dispensarDicas(page)
   await entrar(page, 'Tião', '4321')
-  await page.getByRole('button', { name: /Criar Nova Liga/ }).click()
+  await abrirCriarLiga(page)
   await page.locator('#nome-liga').fill('Liga do Tião')
-  await page.getByRole('button', { name: /Criar Liga/ }).click()
+  await page.getByRole('button', { name: 'Criar a liga' }).click()
   await expect(page).toHaveURL(/#\/liga\//)
   await page.goto('/#/')
   await page.getByRole('button', { name: /Sair/ }).click()

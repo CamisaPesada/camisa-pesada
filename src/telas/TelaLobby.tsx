@@ -18,6 +18,9 @@ import type { Clube, Divisao, LigaResumo } from '../tipos/dominio'
 import { AdminJogadores } from './AdminJogadores'
 import { LargadaMercado } from './LargadaMercado'
 import { SaidaDaLiga } from './SaidaDaLiga'
+import { SeloModo } from './entrada/CriarLiga'
+import { gruposDaCopa } from '../lib/copa'
+import { NOME_ESTADIO_ESPECIAL } from '../lib/estadio/clubesReais'
 import { usePulso } from '../contexto/usePulso'
 
 interface PropsColuna {
@@ -28,17 +31,19 @@ interface PropsColuna {
   aoEscolher: (clube: Clube) => void
   /** Serie de entrada: lista em 2 colunas no computador */
   destaque?: boolean
+  /** Copa Relampago: todos os clubes numa lista so, todos assumiveis */
+  copa?: boolean
 }
 
-function ColunaDivisao({ divisao, clubes, meuId, podeAssumir, aoEscolher, destaque = false }: PropsColuna) {
+function ColunaDivisao({ divisao, clubes, meuId, podeAssumir, aoEscolher, destaque = false, copa = false }: PropsColuna) {
   const lista = clubes.filter((c) => c.divisao === divisao).sort((a, b) => a.vaga - b.vaga)
   const humanos = lista.filter((c) => c.donoId).length
-  // So a Serie de entrada aceita tecnicos humanos (Secao 2 do CLAUDE.md)
-  const aceitaHumanos = divisao === DIVISAO_DE_ENTRADA
+  // So a Serie de entrada aceita tecnicos humanos (Secao 2 do CLAUDE.md); na Copa, qualquer vaga
+  const aceitaHumanos = copa || divisao === DIVISAO_DE_ENTRADA
   return (
-    <section className={`caixa-rpg !p-3 sm:!p-4 ${destaque ? '' : 'h-fit'}`} aria-label={`Série ${divisao}`}>
+    <section className={`caixa-rpg !p-3 sm:!p-4 ${destaque ? '' : 'h-fit'}`} aria-label={copa ? 'Clubes da copa' : `Série ${divisao}`}>
       <header className="mb-3 flex flex-wrap items-center justify-between gap-2 border-b-4 border-painel-2 pb-3">
-        <h2 className={`titulo-pixel text-[30px] ${COR_TITULO_DIVISAO[divisao]}`}>Série {divisao}</h2>
+        <h2 className={`titulo-pixel text-[30px] ${copa ? 'text-ouro' : COR_TITULO_DIVISAO[divisao]}`}>{copa ? 'Clubes da Copa' : `Série ${divisao}`}</h2>
         <span className="selo-pixel">
           {lista.length} vagas • {aceitaHumanos ? `${humanos} amigo${humanos === 1 ? '' : 's'}` : 'só clubes da IA'}
         </span>
@@ -119,12 +124,20 @@ function Cabecalho({ liga, meuClube }: { liga: LigaResumo; meuClube: Clube | nul
           <MarcaJogo className="ml-2 hidden sm:flex" />
         </div>
         <h1 className="titulo-pixel truncate text-[30px] text-ouro sm:text-[40px]">{liga.nome}</h1>
+        {liga.copa ? (
+          <p className="font-texto text-[14px] text-apagado">
+            <Crown size={12} className="inline" /> Dono: {liga.criadorApelido} • <SeloModo modo="copa" /> {liga.copa.tamanho} clubes em {gruposDaCopa(liga.copa.tamanho)} grupos de 4,
+            mata-mata em jogo único e final no {NOME_ESTADIO_ESPECIAL[liga.copa.estadioFinal]} • Orçamento {formatarDinheiro(liga.orcamentoInicial)} •{' '}
+            {liga.totalJogadores} atletas no banco
+          </p>
+        ) : (
         <p className="font-texto text-[14px] text-apagado">
           <Crown size={12} className="inline" /> Dono: {liga.criadorApelido} •{' '}
           Séries A e B em {liga.formato === 'turno_unico' ? 'turno único' : 'turno e returno'} ({rodadasPrimeiraFase('A', liga.formato)} rodadas) • Série C no
           formato real ({rodadasPrimeiraFase('C', liga.formato)} rodadas + 2ª fase) • Orçamento{' '}
           {formatarDinheiro(liga.orcamentoInicial)} • {liga.totalJogadores} atletas no banco
         </p>
+        )}
       </div>
       <div className="flex flex-wrap items-center gap-3">
         <Dica texto="Mande este código para os amigos entrarem na liga.">
@@ -215,7 +228,12 @@ export function TelaLobby({ ligaId, aba }: { ligaId: string; aba: 'vagas' | 'jog
         {aba === 'vagas' ? (
           <>
             <LargadaMercado liga={liga} clubes={clubes} meuClube={meuClube} souCriador={souCriador} />
-            {podeAssumir && (
+            {podeAssumir && liga.copa && (
+              <p className="mb-4 font-texto text-[15px] text-ouro">
+                Escolha qualquer clube da copa e clique em ENTRAR AQUI: o seu clube entra no lugar dele e os jogadores dele vão para o Leilão. Só sobra um campeão!
+              </p>
+            )}
+            {podeAssumir && !liga.copa && (
               <p className="mb-4 font-texto text-[15px] text-ouro">
                 {clubes.some((c) => c.divisao === 'C' && c.realId !== null && c.donoId === null)
                   ? 'Toda carreira começa na Série C: escolha o clube real que o seu vai substituir e clique em ENTRAR AQUI. Os jogadores dele vão para o Leilão. Suba até a Série A!'
@@ -225,6 +243,9 @@ export function TelaLobby({ ligaId, aba }: { ligaId: string; aba: 'vagas' | 'jog
             {!meuClube && liga.status !== 'lobby' && (
               <p className="mb-4 font-texto text-[15px] text-perigo">Esta liga já começou: as vagas estão fechadas.</p>
             )}
+            {liga.copa ? (
+              <ColunaDivisao divisao="A" copa destaque clubes={clubes} meuId={perfil?.id ?? null} podeAssumir={podeAssumir} aoEscolher={escolherVaga} />
+            ) : (
             <div className="space-y-6">
               <ColunaDivisao
                 divisao="C"
@@ -240,6 +261,7 @@ export function TelaLobby({ ligaId, aba }: { ligaId: string; aba: 'vagas' | 'jog
                 <ColunaDivisao divisao="B" clubes={clubes} meuId={perfil?.id ?? null} podeAssumir={podeAssumir} aoEscolher={escolherVaga} />
               </div>
             </div>
+            )}
           </>
         ) : (
           <AdminJogadores liga={liga} jogadores={jogadores} souCriador={souCriador} aoMudar={recarregar} />

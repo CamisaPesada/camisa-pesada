@@ -1,5 +1,5 @@
 import { expect, test, type Page } from '@playwright/test'
-import { transmissaoNoAr, dispensarDicas, entrar, forjarRapido, vigiarErros } from './ajudantes'
+import { abrirCriarLiga, transmissaoNoAr, dispensarDicas, entrar, forjarRapido, vigiarErros } from './ajudantes'
 
 const PASTA = process.env.CAPTURAS_PARTIDA
 
@@ -13,8 +13,8 @@ test('prancheta tática e amistoso ao vivo até o pós-jogo (com pênaltis se em
   await page.goto('/')
   await dispensarDicas(page)
   await entrar(page, 'Tecnico', '5151')
-  await page.getByRole('button', { name: /Criar Nova Liga/ }).click()
-  await page.getByRole('button', { name: /Criar Liga/ }).click()
+  await abrirCriarLiga(page)
+  await page.getByRole('button', { name: 'Criar a liga' }).click()
   await page.getByRole('region', { name: 'Série C' }).getByRole('button', { name: 'Entrar aqui' }).first().click()
   await forjarRapido(page, 'Arena do Treino')
   await page.getByRole('button', { name: /Ir para a Sede/ }).click()
@@ -167,8 +167,8 @@ test('treino de pênaltis: ordem, duelo secreto com revelação, mind game e cav
   await page.goto('/')
   await dispensarDicas(page)
   await entrar(page, 'Goleiro', '7272')
-  await page.getByRole('button', { name: /Criar Nova Liga/ }).click()
-  await page.getByRole('button', { name: /Criar Liga/ }).click()
+  await abrirCriarLiga(page)
+  await page.getByRole('button', { name: 'Criar a liga' }).click()
   await page.getByRole('region', { name: 'Série C' }).getByRole('button', { name: 'Entrar aqui' }).first().click()
   await forjarRapido(page, 'Marca da Cal')
   await page.getByRole('button', { name: /Ir para a Sede/ }).click()
@@ -226,8 +226,8 @@ test('caramelo com Bênção: a bola para, mas o relógio segue (o jogo nunca fi
   await page.goto('/')
   await dispensarDicas(page)
   await entrar(page, 'Caramelo', '7171')
-  await page.getByRole('button', { name: /Criar Nova Liga/ }).click()
-  await page.getByRole('button', { name: /Criar Liga/ }).click()
+  await abrirCriarLiga(page)
+  await page.getByRole('button', { name: 'Criar a liga' }).click()
   await page.getByRole('region', { name: 'Série C' }).getByRole('button', { name: 'Entrar aqui' }).first().click()
   await forjarRapido(page, 'Arena do Cachorro')
   await page.getByRole('button', { name: /Ir para a Sede/ }).click()

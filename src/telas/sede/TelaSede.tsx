@@ -14,6 +14,7 @@ import { usePresenca } from '../../contexto/usePresenca'
 import { navegar, type AbaSede } from '../../lib/rota'
 import { som } from '../../lib/som'
 import { posicaoNaTabela } from '../../lib/temporada/rodada'
+import { AbaCopa } from './AbaCopa'
 import { AbaEstadioCaixa } from './AbaEstadioCaixa'
 import { AbaLigaMapa } from './AbaLigaMapa'
 import { AbaMercado } from './AbaMercado'
@@ -38,7 +39,8 @@ export function TelaSede({ ligaId, aba }: { ligaId: string; aba: AbaSede }) {
   // Campeonato rolando: calendario e resultados ao vivo; a rodada fecha sozinha quando o ultimo
   // tecnico termina (em qualquer aba aberta), e para isso a Sede baixa as fichas dos jogadores
   const emTemporada = liga?.status === 'temporada'
-  const fimDeTemporada = liga?.status === 'entre_temporadas'
+  // Copa Relampago encerrada: a chave e o campeao continuam a mostra
+  const fimDeTemporada = liga?.status === 'entre_temporadas' || liga?.status === 'encerrada'
   const { partidas } = usePartidas(ligaId, liga && (emTemporada || fimDeTemporada) ? liga.temporadaAtual : null)
   const { fichas } = useFichasReais(emTemporada)
   const rodada = useRodada(liga, clubes, jogadores, partidas, fichas)
@@ -68,7 +70,9 @@ export function TelaSede({ ligaId, aba }: { ligaId: string; aba: AbaSede }) {
   const elenco = jogadores.filter((j) => j.clubeId === clube.id)
   const livres = jogadores.filter((j) => j.clubeId === null)
   const souCriador = perfil?.id === liga.criadorId
-  const dicaAtual = ABAS.find(([id]) => id === aba)?.[2] ?? 'sede_time'
+  // Copa Relampago: sem Estadio & Caixa (nao tem obra, bilheteria nem Banco) e a aba 3 e a Copa
+  const abas = liga.copa ? ABAS.filter(([id]) => id !== 'estadio').map(([id, nome, dica]): [AbaSede, string, TelaDica] => [id, id === 'liga' ? '3. Copa' : nome, dica]) : ABAS
+  const dicaAtual = abas.find(([id]) => id === aba)?.[2] ?? 'sede_time'
 
   return (
     <div className="min-h-screen pb-28">
@@ -83,7 +87,7 @@ export function TelaSede({ ligaId, aba }: { ligaId: string; aba: AbaSede }) {
             <ArrowLeft size={12} strokeWidth={3} /> Lobby
           </button>
           <nav className="flex flex-wrap gap-1" role="tablist" aria-label="Menu da sede">
-            {ABAS.map(([id, nome]) => (
+            {abas.map(([id, nome]) => (
               <button
                 key={id}
                 type="button"
@@ -103,8 +107,8 @@ export function TelaSede({ ligaId, aba }: { ligaId: string; aba: AbaSede }) {
         <div className="border-4 border-sombra bg-noite-2/60 p-3 sm:p-5">
           {aba === 'time' && <AbaSedeTime clube={clube} liga={liga} clubes={clubes} elenco={elenco} livres={livres} partidas={partidas} rodada={rodada} souCriador={souCriador} trofeus={trofeus} online={online} />}
           {aba === 'mercado' && <AbaMercado clube={clube} liga={liga} clubes={clubes} jogadores={jogadores} elenco={elenco} online={online} cantoGuia={cantoGuia} />}
-          {aba === 'liga' && <AbaLigaMapa clube={clube} liga={liga} clubes={clubes} partidas={partidas} trofeus={trofeus} />}
-          {aba === 'estadio' && <AbaEstadioCaixa clube={clube} liga={liga} elenco={elenco} />}
+          {aba === 'liga' && (liga.copa ? <AbaCopa clube={clube} liga={liga} clubes={clubes} partidas={partidas} /> : <AbaLigaMapa clube={clube} liga={liga} clubes={clubes} partidas={partidas} trofeus={trofeus} />)}
+          {aba === 'estadio' && !liga.copa && <AbaEstadioCaixa clube={clube} liga={liga} elenco={elenco} />}
         </div>
       </main>
       <div className="fixed bottom-4 right-4 z-30 flex items-center gap-2">

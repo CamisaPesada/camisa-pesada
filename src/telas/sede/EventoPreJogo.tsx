@@ -16,11 +16,14 @@ interface Props {
   resposta: boolean | null
   salvando: boolean
   aoResponder: (aceito: boolean) => void
+  /** Copa Relampago: sem financas por rodada, a festa sai de graca. */
+  gratis?: boolean
 }
 
-function Pergunta({ evento, divisao, resposta, salvando, aoResponder }: Omit<Props, 'partidaId'>) {
+function Pergunta({ evento, divisao, resposta, salvando, aoResponder, gratis = false }: Omit<Props, 'partidaId'>) {
   const ev = EVENTOS_ESPECIAIS[evento]
-  const efeito = efeitoDaResposta(evento, divisao)
+  const base = efeitoDaResposta(evento, divisao)
+  const efeito = gratis ? { ...base, sim: base.sim.replace(/^Custa \$ [\d.,]+M\./, 'Na copa, por conta da organização.') } : base
   const Icone = evento === 'festa_torcida' ? PartyPopper : Drumstick
   return (
     <div className="space-y-3">

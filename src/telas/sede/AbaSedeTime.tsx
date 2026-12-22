@@ -352,6 +352,14 @@ export function AbaSedeTime({ clube, liga, clubes, elenco, livres, partidas, rod
         {liga.status !== 'lobby' && liga.status !== 'mercado' && <AvisoLeilaoDivida liga={liga} clube={clube} clubes={clubes} jogadores={[...elenco, ...livres]} />}
         {liga.status === 'entre_temporadas' ? (
           <CardFimTemporada clube={clube} liga={liga} clubes={clubes} elenco={elenco} partidas={partidas} trofeus={trofeus} souCriador={souCriador} />
+        ) : liga.status === 'encerrada' ? (
+          <section className="caixa-rpg">
+            <h3 className="titulo-pixel mb-2 text-[24px] text-ouro">A copa terminou!</h3>
+            <p className="mb-3 font-texto text-[15px]">O campeão, a chave e a artilharia ficam guardados na aba 3. Copa. Que tal uma revanche numa copa nova?</p>
+            <button type="button" className="botao-pixel" onClick={() => navegar({ tela: 'sede', ligaId: liga.id, aba: 'liga' })}>
+              Ver o campeão
+            </button>
+          </section>
         ) : liga.status === 'temporada' ? (
           <CardRodada clube={clube} liga={liga} clubes={clubes} partidas={partidas} rodada={rodada} souCriador={souCriador} online={online} />
         ) : (

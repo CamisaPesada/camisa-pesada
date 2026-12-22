@@ -39,11 +39,13 @@ interface Props {
   partida: Partida
   clube: Clube
   rival: Clube
+  /** Copa Relampago: viagem e rituais por conta da organizacao (sem financas por rodada). */
+  gratis?: boolean
 }
 
 type Lido = { partidaId: string; preparos: PreparosDoJogo; rivalidades: Rivalidade[] }
 
-export function PainelPreJogo({ partida, clube, rival }: Props) {
+export function PainelPreJogo({ partida, clube, rival, gratis = false }: Props) {
   const { repo } = useJogo()
   const [lido, setLido] = useState<Lido | null>(null)
   const [erro, setErro] = useState<string | null>(null)
@@ -147,6 +149,7 @@ export function PainelPreJogo({ partida, clube, rival }: Props) {
           partidaId={partida.id}
           evento={eventoMeu}
           divisao={partida.divisao}
+          gratis={gratis}
           resposta={meu.evento?.id === eventoMeu ? meu.evento.aceito : null}
           salvando={salvando}
           aoResponder={(aceito) => void responderEvento(eventoMeu, aceito)}
@@ -167,9 +170,9 @@ export function PainelPreJogo({ partida, clube, rival }: Props) {
             ) : (
               <div className="grid flex-1 gap-2">
                 {LISTA_TRANSPORTES.map((t) => (
-                  <BotaoTransporte key={t} t={t} km={km} divisao={partida.divisao} escolhido={transporte === t} padrao={meu.transporte === null && t === TRANSPORTE_PADRAO} desativado={salvando} aoEscolher={() => void salvar({ ...meu, transporte: t })} />
+                  <BotaoTransporte key={t} t={t} km={km} divisao={partida.divisao} gratis={gratis} escolhido={transporte === t} padrao={meu.transporte === null && t === TRANSPORTE_PADRAO} desativado={salvando} aoEscolher={() => void salvar({ ...meu, transporte: t })} />
                 ))}
-                <p className="font-texto text-[12px] text-apagado">Quem não escolhe vai de voo comercial. O custo sai do caixa quando a rodada fecha; 35% das viagens têm uma carta de estrada.</p>
+                <p className="font-texto text-[12px] text-apagado">Quem não escolhe vai de voo comercial. {gratis ? 'Na copa a organização paga a viagem' : 'O custo sai do caixa quando a rodada fecha'}; 35% das viagens têm uma carta de estrada.</p>
               </div>
             )}
           </div>
@@ -196,7 +199,7 @@ export function PainelPreJogo({ partida, clube, rival }: Props) {
               >
                 <span className="block font-bold">{RITUAIS[r].nome}</span>
                 <span className="block">{RITUAIS[r].efeito}</span>
-                {r === 'bicho_dobrado' && <span className="block text-apagado">Custa {formatarDinheiro(custoBicho(partida.divisao))}.</span>}
+                {r === 'bicho_dobrado' && <span className="block text-apagado">{gratis ? 'Na copa, por conta da organização.' : `Custa ${formatarDinheiro(custoBicho(partida.divisao))}.`}</span>}
                 {usado && <span className="block font-bold text-apagado">Já usado nesta temporada.</span>}
                 {proibido && <span className="block font-bold text-apagado">Só em casa.</span>}
               </button>
@@ -250,7 +253,7 @@ export function PainelPreJogo({ partida, clube, rival }: Props) {
   )
 }
 
-function BotaoTransporte({ t, km, divisao, escolhido, padrao, desativado, aoEscolher }: { t: Transporte; km: number; divisao: Divisao; escolhido: boolean; padrao: boolean; desativado: boolean; aoEscolher: () => void }) {
+function BotaoTransporte({ t, km, divisao, gratis, escolhido, padrao, desativado, aoEscolher }: { t: Transporte; km: number; divisao: Divisao; gratis: boolean; escolhido: boolean; padrao: boolean; desativado: boolean; aoEscolher: () => void }) {
   const d = TRANSPORTES[t]
   const energia = energiaDaViagem(t, km)
   const Icone = t === 'onibus' ? Bus : Plane
@@ -267,7 +270,7 @@ function BotaoTransporte({ t, km, divisao, escolhido, padrao, desativado, aoEsco
         <span className="font-bold">{d.nome}</span>
         {padrao && <span className="text-apagado"> (padrão)</span>}
         <span className="block text-apagado">
-          {formatarDinheiro(custoViagem(t, km, divisao))} • {energia ? `-${energia} de energia` : 'sem desgaste'}
+          {gratis ? 'Pago pela organização' : formatarDinheiro(custoViagem(t, km, divisao))} • {energia ? `-${energia} de energia` : 'sem desgaste'}
           {d.moral ? ` • +${d.moral} de moral` : ''}
         </span>
       </span>

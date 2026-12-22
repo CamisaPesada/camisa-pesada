@@ -9,7 +9,8 @@ import { criarRng, hashSeed } from '../prng'
 import type { ContextoPartida, JogadorPartida, Lado, TimePartida } from '../motor/tipos'
 import { bonusDaFesta, custoFesta, EVENTOS_ESPECIAIS, eventoDoJogo, sortearEventoEspecial, type EventoDePreJogo, type PlanoEventoEspecial } from '../motor/eventosEspeciais'
 import { FATOR_CASA } from '../estadio/clima'
-import type { Divisao, Posicao } from '../../tipos/dominio'
+import type { Divisao, FasePartida, Posicao } from '../../tipos/dominio'
+import { ehMataMataCopa } from '../copa'
 
 // ---------------------------------------------------------------- viagem
 
@@ -406,7 +407,7 @@ export function novasRivalidades(
     novos.push({ clubeAId: x, clubeBId: y, origem })
   }
   for (const p of partidas) {
-    if ((p.fase === 'semifinal' || p.fase === 'final') && (humanos.has(p.mandanteId) || humanos.has(p.visitanteId))) par(p.mandanteId, p.visitanteId, 'mata_mata')
+    if ((p.fase === 'semifinal' || p.fase === 'final' || ehMataMataCopa(p.fase as FasePartida)) && (humanos.has(p.mandanteId) || humanos.has(p.visitanteId))) par(p.mandanteId, p.visitanteId, 'mata_mata')
   }
   const contagem = new Map<string, Map<string, number>>()
   for (const l of lances) {

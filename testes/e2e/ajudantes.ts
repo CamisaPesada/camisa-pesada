@@ -27,6 +27,13 @@ export async function entrar(pagina: Page, apelido: string, pin: string, opcoes:
   await expect(pagina.getByRole('button', { name: /Criar Nova Liga/ })).toBeVisible()
 }
 
+/** Abre "Criar Nova Liga", escolhe o modo (passo 1) e vai para as regras (passo 2). */
+export async function abrirCriarLiga(pagina: Page, modo: 'Carreira do Herói' | 'Copa Relâmpago' = 'Carreira do Herói'): Promise<void> {
+  await pagina.getByRole('button', { name: /Criar Nova Liga/ }).click()
+  await pagina.getByRole('button', { name: new RegExp(modo) }).first().click()
+  await pagina.getByRole('button', { name: new RegExp(`Continuar com ${modo}`) }).click()
+}
+
 /** Fecha o balao do Eurico Melamba para sempre (preferencia salva no navegador). */
 export async function dispensarDicas(pagina: Page): Promise<void> {
   await pagina.getByRole('button', { name: 'Dispensar Dicas' }).click()

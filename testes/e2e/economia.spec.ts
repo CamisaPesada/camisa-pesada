@@ -1,5 +1,5 @@
 import { expect, test, type Page } from '@playwright/test'
-import { dispensarDicas, entrar, forjarRapido } from './ajudantes'
+import { abrirCriarLiga, dispensarDicas, entrar, forjarRapido } from './ajudantes'
 
 /** Atalho do teste (modo local): muda a liga e o clube direto no navegador e recarrega a tela. */
 async function mudarModoLocal(page: Page, mudanca: { status?: string; caixa?: number }) {
@@ -22,8 +22,8 @@ test('economia: obras pagas, Banco com 3 planos, extrato e aviso do caixa no ver
   await page.goto('/')
   await dispensarDicas(page)
   await entrar(page, 'Caixa', '4444')
-  await page.getByRole('button', { name: /Criar Nova Liga/ }).click()
-  await page.getByRole('button', { name: /Criar Liga/ }).click()
+  await abrirCriarLiga(page)
+  await page.getByRole('button', { name: 'Criar a liga' }).click()
   await page.getByRole('region', { name: 'Série C' }).getByRole('button', { name: 'Entrar aqui' }).first().click()
   await forjarRapido(page, 'Arena do Caixa')
   await page.getByRole('button', { name: /Ir para a Sede/ }).click()

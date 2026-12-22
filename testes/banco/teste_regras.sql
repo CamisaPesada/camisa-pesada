@@ -81,11 +81,15 @@ select teste.esperar_erro(
     select id, 'D', 1, 'Serie D', 'EEE', 'SP', 'x', 0, 0, '{}', '{}', '{}' from public.ligas$$,
   'clubes_divisao_valida');
 select teste.afirmar((select count(*) from public.clubes) = 4, 'A deveria ver os 4 clubes da propria liga');
--- Serie C no formato real: vagas 1 a 24; Series A e B continuam com 20
+-- Serie C no formato real: vagas 1 a 24; Series A e B continuam com 20 (a A vai ate 32 so na Copa Relampago)
 select teste.esperar_erro(
   $$insert into public.clubes (liga_id, divisao, vaga, nome, sigla, estado, cidade, lat, lng, escudo, uniforme_titular, uniforme_reserva)
     select id, 'A', 21, 'Vaga 21 da A', 'FFF', 'SP', 'x', 0, 0, '{}', '{}', '{}' from public.ligas$$,
-  'clubes_vaga_valida');
+  'row-level security');
+select teste.esperar_erro(
+  $$insert into public.clubes (liga_id, divisao, vaga, nome, sigla, estado, cidade, lat, lng, escudo, uniforme_titular, uniforme_reserva)
+    select id, 'A', 33, 'Vaga 33 da A', 'FFF', 'SP', 'x', 0, 0, '{}', '{}', '{}' from public.ligas$$,
+  'row-level security');
 select teste.esperar_erro(
   $$insert into public.clubes (liga_id, divisao, vaga, nome, sigla, estado, cidade, lat, lng, escudo, uniforme_titular, uniforme_reserva)
     select id, 'C', 25, 'Vaga 25 da C', 'GGG', 'SP', 'x', 0, 0, '{}', '{}', '{}' from public.ligas$$,

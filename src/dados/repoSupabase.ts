@@ -3,6 +3,7 @@
 import type { PostgrestError } from '@supabase/supabase-js'
 import { LISTA_NIVEIS_PENEIRA, type CartaPeneira, type NivelPeneira, type PeneiraDoClube, type PropostaTroca } from '../lib/mercadoAberto'
 import { montarLigaReal } from '../lib/ligaReal'
+import { lerModoDaLiga, montarCopaReal } from '../lib/copa'
 import { lerGols } from '../lib/temporada/classificacao'
 import { novaSeedAleatoria } from '../lib/prng'
 import type {
@@ -88,6 +89,7 @@ interface LinhaLiga {
   rodada_atual: number
   seed: number | string
   criado_em: string
+  config?: unknown
   criador_apelido?: string | null
   vagas_humanas?: number | null
   total_jogadores?: number | null
@@ -179,6 +181,7 @@ function ligaDoBanco(l: LinhaLiga): LigaResumo {
     criadorId: l.criador_id,
     formato: l.formato,
     orcamentoInicial: Number(l.orcamento_inicial),
+    ...lerModoDaLiga(l.config),
     status: l.status,
     temporadaAtual: l.temporada_atual,
     rodadaAtual: l.rodada_atual,
@@ -577,6 +580,7 @@ export function criarRepoSupabase(): Repositorio {
             formato: dados.formato,
             orcamento_inicial: dados.orcamentoInicial,
             seed,
+            config: dados.modo === 'copa' && dados.copa ? { modo: 'copa', copa: dados.copa } : { modo: 'carreira' },
           })
           .select('*')
           .single()
@@ -594,6 +598,7 @@ export function criarRepoSupabase(): Repositorio {
       let real
       try {
         real = montarLigaReal(await carregarBanco())
+        if (dados.modo === 'copa' && dados.copa) real = montarCopaReal(real, dados.copa, seed)
       } catch (erro) {
         throw await desfazer(erro instanceof Error ? erro : new Error('Não foi possível carregar os clubes reais.'))
       }

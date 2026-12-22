@@ -12,6 +12,7 @@ import { useSalaDaRodada } from '../../contexto/useSalaDaRodada'
 import { navegar } from '../../lib/rota'
 import { som } from '../../lib/som'
 import { jogoDeIda, rotuloDoJogo } from '../../lib/temporada/fases'
+import { ehFaseDaCopa } from '../../lib/copa'
 import { proximoJogo, tipoDeJogo, ultimaRodada } from '../../lib/temporada/rodada'
 import type { Clube, LigaResumo, Partida } from '../../tipos/dominio'
 import { PainelPreJogo } from './PainelPreJogo'
@@ -47,6 +48,18 @@ function Placar({ partida, porId, destaque }: { partida: Partida; porId: Readonl
 /** O que esta em jogo: fase, placar da ida e a regra do mata-mata. */
 function FaseDoJogo({ partida, partidas, porId }: { partida: Partida; partidas: readonly Partida[]; porId: ReadonlyMap<string, Clube> }) {
   if (partida.fase === 'pontos_corridos') return <p className="font-texto text-[14px]">Vale 3 pontos. Ao vivo você muda a postura, faz as trocas e usa as cartas.</p>
+  if (ehFaseDaCopa(partida.fase)) {
+    return (
+      <p className="font-texto text-[14px]">
+        <span className="selo-pixel mr-2 !bg-ouro-vivo !text-sombra">{rotuloDoJogo(partida, partidas).replace('Copa • ', '').toUpperCase()}</span>
+        {partida.fase === 'grupos'
+          ? 'Vale 3 pontos no grupo: os 2 primeiros vão para o mata-mata.'
+          : partida.fase === 'final_unica'
+            ? 'A final, em campo neutro: jogo único e empate vai direto para os pênaltis.'
+            : 'Jogo único: quem vencer passa. Empate vai direto para os pênaltis.'}
+      </p>
+    )
+  }
   const ida = jogoDeIda(partida, partidas)
   const sigla = (id: string) => porId.get(id)?.sigla ?? '???'
   return (
@@ -130,7 +143,7 @@ export function CardRodada({ clube, liga, clubes, partidas, rodada, souCriador, 
     corpo = (
       <div className="space-y-3">
         <Confronto partida={meuJogo} clube={clube} porId={porId} />
-        {rivalDoJogo && !sala.comecou && meuJogo.rodada === liga.rodadaAtual && <PainelPreJogo partida={meuJogo} clube={clube} rival={rivalDoJogo} />}
+        {rivalDoJogo && !sala.comecou && meuJogo.rodada === liga.rodadaAtual && <PainelPreJogo partida={meuJogo} clube={clube} rival={rivalDoJogo} gratis={liga.modo === 'copa'} />}
         {naSala ? (
           <>
             {!amigos && <FaseDoJogo partida={meuJogo} partidas={partidas} porId={porId} />}
@@ -242,7 +255,7 @@ export function CardRodada({ clube, liga, clubes, partidas, rodada, souCriador, 
     <section className="caixa-rpg space-y-3" aria-label="Próximo jogo">
       <h3 className="titulo-pixel flex flex-wrap items-center gap-2 text-[20px] text-ouro">
         <CalendarDays size={14} /> Rodada {Math.min(liga.rodadaAtual, Math.max(total, 1))}
-        {total > 0 && <span className="font-texto text-[13px] text-apagado">de {total} da Série {clube.divisao}</span>}
+        {total > 0 && <span className="font-texto text-[13px] text-apagado">{liga.copa ? 'da copa' : `de ${total} da Série ${clube.divisao}`}</span>}
       </h3>
       {corpo}
       {proximo && proximo.id !== meuJogo?.id && (

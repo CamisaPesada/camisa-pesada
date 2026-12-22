@@ -1,7 +1,7 @@
 // Leilao da Divida e Vai e vem da IA (Marco 6) no modo local: aviso na Sede, lance pela aba do
 // Mercado Aberto e o historico dos negocios entre os clubes da IA.
 import { expect, test, type Page } from '@playwright/test'
-import { dispensarDicas, entrar, forjarRapido } from './ajudantes'
+import { abrirCriarLiga, dispensarDicas, entrar, forjarRapido } from './ajudantes'
 
 /** Atalho do teste (modo local): temporada em andamento, um leilao aberto e um negocio da IA. */
 async function montarCena(page: Page) {
@@ -38,8 +38,8 @@ test('Leilão da Dívida: aviso na Sede, lance no Mercado e Vai e vem da IA', as
   await page.goto('/')
   await dispensarDicas(page)
   await entrar(page, 'Lanceiro', '5555')
-  await page.getByRole('button', { name: /Criar Nova Liga/ }).click()
-  await page.getByRole('button', { name: /Criar Liga/ }).click()
+  await abrirCriarLiga(page)
+  await page.getByRole('button', { name: 'Criar a liga' }).click()
   await page.getByRole('region', { name: 'Série C' }).getByRole('button', { name: 'Entrar aqui' }).first().click()
   await forjarRapido(page, 'Arena do Lance')
   await page.getByRole('button', { name: /Ir para a Sede/ }).click()
@@ -81,8 +81,8 @@ test('Lado de campo real na Prancheta: selo cheio (fonte) e tracejado (estimado)
   await page.goto('/')
   await dispensarDicas(page)
   await entrar(page, 'Ladeiro', '6666')
-  await page.getByRole('button', { name: /Criar Nova Liga/ }).click()
-  await page.getByRole('button', { name: /Criar Liga/ }).click()
+  await abrirCriarLiga(page)
+  await page.getByRole('button', { name: 'Criar a liga' }).click()
   await page.getByRole('region', { name: 'Série C' }).getByRole('button', { name: 'Entrar aqui' }).first().click()
   await forjarRapido(page, 'Arena dos Lados')
   await page.getByRole('button', { name: /Ir para a Sede/ }).click()

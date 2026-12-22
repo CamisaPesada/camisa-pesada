@@ -5,9 +5,9 @@
 import { MSG_ARQ_CLUBE, problemaNoArquetipo } from '../lib/arquetipos'
 import * as mercadoAberto from './mercadoAbertoLocal'
 import type { PropostaTroca } from '../lib/mercadoAberto'
-import { DIVISAO_DE_ENTRADA } from '../lib/divisoes'
 import { edicaoLivre, escudoValido, mudouDeCidade, normalizarIdentidade, problemaNaIdentidade, situacaoEdicao } from '../lib/identidadeClube'
 import { montarLigaReal } from '../lib/ligaReal'
+import { MSG_COPA_SEM_FINANCAS, divisaoDeEntrada, montarCopaReal } from '../lib/copa'
 import { hashSeed, novaSeedAleatoria } from '../lib/prng'
 import { MSG_CODIGO, MSG_CRIADOR_NAO_SAI, MSG_SEM_CLUBE, MSG_SO_CRIADOR, codigoConfere, saidaDaLiga } from '../lib/saidaLiga'
 import { MAX_PATROCINIO, lerUniforme } from '../lib/uniforme'
@@ -72,7 +72,15 @@ interface BancoLocal {
 function lerBanco(): BancoLocal {
   try {
     const bruto = localStorage.getItem(CHAVE_BANCO)
-    if (bruto) return JSON.parse(bruto) as BancoLocal
+    if (bruto) {
+      const banco = JSON.parse(bruto) as BancoLocal
+      // Ligas gravadas antes dos modos de jogo (2026-12-21) sao Carreira
+      for (const l of banco.ligas) {
+        l.modo ??= 'carreira'
+        l.copa ??= null
+      }
+      return banco
+    }
   } catch {
     // Banco corrompido: recomeca vazio
   }
@@ -259,6 +267,8 @@ export function criarRepoLocal(): Repositorio {
         criadorId: perfil.id,
         formato: dados.formato,
         orcamentoInicial: dados.orcamentoInicial,
+        modo: dados.modo,
+        copa: dados.modo === 'copa' ? dados.copa : null,
         status: 'lobby',
         temporadaAtual: 1,
         rodadaAtual: 0,
@@ -266,7 +276,8 @@ export function criarRepoLocal(): Repositorio {
         criadoEm: new Date().toISOString(),
       }
       // Passo 5: os 64 clubes brasileiros reais e os seus elencos (Secao 9 do CLAUDE.md)
-      const real = montarLigaReal(await carregarBanco())
+      let real = montarLigaReal(await carregarBanco())
+      if (liga.modo === 'copa' && liga.copa) real = montarCopaReal(real, liga.copa, seed)
       const clubes: Clube[] = real.clubes.map((c) => ({
         ...c,
         id: gerarId(),
@@ -334,7 +345,7 @@ export function criarRepoLocal(): Repositorio {
       const liga = banco.ligas.find((l) => l.id === clube.ligaId)
       if (!liga || liga.status !== 'lobby') throw new Error('A liga já começou: as vagas foram fechadas.')
       if (clube.donoId) throw new Error('Outro técnico acabou de assumir esta vaga. Escolha outra.')
-      if (clube.divisao !== DIVISAO_DE_ENTRADA) throw new Error('Os técnicos começam na Série C: escolha uma vaga da Série C.')
+      if (clube.divisao !== divisaoDeEntrada(liga.modo)) throw new Error('Os técnicos começam na Série C: escolha uma vaga da Série C.')
       if (banco.clubes.some((c) => c.ligaId === liga.id && c.donoId === uid)) throw new Error('Você já comanda um clube nesta liga.')
       const nome = dados.nome.trim()
       if (nome.length < 3 || nome.length > 28) throw new Error('O nome do clube precisa ter entre 3 e 28 caracteres.')
@@ -573,6 +584,7 @@ export function criarRepoLocal(): Repositorio {
     // ---- Economia (mesmas regras e mensagens das RPCs iniciar_obra, pegar_emprestimo e quitar_emprestimo)
     async iniciarObra(clubeId, setor) {
       return mudarFinancas(clubeId, (clube, liga, lancar) => {
+        if (liga.modo === 'copa') throw new Error(MSG_COPA_SEM_FINANCAS)
         const problema = problemaParaComecarObra(liga.status, clube.estadio, clube.obra, setor, clube.caixa)
         if (problema) throw new Error(problema)
         const custo = custoProximaObra(clube.estadio, setor) ?? 0
@@ -583,6 +595,7 @@ export function criarRepoLocal(): Repositorio {
     },
     async pegarEmprestimo(clubeId, plano, valor) {
       return mudarFinancas(clubeId, (clube, liga, lancar) => {
+        if (liga.modo === 'copa') throw new Error(MSG_COPA_SEM_FINANCAS)
         const problema = problemaNoEmprestimo({
           temporadaEmAndamento: campeonatoEmAndamento(liga.status),
           caixa: clube.caixa,

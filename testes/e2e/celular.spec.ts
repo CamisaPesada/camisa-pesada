@@ -1,6 +1,6 @@
 // Celular (iPhone 13): nada pode vazar para os lados e o tutor nao pode esconder botoes.
 import { expect, test } from '@playwright/test'
-import { canvasDesenhado, dispensarDicas, entrar, forjarRapido, semRolagemLateral, vigiarErros } from './ajudantes'
+import { abrirCriarLiga, canvasDesenhado, dispensarDicas, entrar, forjarRapido, semRolagemLateral, vigiarErros } from './ajudantes'
 
 test('jogo cabe na tela do celular do login ate a sede', async ({ page }) => {
   const erros = vigiarErros(page)
@@ -17,8 +17,8 @@ test('jogo cabe na tela do celular do login ate a sede', async ({ page }) => {
   await entrar(page, 'Celular', '1111')
   await semRolagemLateral(page)
 
-  await page.getByRole('button', { name: /Criar Nova Liga/ }).click()
-  await page.getByRole('button', { name: /Criar Liga/ }).click()
+  await abrirCriarLiga(page)
+  await page.getByRole('button', { name: 'Criar a liga' }).click()
   await expect(page).toHaveURL(/#\/liga\//)
   await semRolagemLateral(page)
 
@@ -81,8 +81,8 @@ test('Mercado cabe no celular: Sala, vitrine e Prancheta em janela pelo botão "
   await page.goto('/')
   await dispensarDicas(page)
   await entrar(page, 'Celular', '2222')
-  await page.getByRole('button', { name: /Criar Nova Liga/ }).click()
-  await page.getByRole('button', { name: /Criar Liga/ }).click()
+  await abrirCriarLiga(page)
+  await page.getByRole('button', { name: 'Criar a liga' }).click()
   await expect(page).toHaveURL(/#\/liga\//)
   await page.getByRole('region', { name: 'Série C' }).getByRole('button', { name: 'Entrar aqui' }).first().click()
   await forjarRapido(page, 'Arena do Celular')
