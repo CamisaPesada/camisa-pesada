@@ -17,6 +17,7 @@ import {
   trocasDaVirada,
   vencedorDoConfronto,
   type JogoDeFase,
+  zonaDeRebaixamento,
 } from './fases'
 
 const TAMANHO: Record<Divisao, number> = { A: 20, B: 20, C: 24 }
@@ -207,5 +208,21 @@ describe('destino do clube na virada', () => {
     expect(destinoNaVirada('c2', 'C', resultados)).toEqual({ tipo: 'fica' })
     expect(destinoNaVirada('c24', 'C', resultados)).toEqual({ tipo: 'serie_d' })
     expect(destinoNaVirada('a1', 'A', resultados)).toEqual({ tipo: 'fica' })
+  })
+})
+
+describe('zona de rebaixamento antes do jogo (o -2 do Copeiro)', () => {
+  const jogo = (rodada: number, m: string, v: string, gm: number, gv: number, status: 'encerrada' | 'agendada' = 'encerrada') =>
+    ({ rodada, divisao: 'C' as const, fase: 'pontos_corridos' as const, grupo: null, mandanteId: m, visitanteId: v, status, golsMandante: gm, golsVisitante: gv, penaltis: null })
+  const partidas = [jogo(1, 'a', 'b', 3, 0), jogo(1, 'c', 'd', 2, 0), jogo(2, 'a', 'c', 0, 0, 'agendada'), jogo(2, 'b', 'd', 0, 0, 'agendada')]
+
+  it('na Serie C, os 2 ultimos pela tabela das rodadas anteriores', () => {
+    expect(zonaDeRebaixamento(partidas[3], partidas)).toEqual([true, true])
+    expect(zonaDeRebaixamento(partidas[2], partidas)).toEqual([false, false])
+  })
+
+  it('ninguem na 1a rodada nem fora dos pontos corridos', () => {
+    expect(zonaDeRebaixamento(partidas[0], partidas)).toEqual([false, false])
+    expect(zonaDeRebaixamento({ ...partidas[3], fase: 'semifinal' }, partidas)).toEqual([false, false])
   })
 })

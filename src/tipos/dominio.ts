@@ -341,6 +341,10 @@ export interface Jogador extends NovoJogador {
   temporadasNoClube?: number
   /** Modo local: clube em que a contagem de temporadas foi feita (no banco, um gatilho zera a contagem). */
   clubeDaContagem?: string
+  /** Jogos oficiais pelo clube atual (entrou em campo); com 3 o tecnico descobre os tracos. */
+  jogosNoClube?: number
+  /** Modo local: clube em que os jogos foram contados (no banco, o gatilho de troca de clube zera). */
+  clubeDosJogos?: string
   /** Legado escolhido para o idolo que vai se aposentar (4+ temporadas no clube). */
   legadoEscolha?: TipoLegado | null
 }

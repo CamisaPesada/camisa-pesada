@@ -18,7 +18,8 @@ import {
   type OrigemVitrine,
 } from '../../../lib/mercado'
 import { textoComparacao, type Comparacao } from '../../../lib/prancheta'
-import { INFO_TRACOS } from '../../../lib/tracos'
+import { JOGOS_PARA_REVELAR_TRACOS } from '../../../lib/tracos'
+import { TracosNaLista } from '../../../componentes/SeloTracos'
 import { POSICOES, type Clube, type Jogador } from '../../../tipos/dominio'
 import { PosicaoComLado } from '../../../componentes/SeloLado'
 
@@ -340,7 +341,11 @@ function CardJogador({
         <p className="font-texto text-[15px] font-extrabold text-gramado">{formatarDinheiro(j.precoBase)}</p>
         {textoComp && <p className={`font-texto text-[12px] font-extrabold ${corComp}`}>{textoComp}</p>}
         <p className="font-texto text-[12px] text-apagado">
-          {verTracos ? (j.tracos.length > 0 ? j.tracos.map((t) => INFO_TRACOS[t].nome).join(', ') : 'Sem traços') : 'Traços: ???'}
+          {verTracos ? (
+            <TracosNaLista tracos={j.tracos} visao={{ revelado: true }} />
+          ) : (
+            <span title={`Você descobre os traços depois de ${JOGOS_PARA_REVELAR_TRACOS} jogos dele pelo seu clube (o Olheiro vê na hora).`}>Traços: descobre em {JOGOS_PARA_REVELAR_TRACOS} jogos</span>
+          )}
         </p>
         <div className="mt-2 flex flex-col gap-1">
           {marcacao && (

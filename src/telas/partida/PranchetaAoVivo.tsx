@@ -26,6 +26,8 @@ interface Props {
   avisar: (texto: string) => void
   aberta: boolean
   aoFechar: () => void
+  /** O tecnico e o Olheiro: ve os tracos na hora. */
+  olheiro?: boolean
 }
 
 const PAPEIS: ReadonlyArray<[keyof Batedores, string, (j: JogadorPartida) => number, string]> = [
@@ -42,7 +44,7 @@ const ABAS: ReadonlyArray<[Aba, string, typeof List]> = [
   ['marcacao', 'Marcação', Crosshair],
 ]
 
-export function PranchetaAoVivo({ motor, lado, fichas, comandar, avisar, aberta, aoFechar }: Props) {
+export function PranchetaAoVivo({ motor, lado, fichas, comandar, avisar, aberta, aoFechar, olheiro = false }: Props) {
   const [aba, setAba] = useState<Aba>('campinho')
   const [selecionado, setSelecionado] = useState<string | null>(null)
   const [retorno, setRetorno] = useState<{ texto: string; erro: boolean } | null>(null)
@@ -126,7 +128,7 @@ export function PranchetaAoVivo({ motor, lado, fichas, comandar, avisar, aberta,
                 {retorno.texto}
               </p>
             )}
-            {escolhido && aba !== 'marcacao' && <PainelDoJogador linha={escolhido} aoFechar={() => setSelecionado(null)} />}
+            {escolhido && aba !== 'marcacao' && <PainelDoJogador linha={escolhido} olheiro={olheiro} aoFechar={() => setSelecionado(null)} />}
             {aba === 'campinho' && (
               <CampinhoAoVivo
                 motor={motor}
@@ -143,8 +145,8 @@ export function PranchetaAoVivo({ motor, lado, fichas, comandar, avisar, aberta,
             {aba === 'lista' && (
               <>
                 <p className="font-texto text-[12px] text-apagado">Clique num jogador para ver a ficha. Depois clique em outro: em campo + em campo = trocam de posição; em campo + banco = substituição.</p>
-                <ListaDoElenco titulo="Em campo" linhas={linhasCampo} selecionado={selecionado} aoClicar={clicar} comEnergia />
-                <ListaDoElenco titulo="Banco" linhas={linhasBanco} selecionado={selecionado} aoClicar={clicar} comEnergia />
+                <ListaDoElenco titulo="Em campo" linhas={linhasCampo} selecionado={selecionado} aoClicar={clicar} comEnergia olheiro={olheiro} />
+                <ListaDoElenco titulo="Banco" linhas={linhasBanco} selecionado={selecionado} aoClicar={clicar} comEnergia olheiro={olheiro} />
               </>
             )}
             {aba === 'marcacao' && <MarcacaoAoVivo motor={motor} lado={lado} fichas={fichas} executar={executar} />}

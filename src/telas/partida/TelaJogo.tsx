@@ -21,13 +21,15 @@ import type { FichaAtributos } from '../../lib/atributos'
 import { jogadorParaPartida } from '../../lib/motor/amistoso'
 import type { Comando, Lado, ResultadoPartida } from '../../lib/motor/tipos'
 import { navegar } from '../../lib/rota'
-import { decisaoDoJogo, jogoDeIda, rotuloDoJogo } from '../../lib/temporada/fases'
+import { decisaoDoJogo, jogoDeIda, rotuloDoJogo, zonaDeRebaixamento } from '../../lib/temporada/fases'
 import type { ExtrasDoPreJogo } from '../../lib/temporada/preJogo'
 import { montarJogoOficial, pranchetaDoClube, registroDoMotor } from '../../lib/temporada/rodada'
 import { mandanteNaFinal } from '../../lib/copa'
 import type { Clube, Jogador, Partida } from '../../tipos/dominio'
 import { SalaDaRodadaPainel } from '../sede/SalaDaRodada'
 import { AoVivo } from './TelaAmistoso'
+import { TracosRevelados } from './TracosRevelados'
+import { tracosReveladosNoJogo } from '../../lib/tracos'
 
 type Gravacao = { tipo: 'gravando' } | { tipo: 'gravado' } | { tipo: 'erro'; msg: string }
 
@@ -82,7 +84,7 @@ function JogoOficialMontado({ partida, todas, clubes, meu, jogadores, fichas, ex
     const elenco = (c: Clube) => jogadores.filter((j) => j.clubeId === c.id).map((j) => jogadorParaPartida(j, fichas, 'oficial'))
     const prancheta = (l: Lado) => (amigos ? pranchetaDoClube(clubes[l]) : l === humano ? minhaPrancheta : null)
     return {
-      ...montarJogoOficial(partida, clubes, [elenco(clubes[0]), elenco(clubes[1])], [prancheta(0), prancheta(1)], decisaoDoJogo(partida, todas), extras),
+      ...montarJogoOficial(partida, clubes, [elenco(clubes[0]), elenco(clubes[1])], [prancheta(0), prancheta(1)], decisaoDoJogo(partida, todas), extras, zonaDeRebaixamento(partida, todas)),
       clubes,
       rotulo: rotuloComIda(partida, todas, clubes),
     }
@@ -110,8 +112,12 @@ function JogoOficialMontado({ partida, todas, clubes, meu, jogadores, fichas, ex
   )
 
   const sair = () => navegar({ tela: 'sede', ligaId: partida.ligaId, aba: 'time' })
+  const revelados = ultimo
+    ? tracosReveladosNoJogo(ultimo.desempenhos, humano, [...montado.times[humano].titulares, ...montado.times[humano].reservas], clubes[humano].arquetipo === 'olheiro')
+    : []
   const rodape = (
     <div className="space-y-2 font-texto text-[14px]">
+      <TracosRevelados revelados={revelados} />
       {gravacao?.tipo === 'gravando' && <p className="text-apagado">Mandando a súmula para a federação...</p>}
       {gravacao?.tipo === 'gravado' && (
         <p className="flex items-center gap-2 font-bold text-gramado">

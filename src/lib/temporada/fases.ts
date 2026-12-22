@@ -50,6 +50,28 @@ export function tabelaPontosCorridos(ids: readonly string[], partidas: readonly 
   )
 }
 
+/** Quantos clubes formam a zona de rebaixamento na tabela de pontos corridos (Z4; Serie C: 2 ultimos). */
+export const TAMANHO_ZONA: Readonly<Record<Divisao, number>> = { A: 4, B: 4, C: 2 }
+
+/**
+ * Quem de cada lado esta na zona de rebaixamento ANTES deste jogo (para o -2 do Copeiro), pela tabela
+ * de pontos corridos com as rodadas anteriores: igual nos dois navegadores (os jogos desta rodada nao
+ * entram). Fora dos pontos corridos (mata-mata, 2a fase, Copa) e na 1a rodada, ninguem.
+ */
+export function zonaDeRebaixamento(
+  p: Pick<Partida, 'rodada' | 'divisao' | 'fase' | 'mandanteId' | 'visitanteId'> & Partial<Pick<Partida, 'temporada'>>,
+  partidas: ReadonlyArray<JogoDaFase & Partial<Pick<Partida, 'temporada'>>>,
+): [boolean, boolean] {
+  if ((p.fase ?? 'pontos_corridos') !== 'pontos_corridos') return [false, false]
+  const daDivisao = partidas.filter((x) => x.divisao === p.divisao && x.fase === 'pontos_corridos' && (p.temporada === undefined || x.temporada === undefined || x.temporada === p.temporada))
+  const anteriores = daDivisao.filter((x) => x.rodada < p.rodada && x.status === 'encerrada')
+  if (anteriores.length === 0) return [false, false]
+  const ids = [...new Set(daDivisao.flatMap((x) => [x.mandanteId, x.visitanteId]))].sort()
+  const tabela = classificar(ids, anteriores, (id) => id)
+  const zona = new Set(tabela.slice(-TAMANHO_ZONA[p.divisao]).map((l) => l.clubeId))
+  return [zona.has(p.mandanteId), zona.has(p.visitanteId)]
+}
+
 /** Ida e volta: a ida na casa da pior campanha, a volta na casa da melhor. */
 function idaEVolta(melhor: string, pior: string, rodada: number, divisao: Divisao, fase: FasePartida): JogoDeFase[] {
   return [

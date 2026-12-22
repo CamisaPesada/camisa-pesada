@@ -34,7 +34,7 @@ import {
   custoAteOMaximo,
   limiteEmprestimo,
 } from '../lib/financas'
-import { INFO_TRACOS } from '../lib/tracos'
+import { INFO_TRACOS, JOGOS_PARA_REVELAR_TRACOS } from '../lib/tracos'
 import type { TracoRPG } from '../tipos/dominio'
 import { Modal } from './Modal'
 import { EFEITO_ESTILO, EFEITO_LINHA, EFEITO_MARCACAO, EFEITO_POSTURA, ESTILOS, LINHAS, MARCACOES, NOME_ESTILO, NOME_LINHA, NOME_MARCACAO, NOME_POSTURA, POSTURAS } from '../lib/motor/tatica'
@@ -463,6 +463,11 @@ export function ManualCartola() {
               </ul>
             </Topico>
             <Topico titulo="Traços RPG dos atletas">
+              <p className="mb-1">
+                Os traços ficam escondidos. Você descobre os dos seus jogadores depois de {JOGOS_PARA_REVELAR_TRACOS} jogos
+                oficiais deles pelo clube (entrando em campo; na Prancheta, o "?" com bolinhas mostra quanto falta). Trocou de
+                clube, a contagem recomeça. O Olheiro vê os de todo mundo na hora.
+              </p>
               <ul className="space-y-1">
                 {(Object.keys(INFO_TRACOS) as TracoRPG[]).map((t) => (
                   <li key={t}>

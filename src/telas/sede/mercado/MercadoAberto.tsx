@@ -27,6 +27,8 @@ import { NOME_POSICAO, POSICOES, type Clube, type Jogador, type LigaResumo, type
 import { LeilaoDivida } from './LeilaoDivida'
 import { VaiEVemIA } from './VaiEVemIA'
 import { PosicaoComLado } from '../../../componentes/SeloLado'
+import { TracosNaLista } from '../../../componentes/SeloTracos'
+import { jogosNoClubeAtual, visaoDosTracos } from '../../../lib/tracos'
 
 type Aba = 'contratar' | 'elenco' | 'multa' | 'trocas' | 'peneira' | 'divida' | 'ia'
 const ABAS: ReadonlyArray<{ id: Aba; nome: string; icone: typeof UserPlus }> = [
@@ -48,7 +50,9 @@ interface Props {
   jogadores: readonly Jogador[]
 }
 
-function LinhaJogador({ j, extra, acao }: { j: Jogador; extra?: string; acao: React.ReactNode }) {
+/** Quem ve os tracos: o Olheiro, todos; os outros, so os do proprio elenco depois de 3 jogos pelo clube. */
+function LinhaJogador({ j, extra, acao, meuClube }: { j: Jogador; extra?: string; acao: React.ReactNode; meuClube: Pick<Clube, 'id' | 'arquetipo'> }) {
+  const visao = visaoDosTracos(meuClube.arquetipo === 'olheiro', j.clubeId === meuClube.id, jogosNoClubeAtual(j))
   return (
     <li className="flex flex-wrap items-center gap-2 border-2 border-sombra bg-painel px-2 py-1 font-texto text-[13px]">
       <span className="w-[4.75rem] shrink-0 font-extrabold"><PosicaoComLado posicao={j.posicao} realId={j.realId} /></span>
@@ -56,6 +60,7 @@ function LinhaJogador({ j, extra, acao }: { j: Jogador; extra?: string; acao: Re
         {j.nome} <span className="text-apagado">• {j.idade} anos</span>
         {extra && <span className="ml-1 text-[12px] text-apagado">• {extra}</span>}
       </span>
+      <TracosNaLista tracos={j.tracos} visao={visao} />
       <span className="titulo-pixel w-8 text-right text-[18px]" title="OVR">
         {j.overall}
       </span>
@@ -126,7 +131,7 @@ export function MercadoAberto({ liga, clube, clubes, jogadores }: Props) {
       )}
 
       {aba === 'contratar' && <Contratar clube={clube} jogadores={jogadores} clubesPorId={clubesPorId} emLeilao={emLeilao} enviando={enviando} pedir={pedir} />}
-      {aba === 'elenco' && <MeuElenco liga={liga} elenco={elenco} posicoes={posicoes} enviando={enviando} pedir={pedir} />}
+      {aba === 'elenco' && <MeuElenco liga={liga} clube={clube} elenco={elenco} posicoes={posicoes} enviando={enviando} pedir={pedir} />}
       {aba === 'multa' && <Multa liga={liga} clube={clube} jogadores={jogadores} clubesPorId={clubesPorId} enviando={enviando} pedir={pedir} />}
       {aba === 'trocas' && <Trocas liga={liga} clube={clube} clubes={clubes} jogadores={jogadores} enviando={enviando} executar={executar} />}
       {aba === 'peneira' && <Peneira liga={liga} clube={clube} enviando={enviando} executar={executar} />}
@@ -181,6 +186,7 @@ function Contratar({ clube, jogadores, clubesPorId, emLeilao, enviando, pedir }:
               <LinhaJogador
                 key={j.id}
                 j={j}
+                meuClube={clube}
                 extra={dono ? dono.nome : 'sem clube'}
                 acao={
                   <button
@@ -201,7 +207,7 @@ function Contratar({ clube, jogadores, clubesPorId, emLeilao, enviando, pedir }:
   )
 }
 
-function MeuElenco({ liga, elenco, posicoes, enviando, pedir }: { liga: LigaResumo; elenco: readonly Jogador[]; posicoes: readonly Posicao[]; enviando: boolean; pedir: (t: string, a: () => Promise<unknown>, s: string) => void }) {
+function MeuElenco({ liga, clube, elenco, posicoes, enviando, pedir }: { liga: LigaResumo; clube: Clube; elenco: readonly Jogador[]; posicoes: readonly Posicao[]; enviando: boolean; pedir: (t: string, a: () => Promise<unknown>, s: string) => void }) {
   const { repo } = useJogo()
   return (
     <div className="caixa-rpg space-y-2">
@@ -218,6 +224,7 @@ function MeuElenco({ liga, elenco, posicoes, enviando, pedir }: { liga: LigaResu
             <LinhaJogador
               key={j.id}
               j={j}
+              meuClube={clube}
               extra={protegido ? 'protegido da multa' : `multa ${formatarDinheiro(valorDaMulta(j.valorMercado))}`}
               acao={
                 <span className="flex gap-1">
@@ -277,6 +284,7 @@ function Multa({ liga, clube, jogadores, clubesPorId, enviando, pedir }: { liga:
             <LinhaJogador
               key={j.id}
               j={j}
+              meuClube={clube}
               extra={protegido ? 'contrato renovado' : desfalca ? 'elenco dele no mínimo' : undefined}
               acao={
                 <button

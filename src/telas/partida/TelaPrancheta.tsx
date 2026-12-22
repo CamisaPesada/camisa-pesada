@@ -312,11 +312,11 @@ function Conteudo({ clube, elencoBase, avisos }: { clube: Clube; elencoBase: rea
           </p>
           {escolhido && (
             <div className="mt-2">
-              <PainelDoJogador linha={escolhido} aoFechar={() => setSelecionado(null)} dica="Clique em outro jogador (no campinho ou na lista) para trocar os dois de lugar." />
+              <PainelDoJogador linha={escolhido} olheiro={clube.arquetipo === 'olheiro'} aoFechar={() => setSelecionado(null)} dica="Clique em outro jogador (no campinho ou na lista) para trocar os dois de lugar." />
             </div>
           )}
-          <ListaDoElenco titulo="Titulares" linhas={linhasTitulares.map((l) => ({ ...l, energia: l.jogador.energia }))} selecionado={selecionado} aoClicar={clicar} comEnergia />
-          <ListaDoElenco titulo="Banco" linhas={reservas.map((j) => ({ jogador: j, vaga: null, energia: j.energia }))} selecionado={selecionado} aoClicar={clicar} comEnergia />
+          <ListaDoElenco titulo="Titulares" linhas={linhasTitulares.map((l) => ({ ...l, energia: l.jogador.energia }))} selecionado={selecionado} aoClicar={clicar} comEnergia olheiro={clube.arquetipo === 'olheiro'} />
+          <ListaDoElenco titulo="Banco" linhas={reservas.map((j) => ({ jogador: j, vaga: null, energia: j.energia }))} selecionado={selecionado} aoClicar={clicar} comEnergia olheiro={clube.arquetipo === 'olheiro'} />
           {avisos.length > 0 && (
             <section className="mt-3 border-t-4 border-sombra pt-2" aria-label="Departamento médico e cartões">
               <h3 className="titulo-pixel flex items-center gap-1 text-[20px]">

@@ -739,7 +739,7 @@ export function AoVivo({ times, clubes, uniformes, ctx, chave, humano, aoSair, a
         {disputaVisivel && estado.fase === 'penaltis' ? (
           <PlacarDisputa disputa={disputaVisivel} siglas={siglas} cores={[uniformes[0].cores[0], uniformes[1].cores[0]]} nomes={nomes} humano={humano} />
         ) : (
-          <PainelTime motor={motor} lado={humano} comandar={jogo.comandar} aoAbrirTrocas={setTrocasAbertas} avisar={avisar} emCampoVisivel={jogo.numeros.emCampo[humano]} aoDestacar={(id) => setDestaque((d) => ({ id, vez: (d?.vez ?? 0) + 1 }))} somenteLeitura={soAssistir} fichas={fichas} />
+          <PainelTime motor={motor} lado={humano} comandar={jogo.comandar} aoAbrirTrocas={setTrocasAbertas} avisar={avisar} emCampoVisivel={jogo.numeros.emCampo[humano]} aoDestacar={(id) => setDestaque((d) => ({ id, vez: (d?.vez ?? 0) + 1 }))} somenteLeitura={soAssistir} fichas={fichas} olheiro={times[humano].arquetipo === 'olheiro'} />
         )}
       </div>
       {pendencia?.tipo === 'vestiario' && (

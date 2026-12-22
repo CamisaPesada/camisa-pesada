@@ -22,6 +22,8 @@ export interface JogadorPartida {
   historicoPenaltis?: HistoricoPenaltis
   /** Jogador real: id na base real (so para a tela mostrar o lado de campo; o motor nao usa). */
   realId?: string | null
+  /** Jogos pelo clube (so para a tela decidir se o tecnico ja ve os tracos; o motor nao usa). */
+  jogosNoClube?: number
 }
 
 /** Regras do Auxiliar Tecnico (quando o tecnico nao esta assistindo, ou para ajudar ao vivo). */

@@ -157,6 +157,16 @@ select teste.afirmar((select suspenso_rodadas = 1 and cartoes_amarelos = 1 and e
 select teste.afirmar((select suspenso_rodadas = 0 from public.jogadores where id = (select id from jj where nome = 'Bia Cumpre')), 'Suspensao cumprida no jogo do clube');
 select teste.afirmar((select lesao_rodadas = 1 and energia = 90 from public.jogadores where id = (select id from jj where nome = 'Bia No DM')), 'Lesao anda 1 rodada e o CT 3 recupera 40');
 select teste.afirmar((select lesao_rodadas = 0 and cartoes_amarelos = 0 and energia = 70 from public.jogadores where id = (select id from jj where nome = 'Robo Intruso')), 'Jogador de fora do jogo nao recebe a condicao; recupera 30');
+-- Tracos em 3 jogos: quem entrou em campo soma 1 jogo pelo clube; o intruso (de outro clube) nao soma
+select teste.afirmar((select jogos_no_clube = 1 from public.jogadores where id = (select id from jj where nome = 'Ana Pendurado')), 'Entrou em campo: 1 jogo pelo clube');
+select teste.afirmar((select jogos_no_clube = 0 from public.jogadores where id = (select id from jj where nome = 'Robo Intruso')), 'Jogador de fora do jogo nao soma jogo');
+select teste.afirmar((select jogos_no_clube = 0 from public.jogadores where id = (select id from jj where nome = 'Bia Cumpre')), 'Quem nao entrou nao soma jogo');
+reset role;
+update public.jogadores set clube_id = (select clube_id from public.jogadores where id = (select id from jj where nome = 'Bia Cumpre'))
+where id = (select id from jj where nome = 'Ana Pendurado');
+select teste.afirmar((select jogos_no_clube = 0 from public.jogadores where id = (select id from jj where nome = 'Ana Pendurado')), 'Trocou de clube: a contagem de jogos recomeca');
+set role authenticated;
+select teste.como('00000000-0000-0000-0000-000000000091');
 
 -- 6. O navegador nao le nem mexe nas tabelas do jogo ao vivo direto
 select teste.esperar_erro($$select * from public.partida_comandos$$, 'permission denied');

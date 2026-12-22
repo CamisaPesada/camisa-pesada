@@ -3012,13 +3012,15 @@ begin
                when coalesce(n.amarelos, 0) > 0 and j.cartoes_amarelos + n.amarelos >= 3 then 1 else 0 end as suspenso,
       case when coalesce(n.vermelho, false) or coalesce(n.amarelos, 0) = 0 then j.cartoes_amarelos
            when j.cartoes_amarelos + n.amarelos >= 3 then j.cartoes_amarelos + n.amarelos - 3
-           else j.cartoes_amarelos + n.amarelos end as amarelos
+           else j.cartoes_amarelos + n.amarelos end as amarelos,
+      n.jogador_id is not null as entrou
     from public.jogadores j
     join public.clubes cl on cl.id = j.clube_id
     left join no_jogo n on n.jogador_id = j.id
     where j.liga_id = p_liga
   )
-  update public.jogadores j set energia = c.energia, lesao_rodadas = c.lesao, suspenso_rodadas = c.suspenso, cartoes_amarelos = c.amarelos
+  update public.jogadores j set energia = c.energia, lesao_rodadas = c.lesao, suspenso_rodadas = c.suspenso, cartoes_amarelos = c.amarelos,
+    jogos_no_clube = j.jogos_no_clube + case when c.entrou then 1 else 0 end
   from conta c where c.id = j.id;
 end;
 $$;
@@ -3693,7 +3695,7 @@ begin
 
   -- Marco 6: Legado de Idolos (4 temporadas ou mais no clube, contando a que terminou)
   insert into public.legado_idolos (liga_id, clube_id, jogador_id, nome, posicao, numero_camisa, temporadas, jogos, gols, tipo, bonus_overall, temporada)
-  select p_liga, j.clube_id, null, j.nome, j.posicao, j.numero_camisa, j.temporadas_no_clube + 1, j.jogos_temporada, j.gols_temporada,
+  select p_liga, j.clube_id, null, j.nome, j.posicao, j.numero_camisa, j.temporadas_no_clube + 1, j.jogos_no_clube, j.gols_temporada,
     j.legado_escolha, case when j.legado_escolha = 'auxiliar_tecnico' then 2 else 0 end, v_liga.temporada_atual
   from public.jogadores j join public.clubes c on c.id = j.clube_id and c.dono_id is not null
   where j.liga_id = p_liga and j.vai_aposentar and j.idade >= 34 and j.legado_escolha is not null and j.temporadas_no_clube + 1 >= 4;
@@ -4766,7 +4768,11 @@ alter table public.jogadores drop constraint if exists jogadores_legado_valido;
 alter table public.jogadores add constraint jogadores_legado_valido
   check (legado_escolha is null or legado_escolha in ('camisa_aposentada', 'auxiliar_tecnico'));
 
--- Trocou de clube: a contagem de temporadas no clube recomeca.
+-- Jogos oficiais pelo clube atual (entrou em campo): com 3, o tecnico descobre os Tracos RPG do jogador
+-- (o Olheiro ve na hora). Somado em condicao_depois_da_rodada; zerado pelo gatilho abaixo na troca de clube.
+alter table public.jogadores add column if not exists jogos_no_clube integer not null default 0;
+
+-- Trocou de clube: a contagem de temporadas (e de jogos) no clube recomeca.
 create or replace function public.jogadores_zerar_temporadas_no_clube()
 returns trigger
 language plpgsql
@@ -4775,6 +4781,7 @@ as $$
 begin
   if new.clube_id is distinct from old.clube_id then
     new.temporadas_no_clube := 0;
+    new.jogos_no_clube := 0;
     new.legado_escolha := null;
   end if;
   return new;

@@ -640,3 +640,8 @@
 * Causa Raiz: o placar de teste decidia se a volta empatava pelo hash do id da partida, que e um uuid sorteado a cada execucao; as vezes nenhuma volta (ou nenhum jogo do mata-mata da copa) empatava, e `bool_and` de zero linhas da NULL.
 * Regra Preventiva: roteiro de teste nunca depende de id sorteado (uuid, random, now); o que precisa acontecer no teste e escolhido por dados fixos (rodada, divisao, sigla).
 
+### [2026-12-22] - Regra escrita na constituicao, mas nunca construida (tracos em 3 jogos)
+* Sintoma: o dono perguntou por que todo jogador aparecia com "Traços: ???"; a constituicao prometia que cada tecnico descobre os tracos dos proprios jogadores em 3 jogos, mas so o Olheiro via traco (e so na vitrine do Mercado); nenhum jogo era contado (`jogos_temporada` existia e nunca era somado).
+* Causa Raiz: a regra entrou no texto do arquetipo Olheiro e a construcao cobriu so o lado do Olheiro; nenhum teste conferia o lado de quem nao e Olheiro.
+* Regra Preventiva: toda regra da constituicao com "os outros..." ou "depois de N..." ganha teste dos dois lados (quem tem e quem nao tem o bonus); ao construir um bonus, procurar no CLAUDE.md a frase inteira e construir tudo o que ela promete.
+
