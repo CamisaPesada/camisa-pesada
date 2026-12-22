@@ -177,6 +177,7 @@ function JogoOficialMontado({ partida, todas, clubes, meu, jogadores, fichas, ex
       aoTerminar={gravar}
       rodapePosJogo={rodape}
       publico={publico}
+      semVirada={semFinancas}
     />
     </>
   )

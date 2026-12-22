@@ -214,7 +214,7 @@ interface AvisoCondicao {
   fora: boolean
 }
 
-function Conteudo({ clube, elencoBase, avisos }: { clube: Clube; elencoBase: readonly JogadorPartida[]; avisos: readonly AvisoCondicao[] }) {
+function Conteudo({ clube, elencoBase, avisos, semVirada }: { clube: Clube; elencoBase: readonly JogadorPartida[]; avisos: readonly AvisoCondicao[]; semVirada: boolean }) {
   const [prancheta, salvar] = usePrancheta(clube)
   const [plano, setPlano] = useState(0)
   const [selecionado, setSelecionado] = useState<string | null>(null)
@@ -312,7 +312,7 @@ function Conteudo({ clube, elencoBase, avisos }: { clube: Clube; elencoBase: rea
           </p>
           {escolhido && (
             <div className="mt-2">
-              <PainelDoJogador linha={escolhido} olheiro={clube.arquetipo === 'olheiro'} aoFechar={() => setSelecionado(null)} dica="Clique em outro jogador (no campinho ou na lista) para trocar os dois de lugar." />
+              <PainelDoJogador linha={escolhido} olheiro={clube.arquetipo === 'olheiro'} semVirada={semVirada} aoFechar={() => setSelecionado(null)} dica="Clique em outro jogador (no campinho ou na lista) para trocar os dois de lugar." />
             </div>
           )}
           <ListaDoElenco titulo="Titulares" linhas={linhasTitulares.map((l) => ({ ...l, energia: l.jogador.energia }))} selecionado={selecionado} aoClicar={clicar} comEnergia olheiro={clube.arquetipo === 'olheiro'} />
@@ -425,7 +425,7 @@ export function TelaPrancheta({ ligaId }: { ligaId: string }) {
             <Play size={14} strokeWidth={3} /> Testar num amistoso
           </button>
         </header>
-        <Conteudo clube={clube} elencoBase={elenco} avisos={avisos} />
+        <Conteudo clube={clube} elencoBase={elenco} avisos={avisos} semVirada={liga?.modo === 'copa'} />
       </main>
       <Tutor tela="prancheta" />
     </div>

@@ -120,6 +120,25 @@ describe('aplicar antes do apito', () => {
   const fora = clubeDeTeste('c2', SAO_PAULO)
   const dados = (mudar: Partial<DadosPreJogo>): DadosPreJogo => ({ ...dadosPreJogoDe(7, [casa, fora], { preparos: null, rivalidades: [], legado: [] }), ...mudar })
 
+  it('final da Copa em campo neutro: ninguem viaja e o Caldeirao nao vale', () => {
+    const times = timesDeTeste(casa, fora)
+    const ctx = { ...contextoDoAmistoso(7, casa, false), bonusMandante: 0 }
+    const neutro = dadosPreJogoDe(7, [casa, fora], { preparos: null, rivalidades: [], legado: [] }, true)
+    expect(neutro.km).toBe(0)
+    const r = aplicarPreJogo(times, ctx, { ...neutro, preparos: [{ transporte: null, ritual: 'caldeirao', coletiva: null }, { transporte: 'onibus', ritual: null, coletiva: null }] })
+    expect(r.ctx.caldeirao).toBeUndefined()
+    expect(r.times[1].titulares.map((j) => j.energia)).toEqual(times[1].titulares.map((j) => j.energia))
+    expect(r.times[1].titulares.map((j) => j.ficha.concentracao)).toEqual(times[1].titulares.map((j) => j.ficha.concentracao))
+  })
+
+  it('final em campo neutro nunca sorteia a Festa da Torcida', () => {
+    const est = { iluminacao: 1, arquibancada: 1 }
+    for (let seed = 1; seed <= 400; seed++) {
+      const p = planoDoEvento(seed, { humanos: [true, false], horario: 'dia', importancia: 'mata_mata', estadioMandante: est, campoNeutro: true })
+      expect(p?.id).not.toBe('festa_torcida')
+    }
+  })
+
   it('visitante viaja, idolo da bonus, caldeirao tira concentracao e o classico esquenta', () => {
     const times = timesDeTeste(casa, fora)
     const ctx = contextoDoAmistoso(7, casa, false)

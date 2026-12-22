@@ -12,7 +12,7 @@ import { useSalaDaRodada } from '../../contexto/useSalaDaRodada'
 import { navegar } from '../../lib/rota'
 import { som } from '../../lib/som'
 import { jogoDeIda, rotuloDoJogo } from '../../lib/temporada/fases'
-import { ehFaseDaCopa } from '../../lib/copa'
+import { ehFaseDaCopa, mandanteNaFinal } from '../../lib/copa'
 import { proximoJogo, tipoDeJogo, ultimaRodada } from '../../lib/temporada/rodada'
 import type { Clube, LigaResumo, Partida } from '../../tipos/dominio'
 import { PainelPreJogo } from './PainelPreJogo'
@@ -140,10 +140,15 @@ export function CardRodada({ clube, liga, clubes, partidas, rodada, souCriador, 
   } else if (meuJogo && meuJogo.status !== 'encerrada') {
     const amigos = tipoDeJogo(meuJogo, humanos) === 'amigos'
     const rivalDoJogo = porId.get(meuJogo.mandanteId === clube.id ? meuJogo.visitanteId : meuJogo.mandanteId)
+    const copa = liga.copa
+    const finalNeutraDe = (p: Partida) => {
+      const m = porId.get(p.mandanteId)
+      return m && copa && p.fase === 'final_unica' ? mandanteNaFinal(m, copa) : null
+    }
     corpo = (
       <div className="space-y-3">
         <Confronto partida={meuJogo} clube={clube} porId={porId} />
-        {rivalDoJogo && !sala.comecou && meuJogo.rodada === liga.rodadaAtual && <PainelPreJogo partida={meuJogo} clube={clube} rival={rivalDoJogo} gratis={liga.modo === 'copa'} />}
+        {rivalDoJogo && !sala.comecou && meuJogo.rodada === liga.rodadaAtual && <PainelPreJogo partida={meuJogo} clube={clube} rival={rivalDoJogo} gratis={liga.modo === 'copa'} finalNeutra={finalNeutraDe(meuJogo)} />}
         {naSala ? (
           <>
             {!amigos && <FaseDoJogo partida={meuJogo} partidas={partidas} porId={porId} />}

@@ -148,6 +148,8 @@ export interface DadosPreJogo {
   humanos?: readonly [boolean, boolean]
   /** Niveis do estadio do mandante (o apagao e o caramelo so acontecem nos pequenos). */
   estadioMandante?: { iluminacao: number; arquibancada: number }
+  /** Final da Copa em campo neutro: ninguem viaja como visitante, sem Caldeirao nem Festa da Torcida. */
+  campoNeutro?: boolean
 }
 
 const ajustarEnergia = (j: JogadorPartida, delta: number): JogadorPartida => ({ ...j, energia: Math.max(0, Math.min(100, j.energia + delta)) })
@@ -207,11 +209,11 @@ export function aplicarPreJogo(times: readonly [TimePartida, TimePartida], ctx: 
     if (r === 'bicho_dobrado') bicho = l === 0 ? [true, bicho[1]] : [bicho[0], true]
     if (r === 'treino_secreto') secreto = l === 0 ? [true, secreto[1]] : [secreto[0], true]
     if (r === 'treino_secreto') novos[rival].entrosamento = limitar(novos[rival].entrosamento - TREINO_SECRETO_ENTROSAMENTO)
-    if (r === 'caldeirao' && l === 0) {
+    if (r === 'caldeirao' && (l !== 0 || d.campoNeutro)) continue
+    if (r === 'caldeirao') {
       caldeirao = true
       todos(1, (j) => ajustarFicha(j, { concentracao: -CALDEIRAO.concentracao }))
     }
-    if (r === 'caldeirao' && l !== 0) continue
     avisos.push(`${novos[l].sigla} usou o ritual ${RITUAIS[r].nome}: ${RITUAIS[r].efeito}`)
   }
   // Coletiva entre amigos
@@ -227,7 +229,7 @@ export function aplicarPreJogo(times: readonly [TimePartida, TimePartida], ctx: 
   if (importancia === 'classico') avisos.unshift(`CLÁSSICO! ${novos[0].sigla} x ${novos[1].sigla}: rivalidade em jogo, nervos à flor da pele.`)
   // Evento Aleatorio de Partida (no maximo 1): sorteado pela seed, com a resposta do tecnico
   let bonus = ctx.bonusMandante
-  const plano = d.humanos && d.estadioMandante ? planoDoEvento(d.seed, { humanos: d.humanos, horario: ctx.clima.horario, importancia, estadioMandante: d.estadioMandante, soPenaltis: ctx.soPenaltis }) : null
+  const plano = d.humanos && d.estadioMandante ? planoDoEvento(d.seed, { humanos: d.humanos, horario: ctx.clima.horario, importancia, estadioMandante: d.estadioMandante, soPenaltis: ctx.soPenaltis, campoNeutro: d.campoNeutro }) : null
   const resposta = plano ? d.preparos[plano.lado]?.evento : null
   const evento = eventoDoJogo(plano, resposta && resposta.id === plano?.id ? resposta.aceito : null)
   if (evento?.id === 'festa_torcida' && evento.aceito) {
@@ -247,7 +249,7 @@ export function aplicarPreJogo(times: readonly [TimePartida, TimePartida], ctx: 
 /** Evento Aleatorio de Partida de um jogo oficial (o card do pre-jogo e a partida usam a mesma conta). */
 export function planoDoEvento(
   seed: number,
-  o: { humanos: readonly [boolean, boolean]; horario: 'dia' | 'entardecer' | 'noite'; importancia: ContextoPartida['importancia']; estadioMandante: { iluminacao: number; arquibancada: number }; soPenaltis?: boolean },
+  o: { humanos: readonly [boolean, boolean]; horario: 'dia' | 'entardecer' | 'noite'; importancia: ContextoPartida['importancia']; estadioMandante: { iluminacao: number; arquibancada: number }; soPenaltis?: boolean; campoNeutro?: boolean },
 ): PlanoEventoEspecial | null {
   return sortearEventoEspecial(seed, {
     humanos: o.humanos,
@@ -257,6 +259,7 @@ export function planoDoEvento(
     arquibancadaMandante: o.estadioMandante.arquibancada,
     oficial: true,
     soPenaltis: o.soPenaltis,
+    campoNeutro: o.campoNeutro,
   })
 }
 
@@ -434,12 +437,14 @@ export interface ExtrasDoPreJogo {
 
 type ClubeDoPreJogo = { id: string; lat: number; lng: number; donoId?: string | null; estadio?: { iluminacao: number; arquibancada: number } }
 
-export function dadosPreJogoDe(seed: number, clubes: readonly [ClubeDoPreJogo, ClubeDoPreJogo], e: ExtrasDoPreJogo): DadosPreJogo {
+export function dadosPreJogoDe(seed: number, clubes: readonly [ClubeDoPreJogo, ClubeDoPreJogo], e: ExtrasDoPreJogo, campoNeutro = false): DadosPreJogo {
   return {
+    campoNeutro,
     humanos: [!!clubes[0].donoId, !!clubes[1].donoId],
     estadioMandante: clubes[0].estadio ? { iluminacao: clubes[0].estadio.iluminacao, arquibancada: clubes[0].estadio.arquibancada } : undefined,
     seed,
-    km: distanciaKm(clubes[0], clubes[1]),
+    // Campo neutro: a organizacao leva os dois ate a sede da final (ninguem chega como visitante cansado)
+    km: campoNeutro ? 0 : distanciaKm(clubes[0], clubes[1]),
     preparos: [e.preparos?.mandante ?? null, e.preparos?.visitante ?? null],
     classico: saoRivais(e.rivalidades, clubes[0].id, clubes[1].id),
     idolos: [posicoesDeAuxiliares(e.legado, clubes[0].id), posicoesDeAuxiliares(e.legado, clubes[1].id)],

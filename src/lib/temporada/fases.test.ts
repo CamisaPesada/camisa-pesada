@@ -248,4 +248,11 @@ describe('Manto Sagrado e Pressao da Arquibancada', () => {
     expect(misticaDoClube('x', 6, [...tres, jogo(5, 'x', 'e', 2, 0)]).pressao).toBe(false)
     expect(situacaoAntesDoJogo({ rodada: 5, divisao: 'C', fase: 'pontos_corridos', mandanteId: 'x', visitanteId: 'y' }, tres).pressao).toEqual([true, false])
   })
+
+  it('na Copa Relampago nao ha mistica (torneio curto)', () => {
+    const tres = [jogo(1, 'x', 'a', 0, 1), jogo(2, 'x', 'b', 0, 1), jogo(3, 'x', 'c', 0, 2)]
+    for (const fase of ['grupos', 'quartas', 'final_unica'] as const) {
+      expect(situacaoAntesDoJogo({ rodada: 4, divisao: 'A', fase, mandanteId: 'x', visitanteId: 'y' }, tres).pressao).toEqual([false, false])
+    }
+  })
 })

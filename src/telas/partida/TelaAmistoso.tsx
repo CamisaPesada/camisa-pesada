@@ -200,6 +200,8 @@ interface PropsAoVivo {
   sincronia?: OpcoesSincronia
   /** Jogo oficial com bilheteria: publico pagante e renda do mandante no placar de TV. */
   publico?: { publico: number; renda: number }
+  /** Copa Relampago: sem virada de temporada (a ficha nao fala da evolucao dos jovens). */
+  semVirada?: boolean
 }
 
 function OrdemBatedores({ ordem, nomes, aoConfirmar }: { ordem: readonly string[]; nomes: ReadonlyMap<string, string>; aoConfirmar: (o: string[]) => void }) {
@@ -281,7 +283,7 @@ function PlacarDisputa({ disputa, siglas, cores, nomes, humano }: { disputa: Dis
   )
 }
 
-export function AoVivo({ times, clubes, uniformes, ctx, chave, humano, aoSair, aoRevanche, aoNovoJogo, rotulo = 'Amistoso', soAssistir = false, ritmoFixo = false, aoTerminar, rodapePosJogo, sincronia, publico }: PropsAoVivo) {
+export function AoVivo({ times, clubes, uniformes, ctx, chave, humano, aoSair, aoRevanche, aoNovoJogo, rotulo = 'Amistoso', soAssistir = false, ritmoFixo = false, aoTerminar, rodapePosJogo, sincronia, publico, semVirada = false }: PropsAoVivo) {
   const [trocasAbertas, setTrocasAbertas] = useState(false)
   const [revelando, setRevelando] = useState<Evento | null>(null)
   const [ordemEntregue, setOrdemEntregue] = useState(false)
@@ -747,7 +749,7 @@ export function AoVivo({ times, clubes, uniformes, ctx, chave, humano, aoSair, a
         {disputaVisivel && estado.fase === 'penaltis' ? (
           <PlacarDisputa disputa={disputaVisivel} siglas={siglas} cores={[uniformes[0].cores[0], uniformes[1].cores[0]]} nomes={nomes} humano={humano} />
         ) : (
-          <PainelTime motor={motor} lado={humano} comandar={jogo.comandar} aoAbrirTrocas={setTrocasAbertas} avisar={avisar} emCampoVisivel={jogo.numeros.emCampo[humano]} aoDestacar={(id) => setDestaque((d) => ({ id, vez: (d?.vez ?? 0) + 1 }))} somenteLeitura={soAssistir} fichas={fichas} olheiro={times[humano].arquetipo === 'olheiro'} />
+          <PainelTime motor={motor} lado={humano} comandar={jogo.comandar} aoAbrirTrocas={setTrocasAbertas} avisar={avisar} emCampoVisivel={jogo.numeros.emCampo[humano]} aoDestacar={(id) => setDestaque((d) => ({ id, vez: (d?.vez ?? 0) + 1 }))} somenteLeitura={soAssistir} fichas={fichas} olheiro={times[humano].arquetipo === 'olheiro'} semVirada={semVirada} />
         )}
       </div>
       {pendencia?.tipo === 'vestiario' && (

@@ -41,11 +41,13 @@ interface Props {
   rival: Clube
   /** Copa Relampago: viagem e rituais por conta da organizacao (sem financas por rodada). */
   gratis?: boolean
+  /** Final da Copa em campo neutro: o mandante ja com o estadio da final (mandanteNaFinal). */
+  finalNeutra?: Clube | null
 }
 
 type Lido = { partidaId: string; preparos: PreparosDoJogo; rivalidades: Rivalidade[] }
 
-export function PainelPreJogo({ partida, clube, rival, gratis = false }: Props) {
+export function PainelPreJogo({ partida, clube, rival, gratis = false, finalNeutra = null }: Props) {
   const { repo } = useJogo()
   const [lido, setLido] = useState<Lido | null>(null)
   const [erro, setErro] = useState<string | null>(null)
@@ -68,7 +70,9 @@ export function PainelPreJogo({ partida, clube, rival, gratis = false }: Props) 
   const souMandante = partida.mandanteId === clube.id
   const mandante = souMandante ? clube : rival
   const visitante = souMandante ? rival : clube
-  const km = distanciaKm(mandante, visitante)
+  // Final em campo neutro: ninguem viaja como visitante (a organizacao leva os dois), sem Caldeirao
+  const km = finalNeutra ? 0 : distanciaKm(mandante, visitante)
+  const estadioDoJogo = finalNeutra ?? mandante
   const atual = lido?.partidaId === partida.id ? lido : null
   const meu: PreparoDoClube = (souMandante ? atual?.preparos.mandante : atual?.preparos.visitante) ?? PREPARO_VAZIO
   const transporte = meu.transporte ?? TRANSPORTE_PADRAO
@@ -82,11 +86,12 @@ export function PainelPreJogo({ partida, clube, rival, gratis = false }: Props) 
     const base = importanciaDoJogo(partida)
     return planoDoEvento(partida.seed, {
       humanos: [!!mandante.donoId, !!visitante.donoId],
-      horario: contextoDoAmistoso(partida.seed, mandante, false).clima.horario,
+      horario: contextoDoAmistoso(partida.seed, estadioDoJogo, false).clima.horario,
       importancia: classico && base === 'normal' ? 'classico' : base,
-      estadioMandante: mandante.estadio,
+      estadioMandante: estadioDoJogo.estadio,
+      campoNeutro: !!finalNeutra,
     })
-  }, [atual, partida, mandante, visitante, classico])
+  }, [atual, partida, mandante, visitante, classico, estadioDoJogo, finalNeutra])
   const ladoMeu = souMandante ? 0 : 1
   const eventoMeu: EventoDePreJogo | null = plano && plano.lado === ladoMeu && ehEventoDePreJogo(plano.id) ? plano.id : null
 
@@ -186,7 +191,7 @@ export function PainelPreJogo({ partida, clube, rival, gratis = false }: Props) 
         <div className="grid gap-2 sm:grid-cols-3">
           {LISTA_RITUAIS.map((r) => {
             const usado = atual.preparos.rituaisUsados.includes(r)
-            const proibido = r === 'caldeirao' && !souMandante
+            const proibido = r === 'caldeirao' && (!souMandante || !!finalNeutra)
             const escolhido = meu.ritual === r
             return (
               <button
@@ -201,7 +206,7 @@ export function PainelPreJogo({ partida, clube, rival, gratis = false }: Props) 
                 <span className="block">{RITUAIS[r].efeito}</span>
                 {r === 'bicho_dobrado' && <span className="block text-apagado">{gratis ? 'Na copa, por conta da organização.' : `Custa ${formatarDinheiro(custoBicho(partida.divisao))}.`}</span>}
                 {usado && <span className="block font-bold text-apagado">Já usado nesta temporada.</span>}
-                {proibido && <span className="block font-bold text-apagado">Só em casa.</span>}
+                {proibido && <span className="block font-bold text-apagado">{finalNeutra ? 'Final em campo neutro: sem torcida da casa.' : 'Só em casa.'}</span>}
               </button>
             )
           })}

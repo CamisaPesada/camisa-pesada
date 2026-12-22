@@ -176,7 +176,7 @@ export function montarJogoOficial(
   }
   if (!preJogo) return { times, ctx, uniformes, avisos: mistica }
   // Marco 6: viagem, carta de estrada, rituais, coletiva, classico e idolos (iguais nos dois navegadores)
-  const r = aplicarPreJogo(times, ctx, dadosPreJogoDe(partida.seed, clubes, preJogo))
+  const r = aplicarPreJogo(times, ctx, dadosPreJogoDe(partida.seed, clubes, preJogo, partida.fase === 'final_unica'))
   return { times: r.times, ctx: r.ctx, uniformes, avisos: [...mistica, ...r.avisos] }
 }
 
