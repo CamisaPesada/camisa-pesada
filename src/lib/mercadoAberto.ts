@@ -63,6 +63,7 @@ export const MSG_MERCADO_ABERTO = {
   trocaMudou: 'Algum jogador da proposta mudou de clube: a troca não vale mais.',
   semCaixaTroca: 'Quem paga a troca não tem caixa para ela.',
   peneiraFeita: 'A Peneira da Base já foi feita nesta temporada.',
+  naCopa: 'Na Copa Relâmpago não há renovação de contrato nem Peneira da Base.',
   peneiraNaoAberta: 'Abra a Peneira da Base antes de escolher.',
   peneiraEscolhida: 'O garoto da Peneira desta temporada já subiu.',
   nivelInvalido: 'Escolha um tipo de peneira.',

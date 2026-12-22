@@ -97,6 +97,14 @@ describe('modo local do mercado aberto (igual ao banco)', () => {
     expect(() => cancelarTrocaLocal(b, outra, 'u2')).toThrow()
     cancelarTrocaLocal(b, outra, 'u1')
   })
+  it('na Copa Relampago nao ha renovacao nem Peneira; a multa vale', () => {
+    const b = base()
+    b.ligas = b.ligas.map((l) => ({ ...l, modo: 'copa' as const }))
+    expect(() => renovarContratoLocal(b, 'edu-MEI-13', 'u2')).toThrow(/Copa Relâmpago/)
+    expect(() => abrirPeneiraLocal(b, 'L', 'boa', 'u1', nunca)).toThrow(/Copa Relâmpago/)
+    pagarMultaLocal(b, 'edu-MEI-13', 'u1', nunca)
+    expect(b.jogadores.find((j) => j.id === 'edu-MEI-13')?.clubeId).toBe('dan')
+  })
   it('peneira: 1 por temporada, escolhe 1', () => {
     const b = base()
     const p = abrirPeneiraLocal(b, 'L', 'boa', 'u1', nunca)

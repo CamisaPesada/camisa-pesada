@@ -4536,6 +4536,9 @@ begin
   if v_jog.clube_id is distinct from v_clube.id then
     raise exception 'Este jogador não é do seu clube.';
   end if;
+  if public.liga_eh_copa(v_liga.id) then
+    raise exception 'Na Copa Relâmpago não há renovação de contrato nem Peneira da Base.';
+  end if;
   if v_jog.protegido_temporada = v_liga.temporada_atual then
     raise exception 'Este contrato já foi renovado nesta temporada.';
   end if;
@@ -4675,6 +4678,9 @@ declare
   v_posicoes text[] := array['GOL', 'ZAG', 'LAT', 'VOL', 'MEI', 'ATA'];
 begin
   v_liga := public.mercado_aberto_janela(p_liga);
+  if public.liga_eh_copa(p_liga) then
+    raise exception 'Na Copa Relâmpago não há renovação de contrato nem Peneira da Base.';
+  end if;
   v_clube := public.mercado_aberto_meu_clube(p_liga);
   if p_nivel = 'basica' then v_custo := 500000; v_ovr := array[46, 54]; v_cresce := array[10, 18];
   elsif p_nivel = 'boa' then v_custo := 1500000; v_ovr := array[50, 58]; v_cresce := array[12, 22];

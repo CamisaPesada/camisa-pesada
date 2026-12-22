@@ -102,6 +102,13 @@ end;
 $$;
 grant execute on function teste.placar_copa(public.partidas) to authenticated;
 
+-- Na copa nao ha renovacao de contrato nem Peneira da Base (sem salarios nem temporada seguinte)
+set role authenticated;
+select teste.como('00000000-0000-0000-0000-0000000000c1');
+select teste.esperar_erro($$select public.mercado_aberto_renovar((select j.id from public.jogadores j join public.clubes c on c.id = j.clube_id
+  join public.ligas l on l.id = c.liga_id where l.codigo = 'CPA234' and c.sigla = 'CRI' limit 1))$$, 'Copa Relâmpago');
+select teste.esperar_erro($$select public.peneira_abrir((select id from public.ligas where codigo = 'CPA234'), 'boa')$$, 'Copa Relâmpago');
+reset role;
 -- A copa inteira, rodada a rodada, como os navegadores fazem (o Cris e criador: grava o jogo do Dedé)
 set role authenticated;
 do $$

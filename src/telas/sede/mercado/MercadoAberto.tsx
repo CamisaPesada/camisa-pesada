@@ -41,6 +41,9 @@ const ABAS: ReadonlyArray<{ id: Aba; nome: string; icone: typeof UserPlus }> = [
   { id: 'ia', nome: 'Vai e vem da IA', icone: Repeat },
 ]
 
+/** Copa Relampago: sem salarios, temporada nem negocios da IA (sem renovar, Peneira, Leilao da Divida e Vai e vem). */
+const ABAS_DA_COPA = ABAS.filter((a) => a.id !== 'peneira' && a.id !== 'divida' && a.id !== 'ia').map((a) => (a.id === 'elenco' ? { ...a, nome: 'Vender' } : a))
+
 const mensagem = (e: unknown, padrao: string) => (e instanceof Error ? e.message : padrao)
 
 interface Props {
@@ -72,6 +75,7 @@ function LinhaJogador({ j, extra, acao, meuClube }: { j: Jogador; extra?: string
 export function MercadoAberto({ liga, clube, clubes, jogadores }: Props) {
   const { avisar } = useJogo()
   const [aba, setAba] = useState<Aba>('contratar')
+  const copa = liga.modo === 'copa'
   const [enviando, setEnviando] = useState(false)
   const [confirmar, setConfirmar] = useState<{ texto: string; acao: () => Promise<unknown>; sucesso: string } | null>(null)
   const clubesPorId = useMemo(() => new Map(clubes.map((c) => [c.id, c])), [clubes])
@@ -104,12 +108,12 @@ export function MercadoAberto({ liga, clube, clubes, jogadores }: Props) {
         <span className="font-texto text-[13px] text-apagado">
           Caixa: <strong className={clube.caixa < 0 ? 'text-perigo' : 'text-texto'}>{formatarDinheiro(clube.caixa)}</strong> • Elenco: {elenco.length}
         </span>
-        <Dica texto="O Mercado fecha enquanto a bola rola: entre uma rodada e outra (e entre as temporadas) dá para contratar, vender, pagar multas, trocar e fazer a Peneira.">
+        <Dica texto={copa ? 'O Mercado fecha enquanto a bola rola: entre uma rodada e outra da copa dá para contratar, vender, pagar multas e trocar.' : 'O Mercado fecha enquanto a bola rola: entre uma rodada e outra (e entre as temporadas) dá para contratar, vender, pagar multas, trocar e fazer a Peneira.'}>
           <span className="cursor-help font-texto text-[12px] text-apagado underline decoration-dotted">Quando abre?</span>
         </Dica>
       </div>
       <nav className="flex flex-wrap gap-1" role="tablist" aria-label="Mercado aberto">
-        {ABAS.map(({ id, nome, icone: Icone }) => (
+        {(copa ? ABAS_DA_COPA : ABAS).map(({ id, nome, icone: Icone }) => (
           <button key={id} type="button" role="tab" aria-selected={aba === id} className="aba-pixel" onClick={() => setAba(id)}>
             <Icone size={14} className="mr-1 inline" />
             {nome}
@@ -209,11 +213,12 @@ function Contratar({ clube, jogadores, clubesPorId, emLeilao, enviando, pedir }:
 
 function MeuElenco({ liga, clube, elenco, posicoes, enviando, pedir }: { liga: LigaResumo; clube: Clube; elenco: readonly Jogador[]; posicoes: readonly Posicao[]; enviando: boolean; pedir: (t: string, a: () => Promise<unknown>, s: string) => void }) {
   const { repo } = useJogo()
+  const copa = liga.modo === 'copa'
   return (
     <div className="caixa-rpg space-y-2">
       <p className="font-texto text-[13px] text-apagado">
-        Vender para a IA rende {Math.round(REGRAS_MERCADO_ABERTO.fatorVendaIA * 100)}% do Preço Base (compra o clube da IA da sua divisão que mais precisa da posição). Renovar aumenta o salário em{' '}
-        {Math.round(REGRAS_MERCADO_ABERTO.aumentoRenovacao * 100)}% e protege da multa rescisória até o fim da temporada.
+        Vender para a IA rende {Math.round(REGRAS_MERCADO_ABERTO.fatorVendaIA * 100)}% do Preço Base (compra o clube da IA {copa ? 'da copa' : 'da sua divisão'} que mais precisa da posição).
+        {copa ? ' Na copa não há renovação: qualquer amigo pode pagar a multa rescisória.' : ` Renovar aumenta o salário em ${Math.round(REGRAS_MERCADO_ABERTO.aumentoRenovacao * 100)}% e protege da multa rescisória até o fim da temporada.`}
       </p>
       <ul className="space-y-1">
         {elenco.map((j) => {
@@ -228,6 +233,7 @@ function MeuElenco({ liga, clube, elenco, posicoes, enviando, pedir }: { liga: L
               extra={protegido ? 'protegido da multa' : `multa ${formatarDinheiro(valorDaMulta(j.valorMercado))}`}
               acao={
                 <span className="flex gap-1">
+                  {!copa && (
                   <button
                     type="button"
                     className="botao-pixel fantasma !px-2 !py-0.5 !text-[12px]"
@@ -237,6 +243,7 @@ function MeuElenco({ liga, clube, elenco, posicoes, enviando, pedir }: { liga: L
                   >
                     <FileSignature size={12} /> Renovar
                   </button>
+                  )}
                   <button
                     type="button"
                     className="botao-pixel !px-2 !py-0.5 !text-[12px]"
