@@ -650,3 +650,9 @@
 * Sintoma: Manto Sagrado, Pressao da Arquibancada, o -2 do Copeiro contra a zona, a evolucao dos jovens pelos minutos, a manchete da contratacao cara, o Mapa do Brasil da aba Liga & Mapa, as contas do Pos-jogo e o publico no placar estavam escritos no CLAUDE.md, mas o jogo nunca fazia nada disso (colunas no banco sem ninguem escrevendo, `naZonaDeRebaixamento` sempre falso, `jogos_temporada` sempre 0).
 * Causa Raiz: o campo ou o tipo foi criado junto com a regra, mas a ligacao (quem calcula, quem le, quem mostra) ficou para depois e nenhum teste conferia o efeito.
 * Regra Preventiva: toda regra nova da constituicao nasce com um teste que mede o efeito de ponta a ponta (do dado ate o numero que muda em campo ou na tela); coluna nova no banco so com um teste de banco que prova que alguem escreve nela.
+
+### [2026-12-22] - Final em campo neutro tratada como jogo em casa
+* Sintoma: na final da Copa Relampago o visitante viajava (perdia energia e tirava carta de estrada), o mandante podia usar o Caldeirao Lotado e patrocinar a Festa da Torcida (+1% de mando num jogo sem mando), e o jogo pela Prancheta usava o estadio do mandante em vez do estadio da final.
+* Causa Raiz: so o `bonusMandante` e a transmissao ao vivo conheciam o campo neutro (`mandanteNaFinal`); o pre-jogo (`dadosPreJogoDe`, `aplicarPreJogo`, `planoDoEvento`, `PainelPreJogo`) e o `jogarPelaPrancheta` continuavam olhando mandante x visitante como num jogo comum.
+* Regra Preventiva: toda regra que fala de "casa", "visitante", "viagem" ou "estadio do mandante" precisa receber o `campoNeutro` da final (`partida.fase === 'final_unica'`) e usar `mandanteNaFinal` em TODOS os caminhos do jogo (ao vivo, Prancheta e card do pre-jogo). Teste em `preJogo.test.ts`.
+

@@ -11,7 +11,7 @@ import type { ContextoPartida, Importancia } from '../motor/tipos'
 import type { Divisao, FasePartida, Partida } from '../../tipos/dominio'
 import { turnoDeIda } from './calendario'
 import { classificar, type LinhaClassificacao } from './classificacao'
-import { ehMataMataCopa, letraDoGrupo } from '../copa'
+import { ehFaseDaCopa, ehMataMataCopa, letraDoGrupo } from '../copa'
 
 /** Jogo novo de uma fase final (o banco sorteia a seed). */
 export interface JogoDeFase {
@@ -134,13 +134,14 @@ export function situacaoAntesDoJogo(
   p: Pick<Partida, 'rodada' | 'divisao' | 'fase' | 'mandanteId' | 'visitanteId'> & Partial<Pick<Partida, 'temporada'>>,
   partidas: readonly JogoComTemporada[],
 ): SituacaoAntesDoJogo {
-  const neutro = p.fase === 'final_unica'
+  // Copa Relampago: torneio curto (5 a 7 jogos), sem mistica de sequencia
+  if (ehFaseDaCopa(p.fase)) return SEM_SITUACAO
   const m = misticaDoClube(p.mandanteId, p.rodada, partidas, p.temporada)
   const v = misticaDoClube(p.visitanteId, p.rodada, partidas, p.temporada)
   return {
     zona: zonaDeRebaixamento(p, partidas),
-    manto: [false, !neutro && v.manto],
-    pressao: [!neutro && m.pressao, false],
+    manto: [false, v.manto],
+    pressao: [m.pressao, false],
   }
 }
 

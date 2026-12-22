@@ -108,6 +108,8 @@ export interface ElegibilidadeEvento {
   oficial: boolean
   /** Treino de penaltis: nada acontece. */
   soPenaltis?: boolean
+  /** Final da Copa em campo neutro: nao ha torcida da casa (sem Festa da Torcida). */
+  campoNeutro?: boolean
 }
 
 /** Plano do evento sorteado antes do jogo (os sub-eventos ja vem sorteados; so valem se o tecnico aceitar). */
@@ -134,7 +136,7 @@ export function eventosElegiveis(e: ElegibilidadeEvento, rngLado: () => Lado): A
   // Com dois tecnicos, o evento e de um deles (sorteado uma vez pela seed)
   const ladoHumano: Lado = e.humanos[0] && e.humanos[1] ? rngLado() : e.humanos[0] ? 0 : 1
   const lista: Array<{ id: EventoEspecialId; lado: Lado }> = []
-  if (e.oficial && e.humanos[0]) lista.push({ id: 'festa_torcida', lado: 0 })
+  if (e.oficial && e.humanos[0] && !e.campoNeutro) lista.push({ id: 'festa_torcida', lado: 0 })
   if (e.oficial && e.importancia !== 'normal') lista.push({ id: 'churrasco', lado: ladoHumano })
   if (e.horario === 'noite' && e.iluminacaoMandante <= EVENTOS_ESPECIAIS.apagao.iluminacaoMaxima) lista.push({ id: 'apagao', lado: ladoHumano })
   if (e.arquibancadaMandante <= EVENTOS_ESPECIAIS.caramelo.arquibancadaMaxima) lista.push({ id: 'caramelo', lado: ladoHumano })

@@ -8,6 +8,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import type { FichaAtributos } from '../lib/atributos'
 import { jogadorParaPartida } from '../lib/motor/amistoso'
 import type { JogadorPartida } from '../lib/motor/tipos'
+import { mandanteNaFinal } from '../lib/copa'
 import { jogoPelaPranchetaDe, resultadosDaIA, situacaoDaRodada, type SituacaoDaRodada } from '../lib/temporada/rodada'
 import type { Clube, Jogador, LigaResumo, Partida } from '../tipos/dominio'
 import { useJogo } from './useJogo'
@@ -100,7 +101,13 @@ export function useRodada(
         for (const p of jogos) {
           // Pre-jogo (viagem, rituais, coletiva): a bola ja rolou, entao os dois lados estao abertos
           const preparos = await repo.preparosDoJogo(p.id)
-          const r = jogoPelaPranchetaDe(p, (id) => porId.get(id), elenco, partidas, { preparos, rivalidades, legado })
+          // Final da Copa: o mesmo estadio neutro do jogo ao vivo (TelaJogo)
+          const copa = liga.copa
+          const clube = (id: string) => {
+            const c = porId.get(id)
+            return c && copa && p.fase === 'final_unica' && id === p.mandanteId ? mandanteNaFinal(c, copa) : c
+          }
+          const r = jogoPelaPranchetaDe(p, clube, elenco, partidas, { preparos, rivalidades, legado })
           if (r) await repo.registrarPartida(p.id, r)
         }
       } catch (e) {

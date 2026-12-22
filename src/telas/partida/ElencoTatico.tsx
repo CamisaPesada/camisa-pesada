@@ -107,7 +107,7 @@ export function ListaDoElenco({ titulo, linhas, selecionado, aoClicar, comEnergi
 }
 
 /** Ficha completa do jogador escolhido: funcao, 6 principais, forca por posicao e bola parada. */
-export function PainelDoJogador({ linha, aoFechar, dica, olheiro = false }: { linha: LinhaElenco; aoFechar: () => void; dica?: string; olheiro?: boolean }) {
+export function PainelDoJogador({ linha, aoFechar, dica, olheiro = false, semVirada = false }: { linha: LinhaElenco; aoFechar: () => void; dica?: string; olheiro?: boolean; semVirada?: boolean }) {
   const j = linha.jogador
   const visao = visaoDoMeu(j, olheiro)
   const r = resumoDoJogador(j.ficha, j.posicao)
@@ -157,7 +157,7 @@ export function PainelDoJogador({ linha, aoFechar, dica, olheiro = false }: { li
           .join(' • ')}
       </p>
       {visao && <TracosNaFicha tracos={j.tracos} visao={visao} />}
-      {visao && j.idade !== undefined && j.idade <= REGRAS_VIRADA.jovemAte && (
+      {visao && !semVirada && j.idade !== undefined && j.idade <= REGRAS_VIRADA.jovemAte && (
         <p className="border-l-4 border-gramado bg-papel px-2 py-1 font-texto text-[12px]">
           <span className="font-extrabold">Jovem ({j.idade} anos):</span> {j.jogosTemporada ?? 0} {(j.jogosTemporada ?? 0) === 1 ? 'jogo' : 'jogos'} na temporada.{' '}
           {(j.jogosTemporada ?? 0) >= REGRAS_VIRADA.jogosParaCrescerMais

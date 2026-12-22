@@ -28,6 +28,8 @@ interface Props {
   aoFechar: () => void
   /** O tecnico e o Olheiro: ve os tracos na hora. */
   olheiro?: boolean
+  /** Copa Relampago: sem virada (a ficha nao fala da evolucao dos jovens). */
+  semVirada?: boolean
 }
 
 const PAPEIS: ReadonlyArray<[keyof Batedores, string, (j: JogadorPartida) => number, string]> = [
@@ -44,7 +46,7 @@ const ABAS: ReadonlyArray<[Aba, string, typeof List]> = [
   ['marcacao', 'Marcação', Crosshair],
 ]
 
-export function PranchetaAoVivo({ motor, lado, fichas, comandar, avisar, aberta, aoFechar, olheiro = false }: Props) {
+export function PranchetaAoVivo({ motor, lado, fichas, comandar, avisar, aberta, aoFechar, olheiro = false, semVirada = false }: Props) {
   const [aba, setAba] = useState<Aba>('campinho')
   const [selecionado, setSelecionado] = useState<string | null>(null)
   const [retorno, setRetorno] = useState<{ texto: string; erro: boolean } | null>(null)
@@ -128,7 +130,7 @@ export function PranchetaAoVivo({ motor, lado, fichas, comandar, avisar, aberta,
                 {retorno.texto}
               </p>
             )}
-            {escolhido && aba !== 'marcacao' && <PainelDoJogador linha={escolhido} olheiro={olheiro} aoFechar={() => setSelecionado(null)} />}
+            {escolhido && aba !== 'marcacao' && <PainelDoJogador linha={escolhido} olheiro={olheiro} semVirada={semVirada} aoFechar={() => setSelecionado(null)} />}
             {aba === 'campinho' && (
               <CampinhoAoVivo
                 motor={motor}
