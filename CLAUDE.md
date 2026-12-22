@@ -123,7 +123,7 @@
 * Tutorial Progressivo e UX Limpa (Anti-Poluicao Visual):
   * Botoes de proximo passo que pulsam (Ir para a Sede, Ir para o Mercado, Continuar a Forja, Confirmar Alvos e o Botao Guia) so pulsam na primeira vez do tecnico na liga; depois de usados uma vez ficam parados, para diminuir o cansaco visual (decisao do dono em 2026-12-16, `src/lib/pulso.ts`).
   * Recursos avancados ficam ocultos ate o segundo exato em que o jogador precisa deles pela primeira vez.
-  * NPC Tutor ("Eurico Melamba", decisao do dono em 2026-12-14): cartola das antigas em pixel art, gordo, de rosto liso (sem barba nem bigode), oculos, suspensorio e charuto aceso soltando fumaca, no canto inferior da tela com baloes curtos de no maximo 2 linhas na primeira abertura de cada tela e botao \[Dispensar Dicas\].
+  * NPC Tutor ("Eurico Melamba", decisao do dono em 2026-12-14): cartola das antigas em pixel art, gordo, de rosto liso (sem barba nem bigode), oculos, suspensorio e charuto aceso soltando fumaca, no canto inferior da tela com baloes curtos de no maximo 2 linhas na primeira abertura de cada tela e botao \[Dispensar Dicas\]. No Lobby (pedido do dono em 2026-12-22), depois da dica de escolher a vaga, o criador da liga recebe o aviso de so abrir o Mercado com todos os amigos conectados e ja passados pela Forja (`lobby_criador` em `src/contexto/dicas.ts`); na Copa a dica da vaga e propria (`lobby_copa`).
   * Tooltips numericos diretos ao passar o mouse sobre qualquer atributo/item RPG e botao ? (Manual do Cartola) no topo.
 
 ## 7. ESPECIFICACAO VISUAL COMPLETA DE TODAS AS TELAS DO JOGO (UI / LAYOUT)
