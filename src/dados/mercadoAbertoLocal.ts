@@ -137,6 +137,7 @@ export function renovarContratoLocal(base: BaseMercadoAbertoLocal, jogadorId: st
   const j = jogador(base, jogadorId, MSG.naoESeu)
   const liga = base.ligas.find((l) => l.id === j.ligaId)
   if (!liga || !['temporada', 'mata_mata', 'entre_temporadas'].includes(liga.status)) throw new Error(MSG.semTemporada)
+  if (liga.modo === 'copa') throw new Error(MSG.naCopa)
   const clube = meuClube(base, j.ligaId, uid)
   if (j.clubeId !== clube.id) throw new Error(MSG.naoESeu)
   if (j.protegidoTemporada === liga.temporadaAtual) throw new Error(MSG.jaProtegido)
@@ -211,6 +212,7 @@ export function cancelarTrocaLocal(base: BaseMercadoAbertoLocal, propostaId: str
 
 export function abrirPeneiraLocal(base: BaseMercadoAbertoLocal, ligaId: string, nivel: NivelPeneira, uid: string | null, comecou: RodadaComecou): PeneiraDoClube {
   const liga = janela(base, ligaId, comecou)
+  if (liga.modo === 'copa') throw new Error(MSG.naCopa)
   const clube = meuClube(base, ligaId, uid)
   const n = NIVEIS_PENEIRA[nivel]
   if (!n) throw new Error(MSG.nivelInvalido)
