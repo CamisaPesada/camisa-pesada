@@ -30,6 +30,9 @@ from public.ligas l, (values (1, 'Rui FC', 'REC', 'PE', 'Recife', -8.05, -34.88,
                              (3, 'Robo Norte', 'RON', 'PE', 'Recife', -8.06, -34.9, null),
                              (4, 'Robo Sul', 'ROS', 'PE', 'Olinda', -8.01, -34.85, null)) as x(v, n, s, uf, cid, la, lo, d)
 where l.codigo = 'PRE245';
+-- Prancheta e treino de cada tecnico (segredo ate o apito)
+update public.clubes set prancheta = jsonb_build_object('planos', '[]'::jsonb, 'dono', sigla), treino = jsonb_build_object('estilos', jsonb_build_object('posse', 60))
+where sigla in ('REC', 'SAO') and liga_id = teste.liga('PRE245');
 insert into public.partidas (liga_id, temporada, rodada, divisao, mandante_id, visitante_id, seed)
 select l.id, 1, r, 'C', (select id from public.clubes where sigla = m and liga_id = l.id), (select id from public.clubes where sigla = v and liga_id = l.id), sd
 from public.ligas l, (values (1, 'REC', 'SAO', 11), (1, 'RON', 'ROS', 12), (2, 'SAO', 'REC', 13)) as x(r, m, v, sd)
@@ -40,7 +43,7 @@ select p.id, p.seed from public.partidas p join public.ligas l on l.id = p.liga_
 grant select on pj to authenticated;
 -- O REC ja usou o Caldeirao nesta temporada (num jogo de outra rodada)
 insert into public.partida_preparos (partida_id, clube_id, liga_id, temporada, ritual)
-select (select id from pj where seed = 13), c.id, c.liga_id, 1, 'caldeirao' from public.clubes c where c.sigla = 'REC' and c.liga_id = (select id from public.ligas where codigo = 'PRE245');
+select (select id from pj where seed = 13), c.id, c.liga_id, 1, 'caldeirao' from public.clubes c where c.sigla = 'REC' and c.liga_id = teste.liga('PRE245');
 set role authenticated;
 
 -- 1. Contas iguais as do TS (custoViagem, custoBicho, distanciaKm)
@@ -49,8 +52,10 @@ select teste.afirmar(public.pre_jogo_custo_viagem('onibus', 1000, 'A') = 50000 a
   and public.pre_jogo_custo_viagem('comercial', 1000, 'C') = 120000 and public.pre_jogo_custo_viagem('comercial', 1000, 'B') = 210000
   and public.pre_jogo_custo_viagem('fretado', 1000, 'C') = 400000, 'Custo da viagem igual ao do TS (com o fator da divisao)');
 select teste.afirmar(public.pre_jogo_custo_bicho('C') = 300000 and public.pre_jogo_custo_bicho('B') = 600000 and public.pre_jogo_custo_bicho('A') = 1200000, 'Custo do Bicho Dobrado');
+reset role;
 select teste.afirmar((select public.pre_jogo_km(m.id, v.id) between 2000 and 2200 from public.clubes m, public.clubes v
-  where m.sigla = 'REC' and v.sigla = 'SAO' and m.liga_id = v.liga_id and m.liga_id = (select id from public.ligas where codigo = 'PRE245')), 'Recife a Sao Paulo: uns 2.100 km');
+  where m.sigla = 'REC' and v.sigla = 'SAO' and m.liga_id = v.liga_id and m.liga_id = teste.liga('PRE245')), 'Recife a Sao Paulo: uns 2.100 km');
+set role authenticated;
 
 -- 2. Escolhas antes do apito
 select teste.como('00000000-0000-0000-0000-000000000113');
@@ -77,9 +82,14 @@ select teste.afirmar(public.pre_jogo_custo_festa('C') = 100000 and public.pre_jo
 select teste.afirmar((select r -> 'visitante' = 'null'::jsonb and r -> 'mandante' ->> 'ritual' = 'bicho_dobrado' and not (r ->> 'aberto')::boolean
   and r -> 'rival_formacao' = 'null'::jsonb and r -> 'rituais_usados' = '["caldeirao"]'::jsonb
   from (select public.preparos_do_jogo((select id from pj where seed = 11)) as r) x), 'Mandante nao ve o preparo do visitante antes do apito');
+select teste.afirmar((select r -> 'pranchetas' -> 'mandante' -> 'prancheta' ->> 'dono' = 'REC' and (r -> 'pranchetas' -> 'mandante' -> 'treino') is not null
+  and not (r -> 'pranchetas' ? 'visitante')
+  from (select public.preparos_do_jogo((select id from pj where seed = 11)) as r) x), 'Antes do apito so a propria Prancheta vem');
 select teste.como('00000000-0000-0000-0000-000000000112');
 select teste.afirmar((select r -> 'mandante' = 'null'::jsonb and r ->> 'rival_formacao' is not null
   from (select public.preparos_do_jogo((select id from pj where seed = 11)) as r) x), 'Visitante tambem so ve o seu; o olheiro ve a formacao do REC');
+select teste.afirmar((select r -> 'pranchetas' -> 'visitante' -> 'prancheta' ->> 'dono' = 'SAO' and not (r -> 'pranchetas' ? 'mandante')
+  from (select public.preparos_do_jogo((select id from pj where seed = 11)) as r) x), 'O visitante nao ve a Prancheta do mandante antes do apito');
 -- Ninguem le a tabela direto (so pelas funcoes)
 do $$
 declare
@@ -94,11 +104,11 @@ begin
 end;
 $$;
 select teste.esperar_erro($$select public.pre_jogo_custos((select id from pj where seed = 11), gen_random_uuid())$$, 'permission denied');
-select teste.esperar_erro($$select public.rivalidades_atualizar((select id from public.ligas where codigo = 'PRE245'))$$, 'permission denied');
+select teste.esperar_erro($$select public.rivalidades_atualizar(teste.liga('PRE245'))$$, 'permission denied');
 
 -- 3. A bola rola: tudo aparece e nada mais muda
 reset role;
-update public.rodadas_sala set comeca_em = clock_timestamp() - interval '1 second' where liga_id = (select id from public.ligas where codigo = 'PRE245');
+update public.rodadas_sala set comeca_em = clock_timestamp() - interval '1 second' where liga_id = teste.liga('PRE245');
 -- Um mata-mata antigo entre os dois vira classico (rivalidades_atualizar roda no fechamento da rodada)
 insert into public.partidas (liga_id, temporada, rodada, divisao, fase, mandante_id, visitante_id, seed, status)
 select l.id, 0, 30, 'C', 'final', (select id from public.clubes where sigla = 'SAO' and liga_id = l.id), (select id from public.clubes where sigla = 'REC' and liga_id = l.id), 99, 'encerrada'
@@ -109,41 +119,43 @@ select teste.esperar_erro($$select public.preparo_salvar((select id from pj wher
 select teste.afirmar((select (r ->> 'aberto')::boolean and r -> 'visitante' ->> 'transporte' = 'fretado' and r -> 'visitante' ->> 'coletiva' = 'provocador'
   and r ->> 'rival_formacao' is not null
   from (select public.preparos_do_jogo((select id from pj where seed = 11)) as r) x), 'Depois do apito os dois lados aparecem');
+select teste.afirmar((select r -> 'pranchetas' -> 'visitante' -> 'prancheta' ->> 'dono' = 'SAO' and (r -> 'pranchetas' -> 'visitante' -> 'treino' -> 'estilos' ->> 'posse')::int = 60
+  from (select public.preparos_do_jogo((select id from pj where seed = 11)) as r) x), 'Com a bola rolando a Prancheta e o treino do rival chegam (o jogo nasce igual)');
 
 -- 4. Fechamento: viagem e ritual no extrato; a final antiga vira classico
 select public.registrar_partida((select id from pj where seed = 11), '{"golsMandante": 1, "golsVisitante": 0, "gols": [{"minuto": 50, "time": 0, "jogadorId": "a", "nome": "A"}], "automatico": true}'::jsonb);
-select public.concluir_rodada((select id from public.ligas where codigo = 'PRE245'), 1,
+select public.concluir_rodada(teste.liga('PRE245'), 1,
   jsonb_build_array(jsonb_build_object('partidaId', (select id from pj where seed = 12), 'resultado', '{"golsMandante": 0, "golsVisitante": 0, "gols": []}'::jsonb)));
 reset role;
 create temporary table ex as
 select c.sigla, e.tipo, e.descricao, e.valor from public.extrato_financeiro e join public.clubes c on c.id = e.clube_id
-where c.liga_id = (select id from public.ligas where codigo = 'PRE245');
+where c.liga_id = teste.liga('PRE245');
 select teste.afirmar((select count(*) = 1 from ex where sigla = 'SAO' and tipo = 'viagem' and descricao like 'Viagem: Voo fretado (%km)'
   and valor = -(select public.pre_jogo_custo_viagem('fretado', public.pre_jogo_km(m.id, v.id), (select divisao from public.partidas where id = (select id from pj where seed = 11))) from public.clubes m, public.clubes v
-                where m.sigla = 'REC' and v.sigla = 'SAO' and m.liga_id = v.liga_id and m.liga_id = (select id from public.ligas where codigo = 'PRE245'))), 'Visitante paga o voo fretado');
+                where m.sigla = 'REC' and v.sigla = 'SAO' and m.liga_id = v.liga_id and m.liga_id = teste.liga('PRE245'))), 'Visitante paga o voo fretado');
 select teste.afirmar((select count(*) = 1 from ex where sigla = 'REC' and tipo = 'ritual' and descricao = 'Ritual: Bicho Dobrado' and valor = -300000), 'Mandante paga o Bicho Dobrado');
 select teste.afirmar(not exists (select 1 from ex where sigla = 'REC' and tipo = 'viagem'), 'Mandante nao viaja');
 select teste.afirmar((select count(*) = 1 from ex where sigla = 'REC' and tipo = 'ritual' and descricao = 'Festa da Torcida' and valor = -100000), 'Mandante paga a festa da torcida');
 select teste.afirmar(not exists (select 1 from ex where sigla = 'SAO' and descricao = 'Festa da Torcida'), 'Visitante nao paga festa');
-select teste.afirmar(public.sao_rivais((select id from public.ligas where codigo = 'PRE245'),
-  (select id from public.clubes where sigla = 'REC' and liga_id = (select id from public.ligas where codigo = 'PRE245')),
-  (select id from public.clubes where sigla = 'SAO' and liga_id = (select id from public.ligas where codigo = 'PRE245'))), 'Final de mata-mata virou classico');
-select teste.afirmar((select count(*) = 1 from public.rivalidades where liga_id = (select id from public.ligas where codigo = 'PRE245')), 'Clubes da IA nao viram rivais entre si');
+select teste.afirmar(public.sao_rivais(teste.liga('PRE245'),
+  (select id from public.clubes where sigla = 'REC' and liga_id = teste.liga('PRE245')),
+  (select id from public.clubes where sigla = 'SAO' and liga_id = teste.liga('PRE245'))), 'Final de mata-mata virou classico');
+select teste.afirmar((select count(*) = 1 from public.rivalidades where liga_id = teste.liga('PRE245')), 'Clubes da IA nao viram rivais entre si');
 
 -- 5. Rodada 2 (SAO recebe REC, agora classico): bilheteria em dobro
-update public.rodadas_sala set comeca_em = clock_timestamp() - interval '1 second' where liga_id = (select id from public.ligas where codigo = 'PRE245') and rodada = 2;
+update public.rodadas_sala set comeca_em = clock_timestamp() - interval '1 second' where liga_id = teste.liga('PRE245') and rodada = 2;
 insert into public.rodadas_sala (liga_id, temporada, rodada, comeca_em)
 select id, 1, 2, clock_timestamp() - interval '1 second' from public.ligas where codigo = 'PRE245' on conflict (liga_id, temporada, rodada) do update set comeca_em = excluded.comeca_em;
 set role authenticated;
 select teste.como('00000000-0000-0000-0000-000000000112');
 select public.registrar_partida((select id from pj where seed = 13), '{"golsMandante": 0, "golsVisitante": 0, "gols": [], "automatico": true}'::jsonb);
-select public.concluir_rodada((select id from public.ligas where codigo = 'PRE245'), 2, '[]'::jsonb);
+select public.concluir_rodada(teste.liga('PRE245'), 2, '[]'::jsonb);
 reset role;
 select teste.afirmar((select e.valor = 2 * public.financas_bilheteria('C', c.estadio_arquibancada, false) and e.descricao = 'Bilheteria (clássico)'
   from public.extrato_financeiro e join public.clubes c on c.id = e.clube_id
-  where c.sigla = 'SAO' and e.tipo = 'bilheteria' and e.rodada = 2 and c.liga_id = (select id from public.ligas where codigo = 'PRE245')), 'Classico dobra a bilheteria');
+  where c.sigla = 'SAO' and e.tipo = 'bilheteria' and e.rodada = 2 and c.liga_id = teste.liga('PRE245')), 'Classico dobra a bilheteria');
 select teste.afirmar((select count(*) = 1 from public.extrato_financeiro e join public.clubes c on c.id = e.clube_id
-  where c.sigla = 'REC' and e.tipo = 'viagem' and e.rodada = 2 and e.descricao like 'Viagem: Voo comercial%' and c.liga_id = (select id from public.ligas where codigo = 'PRE245')), 'Quem nao escolhe viaja de voo comercial');
+  where c.sigla = 'REC' and e.tipo = 'viagem' and e.rodada = 2 and e.descricao like 'Viagem: Voo comercial%' and c.liga_id = teste.liga('PRE245')), 'Quem nao escolhe viaja de voo comercial');
 
 -- 6. Visitante sem login nao chama as funcoes do pre-jogo
 set role anon;

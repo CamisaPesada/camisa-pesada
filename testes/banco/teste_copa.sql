@@ -36,7 +36,7 @@ values ('CPA234', 'Copa dos Amigos', '00000000-0000-0000-0000-0000000000c1', 77,
 insert into public.clubes (liga_id, divisao, vaga, nome, sigla, estado, cidade, lat, lng, escudo, uniforme_titular, uniforme_reserva, forca_real)
 select l.id, 'A', v, 'Gigante ' || v, 'G' || chr(64 + v) || 'X', 'SP', 'Campinas', -22.9, -47.06, teste.escudo(), teste.uniforme(), teste.uniforme(), 80 - v
 from public.ligas l, generate_series(1, 8) v where l.codigo = 'CPA234';
-select teste.afirmar(public.liga_eh_copa((select id from public.ligas where codigo = 'CPA234')), 'A liga e uma copa');
+select teste.afirmar(public.liga_eh_copa(teste.liga('CPA234')), 'A liga e uma copa');
 
 -- Os tecnicos assumem vagas da divisao 'A' (na Carreira so a Serie C)
 select public.assumir_vaga((select c.id from public.clubes c join public.ligas l on l.id = c.liga_id where l.codigo = 'CPA234' and c.vaga = 1),
@@ -54,8 +54,8 @@ select c.liga_id, c.id, c.sigla || '-' || i,
 from public.clubes c join public.ligas l on l.id = c.liga_id, generate_series(0, 17) i
 where l.codigo = 'CPA234';
 update public.ligas set status = 'mercado' where codigo = 'CPA234';
-select public.mercado_fechar((select id from public.ligas where codigo = 'CPA234'));
-update public.clubes set caixa = 20000000 where sigla in ('CRI', 'DED') and liga_id = (select id from public.ligas where codigo = 'CPA234');
+select public.mercado_fechar(teste.liga('CPA234'));
+update public.clubes set caixa = 20000000 where sigla in ('CRI', 'DED') and liga_id = teste.liga('CPA234');
 
 create temporary table cg as
 select p.*, m.sigla as casa, v.sigla as fora from public.partidas p
@@ -107,13 +107,13 @@ set role authenticated;
 select teste.como('00000000-0000-0000-0000-0000000000c1');
 select teste.esperar_erro($$select public.mercado_aberto_renovar((select j.id from public.jogadores j join public.clubes c on c.id = j.clube_id
   join public.ligas l on l.id = c.liga_id where l.codigo = 'CPA234' and c.sigla = 'CRI' limit 1))$$, 'Copa Relâmpago');
-select teste.esperar_erro($$select public.peneira_abrir((select id from public.ligas where codigo = 'CPA234'), 'boa')$$, 'Copa Relâmpago');
+select teste.esperar_erro($$select public.peneira_abrir(teste.liga('CPA234'), 'boa')$$, 'Copa Relâmpago');
 reset role;
 -- A copa inteira, rodada a rodada, como os navegadores fazem (o Cris e criador: grava o jogo do Dedé)
 set role authenticated;
 do $$
 declare
-  v_liga uuid := (select id from public.ligas where codigo = 'CPA234');
+  v_liga uuid := teste.liga('CPA234');
   v_r integer;
   v_p public.partidas;
   v_ia jsonb;
@@ -170,14 +170,14 @@ select teste.afirmar((select string_agg(t.tipo || ':' || c.sigla, ',' order by t
 select teste.afirmar((select descricao from public.trofeus t join public.ligas l on l.id = t.liga_id where l.codigo = 'CPA234' and t.tipo = 'campeao') = 'Campeão da Copa dos Amigos',
   'Trofeu com o nome da copa');
 -- Sem financas na copa: o caixa dos tecnicos nao mexeu e nao ha extrato de rodada
-select teste.afirmar((select bool_and(caixa = 20000000) from public.clubes where sigla in ('CRI', 'DED') and liga_id = (select id from public.ligas where codigo = 'CPA234')),
+select teste.afirmar((select bool_and(caixa = 20000000) from public.clubes where sigla in ('CRI', 'DED') and liga_id = teste.liga('CPA234')),
   'Sem salarios, cota nem bilheteria na copa');
 select teste.afirmar(not exists (select 1 from public.extrato_financeiro e join public.clubes c on c.id = e.clube_id join public.ligas l on l.id = c.liga_id
   where l.codigo = 'CPA234' and e.rodada is not null), 'Sem extrato de rodada na copa');
 -- Copa encerrada: nada mais acontece e o criador pode apagar mesmo com o amigo dentro
 set role authenticated;
 select teste.como('00000000-0000-0000-0000-0000000000c1');
-select teste.esperar_erro($$select public.concluir_rodada((select id from public.ligas where codigo = 'CPA234'), 6, '[]')$$, 'não está em andamento');
-select public.apagar_liga((select id from public.ligas where codigo = 'CPA234'), 'CPA234');
+select teste.esperar_erro($$select public.concluir_rodada(teste.liga('CPA234'), 6, '[]')$$, 'não está em andamento');
+select public.apagar_liga(teste.liga('CPA234'), 'CPA234');
 reset role;
 select teste.afirmar(not exists (select 1 from public.ligas where codigo = 'CPA234'), 'Copa encerrada apagada pelo criador');

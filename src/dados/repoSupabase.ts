@@ -42,6 +42,7 @@ import type {
   TracoRPG,
   Uniforme,
 } from '../tipos/dominio'
+import { COLUNAS_CLUBE_LEGIVEIS } from './colunasClube'
 import { lerPreparosDoJogo } from '../lib/temporada/preJogo'
 import { carregarBanco } from './bancoReal'
 import { lerRespostaAoVivo } from '../lib/motor/sincronia'
@@ -659,14 +660,14 @@ export function criarRepoSupabase(): Repositorio {
     },
 
     async listarClubes(ligaId) {
-      const { data, error } = await sb
-        .from('clubes')
-        .select('*, dono:perfis(apelido)')
-        .eq('liga_id', ligaId)
-        .order('divisao')
-        .order('vaga')
-      if (error) throw erroAmigavel(error)
-      return (data as LinhaClube[]).map(clubeDoBanco)
+      const [lista, meus] = await Promise.all([
+        sb.from('clubes').select(`${COLUNAS_CLUBE_LEGIVEIS.join(', ')}, dono:perfis(apelido)`).eq('liga_id', ligaId).order('divisao').order('vaga'),
+        sb.rpc('minhas_pranchetas', { p_liga: ligaId }),
+      ])
+      if (lista.error) throw erroAmigavel(lista.error)
+      if (meus.error) throw erroAmigavel(meus.error)
+      const planos = (meus.data ?? {}) as Record<string, { prancheta?: unknown; treino?: unknown } | undefined>
+      return (lista.data as unknown as LinhaClube[]).map((c) => clubeDoBanco({ ...c, prancheta: planos[c.id]?.prancheta ?? null, treino: planos[c.id]?.treino ?? null }))
     },
 
     async assumirVaga(clubeId, dados: DadosVaga) {

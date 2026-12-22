@@ -102,15 +102,15 @@ select teste.como('00000000-0000-0000-0000-000000000101');
 select public.troca_cancelar((select id from tp));
 
 -- 6. Peneira da Base: 1 por temporada, 3 cartas, escolhe 1
-select teste.esperar_erro($$select public.peneira_escolher((select id from public.ligas where codigo = 'MERC24'), 0)$$, 'Abra a Peneira');
-select teste.esperar_erro($$select public.peneira_abrir((select id from public.ligas where codigo = 'MERC24'), 'vip')$$, 'tipo de peneira');
-select teste.afirmar((select jsonb_array_length(public.peneira_abrir((select id from public.ligas where codigo = 'MERC24'), 'boa')) = 3), 'Peneira abre 3 cartas');
+select teste.esperar_erro($$select public.peneira_escolher(teste.liga('MERC24'), 0)$$, 'Abra a Peneira');
+select teste.esperar_erro($$select public.peneira_abrir(teste.liga('MERC24'), 'vip')$$, 'tipo de peneira');
+select teste.afirmar((select jsonb_array_length(public.peneira_abrir(teste.liga('MERC24'), 'boa')) = 3), 'Peneira abre 3 cartas');
 select teste.afirmar((select bool_and((c ->> 'idade')::int between 17 and 19 and (c ->> 'overall')::int between 50 and 58)
   from public.peneiras_base p, jsonb_array_elements(p.cartas) c where p.clube_id = (select id from mc where sigla = 'DAN')), 'Cartas de jovens na faixa da peneira regional');
-select teste.esperar_erro($$select public.peneira_abrir((select id from public.ligas where codigo = 'MERC24'), 'basica')$$, 'já foi feita');
-select public.peneira_escolher((select id from public.ligas where codigo = 'MERC24'), 1);
+select teste.esperar_erro($$select public.peneira_abrir(teste.liga('MERC24'), 'basica')$$, 'já foi feita');
+select public.peneira_escolher(teste.liga('MERC24'), 1);
 select teste.afirmar((select count(*) = 1 from public.jogadores where clube_id = (select id from mc where sigla = 'DAN') and origem = 'base'), 'Garoto da Peneira sobe ao elenco');
-select teste.esperar_erro($$select public.peneira_escolher((select id from public.ligas where codigo = 'MERC24'), 2)$$, 'já subiu');
+select teste.esperar_erro($$select public.peneira_escolher(teste.liga('MERC24'), 2)$$, 'já subiu');
 
 -- 7. Janela: fecha enquanto a bola rola
 reset role;
@@ -122,7 +122,7 @@ select teste.como('00000000-0000-0000-0000-000000000102');
 select teste.esperar_erro($$select public.mercado_aberto_vender((select id from mj where nome = 'EDU LAT 1'))$$, 'bola rola');
 
 -- 8. Sem permissao direta
-select teste.esperar_erro($$select public.mercado_aberto_janela((select id from public.ligas where codigo = 'MERC24'))$$, 'permission denied');
+select teste.esperar_erro($$select public.mercado_aberto_janela(teste.liga('MERC24'))$$, 'permission denied');
 select teste.esperar_erro($$update public.propostas_troca set status = 'aceita'$$, 'permission denied');
 set role anon;
 select teste.esperar_erro($$select public.mercado_aberto_comprar(gen_random_uuid())$$, 'permission denied');

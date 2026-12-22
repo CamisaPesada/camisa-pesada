@@ -22,7 +22,7 @@ import { jogadorParaPartida } from '../../lib/motor/amistoso'
 import type { Comando, Lado, ResultadoPartida } from '../../lib/motor/tipos'
 import { navegar } from '../../lib/rota'
 import { decisaoDoJogo, jogoDeIda, rotuloDoJogo, situacaoAntesDoJogo } from '../../lib/temporada/fases'
-import type { ExtrasDoPreJogo } from '../../lib/temporada/preJogo'
+import { comPlanosDoJogo, type ExtrasDoPreJogo } from '../../lib/temporada/preJogo'
 import { montarJogoOficial, pranchetaDoClube, registroDoMotor } from '../../lib/temporada/rodada'
 import { mandanteNaFinal } from '../../lib/copa'
 import type { Clube, Jogador, Partida } from '../../tipos/dominio'
@@ -305,6 +305,7 @@ export function TelaJogo({ ligaId, partidaId }: { ligaId: string; partidaId: str
   // Primeira leitura valida: congela o jogo (setState durante a renderizacao, padrao do React para estado derivado)
   // Final da Copa Relampago: no estadio escolhido pelo criador (campo neutro)
   const casa = partida.fase === 'final_unica' && liga.copa ? mandanteNaFinal(m, liga.copa) : m
-  setEmCampo({ partida, todas: partidas, clubes: [casa, v], extras: preJogo.extras })
+  // Prancheta e treino do rival: o banco so entrega com a bola rolando (chegam junto com o pre-jogo)
+  setEmCampo({ partida, todas: partidas, clubes: comPlanosDoJogo([casa, v], preJogo.planos), extras: preJogo.extras })
   return <Carregando texto="Entrando em campo" />
 }

@@ -53,7 +53,7 @@ select public.assumir_vaga((select c.id from public.clubes c join public.ligas l
 reset role;
 select teste.afirmar((select count(*) = 0 from public.partidas p join public.ligas l on l.id = p.liga_id where l.codigo = 'TMP234'), 'Sem jogos no lobby');
 update public.ligas set status = 'mercado' where codigo = 'TMP234';
-select public.mercado_fechar((select id from public.ligas where codigo = 'TMP234'));
+select public.mercado_fechar(teste.liga('TMP234'));
 select teste.afirmar((select status = 'temporada' and rodada_atual = 1 from public.ligas where codigo = 'TMP234'), 'Mercado fechado: temporada na rodada 1');
 
 -- 2. Calendario: 380 + 380 (turno e returno) + 276 (Serie C em turno unico); cada clube uma vez por rodada
@@ -75,16 +75,32 @@ select teste.afirmar(not exists (
 select teste.afirmar(not exists (
   select 1 from public.partidas p join public.ligas l on l.id = p.liga_id where l.codigo = 'TMP234' and p.divisao = 'C'
   group by p.mandante_id having count(*) not in (11, 12)), 'Serie C: 11 ou 12 jogos em casa');
-select teste.afirmar(public.temporada_gerar_calendario((select id from public.ligas where codigo = 'TMP234')) = 0, 'Calendario nasce uma vez so');
+select teste.afirmar(public.temporada_gerar_calendario(teste.liga('TMP234')) = 0, 'Calendario nasce uma vez so');
 
 -- 3. Prancheta no banco: so o tecnico do clube, so objeto leve
 set role authenticated;
 select teste.como('00000000-0000-0000-0000-000000000071');
-select public.salvar_prancheta((select id from public.clubes where sigla = 'TIA'), '{"planos": [], "titulares": null}'::jsonb);
-select teste.afirmar((select prancheta ? 'planos' from public.clubes where sigla = 'TIA'), 'Prancheta salva');
-select teste.esperar_erro($$select public.salvar_prancheta((select id from public.clubes where sigla = 'TEO'), '{}'::jsonb)$$, 'Só o técnico');
-select teste.esperar_erro($$select public.salvar_prancheta((select id from public.clubes where sigla = 'TIA'), '[1, 2]'::jsonb)$$, 'Prancheta inválida');
-select teste.esperar_erro($$select public.salvar_prancheta((select id from public.clubes where sigla = 'TIA'), jsonb_build_object('x', repeat('a', 9000)))$$, 'Prancheta inválida');
+select public.salvar_prancheta(teste.clube('TIA'), '{"planos": [], "titulares": null}'::jsonb);
+select teste.afirmar((public.minhas_pranchetas(teste.liga('TMP234')) -> teste.clube('TIA')::text -> 'prancheta') ? 'planos', 'Prancheta salva');
+select teste.afirmar(not (public.minhas_pranchetas(teste.liga('TMP234')) ? teste.clube('TEO')::text), 'minhas_pranchetas so traz o proprio clube');
+-- Prancheta e treino sao segredo: ninguem le a coluna direto (nem o dono; ele usa minhas_pranchetas)
+select teste.esperar_erro($$select prancheta from public.clubes where sigla = 'TIA'$$, 'permission denied');
+select teste.esperar_erro($$select treino from public.clubes where sigla = 'TIA'$$, 'permission denied');
+select teste.esperar_erro($$select * from public.clubes where sigla = 'TIA'$$, 'permission denied');
+select teste.afirmar((select count(nome) from public.clubes where sigla = 'TEO') = 1, 'As outras colunas do clube continuam legiveis');
+-- Quem nao joga na liga (em andamento) nao ve a liga, os clubes, os jogadores nem os jogos
+select teste.como('00000000-0000-0000-0000-000000000079');
+select teste.afirmar((select count(*) from public.ligas where codigo = 'TMP234') = 0, 'Liga em andamento invisivel para quem esta fora');
+select teste.afirmar((select count(*) from public.clubes where liga_id = teste.liga('TMP234')) = 0, 'Clubes invisiveis para quem esta fora');
+select teste.afirmar((select count(*) from public.jogadores where liga_id = teste.liga('TMP234')) = 0, 'Jogadores invisiveis para quem esta fora');
+select teste.afirmar((select count(*) from public.partidas where liga_id = teste.liga('TMP234')) = 0, 'Jogos invisiveis para quem esta fora');
+select teste.afirmar(public.minhas_pranchetas(teste.liga('TMP234')) = '{}'::jsonb, 'Quem esta fora nao tem prancheta');
+select teste.como('00000000-0000-0000-0000-000000000072');
+select teste.afirmar((select count(*) from public.partidas where liga_id = teste.liga('TMP234')) > 0, 'Quem joga na liga ve os jogos');
+select teste.como('00000000-0000-0000-0000-000000000071');
+select teste.esperar_erro($$select public.salvar_prancheta(teste.clube('TEO'), '{}'::jsonb)$$, 'Só o técnico');
+select teste.esperar_erro($$select public.salvar_prancheta(teste.clube('TIA'), '[1, 2]'::jsonb)$$, 'Prancheta inválida');
+select teste.esperar_erro($$select public.salvar_prancheta(teste.clube('TIA'), jsonb_build_object('x', repeat('a', 9000)))$$, 'Prancheta inválida');
 select teste.esperar_erro($$update public.clubes set prancheta = '{}'::jsonb where sigla = 'TIA'$$, 'permission denied');
 
 -- 4. Jogo do tecnico: so os tecnicos do jogo, so a rodada atual, placar coerente, uma vez
@@ -100,32 +116,32 @@ select teste.esperar_erro($$select public.registrar_partida((select id from jogo
 -- 4a. Sala da Rodada ("Hora marcada para todos"): o jogo so vale depois que todos clicam em pronto
 select teste.afirmar((select count(*) = 1 from public.rodadas_sala s join public.ligas l on l.id = s.liga_id where l.codigo = 'TMP234' and s.rodada = 1 and s.comeca_em is null), 'Sala da rodada 1 aberta sozinha');
 select teste.esperar_erro($$select public.registrar_partida((select id from jogo where rodada = 1 and 'TIA' in (casa, fora)), '{"golsMandante": 0, "golsVisitante": 0}'::jsonb)$$, 'ainda não começou');
-select teste.esperar_erro($$select public.comecar_rodada_sem_quem_falta((select id from public.ligas where codigo = 'TMP234'))$$, 'Estou pronto');
-select public.marcar_pronto_rodada((select id from public.ligas where codigo = 'TMP234'), true);
-select public.marcar_pronto_rodada((select id from public.ligas where codigo = 'TMP234'), true);
+select teste.esperar_erro($$select public.comecar_rodada_sem_quem_falta(teste.liga('TMP234'))$$, 'Estou pronto');
+select public.marcar_pronto_rodada(teste.liga('TMP234'), true);
+select public.marcar_pronto_rodada(teste.liga('TMP234'), true);
 select teste.afirmar((select count(*) = 1 from public.rodada_prontos r join public.ligas l on l.id = r.liga_id where l.codigo = 'TMP234'), 'Pronto conta uma vez');
 select teste.afirmar((select jsonb_array_length(public.sala_da_rodada(id) -> 'pendentes') = 2 and jsonb_array_length(public.sala_da_rodada(id) -> 'prontos') = 1
   and not (public.sala_da_rodada(id) ->> 'comecou')::boolean from public.ligas where codigo = 'TMP234'), 'Foto da sala: 2 esperados, 1 pronto');
-select teste.esperar_erro($$select public.comecar_rodada_sem_quem_falta((select id from public.ligas where codigo = 'TMP234'))$$, '1 minuto');
+select teste.esperar_erro($$select public.comecar_rodada_sem_quem_falta(teste.liga('TMP234'))$$, '1 minuto');
 select teste.esperar_erro($$insert into public.rodada_prontos (liga_id, temporada, rodada, clube_id) select liga_id, 1, 1, id from public.clubes where sigla = 'TEO'$$, 'permission denied');
 select teste.esperar_erro($$update public.rodadas_sala set comeca_em = now()$$, 'permission denied');
 select teste.como('00000000-0000-0000-0000-000000000073');
-select teste.esperar_erro($$select public.marcar_pronto_rodada((select id from public.ligas where codigo = 'TMP234'), true)$$, 'não comanda');
+select teste.esperar_erro($$select public.marcar_pronto_rodada(teste.liga('TMP234'), true)$$, 'não comanda');
 select teste.como('00000000-0000-0000-0000-000000000072');
-select teste.esperar_erro($$select public.comecar_rodada_sem_quem_falta((select id from public.ligas where codigo = 'TMP234'))$$, 'Só o criador');
-select public.marcar_pronto_rodada((select id from public.ligas where codigo = 'TMP234'), false);
+select teste.esperar_erro($$select public.comecar_rodada_sem_quem_falta(teste.liga('TMP234'))$$, 'Só o criador');
+select public.marcar_pronto_rodada(teste.liga('TMP234'), false);
 select teste.afirmar((select comeca_em is null from public.rodadas_sala s join public.ligas l on l.id = s.liga_id where l.codigo = 'TMP234' and s.rodada = 1), 'Desmarcar nao comeca');
 -- Teo pronto tambem: todos prontos, contagem de 4 s (2 tecnicos) e o jogo ainda espera
-select public.marcar_pronto_rodada((select id from public.ligas where codigo = 'TMP234'), true);
+select public.marcar_pronto_rodada(teste.liga('TMP234'), true);
 select teste.afirmar((select comeca_em > clock_timestamp() + interval '2 seconds' from public.rodadas_sala s join public.ligas l on l.id = s.liga_id where l.codigo = 'TMP234' and s.rodada = 1), 'Todos prontos: contagem de 4 s');
-select teste.esperar_erro($$select public.marcar_pronto_rodada((select id from public.ligas where codigo = 'TMP234'), false)$$, 'já começou');
+select teste.esperar_erro($$select public.marcar_pronto_rodada(teste.liga('TMP234'), false)$$, 'já começou');
 select teste.como('00000000-0000-0000-0000-000000000071');
 select teste.esperar_erro($$select public.registrar_partida((select id from jogo where rodada = 1 and 'TIA' in (casa, fora)), '{"golsMandante": 0, "golsVisitante": 0}'::jsonb)$$, 'ainda não começou');
-select teste.esperar_erro($$select public.comecar_rodada_sem_quem_falta((select id from public.ligas where codigo = 'TMP234'))$$, 'já começou');
+select teste.esperar_erro($$select public.comecar_rodada_sem_quem_falta(teste.liga('TMP234'))$$, 'já começou');
 -- o teste nao espera a contagem: adianta o relogio da sala
 reset role;
 update public.rodadas_sala set comeca_em = clock_timestamp() - interval '1 second'
-where liga_id = (select id from public.ligas where codigo = 'TMP234') and rodada = 1;
+where liga_id = teste.liga('TMP234') and rodada = 1;
 set role authenticated;
 select teste.como('00000000-0000-0000-0000-000000000071');
 select teste.esperar_erro($$select public.registrar_partida((select id from jogo where rodada = 1 and 'TIA' in (casa, fora)), '{"golsMandante": 2, "golsVisitante": 0, "gols": []}'::jsonb)$$, 'Resultado inválido');
@@ -152,35 +168,38 @@ select jsonb_agg(jsonb_build_object('partidaId', id, 'resultado', jsonb_build_ob
   'gols', jsonb_build_array(jsonb_build_object('minuto', 50, 'time', 0, 'jogadorId', 'ia', 'nome', 'Artilheiro IA', 'assistenciaId', null))))) as r
 from jogo where rodada = 1 and 'TIA' not in (casa, fora) and 'TEO' not in (casa, fora);
 select teste.como('00000000-0000-0000-0000-000000000073');
-select teste.esperar_erro($$select public.concluir_rodada((select id from public.ligas where codigo = 'TMP234'), 1, (select r from ia_rodada1))$$, 'Só quem joga');
+select teste.esperar_erro($$select public.concluir_rodada(teste.liga('TMP234'), 1, (select r from ia_rodada1))$$, 'Só quem joga');
 select teste.como('00000000-0000-0000-0000-000000000072');
-select teste.esperar_erro($$select public.concluir_rodada((select id from public.ligas where codigo = 'TMP234'), 1, (select r from ia_rodada1))$$, 'Ainda faltam jogos');
-select teste.esperar_erro($$select public.concluir_rodada((select id from public.ligas where codigo = 'TMP234'), 1,
+select teste.esperar_erro($$select public.concluir_rodada(teste.liga('TMP234'), 1, (select r from ia_rodada1))$$, 'Ainda faltam jogos');
+select teste.esperar_erro($$select public.concluir_rodada(teste.liga('TMP234'), 1,
   jsonb_build_array(jsonb_build_object('partidaId', (select id from jogo where rodada = 1 and 'TEO' in (casa, fora)), 'resultado', '{"golsMandante": 0, "golsVisitante": 0}'::jsonb)))$$, 'Jogo de técnico');
-select teste.esperar_erro($$select public.concluir_rodada((select id from public.ligas where codigo = 'TMP234'), 3, '[]'::jsonb)$$, 'ainda não começou');
+select teste.esperar_erro($$select public.concluir_rodada(teste.liga('TMP234'), 3, '[]'::jsonb)$$, 'ainda não começou');
 -- O criador (Tia) joga pelo Teo, que nao apareceu: so pela Prancheta (automatico)
 select teste.como('00000000-0000-0000-0000-000000000071');
 select teste.esperar_erro($$select public.registrar_partida((select id from jogo where rodada = 1 and 'TEO' in (casa, fora)), '{"golsMandante": 0, "golsVisitante": 0}'::jsonb)$$, 'Só os técnicos');
 select public.registrar_partida((select id from jogo where rodada = 1 and 'TEO' in (casa, fora)), '{"golsMandante": 0, "golsVisitante": 0, "automatico": true}'::jsonb);
 select teste.afirmar((select automatico from public.partidas where id = (select id from jogo where rodada = 1 and 'TEO' in (casa, fora))), 'Jogo do Teo pela Prancheta');
 select teste.como('00000000-0000-0000-0000-000000000072');
-select teste.afirmar(public.concluir_rodada((select id from public.ligas where codigo = 'TMP234'), 1, (select r from ia_rodada1)) = 2, 'Rodada 1 fechada: abre a 2');
+select teste.afirmar(public.concluir_rodada(teste.liga('TMP234'), 1, (select r from ia_rodada1)) = 2, 'Rodada 1 fechada: abre a 2');
 select teste.afirmar((select rodada_atual = 2 from public.ligas where codigo = 'TMP234'), 'Liga na rodada 2');
 select teste.afirmar(not exists (select 1 from public.partidas where id in (select id from jogo where rodada = 1) and status <> 'encerrada'), 'Todos os jogos da rodada 1 encerrados');
 select teste.afirmar((select moral = 74 from public.clubes where sigla = 'TIA'), 'Tia venceu: moral 74');
 select teste.afirmar((select moral = 70 from public.clubes where sigla = 'TEO'), 'Teo empatou: moral 70');
+reset role;
 -- Estilo da casa: os clubes de tecnico treinaram o Plano A (sem Prancheta salva = Posse no 4-4-2)
 select teste.afirmar((select (treino -> 'estilos' ->> 'posse')::int = 58 and (treino -> 'estilos' ->> 'contra_ataque')::int = 47
   and (treino -> 'formacoes' ->> '4-4-2')::int = 58 from public.clubes where sigla = 'TEO'), 'Treino da rodada 1 (treinarNaRodada)');
 select teste.afirmar((select count(*) = 0 from public.clubes c join public.ligas l on l.id = c.liga_id where l.codigo = 'TMP234' and c.dono_id is null and c.treino is not null), 'Clubes da IA nao guardam treino');
-reset role;
 select teste.afirmar((select count(*) = 1 from public.financas_rodadas f join public.ligas l on l.id = f.liga_id where l.codigo = 'TMP234' and f.rodada = 1), 'Contas da rodada 1 fechadas');
 select teste.afirmar((select count(*) = 2 from public.extrato_financeiro e join public.ligas l on l.id = e.liga_id where l.codigo = 'TMP234' and e.rodada = 1 and e.tipo = 'cota_tv'), 'Cota de TV para os 2 tecnicos');
 set role authenticated;
 -- Chamar de novo (outro navegador que tambem tentou fechar) nao faz nada
-select teste.afirmar(public.concluir_rodada((select id from public.ligas where codigo = 'TMP234'), 1, (select r from ia_rodada1)) = 2, 'Fechar de novo nao muda nada');
+select teste.afirmar(public.concluir_rodada(teste.liga('TMP234'), 1, (select r from ia_rodada1)) = 2, 'Fechar de novo nao muda nada');
 select teste.afirmar((select moral = 74 from public.clubes where sigla = 'TIA'), 'Moral nao muda de novo');
+select teste.afirmar((public.minhas_pranchetas(teste.liga('TMP234')) -> teste.clube('TEO')::text -> 'treino' -> 'estilos' ->> 'posse')::int = 58, 'O tecnico le o proprio treino');
+reset role;
 select teste.afirmar((select (treino -> 'estilos' ->> 'posse')::int = 58 from public.clubes where sigla = 'TEO'), 'Treino nao sobe de novo');
+set role authenticated;
 -- Rodada 1 nao aceita mais jogo
 select teste.como('00000000-0000-0000-0000-000000000071');
 select teste.esperar_erro($$select public.registrar_partida((select id from jogo where rodada = 1 and 'TIA' in (casa, fora)), '{"golsMandante": 0, "golsVisitante": 0}'::jsonb)$$, 'já terminou');

@@ -13,6 +13,7 @@ import {
   distanciaKm,
   energiaDaViagem,
   eventoDeEstrada,
+  comPlanosDoJogo,
   lerPreparosDoJogo,
   MSG_PRE_JOGO,
   novasRivalidades,
@@ -109,7 +110,7 @@ describe('regras de escolha', () => {
 
   it('le o que o banco devolve e corrige lixo', () => {
     const p = lerPreparosDoJogo({ mandante: { transporte: 'jato', ritual: 'caldeirao', coletiva: 'xingar', evento: 'show_de_drones', evento_aceito: true }, visitante: null, aberto: true, rival_formacao: '4-3-3', rituais_usados: ['bicho_dobrado', 'outro'] })
-    expect(p).toEqual({ mandante: { transporte: null, ritual: 'caldeirao', coletiva: null, evento: null }, visitante: null, aberto: true, rivalFormacao: '4-3-3', rituaisUsados: ['bicho_dobrado'] })
+    expect(p).toEqual({ mandante: { transporte: null, ritual: 'caldeirao', coletiva: null, evento: null }, visitante: null, aberto: true, rivalFormacao: '4-3-3', rituaisUsados: ['bicho_dobrado'], pranchetas: { mandante: null, visitante: null } })
     expect(lerPreparosDoJogo({ mandante: { evento: 'churrasco', evento_aceito: false }, aberto: true }).mandante?.evento).toEqual({ id: 'churrasco', aceito: false })
     expect(lerPreparosDoJogo(null).aberto).toBe(false)
   })
@@ -276,5 +277,18 @@ describe('eventos especiais no pre-jogo', () => {
     const preparo = { transporte: null, ritual: null, coletiva: null, evento: { id: 'festa_torcida' as const, aceito: true } }
     expect(custosDoPreJogo({ visitante: false, km: 0, divisao: 'B', preparo })).toEqual([{ tipo: 'ritual', descricao: 'Festa da Torcida', valor: custoFesta('B') }])
     expect(custosDoPreJogo({ visitante: false, km: 0, divisao: 'B', preparo: { ...preparo, evento: { id: 'festa_torcida', aceito: false } } })).toEqual([])
+  })
+
+  it('Prancheta e treino do rival chegam pelo pre-jogo e entram nos dois clubes do jogo', () => {
+    const p = lerPreparosDoJogo({ aberto: true, pranchetas: { mandante: { prancheta: { planos: [] }, treino: { estilos: { posse: 60 } } }, visitante: 'lixo' } })
+    expect(p.pranchetas.mandante).toEqual({ prancheta: { planos: [] }, treino: { estilos: { posse: 60 } } })
+    expect(p.pranchetas.visitante).toBeNull()
+    expect(lerPreparosDoJogo({}).pranchetas).toEqual({ mandante: null, visitante: null })
+    const casa = { id: 'm', prancheta: null as unknown, treino: null as unknown }
+    const fora = { id: 'v', prancheta: { velha: true } as unknown, treino: null as unknown }
+    const [m, v] = comPlanosDoJogo([casa, fora], p.pranchetas)
+    expect(m).toEqual({ id: 'm', prancheta: { planos: [] }, treino: { estilos: { posse: 60 } } })
+    // Lado sem plano vindo do banco fica como estava
+    expect(v).toBe(fora)
   })
 })
