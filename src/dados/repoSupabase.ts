@@ -170,6 +170,8 @@ interface LinhaJogador {
   cartoes_amarelos?: number | null
   protegido_temporada?: number | null
   temporadas_no_clube?: number | null
+  jogos_no_clube?: number | null
+  jogos_temporada?: number | null
   legado_escolha?: TipoLegado | null
 }
 
@@ -385,6 +387,8 @@ function jogadorDoBanco(j: LinhaJogador): Jogador {
     amarelosAcumulados: j.cartoes_amarelos ?? 0,
     protegidoTemporada: j.protegido_temporada ?? null,
     temporadasNoClube: j.temporadas_no_clube ?? 0,
+    jogosNoClube: j.jogos_no_clube ?? 0,
+    jogosTemporada: j.jogos_temporada ?? 0,
     legadoEscolha: j.legado_escolha ?? null,
   }
 }
@@ -1058,7 +1062,7 @@ export function criarRepoSupabase(): Repositorio {
       for (let inicio = 0; ; inicio += TAMANHO_PAGINA) {
         const { data, error } = await sb
           .from('jogadores')
-          .select('id, liga_id, clube_id, nome, posicao, overall, potencial, idade, tracos, preco_base, salario, valor_mercado, origem, real_id, vai_aposentar, energia, lesao_rodadas, suspenso_rodadas, cartoes_amarelos, protegido_temporada, temporadas_no_clube, legado_escolha')
+          .select('id, liga_id, clube_id, nome, posicao, overall, potencial, idade, tracos, preco_base, salario, valor_mercado, origem, real_id, vai_aposentar, energia, lesao_rodadas, suspenso_rodadas, cartoes_amarelos, protegido_temporada, temporadas_no_clube, jogos_no_clube, jogos_temporada, legado_escolha')
           .eq('liga_id', ligaId)
           .order('overall', { ascending: false })
           .order('id')

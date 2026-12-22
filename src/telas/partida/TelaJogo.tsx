@@ -21,13 +21,17 @@ import type { FichaAtributos } from '../../lib/atributos'
 import { jogadorParaPartida } from '../../lib/motor/amistoso'
 import type { Comando, Lado, ResultadoPartida } from '../../lib/motor/tipos'
 import { navegar } from '../../lib/rota'
-import { decisaoDoJogo, jogoDeIda, rotuloDoJogo } from '../../lib/temporada/fases'
+import { decisaoDoJogo, jogoDeIda, rotuloDoJogo, situacaoAntesDoJogo } from '../../lib/temporada/fases'
 import type { ExtrasDoPreJogo } from '../../lib/temporada/preJogo'
 import { montarJogoOficial, pranchetaDoClube, registroDoMotor } from '../../lib/temporada/rodada'
 import { mandanteNaFinal } from '../../lib/copa'
 import type { Clube, Jogador, Partida } from '../../tipos/dominio'
 import { SalaDaRodadaPainel } from '../sede/SalaDaRodada'
 import { AoVivo } from './TelaAmistoso'
+import { TracosRevelados } from './TracosRevelados'
+import { tracosReveladosNoJogo } from '../../lib/tracos'
+import { contasDoJogo, ehClassico, publicoDoJogo } from '../../lib/temporada/contasDoJogo'
+import { ContasDoJogo } from './ContasDoJogo'
 
 type Gravacao = { tipo: 'gravando' } | { tipo: 'gravado' } | { tipo: 'erro'; msg: string }
 
@@ -41,6 +45,8 @@ interface PropsMontado {
   fichas: ReadonlyMap<string, FichaAtributos>
   /** Viagem, rituais, coletiva, classico e idolos (lidos depois do apito, iguais para os dois). */
   extras: ExtrasDoPreJogo
+  /** Copa Relampago: sem financas por rodada (nem contas nem bilheteria). */
+  semFinancas: boolean
 }
 
 /** Rotulo do placar de TV; na volta do mata-mata lembra o placar da ida (o que vale e o somado). */
@@ -53,7 +59,7 @@ function rotuloComIda(partida: Partida, todas: readonly Partida[], clubes: reado
 }
 
 /** Monta o jogo uma vez: atualizacoes da liga durante a partida nao mexem nos times. */
-function JogoOficialMontado({ partida, todas, clubes, meu, jogadores, fichas, extras }: PropsMontado) {
+function JogoOficialMontado({ partida, todas, clubes, meu, jogadores, fichas, extras, semFinancas }: PropsMontado) {
   const { repo } = useJogo()
   const [minhaPrancheta] = usePrancheta(meu)
   const humano: Lado = clubes[0].id === meu.id ? 0 : 1
@@ -82,11 +88,17 @@ function JogoOficialMontado({ partida, todas, clubes, meu, jogadores, fichas, ex
     const elenco = (c: Clube) => jogadores.filter((j) => j.clubeId === c.id).map((j) => jogadorParaPartida(j, fichas, 'oficial'))
     const prancheta = (l: Lado) => (amigos ? pranchetaDoClube(clubes[l]) : l === humano ? minhaPrancheta : null)
     return {
-      ...montarJogoOficial(partida, clubes, [elenco(clubes[0]), elenco(clubes[1])], [prancheta(0), prancheta(1)], decisaoDoJogo(partida, todas), extras),
+      ...montarJogoOficial(partida, clubes, [elenco(clubes[0]), elenco(clubes[1])], [prancheta(0), prancheta(1)], decisaoDoJogo(partida, todas), extras, situacaoAntesDoJogo(partida, todas)),
       clubes,
       rotulo: rotuloComIda(partida, todas, clubes),
     }
   })
+  const [contas] = useState(() => {
+    if (semFinancas) return null
+    const salarios = jogadores.filter((j) => j.clubeId === meu.id).map((j) => j.salario)
+    return contasDoJogo({ clubes, lado: humano, salarios, noturno: montado.ctx.clima.horario === 'noite', extras })
+  })
+  const publico = semFinancas || partida.fase === 'final_unica' ? undefined : publicoDoJogo(clubes[0], ehClassico(clubes, extras))
   const [gravacao, setGravacao] = useState<Gravacao | null>(null)
   const [ultimo, setUltimo] = useState<ResultadoPartida | null>(null)
   const [ultimosComandos, setUltimosComandos] = useState<ReadonlyArray<{ passo: number; comando: Comando }>>([])
@@ -110,8 +122,13 @@ function JogoOficialMontado({ partida, todas, clubes, meu, jogadores, fichas, ex
   )
 
   const sair = () => navegar({ tela: 'sede', ligaId: partida.ligaId, aba: 'time' })
+  const revelados = ultimo
+    ? tracosReveladosNoJogo(ultimo.desempenhos, humano, [...montado.times[humano].titulares, ...montado.times[humano].reservas], clubes[humano].arquetipo === 'olheiro')
+    : []
   const rodape = (
     <div className="space-y-2 font-texto text-[14px]">
+      <TracosRevelados revelados={revelados} />
+      <ContasDoJogo ligaId={partida.ligaId} contas={contas} />
       {gravacao?.tipo === 'gravando' && <p className="text-apagado">Mandando a súmula para a federação...</p>}
       {gravacao?.tipo === 'gravado' && (
         <p className="flex items-center gap-2 font-bold text-gramado">
@@ -159,6 +176,7 @@ function JogoOficialMontado({ partida, todas, clubes, meu, jogadores, fichas, ex
       sincronia={sincronia}
       aoTerminar={gravar}
       rodapePosJogo={rodape}
+      publico={publico}
     />
     </>
   )
@@ -226,7 +244,7 @@ export function TelaJogo({ ligaId, partidaId }: { ligaId: string; partidaId: str
           <button type="button" className="botao-pixel fantasma !px-2 !py-1" onClick={() => navegar({ tela: 'sede', ligaId, aba: 'time' })}>
             <ArrowLeft size={12} strokeWidth={3} /> Voltar para a Sede
           </button>
-          <JogoOficialMontado partida={emCampo.partida} todas={emCampo.todas} clubes={emCampo.clubes} meu={meu} jogadores={jogadores} fichas={fichas} extras={emCampo.extras} />
+          <JogoOficialMontado partida={emCampo.partida} todas={emCampo.todas} clubes={emCampo.clubes} meu={meu} jogadores={jogadores} fichas={fichas} extras={emCampo.extras} semFinancas={liga.modo === 'copa'} />
         </main>
         <Tutor tela="partida" />
       </div>

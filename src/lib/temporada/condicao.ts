@@ -9,6 +9,7 @@
 //    do vermelho nao contam). A suspensao so diminui nas rodadas em que o clube joga.
 //  * Virada de temporada: energia cheia, lesoes curadas, cartoes e suspensoes zerados.
 // O banco repete a MESMA conta em `condicao_depois_da_rodada` (supabase_schema.sql, secao 11k).
+import { jogosNoClubeAtual } from '../tracos'
 import type { ResultadoPartida } from '../motor/tipos'
 import type { Arquetipo, Clube, Jogador, Partida } from '../../tipos/dominio'
 
@@ -136,6 +137,13 @@ export function aplicarCondicaoDaRodada(
   for (const j of jogadores) {
     const clube = j.clubeId ? porId.get(j.clubeId) : undefined
     if (!clube) continue
-    Object.assign(j, condicaoDepoisDaRodada(condicaoDe(j), noJogo.get(j.id) ?? null, jogaram.has(clube.id), clube.estadio.ct, clube.arquetipo))
+    const doJogo = noJogo.get(j.id) ?? null
+    Object.assign(j, condicaoDepoisDaRodada(condicaoDe(j), doJogo, jogaram.has(clube.id), clube.estadio.ct, clube.arquetipo))
+    // Entrou em campo: +1 jogo pelo clube (com 3 o tecnico descobre os tracos; a contagem e do clube atual)
+    if (doJogo) {
+      j.jogosNoClube = jogosNoClubeAtual(j) + 1
+      j.clubeDosJogos = clube.id
+      j.jogosTemporada = (j.jogosTemporada ?? 0) + 1
+    }
   }
 }

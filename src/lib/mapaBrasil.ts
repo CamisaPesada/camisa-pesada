@@ -54,8 +54,8 @@ const COR = {
 
 export type VeiculoNoMapa = 'onibus' | 'aviao'
 
-/** Desenha o mapa com a rota de `de` ate `para` (o visitante viaja ate a casa do mandante). */
-export function desenharMapaViagem(de: { lat: number; lng: number }, para: { lat: number; lng: number }, veiculo: VeiculoNoMapa): Uint8ClampedArray<ArrayBuffer> {
+/** Mar, ondinhas e o contorno do Brasil; devolve os pixels e o pincel. */
+function baseDoMapa() {
   const px = new Uint8ClampedArray(MAPA_LARGURA * MAPA_ALTURA * 4)
   const pintar = (x: number, y: number, hex: string) => {
     if (x < 0 || y < 0 || x >= MAPA_LARGURA || y >= MAPA_ALTURA) return
@@ -86,6 +86,12 @@ export function desenharMapaViagem(de: { lat: number; lng: number }, para: { lat
       }
     }
   }
+  return { px, pintar }
+}
+
+/** Desenha o mapa com a rota de `de` ate `para` (o visitante viaja ate a casa do mandante). */
+export function desenharMapaViagem(de: { lat: number; lng: number }, para: { lat: number; lng: number }, veiculo: VeiculoNoMapa): Uint8ClampedArray<ArrayBuffer> {
+  const { px, pintar } = baseDoMapa()
   // Rota pontilhada (Bresenham), com sombra para aparecer sobre o verde
   const [x0, y0] = pixelDoMapa(de.lat, de.lng)
   const [x1, y1] = pixelDoMapa(para.lat, para.lng)
@@ -115,5 +121,54 @@ export function desenharMapaViagem(de: { lat: number; lng: number }, para: { lat
       else pintar(mx - 2 + dx, my - 2 + dy, COR.rotaSombra)
     }),
   )
+  return px
+}
+
+export interface SedeNoMapa {
+  id: string
+  lat: number
+  lng: number
+  /** Cor principal da camisa (hex). */
+  cor: string
+  /** Clube de tecnico (marcador maior com borda branca) ou o do proprio tecnico (borda amarela). */
+  destaque: 'meu' | 'amigo' | null
+}
+
+/**
+ * Mapa Vivo da liga: as sedes de cada clube (marcador na cor da camisa) e os classicos ligados por
+ * uma linha vermelha tracejada. Os clubes de tecnico ficam por cima dos da IA.
+ */
+export function desenharMapaDaLiga(sedes: readonly SedeNoMapa[], classicos: ReadonlyArray<readonly [string, string]>): Uint8ClampedArray<ArrayBuffer> {
+  const { px, pintar } = baseDoMapa()
+  const pos = new Map(sedes.map((c) => [c.id, pixelDoMapa(c.lat, c.lng)]))
+  for (const [a, b] of classicos) {
+    const pa = pos.get(a)
+    const pb = pos.get(b)
+    if (!pa || !pb) continue
+    const passos = Math.max(Math.abs(pb[0] - pa[0]), Math.abs(pb[1] - pa[1]), 1)
+    for (let i = 0; i <= passos; i++) {
+      if (i % 3 === 2) continue
+      const x = Math.round(pa[0] + ((pb[0] - pa[0]) * i) / passos)
+      const y = Math.round(pa[1] + ((pb[1] - pa[1]) * i) / passos)
+      pintar(x + 1, y + 1, COR.rotaSombra)
+      pintar(x, y, COR.destino)
+    }
+  }
+  const ordem = [...sedes].sort((a, b) => (a.destaque ? 1 : 0) - (b.destaque ? 1 : 0) || (a.destaque === 'meu' ? 1 : 0) - (b.destaque === 'meu' ? 1 : 0))
+  for (const c of ordem) {
+    const [x, y] = pos.get(c.id)!
+    if (!c.destaque) {
+      // Clube da IA: quadradinho 2x2 na cor da camisa com sombra, para a cor aparecer inteira
+      for (let d = 0; d <= 2; d++) {
+        pintar(x + 2, y + d, COR.rotaSombra)
+        pintar(x + d, y + 2, COR.rotaSombra)
+      }
+      for (let dy = 0; dy <= 1; dy++) for (let dx = 0; dx <= 1; dx++) pintar(x + dx, y + dy, c.cor)
+      continue
+    }
+    const r = 2
+    const borda = c.destaque === 'meu' ? COR.rota : c.destaque === 'amigo' ? COR.origem : COR.rotaSombra
+    for (let dy = -r; dy <= r; dy++) for (let dx = -r; dx <= r; dx++) pintar(x + dx, y + dy, Math.abs(dx) === r || Math.abs(dy) === r ? borda : c.cor)
+  }
   return px
 }

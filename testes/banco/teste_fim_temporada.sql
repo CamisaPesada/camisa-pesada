@@ -29,6 +29,9 @@ select teste.afirmar(public.temporada_evolucao(30, 70, 90, 0) = 0 and public.tem
 select teste.afirmar(public.temporada_evolucao(35, 70, 90, 0) = -1 and public.temporada_evolucao(35, 70, 90, 0.99) = -2
   and public.temporada_evolucao(38, 70, 90, 0) = -4 and public.temporada_evolucao(38, 42, 90, 0.99) = -2, 'A partir dos 35 cai');
 select teste.afirmar(public.temporada_evolucao(18, 98, 99, 5) = 1 and public.temporada_evolucao(40, 41, 50, -1) = -1, 'Limites do OVR e do sorteio');
+select teste.afirmar(public.temporada_evolucao_com_jogos(19, 60, 80, 0, null) = 2 and public.temporada_evolucao_com_jogos(19, 60, 80, 0, 12) = 3
+  and public.temporada_evolucao_com_jogos(19, 60, 80, 0, 1) = 1 and public.temporada_evolucao_com_jogos(23, 60, 80, 0, 0) = 0
+  and public.temporada_evolucao_com_jogos(19, 79, 80, 0.99, 15) = 1 and public.temporada_evolucao_com_jogos(27, 60, 80, 0, 0) = 0, 'Jovens do tecnico crescem pelos jogos');
 select teste.afirmar(public.temporada_preco_base(40) = 900000 and public.temporada_preco_base(55) = 1500000 and public.temporada_preco_base(62) = 2850000
   and public.temporada_preco_base(67) = 4550000 and public.temporada_preco_base(70) = 6000000 and public.temporada_preco_base(75) = 10400000
   and public.temporada_preco_base(83) = 24300000 and public.temporada_preco_base(90) = 46900000 and public.temporada_preco_base(93) = 59600000

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { edicaoDaGazeta } from './gazeta'
+import { contratacaoQueNaoRendeu, edicaoDaGazeta } from './gazeta'
 import type { Clube, LigaResumo, Partida } from '../tipos/dominio'
 
 const clube = (id: string, donoId: string | null = null) =>
@@ -33,5 +33,16 @@ describe('A Gazeta da Rodada', () => {
     expect(e.tabela[0]).toEqual({ clubeId: 'EU', pontos: 3, jogos: 1 })
     expect(e.notas.join(' ')).toContain('Artilharia: Artilheiro')
     expect(edicaoDaGazeta(clubes[0], liga, clubes, partidas, [])).toEqual(e)
+  })
+})
+
+describe('Contratacao cara que ainda nao rendeu', () => {
+  const j = (id: string, posicao: 'ATA' | 'MEI' | 'ZAG', precoBase: number, jogosNoClube: number) =>
+    ({ id, nome: `Jogador ${id}`, posicao, precoBase, jogosNoClube }) as unknown as Parameters<typeof contratacaoQueNaoRendeu>[0][number]
+
+  it('cobra o atacante mais caro sem gol depois de 4 jogos', () => {
+    const elenco = [j('a', 'ATA', 12_000_000, 5), j('b', 'ATA', 20_000_000, 5), j('c', 'ZAG', 30_000_000, 9), j('d', 'MEI', 25_000_000, 2)]
+    expect(contratacaoQueNaoRendeu(elenco, new Map([['b', 1]]))?.id).toBe('a')
+    expect(contratacaoQueNaoRendeu(elenco, new Map([['a', 1], ['b', 2]]))).toBeNull()
   })
 })

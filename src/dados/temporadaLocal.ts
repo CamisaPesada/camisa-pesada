@@ -525,7 +525,10 @@ export function virarTemporada(base: BaseTemporadaLocal, ligaId: string, uid: st
   // +1 ano e evolucao
   for (const j of base.jogadores.filter((x) => x.ligaId === ligaId)) {
     const temporadas = j.clubeId ? temporadasNoClubeAtual(j) + 1 : 0
-    Object.assign(j, jogadorDepoisDaVirada(j, sorteioDaEvolucao(liga.seed, liga.temporadaAtual, j.id)), CONDICAO_INICIAL)
+    // Jovens do clube de tecnico: os jogos da temporada mexem na evolucao (IA: so a idade)
+    const jogos = j.clubeId && porId.get(j.clubeId)?.donoId ? (j.jogosTemporada ?? 0) : null
+    Object.assign(j, jogadorDepoisDaVirada(j, sorteioDaEvolucao(liga.seed, liga.temporadaAtual, j.id), jogos), CONDICAO_INICIAL)
+    j.jogosTemporada = 0
     j.vaiAposentar = false
     j.legadoEscolha = null
     j.temporadasNoClube = temporadas

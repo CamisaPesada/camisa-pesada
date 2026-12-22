@@ -12,6 +12,7 @@ import { TATICA_PADRAO, lerTatica, type Tatica } from './tatica'
 import { lerTreino } from './planoDeJogo'
 import { uniformesParecidos } from '../uniforme'
 import { condicaoDe, disponivelParaJogo } from '../temporada/condicao'
+import { jogosNoClubeAtual } from '../tracos'
 import { AUXILIAR_PADRAO, type Auxiliar, type Batedores, type ContextoPartida, type JogadorPartida, type RegraTroca, type TimePartida } from './tipos'
 
 // ---------------------------------------------------------------- prancheta salva
@@ -86,7 +87,7 @@ export function jogadorParaPartida(j: Jogador, fichasReais: ReadonlyMap<string, 
   const c = condicaoDe(j)
   const oficial = jogo === 'oficial'
   const indisponivel = oficial ? !disponivelParaJogo(c) : c.lesaoRodadas > 0
-  return { id: j.id, nome: j.nome, posicao: j.posicao, ficha, tracos: j.tracos, energia: oficial ? c.energia : 100, realId: j.realId, ...(indisponivel ? { indisponivel } : {}) }
+  return { id: j.id, nome: j.nome, posicao: j.posicao, ficha, tracos: j.tracos, energia: oficial ? c.energia : 100, realId: j.realId, jogosNoClube: jogosNoClubeAtual(j), idade: j.idade, jogosTemporada: j.jogosTemporada ?? 0, ...(indisponivel ? { indisponivel } : {}) }
 }
 
 /** O minimo para montar 11 e um banco em qualquer formacao (5-4-1 pede 3 ZAG e 2 LAT, 3-5-2 pede 3 MEI). */

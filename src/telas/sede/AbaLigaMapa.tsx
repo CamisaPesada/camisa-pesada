@@ -1,7 +1,10 @@
 // Aba 3 da Sede: classificacao Series A, B e C (faixas verde e vermelha) e chaveamento das fases finais.
 // A e B: Mata-Mata do G4. C: formato real (2a fase em 2 grupos de 4 e final entre os lideres).
 import { ArrowDown, Check, ChevronLeft, ChevronRight, Goal, Trophy } from 'lucide-react'
-import { useState } from 'react'
+import { useEffect, useMemo, useState } from 'react'
+import { CanvasPixel } from '../../componentes/CanvasPixel'
+import { useJogo } from '../../contexto/useJogo'
+import { MAPA_ALTURA, MAPA_LARGURA, desenharMapaDaLiga } from '../../lib/mapaBrasil'
 import { EscudoPixel } from '../../componentes/EscudoPixel'
 import { TacaPixel } from '../../componentes/TacaPixel'
 import {
@@ -18,7 +21,7 @@ import {
 import { artilharia, type ResultadoLetra } from '../../lib/temporada/classificacao'
 import { tabelaDaDivisao, ultimaRodada } from '../../lib/temporada/rodada'
 import { confrontos, rotuloDoJogo, tabelaDoGrupo, vencedorDoConfronto } from '../../lib/temporada/fases'
-import type { Clube, Divisao, LigaResumo, Partida, Trofeu } from '../../tipos/dominio'
+import type { Clube, Divisao, LigaResumo, Partida, Rivalidade, Trofeu } from '../../tipos/dominio'
 
 interface Props {
   clube: Clube
@@ -323,6 +326,68 @@ function HistoricoDeCampeoes({ trofeus, porId, liga, meuId }: { trofeus: readonl
   )
 }
 
+/** Mapa Vivo do Brasil: sedes da divisao escolhida (todas, na Copa) e os classicos da liga. */
+function MapaDaLiga({ clube, liga, clubes, divisao }: { clube: Clube; liga: LigaResumo; clubes: readonly Clube[]; divisao: Divisao }) {
+  const { repo } = useJogo()
+  const [rivalidades, setRivalidades] = useState<{ ligaId: string; lista: readonly Rivalidade[] } | null>(null)
+  useEffect(() => {
+    let vivo = true
+    repo.listarRivalidades(liga.id).then(
+      (lista) => {
+        if (vivo) setRivalidades({ ligaId: liga.id, lista })
+      },
+      () => {
+        if (vivo) setRivalidades({ ligaId: liga.id, lista: [] })
+      },
+    )
+    return () => {
+      vivo = false
+    }
+  }, [repo, liga.id])
+  const porId = new Map(clubes.map((c) => [c.id, c]))
+  const lista = rivalidades?.ligaId === liga.id ? rivalidades.lista : null
+  const copa = !!liga.copa
+  const meuId = clube.id
+  const { pixels, classicos } = useMemo(() => {
+    const daVez = copa ? clubes : clubes.filter((c) => c.divisao === divisao)
+    const ids = new Set(daVez.map((c) => c.id))
+    const classicos = (lista ?? []).filter((r) => ids.has(r.clubeAId) || ids.has(r.clubeBId))
+    // O rival de outra divisao tambem aparece, para a linha do classico ter as duas pontas
+    for (const r of classicos) for (const id of [r.clubeAId, r.clubeBId]) ids.add(id)
+    const naTela = clubes.filter((c) => ids.has(c.id))
+    const pixels = desenharMapaDaLiga(
+      naTela.map((c) => ({ id: c.id, lat: c.lat, lng: c.lng, cor: c.uniformeTitular.cores[0], destaque: c.id === meuId ? ('meu' as const) : c.donoId ? ('amigo' as const) : null })),
+      classicos.map((r) => [r.clubeAId, r.clubeBId] as const),
+    )
+    return { pixels, classicos }
+  }, [clubes, divisao, copa, lista, meuId])
+  return (
+    <section className="caixa-rpg">
+      <h3 className="titulo-pixel mb-2 text-[20px] text-ouro">Mapa do Brasil {liga.copa ? '' : `• Série ${divisao}`}</h3>
+      <div className="flex flex-wrap items-start gap-3">
+        <CanvasPixel largura={MAPA_LARGURA} altura={MAPA_ALTURA} pixels={pixels} escala={3} titulo={`Sedes dos clubes${liga.copa ? ' da Copa' : ` da Série ${divisao}`} e clássicos`} />
+        <div className="min-w-[150px] flex-1 space-y-2 font-texto text-[13px]">
+          <p>Cada quadradinho é a sede de um clube, na cor da camisa. Borda amarela: o seu; borda branca: os amigos.</p>
+          <div>
+            <p className="font-extrabold text-perigo">Clássicos ({classicos.length})</p>
+            {classicos.length === 0 ? (
+              <p className="text-apagado">Nenhum ainda. Mata-mata entre técnicos ou briga de leilão (3+ lances cada) cria um clássico para sempre.</p>
+            ) : (
+              <ul>
+                {classicos.map((r) => (
+                  <li key={`${r.clubeAId}-${r.clubeBId}`}>
+                    {porId.get(r.clubeAId)?.sigla ?? '?'} x {porId.get(r.clubeBId)?.sigla ?? '?'}
+                  </li>
+                ))}
+              </ul>
+            )}
+          </div>
+        </div>
+      </div>
+    </section>
+  )
+}
+
 export function AbaLigaMapa({ clube, liga, clubes, partidas, trofeus }: Props) {
   const [divisao, setDivisao] = useState<Divisao>(clube.divisao)
   const porId = new Map(clubes.map((c) => [c.id, c]))
@@ -417,7 +482,7 @@ export function AbaLigaMapa({ clube, liga, clubes, partidas, trofeus }: Props) {
           </table>
         </div>
         <p className="mt-3 font-texto text-[13px] text-apagado">
-          Nomes em azul = clubes de amigos. Desempate: vitórias, saldo, gols pró, confronto direto e ordem alfabética. A rota de cada viagem aparece no Mapa do Brasil do pré-jogo, no card da rodada.
+          Nomes em azul = clubes de amigos. Desempate: vitórias, saldo, gols pró, confronto direto e ordem alfabética. O Mapa do Brasil com as sedes e os clássicos fica ao lado; a rota de cada viagem aparece no pré-jogo, no card da rodada.
         </p>
       </section>
       <div className="space-y-6">
@@ -427,6 +492,7 @@ export function AbaLigaMapa({ clube, liga, clubes, partidas, trofeus }: Props) {
             <Artilharia divisao={divisao} partidas={partidas} porId={porId} />
           </>
         )}
+        <MapaDaLiga clube={clube} liga={liga} clubes={clubes} divisao={divisao} />
         <Chaveamento divisao={divisao} partidas={partidas} porId={porId} posicao={posicao} meuId={clube.id} />
         <section className="caixa-rpg">
           <h3 className="titulo-pixel mb-2 text-[20px] text-ouro">Acesso e Rebaixamento</h3>

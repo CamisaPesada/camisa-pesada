@@ -34,7 +34,7 @@ import {
   custoAteOMaximo,
   limiteEmprestimo,
 } from '../lib/financas'
-import { INFO_TRACOS } from '../lib/tracos'
+import { INFO_TRACOS, JOGOS_PARA_REVELAR_TRACOS } from '../lib/tracos'
 import type { TracoRPG } from '../tipos/dominio'
 import { Modal } from './Modal'
 import { EFEITO_ESTILO, EFEITO_LINHA, EFEITO_MARCACAO, EFEITO_POSTURA, ESTILOS, LINHAS, MARCACOES, NOME_ESTILO, NOME_LINHA, NOME_MARCACAO, NOME_POSTURA, POSTURAS } from '../lib/motor/tatica'
@@ -463,6 +463,11 @@ export function ManualCartola() {
               </ul>
             </Topico>
             <Topico titulo="Traços RPG dos atletas">
+              <p className="mb-1">
+                Os traços ficam escondidos. Você descobre os dos seus jogadores depois de {JOGOS_PARA_REVELAR_TRACOS} jogos
+                oficiais deles pelo clube (entrando em campo; na Prancheta, o "?" com bolinhas mostra quanto falta). Trocou de
+                clube, a contagem recomeça. O Olheiro vê os de todo mundo na hora.
+              </p>
               <ul className="space-y-1">
                 {(Object.keys(INFO_TRACOS) as TracoRPG[]).map((t) => (
                   <li key={t}>
@@ -557,6 +562,15 @@ export function ManualCartola() {
               Ao fim da Final: troféus, +1 ano de idade para todos, evolução dos jovens, aposentadoria aos 34+ e uma nova
               temporada começa. Ídolos com 4+ temporadas no clube podem ter a camisa aposentada ou virar Auxiliar
               Técnico.
+            </Topico>
+            <Topico titulo="Jovens crescem jogando">
+              Até 24 anos, no seu clube, os jogos da temporada contam na virada: com 10 jogos ou mais o jovem cresce +1 a
+              mais; com menos de 3, cresce 1 a menos (nunca passa do Potencial). A ficha da Prancheta mostra a contagem.
+            </Topico>
+            <Topico titulo="Manto Sagrado e Pressão da Arquibancada">
+              4 vitórias seguidas fora de casa: o time veste o Manto Sagrado e joga fora com +2 de moral até perder longe de
+              casa. 3 derrotas seguidas em casa: a torcida liga a Pressão da Arquibancada e o time joga em casa com -3 de
+              moral até vencer em casa. Os dois aparecem no aviso antes do apito e na Gazeta.
             </Topico>
           </>
         )}

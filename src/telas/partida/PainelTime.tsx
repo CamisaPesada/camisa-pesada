@@ -30,6 +30,8 @@ interface Props {
   somenteLeitura?: boolean
   /** Fichas de todos os jogadores do jogo (Prancheta ao vivo). */
   fichas?: ReadonlyMap<string, JogadorPartida>
+  /** O tecnico e o Olheiro: ve os tracos na hora (Prancheta ao vivo). */
+  olheiro?: boolean
 }
 
 export function JanelaTrocas({ motor, lado, comandar, aberta, aoFechar, avisar }: { motor: Motor; lado: Lado; comandar: Props['comandar']; aberta: boolean; aoFechar: () => void; avisar: Props['avisar'] }) {
@@ -136,7 +138,7 @@ export function JanelaTrocas({ motor, lado, comandar, aberta, aoFechar, avisar }
   )
 }
 
-export function PainelTime({ motor, lado, comandar, aoAbrirTrocas, avisar, emCampoVisivel, aoDestacar, somenteLeitura = false, fichas }: Props) {
+export function PainelTime({ motor, lado, comandar, aoAbrirTrocas, avisar, emCampoVisivel, aoDestacar, somenteLeitura = false, fichas, olheiro = false }: Props) {
   const [trocas, setTrocas] = useState(false)
   const [prancheta, setPrancheta] = useState(false)
   const tatica = motor.tatica(lado)
@@ -274,7 +276,7 @@ export function PainelTime({ motor, lado, comandar, aoAbrirTrocas, avisar, emCam
         </div>
       </div>
       <JanelaTrocas motor={motor} lado={lado} comandar={comandar} aberta={trocas} aoFechar={() => abrir(false)} avisar={avisar} />
-      {fichas && <PranchetaAoVivo motor={motor} lado={lado} fichas={fichas} comandar={comandar} avisar={avisar} aberta={prancheta} aoFechar={() => abrirPrancheta(false)} />}
+      {fichas && <PranchetaAoVivo motor={motor} lado={lado} fichas={fichas} comandar={comandar} avisar={avisar} aberta={prancheta} aoFechar={() => abrirPrancheta(false)} olheiro={olheiro} />}
         </>
       )}
     </aside>

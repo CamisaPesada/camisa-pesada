@@ -6,6 +6,7 @@ import { hashSeed } from './prng'
 import { letraDoGrupo, tabelaDoGrupoCopa } from './copa'
 import { artilharia, classificar, type LinhaClassificacao } from './temporada/classificacao'
 import { formatarDinheiro } from './formatacao'
+import { JOGOS_MANTO_SAGRADO, JOGOS_PRESSAO_ARQUIBANCADA, MORAL_MANTO_SAGRADO, MORAL_PRESSAO_ARQUIBANCADA, misticaDoClube } from './temporada/fases'
 import type { Clube, Divisao, Jogador, LigaResumo, Partida } from '../tipos/dominio'
 
 export interface MateriaGazeta {
@@ -170,7 +171,20 @@ function edicaoPreTemporada(clube: Clube, liga: LigaResumo, clubes: readonly Clu
 }
 
 /** Edicao da Gazeta para o tecnico do `clube`. */
-export function edicaoDaGazeta(clube: Clube, liga: LigaResumo, clubes: readonly Clube[], partidas: readonly Partida[], livres: readonly Jogador[]): EdicaoGazeta {
+/** Contratacao cara que ainda nao rendeu: Preco Base a partir disto, 4 jogos ou mais pelo clube e nenhum gol na temporada. */
+export const PRECO_CONTRATACAO_CARA = 8_000_000
+const JOGOS_PARA_COBRAR = 4
+
+/** O atacante ou meia mais caro do elenco que entrou em campo e nao marcou na temporada (ou null). */
+export function contratacaoQueNaoRendeu(elenco: readonly Jogador[], golsNaTemporada: ReadonlyMap<string, number>): Jogador | null {
+  const devendo = elenco
+    .filter((j) => (j.posicao === 'ATA' || j.posicao === 'MEI') && j.precoBase >= PRECO_CONTRATACAO_CARA)
+    .filter((j) => (j.jogosNoClube ?? 0) >= JOGOS_PARA_COBRAR && (golsNaTemporada.get(j.id) ?? 0) === 0)
+    .sort((a, b) => b.precoBase - a.precoBase || a.nome.localeCompare(b.nome))
+  return devendo[0] ?? null
+}
+
+export function edicaoDaGazeta(clube: Clube, liga: LigaResumo, clubes: readonly Clube[], partidas: readonly Partida[], livres: readonly Jogador[], elenco: readonly Jogador[] = []): EdicaoGazeta {
   const encerradas = partidas.filter((p) => p.status === 'encerrada' && p.temporada === liga.temporadaAtual)
   if (encerradas.length === 0) return edicaoPreTemporada(clube, liga, clubes, livres)
   const rodada = Math.max(...encerradas.map((p) => p.rodada))
@@ -220,6 +234,22 @@ export function edicaoDaGazeta(clube: Clube, liga: LigaResumo, clubes: readonly 
     const vencedor = zebra.golsMandante > zebra.golsVisitante ? zebra.mandanteId : zebra.visitanteId
     materias.push({ chapeu: `Zebra • ${serie(zebra.divisao)}`, titulo: `ZEBRA! ${nomeDe(clubes, vencedor).toUpperCase()} SURPREENDE`, texto: `${ponto(placar(zebra, clubes))} Ninguém apostava nesse resultado.`, clubeId: vencedor })
   }
+  // Mistica e cobranca da torcida sobre o clube do tecnico (vem antes das outras materias)
+  const doClube: MateriaGazeta[] = []
+  const mistica = liga.copa ? null : misticaDoClube(clube.id, rodada + 1, encerradas)
+  if (mistica?.manto) doClube.push({ chapeu: 'Mística', titulo: `${clube.sigla} VESTE O MANTO SAGRADO`, texto: `${JOGOS_MANTO_SAGRADO} vitórias seguidas fora de casa: a camisa de viagem virou amuleto (+${MORAL_MANTO_SAGRADO} de moral fora até perder longe de casa).`, clubeId: clube.id })
+  if (mistica?.pressao) doClube.push({ chapeu: 'Arquibancada', titulo: `TORCIDA DO ${clube.sigla} PERDE A PACIÊNCIA`, texto: `${JOGOS_PRESSAO_ARQUIBANCADA} derrotas seguidas em casa ligaram a Pressão da Arquibancada (${MORAL_PRESSAO_ARQUIBANCADA} de moral em casa até vencer).`, clubeId: clube.id })
+  const gols = new Map(artilharia(encerradas, Number.MAX_SAFE_INTEGER).map((a) => [a.jogadorId, a.gols]))
+  const devendo = contratacaoQueNaoRendeu(elenco, gols)
+  if (devendo) {
+    doClube.push({
+      chapeu: 'Mercado',
+      titulo: `${formatarDinheiro(devendo.precoBase).toUpperCase()} E NENHUM GOL`,
+      texto: `${devendo.nome} já fez ${devendo.jogosNoClube} jogos pelo ${clube.nome} e ainda não balançou a rede na temporada. A arquibancada cobra.`,
+      clubeId: clube.id,
+    })
+  }
+  materias.unshift(...doClube)
   const lider = tabela[0]
   if (lider && lider.jogos > 0) {
     materias.push({

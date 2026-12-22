@@ -9,6 +9,14 @@ import type { JogadorPartida } from '../../lib/motor/tipos'
 import { atributosDeBolaParada, resumoDoJogador } from '../../lib/resumoJogador'
 import { NOME_POSICAO, POSICOES, type Posicao } from '../../tipos/dominio'
 import { PosicaoComLado } from '../../componentes/SeloLado'
+import { TracosNaFicha, TracosNaLista } from '../../componentes/SeloTracos'
+import { REGRAS_VIRADA } from '../../lib/temporada/virada'
+import { visaoDosTracos, type VisaoTracos } from '../../lib/tracos'
+
+/** Os tracos do jogador do proprio elenco, como o tecnico pode ve-los (null: sem contagem, ex. Garoto da Base). */
+function visaoDoMeu(j: JogadorPartida, olheiro: boolean): VisaoTracos | null {
+  return j.jogosNoClube === undefined ? null : visaoDosTracos(olheiro, true, j.jogosNoClube)
+}
 
 /** Cor do numero (classes de texto do tema, legiveis no Dia e na Noite). */
 function classeNota(valor: number): string {
@@ -35,9 +43,11 @@ interface PropsLista {
   aoClicar: (id: string) => void
   /** Mostra a energia (ao vivo). */
   comEnergia?: boolean
+  /** O tecnico e o Olheiro: ve os tracos na hora. */
+  olheiro?: boolean
 }
 
-export function ListaDoElenco({ titulo, linhas, selecionado, aoClicar, comEnergia = false }: PropsLista) {
+export function ListaDoElenco({ titulo, linhas, selecionado, aoClicar, comEnergia = false, olheiro = false }: PropsLista) {
   return (
     <section aria-label={titulo}>
       <h3 className="titulo-pixel mt-3 text-[20px]">
@@ -50,6 +60,7 @@ export function ListaDoElenco({ titulo, linhas, selecionado, aoClicar, comEnergi
           const fam = familiaridade(j.posicao, posicao, j.ficha)
           const forca = Math.round(forcaNaVaga(j, posicao))
           const escolhido = selecionado === j.id
+          const visao = visaoDoMeu(j, olheiro)
           return (
             <li key={j.id}>
               <button
@@ -66,6 +77,11 @@ export function ListaDoElenco({ titulo, linhas, selecionado, aoClicar, comEnergi
                   {j.nome}
                   {vaga && vaga !== j.posicao && <span className="ml-1 text-[11px] text-apagado">({j.posicao})</span>}
                 </span>
+                {visao && (
+                  <span className="inline-flex shrink-0">
+                    <TracosNaLista tracos={j.tracos} visao={visao} compacto />
+                  </span>
+                )}
                 <span className="flex shrink-0 gap-1 text-[11px]" aria-label="Atributos principais">
                   {r.naLista.map((a) => (
                     <span key={a.atributo} title={a.nome} className="w-[42px] text-right">
@@ -91,8 +107,9 @@ export function ListaDoElenco({ titulo, linhas, selecionado, aoClicar, comEnergi
 }
 
 /** Ficha completa do jogador escolhido: funcao, 6 principais, forca por posicao e bola parada. */
-export function PainelDoJogador({ linha, aoFechar, dica }: { linha: LinhaElenco; aoFechar: () => void; dica?: string }) {
+export function PainelDoJogador({ linha, aoFechar, dica, olheiro = false }: { linha: LinhaElenco; aoFechar: () => void; dica?: string; olheiro?: boolean }) {
   const j = linha.jogador
+  const visao = visaoDoMeu(j, olheiro)
   const r = resumoDoJogador(j.ficha, j.posicao)
   return (
     <section className="border-4 border-ouro-vivo bg-papel p-2 text-tinta" aria-label={`Ficha de ${j.nome}`}>
@@ -139,6 +156,15 @@ export function PainelDoJogador({ linha, aoFechar, dica }: { linha: LinhaElenco;
           .map((a) => `${a.nome} ${a.valor}`)
           .join(' • ')}
       </p>
+      {visao && <TracosNaFicha tracos={j.tracos} visao={visao} />}
+      {visao && j.idade !== undefined && j.idade <= REGRAS_VIRADA.jovemAte && (
+        <p className="border-l-4 border-gramado bg-papel px-2 py-1 font-texto text-[12px]">
+          <span className="font-extrabold">Jovem ({j.idade} anos):</span> {j.jogosTemporada ?? 0} {(j.jogosTemporada ?? 0) === 1 ? 'jogo' : 'jogos'} na temporada.{' '}
+          {(j.jogosTemporada ?? 0) >= REGRAS_VIRADA.jogosParaCrescerMais
+            ? 'Já garantiu +1 de evolução extra na virada.'
+            : `Com ${REGRAS_VIRADA.jogosParaCrescerMais} jogos cresce +1 a mais na virada; com menos de ${REGRAS_VIRADA.jogosDePoucoUso}, cresce 1 a menos.`}
+        </p>
+      )}
       {dica && <p className="mt-1 font-texto text-[12px] text-apagado">{dica}</p>}
     </section>
   )

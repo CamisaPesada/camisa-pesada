@@ -19,6 +19,7 @@ import {
 } from '../../../lib/mercado'
 import type { Clube, Jogador, LanceLeilao, LeilaoMercado } from '../../../tipos/dominio'
 import { PosicaoComLado } from '../../../componentes/SeloLado'
+import { TracosNaLista } from '../../../componentes/SeloTracos'
 
 export interface LanceDisponivel {
   valor: number
@@ -107,6 +108,11 @@ export function PalcoLeilao(p: Props) {
               {jogador && (
                 <div className="font-texto text-[16px] text-apagado">
                   <PosicaoComLado posicao={jogador.posicao} realId={jogador.realId} /> • {jogador.idade} anos • {origem ? `ex-${origem.nome}` : 'livre'}
+                </div>
+              )}
+              {jogador && meuClube.arquetipo === 'olheiro' && (
+                <div className="mt-1" aria-label="Traços (visão do Olheiro)">
+                  <TracosNaLista tracos={jogador.tracos} visao={{ revelado: true }} />
                 </div>
               )}
               {jogador && (

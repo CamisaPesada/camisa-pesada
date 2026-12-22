@@ -146,3 +146,14 @@ describe('base da IA', () => {
     expect(jovensDaBaseIA(1, 1, 'c', 'B', Array<Posicao>(BASE_DA_IA.maxElenco - 1).fill('MEI'))).toHaveLength(1)
   })
 })
+
+describe('Evolucao dos jovens pelos jogos da temporada (clube de tecnico)', () => {
+  it('10+ jogos crescem +1 a mais, menos de 3 crescem 1 a menos; a IA (null) so pela idade', () => {
+    expect(evolucaoDoOvr(19, 60, 80, 0, null)).toBe(2)
+    expect(evolucaoDoOvr(19, 60, 80, 0, 12)).toBe(3)
+    expect(evolucaoDoOvr(19, 60, 80, 0, 1)).toBe(1)
+    expect(evolucaoDoOvr(23, 60, 80, 0, 0)).toBe(0)
+    expect(evolucaoDoOvr(19, 79, 80, 0.99, 15)).toBe(1)
+    expect(evolucaoDoOvr(27, 60, 80, 0, 0)).toBe(0)
+  })
+})
