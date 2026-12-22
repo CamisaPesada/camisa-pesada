@@ -3020,7 +3020,8 @@ begin
     where j.liga_id = p_liga
   )
   update public.jogadores j set energia = c.energia, lesao_rodadas = c.lesao, suspenso_rodadas = c.suspenso, cartoes_amarelos = c.amarelos,
-    jogos_no_clube = j.jogos_no_clube + case when c.entrou then 1 else 0 end
+    jogos_no_clube = j.jogos_no_clube + case when c.entrou then 1 else 0 end,
+    jogos_temporada = j.jogos_temporada + case when c.entrou then 1 else 0 end
   from conta c where c.id = j.id;
 end;
 $$;
@@ -3537,6 +3538,24 @@ begin
 end;
 $$;
 
+-- Minutos dos jovens (bonusDeMinutos e evolucaoDoOvr em virada.ts): ate 24 anos no clube de tecnico,
+-- 10 jogos ou mais na temporada crescem +1 a mais e menos de 3 crescem 1 a menos (nunca negativo, nunca
+-- acima do Potencial); p_jogos null = clube da IA (so a idade).
+create or replace function public.temporada_evolucao_com_jogos(p_idade integer, p_overall integer, p_potencial integer, p_sorteio double precision, p_jogos integer)
+returns integer
+language sql
+immutable
+set search_path = public
+as $$
+  select case
+    when p_jogos is null or p_idade > 24 then public.temporada_evolucao(p_idade, p_overall, p_potencial, p_sorteio)
+    else greatest(0, least(
+      (case when p_idade <= 21 then 2 else 1 end) + floor(least(greatest(p_sorteio, 0), 0.999999) * 3)::integer
+        + case when p_jogos >= 10 then 1 when p_jogos < 3 then -1 else 0 end,
+      p_potencial - p_overall, 99 - p_overall))
+  end;
+$$;
+
 -- Preco Base pelo OVR (precoBasePorOvr em economia.ts): curva log-linear entre as ancoras,
 -- arredondada para multiplos de $ 50.000.
 create or replace function public.temporada_preco_base(p_ovr integer)
@@ -3709,9 +3728,10 @@ begin
 
   -- +1 ano e evolucao (sorteio pela seed da liga, temporada e jogador; Regra R2)
   with novo as (
-    select j.id, j.overall + public.temporada_evolucao(j.idade, j.overall, j.potencial,
-      (abs(hashtext(v_liga.seed::text || ':evolucao:' || v_liga.temporada_atual || ':' || j.id::text)::bigint) % 1000000)::double precision / 1000000) as ovr
-    from public.jogadores j where j.liga_id = p_liga
+    select j.id, j.overall + public.temporada_evolucao_com_jogos(j.idade, j.overall, j.potencial,
+      (abs(hashtext(v_liga.seed::text || ':evolucao:' || v_liga.temporada_atual || ':' || j.id::text)::bigint) % 1000000)::double precision / 1000000,
+      case when c.dono_id is not null then j.jogos_temporada end) as ovr
+    from public.jogadores j left join public.clubes c on c.id = j.clube_id where j.liga_id = p_liga
   )
   update public.jogadores j set
     idade = least(45, j.idade + 1),
@@ -3723,6 +3743,7 @@ begin
     vai_aposentar = false,
     legado_escolha = null,
     temporadas_no_clube = j.temporadas_no_clube + case when j.clube_id is not null then 1 else 0 end,
+    jogos_temporada = 0,
     -- Temporada nova: energia cheia, lesoes curadas, cartoes e suspensoes zerados
     energia = 100,
     lesao_rodadas = 0,
@@ -5631,6 +5652,7 @@ revoke all on function public.copa_proxima_fase(uuid) from public, anon, authent
 revoke all on function public.temporada_resultado(uuid, integer, text) from public, anon, authenticated;
 revoke all on function public.temporada_avancar_fases(uuid) from public, anon, authenticated;
 revoke all on function public.temporada_evolucao(integer, integer, integer, double precision) from public, anon, authenticated;
+revoke all on function public.temporada_evolucao_com_jogos(integer, integer, integer, double precision, integer) from public, anon, authenticated;
 revoke all on function public.temporada_preco_base(integer) from public, anon, authenticated;
 revoke all on function public.marcar_aposentadoria(uuid, boolean) from public, anon;
 grant execute on function public.marcar_aposentadoria(uuid, boolean) to authenticated;

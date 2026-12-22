@@ -72,6 +72,78 @@ export function zonaDeRebaixamento(
   return [zona.has(p.mandanteId), zona.has(p.visitanteId)]
 }
 
+/** Manto Sagrado: vitorias seguidas fora de casa (com a camisa de viagem) para ganhar o status. */
+export const JOGOS_MANTO_SAGRADO = 4
+/** Pressao da Arquibancada: derrotas seguidas em casa para a torcida virar as costas. */
+export const JOGOS_PRESSAO_ARQUIBANCADA = 3
+/** Moral do Manto Sagrado nos jogos fora de casa (ate perder fora). */
+export const MORAL_MANTO_SAGRADO = 2
+/** Moral perdida em casa sob Pressao da Arquibancada (ate vencer em casa). */
+export const MORAL_PRESSAO_ARQUIBANCADA = -3
+
+type JogoComTemporada = JogoDaFase & Partial<Pick<Partida, 'temporada'>>
+
+/** Sequencias do clube na temporada, jogo a jogo em ordem de rodada (so jogos ja encerrados antes desta rodada). */
+export function misticaDoClube(clubeId: string, antesDaRodada: number, partidas: readonly JogoComTemporada[], temporada?: number): { manto: boolean; pressao: boolean } {
+  const jogos = partidas
+    .filter((x) => x.status === 'encerrada' && x.rodada < antesDaRodada && (x.mandanteId === clubeId || x.visitanteId === clubeId))
+    .filter((x) => temporada === undefined || x.temporada === undefined || x.temporada === temporada)
+    .sort((a, b) => a.rodada - b.rodada)
+  let vitoriasFora = 0
+  let manto = false
+  let derrotasCasa = 0
+  let pressao = false
+  for (const j of jogos) {
+    const emCasa = j.mandanteId === clubeId
+    const pro = emCasa ? j.golsMandante : j.golsVisitante
+    const contra = emCasa ? j.golsVisitante : j.golsMandante
+    if (pro === null || contra === null) continue
+    if (emCasa) {
+      // So a vitoria em casa acalma a torcida; o empate nao zera a sequencia de derrotas, mas tambem nao soma
+      if (pro > contra) {
+        derrotasCasa = 0
+        pressao = false
+      } else if (pro < contra) {
+        derrotasCasa += 1
+        if (derrotasCasa >= JOGOS_PRESSAO_ARQUIBANCADA) pressao = true
+      }
+    } else if (pro > contra) {
+      vitoriasFora += 1
+      if (vitoriasFora >= JOGOS_MANTO_SAGRADO) manto = true
+    } else {
+      // Empate ou derrota fora: a sequencia recomeca; o Manto so cai com derrota
+      vitoriasFora = 0
+      if (pro < contra) manto = false
+    }
+  }
+  return { manto, pressao }
+}
+
+/** O que a campanha da temporada leva para dentro de campo neste jogo (igual nos dois navegadores). */
+export interface SituacaoAntesDoJogo {
+  zona: [boolean, boolean]
+  /** Manto Sagrado do visitante (so vale fora de casa). */
+  manto: [boolean, boolean]
+  /** Pressao da Arquibancada do mandante (so vale em casa). */
+  pressao: [boolean, boolean]
+}
+
+export const SEM_SITUACAO: SituacaoAntesDoJogo = { zona: [false, false], manto: [false, false], pressao: [false, false] }
+
+export function situacaoAntesDoJogo(
+  p: Pick<Partida, 'rodada' | 'divisao' | 'fase' | 'mandanteId' | 'visitanteId'> & Partial<Pick<Partida, 'temporada'>>,
+  partidas: readonly JogoComTemporada[],
+): SituacaoAntesDoJogo {
+  const neutro = p.fase === 'final_unica'
+  const m = misticaDoClube(p.mandanteId, p.rodada, partidas, p.temporada)
+  const v = misticaDoClube(p.visitanteId, p.rodada, partidas, p.temporada)
+  return {
+    zona: zonaDeRebaixamento(p, partidas),
+    manto: [false, !neutro && v.manto],
+    pressao: [!neutro && m.pressao, false],
+  }
+}
+
 /** Ida e volta: a ida na casa da pior campanha, a volta na casa da melhor. */
 function idaEVolta(melhor: string, pior: string, rodada: number, divisao: Divisao, fase: FasePartida): JogoDeFase[] {
   return [

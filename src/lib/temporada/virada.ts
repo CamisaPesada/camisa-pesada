@@ -33,13 +33,27 @@ export const REGRAS_VIRADA = {
   /** Castigo da Serie D para o clube de tecnico. */
   castigoCaixa: 0.3,
   castigoMoral: 30,
+  /**
+   * Minutos dos jovens (ate esta idade) no clube de tecnico: quem jogou bastante na temporada cresce
+   * +1 a mais; quem quase nao jogou cresce 1 a menos (nunca negativo, nunca acima do Potencial).
+   * Nos clubes da IA vale so a idade.
+   */
+  jovemAte: 24,
+  jogosParaCrescerMais: 10,
+  jogosDePoucoUso: 3,
 } as const
+
+/** Ajuste da evolucao pelos jogos da temporada (null = clube da IA, sem ajuste). */
+export function bonusDeMinutos(idade: number, jogos: number | null): number {
+  if (jogos === null || idade > REGRAS_VIRADA.jovemAte) return 0
+  return jogos >= REGRAS_VIRADA.jogosParaCrescerMais ? 1 : jogos < REGRAS_VIRADA.jogosDePoucoUso ? -1 : 0
+}
 
 /**
  * Variacao do OVR na virada. `sorteio` em [0, 1) (seed da liga + jogador + temporada, Regra R2).
  * Crescimento nunca passa do Potencial; o OVR fica entre os limites do banco.
  */
-export function evolucaoDoOvr(idade: number, overall: number, potencial: number, sorteio: number): number {
+export function evolucaoDoOvr(idade: number, overall: number, potencial: number, sorteio: number, jogos: number | null = null): number {
   const s = Math.min(Math.max(sorteio, 0), 0.999999)
   let delta: number
   if (idade >= REGRAS_VIRADA.inicioDoDeclinio) {
@@ -47,7 +61,7 @@ export function evolucaoDoOvr(idade: number, overall: number, potencial: number,
   } else {
     const faixa = REGRAS_VIRADA.evolucao.find(([ate]) => idade <= ate) ?? REGRAS_VIRADA.evolucao[REGRAS_VIRADA.evolucao.length - 1]
     const [, min, max] = faixa
-    delta = min + Math.floor(s * (max - min + 1))
+    delta = min + Math.floor(s * (max - min + 1)) + bonusDeMinutos(idade, jogos)
     delta = Math.max(0, Math.min(delta, potencial - overall))
   }
   const { overallMin, overallMax } = LIMITES_JOGADOR_NO_BANCO
@@ -71,8 +85,8 @@ export interface JogadorNaVirada {
 }
 
 /** Jogador depois da virada: +1 ano, OVR novo e valores novos. */
-export function jogadorDepoisDaVirada(j: JogadorNaVirada, sorteio: number) {
-  const overall = j.overall + evolucaoDoOvr(j.idade, j.overall, j.potencial, sorteio)
+export function jogadorDepoisDaVirada(j: JogadorNaVirada, sorteio: number, jogos: number | null = null) {
+  const overall = j.overall + evolucaoDoOvr(j.idade, j.overall, j.potencial, sorteio, jogos)
   const precoBase = precoBasePorOvr(overall)
   return {
     idade: Math.min(LIMITES_JOGADOR_NO_BANCO.idadeMax, j.idade + 1),

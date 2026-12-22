@@ -13,6 +13,8 @@ interface Props {
   clubes: readonly Clube[]
   partidas: readonly Partida[]
   livres: readonly Jogador[]
+  /** Elenco do tecnico (contratacao cara que ainda nao rendeu). */
+  elenco?: readonly Jogador[]
 }
 
 function Foto({ clube, escala }: { clube: Clube | undefined; escala: number }) {
@@ -104,9 +106,9 @@ function Jornal({ e, liga, porId }: { e: EdicaoGazeta; liga: LigaResumo; porId: 
   )
 }
 
-export function CardGazeta({ clube, liga, clubes, partidas, livres }: Props) {
+export function CardGazeta({ clube, liga, clubes, partidas, livres, elenco = [] }: Props) {
   const [aberta, setAberta] = useState(false)
-  const edicao = edicaoDaGazeta(clube, liga, clubes, partidas, livres)
+  const edicao = edicaoDaGazeta(clube, liga, clubes, partidas, livres, elenco)
   const porId = new Map(clubes.map((c) => [c.id, c]))
   return (
     <section className="jornal p-4" aria-label="A Gazeta da Rodada">

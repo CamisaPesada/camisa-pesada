@@ -161,6 +161,7 @@ select teste.afirmar((select lesao_rodadas = 0 and cartoes_amarelos = 0 and ener
 select teste.afirmar((select jogos_no_clube = 1 from public.jogadores where id = (select id from jj where nome = 'Ana Pendurado')), 'Entrou em campo: 1 jogo pelo clube');
 select teste.afirmar((select jogos_no_clube = 0 from public.jogadores where id = (select id from jj where nome = 'Robo Intruso')), 'Jogador de fora do jogo nao soma jogo');
 select teste.afirmar((select jogos_no_clube = 0 from public.jogadores where id = (select id from jj where nome = 'Bia Cumpre')), 'Quem nao entrou nao soma jogo');
+select teste.afirmar((select jogos_temporada = 1 from public.jogadores where id = (select id from jj where nome = 'Ana Pendurado')) and (select jogos_temporada = 0 from public.jogadores where id = (select id from jj where nome = 'Bia Cumpre')), 'Jogos da temporada (evolucao dos jovens) somam so para quem entrou');
 reset role;
 update public.jogadores set clube_id = (select clube_id from public.jogadores where id = (select id from jj where nome = 'Bia Cumpre'))
 where id = (select id from jj where nome = 'Ana Pendurado');

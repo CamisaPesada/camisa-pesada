@@ -14,7 +14,7 @@ import { simularPartida } from '../motor/partida'
 import { jogoRapido } from '../motor/rapido'
 import type { Comando, ContextoPartida, JogadorPartida, Lado, ResultadoPartida, TimePartida } from '../motor/tipos'
 import { criarRng, hashSeed } from '../prng'
-import { decisaoDoJogo, importanciaDoJogo, tabelaPontosCorridos, zonaDeRebaixamento } from './fases'
+import { JOGOS_MANTO_SAGRADO, JOGOS_PRESSAO_ARQUIBANCADA, MORAL_MANTO_SAGRADO, MORAL_PRESSAO_ARQUIBANCADA, SEM_SITUACAO, decisaoDoJogo, importanciaDoJogo, situacaoAntesDoJogo, tabelaPontosCorridos, type SituacaoAntesDoJogo } from './fases'
 import type { Arquetipo, Clube, Divisao, GolDaPartida, Partida, ResultadoParaGravar } from '../../tipos/dominio'
 import type { LinhaClassificacao } from './classificacao'
 import { condicaoDoMotor } from './condicao'
@@ -146,7 +146,7 @@ export function montarJogoOficial(
   pranchetas: readonly [Prancheta | null, Prancheta | null],
   decisao: ContextoPartida['decisao'] = null,
   preJogo: ExtrasDoPreJogo | null = null,
-  zona: readonly [boolean, boolean] = [false, false],
+  situacao: SituacaoAntesDoJogo = SEM_SITUACAO,
 ) {
   const uniformes = uniformesDoJogo(clubes[0], clubes[1])
   const forcas = [forcaEstimada(clubes[0].id, elencos[0]), forcaEstimada(clubes[1].id, elencos[1])]
@@ -161,13 +161,23 @@ export function montarJogoOficial(
     }),
   ) as [TimePartida, TimePartida]
   // Volta do mata-mata: penaltis se o placar somado empatar (sem prorrogacao)
-  const ctx: ContextoPartida = { ...contextoDoAmistoso(partida.seed, clubes[0], false), decisao, importancia: importanciaDoJogo({ fase: partida.fase ?? 'pontos_corridos' }), naZonaDeRebaixamento: [zona[0], zona[1]] }
+  const ctx: ContextoPartida = { ...contextoDoAmistoso(partida.seed, clubes[0], false), decisao, importancia: importanciaDoJogo({ fase: partida.fase ?? 'pontos_corridos' }), naZonaDeRebaixamento: [situacao.zona[0], situacao.zona[1]] }
   // Final da Copa Relampago em campo neutro (no estadio escolhido pelo criador)
   if (partida.fase === 'final_unica') ctx.bonusMandante = 0
-  if (!preJogo) return { times, ctx, uniformes, avisos: [] as string[] }
+  // Mistica da campanha: Manto Sagrado (visitante) e Pressao da Arquibancada (mandante)
+  const mistica: string[] = []
+  if (situacao.manto[1]) {
+    times[1] = { ...times[1], moral: Math.min(100, times[1].moral + MORAL_MANTO_SAGRADO) }
+    mistica.push(`Manto Sagrado: ${clubes[1].nome} chega com ${JOGOS_MANTO_SAGRADO}+ vitórias seguidas fora de casa (+${MORAL_MANTO_SAGRADO} de moral).`)
+  }
+  if (situacao.pressao[0]) {
+    times[0] = { ...times[0], moral: Math.max(0, times[0].moral + MORAL_PRESSAO_ARQUIBANCADA) }
+    mistica.push(`Pressão da Arquibancada: a torcida do ${clubes[0].nome} cobra depois de ${JOGOS_PRESSAO_ARQUIBANCADA} derrotas seguidas em casa (${MORAL_PRESSAO_ARQUIBANCADA} de moral até vencer em casa).`)
+  }
+  if (!preJogo) return { times, ctx, uniformes, avisos: mistica }
   // Marco 6: viagem, carta de estrada, rituais, coletiva, classico e idolos (iguais nos dois navegadores)
   const r = aplicarPreJogo(times, ctx, dadosPreJogoDe(partida.seed, clubes, preJogo))
-  return { times: r.times, ctx: r.ctx, uniformes, avisos: r.avisos }
+  return { times: r.times, ctx: r.ctx, uniformes, avisos: [...mistica, ...r.avisos] }
 }
 
 /** Jogo pela Prancheta e o Auxiliar dos dois lados (amigos x amigos, ou o tecnico que nao jogou). */
@@ -178,9 +188,9 @@ export function jogarPelaPrancheta(
   pranchetas: readonly [Prancheta | null, Prancheta | null],
   decisao: ContextoPartida['decisao'] = null,
   preJogo: ExtrasDoPreJogo | null = null,
-  zona: readonly [boolean, boolean] = [false, false],
+  situacao: SituacaoAntesDoJogo = SEM_SITUACAO,
 ): ResultadoParaGravar {
-  const { times, ctx } = montarJogoOficial(partida, clubes, elencos, pranchetas, decisao, preJogo, zona)
+  const { times, ctx } = montarJogoOficial(partida, clubes, elencos, pranchetas, decisao, preJogo, situacao)
   return registroDoMotor(simularPartida(times, ctx), ctx.clima.horario === 'noite', true, [])
 }
 
@@ -328,7 +338,7 @@ export function jogoPelaPranchetaDe(
   const m = clube(p.mandanteId)
   const v = clube(p.visitanteId)
   if (!m || !v) return null
-  return jogarPelaPrancheta(p, [m, v], [elenco(m.id), elenco(v.id)], [pranchetaDoClube(m), pranchetaDoClube(v)], decisaoDoJogo(p, todas), preJogo, zonaDeRebaixamento(p, todas))
+  return jogarPelaPrancheta(p, [m, v], [elenco(m.id), elenco(v.id)], [pranchetaDoClube(m), pranchetaDoClube(v)], decisaoDoJogo(p, todas), preJogo, situacaoAntesDoJogo(p, todas))
 }
 
 // ---------------------------------------------------------------- tabela

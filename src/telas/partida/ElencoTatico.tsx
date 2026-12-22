@@ -10,6 +10,7 @@ import { atributosDeBolaParada, resumoDoJogador } from '../../lib/resumoJogador'
 import { NOME_POSICAO, POSICOES, type Posicao } from '../../tipos/dominio'
 import { PosicaoComLado } from '../../componentes/SeloLado'
 import { TracosNaFicha, TracosNaLista } from '../../componentes/SeloTracos'
+import { REGRAS_VIRADA } from '../../lib/temporada/virada'
 import { visaoDosTracos, type VisaoTracos } from '../../lib/tracos'
 
 /** Os tracos do jogador do proprio elenco, como o tecnico pode ve-los (null: sem contagem, ex. Garoto da Base). */
@@ -156,6 +157,14 @@ export function PainelDoJogador({ linha, aoFechar, dica, olheiro = false }: { li
           .join(' • ')}
       </p>
       {visao && <TracosNaFicha tracos={j.tracos} visao={visao} />}
+      {visao && j.idade !== undefined && j.idade <= REGRAS_VIRADA.jovemAte && (
+        <p className="border-l-4 border-gramado bg-papel px-2 py-1 font-texto text-[12px]">
+          <span className="font-extrabold">Jovem ({j.idade} anos):</span> {j.jogosTemporada ?? 0} {(j.jogosTemporada ?? 0) === 1 ? 'jogo' : 'jogos'} na temporada.{' '}
+          {(j.jogosTemporada ?? 0) >= REGRAS_VIRADA.jogosParaCrescerMais
+            ? 'Já garantiu +1 de evolução extra na virada.'
+            : `Com ${REGRAS_VIRADA.jogosParaCrescerMais} jogos cresce +1 a mais na virada; com menos de ${REGRAS_VIRADA.jogosDePoucoUso}, cresce 1 a menos.`}
+        </p>
+      )}
       {dica && <p className="mt-1 font-texto text-[12px] text-apagado">{dica}</p>}
     </section>
   )

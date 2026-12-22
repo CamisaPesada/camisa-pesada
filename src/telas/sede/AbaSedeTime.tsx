@@ -366,7 +366,7 @@ export function AbaSedeTime({ clube, liga, clubes, elenco, livres, partidas, rod
           <CardProximoAdversario clube={clube} liga={liga} clubes={clubes} />
         )}
         <CardJogoTreino clube={clube} liga={liga} clubes={clubes} />
-        <CardGazeta clube={clube} liga={liga} clubes={clubes} partidas={partidas} livres={livres} />
+        <CardGazeta clube={clube} liga={liga} clubes={clubes} partidas={partidas} livres={livres} elenco={elenco} />
         <ResumoElenco clube={clube} elenco={elenco} />
       </div>
     </div>

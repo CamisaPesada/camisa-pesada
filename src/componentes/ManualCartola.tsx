@@ -563,6 +563,15 @@ export function ManualCartola() {
               temporada começa. Ídolos com 4+ temporadas no clube podem ter a camisa aposentada ou virar Auxiliar
               Técnico.
             </Topico>
+            <Topico titulo="Jovens crescem jogando">
+              Até 24 anos, no seu clube, os jogos da temporada contam na virada: com 10 jogos ou mais o jovem cresce +1 a
+              mais; com menos de 3, cresce 1 a menos (nunca passa do Potencial). A ficha da Prancheta mostra a contagem.
+            </Topico>
+            <Topico titulo="Manto Sagrado e Pressão da Arquibancada">
+              4 vitórias seguidas fora de casa: o time veste o Manto Sagrado e joga fora com +2 de moral até perder longe de
+              casa. 3 derrotas seguidas em casa: a torcida liga a Pressão da Arquibancada e o time joga em casa com -3 de
+              moral até vencer em casa. Os dois aparecem no aviso antes do apito e na Gazeta.
+            </Topico>
           </>
         )}
       </div>

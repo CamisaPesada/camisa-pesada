@@ -18,6 +18,8 @@ import {
   vencedorDoConfronto,
   type JogoDeFase,
   zonaDeRebaixamento,
+  misticaDoClube,
+  situacaoAntesDoJogo,
 } from './fases'
 
 const TAMANHO: Record<Divisao, number> = { A: 20, B: 20, C: 24 }
@@ -224,5 +226,26 @@ describe('zona de rebaixamento antes do jogo (o -2 do Copeiro)', () => {
   it('ninguem na 1a rodada nem fora dos pontos corridos', () => {
     expect(zonaDeRebaixamento(partidas[0], partidas)).toEqual([false, false])
     expect(zonaDeRebaixamento({ ...partidas[3], fase: 'semifinal' }, partidas)).toEqual([false, false])
+  })
+})
+
+describe('Manto Sagrado e Pressao da Arquibancada', () => {
+  const jogo = (rodada: number, m: string, v: string, gm: number, gv: number) =>
+    ({ rodada, divisao: 'C' as const, fase: 'pontos_corridos' as const, grupo: null, mandanteId: m, visitanteId: v, status: 'encerrada' as const, golsMandante: gm, golsVisitante: gv, penaltis: null })
+
+  it('4 vitorias seguidas fora dao o Manto; empate fora nao tira, derrota fora tira', () => {
+    const quatro = [jogo(1, 'b', 'x', 0, 1), jogo(2, 'x', 'c', 3, 0), jogo(3, 'd', 'x', 1, 2), jogo(4, 'e', 'x', 0, 2), jogo(5, 'f', 'x', 0, 1)]
+    expect(misticaDoClube('x', 5, quatro).manto).toBe(false)
+    expect(misticaDoClube('x', 6, quatro).manto).toBe(true)
+    expect(misticaDoClube('x', 7, [...quatro, jogo(6, 'g', 'x', 1, 1)]).manto).toBe(true)
+    expect(misticaDoClube('x', 7, [...quatro, jogo(6, 'g', 'x', 2, 1)]).manto).toBe(false)
+  })
+
+  it('3 derrotas seguidas em casa ligam a Pressao ate vencer em casa', () => {
+    const tres = [jogo(1, 'x', 'a', 0, 1), jogo(2, 'x', 'b', 1, 1), jogo(3, 'x', 'c', 0, 2), jogo(4, 'x', 'd', 1, 3)]
+    expect(misticaDoClube('x', 4, tres).pressao).toBe(false)
+    expect(misticaDoClube('x', 5, tres).pressao).toBe(true)
+    expect(misticaDoClube('x', 6, [...tres, jogo(5, 'x', 'e', 2, 0)]).pressao).toBe(false)
+    expect(situacaoAntesDoJogo({ rodada: 5, divisao: 'C', fase: 'pontos_corridos', mandanteId: 'x', visitanteId: 'y' }, tres).pressao).toEqual([true, false])
   })
 })

@@ -645,3 +645,8 @@
 * Causa Raiz: a regra entrou no texto do arquetipo Olheiro e a construcao cobriu so o lado do Olheiro; nenhum teste conferia o lado de quem nao e Olheiro.
 * Regra Preventiva: toda regra da constituicao com "os outros..." ou "depois de N..." ganha teste dos dois lados (quem tem e quem nao tem o bonus); ao construir um bonus, procurar no CLAUDE.md a frase inteira e construir tudo o que ela promete.
 
+
+### [2026-12-22] - Regras da constituicao sem efeito no jogo (revisao geral)
+* Sintoma: Manto Sagrado, Pressao da Arquibancada, o -2 do Copeiro contra a zona, a evolucao dos jovens pelos minutos, a manchete da contratacao cara, o Mapa do Brasil da aba Liga & Mapa, as contas do Pos-jogo e o publico no placar estavam escritos no CLAUDE.md, mas o jogo nunca fazia nada disso (colunas no banco sem ninguem escrevendo, `naZonaDeRebaixamento` sempre falso, `jogos_temporada` sempre 0).
+* Causa Raiz: o campo ou o tipo foi criado junto com a regra, mas a ligacao (quem calcula, quem le, quem mostra) ficou para depois e nenhum teste conferia o efeito.
+* Regra Preventiva: toda regra nova da constituicao nasce com um teste que mede o efeito de ponta a ponta (do dado ate o numero que muda em campo ou na tela); coluna nova no banco so com um teste de banco que prova que alguem escreve nela.

@@ -143,6 +143,7 @@ export function aplicarCondicaoDaRodada(
     if (doJogo) {
       j.jogosNoClube = jogosNoClubeAtual(j) + 1
       j.clubeDosJogos = clube.id
+      j.jogosTemporada = (j.jogosTemporada ?? 0) + 1
     }
   }
 }
