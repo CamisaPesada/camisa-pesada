@@ -78,9 +78,13 @@ select teste.afirmar((select apelido from public.entrar_com_apelido('Zeca', '123
 select teste.esperar_erro($$select public.entrar_com_apelido('Z', '1234')$$, 'entre 2 e 20');
 select teste.esperar_erro($$select public.entrar_com_apelido('Outro', '12a4')$$, '4 números');
 
--- 2. A cria a liga e os clubes IA
-insert into public.ligas (codigo, nome, criador_id, seed)
-values ('ABC234', 'Liga Teste', '00000000-0000-0000-0000-00000000000a', 42);
+-- 2. A cria a liga e os clubes IA. O site pede a liga de volta (insert ... select): a leitura
+-- precisa aceitar a linha que acabou de nascer (bug de 2026-12-22)
+with criada as (
+  insert into public.ligas (codigo, nome, criador_id, seed)
+  values ('ABC234', 'Liga Teste', '00000000-0000-0000-0000-00000000000a', 42) returning id
+)
+select teste.afirmar((select count(*) from criada) = 1, 'Quem cria a liga recebe a liga de volta');
 insert into public.clubes (liga_id, divisao, vaga, nome, sigla, estado, cidade, lat, lng, escudo, uniforme_titular, uniforme_reserva)
 select l.id, 'C', v, 'Clube ' || v, case v when 1 then 'AAA' when 2 then 'BBB' else 'CCC' end, 'SP', 'Campinas', -22.9, -47.06, '{}', '{}', '{}'
 from public.ligas l, generate_series(1, 3) v;

@@ -5518,7 +5518,10 @@ grant execute on function public.liga_visivel(uuid) to authenticated;
 
 -- ligas: le quem esta nela ou se ainda esta no lobby; o criador cria (sempre em lobby) e so apaga enquanto em lobby
 drop policy if exists ligas_leitura on public.ligas;
-create policy ligas_leitura on public.ligas for select to authenticated using (public.liga_visivel(id));
+-- Colunas da propria linha (status e criador) direto na regra: a linha que acabou de nascer no
+-- insert ... returning ainda nao aparece para a consulta de dentro de liga_visivel
+create policy ligas_leitura on public.ligas for select to authenticated
+  using (status = 'lobby' or criador_id = auth.uid() or public.eh_membro_liga(id));
 drop policy if exists ligas_criacao on public.ligas;
 create policy ligas_criacao on public.ligas for insert to authenticated
   with check (criador_id = auth.uid() and status = 'lobby' and temporada_atual = 1 and rodada_atual = 0);
