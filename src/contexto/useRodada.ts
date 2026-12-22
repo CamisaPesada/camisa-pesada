@@ -9,6 +9,7 @@ import type { FichaAtributos } from '../lib/atributos'
 import { jogadorParaPartida } from '../lib/motor/amistoso'
 import type { JogadorPartida } from '../lib/motor/tipos'
 import { mandanteNaFinal } from '../lib/copa'
+import { comPlanosDoJogo } from '../lib/temporada/preJogo'
 import { jogoPelaPranchetaDe, resultadosDaIA, situacaoDaRodada, type SituacaoDaRodada } from '../lib/temporada/rodada'
 import type { Clube, Jogador, LigaResumo, Partida } from '../tipos/dominio'
 import { useJogo } from './useJogo'
@@ -107,7 +108,11 @@ export function useRodada(
             const c = porId.get(id)
             return c && copa && p.fase === 'final_unica' && id === p.mandanteId ? mandanteNaFinal(c, copa) : c
           }
-          const r = jogoPelaPranchetaDe(p, clube, elenco, partidas, { preparos, rivalidades, legado })
+          // Prancheta e treino dos dois tecnicos: o banco so entrega o do rival com a bola rolando
+          const [m, v] = [clube(p.mandanteId), clube(p.visitanteId)]
+          const planos = m && v ? comPlanosDoJogo([m, v], preparos.pranchetas) : null
+          const doJogo = (id: string) => (planos ? planos.find((c) => c.id === id) : undefined) ?? clube(id)
+          const r = jogoPelaPranchetaDe(p, doJogo, elenco, partidas, { preparos, rivalidades, legado })
           if (r) await repo.registrarPartida(p.id, r)
         }
       } catch (e) {

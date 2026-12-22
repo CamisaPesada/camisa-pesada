@@ -35,7 +35,7 @@ insert into public.partidas (liga_id, temporada, rodada, divisao, mandante_id, v
 select l.id, 1, 1, 'C', (select id from public.clubes where sigla = 'ROB' and liga_id = l.id), (select id from public.clubes where sigla = 'ANA' and liga_id = l.id), 8
 from public.ligas l where l.codigo = 'VIVO23';
 -- a Ana nao joga duas vezes na rodada de verdade: o jogo contra a IA fica so para testar a recusa
-update public.partidas set rodada = 2 where seed = 8 and liga_id = (select id from public.ligas where codigo = 'VIVO23');
+update public.partidas set rodada = 2 where seed = 8 and liga_id = teste.liga('VIVO23');
 create temporary table jv as
 select p.id, p.seed from public.partidas p join public.ligas l on l.id = p.liga_id where l.codigo = 'VIVO23';
 grant select on jv to authenticated;
@@ -53,7 +53,7 @@ set role authenticated;
 select teste.como('00000000-0000-0000-0000-000000000091');
 select teste.esperar_erro($$select public.ao_vivo_entrar((select id from jv where seed = 7), 'v1')$$, 'ainda não começou');
 reset role;
-update public.rodadas_sala set comeca_em = clock_timestamp() - interval '1 second' where liga_id = (select id from public.ligas where codigo = 'VIVO23');
+update public.rodadas_sala set comeca_em = clock_timestamp() - interval '1 second' where liga_id = teste.liga('VIVO23');
 set role authenticated;
 select teste.como('00000000-0000-0000-0000-000000000091');
 select teste.afirmar((select (r -> 'lado')::int = 0 and r -> 'fronteiras' = '[-1, -1]'::jsonb and r -> 'versoes' = '["v1", null]'::jsonb
@@ -127,7 +127,7 @@ join (values ('ANA', 'Ana Pendurado', 100, 0, 0, 2), ('ANA', 'Ana Machuca', 100,
              ('BIA', 'Bia Cumpre', 100, 0, 1, 0), ('BIA', 'Bia No DM', 50, 2, 0, 0), ('ROB', 'Robo Intruso', 40, 0, 0, 0)) as x(s, n, e, les, sus, ama) on true
 join public.clubes c on c.liga_id = l.id and c.sigla = x.s
 where l.codigo = 'VIVO23';
-update public.clubes set estadio_ct = 3 where sigla = 'BIA' and liga_id = (select id from public.ligas where codigo = 'VIVO23');
+update public.clubes set estadio_ct = 3 where sigla = 'BIA' and liga_id = teste.liga('VIVO23');
 create temporary table jj as select j.id, j.nome from public.jogadores j join public.ligas l on l.id = j.liga_id where l.codigo = 'VIVO23';
 grant select on jj to authenticated;
 set role authenticated;
@@ -150,7 +150,7 @@ select teste.esperar_erro($$select public.ao_vivo_sincronizar((select id from jv
 select teste.esperar_erro($$select public.ao_vivo_entrar((select id from jv where seed = 7), 'v1')$$, 'já terminou');
 
 -- Fecha a rodada: a condicao passa para a rodada seguinte (condicaoDepoisDaRodada em condicao.ts)
-select public.concluir_rodada((select id from public.ligas where codigo = 'VIVO23'), 1, '[]'::jsonb);
+select public.concluir_rodada(teste.liga('VIVO23'), 1, '[]'::jsonb);
 select teste.afirmar((select energia = 85 and suspenso_rodadas = 1 and cartoes_amarelos = 0 from public.jogadores where id = (select id from jj where nome = 'Ana Pendurado')), '3o amarelo: suspenso 1 jogo, energia 55 + 30 do CT 1');
 select teste.afirmar((select lesao_rodadas = 3 and energia = 100 from public.jogadores where id = (select id from jj where nome = 'Ana Machuca')), 'Lesao de 3 rodadas no CT 1');
 select teste.afirmar((select suspenso_rodadas = 1 and cartoes_amarelos = 1 and energia = 100 from public.jogadores where id = (select id from jj where nome = 'Bia Expulsa')), 'Vermelho: 1 jogo, amarelos antigos ficam');

@@ -263,6 +263,7 @@ Quando o usuario entra na partida, a interface NUNCA deve ser apenas o campo vaz
      * Causa Raiz: ...
      * Regra Preventiva: ...
 * Nunca repita um erro ja catalogado em APRENDIZADOS_E_BUGS.md.
+* Seguranca do banco (auditoria de 2026-12-22): cada um le so as ligas em que joga (criador ou dono de clube) e as que estao no lobby (`liga_visivel`, `eh_membro_liga`); a Prancheta e o treino nao sao legiveis direto na tabela clubes: o tecnico le o proprio por `minhas_pranchetas` e o do rival chega em `preparos_do_jogo` so com a bola rolando (os dois navegadores montam o jogo igual). Atributos dos jogadores reais (inclusive os ocultos) ficam no arquivo de dados do site e nao sao segredo de verdade; o Olheiro revela na tela, mas quem fucar o site consegue ver.
 * Antes de todo envio ao GitHub, rodar `npm run verificar` e os testes automaticos (Regra R6 do APRENDIZADOS_E_BUGS.md) e seguir o Fluxo de Previa (Regra R7): nada chega a Producao sem Verificacao verde e teste do dono no link de Previa.
 
 ## 9. RUMO DO PROJETO: FUTEBOL REAL (decisoes do dono em 2026-12-14)

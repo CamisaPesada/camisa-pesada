@@ -1,14 +1,18 @@
 // Pre-jogo RPG da partida (Marco 6): preparos dos dois lados, classicos e idolos da liga.
 // O jogo oficial so monta os times depois que isto chega, para nascer igual nos dois navegadores.
 import { useEffect, useState } from 'react'
-import type { ExtrasDoPreJogo } from '../lib/temporada/preJogo'
+import type { ExtrasDoPreJogo, PreparosDoJogo } from '../lib/temporada/preJogo'
 import { useJogo } from './useJogo'
 
 const TENTATIVAS_ATE_O_APITO = 10
 const ESPERA_ENTRE_TENTATIVAS_MS = 1500
 const MSG_APITO_NAO_SOOU = 'O apito ainda não soou no servidor. Tente de novo em instantes.'
 
-export type EstadoPreJogo = { tipo: 'carregando' } | { tipo: 'pronto'; extras: ExtrasDoPreJogo } | { tipo: 'erro'; msg: string }
+/** `planos`: Prancheta e treino dos dois lados (o do rival so chega com a bola rolando). */
+export type EstadoPreJogo =
+  | { tipo: 'carregando' }
+  | { tipo: 'pronto'; extras: ExtrasDoPreJogo; planos: PreparosDoJogo['pranchetas'] }
+  | { tipo: 'erro'; msg: string }
 
 /** `ativo` falso = nada e buscado (a bola ainda nao rolou, ou o jogo ja foi montado). */
 export function useExtrasDoPreJogo(ligaId: string, partidaId: string, ativo: boolean, tentativa = 0): EstadoPreJogo {
@@ -30,7 +34,7 @@ export function useExtrasDoPreJogo(ligaId: string, partidaId: string, ativo: boo
             return
           }
           if (!preparos.aberto) setEstado({ chave, e: { tipo: 'erro', msg: MSG_APITO_NAO_SOOU } })
-          else setEstado({ chave, e: { tipo: 'pronto', extras: { preparos, rivalidades, legado } } })
+          else setEstado({ chave, e: { tipo: 'pronto', extras: { preparos, rivalidades, legado }, planos: preparos.pranchetas } })
         },
         (e: unknown) => {
           if (vivo) setEstado({ chave, e: { tipo: 'erro', msg: e instanceof Error ? e.message : 'Não deu para ler o pré-jogo.' } })

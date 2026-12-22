@@ -331,6 +331,29 @@ export interface PreparosDoJogo {
   /** Formacao do rival vista pelo olheiro; null = Treino Secreto (portoes fechados). */
   rivalFormacao: string | null
   rituaisUsados: Ritual[]
+  /** Prancheta e treino guardados no banco: o proprio sempre; o do rival so com a bola rolando. */
+  pranchetas: { mandante: PlanoGuardado | null; visitante: PlanoGuardado | null }
+}
+
+/** Prancheta e treino de um clube como estao no banco (a coluna nao e legivel direto). */
+export interface PlanoGuardado {
+  prancheta: unknown
+  treino: unknown
+}
+
+function lerPlanoGuardado(v: unknown): PlanoGuardado | null {
+  if (!v || typeof v !== 'object') return null
+  const o = v as Record<string, unknown>
+  return { prancheta: o.prancheta ?? null, treino: o.treino ?? null }
+}
+
+/**
+ * Os dois clubes do jogo com a Prancheta e o treino que vieram do pre-jogo (o banco so entrega o do
+ * rival com a bola rolando, para o jogo nascer igual nos dois navegadores). Lado sem plano fica como estava.
+ */
+export function comPlanosDoJogo<C extends { prancheta?: unknown; treino?: unknown }>(clubes: readonly [C, C], planos: PreparosDoJogo['pranchetas']): [C, C] {
+  const aplicar = (c: C, plano: PlanoGuardado | null): C => (plano ? { ...c, prancheta: plano.prancheta, treino: plano.treino } : c)
+  return [aplicar(clubes[0], planos.mandante), aplicar(clubes[1], planos.visitante)]
 }
 
 const ehDe = <T extends string>(lista: readonly T[], v: unknown): v is T => typeof v === 'string' && (lista as readonly string[]).includes(v)
@@ -355,6 +378,10 @@ export function lerPreparosDoJogo(v: unknown): PreparosDoJogo {
     aberto: o.aberto === true,
     rivalFormacao: typeof o.rival_formacao === 'string' ? o.rival_formacao : null,
     rituaisUsados: Array.isArray(o.rituais_usados) ? o.rituais_usados.filter((r): r is Ritual => ehDe(LISTA_RITUAIS, r)) : [],
+    pranchetas: (() => {
+      const p = (o.pranchetas && typeof o.pranchetas === 'object' ? o.pranchetas : {}) as Record<string, unknown>
+      return { mandante: lerPlanoGuardado(p.mandante), visitante: lerPlanoGuardado(p.visitante) }
+    })(),
   }
 }
 

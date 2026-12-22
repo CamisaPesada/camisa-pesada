@@ -43,6 +43,17 @@ create or replace function teste.uniforme(padrao text default 'liso') returns js
 language sql as $$ select jsonb_build_object('padrao', padrao, 'cores', jsonb_build_array('#B13E53', '#f4f4f4', '#1a1c2c'),
   'gola', 'redonda', 'manga', 'curta', 'patrocinio', 'Padaria Pão Quente') $$;
 
+-- Ids pelo nome, sem passar pela RLS (o teste precisa apontar para o clube de uma liga em que o
+-- usuario do momento nao esta, para provar que a funcao recusa)
+create or replace function teste.clube(p_sigla text) returns uuid
+language sql security definer set search_path = public as $$ select id from public.clubes where sigla = p_sigla $$;
+create or replace function teste.jogador(p_nome text) returns uuid
+language sql security definer set search_path = public as $$ select id from public.jogadores where nome = p_nome $$;
+create or replace function teste.leilao() returns uuid
+language sql security definer set search_path = public as $$ select id from public.leiloes limit 1 $$;
+create or replace function teste.liga(p_codigo text) returns uuid
+language sql security definer set search_path = public as $$ select id from public.ligas where codigo = p_codigo $$;
+
 grant execute on all functions in schema teste to anon, authenticated;
 
 -- 0. Toda tabela do schema public precisa ter RLS ligada
@@ -112,7 +123,7 @@ select teste.afirmar((select count(*) from public.extrato_financeiro) = 1, 'Deve
 
 -- 4. Regras do assumir_vaga
 select teste.esperar_erro(
-  $$select public.assumir_vaga((select id from public.clubes where sigla = 'DDD'), 'Pulei a Fila', 'PUL', 'RJ', 'Rio', 0, 0, teste.escudo(), teste.uniforme(), teste.uniforme())$$,
+  $$select public.assumir_vaga(teste.clube('DDD'), 'Pulei a Fila', 'PUL', 'RJ', 'Rio', 0, 0, teste.escudo(), teste.uniforme(), teste.uniforme())$$,
   'Série C');
 select teste.esperar_erro(
   $$select public.assumir_vaga((select id from public.clubes where vaga = 1), 'Outro Clube', 'OUT', 'RJ', 'Rio', 0, 0, teste.escudo(), teste.uniforme(), teste.uniforme())$$,
@@ -227,11 +238,11 @@ select teste.esperar_erro(
   'row-level security');
 
 select teste.como('00000000-0000-0000-0000-00000000000b');
-select teste.esperar_erro($$select public.distribuir_elencos_reais((select id from public.ligas where codigo = 'REA234'))$$, 'Só o criador');
+select teste.esperar_erro($$select public.distribuir_elencos_reais(teste.liga('REA234'))$$, 'Só o criador');
 
 select teste.como('00000000-0000-0000-0000-00000000000c');
 select teste.afirmar(
-  public.distribuir_elencos_reais((select id from public.ligas where codigo = 'REA234')) = 3,
+  public.distribuir_elencos_reais(teste.liga('REA234')) = 3,
   'O criador deve entregar os 3 jogadores reais aos seus clubes');
 select teste.afirmar(
   (select count(*) from public.jogadores j join public.clubes c on c.id = j.clube_id where c.real_id = j.clube_real) = 3,
@@ -254,13 +265,13 @@ select teste.afirmar(
   'No lugar do clube real, o amigo comeca com o estadio nivel 1 (igualdade inicial)');
 
 select teste.como('00000000-0000-0000-0000-00000000000c');
-select teste.esperar_erro($$select public.distribuir_elencos_reais((select id from public.ligas where codigo = 'REA234'))$$, 'antes de qualquer amigo');
+select teste.esperar_erro($$select public.distribuir_elencos_reais(teste.liga('REA234'))$$, 'antes de qualquer amigo');
 
 -- 9. Forja do Clube: salvar a identidade (nome, sigla, cidade, fundacao, lema, estadio e escudo)
 --    Livre ate o campeonato comecar; depois 1 mudanca por temporada e a cidade fica fixa.
 select teste.como('00000000-0000-0000-0000-00000000000b');
 select teste.afirmar(
-  (select forja_concluida from public.salvar_identidade_clube((select id from public.clubes where sigla = 'BIA'),
+  (select forja_concluida from public.salvar_identidade_clube(teste.clube('BIA'),
     'Bia Futebol Clube', 'bfc', 'rj', 'Niterói', -22.88, -43.1, 1923, 'Raça e barro', 'Alçapão da Bia', teste.escudo('b'), null, teste.uniforme(), teste.uniforme())),
   'Salvar a identidade conclui a Forja');
 select teste.afirmar(
@@ -269,44 +280,44 @@ select teste.afirmar(
       and identidade_editada_temporada is null
    from public.clubes where sigla = 'BFC'),
   'A identidade inteira deve ser gravada (sigla e UF em maiusculas) e o lobby nao gasta a mudanca da temporada');
-select public.salvar_identidade_clube((select id from public.clubes where sigla = 'BFC'),
+select public.salvar_identidade_clube(teste.clube('BFC'),
   'Bia Futebol Clube', 'BFC', 'RJ', 'Rio de Janeiro', -22.91, -43.17, 1923, '', 'Alçapão da Bia', teste.escudo('c'), null, teste.uniforme(), teste.uniforme());
 select teste.afirmar((select cidade from public.clubes where sigla = 'BFC') = 'Rio de Janeiro', 'No lobby pode mudar de novo, ate a cidade');
-select teste.esperar_erro($$select public.salvar_identidade_clube((select id from public.clubes where sigla = 'BFC'),
+select teste.esperar_erro($$select public.salvar_identidade_clube(teste.clube('BFC'),
   'Bia FC', 'AAA', 'RJ', 'Rio de Janeiro', -22.91, -43.17, 1923, '', 'Alçapão', teste.escudo(), null, teste.uniforme(), teste.uniforme())$$, 'já existe nesta liga');
-select teste.esperar_erro($$select public.salvar_identidade_clube((select id from public.clubes where sigla = 'BFC'),
+select teste.esperar_erro($$select public.salvar_identidade_clube(teste.clube('BFC'),
   'Bia FC', 'B1C', 'RJ', 'Rio de Janeiro', -22.91, -43.17, 1923, '', 'Alçapão', teste.escudo(), null, teste.uniforme(), teste.uniforme())$$, '3 letras');
-select teste.esperar_erro($$select public.salvar_identidade_clube((select id from public.clubes where sigla = 'BFC'),
+select teste.esperar_erro($$select public.salvar_identidade_clube(teste.clube('BFC'),
   'Bi', 'BFC', 'RJ', 'Rio de Janeiro', -22.91, -43.17, 1923, '', 'Alçapão', teste.escudo(), null, teste.uniforme(), teste.uniforme())$$, 'entre 3 e 28');
-select teste.esperar_erro($$select public.salvar_identidade_clube((select id from public.clubes where sigla = 'BFC'),
+select teste.esperar_erro($$select public.salvar_identidade_clube(teste.clube('BFC'),
   'Bia FC', 'BFC', 'RJ', 'Rio de Janeiro', -22.91, -43.17, 1700, '', 'Alçapão', teste.escudo(), null, teste.uniforme(), teste.uniforme())$$, 'entre 1850');
-select teste.esperar_erro($$select public.salvar_identidade_clube((select id from public.clubes where sigla = 'BFC'),
+select teste.esperar_erro($$select public.salvar_identidade_clube(teste.clube('BFC'),
   'Bia FC', 'BFC', 'RJ', 'Rio de Janeiro', -22.91, -43.17, 3000, '', 'Alçapão', teste.escudo(), null, teste.uniforme(), teste.uniforme())$$, 'entre 1850');
-select teste.esperar_erro($$select public.salvar_identidade_clube((select id from public.clubes where sigla = 'BFC'),
+select teste.esperar_erro($$select public.salvar_identidade_clube(teste.clube('BFC'),
   'Bia FC', 'BFC', 'RJ', 'Rio de Janeiro', -22.91, -43.17, 1923, repeat('x', 41), 'Alçapão', teste.escudo(), null, teste.uniforme(), teste.uniforme())$$, 'no máximo 40');
-select teste.esperar_erro($$select public.salvar_identidade_clube((select id from public.clubes where sigla = 'BFC'),
+select teste.esperar_erro($$select public.salvar_identidade_clube(teste.clube('BFC'),
   'Bia FC', 'BFC', 'RJ', 'Rio de Janeiro', -22.91, -43.17, 1923, '', 'Al', teste.escudo(), null, teste.uniforme(), teste.uniforme())$$, 'entre 3 e 32');
-select teste.esperar_erro($$select public.salvar_identidade_clube((select id from public.clubes where sigla = 'BFC'),
+select teste.esperar_erro($$select public.salvar_identidade_clube(teste.clube('BFC'),
   'Bia FC', 'BFC', 'RJ', 'Rio de Janeiro', 48.85, 2.35, 1923, '', 'Alçapão', teste.escudo(), null, teste.uniforme(), teste.uniforme())$$, 'cidade da lista');
-select teste.esperar_erro($$select public.salvar_identidade_clube((select id from public.clubes where sigla = 'BFC'),
+select teste.esperar_erro($$select public.salvar_identidade_clube(teste.clube('BFC'),
   'Bia FC', 'BFC', 'Rio', 'Rio de Janeiro', -22.91, -43.17, 1923, '', 'Alçapão', teste.escudo(), null, teste.uniforme(), teste.uniforme())$$, 'cidade da lista');
 -- escudo fora do formato leve: vazio, letra fora da paleta, tamanho errado, chave extra
-select teste.esperar_erro($$select public.salvar_identidade_clube((select id from public.clubes where sigla = 'BFC'),
+select teste.esperar_erro($$select public.salvar_identidade_clube(teste.clube('BFC'),
   'Bia FC', 'BFC', 'RJ', 'Rio de Janeiro', -22.91, -43.17, 1923, '', 'Alçapão', '{}', null, teste.uniforme(), teste.uniforme())$$, 'Escudo inválido');
-select teste.esperar_erro($$select public.salvar_identidade_clube((select id from public.clubes where sigla = 'BFC'),
+select teste.esperar_erro($$select public.salvar_identidade_clube(teste.clube('BFC'),
   'Bia FC', 'BFC', 'RJ', 'Rio de Janeiro', -22.91, -43.17, 1923, '', 'Alçapão', teste.escudo('z'), null, teste.uniforme(), teste.uniforme())$$, 'Escudo inválido');
-select teste.esperar_erro($$select public.salvar_identidade_clube((select id from public.clubes where sigla = 'BFC'),
+select teste.esperar_erro($$select public.salvar_identidade_clube(teste.clube('BFC'),
   'Bia FC', 'BFC', 'RJ', 'Rio de Janeiro', -22.91, -43.17, 1923, '', 'Alçapão', jsonb_build_object('versao', 2, 'pixels', repeat('a', 1023)), null, teste.uniforme(), teste.uniforme())$$, 'Escudo inválido');
-select teste.esperar_erro($$select public.salvar_identidade_clube((select id from public.clubes where sigla = 'BFC'),
+select teste.esperar_erro($$select public.salvar_identidade_clube(teste.clube('BFC'),
   'Bia FC', 'BFC', 'RJ', 'Rio de Janeiro', -22.91, -43.17, 1923, '', 'Alçapão', teste.escudo() || '{"extra": "x"}', null, teste.uniforme(), teste.uniforme())$$, 'Escudo inválido');
 
 -- receita do escudo: objeto pequeno ou nada
-select teste.esperar_erro($$select public.salvar_identidade_clube((select id from public.clubes where sigla = 'BFC'),
+select teste.esperar_erro($$select public.salvar_identidade_clube(teste.clube('BFC'),
   'Bia FC', 'BFC', 'RJ', 'Rio de Janeiro', -22.91, -43.17, 1923, '', 'Alçapão', teste.escudo(), jsonb_build_object('lixo', repeat('x', 3000)), teste.uniforme(), teste.uniforme())$$, 'Receita do escudo inválida');
-select teste.esperar_erro($$select public.salvar_identidade_clube((select id from public.clubes where sigla = 'BFC'),
+select teste.esperar_erro($$select public.salvar_identidade_clube(teste.clube('BFC'),
   'Bia FC', 'BFC', 'RJ', 'Rio de Janeiro', -22.91, -43.17, 1923, '', 'Alçapão', teste.escudo(), '[1, 2]', teste.uniforme(), teste.uniforme())$$, 'Receita do escudo inválida');
 select teste.afirmar(
-  (select escudo_receita->>'moldura' from public.salvar_identidade_clube((select id from public.clubes where sigla = 'BFC'),
+  (select escudo_receita->>'moldura' from public.salvar_identidade_clube(teste.clube('BFC'),
     'Bia Futebol Clube', 'BFC', 'RJ', 'Rio de Janeiro', -22.91, -43.17, 1923, '', 'Alçapão da Bia', teste.escudo('c'), '{"moldura": "portugues"}', teste.uniforme(), teste.uniforme())) = 'portugues',
   'A receita do escudo e gravada para reabrir a Forja');
 
@@ -314,7 +325,7 @@ select teste.afirmar(
 select teste.afirmar(
   (select uniforme_titular->>'padrao' = 'tricolor' and uniforme_reserva->>'patrocinio' = 'Auto Peças'
       and uniforme_reserva->'calcao' = '2'::jsonb
-   from public.salvar_identidade_clube((select id from public.clubes where sigla = 'BFC'),
+   from public.salvar_identidade_clube(teste.clube('BFC'),
     'Bia Futebol Clube', 'BFC', 'RJ', 'Rio de Janeiro', -22.91, -43.17, 1923, '', 'Alçapão da Bia', teste.escudo('c'), null,
     teste.uniforme('tricolor'), teste.uniforme() || '{"patrocinio": "  Auto Peças  ", "calcao": 2, "meiao": 0}')),
   'Os 2 uniformes sao gravados (patrocinio aparado, calcao e meiao opcionais)');
@@ -330,22 +341,22 @@ select teste.afirmar(not public.uniforme_valido(teste.uniforme() || '{"calcao": 
 select teste.afirmar(not public.uniforme_valido(teste.uniforme() || '{"meiao": "1"}'), 'Meiao e numero, nao texto');
 select teste.afirmar(not public.uniforme_valido(teste.uniforme() || '{"extra": "x"}'), 'Chave desconhecida e invalida');
 select teste.afirmar(not public.uniforme_valido('[1, 2, 3]'), 'Lista nao e uniforme');
-select teste.esperar_erro($$select public.salvar_identidade_clube((select id from public.clubes where sigla = 'BFC'),
+select teste.esperar_erro($$select public.salvar_identidade_clube(teste.clube('BFC'),
   'Bia FC', 'BFC', 'RJ', 'Rio de Janeiro', -22.91, -43.17, 1923, '', 'Alçapão', teste.escudo(), null, teste.uniforme(), '{}')$$, 'Uniforme inválido');
-select teste.esperar_erro($$select public.salvar_identidade_clube((select id from public.clubes where sigla = 'BFC'),
+select teste.esperar_erro($$select public.salvar_identidade_clube(teste.clube('BFC'),
   'Bia FC', 'BFC', 'RJ', 'Rio de Janeiro', -22.91, -43.17, 1923, '', 'Alçapão', teste.escudo(), null,
   teste.uniforme() || jsonb_build_object('patrocinio', repeat('x', 300)), teste.uniforme())$$, 'Uniforme inválido');
 
 -- quem nao e o tecnico do clube nao mexe (nem o criador da liga)
 select teste.como('00000000-0000-0000-0000-00000000000c');
-select teste.esperar_erro($$select public.salvar_identidade_clube((select id from public.clubes where sigla = 'BFC'),
+select teste.esperar_erro($$select public.salvar_identidade_clube(teste.clube('BFC'),
   'Roubado FC', 'ROU', 'RJ', 'Rio de Janeiro', -22.91, -43.17, 1923, '', 'Alçapão', teste.escudo(), null, teste.uniforme(), teste.uniforme())$$, 'Só o técnico');
-select teste.esperar_erro($$select public.salvar_identidade_clube((select id from public.clubes where sigla = 'AAA'),
+select teste.esperar_erro($$select public.salvar_identidade_clube(teste.clube('AAA'),
   'Da IA FC', 'DIA', 'SP', 'Campinas', -22.9, -47.06, 1923, '', 'Alçapão', teste.escudo(), null, teste.uniforme(), teste.uniforme())$$, 'Só o técnico');
 -- assumir vaga tambem exige escudo no formato leve
-select teste.esperar_erro($$select public.assumir_vaga((select id from public.clubes where sigla = 'AAA'),
+select teste.esperar_erro($$select public.assumir_vaga(teste.clube('AAA'),
   'Zeca FC', 'ZZZ', 'SP', 'Campinas', 0, 0, '{"versao": 2, "pixels": "gigante"}', teste.uniforme(), teste.uniforme())$$, 'Escudo inválido');
-select teste.esperar_erro($$select public.assumir_vaga((select id from public.clubes where sigla = 'AAA'),
+select teste.esperar_erro($$select public.assumir_vaga(teste.clube('AAA'),
   'Zeca FC', 'ZZZ', 'SP', 'Campinas', 0, 0, teste.escudo(), '{}', '{}')$$, 'Uniforme inválido');
 
 -- pre-temporada (Mercado fechado, rodada 0): edicao ainda livre, sem gastar a vez
@@ -354,7 +365,7 @@ update public.ligas set status = 'temporada', temporada_atual = 1, rodada_atual 
 set role authenticated;
 select teste.como('00000000-0000-0000-0000-00000000000b');
 select teste.afirmar(
-  (select identidade_editada_temporada from public.salvar_identidade_clube((select id from public.clubes where sigla = 'BFC'),
+  (select identidade_editada_temporada from public.salvar_identidade_clube(teste.clube('BFC'),
     'Bia FC', 'BFC', 'RJ', 'Rio de Janeiro', -22.91, -43.17, 1923, '', 'Alçapão da Bia', teste.escudo(), null, teste.uniforme(), teste.uniforme())) is null,
   'Na pre-temporada (rodada 0) a identidade continua livre');
 
@@ -363,20 +374,20 @@ reset role;
 update public.ligas set status = 'temporada', temporada_atual = 1, rodada_atual = 1 where codigo = 'ABC234';
 set role authenticated;
 select teste.como('00000000-0000-0000-0000-00000000000b');
-select teste.esperar_erro($$select public.salvar_identidade_clube((select id from public.clubes where sigla = 'BFC'),
+select teste.esperar_erro($$select public.salvar_identidade_clube(teste.clube('BFC'),
   'Bia FC', 'BFC', 'SP', 'Campinas', -22.9, -47.06, 1923, '', 'Alçapão da Bia', teste.escudo(), null, teste.uniforme(), teste.uniforme())$$, 'cidade do clube não muda');
 select teste.afirmar(
-  (select identidade_editada_temporada from public.salvar_identidade_clube((select id from public.clubes where sigla = 'BFC'),
+  (select identidade_editada_temporada from public.salvar_identidade_clube(teste.clube('BFC'),
     'Bia Esporte Clube', 'BEC', 'RJ', 'Rio de Janeiro', -22.91, -43.17, 1923, 'Nova fase', 'Alçapão da Bia', teste.escudo('d'), null, teste.uniforme(), teste.uniforme())) = 1,
   'Com o campeonato rolando, a mudanca gasta a vez da temporada 1');
-select teste.esperar_erro($$select public.salvar_identidade_clube((select id from public.clubes where sigla = 'BEC'),
+select teste.esperar_erro($$select public.salvar_identidade_clube(teste.clube('BEC'),
   'Bia de Novo', 'BEC', 'RJ', 'Rio de Janeiro', -22.91, -43.17, 1923, '', 'Alçapão da Bia', teste.escudo(), null, teste.uniforme(), teste.uniforme())$$, 'já mudou a identidade nesta temporada');
 reset role;
 update public.ligas set temporada_atual = 2 where codigo = 'ABC234';
 set role authenticated;
 select teste.como('00000000-0000-0000-0000-00000000000b');
 select teste.afirmar(
-  (select identidade_editada_temporada from public.salvar_identidade_clube((select id from public.clubes where sigla = 'BEC'),
+  (select identidade_editada_temporada from public.salvar_identidade_clube(teste.clube('BEC'),
     'Bia de Novo', 'BEC', 'RJ', 'Rio de Janeiro', -22.91, -43.17, 1923, '', 'Alçapão da Bia', teste.escudo(), null, teste.uniforme(), teste.uniforme())) = 2,
   'Na temporada seguinte a mudanca libera de novo');
 
@@ -390,51 +401,51 @@ insert into public.ligas (codigo, nome, criador_id, seed) values ('SAI234', 'Lig
 insert into public.clubes (liga_id, divisao, vaga, nome, sigla, estado, cidade, lat, lng, escudo, uniforme_titular, uniforme_reserva)
 select l.id, 'C', v, 'Saida ' || v, case v when 1 then 'SAA' else 'SAB' end, 'SP', 'Campinas', -22.9, -47.06, '{}', '{}', '{}'
 from public.ligas l, generate_series(1, 2) v where l.codigo = 'SAI234';
-select public.assumir_vaga((select id from public.clubes where sigla = 'SAA'), 'Dani FC', 'DFC', 'SP', 'Campinas', 0, 0, teste.escudo(), teste.uniforme(), teste.uniforme());
+select public.assumir_vaga(teste.clube('SAA'), 'Dani FC', 'DFC', 'SP', 'Campinas', 0, 0, teste.escudo(), teste.uniforme(), teste.uniforme());
 select teste.como('00000000-0000-0000-0000-00000000000e');
 select public.entrar_com_apelido('Edu', '4321');
-select public.assumir_vaga((select id from public.clubes where sigla = 'SAB'), 'Edu FC', 'EFC', 'SP', 'Campinas', 0, 0, teste.escudo(), teste.uniforme(), teste.uniforme());
+select public.assumir_vaga(teste.clube('SAB'), 'Edu FC', 'EFC', 'SP', 'Campinas', 0, 0, teste.escudo(), teste.uniforme(), teste.uniforme());
 
 -- quem criou nao "sai": apaga
 select teste.como('00000000-0000-0000-0000-00000000000d');
-select teste.esperar_erro($$select public.sair_da_liga((select id from public.ligas where codigo = 'SAI234'))$$, 'para sair, apague a liga');
+select teste.esperar_erro($$select public.sair_da_liga(teste.liga('SAI234'))$$, 'para sair, apague a liga');
 -- so o criador apaga, e digitando o codigo certo
 select teste.como('00000000-0000-0000-0000-00000000000e');
-select teste.esperar_erro($$select public.apagar_liga((select id from public.ligas where codigo = 'SAI234'), 'SAI234')$$, 'Só quem criou a liga');
+select teste.esperar_erro($$select public.apagar_liga(teste.liga('SAI234'), 'SAI234')$$, 'Só quem criou a liga');
 select teste.como('00000000-0000-0000-0000-00000000000d');
-select teste.esperar_erro($$select public.apagar_liga((select id from public.ligas where codigo = 'SAI234'), 'ERRADO')$$, 'Digite o código');
+select teste.esperar_erro($$select public.apagar_liga(teste.liga('SAI234'), 'ERRADO')$$, 'Digite o código');
 
 -- o amigo sai no lobby: a vaga volta para a IA, sem dinheiro e sem extrato
 select teste.como('00000000-0000-0000-0000-00000000000e');
-select public.sair_da_liga((select id from public.ligas where codigo = 'SAI234'));
+select public.sair_da_liga(teste.liga('SAI234'));
 select teste.afirmar(
   (select dono_id is null and eh_ia and caixa = 0 and not forja_concluida from public.clubes where sigla = 'EFC'),
   'Quem sai devolve o clube para a IA');
 select teste.afirmar(
-  not exists (select 1 from public.extrato_financeiro where clube_id = (select id from public.clubes where sigla = 'EFC')),
+  not exists (select 1 from public.extrato_financeiro where clube_id = teste.clube('EFC')),
   'O orcamento de quem saiu nao fica no extrato');
-select teste.esperar_erro($$select public.sair_da_liga((select id from public.ligas where codigo = 'SAI234'))$$, 'não comanda nenhum clube');
+select teste.esperar_erro($$select public.sair_da_liga(teste.liga('SAI234'))$$, 'não comanda nenhum clube');
 -- a vaga fica livre: entra de novo e recebe o orcamento uma vez so
 select teste.afirmar(
-  (select caixa from public.assumir_vaga((select id from public.clubes where sigla = 'EFC'), 'Edu de Volta', 'EDV', 'SP', 'Campinas', 0, 0, teste.escudo(), teste.uniforme(), teste.uniforme())) = 63000000,
+  (select caixa from public.assumir_vaga(teste.clube('EFC'), 'Edu de Volta', 'EDV', 'SP', 'Campinas', 0, 0, teste.escudo(), teste.uniforme(), teste.uniforme())) = 63000000,
   'A vaga devolvida pode ser assumida de novo');
 select teste.afirmar(
-  (select count(*) from public.extrato_financeiro where clube_id = (select id from public.clubes where sigla = 'EDV')) = 1,
+  (select count(*) from public.extrato_financeiro where clube_id = teste.clube('EDV')) = 1,
   'O orcamento entra uma vez so no extrato');
 
 -- com a liga rolando: ninguem sai, e o criador nao apaga o jogo dos amigos
 reset role;
 update public.ligas set status = 'temporada' where codigo = 'SAI234';
 set role authenticated;
-select teste.esperar_erro($$select public.sair_da_liga((select id from public.ligas where codigo = 'SAI234'))$$, 'não dá mais para sair');
+select teste.esperar_erro($$select public.sair_da_liga(teste.liga('SAI234'))$$, 'não dá mais para sair');
 select teste.como('00000000-0000-0000-0000-00000000000d');
-select teste.esperar_erro($$select public.apagar_liga((select id from public.ligas where codigo = 'SAI234'), 'sai234')$$, 'Outros técnicos já estão jogando');
+select teste.esperar_erro($$select public.apagar_liga(teste.liga('SAI234'), 'sai234')$$, 'Outros técnicos já estão jogando');
 -- sozinho na liga, o criador apaga a qualquer momento (codigo vale em minusculas) e tudo sai junto
 reset role;
 update public.clubes set dono_id = null, eh_ia = true where sigla = 'EDV';
 set role authenticated;
 select teste.como('00000000-0000-0000-0000-00000000000d');
-select public.apagar_liga((select id from public.ligas where codigo = 'SAI234'), ' sai234 ');
+select public.apagar_liga(teste.liga('SAI234'), ' sai234 ');
 reset role;
 select teste.afirmar(not exists (select 1 from public.ligas where codigo = 'SAI234'), 'A liga apagada some');
 select teste.afirmar(not exists (select 1 from public.clubes where sigla in ('DFC', 'EDV')), 'Os clubes da liga apagada somem junto');

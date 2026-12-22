@@ -65,8 +65,8 @@ insert into public.jogadores (liga_id, clube_id, nome, posicao, overall, potenci
 select l.id, null, 'Livre ' || i, (array['GOL', 'ZAG', 'LAT', 'VOL', 'MEI', 'ATA'])[i % 6 + 1], 50 + i % 20, 70, 24, 900000, 13500, 900000
 from public.ligas l, generate_series(0, 119) i where l.codigo = 'FIM234';
 update public.ligas set status = 'mercado' where codigo = 'FIM234';
-select public.mercado_fechar((select id from public.ligas where codigo = 'FIM234'));
-update public.clubes set caixa = 20000000 where sigla in ('FAB', 'LAN') and liga_id = (select id from public.ligas where codigo = 'FIM234');
+select public.mercado_fechar(teste.liga('FIM234'));
+update public.clubes set caixa = 20000000 where sigla in ('FAB', 'LAN') and liga_id = teste.liga('FIM234');
 
 -- Placar do teste: FAB sempre ganha de 3 x 0, LAN sempre perde de 0 x 3, o resto pelo hash do jogo.
 -- Volta empatada no placar somado leva penaltis (5 x 4 ou 3 x 4).
@@ -112,15 +112,15 @@ grant execute on function teste.liberar_rodada(uuid) to authenticated;
 -- 1. Antes do fim, ninguem aposenta nem vira a temporada
 set role authenticated;
 select teste.como('00000000-0000-0000-0000-000000000081');
-select teste.esperar_erro($$select public.marcar_aposentadoria((select id from public.jogadores where nome = 'FAB-1'), true)$$, 'fim da temporada');
-select teste.esperar_erro($$select public.virar_temporada((select id from public.ligas where codigo = 'FIM234'))$$, 'ainda não terminou');
-select teste.esperar_erro($$select public.confirmar_virada((select id from public.ligas where codigo = 'FIM234'))$$, 'ainda não terminou');
+select teste.esperar_erro($$select public.marcar_aposentadoria(teste.jogador('FAB-1'), true)$$, 'fim da temporada');
+select teste.esperar_erro($$select public.virar_temporada(teste.liga('FIM234'))$$, 'ainda não terminou');
+select teste.esperar_erro($$select public.confirmar_virada(teste.liga('FIM234'))$$, 'ainda não terminou');
 
 -- 2. A temporada inteira, rodada a rodada, como os navegadores fazem (a Fabi e criadora: grava o
 -- jogo da Lu pela Prancheta)
 do $$
 declare
-  v_liga uuid := (select id from public.ligas where codigo = 'FIM234');
+  v_liga uuid := teste.liga('FIM234');
   v_r integer;
   v_p public.partidas;
   v_ia jsonb;
@@ -170,16 +170,16 @@ select teste.afirmar((select count(*) = 4 from jf where fase = 'final' and divis
   and (select count(*) = 2 from jf where fase = 'final' and divisao = 'C' and rodada in (30, 31)), 'Finais: A e B nas 22-23, C nas 30-31');
 -- Grupos pela campanha: 1o, 4o, 5o e 8o x 2o, 3o, 6o e 7o; cada um 3 jogos em casa e 3 fora
 create temporary table tab_c as
-select * from public.temporada_tabela((select id from public.ligas where codigo = 'FIM234'), 1, 'C', 'pontos_corridos', null);
+select * from public.temporada_tabela(teste.liga('FIM234'), 1, 'C', 'pontos_corridos', null);
 select teste.afirmar((select array_agg(distinct x order by x) from jf, lateral (values (mandante_id), (visitante_id)) v(x) where fase = 'segunda_fase' and grupo = 1)
   = (select array_agg(clube_id order by clube_id) from tab_c where posicao in (1, 4, 5, 8)), 'Grupo 1 = 1o, 4o, 5o e 8o');
 select teste.afirmar((select array_agg(distinct x order by x) from jf, lateral (values (mandante_id), (visitante_id)) v(x) where fase = 'segunda_fase' and grupo = 2)
   = (select array_agg(clube_id order by clube_id) from tab_c where posicao in (2, 3, 6, 7)), 'Grupo 2 = 2o, 3o, 6o e 7o');
 select teste.afirmar(not exists (select 1 from jf where fase = 'segunda_fase' group by mandante_id having count(*) <> 3), 'Cada um 3 jogos em casa no grupo');
-select teste.afirmar((select clube_id from tab_c where posicao = 1) = (select id from public.clubes where sigla = 'FAB' and liga_id = (select id from public.ligas where codigo = 'FIM234')), 'FAB lider da 1a fase');
+select teste.afirmar((select clube_id from tab_c where posicao = 1) = (select id from public.clubes where sigla = 'FAB' and liga_id = teste.liga('FIM234')), 'FAB lider da 1a fase');
 -- Semifinal: 1o x 4o e 2o x 3o, ida na casa da pior campanha
 create temporary table tab_a as
-select * from public.temporada_tabela((select id from public.ligas where codigo = 'FIM234'), 1, 'A', 'pontos_corridos', null);
+select * from public.temporada_tabela(teste.liga('FIM234'), 1, 'A', 'pontos_corridos', null);
 select teste.afirmar(exists (select 1 from jf where divisao = 'A' and fase = 'semifinal' and rodada = 21
   and mandante_id = (select clube_id from tab_a where posicao = 1) and visitante_id = (select clube_id from tab_a where posicao = 4)), 'Semi 1o x 4o: volta na casa do 1o');
 select teste.afirmar(exists (select 1 from jf where divisao = 'A' and fase = 'semifinal' and rodada = 20
@@ -200,60 +200,60 @@ select teste.afirmar(not public.temporada_resultado_valido('{"golsMandante": 1, 
 
 -- 3. Trofeus e premiacao
 create temporary table tf as select t.*, c.sigla from public.trofeus t join public.clubes c on c.id = t.clube_id
-where t.liga_id = (select id from public.ligas where codigo = 'FIM234');
+where t.liga_id = teste.liga('FIM234');
 select teste.afirmar((select count(*) = 3 from tf where tipo = 'campeao') and (select count(*) = 3 from tf where tipo = 'vice')
   and (select count(*) = 3 from tf where tipo = 'terceiro') and (select count(*) = 3 from tf where tipo = 'quarto'), 'Podio das 3 divisoes');
 select teste.afirmar((select count(*) = 8 from tf where tipo = 'acesso') and (select count(*) = 4 from tf where tipo = 'acesso' and divisao = 'C'), 'Acesso: 4 da B e 4 da C');
 select teste.afirmar((select descricao = 'Campeão da Série C' from tf where sigla = 'FAB' and tipo = 'campeao'), 'FAB campea da Serie C');
 select teste.afirmar((select count(*) = 1 from public.extrato_financeiro e join public.clubes c on c.id = e.clube_id
-  where c.sigla = 'FAB' and e.tipo = 'premiacao' and e.valor = 6000000 and c.liga_id = (select id from public.ligas where codigo = 'FIM234')), 'Premiacao de $ 6M para a campea da C');
+  where c.sigla = 'FAB' and e.tipo = 'premiacao' and e.valor = 6000000 and c.liga_id = teste.liga('FIM234')), 'Premiacao de $ 6M para a campea da C');
 select teste.afirmar(not exists (select 1 from public.extrato_financeiro e join public.clubes c on c.id = e.clube_id where c.dono_id is null and e.tipo = 'premiacao'), 'IA nao recebe premiacao no extrato');
 -- Fechar a ultima rodada de novo nao premia de novo
 set role authenticated;
 select teste.como('00000000-0000-0000-0000-000000000081');
-select teste.esperar_erro($$select public.concluir_rodada((select id from public.ligas where codigo = 'FIM234'), 31, '[]'::jsonb)$$, 'não está em andamento');
+select teste.esperar_erro($$select public.concluir_rodada(teste.liga('FIM234'), 31, '[]'::jsonb)$$, 'não está em andamento');
 
 -- 4. Aposentadoria: so o tecnico do clube, so 34+, so no fim da temporada
 select teste.como('00000000-0000-0000-0000-000000000082');
-select teste.esperar_erro($$select public.marcar_aposentadoria((select id from public.jogadores where nome = 'FAB-1'), true)$$, 'técnico do clube');
+select teste.esperar_erro($$select public.marcar_aposentadoria(teste.jogador('FAB-1'), true)$$, 'técnico do clube');
 select teste.como('00000000-0000-0000-0000-000000000081');
-select teste.esperar_erro($$select public.marcar_aposentadoria((select id from public.jogadores where nome = 'FAB-5'), true)$$, '34 anos');
-select public.marcar_aposentadoria((select id from public.jogadores where nome = 'FAB-1'), true);
-select public.marcar_aposentadoria((select id from public.jogadores where nome = 'FAB-0'), true);
-select public.marcar_aposentadoria((select id from public.jogadores where nome = 'FAB-0'), false);
+select teste.esperar_erro($$select public.marcar_aposentadoria(teste.jogador('FAB-5'), true)$$, '34 anos');
+select public.marcar_aposentadoria(teste.jogador('FAB-1'), true);
+select public.marcar_aposentadoria(teste.jogador('FAB-0'), true);
+select public.marcar_aposentadoria(teste.jogador('FAB-0'), false);
 -- Marco 6: Legado de Idolos (4 temporadas no clube contando a que terminou)
-select teste.esperar_erro($$select public.escolher_legado((select id from public.jogadores where nome = 'FAB-1'), 'camisa_aposentada')$$, 'Só ídolos');
+select teste.esperar_erro($$select public.escolher_legado(teste.jogador('FAB-1'), 'camisa_aposentada')$$, 'Só ídolos');
 reset role;
 update public.jogadores set temporadas_no_clube = 3 where nome in ('FAB-1', 'FAB-0');
 set role authenticated;
 select teste.como('00000000-0000-0000-0000-000000000081');
-select teste.esperar_erro($$select public.escolher_legado((select id from public.jogadores where nome = 'FAB-0'), 'camisa_aposentada')$$, 'Só ídolos');
-select teste.esperar_erro($$select public.escolher_legado((select id from public.jogadores where nome = 'FAB-1'), 'estatua')$$, 'inválida');
-select public.escolher_legado((select id from public.jogadores where nome = 'FAB-1'), 'auxiliar_tecnico');
+select teste.esperar_erro($$select public.escolher_legado(teste.jogador('FAB-0'), 'camisa_aposentada')$$, 'Só ídolos');
+select teste.esperar_erro($$select public.escolher_legado(teste.jogador('FAB-1'), 'estatua')$$, 'inválida');
+select public.escolher_legado(teste.jogador('FAB-1'), 'auxiliar_tecnico');
 select teste.como('00000000-0000-0000-0000-000000000082');
-select teste.esperar_erro($$select public.escolher_legado((select id from public.jogadores where nome = 'FAB-1'), null)$$, 'técnico do clube decide o legado');
+select teste.esperar_erro($$select public.escolher_legado(teste.jogador('FAB-1'), null)$$, 'técnico do clube decide o legado');
 select teste.como('00000000-0000-0000-0000-000000000081');
 -- Classicos: a final da C e as semifinais com tecnico viraram rivalidade
 select teste.afirmar(exists (select 1 from public.rivalidades r join public.clubes c on c.id in (r.clube_a_id, r.clube_b_id)
-  where c.sigla = 'FAB' and r.origem = 'mata_mata' and r.liga_id = (select id from public.ligas where codigo = 'FIM234')), 'Mata-mata do tecnico virou classico');
+  where c.sigla = 'FAB' and r.origem = 'mata_mata' and r.liga_id = teste.liga('FIM234')), 'Mata-mata do tecnico virou classico');
 select teste.esperar_erro($$update public.jogadores set vai_aposentar = true where nome = 'FAB-2'$$, 'permission denied');
-select public.confirmar_virada((select id from public.ligas where codigo = 'FIM234'));
-select teste.afirmar((select pronto_temporada = 2 from public.clubes where sigla = 'FAB' and liga_id = (select id from public.ligas where codigo = 'FIM234')), 'Fabi pronta para a temporada 2');
+select public.confirmar_virada(teste.liga('FIM234'));
+select teste.afirmar((select pronto_temporada = 2 from public.clubes where sigla = 'FAB' and liga_id = teste.liga('FIM234')), 'Fabi pronta para a temporada 2');
 select teste.como('00000000-0000-0000-0000-000000000083');
-select teste.esperar_erro($$select public.confirmar_virada((select id from public.ligas where codigo = 'FIM234'))$$, 'Só quem joga');
+select teste.esperar_erro($$select public.confirmar_virada(teste.liga('FIM234'))$$, 'Só quem joga');
 select teste.como('00000000-0000-0000-0000-000000000082');
-select teste.esperar_erro($$select public.virar_temporada((select id from public.ligas where codigo = 'FIM234'))$$, 'Só o criador');
+select teste.esperar_erro($$select public.virar_temporada(teste.liga('FIM234'))$$, 'Só o criador');
 
 -- 5. A virada
 reset role;
 create temporary table antes as
 select c.id, c.sigla, c.divisao, c.caixa, (select array_agg(t.clube_id) from public.trofeus t where t.liga_id = c.liga_id and t.tipo = 'acesso' and t.divisao = 'B') as sobem_b
-from public.clubes c where c.liga_id = (select id from public.ligas where codigo = 'FIM234');
+from public.clubes c where c.liga_id = teste.liga('FIM234');
 create temporary table caem_a as
-select clube_id from public.temporada_tabela((select id from public.ligas where codigo = 'FIM234'), 1, 'A', 'pontos_corridos', null) where posicao > 16;
+select clube_id from public.temporada_tabela(teste.liga('FIM234'), 1, 'A', 'pontos_corridos', null) where posicao > 16;
 set role authenticated;
 select teste.como('00000000-0000-0000-0000-000000000081');
-select teste.afirmar(public.virar_temporada((select id from public.ligas where codigo = 'FIM234')) = 2, 'Temporada 2 comecou');
+select teste.afirmar(public.virar_temporada(teste.liga('FIM234')) = 2, 'Temporada 2 comecou');
 reset role;
 select teste.afirmar((select status = 'temporada' and temporada_atual = 2 and rodada_atual = 1 from public.ligas where codigo = 'FIM234'), 'Liga na rodada 1 da temporada 2');
 -- Base da IA: cada clube da IA com menos de 28 subiu garotos de 17-18 anos (2 no maximo), nenhum para os tecnicos
@@ -266,14 +266,14 @@ select teste.afirmar((select count(*) = 656 from public.partidas p join public.l
 select teste.afirmar((select count(*) = 20 from public.clubes c join public.ligas l on l.id = c.liga_id where l.codigo = 'FIM234' and c.divisao = 'A')
   and (select count(*) = 20 from public.clubes c join public.ligas l on l.id = c.liga_id where l.codigo = 'FIM234' and c.divisao = 'B')
   and (select count(*) = 24 from public.clubes c join public.ligas l on l.id = c.liga_id where l.codigo = 'FIM234' and c.divisao = 'C'), 'Divisoes com 20, 20 e 24');
-select teste.afirmar((select divisao = 'B' from public.clubes where sigla = 'FAB' and liga_id = (select id from public.ligas where codigo = 'FIM234')), 'FAB subiu para a B');
+select teste.afirmar((select divisao = 'B' from public.clubes where sigla = 'FAB' and liga_id = teste.liga('FIM234')), 'FAB subiu para a B');
 select teste.afirmar(not exists (select 1 from public.clubes c where c.id in (select clube_id from caem_a) and c.divisao <> 'B'), 'Os 4 ultimos da A cairam');
 select teste.afirmar(not exists (select 1 from public.clubes c, antes a where c.id = any (a.sobem_b) and a.id = c.id and c.divisao <> 'A'), 'Os 4 primeiros da B subiram');
 -- Serie D: LAN fica na C, perde 30% do caixa e a moral vai para 30
 select teste.afirmar((select c.divisao = 'C' and c.moral = 30 and c.caixa = a.caixa - round(a.caixa * 0.3 / 50000) * 50000
-  from public.clubes c join antes a on a.id = c.id where c.sigla = 'LAN' and c.liga_id = (select id from public.ligas where codigo = 'FIM234')), 'Castigo da Serie D');
+  from public.clubes c join antes a on a.id = c.id where c.sigla = 'LAN' and c.liga_id = teste.liga('FIM234')), 'Castigo da Serie D');
 select teste.afirmar(exists (select 1 from public.extrato_financeiro e join public.clubes c on c.id = e.clube_id where c.sigla = 'LAN' and e.tipo = 'castigo'
-  and c.liga_id = (select id from public.ligas where codigo = 'FIM234')), 'Castigo no extrato');
+  and c.liga_id = teste.liga('FIM234')), 'Castigo no extrato');
 -- Aposentadorias, idade e evolucao
 select teste.afirmar(not exists (select 1 from public.jogadores where nome = 'FAB-1'), 'Veterano marcado se aposentou');
 select teste.afirmar((select tipo = 'auxiliar_tecnico' and temporadas = 4 and bonus_overall = 2 and posicao is not null

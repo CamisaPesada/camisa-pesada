@@ -94,6 +94,11 @@ export function preparosDoJogoLocal(base: BaseTemporadaLocal, partidaId: string,
     aberto,
     rivalFormacao: secreto && !aberto ? null : rival.formacao,
     rituaisUsados: meuId ? ritualUsado(base, meuId, p.temporada, partidaId) : [],
+    // Mesma regra do banco: o proprio plano sempre; o do rival so com a bola rolando
+    pranchetas: {
+      mandante: aberto || mandante.id === meuId ? { prancheta: mandante.prancheta ?? null, treino: mandante.treino ?? null } : null,
+      visitante: aberto || visitante.id === meuId ? { prancheta: visitante.prancheta ?? null, treino: visitante.treino ?? null } : null,
+    },
   }
 }
 

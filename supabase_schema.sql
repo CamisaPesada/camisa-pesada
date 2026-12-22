@@ -5062,6 +5062,12 @@ begin
     'mandante', v_m,
     'visitante', v_v,
     'aberto', v_aberto,
+    -- Prancheta e treino: o proprio sempre; o do rival so com a bola rolando (os dois navegadores
+    -- montam o jogo igual)
+    'pranchetas', (select jsonb_object_agg(case when c.id = v_p.mandante_id then 'mandante' else 'visitante' end,
+                                           jsonb_build_object('prancheta', c.prancheta, 'treino', c.treino))
+                   from public.clubes c
+                   where c.id in (v_p.mandante_id, v_p.visitante_id) and (v_aberto or c.id = v_meu)),
     'rival_formacao', case when v_secreto and not v_aberto then null
                            else coalesce(v_rival.prancheta ->> 'formacao', v_rival.formacao) end,
     'rituais_usados', coalesce((select jsonb_agg(x.ritual) from public.partida_preparos x
@@ -5440,6 +5446,21 @@ select
 from public.ligas l
 left join public.perfis p on p.id = l.criador_id;
 
+-- Prancheta e treino do proprio clube (a coluna nao e legivel direto; ver as permissoes da tabela)
+create or replace function public.minhas_pranchetas(p_liga uuid)
+returns jsonb
+language sql
+stable
+security definer
+set search_path = public
+as $$
+  select coalesce(jsonb_object_agg(c.id, jsonb_build_object('prancheta', c.prancheta, 'treino', c.treino)), '{}'::jsonb)
+  from public.clubes c
+  where c.liga_id = p_liga and c.dono_id = auth.uid() and auth.uid() is not null;
+$$;
+revoke all on function public.minhas_pranchetas(uuid) from public, anon;
+grant execute on function public.minhas_pranchetas(uuid) to authenticated;
+
 -- ---------------------------------------------------------------------
 -- 13. ROW LEVEL SECURITY (RLS)
 -- ---------------------------------------------------------------------
@@ -5479,9 +5500,25 @@ create policy perfis_edicao on public.perfis for update to authenticated
 -- security definer (RPC) que validam as regras no servidor. Por isso nao existem
 -- policies de UPDATE em ligas, clubes e jogadores. (Bug catalogado em 2026-12-14.)
 
--- ligas: qualquer logado le; o criador cria (sempre em lobby) e so apaga enquanto em lobby
+-- Leitura por liga (auditoria de 2026-12-22): cada um ve so as ligas em que esta (criador ou dono de
+-- clube) e as que estao no lobby (para escolher a vaga). Ligas, clubes e jogadores de outras ligas em
+-- andamento ficam fora do alcance de quem nao joga nelas.
+create or replace function public.liga_visivel(p_liga uuid)
+returns boolean
+language sql
+stable
+security definer
+set search_path = public
+as $$
+  select exists (select 1 from public.ligas l where l.id = p_liga and l.status = 'lobby')
+      or public.eh_membro_liga(p_liga);
+$$;
+revoke all on function public.liga_visivel(uuid) from public, anon;
+grant execute on function public.liga_visivel(uuid) to authenticated;
+
+-- ligas: le quem esta nela ou se ainda esta no lobby; o criador cria (sempre em lobby) e so apaga enquanto em lobby
 drop policy if exists ligas_leitura on public.ligas;
-create policy ligas_leitura on public.ligas for select to authenticated using (true);
+create policy ligas_leitura on public.ligas for select to authenticated using (public.liga_visivel(id));
 drop policy if exists ligas_criacao on public.ligas;
 create policy ligas_criacao on public.ligas for insert to authenticated
   with check (criador_id = auth.uid() and status = 'lobby' and temporada_atual = 1 and rodada_atual = 0);
@@ -5495,7 +5532,7 @@ create policy ligas_exclusao on public.ligas for delete to authenticated
 -- src/lib/estadio/clubesReais.ts, decisao do dono em 2026-12-15). Quem assume a vaga de um clube real
 -- volta ao nivel 1 (assumir_vaga). Assumir uma vaga e feito pela RPC assumir_vaga.
 drop policy if exists clubes_leitura on public.clubes;
-create policy clubes_leitura on public.clubes for select to authenticated using (true);
+create policy clubes_leitura on public.clubes for select to authenticated using (public.liga_visivel(liga_id));
 drop policy if exists clubes_criacao on public.clubes;
 create policy clubes_criacao on public.clubes for insert to authenticated
   with check (
@@ -5510,7 +5547,7 @@ drop policy if exists clubes_edicao on public.clubes;
 
 -- jogadores: o criador importa e apaga atletas LIVRES enquanto a liga esta no lobby
 drop policy if exists jogadores_leitura on public.jogadores;
-create policy jogadores_leitura on public.jogadores for select to authenticated using (true);
+create policy jogadores_leitura on public.jogadores for select to authenticated using (public.liga_visivel(liga_id));
 drop policy if exists jogadores_criacao on public.jogadores;
 create policy jogadores_criacao on public.jogadores for insert to authenticated
   with check (public.liga_em_lobby_do_criador(liga_id) and clube_id is null);
@@ -5527,7 +5564,7 @@ create policy interesses_leitura on public.mercado_interesses for select to auth
 drop policy if exists interesses_criacao on public.mercado_interesses;
 drop policy if exists interesses_exclusao on public.mercado_interesses;
 
--- Demais tabelas da liga: SOMENTE leitura para logados. A escrita sera feita pelas
+-- Demais tabelas da liga: SOMENTE leitura para quem joga nela. A escrita sera feita pelas
 -- funcoes RPC de cada marco (mercado, leilao, partidas, temporadas), nunca direto.
 do $$
 declare
@@ -5540,7 +5577,7 @@ begin
     'rodadas_sala', 'rodada_prontos', 'transferencias_ia'
   ] loop
     execute format('drop policy if exists %I on public.%I', t || '_leitura', t);
-    execute format('create policy %I on public.%I for select to authenticated using (true)', t || '_leitura', t);
+    execute format('create policy %I on public.%I for select to authenticated using (public.eh_membro_liga(liga_id))', t || '_leitura', t);
     execute format('drop policy if exists %I on public.%I', t || '_escrita', t);
   end loop;
 end;
@@ -5728,7 +5765,7 @@ grant all on all tables in schema public to service_role;
 
 -- Leitura para quem esta logado (a RLS filtra o que e secreto)
 grant select on
-  public.perfis, public.ligas, public.clubes, public.jogadores,
+  public.perfis, public.ligas, public.jogadores,
   public.mercado_rodadas, public.mercado_interesses, public.mercado_confirmacoes,
   public.leiloes, public.leilao_lances, public.propostas_troca, public.peneiras_base,
   public.partidas, public.classificacao, public.extrato_financeiro, public.rivalidades,
@@ -5736,6 +5773,20 @@ grant select on
   public.leiloes_divida, public.rodadas_sala, public.rodada_prontos, public.ligas_resumo,
   public.transferencias_ia
 to authenticated;
+
+-- clubes: todas as colunas, MENOS a Prancheta e o treino (o plano de jogo e segredo ate o apito; o
+-- tecnico le o proprio por minhas_pranchetas e o do rival chega em preparos_do_jogo quando a bola
+-- rola). A lista sai do proprio banco: coluna nova ja nasce legivel.
+do $$
+declare
+  v_colunas text;
+begin
+  select string_agg(quote_ident(column_name), ', ' order by ordinal_position) into v_colunas
+  from information_schema.columns
+  where table_schema = 'public' and table_name = 'clubes' and column_name not in ('prancheta', 'treino');
+  execute format('grant select (%s) on public.clubes to authenticated', v_colunas);
+end;
+$$;
 
 -- Escrita direta somente onde existe policy de INSERT/DELETE (montagem do lobby).
 -- Interesses do mercado, lances e todo UPDATE: so por RPC.
