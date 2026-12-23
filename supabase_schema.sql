@@ -5824,4 +5824,8 @@ begin
 end;
 $$;
 
+-- O Supabase (PostgREST) guarda a lista de tabelas e funcoes em memoria: avisa para ler de novo,
+-- senao a funcao nova fica "nao encontrada" pelo site ate a proxima recarga (bug de 2026-12-23)
+notify pgrst, 'reload schema';
+
 -- Fim do schema. Se aparecer "Success. No rows returned", deu tudo certo!

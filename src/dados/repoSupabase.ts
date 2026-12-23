@@ -494,7 +494,8 @@ function erroAmigavel(erro: PostgrestError | Error | { message: string }): Error
     return new Error('Sem conexão com o Supabase. Confira a internet e se o projeto não está pausado (painel > Restore project).')
   }
   if (/relation .* does not exist|could not find the (table|function)/i.test(msg)) {
-    return new Error('Tabelas não encontradas. Rode o arquivo supabase_schema.sql no SQL Editor do Supabase.')
+    // O nome do que faltou ajuda a saber qual parte do SQL nao rodou
+    return new Error(`Tabelas não encontradas. Rode o arquivo supabase_schema.sql no SQL Editor do Supabase. (${msg})`)
   }
   if (/row-level security/i.test(msg)) {
     return new Error('Permissão negada pelo banco (RLS). Apenas o dono da liga pode fazer isso.')
