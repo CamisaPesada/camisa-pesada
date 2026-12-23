@@ -666,3 +666,8 @@
 * Sintoma: "Permissão negada pelo banco (RLS)" ao clicar em Criar a liga, logo depois da parte 1 do SQL de leitura por liga.
 * Causa Raiz: o site cria a liga com `insert(...).select('*')`, e o Postgres confere a regra de LEITURA na linha devolvida. A regra chamava `liga_visivel(id)`, que procura a liga com uma consulta propria; essa consulta ainda nao enxerga a linha que nasce no mesmo comando, entao a liga nova parecia invisivel.
 * Regra Preventiva: regra de leitura de tabela em que o site faz `insert ... select` olha as colunas da PROPRIA linha (`status`, `criador_id`) direto na policy, sem depender so de funcao que consulta a mesma tabela. Teste de banco faz o insert com `returning` como usuario comum (teste_regras.sql).
+
+### [2026-12-23] - Funcao nova "nao encontrada" pelo site depois do SQL
+* Sintoma: logo depois do merge da leitura por liga, abrir a liga no site principal mostrava "Tabelas não encontradas. Rode o arquivo supabase_schema.sql", mesmo com o esquema completo rodado.
+* Causa Raiz: o site passou a chamar a funcao nova `minhas_pranchetas`; o PostgREST do Supabase guarda a lista de funcoes em memoria e o schema nao pedia para ele ler de novo. A mensagem amigavel tambem escondia o nome do que faltava.
+* Regra Preventiva: o `supabase_schema.sql` termina com `notify pgrst, 'reload schema';` e todo SQL avulso entregue ao dono que cria funcao ou tabela termina com a mesma linha. A mensagem de "nao encontrada" mostra o texto original do banco.
