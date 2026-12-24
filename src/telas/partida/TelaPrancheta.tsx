@@ -1,6 +1,7 @@
 // Tela 5: Prancheta Tatica. 3 planos (A comeca o jogo; B e C entram pelo tecnico ou pelo Auxiliar),
 // instrucoes com o efeito em numeros, leitura do plano (pontos fortes e riscos), Capitao & Batedores
-// e as regras do Auxiliar Tecnico. Clique em dois jogadores para trocar (no campinho ou no banco).
+// e as regras do Auxiliar Tecnico. Clique em dois jogadores, ou arraste um ate o outro, para trocar
+// (no campinho ou nas listas); titular por reserva abre a comparacao "Sai x Entra" antes de valer.
 import { MarcaJogo } from '../../componentes/Marca'
 import { ArrowLeft, Cross, Play, RotateCcw, ShieldAlert, Sparkles, UserCog } from 'lucide-react'
 import { useMemo, useState } from 'react'
@@ -26,22 +27,26 @@ import { som } from '../../lib/som'
 import { condicaoDe, motivoFora, REGRAS_CONDICAO } from '../../lib/temporada/condicao'
 import { NOME_POSICAO, type Clube } from '../../tipos/dominio'
 import { PosicaoComLado, SeloLado } from '../../componentes/SeloLado'
+import { useArrastar, type PropsPeca } from '../../contexto/useArrastar'
+import { CompararTroca } from './CompararTroca'
 
 interface PropsCampinho {
   titulares: readonly JogadorPartida[]
   tatica: Tatica
   planoA: boolean
   selecionado: string | null
-  aoClicar: (id: string) => void
+  /** Props de cada vaga para clicar e arrastar. */
+  peca: (id: string) => PropsPeca
+  arrastando: string | null
 }
 
-function CampinhoTatico({ titulares, tatica, planoA, selecionado, aoClicar }: PropsCampinho) {
+function CampinhoTatico({ titulares, tatica, planoA, selecionado, peca, arrastando }: PropsCampinho) {
   // Nos planos B e C o mesmo time e redistribuido na formacao do plano
   const alocados = planoA
     ? FORMACOES[tatica.formacao].map((vaga, i) => ({ jogador: titulares[i], vaga }))
     : realocar(titulares, FORMACOES[tatica.formacao])
   return (
-    <div className="campinho-pixel aspect-[4/5] w-full" aria-label={`Campinho ${tatica.formacao}`}>
+    <div className="campinho-pixel aspect-[4/5] w-full touch-none select-none" aria-label={`Campinho ${tatica.formacao}`}>
       <div className="campinho-area-topo" aria-hidden />
       {alocados.map(({ jogador: j, vaga }, i) => {
         if (!j) return null
@@ -52,9 +57,9 @@ function CampinhoTatico({ titulares, tatica, planoA, selecionado, aoClicar }: Pr
           <button
             key={`${tatica.formacao}-${i}`}
             type="button"
-            className={`vaga-campinho flex flex-col items-center border-2 px-0.5 py-0.5 text-center ${COR_FAMILIARIDADE[fam]} ${escolhido ? 'outline outline-4 outline-ouro-vivo' : ''}`}
+            className={`vaga-campinho flex cursor-grab flex-col items-center border-2 px-0.5 py-0.5 text-center ${COR_FAMILIARIDADE[fam]} ${escolhido ? 'outline outline-4 outline-ouro-vivo' : ''} ${arrastando === j.id ? 'opacity-40' : ''}`}
             style={{ left: `${vaga.x}%`, top: `${vaga.y}%` }}
-            onClick={() => aoClicar(j.id)}
+            {...peca(j.id)}
             aria-pressed={escolhido}
             aria-label={`${vaga.posicao}: ${j.nome}, força ${forca} (${NOME_FAMILIARIDADE[fam]})`}
             title={`${j.nome} • ${NOME_POSICAO[j.posicao]} jogando de ${NOME_POSICAO[vaga.posicao]} • ${NOME_FAMILIARIDADE[fam]}`}
@@ -218,6 +223,7 @@ function Conteudo({ clube, elencoBase, avisos, semVirada }: { clube: Clube; elen
   const [prancheta, salvar] = usePrancheta(clube)
   const [plano, setPlano] = useState(0)
   const [selecionado, setSelecionado] = useState<string | null>(null)
+  const [troca, setTroca] = useState<{ sai: string; entra: string } | null>(null)
   const elenco = useMemo(() => completarComABase(clube.id, elencoBase), [clube.id, elencoBase])
   const { titulares, reservas } = titularesDaPrancheta(elenco, prancheta)
   const tatica = prancheta.planos[plano]
@@ -246,32 +252,71 @@ function Conteudo({ clube, elencoBase, avisos, semVirada }: { clube: Clube; elen
     salvar({ ...prancheta, planos, titulares: ids })
   }
 
-  const clicar = (id: string) => {
-    if (!selecionado) {
-      setSelecionado(id)
-      return
-    }
-    if (selecionado === id) {
-      setSelecionado(null)
-      return
-    }
-    const ids = titulares.map((j) => j.id)
-    const a = ids.indexOf(selecionado)
-    const b = ids.indexOf(id)
-    if (a >= 0 && b >= 0) [ids[a], ids[b]] = [ids[b], ids[a]]
-    else if (a >= 0) ids[a] = id
-    else if (b >= 0) ids[b] = selecionado
-    else {
-      setSelecionado(id)
-      return
-    }
+  const aplicar = (ids: string[]) => {
     som.clique()
     salvar({ ...prancheta, titulares: ids })
     setSelecionado(null)
   }
 
+  // Titular com titular troca na hora; titular com reserva abre o "Sai x Entra"; reserva com reserva so escolhe
+  const trocar = (de: string, para: string) => {
+    const ids = titulares.map((j) => j.id)
+    const a = ids.indexOf(de)
+    const b = ids.indexOf(para)
+    if (a >= 0 && b >= 0) {
+      ;[ids[a], ids[b]] = [ids[b], ids[a]]
+      aplicar(ids)
+      return
+    }
+    if (a < 0 && b < 0) {
+      setSelecionado(para)
+      return
+    }
+    setTroca(a >= 0 ? { sai: de, entra: para } : { sai: para, entra: de })
+    setSelecionado(null)
+  }
+
+  const clicar = (id: string) => {
+    if (!selecionado) setSelecionado(id)
+    else if (selecionado === id) setSelecionado(null)
+    else trocar(selecionado, id)
+  }
+
+  const { peca, arrasto } = useArrastar(trocar)
+  const pecaDaLista = (id: string) => peca(id, clicar, false)
+  const pecaDoCampo = (id: string) => peca(id, clicar)
+
+  // A troca preparada: a vaga e onde o reserva vai jogar (no Plano A, a do titular que sai)
+  const idsComTroca = troca ? titulares.map((j) => (j.id === troca.sai ? troca.entra : j.id)) : null
+  const jogadorSai = troca ? titulares.find((j) => j.id === troca.sai) : undefined
+  const jogadorEntra = troca ? reservas.find((j) => j.id === troca.entra) : undefined
+  const vagaDaTroca = (() => {
+    if (!troca || !idsComTroca) return null
+    const novos = idsComTroca.map((id) => (id === troca.entra ? jogadorEntra : titulares.find((j) => j.id === id))).filter((j): j is JogadorPartida => j !== undefined)
+    const alocados = plano === 0 ? FORMACOES[tatica.formacao].map((vaga, i) => ({ jogador: novos[i], vaga })) : realocar(novos, FORMACOES[tatica.formacao])
+    return alocados.find((x) => x.jogador?.id === troca.entra)?.vaga.posicao ?? null
+  })()
+  const nomeArrastado = arrasto ? elenco.find((j) => j.id === arrasto.id)?.nome ?? '' : ''
+
   return (
     <div className="space-y-4">
+      {troca && jogadorSai && jogadorEntra && vagaDaTroca && idsComTroca && (
+        <CompararTroca
+          sai={jogadorSai}
+          entra={jogadorEntra}
+          vaga={vagaDaTroca}
+          aoCancelar={() => setTroca(null)}
+          aoConfirmar={() => {
+            aplicar(idsComTroca)
+            setTroca(null)
+          }}
+        />
+      )}
+      {arrasto && (
+        <div className="pointer-events-none fixed z-50 -translate-x-1/2 -translate-y-1/2 border-2 border-sombra bg-ouro-vivo px-2 py-0.5 font-texto text-[12px] font-extrabold text-sombra shadow-lg" style={{ left: arrasto.x, top: arrasto.y }} aria-hidden>
+          {nomeCurto(nomeArrastado)}
+        </div>
+      )}
       <nav className="flex flex-wrap gap-1" role="tablist" aria-label="Planos">
         {NOME_PLANO.map((n, i) => (
           <button key={n} type="button" role="tab" aria-selected={plano === i} className="aba-pixel" onClick={() => setPlano(i)}>
@@ -304,19 +349,19 @@ function Conteudo({ clube, elencoBase, avisos, semVirada }: { clube: Clube; elen
               <RotateCcw size={12} strokeWidth={3} /> Auto-escalar
             </button>
           </div>
-          <CampinhoTatico titulares={titulares} tatica={tatica} planoA={plano === 0} selecionado={selecionado} aoClicar={clicar} />
+          <CampinhoTatico titulares={titulares} tatica={tatica} planoA={plano === 0} selecionado={selecionado} peca={pecaDoCampo} arrastando={arrasto?.id ?? null} />
           <p className="mt-1 font-texto text-[12px] text-apagado">
             {plano === 0
-              ? 'Clique num jogador para ver a ficha e em outro para trocar os dois. O número é a força NA VAGA: borda azul = competente, amarela = improvisado, vermelha = fora de posição.'
+              ? 'Clique num jogador para ver a ficha e em outro para trocar os dois, ou arraste um até o outro (nas listas, pela alça ⋮ no celular). Titular por reserva mostra a comparação antes de valer. O número é a força NA VAGA: borda azul = competente, amarela = improvisado, vermelha = fora de posição.'
               : 'Nos planos B e C o mesmo time se reorganiza na formação do plano.'}
           </p>
           {escolhido && (
             <div className="mt-2">
-              <PainelDoJogador linha={escolhido} olheiro={clube.arquetipo === 'olheiro'} semVirada={semVirada} aoFechar={() => setSelecionado(null)} dica="Clique em outro jogador (no campinho ou na lista) para trocar os dois de lugar." />
+              <PainelDoJogador linha={escolhido} olheiro={clube.arquetipo === 'olheiro'} semVirada={semVirada} aoFechar={() => setSelecionado(null)} dica="Clique em outro jogador (no campinho ou na lista), ou arraste, para trocar os dois de lugar." />
             </div>
           )}
-          <ListaDoElenco titulo="Titulares" linhas={linhasTitulares.map((l) => ({ ...l, energia: l.jogador.energia }))} selecionado={selecionado} aoClicar={clicar} comEnergia olheiro={clube.arquetipo === 'olheiro'} />
-          <ListaDoElenco titulo="Banco" linhas={reservas.map((j) => ({ jogador: j, vaga: null, energia: j.energia }))} selecionado={selecionado} aoClicar={clicar} comEnergia olheiro={clube.arquetipo === 'olheiro'} />
+          <ListaDoElenco titulo="Titulares" linhas={linhasTitulares.map((l) => ({ ...l, energia: l.jogador.energia }))} selecionado={selecionado} aoClicar={clicar} peca={pecaDaLista} arrastando={arrasto?.id ?? null} comEnergia olheiro={clube.arquetipo === 'olheiro'} />
+          <ListaDoElenco titulo="Banco" linhas={reservas.map((j) => ({ jogador: j, vaga: null, energia: j.energia }))} selecionado={selecionado} aoClicar={clicar} peca={pecaDaLista} arrastando={arrasto?.id ?? null} comEnergia olheiro={clube.arquetipo === 'olheiro'} />
           {avisos.length > 0 && (
             <section className="mt-3 border-t-4 border-sombra pt-2" aria-label="Departamento médico e cartões">
               <h3 className="titulo-pixel flex items-center gap-1 text-[20px]">

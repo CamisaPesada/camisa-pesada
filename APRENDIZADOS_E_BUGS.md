@@ -671,3 +671,8 @@
 * Sintoma: logo depois do merge da leitura por liga, abrir a liga no site principal mostrava "Tabelas não encontradas. Rode o arquivo supabase_schema.sql", mesmo com o esquema completo rodado.
 * Causa Raiz: o site passou a chamar a funcao nova `minhas_pranchetas`; o PostgREST do Supabase guarda a lista de funcoes em memoria e o schema nao pedia para ele ler de novo. A mensagem amigavel tambem escondia o nome do que faltava.
 * Regra Preventiva: o `supabase_schema.sql` termina com `notify pgrst, 'reload schema';` e todo SQL avulso entregue ao dono que cria funcao ou tabela termina com a mesma linha. A mensagem de "nao encontrada" mostra o texto original do banco.
+
+### [2026-12-23] - Arrastar do banco ate o campinho nao alcancava o alvo
+* Sintoma: no teste automatico, arrastar um reserva da lista do Banco ate uma vaga do campinho nao fazia nada: o campinho ficava fora da tela (a lista e longa) e, depois de rolar, o alvo ficava embaixo do cabecalho grudado no topo.
+* Causa Raiz: o arrasto so solta no elemento que esta debaixo do ponteiro (`elementFromPoint`); sem rolagem durante o arrasto, o alvo longe nunca aparece, e o que fica embaixo do cabecalho fixo nao e alcancavel.
+* Regra Preventiva: todo arrastar e soltar em pagina comprida rola a pagina sozinho perto da borda (`useArrastar`, faixa de 60 px); teste e2e de arrasto leva o alvo para longe das bordas (cabecalho) antes de soltar.
