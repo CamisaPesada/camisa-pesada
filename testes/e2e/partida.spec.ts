@@ -56,7 +56,12 @@ test('prancheta tática e amistoso ao vivo até o pós-jogo (com pênaltis se em
       await page.mouse.move(b.x + b.width / 2, b.y < 150 ? 5 : alto - 5, { steps: 2 })
       b = (await para.boundingBox())!
     }
+    // Tira o ponteiro da borda (a rolagem para), espera assentar e mede o alvo de novo antes de soltar
+    await page.mouse.move(b.x + b.width / 2, alto / 2, { steps: 2 })
+    await page.waitForTimeout(150)
+    b = (await para.boundingBox())!
     await page.mouse.move(b.x + b.width / 2, b.y + b.height / 2, { steps: 8 })
+    await expect.poll(() => page.evaluate(([x, y]) => document.elementFromPoint(x, y)?.closest('[data-solta]') !== null, [b.x + b.width / 2, b.y + b.height / 2])).toBe(true)
     await page.mouse.up()
   }
   const reservaPrancheta = page.getByRole('region', { name: 'Banco', exact: true }).getByRole('button').first()
