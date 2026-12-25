@@ -3,7 +3,7 @@
 // tombando de face, quica duas vezes com a sombra na mesa, amassa ao tocar e para no numero de verdade (o
 // mesmo da seed; nada muda no jogo). Saiu na faixa: borda dourada e faiscas; nao saiu: balanca de "nao".
 // Pixel art em SVG com quinas retas, vermelho-rubi com numero branco, igual no Modo Dia e no Modo Noite.
-import { useEffect, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { FIM_MS, numeroDePassagem, PARADA_MS, quadroDoDado } from '../lib/dado'
 import { acertou, type RolagemD100 } from '../lib/motor/eventosEspeciais'
 import { som } from '../lib/som'
@@ -159,24 +159,39 @@ export function DadoD100({ rolagem, rolar = false, tamanho = 44, esperando = fal
   )
 }
 
-/** Sem toque, o dado rola sozinho depois deste tempo (nada fica escondido de quem nao clicou). */
-export const ROLA_SOZINHO_MS = 8000
-
 type Momento = 'esperando' | 'rolando' | 'revelado'
+
+interface PropsMesa extends Props {
+  texto: string
+  /** Ja rolado antes (F5): aparece revelado. */
+  jaRolado?: boolean
+  /** Pedido de fora para rolar (o botao do apito tambem rola o dado). */
+  rolarAgora?: boolean
+  aoRolar?: () => void
+  aoRevelar?: () => void
+}
 
 /**
  * Dado + a frase da mesa ("d100: 27 ... sai com 1 a 33"). Com `rolar`, o dado espera o toque do tecnico
- * (pedido do dono em 2026-12-25: "clicar pra rolar, so estetico"): o numero ja veio da seed, o toque so
- * solta a animacao. O resultado escrito aparece quando o dado para.
+ * (pedido do dono em 2026-12-25: "para o usuario ver o resultado do sorteio, ele precisa clicar no dado
+ * antes"): o numero ja veio da seed, o toque so solta a animacao e o resultado escrito aparece quando o
+ * dado para.
  */
-export function RolagemNaMesa({ rolagem, rolar = false, texto, tamanho = 36 }: Props & { texto: string }) {
+export function RolagemNaMesa({ rolagem, rolar = false, texto, tamanho = 36, jaRolado = false, rolarAgora = false, aoRolar, aoRevelar }: PropsMesa) {
   const ok = acertou(rolagem)
-  const [momento, setMomento] = useState<Momento>(rolar ? 'esperando' : 'revelado')
-  // Rola sozinho se ninguem tocar; revela quando o dado para (na hora com "reduzir movimento")
+  const [momentoGuardado, setMomento] = useState<Momento>(rolar && !jaRolado ? 'esperando' : 'revelado')
+  const momento: Momento = momentoGuardado === 'esperando' && rolarAgora ? 'rolando' : momentoGuardado
+  const avisos = useRef({ aoRevelar })
   useEffect(() => {
-    if (momento === 'revelado') return
-    const espera = momento === 'esperando' ? ROLA_SOZINHO_MS : semMovimento() ? 0 : PARADA_MS
-    const id = window.setTimeout(() => setMomento(momento === 'esperando' ? 'rolando' : 'revelado'), espera)
+    avisos.current = { aoRevelar }
+  }, [aoRevelar])
+  // So rola com o toque; revela quando o dado para (na hora com "reduzir movimento")
+  useEffect(() => {
+    if (momento !== 'rolando') return
+    const id = window.setTimeout(() => {
+      setMomento('revelado')
+      avisos.current.aoRevelar?.()
+    }, semMovimento() ? 0 : PARADA_MS)
     return () => window.clearTimeout(id)
   }, [momento])
 
@@ -184,7 +199,10 @@ export function RolagemNaMesa({ rolagem, rolar = false, texto, tamanho = 36 }: P
     momento === 'esperando' ? (
       <button
         type="button"
-        onClick={() => setMomento('rolando')}
+        onClick={() => {
+          setMomento('rolando')
+          aoRolar?.()
+        }}
         className="shrink-0 cursor-pointer rounded-sm outline-offset-2 transition-transform hover:scale-110 focus-visible:outline-2 focus-visible:outline-ouro active:scale-95"
         aria-label={`Rolar o dado d100 (precisa de ${rolagem.de} a ${rolagem.ate})`}
       >

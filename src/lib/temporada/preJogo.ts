@@ -179,7 +179,7 @@ const ATRIBUTOS_IDOLO: readonly AtributoVisivel[] = ['passeCurto', 'finalizacao'
 /** Dados rolados na mesa antes do apito (so mostram; o jogo ja esta decidido pela seed). */
 export interface RolagensDoPreJogo {
   /** Carta de estrada do visitante (null: jogo perto, sem viagem). */
-  estrada: { sigla: string; rolagem: RolagemD100; carta: string | null } | null
+  estrada: { sigla: string; rolagem: RolagemD100; carta: string | null; /** O aviso da carta em `avisos` (a tela esconde ate o dado ser rolado). */ aviso: string | null } | null
   /** O d100 do Evento Aleatorio de Partida (null: nenhum evento neste jogo). */
   evento: RolagemD100 | null
 }
@@ -217,12 +217,13 @@ export function aplicarPreJogo(times: readonly [TimePartida, TimePartida], ctx: 
     novos[1].moral = limitar(novos[1].moral + TRANSPORTES[transporte].moral)
     const carta = cartaDeEstrada(d.seed, novos[1].clubeId, d.km)
     const ev = carta?.evento ?? null
-    if (carta) rolagens.estrada = { sigla: novos[1].sigla, rolagem: carta.rolagem, carta: ev?.titulo ?? null }
-    if (ev) {
+    const aviso = ev ? `${novos[1].sigla} na estrada — ${ev.titulo}: ${ev.texto}` : null
+    if (carta) rolagens.estrada = { sigla: novos[1].sigla, rolagem: carta.rolagem, carta: ev?.titulo ?? null, aviso }
+    if (ev && aviso) {
       if (ev.energia) todos(1, (j) => ajustarEnergia(j, ev.energia))
       novos[1].moral = limitar(novos[1].moral + ev.moral)
       novos[1].entrosamento = limitar(novos[1].entrosamento + ev.entrosamento)
-      avisos.push(`${novos[1].sigla} na estrada — ${ev.titulo}: ${ev.texto}`)
+      avisos.push(aviso)
     }
   }
   // Rituais

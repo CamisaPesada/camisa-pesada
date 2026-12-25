@@ -4,7 +4,7 @@
 // Antes do apito inicial vale a Sala da Rodada: com mais de um tecnico na rodada, todos clicam em
 // "Estou pronto" e os jogos comecam juntos (sozinho, o clique em "Comecar o jogo" ja basta).
 import { ArrowLeft, CheckCircle2, Flame, Play, RotateCcw } from 'lucide-react'
-import { useCallback, useEffect, useState } from 'react'
+import { type RefObject, useCallback, useEffect, useRef, useState } from 'react'
 import { Carregando } from '../../componentes/Carregando'
 import { RolagemNaMesa } from '../../componentes/DadoD100'
 import { EscudoPixel } from '../../componentes/EscudoPixel'
@@ -96,6 +96,15 @@ function JogoOficialMontado({ partida, todas, clubes, meu, jogadores, fichas, ex
       rotulo: rotuloComIda(partida, todas, clubes),
     }
   })
+  // Carta de estrada: o tecnico rola o d100 para ver o efeito, e so depois o apito libera
+  const chaveDado = `camisapesada_dado_estrada_${partida.id}`
+  const [estradaRevelada, setEstradaRevelada] = useState(() => !montado.rolagens.estrada || dadoJaRolado(chaveDado))
+  const [pediuDado, setPediuDado] = useState(false)
+  const caixaDosAvisos = useRef<HTMLUListElement>(null)
+  const revelarEstrada = useCallback(() => {
+    guardarDadoRolado(chaveDado)
+    setEstradaRevelada(true)
+  }, [chaveDado])
   const [contas] = useState(() => {
     if (semFinancas) return null
     const salarios = jogadores.filter((j) => j.clubeId === meu.id).map((j) => j.salario)
@@ -164,9 +173,18 @@ function JogoOficialMontado({ partida, todas, clubes, meu, jogadores, fichas, ex
     )
   }
   const sincronia = amigos && entrada && 'ok' in entrada ? { repo, partidaId: partida.id, inicial: entrada.ok } : undefined
+  const estrada = montado.rolagens.estrada
   return (
     <>
-      <AvisosDoPreJogo avisos={montado.avisos} estrada={montado.rolagens.estrada} />
+      <AvisosDoPreJogo
+        caixaRef={caixaDosAvisos}
+        avisos={montado.avisos}
+        estrada={estrada}
+        revelada={estradaRevelada}
+        rolarAgora={pediuDado}
+        aoRolar={() => setPediuDado(true)}
+        aoRevelar={revelarEstrada}
+      />
       <AoVivo
       times={montado.times}
       ctx={montado.ctx}
@@ -184,26 +202,73 @@ function JogoOficialMontado({ partida, todas, clubes, meu, jogadores, fichas, ex
       semVirada={semFinancas}
       rolagemDoEvento={montado.rolagens.evento}
       aoGolNaTela={avisarGol}
+      antesDoApito={
+        estrada && !estradaRevelada
+          ? {
+              sigla: estrada.sigla,
+              rolando: pediuDado,
+              aoRolar: () => {
+                setPediuDado(true)
+                caixaDosAvisos.current?.scrollIntoView({ behavior: 'smooth', block: 'center' })
+              },
+            }
+          : null
+      }
     />
     </>
   )
 }
 
-/** O que aconteceu antes do apito: classico, carta de estrada (com o dado da mesa), rituais e coletiva. */
-function AvisosDoPreJogo({ avisos, estrada }: { avisos: readonly string[]; estrada: RolagensDoPreJogo['estrada'] }) {
-  if (avisos.length === 0 && !estrada) return null
+/** Guarda na aba que o dado da estrada desta partida ja foi rolado (o F5 nao pede de novo). */
+function dadoJaRolado(chave: string): boolean {
+  try {
+    return sessionStorage.getItem(chave) === '1'
+  } catch {
+    return false
+  }
+}
+
+function guardarDadoRolado(chave: string): void {
+  try {
+    sessionStorage.setItem(chave, '1')
+  } catch {
+    // Navegador sem armazenamento: depois de um F5 antes do apito o dado pede o toque de novo
+  }
+}
+
+interface PropsAvisos {
+  caixaRef: RefObject<HTMLUListElement | null>
+  avisos: readonly string[]
+  estrada: RolagensDoPreJogo['estrada']
+  revelada: boolean
+  rolarAgora: boolean
+  aoRolar: () => void
+  aoRevelar: () => void
+}
+
+/**
+ * O que aconteceu antes do apito: classico, carta de estrada (com o dado da mesa), rituais e coletiva.
+ * A carta so aparece depois que o tecnico rola o dado (pedido do dono em 2026-12-25); ate la o apito espera.
+ */
+function AvisosDoPreJogo({ caixaRef, avisos, estrada, revelada, rolarAgora, aoRolar, aoRevelar }: PropsAvisos) {
+  const visiveis = revelada || !estrada?.aviso ? avisos : avisos.filter((a) => a !== estrada.aviso)
+  if (visiveis.length === 0 && !estrada) return null
   return (
-    <ul className="caixa-rpg aparecer-devagar space-y-1 !py-2 font-texto text-[14px]">
+    <ul ref={caixaRef} className="caixa-rpg aparecer-devagar space-y-1 !py-2 font-texto text-[14px]">
       {estrada && (
         <li>
           <RolagemNaMesa
             rolagem={estrada.rolagem}
             rolar
+            jaRolado={revelada}
+            rolarAgora={rolarAgora}
+            aoRolar={aoRolar}
+            aoRevelar={aoRevelar}
             texto={estrada.carta ? `na estrada do ${estrada.sigla}: carta tirada (sai com 1 a ${estrada.rolagem.ate}).` : `na estrada do ${estrada.sigla}: viagem tranquila (carta só com 1 a ${estrada.rolagem.ate}).`}
           />
         </li>
       )}
-      {avisos.map((a) => (
+      {visiveis.map((a) => (
         <li key={a} className={`flex items-start gap-2 ${a.startsWith('CLÁSSICO') ? 'font-bold text-perigo' : ''}`}>
           <Flame size={14} strokeWidth={3} className="mt-0.5 shrink-0" /> {a}
         </li>

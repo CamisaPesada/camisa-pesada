@@ -1,7 +1,7 @@
 // Tela 6: Partida ao vivo (amistoso contra um clube da liga). Placar de TV, campo animado, narracao,
 // painel dos 11, cartas, Vestiario no intervalo, duelo de penaltis e Pos-jogo. Roda no navegador
 // (o motor e deterministico pela seed da URL); amistoso nao grava nada no banco.
-import { ArrowLeft, BarChart3, Cloud, CloudFog, CloudRain, CloudSun, CloudLightning, Moon, Pause, Play, Radar, RotateCcw, Sun, Users, Video } from 'lucide-react'
+import { ArrowLeft, BarChart3, Cloud, Dices, CloudFog, CloudRain, CloudSun, CloudLightning, Moon, Pause, Play, Radar, RotateCcw, Sun, Users, Video } from 'lucide-react'
 import { formatarDinheiro } from '../../lib/formatacao'
 import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
 import { Carregando } from '../../componentes/Carregando'
@@ -206,6 +206,8 @@ interface PropsAoVivo {
   rolagemDoEvento?: RolagemD100 | null
   /** Cada gol que aparece na tela (placar ja com ele): o jogo oficial avisa o Plantao dos amigos. */
   aoGolNaTela?: (placar: [number, number], lado: Lado, minuto: number, jogadorId: string | null) => void
+  /** Dado da carta de estrada ainda nao rolado: o apito espera o tecnico rolar e ver o efeito. */
+  antesDoApito?: { sigla: string; rolando: boolean; aoRolar: () => void } | null
 }
 
 function OrdemBatedores({ ordem, nomes, aoConfirmar }: { ordem: readonly string[]; nomes: ReadonlyMap<string, string>; aoConfirmar: (o: string[]) => void }) {
@@ -287,7 +289,7 @@ function PlacarDisputa({ disputa, siglas, cores, nomes, humano }: { disputa: Dis
   )
 }
 
-export function AoVivo({ times, clubes, uniformes, ctx, chave, humano, aoSair, aoRevanche, aoNovoJogo, rotulo = 'Amistoso', soAssistir = false, ritmoFixo = false, aoTerminar, rodapePosJogo, sincronia, publico, semVirada = false, rolagemDoEvento = null, aoGolNaTela }: PropsAoVivo) {
+export function AoVivo({ times, clubes, uniformes, ctx, chave, humano, aoSair, aoRevanche, aoNovoJogo, rotulo = 'Amistoso', soAssistir = false, ritmoFixo = false, aoTerminar, rodapePosJogo, sincronia, publico, semVirada = false, rolagemDoEvento = null, aoGolNaTela, antesDoApito = null }: PropsAoVivo) {
   const [trocasAbertas, setTrocasAbertas] = useState(false)
   const [revelando, setRevelando] = useState<Evento | null>(null)
   const [ordemEntregue, setOrdemEntregue] = useState(false)
@@ -628,9 +630,18 @@ export function AoVivo({ times, clubes, uniformes, ctx, chave, humano, aoSair, a
                           ? `${efeitoDoClima(ctx.clima)} Vale 3 pontos! Os dois técnicos comandam ao vivo: o jogo começa quando os dois entrarem em campo.`
                         : `${efeitoDoClima(ctx.clima)} Vale 3 pontos!`}
                 </p>
-                <button type="button" className="botao-pixel verde grande pulso-pixel" onClick={() => jogo.avancar()}>
-                  <Play size={16} strokeWidth={3} /> {ctx.soPenaltis ? 'Para a marca da cal' : 'Apito inicial'}
-                </button>
+                {antesDoApito ? (
+                  <>
+                    <p className="font-texto text-[13px] font-bold text-ouro-vivo">Antes do apito, a mesa rola o d100 da estrada do {antesDoApito.sigla}.</p>
+                    <button type="button" className="botao-pixel grande pulso-pixel" onClick={antesDoApito.aoRolar} disabled={antesDoApito.rolando}>
+                      <Dices size={16} strokeWidth={3} /> {antesDoApito.rolando ? 'Rolando o dado...' : 'Rolar o dado da estrada'}
+                    </button>
+                  </>
+                ) : (
+                  <button type="button" className="botao-pixel verde grande pulso-pixel" onClick={() => jogo.avancar()}>
+                    <Play size={16} strokeWidth={3} /> {ctx.soPenaltis ? 'Para a marca da cal' : 'Apito inicial'}
+                  </button>
+                )}
               </div>
             )}
             {pendencia?.tipo === 'apagao' && (

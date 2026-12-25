@@ -70,7 +70,22 @@ test('temporada: jogo oficial ao vivo vale pontos, a rodada fecha sozinha e a ta
   await expect(page).toHaveURL(/#\/jogo\//)
   await expect(page.getByText('Série C • Rodada 1').first()).toBeVisible()
   await expect(page.getByText('Vale 3 pontos!')).toBeVisible()
-  await page.getByRole('button', { name: /Apito inicial/ }).click()
+  // Carta de estrada (quando o jogo tem viagem): o apito so libera depois de rolar o d100, e o efeito so
+  // aparece depois do dado parar
+  const apito = page.getByRole('button', { name: /Apito inicial/ })
+  const rolarDado = page.getByRole('button', { name: 'Rolar o dado da estrada' })
+  await expect(apito.or(rolarDado)).toBeVisible()
+  if (await rolarDado.isVisible()) {
+    await expect(apito).toHaveCount(0)
+    await expect(page.getByText(/na estrada — /)).toHaveCount(0)
+    await expect(page.getByText(/^d100: \d+/)).toHaveCount(0)
+    await captura(page, 'dado-estrada-antes')
+    await rolarDado.click()
+    await expect(page.getByText(/^d100: \d+/)).toBeVisible()
+    await expect(apito).toBeVisible()
+    await captura(page, 'dado-estrada-depois')
+  }
+  await apito.click()
   await transmissaoNoAr(page, null)
   await page.getByRole('group', { name: 'Velocidade' }).getByRole('button', { name: 'Turbo' }).click()
   const pos = await jogarAteOFim(page)
