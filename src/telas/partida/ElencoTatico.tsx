@@ -1,7 +1,8 @@
 // Elenco com os atributos na Prancheta (e na Prancheta ao vivo): ao lado de cada nome, os 3 atributos
 // que mais pesam na funcao do jogador; clicando, a ficha completa aparece no painel (os 6 principais,
 // a forca em cada posicao e a bola parada) para o tecnico decidir quem entra e onde.
-import { X } from 'lucide-react'
+import { GripVertical, X } from 'lucide-react'
+import type { PropsPeca } from '../../contexto/useArrastar'
 import { BarraPixel } from '../../componentes/BarraPixel'
 import { NOME_FAMILIARIDADE, familiaridade } from '../../lib/motor/jogador'
 import { forcaNaVaga } from '../../lib/motor/partida'
@@ -45,9 +46,13 @@ interface PropsLista {
   comEnergia?: boolean
   /** O tecnico e o Olheiro: ve os tracos na hora. */
   olheiro?: boolean
+  /** Arrastar e soltar (Prancheta): props de cada linha; sem isso, so o clique. */
+  peca?: (id: string) => PropsPeca
+  /** Id de quem esta sendo arrastado (fica apagado na lista). */
+  arrastando?: string | null
 }
 
-export function ListaDoElenco({ titulo, linhas, selecionado, aoClicar, comEnergia = false, olheiro = false }: PropsLista) {
+export function ListaDoElenco({ titulo, linhas, selecionado, aoClicar, comEnergia = false, olheiro = false, peca, arrastando = null }: PropsLista) {
   return (
     <section aria-label={titulo}>
       <h3 className="titulo-pixel mt-3 text-[20px]">
@@ -66,12 +71,17 @@ export function ListaDoElenco({ titulo, linhas, selecionado, aoClicar, comEnergi
               <button
                 type="button"
                 disabled={saiu}
-                className={`flex w-full items-center gap-1.5 border-2 px-1 py-0.5 text-left font-texto text-[13px] disabled:opacity-50 ${escolhido ? 'border-ouro-vivo bg-ouro-vivo/25' : 'border-sombra bg-painel'}`}
-                onClick={() => aoClicar(j.id)}
+                className={`flex w-full items-center gap-1.5 border-2 px-1 py-0.5 text-left font-texto text-[13px] disabled:opacity-50 ${escolhido ? 'border-ouro-vivo bg-ouro-vivo/25' : 'border-sombra bg-painel'} ${peca ? 'cursor-grab select-none' : ''} ${arrastando === j.id ? 'opacity-40' : ''}`}
+                {...(peca && !saiu ? peca(j.id) : { onClick: () => aoClicar(j.id) })}
                 aria-pressed={escolhido}
                 aria-label={`${j.nome}, ${NOME_POSICAO[j.posicao]}${vaga ? ` jogando de ${NOME_POSICAO[vaga]}` : ''}, força ${forca}`}
                 title={`${j.nome} • ${r.nomeFuncao}${vaga && vaga !== j.posicao ? ` • de ${NOME_POSICAO[vaga]} (${NOME_FAMILIARIDADE[fam]})` : ''}`}
               >
+                {peca && (
+                  <span data-alca className="-my-0.5 -ml-1 flex shrink-0 touch-none self-stretch items-center px-0.5 text-apagado" aria-hidden title="Segure e arraste">
+                    <GripVertical size={14} />
+                  </span>
+                )}
                 <span className="w-[4.1rem] shrink-0 font-extrabold"><PosicaoComLado posicao={vaga ?? j.posicao} realId={j.realId} /></span>
                 <span className="min-w-0 flex-1 truncate">
                   {j.nome}

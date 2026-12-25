@@ -40,6 +40,51 @@ test('prancheta tática e amistoso ao vivo até o pós-jogo (com pênaltis se em
   // Salvo no navegador: sobrevive ao F5
   await page.reload()
   await expect(page.getByLabel('Campinho 4-3-3')).toBeVisible()
+  // Arrastar: reserva ate uma vaga abre o "Sai x Entra"; titular ate titular troca na hora
+  const campoPrancheta = page.getByLabel('Campinho 4-3-3')
+  // Segura, arrasta ate a borda (a pagina rola sozinha ate o alvo aparecer) e solta em cima dele
+  const arrastar = async (de: import('@playwright/test').Locator, para: import('@playwright/test').Locator) => {
+    await de.scrollIntoViewIfNeeded()
+    const a = (await de.boundingBox())!
+    await page.mouse.move(a.x + a.width / 2, a.y + a.height / 2)
+    await page.mouse.down()
+    await page.mouse.move(a.x + a.width / 2 + 10, a.y + a.height / 2 + 10, { steps: 3 })
+    const alto = page.viewportSize()!.height
+    let b = (await para.boundingBox())!
+    // Longe das bordas (o cabecalho fica grudado no topo)
+    for (let i = 0; i < 200 && (b.y < 150 || b.y + b.height > alto - 80); i++) {
+      await page.mouse.move(b.x + b.width / 2, b.y < 150 ? 5 : alto - 5, { steps: 2 })
+      b = (await para.boundingBox())!
+    }
+    // Tira o ponteiro da borda (a rolagem para), espera assentar e mede o alvo de novo antes de soltar
+    await page.mouse.move(b.x + b.width / 2, alto / 2, { steps: 2 })
+    await page.waitForTimeout(150)
+    b = (await para.boundingBox())!
+    await page.mouse.move(b.x + b.width / 2, b.y + b.height / 2, { steps: 8 })
+    await expect.poll(() => page.evaluate(([x, y]) => document.elementFromPoint(x, y)?.closest('[data-solta]') !== null, [b.x + b.width / 2, b.y + b.height / 2])).toBe(true)
+    await page.mouse.up()
+  }
+  const reservaPrancheta = page.getByRole('region', { name: 'Banco', exact: true }).getByRole('button').first()
+  const nomeReservaPrancheta = (await reservaPrancheta.getAttribute('aria-label'))!.split(',')[0]
+  const atacante = campoPrancheta.getByRole('button', { name: /^ATA:/ }).first()
+  await arrastar(reservaPrancheta, atacante)
+  const janela = page.getByRole('dialog', { name: /Troca na vaga de Atacante/ })
+  await expect(janela).toContainText('NA VAGA')
+  await expect(janela.getByRole('region', { name: `Entra: ${nomeReservaPrancheta}` })).toBeVisible()
+  await expect(janela.getByRole('region', { name: 'Atributos lado a lado' }).getByRole('row')).toHaveCount(7)
+  await captura(page, 'comparar-troca')
+  await janela.getByRole('button', { name: 'Cancelar' }).click()
+  await expect(janela).toHaveCount(0)
+  await expect(page.getByRole('region', { name: 'Banco', exact: true })).toContainText(nomeReservaPrancheta)
+  await arrastar(reservaPrancheta, atacante)
+  await janela.getByRole('button', { name: 'Confirmar a troca' }).click()
+  await expect(page.getByRole('region', { name: 'Titulares', exact: true })).toContainText(nomeReservaPrancheta)
+  const goleiro = campoPrancheta.getByRole('button', { name: /^GOL:/ })
+  const nomeGoleiro = (await goleiro.getAttribute('aria-label'))!.split(',')[0].replace('GOL: ', '')
+  await arrastar(goleiro, campoPrancheta.getByRole('button', { name: /^ZAG:/ }).first())
+  await expect(page.getByRole('dialog')).toHaveCount(0)
+  await expect(campoPrancheta.getByRole('button', { name: new RegExp(`^ZAG: ${nomeGoleiro},`) })).toBeVisible()
+  await page.getByRole('button', { name: 'Auto-escalar' }).click()
 
   // Amistoso fora de casa contra o primeiro da lista
   await page.getByRole('button', { name: /Testar num amistoso/ }).click()
