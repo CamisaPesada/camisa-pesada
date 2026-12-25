@@ -22,6 +22,7 @@ import { siglaLegivel, type Retoques } from '../../lib/editorEscudo'
 import { LISTA_MOLDURAS, LISTA_PADROES_ESCUDO, LISTA_SIMBOLOS, MOLDURAS, NOMES_PADROES_ESCUDO, SIMBOLOS, type SimboloId } from '../../lib/escudo'
 import {
   bloqueioDaForja,
+  camisasComCoresDoEscudo,
   chaveRascunho,
   escudoFinal,
   escudoMontado,
@@ -148,10 +149,11 @@ function Forja({ liga, clube, clubes, perfil, aoAssinar, aoFundar }: PropsForja)
   }, [r, clube.id])
 
   const atualizar = useCallback((parcial: Partial<RascunhoForja>) => setR((atual) => ({ ...atual, ...parcial })), [])
-  const mudarEscudo = (parcial: Partial<EscolhasEscudo>) => setR((atual) => ({ ...atual, escudo: { ...atual.escudo, ...parcial } }))
+  // As camisas que o tecnico ainda nao mexeu acompanham as cores do escudo
+  const mudarEscudo = (parcial: Partial<EscolhasEscudo>) => setR((atual) => camisasComCoresDoEscudo({ ...atual, escudo: { ...atual.escudo, ...parcial } }))
   const mudarRetoques = useCallback((retoques: Retoques) => setR((atual) => ({ ...atual, retoques })), [])
-  const mudarTitular = useCallback((titular: Uniforme) => setR((atual) => ({ ...atual, titular })), [])
-  const mudarReserva = useCallback((reserva: Uniforme) => setR((atual) => ({ ...atual, reserva })), [])
+  const mudarTitular = useCallback((titular: Uniforme) => setR((atual) => ({ ...atual, titular, camisasMexidas: { ...atual.camisasMexidas, titular: true } })), [])
+  const mudarReserva = useCallback((reserva: Uniforme) => setR((atual) => ({ ...atual, reserva, camisasMexidas: { ...atual.camisasMexidas, reserva: true } })), [])
   const coresEscudo: [string, string, string] = [PALETA_RETRO[r.escudo.primaria], PALETA_RETRO[r.escudo.secundaria], PALETA_RETRO[r.escudo.detalhe]]
   const noEstudio = passo === PASSO_TITULAR || passo === PASSO_RESERVA
   // contrato que vale: o gravado no banco (definitivo) ou o escolhido agora no passo 8
@@ -189,7 +191,7 @@ function Forja({ liga, clube, clubes, perfil, aoAssinar, aoFundar }: PropsForja)
     som.clique()
     const v = variacao + 1
     setVariacao(v)
-    atualizar({ escudo: sortearEscolhas(liga.seed, perfil.id, v) })
+    mudarEscudo(sortearEscolhas(liga.seed, perfil.id, v))
   }
 
   const conferir = (): DadosIdentidade | null => {

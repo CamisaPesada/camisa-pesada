@@ -355,6 +355,9 @@ const PADROES_MEIO_A_MEIO: ReadonlySet<PadraoUniforme> = new Set<PadraoUniforme>
  * o visitante joga de reserva; um reserva igual ao titular nao resolve o choque.
  * Cores trocadas (vermelho e branco x branco e vermelho) so confundem nos padroes meio a meio.
  */
+/** Padroes meio a meio: com as cores trocadas, titular e reserva se confundem em campo. */
+export const ehPadraoMeioAMeio = (padrao: PadraoUniforme): boolean => PADROES_MEIO_A_MEIO.has(padrao)
+
 export function uniformesParecidos(titular: Uniforme, reserva: Uniforme): boolean {
   const [p1, s1] = titular.cores
   const [p2, s2] = reserva.cores

@@ -503,7 +503,7 @@ export function AbaLigaMapa({ clube, liga, clubes, partidas, trofeus }: Props) {
       <section className="caixa-rpg">
         <div className="mb-3 flex flex-wrap items-center gap-2">
           {DIVISOES.map((d) => (
-            <button key={d} type="button" className="aba-pixel !border-b-4" aria-pressed={divisao === d} onClick={() => setDivisao(d)}>
+            <button key={d} type="button" className="aba-pixel" aria-pressed={divisao === d} onClick={() => setDivisao(d)}>
               Série {d}
             </button>
           ))}

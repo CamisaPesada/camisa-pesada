@@ -4,6 +4,7 @@ import { decodificarEscudo, gerarEscudo, TAMANHO_ESCUDO } from './escudo'
 import { pintarPixel, RETOQUES_VAZIOS } from './editorEscudo'
 import {
   bloqueioDaForja,
+  camisasComCoresDoEscudo,
   escudoFinal,
   escudoMontado,
   identidadeDoRascunho,
@@ -21,6 +22,8 @@ import {
   type RascunhoForja,
 } from './forja'
 import { problemaNaIdentidade } from './identidadeClube'
+import { PALETA_RETRO } from './paleta'
+import { uniformesParecidos } from './uniforme'
 
 const vaga = {
   id: 'c1', ligaId: 'l1', donoId: null, donoApelido: null, ehIa: true, divisao: 'C', vaga: 24, realId: 'real-x', forcaReal: 50,
@@ -100,6 +103,48 @@ describe('Escudo do rascunho', () => {
     expect(sortearEscolhas(1, 'p', 0)).toEqual(sortearEscolhas(1, 'p', 0))
     const varios = new Set(Array.from({ length: 8 }, (_, i) => JSON.stringify(sortearEscolhas(1, 'p', i))))
     expect(varios.size).toBeGreaterThan(4)
+  })
+})
+
+describe('Camisas nas cores do escudo', () => {
+  const cor = (i: number) => PALETA_RETRO[i]
+
+  it('a vaga nova abre com a titular na primaria/secundaria e a reserva invertida', () => {
+    for (let s = 1; s <= 40; s++) {
+      const r = rascunhoInicial({ ...ctx, seedLiga: s, clube: vaga })
+      const { primaria: p, secundaria: sec, detalhe: d } = r.escudo
+      expect(r.titular.cores).toEqual([cor(p), cor(sec), cor(d)])
+      expect(r.reserva.cores).toEqual([cor(sec), cor(p), cor(d)])
+      expect(r.camisasMexidas).toEqual({ titular: false, reserva: false })
+      // Nunca abre o Estudio com o aviso de "parecidas" so por causa da inversao
+      expect(uniformesParecidos(r.titular, r.reserva)).toBe(false)
+    }
+  })
+
+  it('trocar as cores do escudo repinta so as camisas que o tecnico nao mexeu', () => {
+    const r = rascunhoInicial({ ...ctx, clube: vaga })
+    const novo = camisasComCoresDoEscudo({ ...r, escudo: { ...r.escudo, primaria: 4, secundaria: 1, detalhe: 8 } })
+    expect(novo.titular.cores).toEqual([cor(4), cor(1), cor(8)])
+    expect(novo.reserva.cores).toEqual([cor(1), cor(4), cor(8)])
+    const mexida = { ...r, titular: { ...r.titular, cores: [cor(12), cor(12), cor(12)] as [string, string, string] }, camisasMexidas: { titular: true, reserva: false } }
+    const depois = camisasComCoresDoEscudo({ ...mexida, escudo: { ...r.escudo, primaria: 4, secundaria: 1, detalhe: 8 } })
+    expect(depois.titular).toEqual(mexida.titular)
+    expect(depois.reserva.cores).toEqual([cor(1), cor(4), cor(8)])
+  })
+
+  it('clube ja fundado nunca tem as camisas repintadas', () => {
+    const t = { padrao: 'listras_verticais', cores: ['#111111', '#222222', '#333333'], gola: 'redonda', manga: 'curta', patrocinio: 'X' } as const
+    const fundado = { ...vaga, donoId: 'p1', forjaConcluida: true, uniformeTitular: { ...t, cores: [...t.cores] }, uniformeReserva: { ...t, cores: [...t.cores] } } as unknown as Clube
+    const r = rascunhoInicial({ ...ctx, clube: fundado })
+    expect(r.titular.cores).toEqual(['#111111', '#222222', '#333333'])
+    expect(r.camisasMexidas).toEqual({ titular: true, reserva: true })
+  })
+
+  it('rascunho de antes desta mudanca: quem ja passou pelo Estudio fica com as camisas que tem', () => {
+    const r = rascunhoInicial({ ...ctx, clube: vaga })
+    const { camisasMexidas: _c, ...antigo } = r
+    expect(lerRascunho(JSON.stringify({ ...antigo, passo: PASSO_RESERVA + 1 }), r)?.camisasMexidas).toEqual({ titular: true, reserva: true })
+    expect(lerRascunho(JSON.stringify({ ...antigo, passo: 2 }), r)?.camisasMexidas).toEqual({ titular: false, reserva: false })
   })
 })
 

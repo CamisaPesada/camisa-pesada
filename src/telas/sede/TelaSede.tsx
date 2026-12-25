@@ -91,7 +91,7 @@ export function TelaSede({ ligaId, aba }: { ligaId: string; aba: AbaSede }) {
           >
             <ArrowLeft size={12} strokeWidth={3} /> Lobby
           </button>
-          <nav className="flex flex-wrap gap-1" role="tablist" aria-label="Menu da sede">
+          <nav className="abas-coladas flex flex-wrap gap-1" role="tablist" aria-label="Menu da sede">
             {abas.map(([id, nome]) => (
               <button
                 key={id}

@@ -106,7 +106,7 @@ export function AbaEstadioCaixa({ clube, liga, elenco }: { clube: Clube; liga: L
         <p className="mb-4 font-texto text-[14px] text-apagado">
           {NOME_NIVEL_ESTADIO[nivelGeral]} • {formatarNumero(CAPACIDADE_ARQUIBANCADA[clube.estadio.arquibancada])} lugares
         </p>
-        <div className="mb-3 flex flex-wrap gap-2" role="group" aria-label="Vista do estádio">
+        <div className="abas-coladas flex flex-wrap gap-1" role="group" aria-label="Vista do estádio">
           {VISTAS_ESTADIO.map((v) => (
             <button key={v} type="button" className="aba-pixel" aria-pressed={vista === v} onClick={() => escolherVista(v)}>
               {NOME_VISTA[v].letra}. {NOME_VISTA[v].nome}
