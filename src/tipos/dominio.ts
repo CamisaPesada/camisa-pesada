@@ -199,6 +199,8 @@ export interface Clube {
   rodadasNoVermelho: number
   moral: number
   entrosamento: number
+  /** So no modo local: jogadores que chegaram desde a ultima rodada fechada (no banco: coluna chegadas_janela, que o site nao le). */
+  chegadasJanela?: number
   formacao: string
   postura: string
   mantoSagrado: boolean

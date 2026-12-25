@@ -133,6 +133,8 @@ describe('fim de temporada no modo local', () => {
     expect(c(b, 'LAN').divisao).toBe('C')
     expect(c(b, 'LAN').caixa).toBe(caixaLan - Math.round((caixaLan * 0.3) / 50_000) * 50_000)
     expect(c(b, 'LAN').moral).toBe(30)
+    // Temporada nova: a moral dos outros volta a 70
+    expect(b.clubes.filter((x) => x.id !== 'LAN' && x.moral !== 70)).toHaveLength(0)
     expect(b.extrato!.some((e) => e.clubeId === 'LAN' && e.tipo === 'castigo')).toBe(true)
     // Aposentadorias e envelhecimento
     const ids = new Set(b.jogadores.map((j) => j.id))

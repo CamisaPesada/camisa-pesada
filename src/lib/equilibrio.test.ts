@@ -11,6 +11,7 @@ import { treinarNaRodada, treinoDaIA, treinoInicial } from './motor/planoDeJogo'
 import { jogoRapido, type TimeRapido } from './motor/rapido'
 import { melhorResposta, TATICA_PADRAO, type Tatica } from './motor/tatica'
 import type { TimePartida } from './motor/tipos'
+import { ENTROSAMENTO } from './temporada/entrosamento'
 import { criarRng, hashSeed } from './prng'
 
 // ------------------------------------------------------------------ 1. quanto vale um tecnico bom
@@ -24,10 +25,11 @@ function timeDoTecnicoBom(forca: number): TimePartida {
   }
   let treino = treinoInicial()
   for (let i = 0; i < 12; i++) treino = treinarNaRodada(treino, tatica, null)
-  return { ...timeDeTeste('BOM', forca, { tatica, moral: 85, entrosamento: 70 }), treino }
+  // Entrosamento: 40 no fechar do Mercado + 4 por rodada (ENTROSAMENTO); 80 depois de 10 rodadas
+  return { ...timeDeTeste('BOM', forca, { tatica, moral: 82, entrosamento: 80 }), treino }
 }
 /** Mesmo elenco, sem as escolhas: plano padrao, treino de IA, moral e entrosamento medios. */
-const timeSemTecnico = (sigla: string, forca: number): TimePartida => ({ ...timeDeTeste(sigla, forca), treino: treinoDaIA(TATICA_PADRAO) })
+const timeSemTecnico = (sigla: string, forca: number): TimePartida => ({ ...timeDeTeste(sigla, forca, { entrosamento: ENTROSAMENTO.ia }), treino: treinoDaIA(TATICA_PADRAO) })
 
 /** Pontos por jogo do primeiro time (metade dos jogos em casa, metade fora), sempre com as mesmas seeds. */
 function pontosPorJogo(meu: TimePartida, rival: TimePartida, jogos: number): number {

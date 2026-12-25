@@ -26,6 +26,7 @@ import {
 } from '../lib/mercado'
 import type { Clube, Divisao, EstadoMercado, Jogador, LanceLeilao, LeilaoMercado, Liga, Partida, Posicao, RodadaMercado } from '../tipos/dominio'
 import { gerarId } from './repositorio'
+import { ENTROSAMENTO } from '../lib/temporada/entrosamento'
 import { gerarCalendario } from './temporadaLocal'
 
 export interface MercadoLocal {
@@ -166,6 +167,8 @@ function fechar(base: BaseMercadoLocal, liga: Liga): void {
     if (j) j.clubeId = clubeId
   }
   for (const r of mercadoDe(base).rodadas) if (r.ligaId === liga.id) r.status = 'concluida'
+  // Time recem-montado no leilao: o clube de tecnico comeca com o entrosamento inicial
+  for (const c of base.clubes) if (c.ligaId === liga.id && c.donoId) { c.entrosamento = ENTROSAMENTO.inicioTecnico; c.chegadasJanela = 0 }
   liga.status = 'temporada'
   // Com o Mercado fechado, o calendario nasce e a rodada 1 comeca (temporada_gerar_calendario no banco)
   gerarCalendario(base, liga)

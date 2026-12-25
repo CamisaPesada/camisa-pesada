@@ -1,7 +1,9 @@
 import { describe, expect, it } from 'vitest'
 import { jogadorParaPartida, montarTime, titularesDaPrancheta, PRANCHETA_PADRAO } from '../motor/amistoso'
 import { simularPartida } from '../motor/partida'
-import { aplicarCondicaoDaRodada, CONDICAO_INICIAL, condicaoDepoisDaRodada, condicaoDoMotor, condicaoValida, motivoFora, rodadasDeLesao } from './condicao'
+import { aplicarCondicaoDaRodada, CONDICAO_INICIAL, condicaoDepoisDaRodada, condicaoDoMotor, condicaoDoRapido, condicaoValida, GASTO_RAPIDO, gastoNoJogoRapido, motivoFora, REGRAS_CONDICAO, rodadasDeLesao } from './condicao'
+import { trocasParaPoupar } from '../motor/escalacao'
+import { timeDeTeste } from '../motor/paraTestes'
 import { contextoDoAmistoso } from '../motor/amistoso'
 import type { Clube, Jogador, Posicao, Uniforme } from '../../tipos/dominio'
 
@@ -17,9 +19,9 @@ function elencoDeTeste(clubeId: string): Jogador[] {
 describe('condicao entre as rodadas', () => {
   it('recupera energia pelo CT & DM', () => {
     const jogou = { id: 'a', energia: 50, amarelos: 0, vermelho: false, lesao: 0 }
-    expect(condicaoDepoisDaRodada(CONDICAO_INICIAL, jogou, true, 1, null).energia).toBe(80)
+    expect(condicaoDepoisDaRodada(CONDICAO_INICIAL, jogou, true, 1, null).energia).toBe(85)
     expect(condicaoDepoisDaRodada(CONDICAO_INICIAL, jogou, true, 5, null).energia).toBe(100)
-    expect(condicaoDepoisDaRodada({ ...CONDICAO_INICIAL, energia: 40 }, null, true, 3, null).energia).toBe(80)
+    expect(condicaoDepoisDaRodada({ ...CONDICAO_INICIAL, energia: 40 }, null, true, 3, null).energia).toBe(82)
   })
 
   it('3 amarelos suspendem 1 jogo e o vermelho tambem', () => {
@@ -74,7 +76,7 @@ describe('condicao entre as rodadas', () => {
     for (const c of condicao) {
       const j = jogadores.find((x) => x.id === c.id)
       if (!j) continue
-      expect(j.energia).toBe(Math.min(100, c.energia + 30))
+      expect(j.energia).toBe(Math.min(100, c.energia + 35))
     }
   })
 
@@ -100,5 +102,46 @@ describe('condicao entre as rodadas', () => {
     fora.suspensoRodadas = 1
     expect(jogadorParaPartida(fora, fichas, 'amistoso').indisponivel).toBeUndefined()
     expect(jogadorParaPartida(fora, fichas, 'oficial').indisponivel).toBe(true)
+  })
+})
+
+describe('cansaco do IA x IA e poupar cansados (revisao de 2026-12-25)', () => {
+  it('a formula rapida gasta a energia medida no motor: goleiro pouco, linha pela Resistencia', () => {
+    const base = timeDeTeste('RAP', 65).titulares
+    const gol = base.find((j) => j.posicao === 'GOL')!
+    const linha = base.find((j) => j.posicao !== 'GOL')!
+    expect(gastoNoJogoRapido(gol)).toBe(GASTO_RAPIDO.goleiro)
+    expect(gastoNoJogoRapido({ ...linha, ficha: { ...linha.ficha, resistencia: 60 } })).toBe(44)
+    expect(gastoNoJogoRapido({ ...linha, ficha: { ...linha.ficha, resistencia: 90 } })).toBe(30)
+    const c = condicaoDoRapido({ cartoes: [{ jogadorId: linha.id, tipo: 'amarelo' }], lesoes: [{ jogadorId: gol.id, rodadas: 2 }] }, base)
+    expect(condicaoValida(c)).toBe(true)
+    expect(c.find((x) => x.id === linha.id)).toMatchObject({ amarelos: 1, vermelho: false })
+    expect(c.find((x) => x.id === gol.id)).toMatchObject({ lesao: 2, energia: 100 - GASTO_RAPIDO.goleiro })
+  })
+
+  it('o titular cansado sai para o descansado da mesma posicao; sem reserva na posicao, ele joga', () => {
+    const t = timeDeTeste('POU', 65)
+    const formacao = t.planos[0].formacao
+    const cansado = { ...t.titulares[10], energia: 60 }
+    const outroCansado = { ...t.titulares[1], energia: 60 }
+    const titulares = t.titulares.map((j, i) => (i === 10 ? cansado : i === 1 ? outroCansado : j))
+    const reservaAta = { ...t.titulares[10], id: 'POU-ATA-R', energia: 100 }
+    const trocas = trocasParaPoupar(titulares, formacao, [...titulares, reservaAta])
+    expect(trocas).toHaveLength(1)
+    expect(trocas[0]).toMatchObject({ vaga: 10, sai: { id: cansado.id }, entra: { id: 'POU-ATA-R' } })
+  })
+
+  it('com CT nivel 1 o titular que joga tudo cai ~9 por rodada e descansa 1 rodada a cada 4 ou 5', () => {
+    let energia = 100
+    let jogos = 0
+    let folgas = 0
+    for (let r = 0; r < 20; r++) {
+      const joga = energia >= 70
+      if (joga) jogos++
+      else folgas++
+      energia = Math.min(100, (joga ? energia - 44 : energia) + REGRAS_CONDICAO.recuperacaoPorCT[1])
+    }
+    expect(jogos).toBeGreaterThanOrEqual(15)
+    expect(folgas).toBeGreaterThanOrEqual(3)
   })
 })

@@ -56,6 +56,56 @@ export function escalarNaFormacao(elenco: readonly JogadorDisponivel[], formacao
   return { titulares: escalados, reservas, total }
 }
 
+/**
+ * Poupar cansados (revisao de 2026-12-25, pedido do dono depois da auditoria: antes a IA nunca cansava e o
+ * tecnico entrava numa espiral de energia). Abaixo de 70 de energia o titular sai para o reserva descansado
+ * mais forte da MESMA posicao da vaga; sem reserva descansado na posicao, ele joga. A IA usa sempre; o
+ * Auxiliar usa no "Deixar o Auxiliar jogar"; na Prancheta e o botao "Poupar cansados" (o tecnico decide).
+ */
+export const ENERGIA_PARA_POUPAR = 70
+
+export function trocasParaPoupar(
+  titulares: readonly JogadorPartida[],
+  formacao: Formacao,
+  candidatos: readonly JogadorDisponivel[],
+): Array<{ vaga: number; sai: JogadorPartida; entra: JogadorPartida }> {
+  const vagas = FORMACOES[formacao]
+  const naVaga = new Set(titulares.map((j) => j.id))
+  const usados = new Set<string>()
+  const trocas: Array<{ vaga: number; sai: JogadorPartida; entra: JogadorPartida }> = []
+  titulares.forEach((t, i) => {
+    const pos = vagas[i]?.posicao
+    if (!pos || t.energia >= ENERGIA_PARA_POUPAR) return
+    let melhor: JogadorPartida | null = null
+    let valor = -1
+    for (const c of candidatos) {
+      if (naVaga.has(c.id) || usados.has(c.id) || c.indisponivel || c.energia < ENERGIA_PARA_POUPAR || c.posicao !== pos) continue
+      const r = rendimento(c, pos)
+      if (r > valor || (r === valor && melhor !== null && c.id < melhor.id)) {
+        valor = r
+        melhor = c
+      }
+    }
+    if (!melhor) return
+    usados.add(melhor.id)
+    trocas.push({ vaga: i, sai: t, entra: melhor })
+  })
+  return trocas
+}
+
+/** Escalacao da IA poupando os cansados (os poupados vao para o banco). */
+export function escalarPoupando(elenco: readonly JogadorDisponivel[], formacao: Formacao): { titulares: JogadorPartida[]; reservas: JogadorPartida[]; total: number } {
+  const esc = escalarNaFormacao(elenco, formacao)
+  if (esc.titulares.length !== FORMACOES[formacao].length) return esc
+  const trocas = trocasParaPoupar(esc.titulares, formacao, elenco)
+  if (trocas.length === 0) return esc
+  const titulares = esc.titulares.map((j, i) => trocas.find((t) => t.vaga === i)?.entra ?? j)
+  const emCampo = new Set(titulares.map((j) => j.id))
+  const reservas = [...esc.reservas.filter((j) => !emCampo.has(j.id)), ...trocas.map((t) => t.sai)].slice(0, RESERVAS_NO_BANCO)
+  const vagas = FORMACOES[formacao]
+  return { titulares, reservas, total: titulares.reduce((s, j, i) => s + rendimento(j, vagas[i].posicao), 0) }
+}
+
 /** Melhor formacao para o elenco (IA): a que soma mais rendimento nos 11. */
 export function melhorFormacao(elenco: readonly JogadorDisponivel[]): Formacao {
   let melhor: Formacao = LISTA_FORMACOES[0]

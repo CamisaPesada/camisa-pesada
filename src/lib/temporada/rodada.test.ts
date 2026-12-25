@@ -35,9 +35,25 @@ describe('moral depois do jogo', () => {
     expect(moralDepoisDoJogo(70, 0, 1, 'paizao')).toBe(70 + MORAL_RESULTADO.derrota / 2)
     expect(moralDepoisDoJogo(70, 3, 1, 'paizao')).toBe(70 + MORAL_RESULTADO.vitoria)
   })
-  it('fica entre 0 e 100', () => {
-    expect(moralDepoisDoJogo(99, 1, 0, null)).toBe(100)
-    expect(moralDepoisDoJogo(2, 0, 5, null)).toBe(0)
+  it('volta 15% do caminho para 70 antes do resultado (conta inteira, igual no banco)', () => {
+    expect(moralDepoisDoJogo(100, 1, 0, null)).toBe(100 - 4 + 4)
+    expect(moralDepoisDoJogo(30, 1, 1, null)).toBe(36)
+    expect(moralDepoisDoJogo(0, 0, 5, null)).toBe(10 - 4)
+    expect(moralDepoisDoJogo(71, 1, 1, null)).toBe(71)
+  })
+  it('a liga nao racha: numa sequencia longa quem ganha fica alto e quem perde fica no meio, nunca no zero', () => {
+    let forte = 70
+    let fraco = 70
+    for (let i = 0; i < 200; i++) {
+      // forte: V V V E D | fraco: D D D E V
+      const r = i % 5
+      forte = moralDepoisDoJogo(forte, r < 3 ? 1 : r === 3 ? 0 : 0, r < 3 ? 0 : r === 3 ? 0 : 1, null)
+      fraco = moralDepoisDoJogo(fraco, r < 3 ? 0 : r === 3 ? 0 : 1, r < 3 ? 1 : r === 3 ? 0 : 0, null)
+    }
+    expect(forte).toBeGreaterThanOrEqual(76)
+    expect(forte).toBeLessThanOrEqual(90)
+    expect(fraco).toBeGreaterThanOrEqual(50)
+    expect(fraco).toBeLessThanOrEqual(64)
   })
 })
 

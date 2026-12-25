@@ -1,7 +1,9 @@
 // Condicao dos jogadores entre as rodadas (Marco 6, proposta de Claude para o dono conferir):
 // energia, lesoes e suspensoes passam de uma rodada para a outra.
 //  * Energia: o jogador termina o jogo com a energia do motor e recupera entre as rodadas pelo nivel
-//    do CT & DM (+30 no nivel 1 ate +50 no nivel 5). Quem nao jogou recupera igual.
+//    do CT & DM (+35 no nivel 1 ate +50 no nivel 5; revisao de 2026-12-25, antes +30 e o titular entrava
+//    numa espiral). Quem nao jogou recupera igual. IA x IA (formula rapida) gasta a energia de
+//    `GASTO_RAPIDO`, medida no motor completo.
 //  * Lesao: o motor sorteia quantas rodadas o lesionado fica fora; o CT & DM corta 1 rodada no nivel
 //    3 e 4 e 2 no nivel 5 (nunca abaixo de 1) e o Paizao recupera lesoes leves (ate 2 rodadas) 1
 //    rodada antes. Cada rodada que passa tira 1.
@@ -10,12 +12,13 @@
 //  * Virada de temporada: energia cheia, lesoes curadas, cartoes e suspensoes zerados.
 // O banco repete a MESMA conta em `condicao_depois_da_rodada` (supabase_schema.sql, secao 11k).
 import { jogosNoClubeAtual } from '../tracos'
-import type { ResultadoPartida } from '../motor/tipos'
+import type { ResultadoRapido } from '../motor/rapido'
+import type { JogadorPartida, ResultadoPartida } from '../motor/tipos'
 import type { Arquetipo, Clube, Jogador, Partida } from '../../tipos/dominio'
 
 export const REGRAS_CONDICAO = {
   /** Energia recuperada entre as rodadas por nivel do CT & DM (indice = nivel). */
-  recuperacaoPorCT: [30, 30, 35, 40, 45, 50] as readonly number[],
+  recuperacaoPorCT: [35, 35, 38, 42, 46, 50] as readonly number[],
   /** Rodadas a menos de lesao por nivel do CT & DM (indice = nivel). */
   lesaoMenosPorCT: [0, 0, 0, 1, 1, 2] as readonly number[],
   /** Lesao leve (Paizao recupera 1 rodada antes). */
@@ -66,6 +69,34 @@ export function condicaoDoMotor(r: ResultadoPartida): CondicaoNoJogo[] {
   return r.desempenhos
     .filter((d) => d.minutos > 0 || lesoes.has(d.id))
     .map((d) => ({ id: d.id, energia: limitar(r.energias[d.id] ?? d.energiaFinal, 0, 100), amarelos: d.vermelho ? 0 : Math.min(2, d.amarelos), vermelho: d.vermelho, lesao: limitar(lesoes.get(d.id) ?? 0, 0, 10) }))
+}
+
+/**
+ * Energia que um titular gasta nos 90 minutos da formula rapida (IA x IA). Medido no motor completo em
+ * 2026-12-25: goleiro ~15; linha ~44 com Resistencia 60 e meio ponto a menos por ponto de Resistencia.
+ */
+export const GASTO_RAPIDO = { goleiro: 15, linha: 44, resistenciaBase: 60, porResistencia: 0.5, minimo: 30, maximo: 55 } as const
+
+export function gastoNoJogoRapido(j: Pick<JogadorPartida, 'posicao' | 'ficha'>): number {
+  const G = GASTO_RAPIDO
+  if (j.posicao === 'GOL') return G.goleiro
+  return limitar(G.linha - (j.ficha.resistencia - G.resistenciaBase) * G.porResistencia, G.minimo, G.maximo)
+}
+
+/** A condicao dos titulares de um IA x IA (energia, cartoes e lesoes da formula rapida). */
+export function condicaoDoRapido(r: Pick<ResultadoRapido, 'cartoes' | 'lesoes'>, titulares: readonly JogadorPartida[]): CondicaoNoJogo[] {
+  const lesoes = new Map(r.lesoes.map((l) => [l.jogadorId, l.rodadas]))
+  return titulares.map((j) => {
+    const cartoes = r.cartoes.filter((c) => c.jogadorId === j.id)
+    const vermelho = cartoes.some((c) => c.tipo === 'vermelho')
+    return {
+      id: j.id,
+      energia: limitar(j.energia - gastoNoJogoRapido(j), 0, 100),
+      amarelos: vermelho ? 0 : Math.min(2, cartoes.filter((c) => c.tipo === 'amarelo').length),
+      vermelho,
+      lesao: limitar(lesoes.get(j.id) ?? 0, 0, 10),
+    }
+  })
 }
 
 /** A forma valida do que vem no registro (o banco confere igual em `condicao_valida`). */

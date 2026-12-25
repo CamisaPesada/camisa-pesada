@@ -272,6 +272,8 @@ select teste.afirmar(not exists (select 1 from public.clubes c, antes a where c.
 -- Serie D: LAN fica na C, perde 30% do caixa e a moral vai para 30
 select teste.afirmar((select c.divisao = 'C' and c.moral = 30 and c.caixa = a.caixa - round(a.caixa * 0.3 / 50000) * 50000
   from public.clubes c join antes a on a.id = c.id where c.sigla = 'LAN' and c.liga_id = teste.liga('FIM234')), 'Castigo da Serie D');
+select teste.afirmar(not exists (select 1 from public.clubes c where c.liga_id = teste.liga('FIM234') and c.sigla <> 'LAN' and c.moral <> 70),
+  'Temporada nova: a moral de todos volta para 70 (fora o castigo da Serie D)');
 select teste.afirmar(exists (select 1 from public.extrato_financeiro e join public.clubes c on c.id = e.clube_id where c.sigla = 'LAN' and e.tipo = 'castigo'
   and c.liga_id = teste.liga('FIM234')), 'Castigo no extrato');
 -- Aposentadorias, idade e evolucao

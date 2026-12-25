@@ -1,6 +1,7 @@
 // Manual do Cartola: regras do jogo com numeros exatos (botao "?" no topo).
 import { REGRAS_MERCADO_IA } from '../lib/mercadoIA'
-import { MORAL_RESULTADO } from '../lib/temporada/rodada'
+import { MORAL_NORMAL, MORAL_RESULTADO, MORAL_VOLTA_AO_NORMAL } from '../lib/temporada/rodada'
+import { ENTROSAMENTO } from '../lib/temporada/entrosamento'
 import { LISTA_RITUAIS, RITUAIS, custoBicho } from '../lib/temporada/preJogo'
 import { useState, type ReactNode } from 'react'
 import { MINIMO_POSICAO, RODADA_PARA_COMPLETAR, SALA_MERCADO, TEMPO_MERCADO } from '../lib/mercado'
@@ -450,7 +451,12 @@ export function ManualCartola() {
               próximo lance para os dois. Quem chega primeiro espera o outro; se o rival sumir por 45 s, o Auxiliar Técnico
               dele assume (e ele volta ao comando quando entrar de novo). Sem pausa nem aceleração. Quando o último técnico termina, a rodada fecha
               sozinha: a IA joga os outros jogos, a moral muda (vitória +{MORAL_RESULTADO.vitoria}, empate {MORAL_RESULTADO.empate},
-              derrota {MORAL_RESULTADO.derrota}; o Paizão perde só a metade) e entram cota, bilheteria e salários. O criador da
+              derrota {MORAL_RESULTADO.derrota}; o Paizão perde só a metade; antes do resultado a moral anda {MORAL_VOLTA_AO_NORMAL}% do
+              caminho de volta para {MORAL_NORMAL}, e na temporada nova todos voltam a {MORAL_NORMAL}) e entram cota, bilheteria e salários.
+              Entrosamento: o seu time começa em {ENTROSAMENTO.inicioTecnico} quando o Mercado fecha, ganha +{ENTROSAMENTO.porJogo} a cada rodada
+              jogada (até {ENTROSAMENTO.teto}) e perde {ENTROSAMENTO.porChegada} por reforço que chega com a temporada andando (a IA joga com{' '}
+              {ENTROSAMENTO.ia}). Cansaço: um jogo inteiro gasta uns 44 de energia e o CT &amp; DM devolve +35 a +50 por rodada; abaixo de 70 o
+              titular rende menos, e a Prancheta avisa e oferece &quot;Poupar cansados&quot; (a IA e o Auxiliar poupam sozinhos). O criador da
               liga pode jogar pela Prancheta os jogos de quem sumiu. Desempate na tabela: vitórias, saldo, gols pró,
               confronto direto e ordem alfabética.
             </Topico>

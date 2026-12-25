@@ -3,6 +3,7 @@
 // do navegador. Regras puras em src/lib/financas.ts (problemaNoLanceDivida e resolverLeilaoDivida).
 import { MSG_LEILAO_DIVIDA as MSG, precoMinimoLeilaoDivida, problemaNoLanceDivida, resolverLeilaoDivida } from '../lib/financas'
 import type { Clube, Jogador, LancamentoExtrato, LeilaoDividaInfo, Liga } from '../tipos/dominio'
+import { contarChegada } from '../lib/temporada/entrosamento'
 import { gerarId } from './repositorio'
 
 export interface LeilaoDividaLocal extends LeilaoDividaInfo {
@@ -59,6 +60,7 @@ export function fecharLeiloesDividaLocal(base: BaseLeilaoDividaLocal, liga: Liga
     const fim = resolverLeilaoDivida({ ...l, aberto: true }, lider?.caixa ?? 0)
     if (fim.resultado === 'vendido' && lider && jogador) {
       jogador.clubeId = lider.id
+      contarChegada(lider)
       lider.caixa -= fim.pagoPeloComprador
       lancar(lider.id, 'compra', `Leilão da dívida: ${jogador.nome}`, -fim.pagoPeloComprador)
       if (fim.diferencaParaVendedor > 0) {
