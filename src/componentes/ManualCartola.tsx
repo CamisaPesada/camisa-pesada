@@ -500,7 +500,8 @@ export function ManualCartola() {
               Fora de casa, a 100 km ou mais, o card da rodada mostra a rota no Mapa do Brasil. Ônibus: barato, -3 de
               energia (-8 acima de 800 km). Voo comercial (padrão): -2. Voo fretado: caro, sem desgaste e +5 de moral.
               O custo sai do caixa quando a rodada fecha. Em 35% das viagens sai uma carta de estrada (foguetório,
-              resenha, festa na saída, atraso, feijoada do roupeiro).
+              resenha, festa na saída, atraso, feijoada do roupeiro). Ao trocar o transporte, o ônibus (pela estrada), o
+              avião ou o jatinho (pelo ar) fazem a viagem no mapa; "Ver a viagem" repete.
             </Topico>
             <Topico titulo="Rituais (1 vez cada por temporada)">
               <ul className="space-y-1">

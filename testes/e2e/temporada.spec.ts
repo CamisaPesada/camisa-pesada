@@ -94,6 +94,29 @@ test('temporada: jogo oficial ao vivo vale pontos, a rodada fecha sozinha e a ta
   await expect(treino).toHaveAttribute('aria-pressed', 'true')
   await expect(card.getByText(/O olheiro viu o .* treinando no/)).toBeVisible()
   await captura(page, 'pre-jogo')
+  // Viagem (so quando o jogo e fora e longe): mapa de fases com o letreiro; trocar o transporte faz a viagem
+  const mapaViagem = card.locator('figure', { hasText: 'RUMO A' })
+  if (await mapaViagem.count()) {
+    await expect(mapaViagem.getByRole('img', { name: /Rota de .* km de/ })).toBeVisible()
+    const onibus = card.getByRole('button', { name: /Ônibus interestadual/ })
+    // Quem joga em casa so ve a viagem do rival (sem botoes): o "Ver a viagem" anima igual
+    if (await onibus.count()) {
+      await onibus.click()
+      await expect(onibus).toHaveAttribute('aria-pressed', 'true')
+      await expect(mapaViagem).toContainText('ÔNIBUS INTERESTADUAL')
+    } else {
+      await mapaViagem.getByRole('button', { name: 'Ver a viagem no mapa' }).click()
+    }
+    await expect(mapaViagem.getByRole('button', { name: 'Ver a viagem no mapa' })).toBeDisabled()
+    if (PASTA) await mapaViagem.screenshot({ path: `${PASTA}/viagem-andando.png` })
+    await expect(mapaViagem.getByRole('button', { name: 'Ver a viagem no mapa' })).toBeEnabled({ timeout: 6000 })
+    if (PASTA) {
+      await mapaViagem.locator('xpath=ancestor::section[1]').screenshot({ path: `${PASTA}/viagem.png` })
+      await page.setViewportSize({ width: 390, height: 844 })
+      await mapaViagem.locator('xpath=ancestor::section[1]').screenshot({ path: `${PASTA}/viagem-celular.png` })
+      await page.setViewportSize({ width: 1400, height: 900 })
+    }
+  }
 
   // Rodada 2 pelo Auxiliar (sem abrir a partida)
   await card.getByRole('button', { name: /Deixar o Auxiliar jogar/ }).click()
@@ -110,6 +133,9 @@ test('temporada: jogo oficial ao vivo vale pontos, a rodada fecha sozinha e a ta
   await expect(linhas.first().locator('td').nth(3)).toHaveText('2')
   await expect(page.getByText('Nenhum gol ainda. A bola vai rolar!')).toHaveCount(0)
   await captura(page, 'tabela')
+  const mapaLiga = page.getByRole('img', { name: /Sedes dos clubes da Série C/ })
+  await expect(mapaLiga).toBeVisible()
+  if (PASTA) await mapaLiga.locator('xpath=ancestor::section[1]').screenshot({ path: `${PASTA}/mapa-liga.png` })
   expect(erros).toEqual([])
 })
 

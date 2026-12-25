@@ -364,10 +364,37 @@ function MapaDaLiga({ clube, liga, clubes, divisao }: { clube: Clube; liga: Liga
   return (
     <section className="caixa-rpg">
       <h3 className="titulo-pixel mb-2 text-[20px] text-ouro">Mapa do Brasil {liga.copa ? '' : `• Série ${divisao}`}</h3>
-      <div className="flex flex-wrap items-start gap-3">
-        <CanvasPixel largura={MAPA_LARGURA} altura={MAPA_ALTURA} pixels={pixels} escala={3} titulo={`Sedes dos clubes${liga.copa ? ' da Copa' : ` da Série ${divisao}`} e clássicos`} />
-        <div className="min-w-[150px] flex-1 space-y-2 font-texto text-[13px]">
-          <p>Cada quadradinho é a sede de um clube, na cor da camisa. Borda amarela: o seu; borda branca: os amigos.</p>
+      <div className="flex flex-wrap items-start gap-4">
+        <div className="@container relative w-full max-w-[576px] border-4 border-sombra shadow-[4px_4px_0_var(--sombra)]">
+          <p className="titulo-pixel pointer-events-none absolute inset-x-[12%] top-[3%] truncate border-4 border-ouro-vivo bg-[#0c1438] px-2 py-0.5 text-center text-[clamp(15px,5.5cqw,28px)] leading-tight text-white shadow-[3px_3px_0_#000]" aria-hidden>
+            {liga.copa ? 'COPA' : `SÉRIE ${divisao}`}
+            {classicos.length > 0 && <span className="text-ouro-vivo"> • {classicos.length} {classicos.length === 1 ? 'CLÁSSICO' : 'CLÁSSICOS'}</span>}
+          </p>
+          <CanvasPixel largura={MAPA_LARGURA} altura={MAPA_ALTURA} pixels={pixels} escala={4} fluido className="block w-full" titulo={`Sedes dos clubes${liga.copa ? ' da Copa' : ` da Série ${divisao}`} e clássicos`} />
+        </div>
+        <div className="min-w-[180px] flex-1 space-y-2 font-texto text-[13px]">
+          <p>Cada marcador é a sede de um clube, na cor da camisa.</p>
+          <ul className="space-y-1" aria-label="Legenda do mapa">
+            <li className="flex items-center gap-2">
+              <span className="relative inline-block h-4 w-3 shrink-0" aria-hidden>
+                <span className="absolute left-0 top-0 h-full w-[2px] bg-tinta" />
+                <span className="absolute left-0 top-0 h-2.5 w-3 border-2 border-ouro-vivo" style={{ background: clube.uniformeTitular.cores[0] }} />
+              </span>
+              Seu clube (bandeira)
+            </li>
+            <li className="flex items-center gap-2">
+              <span className="inline-block h-3 w-3 shrink-0 border-2 border-white bg-celeste outline outline-1 outline-sombra" aria-hidden />
+              Clubes dos amigos (borda branca)
+            </li>
+            <li className="flex items-center gap-2">
+              <span className="inline-block h-3 w-3 shrink-0 border-2 border-tinta bg-perigo" aria-hidden />
+              Clubes da IA
+            </li>
+            <li className="flex items-center gap-2">
+              <span className="inline-block h-0 w-4 shrink-0 border-t-2 border-dashed border-perigo" aria-hidden />
+              Clássico
+            </li>
+          </ul>
           <div>
             <p className="font-extrabold text-perigo">Clássicos ({classicos.length})</p>
             {classicos.length === 0 ? (
@@ -482,7 +509,7 @@ export function AbaLigaMapa({ clube, liga, clubes, partidas, trofeus }: Props) {
           </table>
         </div>
         <p className="mt-3 font-texto text-[13px] text-apagado">
-          Nomes em azul = clubes de amigos. Desempate: vitórias, saldo, gols pró, confronto direto e ordem alfabética. O Mapa do Brasil com as sedes e os clássicos fica ao lado; a rota de cada viagem aparece no pré-jogo, no card da rodada.
+          Nomes em azul = clubes de amigos. Desempate: vitórias, saldo, gols pró, confronto direto e ordem alfabética. O Mapa do Brasil com as sedes e os clássicos fica no fim da página; a rota de cada viagem aparece no pré-jogo, no card da rodada.
         </p>
       </section>
       <div className="space-y-6">
@@ -492,13 +519,15 @@ export function AbaLigaMapa({ clube, liga, clubes, partidas, trofeus }: Props) {
             <Artilharia divisao={divisao} partidas={partidas} porId={porId} />
           </>
         )}
-        <MapaDaLiga clube={clube} liga={liga} clubes={clubes} divisao={divisao} />
         <Chaveamento divisao={divisao} partidas={partidas} porId={porId} posicao={posicao} meuId={clube.id} />
         <section className="caixa-rpg">
           <h3 className="titulo-pixel mb-2 text-[20px] text-ouro">Acesso e Rebaixamento</h3>
           <p className="font-texto text-[15px]">{regraAcessoRebaixamento()}</p>
           <HistoricoDeCampeoes trofeus={trofeus} porId={porId} liga={liga} meuId={clube.id} />
         </section>
+      </div>
+      <div className="xl:col-span-2">
+        <MapaDaLiga clube={clube} liga={liga} clubes={clubes} divisao={divisao} />
       </div>
     </div>
   )

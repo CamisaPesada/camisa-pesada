@@ -693,3 +693,8 @@
 * Causa Raiz: no realtime-js 2.x, `channel(topico)` devolve o canal JA EXISTENTE quando o topico ja esta na lista, e `removeChannel` e assincrono (o canal so sai da lista quando fecha). Dois ouvintes do mesmo topico dividem o mesmo canal.
 * Regra Preventiva: canal de broadcast compartilhado nasce uma vez por liga dentro do repositorio (`mesas` em `repoSupabase.ts`, nunca removido durante a vida da pagina) e cada tela so entra e sai da lista de ouvintes. Nunca chamar `removeChannel` num topico que outra tela pode estar usando.
 
+
+### [2026-12-25] - Teste da viagem assumia que o meu clube sempre viaja
+* Sintoma: o teste de tela do mapa da viagem passava numa execucao e travava na outra esperando o botao "Ônibus interestadual".
+* Causa Raiz: o clube do teste e sorteado; quando ele joga em casa o pre-jogo mostra a viagem do RIVAL, sem os botoes de transporte. O teste tambem procurava a secao com `locator('section', { has })` a partir do card, e o `has` relativo ao card nunca casava.
+* Regra Preventiva: teste de tela que depende de sorteio (mando, clima, evento) cobre os dois lados ou fixa a semente; para subir do elemento ate o pai use `locator('xpath=ancestor::section[1]')`.
