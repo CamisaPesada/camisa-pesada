@@ -17,6 +17,7 @@ import {
   precoCompraIA,
   precoVendaIA,
   salarioRenovado,
+  luvasDaRenovacao,
   valorDaMulta,
   type NivelPeneira,
   type PeneiraDoClube,
@@ -135,7 +136,7 @@ export function MercadoAberto({ liga, clube, clubes, jogadores }: Props) {
       )}
 
       {aba === 'contratar' && <Contratar clube={clube} jogadores={jogadores} clubesPorId={clubesPorId} emLeilao={emLeilao} enviando={enviando} pedir={pedir} />}
-      {aba === 'elenco' && <MeuElenco liga={liga} clube={clube} elenco={elenco} posicoes={posicoes} enviando={enviando} pedir={pedir} />}
+      {aba === 'elenco' && <MeuElenco liga={liga} clube={clube} clubes={clubes} elenco={elenco} posicoes={posicoes} enviando={enviando} pedir={pedir} />}
       {aba === 'multa' && <Multa liga={liga} clube={clube} jogadores={jogadores} clubesPorId={clubesPorId} enviando={enviando} pedir={pedir} />}
       {aba === 'trocas' && <Trocas liga={liga} clube={clube} clubes={clubes} jogadores={jogadores} enviando={enviando} executar={executar} />}
       {aba === 'peneira' && <Peneira liga={liga} clube={clube} enviando={enviando} executar={executar} />}
@@ -211,14 +212,16 @@ function Contratar({ clube, jogadores, clubesPorId, emLeilao, enviando, pedir }:
   )
 }
 
-function MeuElenco({ liga, clube, elenco, posicoes, enviando, pedir }: { liga: LigaResumo; clube: Clube; elenco: readonly Jogador[]; posicoes: readonly Posicao[]; enviando: boolean; pedir: (t: string, a: () => Promise<unknown>, s: string) => void }) {
+function MeuElenco({ liga, clube, clubes, elenco, posicoes, enviando, pedir }: { liga: LigaResumo; clube: Clube; clubes: readonly Clube[]; elenco: readonly Jogador[]; posicoes: readonly Posicao[]; enviando: boolean; pedir: (t: string, a: () => Promise<unknown>, s: string) => void }) {
   const { repo } = useJogo()
   const copa = liga.modo === 'copa'
+  // Maior caixa entre os clubes da IA da divisao: a venda so passa se alguem puder pagar
+  const maiorCaixaIA = Math.max(0, ...clubes.filter((c) => !c.donoId && c.divisao === clube.divisao).map((c) => c.caixa))
   return (
     <div className="caixa-rpg space-y-2">
       <p className="font-texto text-[13px] text-apagado">
         Vender para a IA rende {Math.round(REGRAS_MERCADO_ABERTO.fatorVendaIA * 100)}% do Preço Base (compra o clube da IA {copa ? 'da copa' : 'da sua divisão'} que mais precisa da posição).
-        {copa ? ' Na copa não há renovação: qualquer amigo pode pagar a multa rescisória.' : ` Renovar aumenta o salário em ${Math.round(REGRAS_MERCADO_ABERTO.aumentoRenovacao * 100)}% e protege da multa rescisória até o fim da temporada.`}
+        {copa ? ' Na copa não há renovação: qualquer amigo pode pagar a multa rescisória.' : ` A IA junta dinheiro a cada rodada (metade da cota de TV). Renovar custa luvas de ${Math.round(REGRAS_MERCADO_ABERTO.luvasRenovacao * 100)}% do valor de mercado na hora, aumenta o salário em ${Math.round(REGRAS_MERCADO_ABERTO.aumentoRenovacao * 100)}% e protege da multa rescisória até o fim da temporada.`}
       </p>
       <ul className="space-y-1">
         {elenco.map((j) => {
@@ -238,8 +241,8 @@ function MeuElenco({ liga, clube, elenco, posicoes, enviando, pedir }: { liga: L
                     type="button"
                     className="botao-pixel fantasma !px-2 !py-0.5 !text-[12px]"
                     disabled={enviando || protegido}
-                    title={protegido ? 'Já renovado nesta temporada' : `Salário vai de ${formatarDinheiro(j.salario)} para ${formatarDinheiro(salarioRenovado(j.salario))} por rodada`}
-                    onClick={() => pedir(`Renovar com ${j.nome}? O salário sobe para ${formatarDinheiro(salarioRenovado(j.salario))} por rodada e ele fica protegido da multa nesta temporada.`, () => repo.renovarContrato(j.id), `Contrato de ${j.nome} renovado!`)}
+                    title={protegido ? 'Já renovado nesta temporada' : `Luvas de ${formatarDinheiro(luvasDaRenovacao(j.valorMercado))} na hora e salário de ${formatarDinheiro(j.salario)} para ${formatarDinheiro(salarioRenovado(j.salario))} por rodada`}
+                    onClick={() => pedir(`Renovar com ${j.nome}? Você paga ${formatarDinheiro(luvasDaRenovacao(j.valorMercado))} de luvas agora, o salário sobe para ${formatarDinheiro(salarioRenovado(j.salario))} por rodada e ele fica protegido da multa nesta temporada.`, () => repo.renovarContrato(j.id), `Contrato de ${j.nome} renovado!`)}
                   >
                     <FileSignature size={12} /> Renovar
                   </button>
@@ -247,8 +250,8 @@ function MeuElenco({ liga, clube, elenco, posicoes, enviando, pedir }: { liga: L
                   <button
                     type="button"
                     className="botao-pixel !px-2 !py-0.5 !text-[12px]"
-                    disabled={enviando || !podeVender}
-                    title={podeVender ? '' : 'O elenco ficaria abaixo de 18 ou sem o mínimo da posição'}
+                    disabled={enviando || !podeVender || venda > maiorCaixaIA}
+                    title={!podeVender ? 'O elenco ficaria abaixo de 18 ou sem o mínimo da posição' : venda > maiorCaixaIA ? `Nenhum clube da IA ${copa ? 'da copa' : 'da sua divisão'} tem ${formatarDinheiro(venda)} em caixa agora (a IA junta dinheiro a cada rodada)` : ''}
                     onClick={() => pedir(`Vender ${j.nome} para a IA por ${formatarDinheiro(venda)}?`, () => repo.mercadoVender(j.id), `${j.nome} vendido por ${formatarDinheiro(venda)}.`)}
                   >
                     Vender {formatarDinheiro(venda)}

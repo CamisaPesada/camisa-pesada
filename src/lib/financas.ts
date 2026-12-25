@@ -15,6 +15,15 @@ const M = 1_000_000
 /** Cota de TV por rodada disputada (a Serie A recebe o dobro da B, que recebe o dobro da C). */
 export const COTA_TV_RODADA: Readonly<Record<Divisao, number>> = { C: 1 * M, B: 2 * M, A: 4 * M }
 
+/**
+ * Sobra do clube da IA por rodada: metade da cota de TV da divisao (a outra metade paga os salarios dele).
+ * Revisao de 2026-12-25: antes a IA so tinha o dinheiro que ganhava vendendo aos tecnicos e quase nunca
+ * podia comprar quem o tecnico queria vender. O banco repete em processar_financas_rodada.
+ */
+export function sobraDaIA(divisao: Divisao): number {
+  return COTA_TV_RODADA[divisao] / 2
+}
+
 /** Bilheteria (so nos jogos em casa) = publico maximo x ocupacao x ingresso. */
 export const OCUPACAO_ESTADIO: Readonly<Record<Divisao, number>> = { C: 0.6, B: 0.7, A: 0.8 }
 export const PRECO_INGRESSO: Readonly<Record<Divisao, number>> = { C: 30, B: 50, A: 80 }
@@ -420,7 +429,7 @@ export function previsaoDaRodada(divisao: Divisao, niveis: NivelEstadio, obra: O
 /** Grupos do extrato da temporada, na ordem em que aparecem na tela. */
 const GRUPOS_EXTRATO: ReadonlyArray<{ rotulo: string; tipos: readonly string[] }> = [
   { rotulo: 'Orçamento inicial da diretoria', tipos: ['orcamento_inicial'] },
-  { rotulo: 'Mercado (compras e vendas)', tipos: ['compra', 'venda', 'leilao', 'multa_rescisoria', 'troca'] },
+  { rotulo: 'Mercado (compras e vendas)', tipos: ['compra', 'venda', 'leilao', 'multa_rescisoria', 'troca', 'luvas'] },
   { rotulo: 'Cota de TV', tipos: ['cota_tv'] },
   { rotulo: 'Bilheteria', tipos: ['bilheteria'] },
   { rotulo: 'Premiação', tipos: ['premiacao'] },

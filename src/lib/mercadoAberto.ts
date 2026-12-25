@@ -24,6 +24,8 @@ export const REGRAS_MERCADO_ABERTO = {
   fatorCompraIA: 1.25,
   fatorVendaIA: 0.8,
   aumentoRenovacao: 0.3,
+  /** Luvas pagas na hora ao renovar (fracao do valor de mercado; revisao de 2026-12-25: antes so o salario subia e proteger o craque da multa de 2,5x saia barato). */
+  luvasRenovacao: 0.2,
   elencoMinimo: 18,
   maxJogadoresNaTroca: 5,
   maxDinheiroNaTroca: 200_000_000,
@@ -80,6 +82,11 @@ export function precoVendaIA(precoBase: number): number {
 
 export function valorDaMulta(valorMercado: number): number {
   return multaRescisoria(valorMercado)
+}
+
+/** Luvas da renovacao, pagas a vista (arredondadas a $ 50 mil, como a multa). */
+export function luvasDaRenovacao(valorMercado: number): number {
+  return arredondarDinheiro(valorMercado * REGRAS_MERCADO_ABERTO.luvasRenovacao)
 }
 
 export function salarioRenovado(salario: number): number {

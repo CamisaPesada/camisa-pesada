@@ -258,7 +258,9 @@ export function ManualCartola() {
             </Topico>
             <Topico titulo="Mercado contínuo">
               Multa rescisória ({MULTIPLICADOR_MULTA}x o valor de mercado), trocas diretas (jogador + dinheiro) e
-              Peneira da Base (1x por temporada, 3 cartas de jovens de 17 a 19 anos).
+              Peneira da Base (1x por temporada, 3 cartas de jovens de 17 a 19 anos). Renovar o contrato protege da multa
+              na temporada, mas custa luvas de 20% do valor de mercado na hora e +30% no salário. A IA junta metade da
+              cota de TV por rodada para comprar quem você vende (80% do Preço Base).
             </Topico>
             <Topico titulo="Vai e vem da IA">
               Quando a rodada fecha, os clubes da IA negociam entre si (até {REGRAS_MERCADO_IA.negociosPorRodada} negócios por rodada):
@@ -542,11 +544,13 @@ export function ManualCartola() {
               <ul className="space-y-1">
                 <li>
                   <span className="text-celeste">Arquibancadas:</span> capacidade{' '}
-                  {[1, 2, 3, 4, 5].map((n) => formatarNumero(CAPACIDADE_ARQUIBANCADA[n])).join(' / ')}.
+                  {[1, 2, 3, 4, 5].map((n) => formatarNumero(CAPACIDADE_ARQUIBANCADA[n])).join(' / ')}. Cada nível acima
+                  do 1 empurra o time da casa com +0,5% de força (nível 5 = +2%, dentro do teto de +5% do mando).
                 </li>
                 <li>
                   <span className="text-celeste">Gramado:</span> níveis 1-2 esburacados (jogo físico, risco de lesão
-                  dobrado); nível 5 tapete (bônus em passe e controle).
+                  dobrado); nível 5 tapete (bônus em passe e controle). O dono da casa conhece o próprio campo: sofre só
+                  metade do gramado ruim, e o visitante aproveita só metade do tapete.
                 </li>
                 <li>
                   <span className="text-celeste">CT & DM:</span> recupera energia mais rápido e encurta lesões.

@@ -6,6 +6,7 @@ import {
   FATOR_CASA,
   TEMPOS,
   bonusMandante,
+  efeitoDaArquibancada,
   climaForte,
   desgasteExtraVisitante,
   noitePermitida,
@@ -67,6 +68,14 @@ describe('Fator Casa', () => {
     expect(bonusMandante([0.01])).toBeCloseTo(0.03)
     expect(bonusMandante([0.02, 0.02, 0.02])).toBeCloseTo(FATOR_CASA.teto)
     expect(bonusMandante([-0.5])).toBeCloseTo(FATOR_CASA.base)
+  })
+
+  it('a arquibancada empurra o time da casa: +0,5% por nivel acima do 1, dentro do teto', () => {
+    expect(efeitoDaArquibancada(1)).toBe(0)
+    expect(bonusMandante([efeitoDaArquibancada(3)])).toBeCloseTo(0.03)
+    expect(bonusMandante([efeitoDaArquibancada(5)])).toBeCloseTo(0.04)
+    // com a Festa da Torcida (+1%) chega no teto de +5%, nunca passa
+    expect(bonusMandante([efeitoDaArquibancada(5), 0.02])).toBeCloseTo(FATOR_CASA.teto)
   })
 
   it('so o clima forte (chuva pesada ou neblina) desgasta mais o visitante', () => {

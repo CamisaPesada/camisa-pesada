@@ -80,9 +80,11 @@ export const BALANCEAMENTO_MOTOR = {
   /** ladoLivre: pelos lados ha menos gente; quem progride aberto ganha ate N pontos (vaga na linha lateral). */
   progressao: { base: 0.5, ladoLivre: 4 },
   /** Lancamento longo (Jogo Direto pula o meio): chance base de o alvo ganhar a bola (revisao de 2026-12-25, era 0,45). */
+  /** Prelecao do intervalo: moral que a fala certa para o placar soma (cobrar raca perdendo, elogiar ganhando), a meia-certa (empatando) e a errada tira. */
+  prelecao: { certa: 3, meio: 1.5, errada: 2, corrigir: 1 },
   bolaLonga: { base: 0.38 },
   /** areaCheiaNasPontas: no estilo Pelas Pontas chega mais gente na area para o cruzamento (pontos no cabeceio). */
-  criacao: { cruzamento: 0.6, enfiada: 0.38, drible: 0.45, longe: 0.8, areaCheiaNasPontas: 11 },
+  criacao: { cruzamento: 0.6, enfiada: 0.38, drible: 0.45, longe: 0.8, areaCheiaNasPontas: 11, cruzamentoNaCabeca: 0.2, chuteDeLongeNaEscolha: 0, chuteDeLongeNoXg: 3, especialista: 70 },
   aereo: { base: 0.55 },
   contra: { base: 0.24, roubadaAlta: 0.62 },
   xg: { cabeca: 0.15, enfiada: 0.24, drible: 0.14, longe: 0.03, contra: 0.21, roubadaAlta: 0.2, falta: 0.052, escanteio: 0.064, rebote: 0.11 },
@@ -98,9 +100,9 @@ export const BALANCEAMENTO_MOTOR = {
   lesao: { porMinuto: 0.00007, gramadoRuim: 2, canelaDeVidro: 2, cansado: 1.5 },
   moral: { gol: 3, golSofrido: 3, pontosPorDez: 1 },
   /** Capitao com esta lideranca (ou mais) vale como Lider de Vestiario depois de gol sofrido. */
-  capitao: { lideranca: 65 },
+  capitao: { lideranca: 65, bonusAPartirDe: 60, pontosPorVinte: 1, teto: 1.5 },
   /** Goleiro: Jogo com os Pes ajuda a sair jogando; Reposicao com as Maos puxa o contra-ataque depois da defesa. */
-  goleiro: { pesNaSaida: 0.12, reposicaoContra: 0.08, reposicaoPorPonto: 0.004 },
+  goleiro: { pesNaSaida: 0.25, reposicaoContra: 0.08, reposicaoPorPonto: 0.012, reposicaoTeto: 0.3, reposicaoNoContra: 0.25 },
   entrosamento: { pontosPorDez: 1 },
   /** Pontos que o Copeiro ganha em mata-mata e classicos / perde contra o Z4. */
   copero: { grande: 3, contraZona: -2 },
@@ -132,6 +134,8 @@ export const BALANCEAMENTO_MOTOR = {
   ia: { limiteEnergia: 58 },
   gramadoPasse: [0, -3, -2, 0, 1, 2],
   gramadoFisico: [0, 2, 1, 0, 0, 0],
+  /** O dono da casa sofre metade do gramado ruim; o visitante ganha metade do tapete. */
+  gramadoCasa: { ruimNoDono: 0.5, bomNoVisitante: 0.5 },
   clima: {
     chuva: { passe: -2, goleiro: -1 },
     chuvaPesada: { passe: -4, goleiro: -3 },
@@ -432,6 +436,8 @@ export function criarMotor(times: [TimePartida, TimePartida], ctx: ContextoParti
   // Estilo da casa: o tecnico usa o treino salvo do clube; a IA treinou o proprio plano.
   const treinos = ([0, 1] as const).map((l) => times[l].treino ?? (times[l].controle === 'ia' ? treinoDaIA(t[l].tatica) : null))
   const pontosPlano: [number, number] = [0, 0]
+  /** Pontos em tudo no 2o tempo pela prelecao do intervalo (certa ou errada para o placar). */
+  const pontosPrelecao: [number, number] = [0, 0]
   const recalcularPlano = (l: Lado) => {
     pontosPlano[l] = encaixeDoPlano(t[l].tatica).pontos + pontosDoTreino(treinos[l], t[l].tatica)
   }
@@ -628,11 +634,30 @@ export function criarMotor(times: [TimePartida, TimePartida], ctx: ContextoParti
     const tv = t[l]
     let b = ((tv.moral - 70) / 10) * B.moral.pontosPorDez + ((tv.base.entrosamento - 50) / 10) * B.entrosamento.pontosPorDez
     if (l === 0 && !ataqueApagado(l)) b += ctx.bonusMandante * 65
-    if (metade() === 1 && tv.prelecao === 'corrigir') b += 1
+    if (metade() === 1) b += pontosPrelecao[l]
+    b += pontosCapitao(l)
     b += pontosPlano[l]
     const aj = ajusteAgora(l)
     if (aj) b -= aj.pontos
     return b
+  }
+
+  /**
+   * Capitao em campo: o escolhido na Prancheta; se nao escolheu (ou ele saiu), quem tem mais Lideranca entre os
+   * que estao em campo (vale para a IA tambem). Revisao de 2026-12-25: antes so o escolhido contava e a IA nao tinha.
+   */
+  const capitaoEmCampo = (l: Lado): EmCampo | null => {
+    const em = ativos(l)
+    const escolhido = em.find((p) => p.j.id === t[l].base.batedores.capitao)
+    if (escolhido) return escolhido
+    return em.reduce<EmCampo | null>((m, p) => (!m || p.j.ficha.lideranca > m.j.ficha.lideranca ? p : m), null)
+  }
+  /** Lideranca do capitao em pontos em tudo: +1 a cada 20 acima de 60 (teto +1,5). */
+  const pontosCapitao = (l: Lado): number => {
+    const cap = capitaoEmCampo(l)
+    if (!cap) return 0
+    const C = B.capitao
+    return limitar(((cap.j.ficha.lideranca - C.bonusAPartirDe) / 20) * C.pontosPorVinte, 0, C.teto)
   }
 
   /** Atributo efetivo do jogador agora (0-100+). */
@@ -645,7 +670,7 @@ export function criarMotor(times: [TimePartida, TimePartida], ctx: ContextoParti
       else if (ctx.naZonaDeRebaixamento[outro(p.time)]) v += B.copero.contraZona
     }
     if (ctx.importancia !== 'normal') v += (p.j.ficha.jogosGrandes - 50) / 10
-    if (ATRIBUTOS_FISICOS.has(a)) v += B.gramadoFisico[ctx.gramado] ?? 0
+    if (ATRIBUTOS_FISICOS.has(a)) v += efeitoDoGramado(B.gramadoFisico[ctx.gramado] ?? 0, p.time)
     // Ritual Bicho Dobrado: o elenco voa no 1o tempo
     if (ctx.bichoDobrado?.[p.time] && BICHO_DOBRADO.atributos.includes(a)) v *= 1 + BICHO_DOBRADO.bonus
     // Ritual Caldeirao Lotado: a torcida engole o visitante no 1o tempo
@@ -669,19 +694,30 @@ export function criarMotor(times: [TimePartida, TimePartida], ctx: ContextoParti
     return c === 'chuva' ? B.clima.chuva.passe : c === 'chuvaPesada' ? B.clima.chuvaPesada.passe : c === 'neblina' ? B.clima.neblina.passe : 0
   }
   const climaGoleiro = () => (ctx.clima.tempo === 'chuva' ? B.clima.chuva.goleiro : ctx.clima.tempo === 'chuvaPesada' ? B.clima.chuvaPesada.goleiro : 0)
-  const gramadoPasse = () => B.gramadoPasse[ctx.gramado] ?? 0
+  /**
+   * Gramado: o mandante conhece o proprio campo (revisao de 2026-12-25; antes valia igual para os dois).
+   * Gramado ruim tira so metade do passe do dono da casa; tapete da o bonus cheio a ele e metade ao visitante.
+   * Em campo neutro (final da Copa) vale igual.
+   */
+  const efeitoDoGramado = (valor: number, time: Lado) => {
+    if (ctx.bonusMandante === 0 || valor === 0) return valor
+    const emCasa = time === 0
+    return valor < 0 ? valor * (emCasa ? B.gramadoCasa.ruimNoDono : 1) : valor * (emCasa ? 1 : B.gramadoCasa.bomNoVisitante)
+  }
+  const gramadoPasse = (p: EmCampo) => efeitoDoGramado(B.gramadoPasse[ctx.gramado] ?? 0, p.time)
   /** Toque curto na chuva: o time de posse sofre mais que quem joga direto. */
   const chuvaNaPosse = (l: Lado) => (t[l].tatica.estilo !== 'posse' ? 0 : ctx.clima.tempo === 'chuvaPesada' ? -5 : ctx.clima.tempo === 'chuva' ? -2 : 0)
 
   // Composicoes de atributos (cada uma e uma media ponderada de atributos efetivos)
   // Decisao Tatica (escolher a hora de tocar e de segurar) entra na construcao e na cobertura; Raca
   // (brigar por cada bola) entra na pressao e no desarme
-  const construir = (p: EmCampo) => 0.3 * at(p, 'passeCurto') + 0.2 * at(p, 'dominio') + 0.15 * at(p, 'compostura') + 0.15 * at(p, 'visaoDeJogo') + 0.1 * at(p, 'tecnica') + 0.1 * at(p, 'decisaoTatica') + climaPasse() + gramadoPasse()
+  const construir = (p: EmCampo) => 0.25 * at(p, 'passeCurto') + 0.15 * at(p, 'dominio') + 0.15 * at(p, 'compostura') + 0.15 * at(p, 'visaoDeJogo') + 0.1 * at(p, 'tecnica') + 0.1 * at(p, 'decisaoTatica') + 0.1 * at(p, 'trabalhoEmEquipe') + climaPasse() + gramadoPasse(p)
   const pressionar = (p: EmCampo) => 0.3 * at(p, 'desarme') + 0.2 * at(p, 'antecipacao') + 0.2 * at(p, 'aceleracao') + 0.1 * at(p, 'agressividade') + 0.1 * at(p, 'trabalhoEmEquipe') + 0.1 * at(p, 'raca')
-  const passar = (p: EmCampo) => 0.35 * at(p, 'passeCurto') + 0.3 * at(p, 'visaoDeJogo') + 0.2 * at(p, 'passeLongo') + 0.15 * at(p, 'tecnica') + climaPasse() + gramadoPasse()
-  const driblar = (p: EmCampo) => 0.4 * at(p, 'drible') + 0.2 * at(p, 'aceleracao') + 0.15 * at(p, 'agilidade') + 0.15 * at(p, 'dominio') + 0.1 * at(p, 'equilibrio') + gramadoPasse()
-  const bloquear = (p: EmCampo) => 0.3 * at(p, 'marcacao') + 0.2 * at(p, 'posicionamento') + 0.2 * at(p, 'desarme') + 0.1 * at(p, 'antecipacao') + 0.1 * at(p, 'concentracao') + 0.1 * at(p, 'decisaoTatica')
-  const desarmar = (p: EmCampo) => 0.35 * at(p, 'desarme') + 0.2 * at(p, 'velocidade') + 0.15 * at(p, 'agilidade') + 0.1 * at(p, 'antecipacao') + 0.1 * at(p, 'forcaFisica') + 0.1 * at(p, 'raca')
+  const passar = (p: EmCampo) => 0.35 * at(p, 'passeCurto') + 0.3 * at(p, 'visaoDeJogo') + 0.2 * at(p, 'passeLongo') + 0.15 * at(p, 'tecnica') + climaPasse() + gramadoPasse(p)
+  const driblar = (p: EmCampo) => 0.4 * at(p, 'drible') + 0.2 * at(p, 'aceleracao') + 0.15 * at(p, 'agilidade') + 0.15 * at(p, 'dominio') + 0.1 * at(p, 'equilibrio') + gramadoPasse(p)
+  const bloquear = (p: EmCampo) => 0.25 * at(p, 'marcacao') + 0.15 * at(p, 'posicionamento') + 0.2 * at(p, 'desarme') + 0.1 * at(p, 'antecipacao') + 0.1 * at(p, 'concentracao') + 0.1 * at(p, 'decisaoTatica') + 0.1 * at(p, 'trabalhoEmEquipe')
+  // Agressividade: chega mais forte no bote (ganha mais desarmes), mas faz mais faltas (revisao de 2026-12-25)
+  const desarmar = (p: EmCampo) => 0.3 * at(p, 'desarme') + 0.15 * at(p, 'velocidade') + 0.15 * at(p, 'agilidade') + 0.1 * at(p, 'antecipacao') + 0.1 * at(p, 'forcaFisica') + 0.05 * at(p, 'raca') + 0.15 * at(p, 'agressividade')
   const cruzar = (p: EmCampo) => 0.6 * at(p, 'cruzamento') + 0.2 * at(p, 'tecnica') + 0.2 * at(p, 'visaoDeJogo') + climaPasse()
   const aereoAtk = (p: EmCampo) => 0.45 * at(p, 'cabeceio') + 0.3 * at(p, 'impulsao') + 0.15 * at(p, 'forcaFisica') + 0.1 * at(p, 'posicionamento')
   const aereoDef = (p: EmCampo) => 0.4 * at(p, 'cabeceio') + 0.25 * at(p, 'impulsao') + 0.2 * at(p, 'forcaFisica') + 0.15 * at(p, 'posicionamento')
@@ -788,8 +824,8 @@ export function criarMotor(times: [TimePartida, TimePartida], ctx: ContextoParti
     for (const p of ativos(outro(l))) if (pesoDefesa(p.vaga) > 0.6) p.nota -= 0.12
     t[l].moral = limitar(t[l].moral + B.moral.gol, 0, 100)
     // Lider de Vestiario ou um Capitao de lideranca alta em campo seguram a moral
-    const capitao = t[outro(l)].base.batedores.capitao
-    const temLider = ativos(outro(l)).some((p) => p.j.tracos.includes('lider') || (p.j.id === capitao && p.j.ficha.lideranca >= B.capitao.lideranca))
+    const cap = capitaoEmCampo(outro(l))
+    const temLider = ativos(outro(l)).some((p) => p.j.tracos.includes('lider')) || (cap !== null && cap.j.ficha.lideranca >= B.capitao.lideranca)
     t[outro(l)].moral = limitar(t[outro(l)].moral - B.moral.golSofrido * (temLider ? 0.5 : 1), 0, 100)
     const e = evento('gol', l, dizer(frase, { jogador: autor.j.nome, outro: assist?.j.nome ?? '', time: t[l].base.nome }), autor, assist, pt)
     if (frase === 'golPenalti') e.resultadoCobranca = 'gol'
@@ -849,9 +885,9 @@ export function criarMotor(times: [TimePartida, TimePartida], ctx: ContextoParti
       gravarChute(atirador, l, cabeca, 'defesa')
       evento('defesa', l, dizer('defesa', { jogador: atirador.j.nome, outro: g.j.nome }), atirador, g, pt)
       if (rng.chance(B.escanteio.aposDefesa)) escanteio(l)
-      else if (rng.chance(limitar(B.goleiro.reposicaoContra + (at(g, 'reposicaoComAsMaos') - 60) * B.goleiro.reposicaoPorPonto, 0, 0.3))) {
-        // Reposicao com as Maos: o goleiro encaixa e lanca o contra-ataque na hora
-        contraAtaque(outro(l))
+      else if (rng.chance(limitar(B.goleiro.reposicaoContra + (at(g, 'reposicaoComAsMaos') - 60) * B.goleiro.reposicaoPorPonto, 0, B.goleiro.reposicaoTeto))) {
+        // Reposicao com as Maos: o goleiro encaixa e lanca o contra-ataque na hora (bom lancamento, contra mais perigoso)
+        contraAtaque(outro(l), (at(g, 'reposicaoComAsMaos') - 60) * B.goleiro.reposicaoNoContra)
       } else if (rng.chance(0.08 * (1 - (at(g, 'encaixe') - 50) / 100))) {
         // Rebote: o goleiro solta a bola
         const r = escolherPortador(l, (p) => pesoAtaque(p.vaga, t[l].tatica) * at(p, 'antecipacao'))
@@ -914,7 +950,7 @@ export function criarMotor(times: [TimePartida, TimePartida], ctx: ContextoParti
     // Quem ja tem amarelo entra mais leve na dividida
     // Chegar junto no marcado: o marcador entra duro (mais faltas e mais cartao)
     const duro = marcadoPor(sofreu)?.chegarJunto === true && ehMarcador(faltoso)
-    const chance = B.falta.base * marcacao(l).faltas * (faltoso.j.ficha.agressividade / 60) * (metade() === 1 && t[l].prelecao === 'cobrar_raca' ? 1.15 : 1) * (faltoso.amarelos > 0 ? 0.5 : 1) * (duro ? MI.faltaChegarJunto : 1)
+    const chance = B.falta.base * marcacao(l).faltas * (0.5 + faltoso.j.ficha.agressividade / 120) * (metade() === 1 && t[l].prelecao === 'cobrar_raca' ? 1.15 : 1) * (faltoso.amarelos > 0 ? 0.5 : 1) * (duro ? MI.faltaChegarJunto : 1)
     if (!rng.chance(chance)) return false
     const pesoCartao = duro ? MI.cartaoChegarJunto : 1
     faltoso.nota -= 0.03
@@ -986,11 +1022,12 @@ export function criarMotor(times: [TimePartida, TimePartida], ctx: ContextoParti
 
   const bolaParada = (l: Lado) => {
     const batedor = batedorDe(l, 'falta', (p) => at(p, 'cobrancaDeFalta'))
-    const chute = rng.chance(B.falta.perigosaChute)
+    // Batedor bom de falta chuta direto mais vezes (revisao de 2026-12-25)
+    const chute = rng.chance(limitar(B.falta.perigosaChute * (at(batedor, 'cobrancaDeFalta') / B.criacao.especialista) ** 2, 0.15, 0.85))
     const cobrador = chute ? batedor : batedorDe(l, 'escanteio', (p) => at(p, 'escanteio') + at(p, 'cruzamento'))
     gravar({ a: 'bola_parada', tipo: 'falta', time: l, batedorId: cobrador.j.id, ponto: pontoAtaque(l, 32 + rngV.proximo() * 36, 76) })
     segura(cobrador)
-    if (chute) finalizacao(l, batedor, null, 'falta', B.xg.falta)
+    if (chute) finalizacao(l, batedor, null, 'falta', B.xg.falta * (at(batedor, 'cobrancaDeFalta') / B.criacao.especialista) ** 2)
     else cruzamentoBolaParada(l)
   }
 
@@ -1137,9 +1174,9 @@ export function criarMotor(times: [TimePartida, TimePartida], ctx: ContextoParti
     criarChance(l, meia)
   }
 
-  const contraAtaque = (l: Lado) => {
+  const contraAtaque = (l: Lado, lancamento = 0) => {
     const d = outro(l)
-    const bonus = estilo(l).transicao + linha(d).espacoNasCostas + linha(l).saidaPropria
+    const bonus = estilo(l).transicao + linha(d).espacoNasCostas + linha(l).saidaPropria + lancamento
     // Cachorro Caramelo: invade na primeira bola roubada pelo rival do tecnico (o contra-ataque que ia
     // nascer) e anula o lance. Antes do sorteio do contra-ataque: o evento sorteado sempre acontece.
     if (especial?.id === 'caramelo' && !caramelo && l !== especial.lado && minuto >= 3) {
@@ -1223,6 +1260,7 @@ export function criarMotor(times: [TimePartida, TimePartida], ctx: ContextoParti
   }
 
   type Metodo = 'cruzamento' | 'enfiada' | 'drible' | 'longe'
+  const melhorChuteDeLonge = (l: Lado) => Math.max(40, ...ativos(l).filter((p) => p.vaga.posicao !== 'GOL').map((p) => at(p, 'chuteDeLonge')))
   const criarChance = (l: Lado, criador: EmCampo) => {
     const d = outro(l)
     const tl = t[l].tatica
@@ -1230,7 +1268,8 @@ export function criarMotor(times: [TimePartida, TimePartida], ctx: ContextoParti
       cruzamento: (tl.foco === 'pontas' ? 3 : tl.foco === 'equilibrado' ? 1.5 : 0.8) + (tl.estilo === 'pelas_pontas' ? 1.5 : 0) + (cartaAtiva(l, 'chuveirinho') ? B.carta.chuveirinhoCruzar : 0),
       enfiada: 1.2 + Math.max(0, linha(d).espacoNasCostas) * 0.25 + (tl.estilo === 'contra_ataque' ? 0.6 : 0),
       drible: (tl.foco === 'centro' ? 1.3 : 1) + (tl.estilo === 'posse' ? 0.4 : 0),
-      longe: 0.7 + linha(d).chuteDeLonge * 0.25 + (t[d].tatica.postura === 'retranca' ? 0.3 : 0),
+      // Time com bom chute de longe arrisca mais de fora (o melhor chutador em campo; revisao de 2026-12-25)
+      longe: (0.7 + linha(d).chuteDeLonge * 0.25 + (t[d].tatica.postura === 'retranca' ? 0.3 : 0)) * (melhorChuteDeLonge(l) / B.criacao.especialista) ** B.criacao.chuteDeLongeNaEscolha,
     }
     const metodos: Metodo[] = ['cruzamento', 'enfiada', 'drible', 'longe']
     const metodo = sortearPonderado(rng, metodos, (m) => pesos[m]) ?? 'drible'
@@ -1254,7 +1293,8 @@ export function criarMotor(times: [TimePartida, TimePartida], ctx: ContextoParti
       const zag = escolherMarcador(d, alvo, pesoDefesa)
       const g = goleiro(d)
       tocar(cruzador, alvo, pontoAtaque(l, 38 + rngV.proximo() * 24, 86 + rngV.proximo() * 6), true)
-      const vAtk = aereoAtk(alvo) + (cartaAtiva(l, 'chuveirinho') ? B.carta.chuveirinho : 0) + superioridade(l) * 0.5 + (tl.estilo === 'pelas_pontas' ? B.criacao.areaCheiaNasPontas : 0)
+      // Cruzamento bom chega na cabeca certa: a qualidade de quem cruzou soma no cabeceio (revisao de 2026-12-25)
+      const vAtk = aereoAtk(alvo) + (cruzar(cruzador) - 60) * B.criacao.cruzamentoNaCabeca + (cartaAtiva(l, 'chuveirinho') ? B.carta.chuveirinho : 0) + superioridade(l) * 0.5 + (tl.estilo === 'pelas_pontas' ? B.criacao.areaCheiaNasPontas : 0)
       const vDef = 0.7 * aereoDef(zag) + 0.3 * at(g, 'jogoAereo') + postura(d).defesa * 0.5
       if (rng.chance(decisivo(vAtk, vDef, B.aereo.base))) finalizacao(l, alvo, cruzador, 'cabeca', B.xg.cabeca)
       else {
@@ -1312,7 +1352,7 @@ export function criarMotor(times: [TimePartida, TimePartida], ctx: ContextoParti
     const chutador = escolherPortador(l, (p) => (pesoMeio(p.vaga) + pesoAtaque(p.vaga, tl)) * (at(p, 'chuteDeLonge') / 60) ** 3) ?? criador
     tocar(criador, chutador, pontoAtaque(l, 30 + rngV.proximo() * 40, 72))
     // Contra a Linha Baixa o chutador tem tempo e espaco na entrada da area (+10% de xG por ponto)
-    if (rng.chance(B.criacao.longe)) finalizacao(l, chutador, null, 'longe', B.xg.longe * (1 + Math.max(0, linha(d).chuteDeLonge) * 0.1))
+    if (rng.chance(B.criacao.longe)) finalizacao(l, chutador, null, 'longe', B.xg.longe * (1 + Math.max(0, linha(d).chuteDeLonge) * 0.1) * (at(chutador, 'chuteDeLonge') / B.criacao.especialista) ** B.criacao.chuteDeLongeNoXg)
   }
 
   // ------------------------------------------------------------ energia, lesoes, IA
@@ -1780,7 +1820,7 @@ export function criarMotor(times: [TimePartida, TimePartida], ctx: ContextoParti
       // Elenco: forca media dos 11 em campo (expulsao conta como vaga vazia)
       s.elenco += ativos(l).reduce((n, p) => n + forcaEmCampo(p), 0) / 11
       if (l === 0 && !ataqueApagado(l)) s.mando += ctx.bonusMandante * 65
-      s.moral += ((tv.moral - 70) / 10) * B.moral.pontosPorDez + ((tv.base.entrosamento - 50) / 10) * B.entrosamento.pontosPorDez + (metade() === 1 && tv.prelecao === 'corrigir' ? 1 : 0) + raca(l)
+      s.moral += ((tv.moral - 70) / 10) * B.moral.pontosPorDez + ((tv.base.entrosamento - 50) / 10) * B.entrosamento.pontosPorDez + (metade() === 1 ? pontosPrelecao[l] : 0) + pontosCapitao(l) + raca(l)
       s.plano += pontosPlano[l]
       s.counter += vantagemNoConfronto(tv.tatica, t[rival].tatica)
       const nRival = ativos(rival).length
@@ -1972,8 +2012,11 @@ export function criarMotor(times: [TimePartida, TimePartida], ctx: ContextoParti
       const dif = placar[l] - placar[outro(l)]
       const p: Prelecao = tv.prelecao ?? (tv.base.controle === 'ia' ? (dif < 0 ? 'cobrar_raca' : dif > 0 ? 'elogiar' : 'corrigir') : 'corrigir')
       tv.prelecao = p
-      if (p === 'cobrar_raca') tv.moral = limitar(tv.moral + (dif < 0 ? 4 : dif > 0 ? -2 : 1), 0, 100)
-      if (p === 'elogiar') tv.moral = limitar(tv.moral + (dif >= 0 ? 4 : -1), 0, 100)
+      // Prelecao certa para o placar vale pontos em tudo no 2o tempo; a errada tira (revisao de 2026-12-25:
+      // antes ela mexia so na moral e a escolha "certa" rendia menos que nao escolher nada)
+      const P = B.prelecao
+      pontosPrelecao[l] =
+        p === 'corrigir' ? P.corrigir : p === 'cobrar_raca' ? (dif < 0 ? P.certa : dif > 0 ? -P.errada : P.meio) : dif > 0 ? P.certa : dif === 0 ? P.meio : -P.errada
       // Intervalo recupera um pouco do folego
       for (const j of ativos(l)) j.energia = Math.min(100, j.energia + 4 + j.j.ficha.resistencia / 50)
     }
@@ -2205,9 +2248,9 @@ export const NOME_PRELECAO: Readonly<Record<Prelecao, string>> = {
   corrigir: 'Corrigir posicionamento',
 }
 export const EFEITO_PRELECAO: Readonly<Record<Prelecao, string>> = {
-  cobrar_raca: 'Perdendo: moral +4. Vencendo: moral -2. No 2º tempo: +2 no ataque e na pressão, mais faltas.',
-  elogiar: 'Vencendo ou empatando: moral +4. Perdendo: moral -1.',
-  corrigir: 'No 2º tempo: +3 na defesa e +1 em tudo pelo entrosamento.',
+  cobrar_raca: 'No 2º tempo. Perdendo: +3 em tudo. Empatando: +1,5. Vencendo: -2 (o time se irrita). Sempre +2 no ataque e na pressão, com mais faltas.',
+  elogiar: 'No 2º tempo. Vencendo: +3 em tudo. Empatando: +1,5. Perdendo: -2 (o time relaxa).',
+  corrigir: 'No 2º tempo: +1 em tudo e +3 na defesa, em qualquer placar. A escolha segura.',
 }
 
 /** Joga a partida inteira de uma vez (IA e Auxiliar decidem tudo), aplicando comandos por minuto. */

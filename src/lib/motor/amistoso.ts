@@ -4,7 +4,7 @@ import type { Clube, Jogador, Posicao, Uniforme } from '../../tipos/dominio'
 import type { FichaAtributos } from '../atributos'
 import { regiaoDaUf } from '../cidades'
 import { lerRegiao } from '../estadio/cenario'
-import { bonusMandante, sortearClima, type Clima } from '../estadio/clima'
+import { bonusMandante, efeitoDaArquibancada, sortearClima, type Clima } from '../estadio/clima'
 import { FORMACOES, type Formacao } from '../prancheta'
 import { escalarNaFormacao, escalarPoupando, melhorFormacao, rendimento, trocasParaPoupar, type JogadorDisponivel } from './escalacao'
 import { fichaEvoluida, fichaSintetica } from './jogador'
@@ -214,7 +214,7 @@ export function contextoDoAmistoso(seed: number, mandante: Clube, penaltisSeEmpa
     seed,
     clima: sortearClima(seed, regiao, mandante.estadio.iluminacao),
     gramado: mandante.estadio.gramado,
-    bonusMandante: bonusMandante(),
+    bonusMandante: bonusMandante([efeitoDaArquibancada(mandante.estadio.arquibancada)]),
     importancia: 'normal',
     naZonaDeRebaixamento: [false, false],
     decisao: penaltisSeEmpatar || soPenaltis ? { prorrogacao: false, penaltis: true, agregado: [0, 0] } : null,

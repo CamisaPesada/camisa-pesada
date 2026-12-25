@@ -13,6 +13,7 @@ import {
   precoVendaIA,
   REGRAS_MERCADO_ABERTO,
   salarioRenovado,
+  luvasDaRenovacao,
   trocaValida,
   valorDaMulta,
   type NivelPeneira,
@@ -144,6 +145,11 @@ export function renovarContratoLocal(base: BaseMercadoAbertoLocal, jogadorId: st
   const clube = meuClube(base, j.ligaId, uid)
   if (j.clubeId !== clube.id) throw new Error(MSG.naoESeu)
   if (j.protegidoTemporada === liga.temporadaAtual) throw new Error(MSG.jaProtegido)
+  if (clube.caixa < 0) throw new Error(MSG.noVermelho)
+  const luvas = luvasDaRenovacao(j.valorMercado)
+  if (luvas > clube.caixa) throw new Error(MSG.semCaixa)
+  clube.caixa -= luvas
+  lancar(base, liga, clube.id, 'luvas', `Luvas da renovação: ${j.nome}`, -luvas)
   j.salario = salarioRenovado(j.salario)
   j.protegidoTemporada = liga.temporadaAtual
 }

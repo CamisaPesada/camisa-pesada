@@ -635,7 +635,7 @@ alter table public.extrato_financeiro drop constraint if exists extrato_tipo_val
 alter table public.extrato_financeiro add constraint extrato_tipo_valido check (tipo in (
   'orcamento_inicial', 'bilheteria', 'cota_tv', 'premiacao', 'salarios', 'viagem',
   'compra', 'venda', 'leilao', 'multa_rescisoria', 'troca', 'estadio', 'ritual', 'peneira', 'outros',
-  'emprestimo', 'parcela', 'quitacao', 'juros', 'venda_forcada', 'castigo'));
+  'emprestimo', 'parcela', 'quitacao', 'juros', 'venda_forcada', 'castigo', 'luvas'));
 create unique index if not exists trofeus_unico on public.trofeus (liga_id, temporada, divisao, tipo, clube_id);
 do $$
 begin
@@ -2448,6 +2448,9 @@ begin
   end if;
   -- Fecha os Leiloes da Divida abertos nas rodadas anteriores (leiloes_divida_fechar, secao 11m)
   perform public.leiloes_divida_fechar(p_liga, p_rodada);
+  -- Clubes da IA: metade da cota de TV fica no caixa (sobraDaIA no TS), para poderem comprar no Mercado Aberto
+  update public.clubes set caixa = caixa + case divisao when 'A' then 2000000 when 'B' then 1000000 else 500000 end
+  where liga_id = p_liga and dono_id is null;
   for v_clube in
     select * from public.clubes where liga_id = p_liga and dono_id is not null order by divisao, vaga for update
   loop
@@ -4565,6 +4568,7 @@ declare
   v_jog public.jogadores;
   v_liga public.ligas;
   v_clube public.clubes;
+  v_luvas bigint;
 begin
   select * into v_jog from public.jogadores where id = p_jogador for update;
   if v_jog.id is null then
@@ -4584,6 +4588,18 @@ begin
   if v_jog.protegido_temporada = v_liga.temporada_atual then
     raise exception 'Este contrato já foi renovado nesta temporada.';
   end if;
+  -- Luvas pagas na hora: 20% do valor de mercado, arredondadas a $ 50 mil (luvasDaRenovacao no TS)
+  select * into v_clube from public.clubes where id = v_clube.id for update;
+  if v_clube.caixa < 0 then
+    raise exception 'Caixa no vermelho: o banco não deixa comprar.';
+  end if;
+  v_luvas := round(v_jog.valor_mercado * 0.2 / 50000.0) * 50000;
+  if v_luvas > v_clube.caixa then
+    raise exception 'Caixa insuficiente.';
+  end if;
+  update public.clubes set caixa = caixa - v_luvas where id = v_clube.id;
+  insert into public.extrato_financeiro (liga_id, clube_id, temporada, rodada, tipo, descricao, valor) values
+    (v_liga.id, v_clube.id, v_liga.temporada_atual, v_liga.rodada_atual, 'luvas', 'Luvas da renovação: ' || v_jog.nome, -v_luvas);
   update public.jogadores set salario = round(salario * 1.3 / 1000.0) * 1000, protegido_temporada = v_liga.temporada_atual where id = p_jogador;
 end;
 $$;

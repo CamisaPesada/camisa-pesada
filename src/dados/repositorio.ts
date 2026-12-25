@@ -139,7 +139,7 @@ export interface Repositorio {
   mercadoVender(jogadorId: string): Promise<string>
   /** Paga a multa rescisoria (2,5x o valor de mercado) e leva o jogador de um amigo. */
   pagarMulta(jogadorId: string): Promise<void>
-  /** Renova o contrato (salario +30%): protegido da multa ate o fim da temporada. */
+  /** Renova o contrato (luvas de 20% do valor na hora e salario +30%): protegido da multa ate o fim da temporada. */
   renovarContrato(jogadorId: string): Promise<void>
   listarPropostasTroca(ligaId: string): Promise<PropostaTroca[]>
   proporTroca(paraClubeId: string, oferecidos: readonly string[], pedidos: readonly string[], dinheiro: number): Promise<string>

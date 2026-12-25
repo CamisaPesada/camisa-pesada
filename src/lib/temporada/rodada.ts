@@ -7,7 +7,7 @@
 // Depois da rodada, a moral de todos muda pelo resultado (`moralDepoisDoJogo`; o banco repete a conta).
 import { regiaoDaUf } from '../cidades'
 import { lerRegiao } from '../estadio/cenario'
-import { bonusMandante, sortearClima } from '../estadio/clima'
+import { bonusMandante, efeitoDaArquibancada, sortearClima } from '../estadio/clima'
 import { completarComABase, contextoDoAmistoso, forcaEstimada, lerPrancheta, montarTime, pouparNaPrancheta, uniformesDoJogo, type Prancheta } from '../motor/amistoso'
 import { escalarPoupando, melhorFormacao } from '../motor/escalacao'
 import { simularPartida } from '../motor/partida'
@@ -66,7 +66,7 @@ export function jogarIAxIA(
   }
   const times = [time(mandante, elencos[0]), time(visitante, elencos[1])] as const
   // Final da Copa em campo neutro: sem o bonus do mandante
-  const r = jogoRapido([times[0], times[1]], partida.seed, partida.fase === 'final_unica' ? 0 : bonusMandante())
+  const r = jogoRapido([times[0], times[1]], partida.seed, partida.fase === 'final_unica' ? 0 : bonusMandante([efeitoDaArquibancada(mandante.estadio.arquibancada)]))
   const nomes = new Map([...times[0].titulares, ...times[1].titulares].map((j) => [j.id, j.nome]))
   // Volta do mata-mata empatada no placar somado: penaltis
   const empatado = decisao?.penaltis && r.placar[0] + decisao.agregado[0] === r.placar[1] + decisao.agregado[1]

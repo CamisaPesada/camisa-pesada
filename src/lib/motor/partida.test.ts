@@ -414,9 +414,10 @@ describe('Marcacao individual (Prancheta ao vivo)', { timeout: 300_000 }, () => 
   })
 
   it('o marcado some do jogo (dobrar mais ainda), mas o marcador cansa e o time rival acha espaco', () => {
-    const nada = medir(null)
-    const individual = medir({})
-    const dobrar = medir({ dobrar: true })
+    // 400 jogos: a diferenca de gols do time marcado e pequena e com 150 a sorte decidia
+    const nada = medir(null, 400)
+    const individual = medir({}, 400)
+    const dobrar = medir({ dobrar: true }, 400)
     expect(individual.finAlvo).toBeLessThan(nada.finAlvo * 0.8)
     expect(dobrar.finAlvo).toBeLessThan(individual.finAlvo * 0.85)
     // Os outros do rival ganham espaco: o time marcado nao perde gols na mesma proporcao do marcado
