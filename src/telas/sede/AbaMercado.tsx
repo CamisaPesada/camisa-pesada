@@ -460,6 +460,7 @@ export function AbaMercado({ clube, liga, clubes, jogadores, elenco, online, can
             aoComecarSemQuemFalta={() =>
               void executar(() => repo.comecarSemQuemFalta(liga.id), 'Valendo! A 1ª rodada vai começar.', 'Não foi possível começar.')
             }
+            liga={liga}
           />
         )}
 

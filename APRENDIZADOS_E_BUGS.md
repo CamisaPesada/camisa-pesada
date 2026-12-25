@@ -85,6 +85,7 @@
 6. Arquivo `.tsx` exporta SOMENTE componentes (React Fast Refresh). Hooks, contextos e tipos ficam em `.ts` separados (ex.: `contexto/jogoBase.ts`, `contexto/useJogo.ts`, `contexto/JogoContexto.tsx` so com o Provider).
 7. Botoes de filtro/alternancia usam `aria-pressed`; `aria-selected` e exclusivo de `role="tab"` (abas da Sede/Lobby). O CSS `.aba-pixel` estiliza os dois.
 8. `src/main.tsx` envolve o jogo em `<TelaDeErro>` (error boundary): se uma tela quebrar, o jogador ve uma caixa com [Recarregar] em vez de pagina branca. Nunca remover.
+9. Efeito que anima com `setInterval`/`setTimeout` nunca tem na lista de dependencias um valor derivado do estado que o proprio intervalo muda (ex.: `quadro === 0`): no primeiro tique a dependencia vira, o React limpa o efeito e a animacao para no meio. A decisao de animar e tomada uma vez, ao montar (`useState` fixo ou `useRef`).
 
 ### R6. Testes automaticos (obrigatorios antes de todo envio)
 
@@ -676,3 +677,19 @@
 * Sintoma: no teste automatico, arrastar um reserva da lista do Banco ate uma vaga do campinho nao fazia nada: o campinho ficava fora da tela (a lista e longa) e, depois de rolar, o alvo ficava embaixo do cabecalho grudado no topo.
 * Causa Raiz: o arrasto so solta no elemento que esta debaixo do ponteiro (`elementFromPoint`); sem rolagem durante o arrasto, o alvo longe nunca aparece, e o que fica embaixo do cabecalho fixo nao e alcancavel.
 * Regra Preventiva: todo arrastar e soltar em pagina comprida rola a pagina sozinho perto da borda (`useArrastar`, faixa de 60 px); teste e2e de arrasto leva o alvo para longe das bordas (cabecalho) antes de soltar.
+
+### [2026-12-25] - Dado da mesa parava no 2o quadro da rolagem
+* Sintoma: na foto de conferencia, o dado do letreiro do evento mostrava 13 parado, mas o resultado era 7 (o dado nunca chegava ao numero de verdade nem ganhava a borda dourada).
+* Causa Raiz: o efeito da rolagem dependia de `vaiRolar = quadro === 0`; o primeiro tique do intervalo mudava `quadro` para 1, `vaiRolar` virava `false`, o React limpava o efeito e o `clearInterval` matava a animacao.
+* Regra Preventiva: Regra R5.9 (decidir "vai animar" uma vez ao montar, nunca pelo estado que a animacao muda). Componente animado novo ganha foto de conferencia no fim da animacao, nao so no comeco.
+
+### [2026-12-25] - Plantao: "Fim de jogo" em enxurrada ao abrir a Sede (achado na revisao, antes de publicar)
+* Sintoma: quem abrisse a Sede no meio da rodada, com jogos dos amigos ja encerrados, ganharia um "Fim de jogo" para cada um, como se tivessem acabado naquela hora.
+* Causa Raiz: a lista de jogos (`usePartidas`) comeca vazia enquanto carrega; o Plantao guardava essa lista vazia como "ja vistos" e, quando os jogos chegavam, todo encerrado parecia novo.
+* Regra Preventiva: comparacao "o que mudou desde a ultima olhada" so marca o ponto de partida quando os dados chegaram de verdade (lista vazia nao conta) e recomeca quando o assunto muda (rodada nova). A regra fica em funcao pura com teste (`jogosQueTerminaram` em `src/lib/resenha.ts`).
+
+### [2026-12-25] - Dois ouvintes no mesmo canal do Supabase Realtime (armadilha achada lendo a biblioteca, antes de virar bug)
+* Sintoma: (evitado) a Resenha e o Plantao abertos na mesma tela, cada um com seu `sb.channel('mesa-<liga>')`: quando uma tela fechasse o seu canal, a outra pararia de receber, e reabrir logo depois pegaria o canal ainda fechando.
+* Causa Raiz: no realtime-js 2.x, `channel(topico)` devolve o canal JA EXISTENTE quando o topico ja esta na lista, e `removeChannel` e assincrono (o canal so sai da lista quando fecha). Dois ouvintes do mesmo topico dividem o mesmo canal.
+* Regra Preventiva: canal de broadcast compartilhado nasce uma vez por liga dentro do repositorio (`mesas` em `repoSupabase.ts`, nunca removido durante a vida da pagina) e cada tela so entra e sai da lista de ouvintes. Nunca chamar `removeChannel` num topico que outra tela pode estar usando.
+

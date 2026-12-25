@@ -4,7 +4,9 @@
 // sumir, o criador (pronto) pode comecar sem quem falta depois de 1 minuto. E a contagem em tela cheia.
 import { CheckCircle2, Hourglass, Users } from 'lucide-react'
 import { useEffect, useRef } from 'react'
+import { ChamarGalera } from '../../../componentes/ChamarGalera'
 import { EscudoPixel } from '../../../componentes/EscudoPixel'
+import { baseDoJogo, linkDaSede, textoDeQuemFalta } from '../../../lib/convite'
 import { SALA_MERCADO } from '../../../lib/mercado'
 import { som } from '../../../lib/som'
 import type { Clube } from '../../../tipos/dominio'
@@ -21,6 +23,8 @@ interface Props {
   enviando: boolean
   aoPronto: (pronto: boolean) => void
   aoComecarSemQuemFalta: () => void
+  /** Para o recado "so falta Fulano" (Chamar a galera). */
+  liga: { id: string; nome: string }
 }
 
 function mmss(segundos: number): string {
@@ -84,6 +88,14 @@ export function SalaMercado(p: Props) {
             : `Esperando ${faltam.length} técnico${faltam.length === 1 ? '' : 's'}: ${faltam.map((c) => c.sigla).join(', ')}`}
         </span>
       </div>
+      {faltam.length > 0 && (
+        <div className="mt-3">
+          <ChamarGalera
+            rotulo="Chamar quem falta"
+            texto={textoDeQuemFalta({ tipo: 'mercado' }, p.liga.nome, faltam.map((c) => c.donoApelido ?? c.nome), linkDaSede(baseDoJogo(), p.liga.id, 'mercado'))}
+          />
+        </div>
+      )}
 
       {p.souCriador && faltam.length > 0 && (
         <div className="caixa-rpg-escura mt-4 p-3">

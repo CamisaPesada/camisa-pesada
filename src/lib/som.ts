@@ -202,6 +202,22 @@ export const som = {
   },
   /** Sinalizadores acesos: chiado longo. */
   sinalizador: () => ruido(0, 1.6, 0.05, 'highpass', 2500),
+  /** Dado da mesa rolando: tec-tec-tec na madeira e o baque quando para. */
+  dado: () => {
+    ;[0, 0.08, 0.15, 0.21, 0.26].forEach((t, i) => ruido(t, 0.03, 0.06 - i * 0.008, 'bandpass', 2600 - i * 260))
+    nota(165, 0.36, 0.08, 0.06, 'triangle')
+    ruido(0.36, 0.05, 0.05, 'lowpass', 700)
+  },
+  /** Resenha de um amigo chegando: "ploc" curto de balao. */
+  resenha: () => {
+    nota(740, 0, 0.04, 0.03, 'triangle')
+    nota(988, 0.05, 0.06, 0.03, 'triangle')
+  },
+  /** Plantao da rodada: vinheta de radio (3 notas) antes da noticia. */
+  plantao: () => {
+    for (const [f, t] of [[784, 0], [988, 0.12], [1319, 0.24]] as const) nota(f, t, 0.1, 0.045)
+    nota(1319, 0.36, 0.22, 0.03, 'triangle')
+  },
   /** Estouro do fogo com estalinhos depois. */
   estouro: () => {
     ruido(0, 0.4, 0.1, 'lowpass', 900)

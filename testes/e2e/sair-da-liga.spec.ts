@@ -44,6 +44,27 @@ test('amigo sai da liga e libera a vaga; criador apaga a liga com o codigo', asy
   await expect(serieC.getByText('Clube da Amiga', { exact: true })).toBeVisible()
   await expect(serieC.getByText('Você', { exact: true })).toHaveCount(0)
 
+  // Chamar a galera: o convite do WhatsApp leva o amigo direto para o Lobby da liga depois de entrar
+  const convidar = page.getByRole('link', { name: /Convidar no WhatsApp/ })
+  const recado = decodeURIComponent(((await convidar.getAttribute('href')) ?? '').split('text=')[1] ?? '')
+  expect(recado).toContain(`#/convite/${codigo}`)
+  expect(recado).toContain(nomeLiga)
+  const convidado = await context.newPage()
+  const errosConvidado = vigiarErros(convidado, 'Convidado')
+  await convidado.goto(`/#/convite/${codigo}`)
+  await convidado.locator('#apelido').fill('Convidado')
+  await convidado.locator('#pin').fill('5555')
+  await convidado.getByRole('button', { name: /Entrar em Campo/ }).click()
+  await expect(convidado).toHaveURL(/#\/liga\//)
+  await expect(convidado.getByRole('heading', { level: 1 })).toHaveText(nomeLiga)
+  // Convite de liga que nao existe: avisa e volta para a entrada com o codigo no campo
+  await convidado.goto('/#/convite/ZZZZ99')
+  await expect(convidado.getByText('Nenhuma liga com o código ZZZZ99.', { exact: false })).toBeVisible()
+  await expect(convidado).toHaveURL(/#\/$/)
+  await expect(convidado.locator('#codigo')).toHaveValue('ZZZZ99')
+  await convidado.close()
+  expect(errosConvidado).toEqual([])
+
   // Apagar: o botao so libera com o codigo certo
   await saidaCriador.getByRole('button', { name: /Apagar liga/ }).click()
   const confirmar = page.getByRole('dialog', { name: 'Apagar a liga?' })

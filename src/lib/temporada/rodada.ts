@@ -18,7 +18,7 @@ import { JOGOS_MANTO_SAGRADO, JOGOS_PRESSAO_ARQUIBANCADA, MORAL_MANTO_SAGRADO, M
 import type { Arquetipo, Clube, Divisao, GolDaPartida, Partida, ResultadoParaGravar } from '../../tipos/dominio'
 import type { LinhaClassificacao } from './classificacao'
 import { condicaoDoMotor } from './condicao'
-import { aplicarPreJogo, dadosPreJogoDe, type ExtrasDoPreJogo } from './preJogo'
+import { aplicarPreJogo, dadosPreJogoDe, SEM_ROLAGENS, type ExtrasDoPreJogo } from './preJogo'
 
 // ---------------------------------------------------------------- moral
 
@@ -174,10 +174,10 @@ export function montarJogoOficial(
     times[0] = { ...times[0], moral: Math.max(0, times[0].moral + MORAL_PRESSAO_ARQUIBANCADA) }
     mistica.push(`Pressão da Arquibancada: a torcida do ${clubes[0].nome} cobra depois de ${JOGOS_PRESSAO_ARQUIBANCADA} derrotas seguidas em casa (${MORAL_PRESSAO_ARQUIBANCADA} de moral até vencer em casa).`)
   }
-  if (!preJogo) return { times, ctx, uniformes, avisos: mistica }
+  if (!preJogo) return { times, ctx, uniformes, avisos: mistica, rolagens: SEM_ROLAGENS }
   // Marco 6: viagem, carta de estrada, rituais, coletiva, classico e idolos (iguais nos dois navegadores)
   const r = aplicarPreJogo(times, ctx, dadosPreJogoDe(partida.seed, clubes, preJogo, partida.fase === 'final_unica'))
-  return { times: r.times, ctx: r.ctx, uniformes, avisos: [...mistica, ...r.avisos] }
+  return { times: r.times, ctx: r.ctx, uniformes, avisos: [...mistica, ...r.avisos], rolagens: r.rolagens }
 }
 
 /** Jogo pela Prancheta e o Auxiliar dos dois lados (amigos x amigos, ou o tecnico que nao jogou). */

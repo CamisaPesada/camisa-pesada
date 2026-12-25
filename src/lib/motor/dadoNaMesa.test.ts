@@ -1,0 +1,110 @@
+// Dado na mesa: o d100 mostrado e o MESMO numero que ja decidia cada sorteio. Os resultados ficam
+// identicos aos de antes do dado (copia congelada da conta antiga abaixo) e o numero da tela sempre
+// concorda com o que aconteceu, inclusive nas bordas das faixas.
+import { describe, expect, it } from 'vitest'
+import { criarRng, hashSeed } from '../prng'
+import { cartaDeEstrada, eventoDeEstrada } from '../temporada/preJogo'
+import { acertou, EVENTOS_ESPECIAIS, eventosElegiveis, noD100, rolagensDosSubEventos, sorteioDoEvento, type ElegibilidadeEvento, type EventoEspecialId, type PlanoEventoEspecial } from './eventosEspeciais'
+import type { Lado } from './tipos'
+
+/** A conta de antes do dado (2026-12-20), congelada para comparar. */
+function sorteioAntigo(seed: number, e: ElegibilidadeEvento): PlanoEventoEspecial | null {
+  const rng = criarRng(hashSeed(seed, 'evento_especial'))
+  const rolagem = rng.proximo()
+  const ladoSorteado: Lado = rng.chance(0.5) ? 0 : 1
+  const elegiveis = eventosElegiveis(e, () => ladoSorteado)
+  let faixa = 0
+  let escolhido: { id: EventoEspecialId; lado: Lado } | null = null
+  for (const ev of elegiveis) {
+    faixa += EVENTOS_ESPECIAIS[ev.id].chance
+    if (rolagem < faixa) {
+      escolhido = ev
+      break
+    }
+  }
+  if (!escolhido) return null
+  const sub = criarRng(hashSeed(seed, 'evento_especial', 'sub'))
+  const F = EVENTOS_ESPECIAIS.festa_torcida
+  const C = EVENTOS_ESPECIAIS.churrasco
+  const sinalizadores = sub.chance(F.sinalizadores.chance)
+  const bubassauro = sub.chance(F.bubassauro.chance)
+  const intoxicacao = sub.chance(C.intoxicacao.chance)
+  const romario = sub.chance(C.romario.chance)
+  const bencao = sub.chance(EVENTOS_ESPECIAIS.caramelo.bencao.chance)
+  return {
+    id: escolhido.id,
+    lado: escolhido.lado,
+    sinalizadores: escolhido.id === 'festa_torcida' && sinalizadores,
+    bubassauro: escolhido.id === 'festa_torcida' && sinalizadores && bubassauro,
+    intoxicacao: escolhido.id === 'churrasco' && intoxicacao,
+    romario: escolhido.id === 'churrasco' && intoxicacao && romario,
+    bencao: escolhido.id === 'caramelo' && bencao,
+  }
+}
+
+const CENARIOS: ElegibilidadeEvento[] = [
+  { humanos: [true, false], horario: 'noite', importancia: 'classico', iluminacaoMandante: 2, arquibancadaMandante: 1, oficial: true },
+  { humanos: [true, true], horario: 'noite', importancia: 'mata_mata', iluminacaoMandante: 1, arquibancadaMandante: 2, oficial: true },
+  { humanos: [false, true], horario: 'noite', importancia: 'classico', iluminacaoMandante: 2, arquibancadaMandante: 3, oficial: true },
+  { humanos: [true, false], horario: 'dia', importancia: 'normal', iluminacaoMandante: 3, arquibancadaMandante: 1, oficial: true },
+  { humanos: [false, true], horario: 'noite', importancia: 'normal', iluminacaoMandante: 1, arquibancadaMandante: 1, oficial: false },
+]
+
+describe('dado na mesa (d100)', () => {
+  it('o sorteio do evento e dos sub-eventos fica identico ao de antes', () => {
+    for (const e of CENARIOS) for (let s = 1; s <= 6000; s++) expect(sorteioDoEvento(s, e).plano).toEqual(sorteioAntigo(s, e))
+  })
+
+  it('o dado da tela sempre concorda com o evento que saiu (e com a faixa dele)', () => {
+    for (const e of CENARIOS) {
+      for (let s = 1; s <= 3000; s++) {
+        const { plano, rolagem } = sorteioDoEvento(s, e)
+        expect(plano === null).toBe(rolagem === null)
+        if (!plano || !rolagem) continue
+        expect(acertou(rolagem)).toBe(true)
+        expect(rolagem.ate - rolagem.de + 1).toBe(Math.round(EVENTOS_ESPECIAIS[plano.id].chance * 100))
+        const sub = rolagensDosSubEventos(s)
+        if (plano.id === 'festa_torcida') expect(plano.sinalizadores).toBe(acertou(sub.sinalizadores))
+        if (plano.id === 'caramelo') expect(plano.bencao).toBe(acertou(sub.bencao))
+      }
+    }
+  })
+
+  it('nas bordas das faixas o d100 e a conta antiga dizem a mesma coisa', () => {
+    // Todas as faixas possiveis (somas das chances na ordem da lista) e os numeros vizinhos da borda
+    const chances = (['festa_torcida', 'churrasco', 'apagao', 'caramelo'] as const).map((id) => EVENTOS_ESPECIAIS[id].chance)
+    const faixas = new Set<number>()
+    for (let mascara = 1; mascara < 16; mascara++) {
+      let soma = 0
+      chances.forEach((c, i) => {
+        if (mascara & (1 << i)) {
+          soma += c
+          faixas.add(soma)
+        }
+      })
+    }
+    for (const sub of [0.2, 0.15, 0.1, 0.35]) faixas.add(sub)
+    for (const faixa of faixas) {
+      const ate = Math.round(faixa * 100)
+      const borda = Math.floor((ate / 100) * 2 ** 32)
+      for (let k = borda - 2; k <= borda + 2; k++) {
+        const x = k / 2 ** 32
+        expect(noD100(x) <= ate).toBe(x < faixa)
+      }
+    }
+  })
+
+  it('a carta de estrada sai igual e o dado mostra 1 a 35', () => {
+    for (let s = 0; s < 4000; s++) {
+      const rng = criarRng(hashSeed(s, 'estrada', 'c2'))
+      const antiga = rng.chance(0.35) ? rng.proximo() : null
+      const carta = cartaDeEstrada(s, 'c2', 900)
+      expect(carta).not.toBeNull()
+      expect(carta!.rolagem.ate).toBe(35)
+      expect(carta!.evento !== null).toBe(antiga !== null)
+      expect(acertou(carta!.rolagem)).toBe(carta!.evento !== null)
+      expect(eventoDeEstrada(s, 'c2', 900)).toEqual(carta!.evento)
+    }
+    expect(cartaDeEstrada(1, 'c2', 50)).toBeNull()
+  })
+})

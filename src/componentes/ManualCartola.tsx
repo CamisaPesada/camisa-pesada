@@ -400,6 +400,13 @@ export function ManualCartola() {
               bola rolar e depois bola ao chão; às vezes ele faz xixi na sua trave e as 2 próximas bolas do rival que iam entrar batem nela.
               Cada evento aparece com um título na transmissão e o efeito em números, e a narração conta o que aconteceu.
             </Topico>
+            <Topico titulo="Dado na mesa (d100)">
+              Os sorteios do jogo aparecem como um dado de RPG de 1 a 100 rolando na tela, com a faixa que precisava sair. Carta
+              de estrada: sai com 1 a 35 (35% das viagens; aparece antes do apito). Evento do jogo: cada evento tem a sua faixa
+              (ex.: Festa da Torcida de 1 a 33), mostrada no pré-jogo; os sub-eventos (sinalizadores, Bubassauro, intoxicação,
+              Romário 94, Bênção) mostram o dado deles no título da transmissão. O dado só mostra o sorteio que já existia: as
+              chances e os resultados são os mesmos de antes, e os dois técnicos veem o mesmo número. Borda dourada = saiu.
+            </Topico>
             <Topico titulo="Pênaltis: duelo secreto">
               Batedor e goleiro escolhem ao mesmo tempo, sem ver o outro, em 10 segundos (acabou o tempo, a IA escolhe por
               você). O canto é visto de trás do batedor (5 zonas). Os atributos definem a precisão, a força, o alcance e o
@@ -422,6 +429,19 @@ export function ManualCartola() {
               pronto&quot; na Sala da Rodada (card da rodada, na Sede). Aí vem a contagem 3, 2, 1 igual para todos e a bola
               rola ao mesmo tempo em todos os estádios. Se alguém sumir, o criador da liga começa sem quem falta depois de
               1 minuto de sala aberta. Sozinho na rodada, o clique em &quot;Jogar ao vivo&quot; já basta.
+            </Topico>
+            <Topico titulo="Resenha e Plantão">
+              Com outro técnico na liga aparece o botão Resenha (canto inferior direito, no Lobby, na Sede e no jogo): 8
+              figurinhas em pixel art (Kkkkk, Joia, Pegando fogo, Amor à camisa, Chorando, Secador ligado, Pipocou, Zica) e 10
+              frases prontas. Os amigos veem o balão na hora, com o seu escudo. Não há texto livre (só o que está na lista), cada
+              técnico manda 1 a cada 2,5 s e o botão Silenciar esconde os balões dos outros (fica salvo no navegador). Plantão da
+              rodada: os gols dos jogos ao vivo dos amigos aparecem numa faixa de rádio no alto da Sede (no jogo, no rodapé) e o
+              placar final quando o jogo termina. O seu próprio jogo e os da IA ficam de fora.
+            </Topico>
+            <Topico titulo="Chamar a galera">
+              No Lobby, o botão Convidar abre o WhatsApp com o convite pronto (o link leva o amigo direto para a liga depois de
+              entrar). Na Sala do Mercado e na Sala da Rodada, &quot;Chamar quem falta&quot; monta o recado com o nome de quem
+              ainda não clicou em &quot;Estou pronto&quot;. Você escolhe a conversa; também dá para só copiar o recado.
             </Topico>
             <Topico titulo="Campeonato: rodadas e tabela">
               O calendário é sorteado quando o Mercado Inicial fecha (cada clube enfrenta todos da sua série; o mando

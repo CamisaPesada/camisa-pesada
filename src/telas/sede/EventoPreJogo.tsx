@@ -3,8 +3,9 @@
 // Sem resposta vale Nao / Vetar. O sorteio e o mesmo da partida (planoDoEvento, pela seed do jogo).
 import { Drumstick, PartyPopper } from 'lucide-react'
 import { useState } from 'react'
+import { RolagemNaMesa } from '../../componentes/DadoD100'
 import { Modal } from '../../componentes/Modal'
-import { EVENTOS_ESPECIAIS, efeitoDaResposta, type EventoDePreJogo } from '../../lib/motor/eventosEspeciais'
+import { EVENTOS_ESPECIAIS, efeitoDaResposta, type EventoDePreJogo, type RolagemD100 } from '../../lib/motor/eventosEspeciais'
 import type { Divisao } from '../../tipos/dominio'
 
 interface Props {
@@ -18,15 +19,18 @@ interface Props {
   aoResponder: (aceito: boolean) => void
   /** Copa Relampago: sem financas por rodada, a festa sai de graca. */
   gratis?: boolean
+  /** Dado da mesa que tirou o evento (o mesmo sorteio da partida). */
+  rolagem?: RolagemD100 | null
 }
 
-function Pergunta({ evento, divisao, resposta, salvando, aoResponder, gratis = false }: Omit<Props, 'partidaId'>) {
+function Pergunta({ evento, divisao, resposta, salvando, aoResponder, gratis = false, rolagem = null, rolar = false }: Omit<Props, 'partidaId'> & { rolar?: boolean }) {
   const ev = EVENTOS_ESPECIAIS[evento]
   const base = efeitoDaResposta(evento, divisao)
   const efeito = gratis ? { ...base, sim: base.sim.replace(/^Custa \$ [\d.,]+M\./, 'Na copa, por conta da organização.') } : base
   const Icone = evento === 'festa_torcida' ? PartyPopper : Drumstick
   return (
     <div className="space-y-3">
+      {rolagem && <RolagemNaMesa rolagem={rolagem} rolar={rolar} texto={`A mesa rolou o dado: ${ev.nome} sai com ${rolagem.de} a ${rolagem.ate} neste jogo.`} />}
       <div className="flex items-start gap-3">
         <span className="grid h-14 w-14 shrink-0 place-items-center rounded border-4 border-sombra bg-ouro/25 text-ouro" aria-hidden>
           <Icone size={30} strokeWidth={2.5} />
@@ -90,7 +94,7 @@ export function EventoPreJogo(props: Props) {
       <h4 className="titulo-pixel text-[20px] text-ouro">Evento: {ev.nome}</h4>
       <Pergunta {...props} aoResponder={responder} />
       <Modal aberto={popup} titulo={ev.nome} aoFechar={fechar}>
-        <Pergunta {...props} aoResponder={responder} />
+        <Pergunta {...props} aoResponder={responder} rolar />
       </Modal>
     </section>
   )

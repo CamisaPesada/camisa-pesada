@@ -577,6 +577,14 @@ export function criarRepoLocal(): Repositorio {
       // no modo local o mesmo aviso cobre a liga e o Mercado
       return this.ouvirLiga(ligaId, aoMudar)
     },
+    ouvirMesa(ligaId, aoReceber) {
+      // Cada aba e um tecnico: o BroadcastChannel entrega para as outras abas (e para outros ouvintes
+      // desta aba, que ignoram o que e do proprio perfil)
+      if (typeof BroadcastChannel === 'undefined') return { enviar: () => undefined, parar: () => undefined }
+      const c = new BroadcastChannel(`camisapesada_local_mesa_${ligaId}`)
+      c.addEventListener('message', (evento: MessageEvent<unknown>) => aoReceber(evento.data))
+      return { enviar: (mensagem) => c.postMessage(mensagem), parar: () => c.close() }
+    },
     ouvirPresenca(ligaId, perfilId, aoMudar) {
       return ouvirPresencaLocal(ligaId, perfilId, aoMudar)
     },
