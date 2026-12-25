@@ -2,7 +2,7 @@
 // (coordenadas aproximadas da fronteira e do litoral, sem imagem externa). Estilo de mapa de fases de
 // jogo 16-bit (pedido do dono em 2026-12-25, com referencia): mar com ondinhas, nuvens e pedras, a terra
 // com barranco listrado no litoral, cada regiao com a sua vegetacao (floresta, mandacaru, ipe, morros,
-// araucaria), Brasilia de marco, a rota de estrada (onibus) ou de voo (aviao) e o veiculo andando.
+// araucaria), Brasilia de marco na viagem, a rota de estrada (onibus) ou de voo (aviao) e o veiculo andando.
 import { hexParaRgb } from './paleta'
 
 /** Contorno aproximado do Brasil (longitude, latitude), no sentido horario a partir do Acre. */
@@ -148,11 +148,6 @@ function mascara(): Uint8Array {
   return m
 }
 
-/** Cursos aproximados (lng, lat), da nascente para a foz. */
-const RIOS: ReadonlyArray<ReadonlyArray<readonly [number, number]>> = [
-  [[-73.5, -4.3], [-70, -3.7], [-67, -3.3], [-64, -3.7], [-60, -3.2], [-57, -2.6], [-54.5, -2.2], [-52, -1.6], [-50.2, -0.6]],
-  [[-45.2, -20.4], [-44.9, -17.2], [-43.6, -14.2], [-42.3, -11], [-40.5, -9.4], [-38.4, -9.7], [-36.6, -10.6]],
-]
 const NUVENS: ReadonlyArray<readonly [number, number]> = [[6, 5], [104, 3], [118, 150], [10, 154], [62, 162], [122, 96]]
 const PEDRAS: ReadonlyArray<readonly [number, number]> = [[30, 160], [96, 158], [132, 140], [8, 110], [140, 70]]
 const FORMA_NUVEM = ['..wwww....', '.wwwwwww..', 'wwwwwwwwww', '.ssssssss.']
@@ -161,7 +156,7 @@ const FORMA_PEDRA = ['.pp.', 'pPPp']
 const FORMA_CONGRESSO = ['...kk...', '..kwwk..', 'k.kwwk.k', 'kwkwwkwk', 'kkkkkkkk']
 
 let baseGuardada: Pixels | null = null
-/** Mar, terra, barrancos, vegetacao, nuvens e Brasilia (desenhado uma vez; cada mapa copia). */
+/** Mar, terra, barrancos, vegetacao e nuvens (desenhado uma vez; cada mapa copia). */
 function base(): Pixels {
   if (baseGuardada) return baseGuardada
   const m = mascara()
@@ -214,28 +209,6 @@ function base(): Pixels {
       if (solido(x - 1, y) || solido(x + 1, y) || solido(x, y - 1) || solido(x, y + 1)) pintar(x, y, COR.contorno)
     }
   }
-  // Rios (Amazonas e Sao Francisco): agua com a margem clara
-  const rio = new Uint8Array(MAPA_LARGURA * MAPA_ALTURA)
-  for (const curso of RIOS) {
-    for (let k = 1; k < curso.length; k++) {
-      const [xa, ya] = pixelDoMapa(curso[k - 1][1], curso[k - 1][0])
-      const [xb, yb] = pixelDoMapa(curso[k][1], curso[k][0])
-      const passos = Math.max(Math.abs(xb - xa), Math.abs(yb - ya), 1)
-      for (let i = 0; i <= passos; i++) {
-        const x = Math.round(xa + ((xb - xa) * i) / passos)
-        const y = Math.round(ya + ((yb - ya) * i) / passos)
-        if (terra(x, y)) rio[y * MAPA_LARGURA + x] = 1
-      }
-    }
-  }
-  for (let y = 0; y < MAPA_ALTURA; y++) {
-    for (let x = 0; x < MAPA_LARGURA; x++) {
-      if (!rio[y * MAPA_LARGURA + x]) continue
-      pintar(x, y, COR.mar)
-      if (terra(x, y - 1) && !rio[(y - 1) * MAPA_LARGURA + x]) pintar(x, y - 1, COR.beira)
-    }
-  }
-  const semRio = (x: number, y: number) => terra(x, y) && !rio[y * MAPA_LARGURA + x] && !rio[(y + 1) * MAPA_LARGURA + x]
   const marLivre = (x: number, y: number, r: number) => {
     for (let dy = -r; dy <= r; dy++) for (let dx = -r; dx <= r; dx++) if (solido(x + dx, y + dy)) return false
     return true
@@ -266,12 +239,10 @@ function base(): Pixels {
       const r = regiao(x + 1, y + 1)
       const e = ENFEITES[r]
       let cabe = true
-      for (let dy = -1; dy <= e.forma.length && cabe; dy++) for (let dx = -1; dx <= 4 && cabe; dx++) if (!semRio(x + dx, y + dy) || !terra(x + dx - 1, y + dy) || !terra(x + dx + 1, y + dy)) cabe = false
+      for (let dy = -1; dy <= e.forma.length && cabe; dy++) for (let dx = -1; dx <= 4 && cabe; dx++) if (!terra(x + dx, y + dy) || !terra(x + dx - 1, y + dy) || !terra(x + dx + 1, y + dy)) cabe = false
       if (cabe) carimbo(e.forma, e.cores, x, y)
     }
   }
-  // Brasilia: o Congresso de marco
-  carimbo(FORMA_CONGRESSO, { k: COR.escuro, w: '#e8e8f0' }, bx - 4, by - 4)
   baseGuardada = px
   return px
 }
@@ -355,6 +326,9 @@ export function desenharMapaViagem(
   corDoClube = '#f4f4f4',
 ): Pixels {
   const p = quadro()
+  // Brasilia: o Congresso de marco (so na viagem; no mapa da liga ficaria embaixo dos clubes)
+  const [bx, by] = pixelDoMapa(-15.79, -47.88)
+  p.carimbo(FORMA_CONGRESSO, { k: COR.escuro, w: '#e8e8f0' }, bx - 4, by - 4)
   const rota = rotaDaViagem(de, para, veiculo)
   if (veiculo === 'onibus') {
     // Estrada de terra com as paradas amarelas, como num mapa de fases
@@ -386,17 +360,19 @@ export interface SedeNoMapa {
   id: string
   lat: number
   lng: number
-  /** Cor principal da camisa (hex). */
-  cor: string
-  /** Clube de tecnico (marcador maior com borda branca) ou o do proprio tecnico (bandeira com borda amarela). */
+  /** O clube do proprio tecnico (bandeira), de outro tecnico (quadrado azul) ou da IA (pontinho cinza). */
   destaque: 'meu' | 'amigo' | null
 }
 
+/** Cores dos marcadores do mapa da liga (a legenda da tela usa as mesmas). */
+export const COR_MARCADOR = { meu: '#f8d030', amigo: '#3a8ef0', ia: '#d8d8e0', selecao: '#ff3a3a' } as const
+
 /**
- * Mapa Vivo da liga: as sedes de cada clube (marcador na cor da camisa) e os classicos ligados por
- * uma linha vermelha tracejada. Os clubes de tecnico ficam por cima dos da IA; o do tecnico ganha a bandeira.
+ * Mapa Vivo da liga: tres marcadores fixos (bandeira amarela = o seu clube, quadrado azul de borda branca
+ * = amigos, pontinho cinza = IA), os classicos ligados por linha vermelha tracejada e o anel vermelho
+ * no clube tocado (`selecionado`).
  */
-export function desenharMapaDaLiga(sedes: readonly SedeNoMapa[], classicos: ReadonlyArray<readonly [string, string]>): Pixels {
+export function desenharMapaDaLiga(sedes: readonly SedeNoMapa[], classicos: ReadonlyArray<readonly [string, string]>, selecionado: string | null = null): Pixels {
   const p = quadro()
   const pos = new Map(sedes.map((c) => [c.id, pixelDoMapa(c.lat, c.lng)]))
   for (const [a, b] of classicos) {
@@ -412,16 +388,28 @@ export function desenharMapaDaLiga(sedes: readonly SedeNoMapa[], classicos: Read
       p.pintar(x, y, COR.classico)
     }
   }
-  const ordem = [...sedes].sort((a, b) => (a.destaque ? 1 : 0) - (b.destaque ? 1 : 0) || (a.destaque === 'meu' ? 1 : 0) - (b.destaque === 'meu' ? 1 : 0))
+  const peso = (c: SedeNoMapa) => (c.destaque === 'meu' ? 2 : c.destaque === 'amigo' ? 1 : 0)
+  const ordem = [...sedes].sort((a, b) => peso(a) - peso(b))
   for (const c of ordem) {
     const [x, y] = pos.get(c.id)!
     if (c.destaque === 'meu') {
-      p.carimbo(['kkkkk', 'kcccck', 'kcccck', 'kkkkk', 'y....', 'y....', 'y....'], { k: COR.amarelo, c: c.cor, y: COR.escuro }, x, y - 6)
-      continue
+      p.carimbo(['kkkkk', 'kcccck', 'kcccck', 'kkkkk', 'k....', 'k....', 'k....'], { k: COR.escuro, c: COR_MARCADOR.meu }, x, y - 6)
+    } else if (c.destaque === 'amigo') {
+      p.carimbo(['kkkkkk', 'kwwwwk', 'kwbbwk', 'kwbbwk', 'kwwwwk', 'kkkkkk'], { k: COR.escuro, w: COR.branco, b: COR_MARCADOR.amigo }, x - 2, y - 2)
+    } else {
+      p.carimbo(['kkk', 'kck', 'kkk'], { k: COR.escuro, c: COR_MARCADOR.ia }, x - 1, y - 1)
     }
-    const borda = c.destaque === 'amigo' ? COR.branco : COR.escuro
-    p.carimbo(['bbbb', 'bccb', 'bccb', 'bbbb'], { b: borda, c: c.cor }, x - 1, y - 1)
-    if (c.destaque === 'amigo') for (let d = 0; d < 4; d++) p.escurecer(x - 1 + d, y + 3, 0.6)
+  }
+  const marcado = selecionado ? pos.get(selecionado) : undefined
+  if (marcado) {
+    const [x, y] = marcado
+    const r = 5
+    for (let d = -r; d <= r; d++) {
+      for (const [px, py] of [[x + d, y - r], [x + d, y + r], [x - r, y + d], [x + r, y + d]] as const) {
+        if (Math.abs(d) === r) continue
+        p.pintar(px, py, COR_MARCADOR.selecao)
+      }
+    }
   }
   return p.px
 }

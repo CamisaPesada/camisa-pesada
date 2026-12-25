@@ -698,3 +698,8 @@
 * Sintoma: o teste de tela do mapa da viagem passava numa execucao e travava na outra esperando o botao "Ônibus interestadual".
 * Causa Raiz: o clube do teste e sorteado; quando ele joga em casa o pre-jogo mostra a viagem do RIVAL, sem os botoes de transporte. O teste tambem procurava a secao com `locator('section', { has })` a partir do card, e o `has` relativo ao card nunca casava.
 * Regra Preventiva: teste de tela que depende de sorteio (mando, clima, evento) cobre os dois lados ou fixa a semente; para subir do elemento ate o pai use `locator('xpath=ancestor::section[1]')`.
+
+### [2026-12-25] - Mapa da liga incompreensivel: marcadores que nao batiam com a legenda
+* Sintoma: o dono abriu o mapa na previa e "nao entendeu nada": pontos de varias cores que nao estavam na legenda e linhas azuis sem explicacao.
+* Causa Raiz: cada marcador usava a cor da camisa do clube (24 cores diferentes) enquanto a legenda mostrava uma cor so por tipo; os rios eram enfeite sem legenda e pareciam rotas; e nao havia como saber qual clube era cada ponto.
+* Regra Preventiva: num mapa ou grafico, todo simbolo desenhado aparece na legenda com o MESMO desenho e a mesma cor (constante compartilhada, como `COR_MARCADOR`); enfeite que pode ser confundido com informacao (linhas, pontos) fica de fora; ponto que representa algo tem toque/hover que diz o que e.

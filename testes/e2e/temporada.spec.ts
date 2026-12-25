@@ -135,7 +135,17 @@ test('temporada: jogo oficial ao vivo vale pontos, a rodada fecha sozinha e a ta
   await captura(page, 'tabela')
   const mapaLiga = page.getByRole('img', { name: /Sedes dos clubes da Série C/ })
   await expect(mapaLiga).toBeVisible()
-  if (PASTA) await mapaLiga.locator('xpath=ancestor::section[1]').screenshot({ path: `${PASTA}/mapa-liga.png` })
+  // Tocar num marcador mostra qual e o clube (e tocar de novo fecha)
+  const secaoMapa = mapaLiga.locator('xpath=ancestor::section[1]')
+  // O ultimo marcador e o de cima de todos: o do proprio tecnico
+  await secaoMapa.getByRole('button', { pressed: false }).last().click()
+  await expect(secaoMapa.getByRole('status')).toContainText('O seu clube')
+  if (PASTA) {
+    await secaoMapa.screenshot({ path: `${PASTA}/mapa-liga.png` })
+    await page.setViewportSize({ width: 390, height: 844 })
+    await secaoMapa.screenshot({ path: `${PASTA}/mapa-liga-celular.png` })
+    await page.setViewportSize({ width: 1400, height: 900 })
+  }
   expect(erros).toEqual([])
 })
 

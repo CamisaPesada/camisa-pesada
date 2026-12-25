@@ -38,7 +38,7 @@ describe('mapa do Brasil (estilo mapa de fases)', () => {
     expect(inicio).not.toEqual(meio)
     // Desenhar de novo da o mesmo quadro (a base e copiada, nunca alterada)
     expect(desenharMapaViagem(SAO_PAULO, MANAUS, 'onibus', 0)).toEqual(inicio)
-    const liga = desenharMapaDaLiga([{ id: 'a', ...SAO_PAULO, cor: '#e02020', destaque: 'meu' }], [])
+    const liga = desenharMapaDaLiga([{ id: 'a', ...SAO_PAULO, destaque: 'meu' }], [])
     expect(liga.length).toBe(MAPA_LARGURA * MAPA_ALTURA * 4)
   })
 })
