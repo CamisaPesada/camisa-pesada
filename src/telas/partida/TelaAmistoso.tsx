@@ -438,11 +438,12 @@ export function AoVivo({ times, clubes, uniformes, ctx, chave, humano, aoSair, a
     setTitulosDoLaboratorio(primeiro ? [falso(primeiro)] : [])
   }
   const rolagensDaMesa = useMemo(() => ({ evento: rolagemDoEvento, sub: rolagensDosSubEventos(ctx.seed) }), [rolagemDoEvento, ctx.seed])
-  const eventoDoTitulo = useTitulosDeEvento(ferramentasDeTeste ? [...revelados, ...titulosDoLaboratorio] : revelados, emReplay)
+  const gol = revelados.find((e) => e.tipo === 'gol')
+  // O titulo some atras do banner de gol e do duelo de penalti: o tempo dele espera (nao vence escondido)
+  const eventoDoTitulo = useTitulosDeEvento(ferramentasDeTeste ? [...revelados, ...titulosDoLaboratorio] : revelados, emReplay, !!gol || !!penaltiPendente)
   const titulo = eventoDoTitulo
     ? tituloDoEvento(eventoDoTitulo, { nomes: [times[0].nome, times[1].nome], nomeDoJogador: (id) => (id ? (nomes.get(id) ?? null) : null), escolhaApagao: esp?.escolhaApagao ?? null, rolagens: rolagensDaMesa })
     : null
-  const gol = revelados.find((e) => e.tipo === 'gol')
   const balao = [...revelados].reverse().find((e) => BALAO[e.tipo])
   const legenda = emReplay ? null : ([...revelados].reverse().find((e) => LEGENDA.has(e.tipo)) ?? null)
   const narracao = eventos.filter((e) => !ocultos.has(e)).reverse().slice(0, 60)
