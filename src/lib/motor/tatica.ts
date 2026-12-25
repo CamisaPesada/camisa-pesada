@@ -35,25 +35,25 @@ export const NOME_FOCO: Readonly<Record<FocoAtaque, string>> = { centro: 'Pelo C
 
 /** O que cada escolha faz, em palavras curtas (tooltip e Manual do Cartola). */
 export const EFEITO_POSTURA: Readonly<Record<Postura, string>> = {
-  retranca: 'Ataque -14, defesa +9. Cansa menos. Segura o placar e fecha o meio, mas entrega os lados aos cruzamentos.',
+  retranca: 'Ataque -14, defesa +9. Cansa menos. Segura o placar e fecha o meio, mas entrega os lados aos cruzamentos, as bolas longas saem fracas e a partir dos 70 minutos a concentração cai (defesa -5).',
   defensivo: 'Ataque -6, defesa +6.',
   equilibrado: 'Sem bônus nem riscos.',
   ofensivo: 'Ataque +6, defesa -6. Cansa um pouco mais e abre espaço para o Contra-ataque rival.',
   tudo_ou_nada: 'Ataque +13, defesa -13. Cansa muito e expõe a defesa ao Contra-ataque. Para buscar o resultado no fim.',
 }
 export const EFEITO_ESTILO: Readonly<Record<EstiloDeJogo, string>> = {
-  posse: 'Mais posse e chances trabalhadas (Passe Curto, Visão). Forte contra quem abre mão da bola e contra marcação leve; sofre contra Pressão Alta e Linha Alta.',
+  posse: 'Mais posse e chances trabalhadas (Passe Curto, Visão). Forte contra quem abre mão da bola, contra marcação leve e roda a bola contra o bloco baixo; sofre contra Pressão Alta e Linha Alta.',
   contra_ataque: 'Menos posse, cada roubada vira ataque rápido (Velocidade). Forte contra Linha Alta e time que sobe; fraco contra Linha Baixa e Retranca.',
   jogo_direto: 'Pula o meio com bolas longas (Passe Longo, Cabeceio, Força). Fura a Pressão Alta e a Linha Alta; sofre contra Linha Baixa.',
-  pelas_pontas: 'Ataca pelos lados e cruza com gente na área (Cruzamento, Cabeceio). Abre Linha Baixa e Retranca; sofre contra 3 zagueiros (3-5-2, 5-4-1).',
+  pelas_pontas: 'Ataca pelos lados e cruza com gente na área (Cruzamento, Cabeceio). Abre Linha Baixa e Retranca (até o 3-5-2 recuado); sofre contra o 5-4-1 e contra 3 zagueiros adiantados.',
 }
 export const EFEITO_MARCACAO: Readonly<Record<Marcacao, string>> = {
-  leve: 'Menos faltas e cartões; cansa menos; rouba menos bolas e deixa a Posse rival tocar à vontade.',
+  leve: 'Menos faltas e cartões; cansa menos; pressiona e rouba bem menos (-7 e -6) e deixa a Posse rival tocar à vontade.',
   normal: 'Equilíbrio entre roubar a bola e se poupar.',
   pressao_alta: 'Rouba bolas perto do gol rival e sufoca a Posse, mas faz mais faltas, cansa muito e o Jogo Direto passa por cima.',
 }
 export const EFEITO_LINHA: Readonly<Record<LinhaDefensiva, string>> = {
-  baixa: 'Pouco espaço nas costas: anula Contra-ataque, bolas longas e o jogo pelo meio; entrega os lados e os chutes de longe.',
+  baixa: 'Pouco espaço nas costas: anula Contra-ataque, bolas longas e o jogo pelo meio. Custo: o rival fica mais com a bola, chuta mais e melhor de fora, e o seu ataque sai lá de trás (-3).',
   media: 'Equilibrada.',
   alta: 'Compacta o meio contra a Posse e provoca impedimentos, mas Contra-ataque e Jogo Direto ganham as costas da zaga.',
 }
@@ -87,21 +87,23 @@ export const TATICA_PADRAO: Tatica = {
  */
 export const EFEITOS_TATICA = {
   postura: {
-    retranca: { ataque: -14, defesa: 9, cansaco: 0.85, risco: 0.85 },
-    defensivo: { ataque: -6, defesa: 6, cansaco: 0.93, risco: 0.92 },
-    equilibrado: { ataque: 0, defesa: 0, cansaco: 1, risco: 1 },
-    ofensivo: { ataque: 6, defesa: -6, cansaco: 1.07, risco: 1.15 },
-    tudo_ou_nada: { ataque: 13, defesa: -13, cansaco: 1.18, risco: 1.35 },
+    // quedaNoFim: a partir dos 70' a concentracao cai e a defesa perde estes pontos (revisao de 2026-12-25)
+    retranca: { ataque: -14, defesa: 9, cansaco: 0.85, risco: 0.85, quedaNoFim: 5 },
+    defensivo: { ataque: -6, defesa: 6, cansaco: 0.93, risco: 0.92, quedaNoFim: 0 },
+    equilibrado: { ataque: 0, defesa: 0, cansaco: 1, risco: 1, quedaNoFim: 0 },
+    ofensivo: { ataque: 6, defesa: -6, cansaco: 1.07, risco: 1.15, quedaNoFim: 0 },
+    tudo_ou_nada: { ataque: 13, defesa: -13, cansaco: 1.18, risco: 1.35, quedaNoFim: 0 },
   },
   marcacao: {
-    leve: { pressao: -4, faltas: 0.7, cansaco: 0.9, roubo: -3 },
+    leve: { pressao: -7, faltas: 0.7, cansaco: 0.9, roubo: -6 },
     normal: { pressao: 0, faltas: 1, cansaco: 1, roubo: 0 },
     pressao_alta: { pressao: 12, faltas: 1.3, cansaco: 1.15, roubo: 3 },
   },
   linha: {
-    baixa: { espacoNasCostas: -6, posse: -3, chuteDeLonge: 4, impedimento: 0.4 },
-    media: { espacoNasCostas: 0, posse: 0, chuteDeLonge: 0, impedimento: 1 },
-    alta: { espacoNasCostas: 6, posse: 3, chuteDeLonge: -3, impedimento: 1.8 },
+    // saidaPropria: o time da Linha Baixa sai la de tras (progressao e contra-ataque proprios)
+    baixa: { espacoNasCostas: -6, posse: -5, chuteDeLonge: 4, impedimento: 0.4, saidaPropria: -3 },
+    media: { espacoNasCostas: 0, posse: 0, chuteDeLonge: 0, impedimento: 1, saidaPropria: 0 },
+    alta: { espacoNasCostas: 6, posse: 3, chuteDeLonge: -3, impedimento: 1.8, saidaPropria: 0 },
   },
   estilo: {
     /** Posse: bonus na disputa de posse e na construcao; perda de bola na saida vira contra do rival. */
@@ -140,11 +142,12 @@ export const REGRAS_CONFRONTO: ReadonlyArray<{
   { id: 'saidaRoubada', quando: (a, d) => a.estilo === 'posse' && d.marcacao === 'pressao_alta', peso: -1, ataque: 'A Pressão Alta deles rouba a sua saída curta.', defesa: 'Sua Pressão Alta rouba a saída curta da Posse deles.' },
   { id: 'meioCompacto', quando: (a, d) => a.estilo === 'posse' && d.linha === 'alta', peso: -0.5, ataque: 'A Linha Alta deles compacta o meio contra a sua Posse.', defesa: 'Sua Linha Alta compacta o meio contra a Posse deles.' },
   { id: 'posseNaLeve', quando: (a, d) => a.estilo === 'posse' && d.marcacao === 'leve', peso: 0.5, ataque: 'Com a marcação leve deles, sua Posse troca passes à vontade.', defesa: 'Sua marcação leve deixa a Posse deles tocar à vontade.' },
-  { id: 'lados', quando: (a, d) => a.estilo === 'pelas_pontas' && blocoBaixo(d), peso: 1.5, ataque: 'O bloco baixo deles entrega os lados: seus cruzamentos saem com tempo.', defesa: 'Seu bloco baixo entrega os lados para os cruzamentos deles.' },
-  { id: 'ladosFoco', quando: (a, d) => a.estilo !== 'pelas_pontas' && a.foco === 'pontas' && blocoBaixo(d), peso: 0.75, ataque: 'O bloco baixo deles entrega os lados para as suas jogadas pelas pontas.', defesa: 'Seu bloco baixo entrega os lados para as jogadas deles pelas pontas.' },
+  { id: 'lados', quando: (a, d) => a.estilo === 'pelas_pontas' && blocoBaixo(d), peso: 2, ataque: 'O bloco baixo deles entrega os lados: seus cruzamentos saem com tempo.', defesa: 'Seu bloco baixo entrega os lados para os cruzamentos deles.' },
+  { id: 'ladosFoco', quando: (a, d) => a.estilo !== 'pelas_pontas' && a.foco === 'pontas' && blocoBaixo(d), peso: 1, ataque: 'O bloco baixo deles entrega os lados para as suas jogadas pelas pontas.', defesa: 'Seu bloco baixo entrega os lados para as jogadas deles pelas pontas.' },
   { id: 'meioFechado', quando: (a, d) => a.foco === 'centro' && blocoBaixo(d), peso: -1, ataque: 'O bloco baixo deles fecha o meio, onde você insiste.', defesa: 'Seu bloco baixo fecha o meio, onde eles insistem.' },
   { id: 'entreLinhas', quando: (a, d) => a.foco === 'centro' && d.linha === 'alta', peso: 0.5, ataque: 'Sobra espaço entre as linhas deles para tabelar pelo meio.', defesa: 'Sua Linha Alta abre espaço entre as linhas para o Foco no Centro deles.' },
-  { id: 'aereo', quando: (a, d) => a.estilo === 'pelas_pontas' && tresZagueiros(d), peso: -1, ataque: 'Com 3 zagueiros eles ganham as bolas aéreas na área.', defesa: 'Seus 3 zagueiros ganham os cruzamentos deles.' },
+  { id: 'rodarBola', quando: (a, d) => a.estilo === 'posse' && blocoBaixo(d), peso: 0.5, ataque: 'Com o bloco baixo deles, sua Posse roda a bola com calma e acha o chute de fora.', defesa: 'Seu bloco baixo deixa a Posse deles rodar a bola e chutar de fora.' },
+  { id: 'aereo', quando: (a, d) => a.estilo === 'pelas_pontas' && tresZagueiros(d) && (d.formacao === '5-4-1' || !blocoBaixo(d)), peso: -1, ataque: 'Com 3 zagueiros eles ganham as bolas aéreas na área.', defesa: 'Seus 3 zagueiros ganham os cruzamentos deles.' },
   { id: 'aereoFoco', quando: (a, d) => a.estilo !== 'pelas_pontas' && a.foco === 'pontas' && tresZagueiros(d), peso: -0.5, ataque: 'Com 3 zagueiros eles fecham a área para as suas jogadas pelas pontas.', defesa: 'Seus 3 zagueiros fecham a área para as jogadas deles pelas pontas.' },
   { id: 'areaLotada', quando: (a, d) => a.estilo === 'jogo_direto' && d.linha === 'baixa', peso: -0.5, ataque: 'A área lotada deles corta as suas bolas longas.', defesa: 'Sua Linha Baixa lota a área contra as bolas longas deles.' },
   { id: 'sobeOTime', quando: (a, d) => a.estilo === 'contra_ataque' && (d.postura === 'ofensivo' || d.postura === 'tudo_ou_nada'), peso: 1, ataque: 'Eles subiram o time: o campo fica aberto para o seu Contra-ataque.', defesa: 'Com o time todo no ataque você fica exposto ao Contra-ataque deles.' },

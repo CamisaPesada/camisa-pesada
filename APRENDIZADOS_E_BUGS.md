@@ -718,3 +718,8 @@
 * Sintoma: as abas Panorama / Maquete / Cartao-postal (e as do Manual do Cartola) tinham um espaco vazio antes da caixa de baixo e pareciam flutuar (print do dono).
 * Causa Raiz: `.aba-pixel` era desenhada sempre como aba de pasta (sem a borda de baixo), mas varias telas a usavam com margem (`mb-3`, `mb-4`) antes da caixa ou como botao de escolha sem caixa nenhuma embaixo.
 * Regra Preventiva: `.aba-pixel` sozinha tem a borda inteira; aba de pasta so dentro de `.abas-coladas`, colada (sem margem) na caixa logo abaixo. Grupo de abas que quebra em 2 linhas fica feio: rotulos curtos para caber numa linha.
+
+### [2026-12-25] - Retranca com Linha Baixa e Jogo Direto vencia quase todos os planos
+* Sintoma: na rodada de 24 planos (30 jogos por confronto) o ferrolho (Retranca + Linha Baixa + Jogo Direto) vencia 19 e perdia so 1; os 3 primeiros eram bloco baixo e Pelas Pontas, o counter dele, ainda perdia.
+* Causa Raiz: a bola longa ignorava a postura (a Retranca lancava sem o -14 de ataque e o rival defendia sem a defesa da postura), a Linha Baixa so tinha bonus (o custo de posse era pequeno e os chutes de fora que ela entregava valiam pouco) e a Retranca nao tinha nenhum custo no fim do jogo.
+* Regra Preventiva: toda escolha tatica precisa de um custo que apareca no motor (nao so no texto). Toda mudanca nos numeros do motor roda o teste de todos contra todos de `confronto.test.ts`; para calibrar, rodar 24 planos x 100 jogos ou mais (com 30 jogos o ruido engana).

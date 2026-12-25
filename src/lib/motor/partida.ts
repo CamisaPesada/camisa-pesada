@@ -79,8 +79,10 @@ export const BALANCEAMENTO_MOTOR = {
   saida: { base: 0.85, k: 0.034 },
   /** ladoLivre: pelos lados ha menos gente; quem progride aberto ganha ate N pontos (vaga na linha lateral). */
   progressao: { base: 0.5, ladoLivre: 4 },
+  /** Lancamento longo (Jogo Direto pula o meio): chance base de o alvo ganhar a bola (revisao de 2026-12-25, era 0,45). */
+  bolaLonga: { base: 0.38 },
   /** areaCheiaNasPontas: no estilo Pelas Pontas chega mais gente na area para o cruzamento (pontos no cabeceio). */
-  criacao: { cruzamento: 0.6, enfiada: 0.38, drible: 0.45, longe: 0.8, areaCheiaNasPontas: 6 },
+  criacao: { cruzamento: 0.6, enfiada: 0.38, drible: 0.45, longe: 0.8, areaCheiaNasPontas: 11 },
   aereo: { base: 0.55 },
   contra: { base: 0.24, roubadaAlta: 0.62 },
   xg: { cabeca: 0.15, enfiada: 0.24, drible: 0.14, longe: 0.03, contra: 0.21, roubadaAlta: 0.2, falta: 0.052, escanteio: 0.064, rebote: 0.11 },
@@ -729,6 +731,8 @@ export function criarMotor(times: [TimePartida, TimePartida], ctx: ContextoParti
     const p = EFEITOS_TATICA.postura[t[l].tatica.postura]
     // Apagao, esfriar: o rival perde os bonus de ataque e ainda joga travado (-6, como um time recuado sem a defesa extra)
     if (ataqueApagado(l)) return { ...p, ataque: Math.min(p.ataque, 0) + EV.apagao.esfriar.ataqueRival }
+    // Retranca: a concentracao cai no fim e o ferrolho abre
+    if (p.quedaNoFim > 0 && minuto >= 70) return { ...p, defesa: p.defesa - p.quedaNoFim }
     return p
   }
   const marcacao = (l: Lado) => EFEITOS_TATICA.marcacao[t[l].tatica.marcacao]
@@ -1052,8 +1056,10 @@ export function criarMotor(times: [TimePartida, TimePartida], ctx: ContextoParti
       bola = pontoAtaque(l, alvo.vaga.x, 70)
       tocar(abrirJogada(l), lancador)
       tocar(lancador, alvo, bola, true)
-      const ataque = 0.4 * lancar(lancador) + 0.6 * Math.max(aereoAtk(alvo), arrancar(alvo) - 4) + linha(d).espacoNasCostas * 0.5 + confronto(l)
-      if (!rng.chance(chanceDuelo(ataque, aereoDef(marcador), 0.45))) {
+      // A bola longa tambem sente a postura (revisao de 2026-12-25: antes a Retranca lancava sem o -14 de
+      // ataque e o ferrolho com Jogo Direto dominava) e sai mais de tras com a Linha Baixa
+      const ataque = 0.4 * lancar(lancador) + 0.6 * Math.max(aereoAtk(alvo), arrancar(alvo) - 4) + linha(d).espacoNasCostas * 0.5 + linha(l).saidaPropria + postura(l).ataque * 0.5 + confronto(l)
+      if (!rng.chance(chanceDuelo(ataque, aereoDef(marcador) + postura(d).defesa * 0.5, B.bolaLonga.base))) {
         marcador.desarmes++
         t[d].stats.desarmes++
         marcador.nota += 0.04
@@ -1076,7 +1082,7 @@ export function criarMotor(times: [TimePartida, TimePartida], ctx: ContextoParti
     }
     tocar(comBola, portador)
     const vPressao =
-      pressionar(pressao) + marcacao(d).pressao + (cartaAtiva(d, 'blitz') ? B.carta.blitz : 0) + raca(d) + linha(d).posse * 0.5
+      pressionar(pressao) + marcacao(d).pressao + (cartaAtiva(d, 'blitz') ? B.carta.blitz : 0) + raca(d) + linha(d).posse + postura(d).ataque * 0.3
     // Goleiro bom com os pes vira mais uma opcao de passe contra a pressao (Jogo com os Pes)
     const gk = goleiro(l)
     const vSaida = construir(portador) + estilo(l).construcao + confronto(l) + chuvaNaPosse(l) + (gk ? (at(gk, 'jogoComOsPes') - 60) * B.goleiro.pesNaSaida : 0)
@@ -1111,7 +1117,7 @@ export function criarMotor(times: [TimePartida, TimePartida], ctx: ContextoParti
     bola = pontoAtaque(l, meia.vaga.x, 55)
     tocar(portador, meia, bola)
     const viaDrible = driblar(meia) > passar(meia) + 2 || rng.chance(0.25)
-    const vAtk = (viaDrible ? driblar(meia) : passar(meia)) + postura(l).ataque + estilo(l).construcao * 0.5 + superioridade(l) * 0.5 + raca(l) + largura(meia.vaga) * B.progressao.ladoLivre + confronto(l)
+    const vAtk = (viaDrible ? driblar(meia) : passar(meia)) + postura(l).ataque + estilo(l).construcao * 0.5 + linha(l).saidaPropria + superioridade(l) * 0.5 + raca(l) + largura(meia.vaga) * B.progressao.ladoLivre + confronto(l)
     const vDef = (viaDrible ? desarmar(bloqueador) : bloquear(bloqueador)) + postura(d).defesa + marcacao(d).roubo + (metade() === 1 && t[d].prelecao === 'corrigir' ? 3 : 0)
     if (!rng.chance(chanceDuelo(vAtk, vDef, B.progressao.base))) {
       bloqueador.desarmes++
@@ -1133,7 +1139,7 @@ export function criarMotor(times: [TimePartida, TimePartida], ctx: ContextoParti
 
   const contraAtaque = (l: Lado) => {
     const d = outro(l)
-    const bonus = estilo(l).transicao + linha(d).espacoNasCostas
+    const bonus = estilo(l).transicao + linha(d).espacoNasCostas + linha(l).saidaPropria
     // Cachorro Caramelo: invade na primeira bola roubada pelo rival do tecnico (o contra-ataque que ia
     // nascer) e anula o lance. Antes do sorteio do contra-ataque: o evento sorteado sempre acontece.
     if (especial?.id === 'caramelo' && !caramelo && l !== especial.lado && minuto >= 3) {
@@ -1224,7 +1230,7 @@ export function criarMotor(times: [TimePartida, TimePartida], ctx: ContextoParti
       cruzamento: (tl.foco === 'pontas' ? 3 : tl.foco === 'equilibrado' ? 1.5 : 0.8) + (tl.estilo === 'pelas_pontas' ? 1.5 : 0) + (cartaAtiva(l, 'chuveirinho') ? B.carta.chuveirinhoCruzar : 0),
       enfiada: 1.2 + Math.max(0, linha(d).espacoNasCostas) * 0.25 + (tl.estilo === 'contra_ataque' ? 0.6 : 0),
       drible: (tl.foco === 'centro' ? 1.3 : 1) + (tl.estilo === 'posse' ? 0.4 : 0),
-      longe: 0.7 + linha(d).chuteDeLonge * 0.15 + (t[d].tatica.postura === 'retranca' ? 0.3 : 0),
+      longe: 0.7 + linha(d).chuteDeLonge * 0.25 + (t[d].tatica.postura === 'retranca' ? 0.3 : 0),
     }
     const metodos: Metodo[] = ['cruzamento', 'enfiada', 'drible', 'longe']
     const metodo = sortearPonderado(rng, metodos, (m) => pesos[m]) ?? 'drible'
@@ -1305,7 +1311,8 @@ export function criarMotor(times: [TimePartida, TimePartida], ctx: ContextoParti
     // Chute de longe
     const chutador = escolherPortador(l, (p) => (pesoMeio(p.vaga) + pesoAtaque(p.vaga, tl)) * (at(p, 'chuteDeLonge') / 60) ** 3) ?? criador
     tocar(criador, chutador, pontoAtaque(l, 30 + rngV.proximo() * 40, 72))
-    if (rng.chance(B.criacao.longe)) finalizacao(l, chutador, null, 'longe', B.xg.longe)
+    // Contra a Linha Baixa o chutador tem tempo e espaco na entrada da area (+10% de xG por ponto)
+    if (rng.chance(B.criacao.longe)) finalizacao(l, chutador, null, 'longe', B.xg.longe * (1 + Math.max(0, linha(d).chuteDeLonge) * 0.1))
   }
 
   // ------------------------------------------------------------ energia, lesoes, IA
