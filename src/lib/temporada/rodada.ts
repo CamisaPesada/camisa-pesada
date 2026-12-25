@@ -7,9 +7,9 @@
 // Depois da rodada, a moral de todos muda pelo resultado (`moralDepoisDoJogo`; o banco repete a conta).
 import { regiaoDaUf } from '../cidades'
 import { lerRegiao } from '../estadio/cenario'
-import { bonusMandante, sortearClima } from '../estadio/clima'
-import { completarComABase, contextoDoAmistoso, forcaEstimada, lerPrancheta, montarTime, uniformesDoJogo, type Prancheta } from '../motor/amistoso'
-import { escalarNaFormacao, melhorFormacao } from '../motor/escalacao'
+import { bonusMandante, efeitoDaArquibancada, sortearClima } from '../estadio/clima'
+import { completarComABase, contextoDoAmistoso, forcaEstimada, lerPrancheta, montarTime, pouparNaPrancheta, uniformesDoJogo, type Prancheta } from '../motor/amistoso'
+import { escalarPoupando, melhorFormacao } from '../motor/escalacao'
 import { simularPartida } from '../motor/partida'
 import { jogoRapido } from '../motor/rapido'
 import type { Comando, ContextoPartida, JogadorPartida, Lado, ResultadoPartida, TimePartida } from '../motor/tipos'
@@ -17,19 +17,28 @@ import { criarRng, hashSeed } from '../prng'
 import { JOGOS_MANTO_SAGRADO, JOGOS_PRESSAO_ARQUIBANCADA, MORAL_MANTO_SAGRADO, MORAL_PRESSAO_ARQUIBANCADA, SEM_SITUACAO, decisaoDoJogo, importanciaDoJogo, situacaoAntesDoJogo, tabelaPontosCorridos, type SituacaoAntesDoJogo } from './fases'
 import type { Arquetipo, Clube, Divisao, GolDaPartida, Partida, ResultadoParaGravar } from '../../tipos/dominio'
 import type { LinhaClassificacao } from './classificacao'
-import { condicaoDoMotor } from './condicao'
+import { condicaoDoMotor, condicaoDoRapido } from './condicao'
 import { aplicarPreJogo, dadosPreJogoDe, SEM_ROLAGENS, type ExtrasDoPreJogo } from './preJogo'
 
 // ---------------------------------------------------------------- moral
 
-/** Moral depois do jogo (proposta de Claude, para o dono conferir): vitoria sobe, derrota desce. */
-export const MORAL_RESULTADO = { vitoria: 4, empate: 0, derrota: -6 } as const
+/**
+ * Moral depois do jogo (revisao de 2026-12-25, pedido do dono depois da auditoria: antes era +4/-6 sem
+ * volta e a liga rachava ao meio, metade com moral zero). Antes do resultado a moral anda 15% do caminho
+ * de volta para 70 (o normal); depois vitoria +4, empate 0, derrota -4 (Paizao -2). Equilibrio: quem
+ * ganha muito fica em ~80-85, quem perde muito em ~55-60. Na virada todos voltam a 70 (`MORAL_NORMAL`).
+ */
+export const MORAL_RESULTADO = { vitoria: 4, empate: 0, derrota: -4 } as const
+export const MORAL_NORMAL = 70
+/** Volta ao normal em porcentagem inteira (conta inteira, igual no banco: trunca para o lado do 70). */
+export const MORAL_VOLTA_AO_NORMAL = 15
 
-/** O Paizao: depois de uma derrota a moral cai so a metade (Secao 3, item 3). */
+/** O Paizao: depois de uma derrota a moral cai so a metade (Secao 3, item 3). O banco repete em `temporada_moral_depois`. */
 export function moralDepoisDoJogo(moral: number, golsPro: number, golsContra: number, arquetipo: Arquetipo | null): number {
   let delta: number = golsPro > golsContra ? MORAL_RESULTADO.vitoria : golsPro === golsContra ? MORAL_RESULTADO.empate : MORAL_RESULTADO.derrota
   if (delta < 0 && arquetipo === 'paizao') delta = Math.trunc(delta / 2)
-  return Math.max(0, Math.min(100, moral + delta))
+  const voltou = moral + Math.trunc(((MORAL_NORMAL - moral) * MORAL_VOLTA_AO_NORMAL) / 100)
+  return Math.max(0, Math.min(100, voltou + delta))
 }
 
 // ---------------------------------------------------------------- clima do jogo
@@ -52,11 +61,12 @@ export function jogarIAxIA(
   const time = (c: Clube, elenco: readonly JogadorPartida[]) => {
     const completo = completarComABase(c.id, elenco)
     const formacao = melhorFormacao(completo)
-    return { clubeId: c.id, formacao, titulares: escalarNaFormacao(completo, formacao).titulares, moral: c.moral }
+    // A IA poupa quem esta cansado (abaixo de 70) quando tem reserva descansado na posicao
+    return { clubeId: c.id, formacao, titulares: escalarPoupando(completo, formacao).titulares, moral: c.moral }
   }
   const times = [time(mandante, elencos[0]), time(visitante, elencos[1])] as const
   // Final da Copa em campo neutro: sem o bonus do mandante
-  const r = jogoRapido([times[0], times[1]], partida.seed, partida.fase === 'final_unica' ? 0 : bonusMandante())
+  const r = jogoRapido([times[0], times[1]], partida.seed, partida.fase === 'final_unica' ? 0 : bonusMandante([efeitoDaArquibancada(mandante.estadio.arquibancada)]))
   const nomes = new Map([...times[0].titulares, ...times[1].titulares].map((j) => [j.id, j.nome]))
   // Volta do mata-mata empatada no placar somado: penaltis
   const empatado = decisao?.penaltis && r.placar[0] + decisao.agregado[0] === r.placar[1] + decisao.agregado[1]
@@ -70,6 +80,8 @@ export function jogarIAxIA(
     mvpNome: null,
     mvpNota: null,
     comandos: [],
+    // So quem e da liga (o Garoto da Base nao tem ficha): o banco tambem confere o clube
+    condicao: condicaoDoRapido(r, [...times[0].titulares, ...times[1].titulares].filter((j) => !j.id.startsWith('base-'))),
   }
 }
 
@@ -190,7 +202,12 @@ export function jogarPelaPrancheta(
   preJogo: ExtrasDoPreJogo | null = null,
   situacao: SituacaoAntesDoJogo = SEM_SITUACAO,
 ): ResultadoParaGravar {
-  const { times, ctx } = montarJogoOficial(partida, clubes, elencos, pranchetas, decisao, preJogo, situacao)
+  // O Auxiliar poupa os titulares cansados (abaixo de 70) quando tem reserva descansado na posicao
+  const poupadas = ([0, 1] as const).map((l) => {
+    const p = pranchetas[l]
+    return p ? pouparNaPrancheta(clubes[l].id, elencos[l], p).prancheta : null
+  }) as [Prancheta | null, Prancheta | null]
+  const { times, ctx } = montarJogoOficial(partida, clubes, elencos, poupadas, decisao, preJogo, situacao)
   return registroDoMotor(simularPartida(times, ctx), ctx.clima.horario === 'noite', true, [])
 }
 

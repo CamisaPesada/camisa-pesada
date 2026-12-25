@@ -93,9 +93,12 @@ select teste.afirmar(
   'Extrato da rodada do Edu');
 -- Eva (fora): 0 + 1M - 800 mil (salarios) = 200 mil; sem bilheteria
 select teste.afirmar((select caixa from public.clubes where sigla = 'EVA') = 200000, 'Rodada da Eva fora de casa');
+-- Clube da IA (ECI) guarda metade da cota de TV da Serie C por rodada
+select teste.afirmar((select caixa from public.clubes where sigla = 'ECI') = 500000, 'IA guarda metade da cota de TV');
 -- Rodar de novo a mesma rodada nao cobra duas vezes
 select public.processar_financas_rodada(teste.liga('ECO234'), 1);
 select teste.afirmar((select caixa from public.clubes where sigla = 'EDU') = 8472000, 'Mesma rodada nao e cobrada duas vezes');
+select teste.afirmar((select caixa from public.clubes where sigla = 'ECI') = 500000, 'Mesma rodada nao paga a IA duas vezes');
 
 -- 5. A obra acaba na 2a rodada e o setor sobe
 select public.processar_financas_rodada(teste.liga('ECO234'), 2);

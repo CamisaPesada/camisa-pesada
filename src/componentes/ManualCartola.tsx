@@ -1,6 +1,7 @@
 // Manual do Cartola: regras do jogo com numeros exatos (botao "?" no topo).
 import { REGRAS_MERCADO_IA } from '../lib/mercadoIA'
-import { MORAL_RESULTADO } from '../lib/temporada/rodada'
+import { MORAL_NORMAL, MORAL_RESULTADO, MORAL_VOLTA_AO_NORMAL } from '../lib/temporada/rodada'
+import { ENTROSAMENTO } from '../lib/temporada/entrosamento'
 import { LISTA_RITUAIS, RITUAIS, custoBicho } from '../lib/temporada/preJogo'
 import { useState, type ReactNode } from 'react'
 import { MINIMO_POSICAO, RODADA_PARA_COMPLETAR, SALA_MERCADO, TEMPO_MERCADO } from '../lib/mercado'
@@ -257,7 +258,9 @@ export function ManualCartola() {
             </Topico>
             <Topico titulo="Mercado contínuo">
               Multa rescisória ({MULTIPLICADOR_MULTA}x o valor de mercado), trocas diretas (jogador + dinheiro) e
-              Peneira da Base (1x por temporada, 3 cartas de jovens de 17 a 19 anos).
+              Peneira da Base (1x por temporada, 3 cartas de jovens de 17 a 19 anos). Renovar o contrato protege da multa
+              na temporada, mas custa luvas de 20% do valor de mercado na hora e +30% no salário. A IA junta metade da
+              cota de TV por rodada para comprar quem você vende (80% do Preço Base).
             </Topico>
             <Topico titulo="Vai e vem da IA">
               Quando a rodada fecha, os clubes da IA negociam entre si (até {REGRAS_MERCADO_IA.negociosPorRodada} negócios por rodada):
@@ -314,8 +317,10 @@ export function ManualCartola() {
             <Topico titulo="Duelo tático (quem vence quem)">
               Ninguém é forte contra tudo: cada escolha tem um counter, e acertar o counter vale tanto quanto um bom reforço.
               Contra-ataque e Jogo Direto castigam a Linha Alta; Linha Baixa e Retranca anulam o Contra-ataque e fecham o
-              meio; Pelas Pontas abre a Linha Baixa e a Retranca, mas sofre contra 3 zagueiros; Pressão Alta rouba a saída
-              da Posse e o Jogo Direto passa por cima dela. Na Prancheta ao vivo o quadro Duelo tático mostra o plano do
+              meio, mas cobram o preço: o rival fica com a bola e chuta de fora, o seu ataque sai lá de trás e a Retranca
+              perde concentração a partir dos 70'. Pelas Pontas abre a Linha Baixa e a Retranca (até o 3-5-2 recuado), mas
+              sofre contra o 5-4-1; a Posse roda a bola contra o bloco baixo; Pressão Alta rouba a saída da Posse e o Jogo
+              Direto passa por cima dela. Na Prancheta ao vivo o quadro Duelo tático mostra o plano do
               rival que o seu auxiliar já leu, o saldo e o porquê. Os atributos decidem dentro disso: um time de velocistas
               no Contra-ataque, de passadores na Posse ou de cabeceadores nas Pontas rende ainda mais. A IA também lê o jogo:
               no intervalo e aos 70', se estiver levando a pior no duelo, ela troca uma peça do plano, e aí é a sua vez.
@@ -450,7 +455,12 @@ export function ManualCartola() {
               próximo lance para os dois. Quem chega primeiro espera o outro; se o rival sumir por 45 s, o Auxiliar Técnico
               dele assume (e ele volta ao comando quando entrar de novo). Sem pausa nem aceleração. Quando o último técnico termina, a rodada fecha
               sozinha: a IA joga os outros jogos, a moral muda (vitória +{MORAL_RESULTADO.vitoria}, empate {MORAL_RESULTADO.empate},
-              derrota {MORAL_RESULTADO.derrota}; o Paizão perde só a metade) e entram cota, bilheteria e salários. O criador da
+              derrota {MORAL_RESULTADO.derrota}; o Paizão perde só a metade; antes do resultado a moral anda {MORAL_VOLTA_AO_NORMAL}% do
+              caminho de volta para {MORAL_NORMAL}, e na temporada nova todos voltam a {MORAL_NORMAL}) e entram cota, bilheteria e salários.
+              Entrosamento: o seu time começa em {ENTROSAMENTO.inicioTecnico} quando o Mercado fecha, ganha +{ENTROSAMENTO.porJogo} a cada rodada
+              jogada (até {ENTROSAMENTO.teto}) e perde {ENTROSAMENTO.porChegada} por reforço que chega com a temporada andando (a IA joga com{' '}
+              {ENTROSAMENTO.ia}). Cansaço: um jogo inteiro gasta uns 44 de energia e o CT &amp; DM devolve +35 a +50 por rodada; abaixo de 70 o
+              titular rende menos, e a Prancheta avisa e oferece &quot;Poupar cansados&quot; (a IA e o Auxiliar poupam sozinhos). O criador da
               liga pode jogar pela Prancheta os jogos de quem sumiu. Desempate na tabela: vitórias, saldo, gols pró,
               confronto direto e ordem alfabética.
             </Topico>
@@ -534,11 +544,13 @@ export function ManualCartola() {
               <ul className="space-y-1">
                 <li>
                   <span className="text-celeste">Arquibancadas:</span> capacidade{' '}
-                  {[1, 2, 3, 4, 5].map((n) => formatarNumero(CAPACIDADE_ARQUIBANCADA[n])).join(' / ')}.
+                  {[1, 2, 3, 4, 5].map((n) => formatarNumero(CAPACIDADE_ARQUIBANCADA[n])).join(' / ')}. Cada nível acima
+                  do 1 empurra o time da casa com +0,5% de força (nível 5 = +2%, dentro do teto de +5% do mando).
                 </li>
                 <li>
                   <span className="text-celeste">Gramado:</span> níveis 1-2 esburacados (jogo físico, risco de lesão
-                  dobrado); nível 5 tapete (bônus em passe e controle).
+                  dobrado); nível 5 tapete (bônus em passe e controle). O dono da casa conhece o próprio campo: sofre só
+                  metade do gramado ruim, e o visitante aproveita só metade do tapete.
                 </li>
                 <li>
                   <span className="text-celeste">CT & DM:</span> recupera energia mais rápido e encurta lesões.

@@ -29,9 +29,10 @@ select teste.afirmar(public.treino_depois_da_rodada(null, 'contra_ataque', '5-4-
   and (public.treino_depois_da_rodada('{"estilos": {"posse": 94}, "formacoes": {"4-4-2": 26}}', 'posse', '4-3-3', null) -> 'estilos' ->> 'posse')::int = 95
   and (public.treino_depois_da_rodada('{"estilos": {"posse": 94}, "formacoes": {"4-4-2": 26}}', 'posse', '4-3-3', null) -> 'formacoes' ->> '4-4-2')::int = 25,
   'Treino por rodada (treinarNaRodada): ganho, Estrategista em dobro, teto e piso');
-select teste.afirmar(public.temporada_moral_depois(70, 2, 0, null) = 74 and public.temporada_moral_depois(70, 0, 1, null) = 64
-  and public.temporada_moral_depois(70, 0, 1, 'paizao') = 67 and public.temporada_moral_depois(99, 1, 0, null) = 100
-  and public.temporada_moral_depois(2, 0, 3, null) = 0, 'Moral depois do jogo (moralDepoisDoJogo)');
+select teste.afirmar(public.temporada_moral_depois(70, 2, 0, null) = 74 and public.temporada_moral_depois(70, 0, 1, null) = 66
+  and public.temporada_moral_depois(70, 0, 1, 'paizao') = 68 and public.temporada_moral_depois(100, 1, 0, null) = 100
+  and public.temporada_moral_depois(30, 1, 1, null) = 36 and public.temporada_moral_depois(0, 0, 3, null) = 6
+  and public.temporada_moral_depois(71, 1, 1, null) = 71, 'Moral depois do jogo (moralDepoisDoJogo: volta 15% para 70)');
 
 -- Liga completa (20 + 20 + 24) com 2 tecnicos na Serie C
 insert into public.ligas (codigo, nome, criador_id, seed, status) values ('TMP234', 'Liga da Temporada', '00000000-0000-0000-0000-000000000071', 123456789, 'lobby');
@@ -54,6 +55,7 @@ reset role;
 select teste.afirmar((select count(*) = 0 from public.partidas p join public.ligas l on l.id = p.liga_id where l.codigo = 'TMP234'), 'Sem jogos no lobby');
 update public.ligas set status = 'mercado' where codigo = 'TMP234';
 select public.mercado_fechar(teste.liga('TMP234'));
+select teste.afirmar((select bool_and(entrosamento = 40 and chegadas_janela = 0) from public.clubes c where c.liga_id = teste.liga('TMP234') and c.dono_id is not null), 'Mercado fechado: entrosamento do tecnico comeca em 40');
 select teste.afirmar((select status = 'temporada' and rodada_atual = 1 from public.ligas where codigo = 'TMP234'), 'Mercado fechado: temporada na rodada 1');
 
 -- 2. Calendario: 380 + 380 (turno e returno) + 276 (Serie C em turno unico); cada clube uma vez por rodada
@@ -167,6 +169,15 @@ create temporary table ia_rodada1 as
 select jsonb_agg(jsonb_build_object('partidaId', id, 'resultado', jsonb_build_object('golsMandante', 1, 'golsVisitante', 0, 'noturno', false,
   'gols', jsonb_build_array(jsonb_build_object('minuto', 50, 'time', 0, 'jogadorId', 'ia', 'nome', 'Artilheiro IA', 'assistenciaId', null))))) as r
 from jogo where rodada = 1 and 'TIA' not in (casa, fora) and 'TEO' not in (casa, fora);
+-- O IA x IA tambem cansa: o primeiro jogo leva a condicao de um titular do mandante (energia 50 no fim)
+reset role;
+insert into public.jogadores (liga_id, clube_id, nome, posicao, overall, potencial, idade, preco_base, salario, valor_mercado)
+values (teste.liga('TMP234'), (select p.mandante_id from public.partidas p where p.id = ((select r from ia_rodada1) -> 0 ->> 'partidaId')::uuid),
+  'Titular Cansado IA', 'VOL', 60, 62, 27, 2000000, 30000, 2000000);
+create temporary table ia_cansado as
+select j.id, c.estadio_ct as ct from public.jogadores j join public.clubes c on c.id = j.clube_id where j.nome = 'Titular Cansado IA';
+update ia_rodada1 set r = jsonb_set(r, '{0,resultado,condicao}', jsonb_build_array(jsonb_build_object('id', (select id from ia_cansado)::text,
+  'energia', 50, 'amarelos', 0, 'vermelho', false, 'lesao', 0)));
 select teste.como('00000000-0000-0000-0000-000000000073');
 select teste.esperar_erro($$select public.concluir_rodada(teste.liga('TMP234'), 1, (select r from ia_rodada1))$$, 'Só quem joga');
 select teste.como('00000000-0000-0000-0000-000000000072');
@@ -179,13 +190,24 @@ select teste.como('00000000-0000-0000-0000-000000000071');
 select teste.esperar_erro($$select public.registrar_partida((select id from jogo where rodada = 1 and 'TEO' in (casa, fora)), '{"golsMandante": 0, "golsVisitante": 0}'::jsonb)$$, 'Só os técnicos');
 select public.registrar_partida((select id from jogo where rodada = 1 and 'TEO' in (casa, fora)), '{"golsMandante": 0, "golsVisitante": 0, "automatico": true}'::jsonb);
 select teste.afirmar((select automatico from public.partidas where id = (select id from jogo where rodada = 1 and 'TEO' in (casa, fora))), 'Jogo do Teo pela Prancheta');
+-- Entrosamento: um jogador chega ao clube da Tia com a temporada andando (o gatilho conta)
+reset role;
+insert into public.jogadores (liga_id, nome, posicao, overall, potencial, idade, preco_base, salario, valor_mercado)
+values (teste.liga('TMP234'), 'Reforco Tia', 'MEI', 60, 65, 25, 2000000, 30000, 2000000);
+update public.jogadores set clube_id = teste.clube('TIA') where nome = 'Reforco Tia';
+select teste.afirmar((select chegadas_janela = 1 from public.clubes where sigla = 'TIA'), 'Chegada contada pelo gatilho');
+set role authenticated;
 select teste.como('00000000-0000-0000-0000-000000000072');
 select teste.afirmar(public.concluir_rodada(teste.liga('TMP234'), 1, (select r from ia_rodada1)) = 2, 'Rodada 1 fechada: abre a 2');
+select teste.afirmar((select entrosamento = 41 and chegadas_janela = 0 from public.clubes where sigla = 'TIA'), 'Tia: entrosamento 40 + 4 - 3 (chegada)');
+select teste.afirmar((select entrosamento = 44 from public.clubes where sigla = 'TEO'), 'Teo: entrosamento 40 + 4');
 select teste.afirmar((select rodada_atual = 2 from public.ligas where codigo = 'TMP234'), 'Liga na rodada 2');
 select teste.afirmar(not exists (select 1 from public.partidas where id in (select id from jogo where rodada = 1) and status <> 'encerrada'), 'Todos os jogos da rodada 1 encerrados');
 select teste.afirmar((select moral = 74 from public.clubes where sigla = 'TIA'), 'Tia venceu: moral 74');
 select teste.afirmar((select moral = 70 from public.clubes where sigla = 'TEO'), 'Teo empatou: moral 70');
 reset role;
+select teste.afirmar((select j.energia = 50 + (array[35, 38, 42, 46, 50])[least(5, greatest(1, c.ct))] from public.jogadores j join ia_cansado c on c.id = j.id),
+  'IA x IA grava a energia do titular e o CT recupera');
 -- Estilo da casa: os clubes de tecnico treinaram o Plano A (sem Prancheta salva = Posse no 4-4-2)
 select teste.afirmar((select (treino -> 'estilos' ->> 'posse')::int = 58 and (treino -> 'estilos' ->> 'contra_ataque')::int = 47
   and (treino -> 'formacoes' ->> '4-4-2')::int = 58 from public.clubes where sigla = 'TEO'), 'Treino da rodada 1 (treinarNaRodada)');
@@ -195,7 +217,7 @@ select teste.afirmar((select count(*) = 2 from public.extrato_financeiro e join 
 set role authenticated;
 -- Chamar de novo (outro navegador que tambem tentou fechar) nao faz nada
 select teste.afirmar(public.concluir_rodada(teste.liga('TMP234'), 1, (select r from ia_rodada1)) = 2, 'Fechar de novo nao muda nada');
-select teste.afirmar((select moral = 74 from public.clubes where sigla = 'TIA'), 'Moral nao muda de novo');
+select teste.afirmar((select moral = 74 and entrosamento = 41 from public.clubes where sigla = 'TIA'), 'Moral e entrosamento nao mudam de novo');
 select teste.afirmar((public.minhas_pranchetas(teste.liga('TMP234')) -> teste.clube('TEO')::text -> 'treino' -> 'estilos' ->> 'posse')::int = 58, 'O tecnico le o proprio treino');
 reset role;
 select teste.afirmar((select (treino -> 'estilos' ->> 'posse')::int = 58 from public.clubes where sigla = 'TEO'), 'Treino nao sobe de novo');

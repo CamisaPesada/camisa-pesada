@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { compradorIA, elencoContinuaCompleto, precoCompraIA, precoVendaIA, salarioRenovado, trocaValida, valorDaMulta, cartasDaPeneira, NIVEIS_PENEIRA } from '../lib/mercadoAberto'
+import { luvasDaRenovacao, compradorIA, elencoContinuaCompleto, precoCompraIA, precoVendaIA, salarioRenovado, trocaValida, valorDaMulta, cartasDaPeneira, NIVEIS_PENEIRA } from '../lib/mercadoAberto'
 import type { Clube, Jogador, Liga, Posicao } from '../tipos/dominio'
 import {
   abrirPeneiraLocal,
@@ -79,7 +79,15 @@ describe('modo local do mercado aberto (igual ao banco)', () => {
   })
   it('multa e renovacao', () => {
     const b = base()
+    const antes = caixa(b, 'edu')
+    const valor = b.jogadores.find((j) => j.id === 'edu-MEI-13')?.valorMercado ?? 0
     renovarContratoLocal(b, 'edu-MEI-13', 'u2')
+    // Luvas de 20% do valor de mercado saem do caixa na hora
+    expect((antes ?? 0) - (caixa(b, 'edu') ?? 0)).toBe(luvasDaRenovacao(valor))
+    expect(luvasDaRenovacao(valor)).toBeGreaterThan(0)
+    // devolve as luvas para o resto do teste conferir o caixa da multa como antes
+    const edu = b.clubes.find((c) => c.id === 'edu')
+    if (edu && antes !== undefined) edu.caixa = antes
     expect(() => pagarMultaLocal(b, 'edu-MEI-13', 'u1', nunca)).toThrow(/protegido/)
     pagarMultaLocal(b, 'edu-MEI-14', 'u1', nunca)
     expect(caixa(b, 'edu')).toBe(35 * M)

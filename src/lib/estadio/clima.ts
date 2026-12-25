@@ -85,6 +85,15 @@ export const FATOR_CASA = {
   desgasteVisitanteClimaForte: 0.03,
 } as const
 
+/**
+ * Arquibancada cheia empurra o time da casa: +0,5% de forca por nivel acima do 1 (nivel 5 = +2%), dentro do
+ * teto do mando. Revisao de 2026-12-25: antes a arquibancada so dava bilheteria e na Serie C nao se pagava.
+ */
+export const PRESSAO_POR_NIVEL_ARQUIBANCADA = 0.005
+export function efeitoDaArquibancada(nivel: number): number {
+  return Math.max(0, nivel - 1) * PRESSAO_POR_NIVEL_ARQUIBANCADA
+}
+
 /** Bonus de forca do mandante (fracao: 0,02 = +2%), somando os efeitos do estadio, com teto. */
 export function bonusMandante(efeitosEstadio: readonly number[] = []): number {
   const soma = FATOR_CASA.base + efeitosEstadio.reduce((s, e) => s + Math.max(0, e), 0)

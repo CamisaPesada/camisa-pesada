@@ -70,11 +70,13 @@ select teste.esperar_erro($$select public.mercado_aberto_multa((select id from m
 select teste.como('00000000-0000-0000-0000-000000000102');
 select public.mercado_aberto_renovar((select id from mj where nome = 'EDU MEI 1'));
 select teste.afirmar((select salario = 39000 from public.jogadores where id = (select id from mj where nome = 'EDU MEI 1')), 'Renovacao: salario +30%');
+select teste.afirmar((select caixa = 30000000 - 400000 from public.clubes where id = (select id from mc where sigla = 'EDU')), 'Renovacao: luvas de 20% do valor (2M) saem na hora');
+select teste.afirmar((select count(*) = 1 from public.extrato_financeiro where tipo = 'luvas' and clube_id = (select id from mc where sigla = 'EDU')), 'Luvas no extrato');
 select teste.esperar_erro($$select public.mercado_aberto_renovar((select id from mj where nome = 'EDU MEI 1'))$$, 'já foi renovado');
 select teste.como('00000000-0000-0000-0000-000000000101');
 select teste.esperar_erro($$select public.mercado_aberto_multa((select id from mj where nome = 'EDU MEI 1'))$$, 'protegido');
 select public.mercado_aberto_multa((select id from mj where nome = 'EDU MEI 2'));
-select teste.afirmar((select caixa = 30000000 + 5000000 from public.clubes where id = (select id from mc where sigla = 'EDU')), 'Edu recebe a multa (2,5x de 2M)');
+select teste.afirmar((select caixa = 30000000 - 400000 + 5000000 from public.clubes where id = (select id from mc where sigla = 'EDU')), 'Edu recebe a multa (2,5x de 2M)');
 select teste.afirmar((select clube_id = (select id from mc where sigla = 'DAN') from public.jogadores where id = (select id from mj where nome = 'EDU MEI 2')), 'Jogador vai para quem pagou a multa');
 -- Edu ficou com 18: uma segunda multa quebraria o elenco dele
 select teste.esperar_erro($$select public.mercado_aberto_multa((select id from mj where nome = 'EDU ATA 1'))$$, 'ficaria abaixo');
@@ -90,7 +92,7 @@ select teste.esperar_erro($$select public.troca_responder((select id from tp), t
 select teste.como('00000000-0000-0000-0000-000000000102');
 select public.troca_responder((select id from tp), true);
 select teste.afirmar((select clube_id = (select id from mc where sigla = 'EDU') from public.jogadores where id = (select id from mj where nome = 'DAN ZAG 1')), 'Troca feita: zagueiro do Dani no Edu');
-select teste.afirmar((select caixa = 35000000 + 1000000 from public.clubes where id = (select id from mc where sigla = 'EDU')), 'Dinheiro da troca entra para o Edu');
+select teste.afirmar((select caixa = 35000000 - 400000 + 1000000 from public.clubes where id = (select id from mc where sigla = 'EDU')), 'Dinheiro da troca entra para o Edu');
 select teste.esperar_erro($$select public.troca_responder((select id from tp), true)$$, 'não está mais esperando');
 -- Cancelar: so quem propos
 select teste.como('00000000-0000-0000-0000-000000000101');

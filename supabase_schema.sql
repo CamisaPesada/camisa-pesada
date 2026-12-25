@@ -628,11 +628,14 @@ alter table public.partidas add constraint partidas_penaltis_validos check (
   or (penaltis_mandante between 0 and 40 and penaltis_visitante between 0 and 40 and penaltis_mandante <> penaltis_visitante));
 alter table public.jogadores add column if not exists vai_aposentar boolean not null default false;
 alter table public.clubes add column if not exists pronto_temporada integer;
+-- Entrosamento (revisao de 2026-12-25): jogadores que chegaram ao clube de tecnico desde a ultima rodada
+-- fechada (o gatilho jogadores_chegada conta; concluir_rodada desconta do entrosamento e zera).
+alter table public.clubes add column if not exists chegadas_janela smallint not null default 0;
 alter table public.extrato_financeiro drop constraint if exists extrato_tipo_valido;
 alter table public.extrato_financeiro add constraint extrato_tipo_valido check (tipo in (
   'orcamento_inicial', 'bilheteria', 'cota_tv', 'premiacao', 'salarios', 'viagem',
   'compra', 'venda', 'leilao', 'multa_rescisoria', 'troca', 'estadio', 'ritual', 'peneira', 'outros',
-  'emprestimo', 'parcela', 'quitacao', 'juros', 'venda_forcada', 'castigo'));
+  'emprestimo', 'parcela', 'quitacao', 'juros', 'venda_forcada', 'castigo', 'luvas'));
 create unique index if not exists trofeus_unico on public.trofeus (liga_id, temporada, divisao, tipo, clube_id);
 do $$
 begin
@@ -1448,6 +1451,8 @@ begin
   end loop;
   update public.mercado_rodadas set status = 'concluida', concluida_em = coalesce(concluida_em, now()), pausada_em = null
   where liga_id = p_liga and status <> 'concluida';
+  -- Time recem-montado no leilao: o entrosamento do clube de tecnico comeca em 40 (ENTROSAMENTO.inicioTecnico)
+  update public.clubes set entrosamento = 40, chegadas_janela = 0 where liga_id = p_liga and dono_id is not null;
   update public.ligas set status = 'temporada' where id = p_liga;
   -- Marco 5c: com o Mercado fechado, o calendario da temporada nasce e a rodada 1 comeca
   perform public.temporada_gerar_calendario(p_liga);
@@ -2443,6 +2448,9 @@ begin
   end if;
   -- Fecha os Leiloes da Divida abertos nas rodadas anteriores (leiloes_divida_fechar, secao 11m)
   perform public.leiloes_divida_fechar(p_liga, p_rodada);
+  -- Clubes da IA: metade da cota de TV fica no caixa (sobraDaIA no TS), para poderem comprar no Mercado Aberto
+  update public.clubes set caixa = caixa + case divisao when 'A' then 2000000 when 'B' then 1000000 else 500000 end
+  where liga_id = p_liga and dono_id is null;
   for v_clube in
     select * from public.clubes where liga_id = p_liga and dono_id is not null order by divisao, vaga for update
   loop
@@ -2674,12 +2682,36 @@ language sql
 immutable
 set search_path = public
 as $$
-  select greatest(0, least(100, p_moral + case
+  -- Revisao de 2026-12-25 (moralDepoisDoJogo em rodada.ts): volta 15% do caminho para 70 (divisao
+  -- inteira, trunca para o lado do 70) e depois vitoria +4, empate 0, derrota -4 (Paizao -2).
+  select greatest(0, least(100, p_moral + ((70 - p_moral) * 15) / 100 + case
     when p_pro > p_contra then 4
     when p_pro = p_contra then 0
-    when p_arquetipo = 'paizao' then -3
-    else -6 end));
+    when p_arquetipo = 'paizao' then -2
+    else -4 end));
 $$;
+
+-- Entrosamento (revisao de 2026-12-25): conta cada jogador que chega a um clube de tecnico com a temporada
+-- andando (compra, multa, troca, Leilao da Divida); o Mercado Inicial nao conta (o time ainda esta nascendo).
+create or replace function public.jogadores_contar_chegada()
+returns trigger
+language plpgsql
+security definer
+set search_path = public
+as $$
+begin
+  if new.clube_id is not null and new.clube_id is distinct from old.clube_id and exists (
+    select 1 from public.clubes c join public.ligas l on l.id = c.liga_id
+    where c.id = new.clube_id and c.dono_id is not null and l.status in ('temporada', 'mata_mata', 'entre_temporadas')
+  ) then
+    update public.clubes set chegadas_janela = least(chegadas_janela + 1, 100) where id = new.clube_id;
+  end if;
+  return new;
+end;
+$$;
+drop trigger if exists jogadores_chegada on public.jogadores;
+create trigger jogadores_chegada after update of clube_id on public.jogadores
+  for each row execute function public.jogadores_contar_chegada();
 
 -- Estilo da casa: uma rodada de treino com o Plano A (treinarNaRodada em planoDeJogo.ts). O estilo e a
 -- formacao do Plano A sobem 8 (Estrategista 16, teto 95); os outros caem 3 (piso 25). Sem historico = 50.
@@ -2999,7 +3031,7 @@ begin
   ),
   conta as (
     select j.id,
-      least(100, greatest(0, coalesce(n.energia, j.energia)) + (array[30, 35, 40, 45, 50])[least(5, greatest(1, cl.estadio_ct))]) as energia,
+      least(100, greatest(0, coalesce(n.energia, j.energia)) + (array[35, 38, 42, 46, 50])[least(5, greatest(1, cl.estadio_ct))]) as energia,
       case
         when coalesce(n.lesao, 0) > 0 then
           greatest(0, greatest(1, n.lesao - (array[0, 0, 1, 1, 2])[least(5, greatest(1, cl.estadio_ct))])
@@ -3079,6 +3111,8 @@ begin
       penaltis_mandante = v_pen[1],
       penaltis_visitante = v_pen[2],
       eventos = coalesce(v_item -> 'resultado' -> 'gols', '[]'::jsonb),
+      -- Revisao de 2026-12-25: o IA x IA tambem cansa (energia, cartoes e lesoes da formula rapida)
+      condicao = case when jsonb_typeof(v_item -> 'resultado' -> 'condicao') = 'array' then v_item -> 'resultado' -> 'condicao' end,
       automatico = true,
       noturno = coalesce((v_item -> 'resultado' ->> 'noturno')::boolean, false)
         and (select estadio_iluminacao from public.clubes where id = v_p.mandante_id) >= 2,
@@ -3096,6 +3130,14 @@ begin
     update public.clubes set moral = public.temporada_moral_depois(v_m.moral, v_p.gols_mandante, v_p.gols_visitante, v_m.arquetipo) where id = v_m.id;
     update public.clubes set moral = public.temporada_moral_depois(v_v.moral, v_p.gols_visitante, v_p.gols_mandante, v_v.arquetipo) where id = v_v.id;
   end loop;
+  -- Entrosamento do clube de tecnico (entrosamentoDepoisDaRodada em entrosamento.ts): +4 se jogou na rodada,
+  -- -3 por jogador que chegou desde a ultima rodada (no maximo 4 contam), entre 20 e 90; zera a contagem
+  update public.clubes c set entrosamento = greatest(20, least(90, c.entrosamento
+      + case when exists (select 1 from public.partidas p where p.liga_id = p_liga and p.temporada = v_liga.temporada_atual
+                          and p.rodada = p_rodada and c.id in (p.mandante_id, p.visitante_id)) then 4 else 0 end
+      - 3 * least(c.chegadas_janela, 4))),
+    chegadas_janela = 0
+  where c.liga_id = p_liga and c.dono_id is not null;
   -- Estilo da casa: cada clube de tecnico treina o Plano A da Prancheta
   update public.clubes c set treino = public.treino_depois_da_rodada(c.treino,
       coalesce(c.prancheta -> 'planos' -> 0 ->> 'estilo', 'posse'), coalesce(c.prancheta -> 'planos' -> 0 ->> 'formacao', '4-4-2'), c.arquetipo)
@@ -3763,6 +3805,9 @@ begin
     end loop;
   end loop;
   set constraints public.clubes_vaga_unica immediate;
+
+  -- Temporada nova: a moral de todos volta ao normal (70; revisao de 2026-12-25); o castigo da Serie D vem depois
+  update public.clubes set moral = 70 where liga_id = p_liga;
 
   -- Serie D: ficam na C; o clube de tecnico perde 30% do caixa positivo e a moral cai para 30
   for v_clube in
@@ -4523,6 +4568,7 @@ declare
   v_jog public.jogadores;
   v_liga public.ligas;
   v_clube public.clubes;
+  v_luvas bigint;
 begin
   select * into v_jog from public.jogadores where id = p_jogador for update;
   if v_jog.id is null then
@@ -4542,6 +4588,18 @@ begin
   if v_jog.protegido_temporada = v_liga.temporada_atual then
     raise exception 'Este contrato já foi renovado nesta temporada.';
   end if;
+  -- Luvas pagas na hora: 20% do valor de mercado, arredondadas a $ 50 mil (luvasDaRenovacao no TS)
+  select * into v_clube from public.clubes where id = v_clube.id for update;
+  if v_clube.caixa < 0 then
+    raise exception 'Caixa no vermelho: o banco não deixa comprar.';
+  end if;
+  v_luvas := round(v_jog.valor_mercado * 0.2 / 50000.0) * 50000;
+  if v_luvas > v_clube.caixa then
+    raise exception 'Caixa insuficiente.';
+  end if;
+  update public.clubes set caixa = caixa - v_luvas where id = v_clube.id;
+  insert into public.extrato_financeiro (liga_id, clube_id, temporada, rodada, tipo, descricao, valor) values
+    (v_liga.id, v_clube.id, v_liga.temporada_atual, v_liga.rodada_atual, 'luvas', 'Luvas da renovação: ' || v_jog.nome, -v_luvas);
   update public.jogadores set salario = round(salario * 1.3 / 1000.0) * 1000, protegido_temporada = v_liga.temporada_atual where id = p_jogador;
 end;
 $$;
@@ -5662,6 +5720,7 @@ grant execute on function public.concluir_rodada(uuid, integer, jsonb) to authen
 revoke all on function public.temporada_gerar_calendario(uuid) from public, anon, authenticated;
 revoke all on function public.temporada_chave_sorteio(integer, bigint) from public, anon, authenticated;
 revoke all on function public.temporada_moral_depois(integer, integer, integer, text) from public, anon, authenticated;
+revoke all on function public.jogadores_contar_chegada() from public, anon, authenticated;
 revoke all on function public.treino_depois_da_rodada(jsonb, text, text, text) from public, anon, authenticated;
 revoke all on function public.base_ia_subir(uuid, uuid, text, bigint, integer, integer) from public, anon, authenticated;
 revoke all on function public.temporada_resultado_valido(jsonb) from public, anon, authenticated;

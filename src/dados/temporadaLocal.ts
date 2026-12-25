@@ -4,14 +4,14 @@
 import { DIVISOES } from '../lib/divisoes'
 import { lerPrancheta } from '../lib/motor/amistoso'
 import { lerTreino, treinarNaRodada } from '../lib/motor/planoDeJogo'
-import { folhaSalarial, premiacao, processarRodadaFinanceira } from '../lib/financas'
+import { folhaSalarial, premiacao, processarRodadaFinanceira, sobraDaIA } from '../lib/financas'
 import { completarElencosIA } from '../lib/mercado'
 import { negociosDaIA } from '../lib/mercadoIA'
 import { hashSeed } from '../lib/prng'
 import { calendarioDaTemporada } from '../lib/temporada/calendario'
 import { jogosDaProximaFaseCopa, jogosDosGrupos, podioDaCopa, sortearGrupos } from '../lib/copa'
 import { divisaoConcluida, jogosDaProximaFase, penaltisDoRegistro, resultadoDaDivisao, trocasDaVirada, type JogoDeFase, type ResultadoDaDivisao } from '../lib/temporada/fases'
-import { ESPERA_SALA_MS, ESPERA_SEM_QUEM_FALTA_MS, MSG_SALA, MSG_TEMPORADA, moralDepoisDoJogo, resultadoValido } from '../lib/temporada/rodada'
+import { ESPERA_SALA_MS, ESPERA_SEM_QUEM_FALTA_MS, MORAL_NORMAL, MSG_SALA, MSG_TEMPORADA, moralDepoisDoJogo, resultadoValido } from '../lib/temporada/rodada'
 import { aplicarCondicaoDaRodada, CONDICAO_INICIAL, condicaoValida } from '../lib/temporada/condicao'
 import { castigoSerieD, iaAposenta, jogadorDepoisDaVirada, jovensDaBaseIA, podeAposentar, REGRAS_VIRADA } from '../lib/temporada/virada'
 import { contratoDaBase } from '../lib/mercadoAberto'
@@ -20,6 +20,7 @@ import { custosDoPreJogo, distanciaKm, novasRivalidades, podeTerLegado, saoRivai
 import type { Clube, Divisao, IdoloLegado, Jogador, LancamentoExtrato, Liga, Partida, ResultadoParaGravar, Rivalidade, SalaDaRodada, TipoTrofeu, TransferenciaIA, Trofeu } from '../tipos/dominio'
 import { abrirLeilaoDividaLocal, fecharLeiloesDividaLocal, type LeilaoDividaLocal } from './leilaoDividaLocal'
 import { jogoAoVivoRolando, jogoFoiAoVivo, type JogoAoVivoLocal } from './aoVivoLocal'
+import { entrosamentoDepoisDaRodada } from '../lib/temporada/entrosamento'
 import { gerarId } from './repositorio'
 
 export interface BaseTemporadaLocal {
@@ -243,6 +244,8 @@ function fecharContas(base: BaseTemporadaLocal, liga: Liga, rodada: number): voi
   // Fecha os Leiloes da Divida abertos nas rodadas anteriores (antes das contas, como no banco)
   fecharLeiloesDividaLocal(base, liga, rodada)
   const extrato = (base.extrato ??= [])
+  // Clubes da IA: metade da cota de TV fica no caixa (para poderem comprar no Mercado Aberto)
+  for (const ia of base.clubes.filter((c) => c.ligaId === liga.id && !c.donoId)) ia.caixa += sobraDaIA(ia.divisao)
   for (const clube of base.clubes.filter((c) => c.ligaId === liga.id && c.donoId)) {
     const jogo = base.partidas?.find((p) => p.ligaId === liga.id && p.temporada === liga.temporadaAtual && p.rodada === rodada && (p.mandanteId === clube.id || p.visitanteId === clube.id))
     const elenco = base.jogadores.filter((j) => j.clubeId === clube.id)
@@ -346,7 +349,7 @@ export function concluirRodada(
     if (!resultadoValido(resultado)) throw new Error(MSG_TEMPORADA.resultadoInvalido)
     const pen = penaltisDoRegistro(p, daTemporada(base, liga), [resultado.golsMandante, resultado.golsVisitante], resultado.penaltis)
     if (!pen.ok) throw new Error(MSG_TEMPORADA.faltamPenaltis)
-    if (p.status !== 'encerrada') gravarResultado(p, { ...resultado, automatico: true, mvpNome: null, mvpNota: null, condicao: undefined }, clube(p.mandanteId), pen.penaltis)
+    if (p.status !== 'encerrada') gravarResultado(p, { ...resultado, automatico: true, mvpNome: null, mvpNota: null }, clube(p.mandanteId), pen.penaltis)
   }
   if (daRodada.some((p) => p.status !== 'encerrada')) throw new Error(MSG_TEMPORADA.faltamJogos)
   for (const p of daRodada) {
@@ -354,6 +357,13 @@ export function concluirRodada(
     const v = clube(p.visitanteId)
     if (m) m.moral = moralDepoisDoJogo(m.moral, p.golsMandante, p.golsVisitante, m.arquetipo)
     if (v) v.moral = moralDepoisDoJogo(v.moral, p.golsVisitante, p.golsMandante, v.arquetipo)
+  }
+  // Entrosamento do clube de tecnico: +4 se jogou, -3 por jogador que chegou (concluir_rodada no banco)
+  for (const c of base.clubes) {
+    if (c.ligaId !== ligaId || !c.donoId) continue
+    const jogou = daRodada.some((p) => p.mandanteId === c.id || p.visitanteId === c.id)
+    c.entrosamento = entrosamentoDepoisDaRodada(c.entrosamento, jogou, c.chegadasJanela ?? 0)
+    c.chegadasJanela = 0
   }
   // Estilo da casa: cada clube de tecnico treina o Plano A da Prancheta (treino_depois_da_rodada)
   for (const c of base.clubes) {
@@ -546,6 +556,9 @@ export function virarTemporada(base: BaseTemporadaLocal, ligaId: string, uid: st
     sobe.divisao = t.de
     sobe.vaga = vaga
   }
+
+  // Temporada nova: a moral de todos volta ao normal (revisao de 2026-12-25); o castigo da Serie D vem depois
+  for (const c of porId.values()) c.moral = MORAL_NORMAL
 
   // Serie D: ficam na C; o clube de tecnico paga o castigo
   for (const id of resultados.flatMap((r) => r.serieD)) {

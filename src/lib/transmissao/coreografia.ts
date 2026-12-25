@@ -221,7 +221,7 @@ export class Transmissao {
   private soltarArrumacaoNoFim = false
   private festa: { time: Lado; autor: string } | null = null
   /** Vista atras do batedor que fica mais um pouco depois da cobranca (para ver a bola na rede ou a defesa). */
-  private vistaPenalti: { marca: number; gol: number; ate: number; batedorId: string; time: Lado } | null = null
+  private vistaPenalti: VistaPenalti | null = null
   private balao: { texto: string; pos: Vec; ate: number } | null = null
   private cartao: { cor: 'amarelo' | 'vermelho'; ate: number } | null = null
   /** Placa do 4o arbitro na troca (quem sai e quem entra). */
@@ -230,6 +230,8 @@ export class Transmissao {
   private marcos: { indice: number; relogio: number; foto: Fotografia }[] = []
   /** Acao que comecou neste quadro, emendada na anterior (o marco e tirado no fim do quadro). */
   private marcoPendente: number | null = null
+  /** Estado de antes do comeco da acao deste quadro (vai junto no marco). */
+  private retomada: Retomada | null = null
   /** Ordem gritada pelo tecnico na beira do campo. */
   private grito: { time: Lado; texto: string; ate: number } | null = null
   private relogio = 0
@@ -258,6 +260,7 @@ export class Transmissao {
     this.roteiro = roteiro
     this.marcos = []
     this.marcoPendente = null
+    this.retomada = null
     this.indice = 0
     this.concluidas = 0
     this.exec = null
@@ -378,6 +381,8 @@ export class Transmissao {
         this.indice++
         this.concluidas = this.indice
         if (this.indice < this.roteiro.length) {
+          // O replay parte de antes do comeco: a acao nasce das mesmas posicoes que viu ao vivo
+          if (!this.marcos.some((m) => m.indice === this.indice)) this.retomada = { antes: this.fotografia(), ordens: [...this.ordens], ordemArbitro: this.ordemArbitro, vistaPenalti: this.vistaPenalti, passo }
           this.comecar()
           this.marcoPendente = this.indice
         }
@@ -388,8 +393,9 @@ export class Transmissao {
     this.moverArbitro(passo)
     // Marco do replay: tudo como estava no fim do quadro em que a acao comecou (ela ainda nao andou)
     if (this.marcoPendente !== null) {
-      if (this.marcoPendente === this.indice && !this.marcos.some((m) => m.indice === this.indice)) this.marcos.push({ indice: this.indice, relogio: this.relogio, foto: this.fotografia() })
+      if (this.marcoPendente === this.indice && !this.marcos.some((m) => m.indice === this.indice)) this.marcos.push({ indice: this.indice, relogio: this.relogio, foto: { ...this.fotografia(), retomada: this.retomada ?? undefined } })
       this.marcoPendente = null
+      this.retomada = null
     }
   }
 
@@ -447,6 +453,19 @@ export class Transmissao {
 
   /** Volta para uma fotografia (replay) e carrega o roteiro daquele passo (com o time de depois dele). */
   restaurar(f: Fotografia, roteiro: readonly Acao[], estado: EstadoDosTimes = f.estado, inicio = 0): void {
+    const r = f.retomada
+    if (r) {
+      // Refaz o quadro em que a acao comecou: mesmas posicoes, mesmas ordens, mesmo passo (igual ao vivo)
+      this.restaurar(r.antes, roteiro, estado, inicio)
+      this.ordens = new Map(r.ordens)
+      this.ordemArbitro = r.ordemArbitro
+      this.vistaPenalti = r.vistaPenalti
+      this.comecar()
+      this.moverBola(r.passo)
+      this.moverAtores(r.passo)
+      this.moverArbitro(r.passo)
+      return
+    }
     this.atores = new Map(f.atores.map((a) => [a.id, { ...a, pos: { ...a.pos }, frente: { ...a.frente } }]))
     const voo = f.bola.voo
     this.bola = { pos: { ...f.bola.pos }, y: f.bola.y, dono: f.bola.dono, voo: voo ? { ...voo, de: { ...voo.de }, para: { ...voo.para } } : null, ultimoTime: f.bola.ultimoTime }
@@ -1355,6 +1374,24 @@ export interface Fotografia {
   soltarArrumacaoNoFim: boolean
   placa: PlacaTroca | null
   estado: EstadoDosTimes
+  /** Marco do replay: o estado de antes de a acao comecar naquele quadro (o replay refaz o quadro). */
+  retomada?: Retomada
+}
+
+interface VistaPenalti {
+  marca: number
+  gol: number
+  ate: number
+  batedorId: string
+  time: Lado
+}
+
+interface Retomada {
+  antes: Fotografia
+  ordens: Array<[string, Ordem]>
+  ordemArbitro: Vec | null
+  vistaPenalti: VistaPenalti | null
+  passo: number
 }
 
 interface PlacaTroca {

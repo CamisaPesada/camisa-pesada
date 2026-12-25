@@ -3,7 +3,7 @@
 // e as regras do Auxiliar Tecnico. Clique em dois jogadores, ou arraste um ate o outro, para trocar
 // (no campinho ou nas listas); titular por reserva abre a comparacao "Sai x Entra" antes de valer.
 import { MarcaJogo } from '../../componentes/Marca'
-import { ArrowLeft, Cross, Play, RotateCcw, ShieldAlert, Sparkles, UserCog } from 'lucide-react'
+import { ArrowLeft, BatteryLow, Cross, Play, RotateCcw, ShieldAlert, Sparkles, UserCog } from 'lucide-react'
 import { useMemo, useState } from 'react'
 import { Carregando } from '../../componentes/Carregando'
 import { Tutor } from '../../componentes/Tutor'
@@ -11,7 +11,8 @@ import { useDadosLiga } from '../../contexto/useDadosLiga'
 import { useFichasReais } from '../../contexto/useFichasReais'
 import { useJogo } from '../../contexto/useJogo'
 import { usePrancheta } from '../../contexto/usePrancheta'
-import { NOME_PLANO, completarComABase, jogadorParaPartida, perfilDoElenco, titularesDaPrancheta, type Prancheta } from '../../lib/motor/amistoso'
+import { NOME_PLANO, completarComABase, jogadorParaPartida, perfilDoElenco, pouparNaPrancheta, titularesDaPrancheta, type Prancheta } from '../../lib/motor/amistoso'
+import { ENERGIA_PARA_POUPAR } from '../../lib/motor/escalacao'
 import { NOME_FAMILIARIDADE, familiaridade } from '../../lib/motor/jogador'
 import { forcaNaVaga, realocar } from '../../lib/motor/partida'
 import { lerPlano, type Tatica } from '../../lib/motor/tatica'
@@ -238,6 +239,9 @@ function Conteudo({ clube, elencoBase, avisos, semVirada }: { clube: Clube; elen
   )
     .filter((x) => x.jogador)
     .map((x) => ({ jogador: x.jogador, vaga: x.vaga.posicao }))
+  // Poupar cansados: titulares abaixo de 70 e quem do banco descansado entraria na mesma posicao
+  const cansados = titulares.filter((j) => j.energia < ENERGIA_PARA_POUPAR)
+  const poupar = cansados.length > 0 ? pouparNaPrancheta(clube.id, elencoBase, prancheta) : null
   const reservaEscolhida = reservas.find((j) => j.id === selecionado)
   const escolhido: LinhaElenco | null = linhasTitulares.find((l) => l.jogador.id === selecionado) ?? (reservaEscolhida ? { jogador: reservaEscolhida, vaga: null } : null)
 
@@ -358,6 +362,25 @@ function Conteudo({ clube, elencoBase, avisos, semVirada }: { clube: Clube; elen
           {escolhido && (
             <div className="mt-2">
               <PainelDoJogador linha={escolhido} olheiro={clube.arquetipo === 'olheiro'} semVirada={semVirada} aoFechar={() => setSelecionado(null)} dica="Clique em outro jogador (no campinho ou na lista), ou arraste, para trocar os dois de lugar." />
+            </div>
+          )}
+          {cansados.length > 0 && (
+            <div className="mt-2 flex flex-wrap items-center gap-2 border-2 border-ouro bg-ouro/10 px-2 py-1.5 font-texto text-[13px]" role="status">
+              <BatteryLow size={16} strokeWidth={2.5} className="shrink-0 text-ouro" aria-hidden />
+              <span className="min-w-0 flex-1">
+                <strong>{cansados.length === 1 ? '1 titular cansado' : `${cansados.length} titulares cansados`}</strong> (abaixo de {ENERGIA_PARA_POUPAR} de energia: rendem menos e não recuperam tudo até a próxima rodada).
+                {poupar && poupar.trocas.length === 0 && ' Sem reserva descansado na mesma posição.'}
+              </span>
+              {poupar && poupar.trocas.length > 0 && (
+                <button
+                  type="button"
+                  className="botao-pixel !px-2 !py-1 !text-[13px]"
+                  title={poupar.trocas.map((t) => `${nomeCurto(t.sai.nome)} sai, ${nomeCurto(t.entra.nome)} entra`).join(' · ')}
+                  onClick={() => aplicar([...(poupar.prancheta.titulares ?? [])])}
+                >
+                  Poupar cansados ({poupar.trocas.length})
+                </button>
+              )}
             </div>
           )}
           <ListaDoElenco titulo="Titulares" linhas={linhasTitulares.map((l) => ({ ...l, energia: l.jogador.energia }))} selecionado={selecionado} aoClicar={clicar} peca={pecaDaLista} arrastando={arrasto?.id ?? null} comEnergia olheiro={clube.arquetipo === 'olheiro'} />

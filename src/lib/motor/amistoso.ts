@@ -4,15 +4,16 @@ import type { Clube, Jogador, Posicao, Uniforme } from '../../tipos/dominio'
 import type { FichaAtributos } from '../atributos'
 import { regiaoDaUf } from '../cidades'
 import { lerRegiao } from '../estadio/cenario'
-import { bonusMandante, sortearClima, type Clima } from '../estadio/clima'
+import { bonusMandante, efeitoDaArquibancada, sortearClima, type Clima } from '../estadio/clima'
 import { FORMACOES, type Formacao } from '../prancheta'
-import { escalarNaFormacao, melhorFormacao, rendimento, type JogadorDisponivel } from './escalacao'
+import { escalarNaFormacao, escalarPoupando, melhorFormacao, rendimento, trocasParaPoupar, type JogadorDisponivel } from './escalacao'
 import { fichaEvoluida, fichaSintetica } from './jogador'
 import { TATICA_PADRAO, lerTatica, type Tatica } from './tatica'
 import { lerTreino } from './planoDeJogo'
 import { uniformesParecidos } from '../uniforme'
 import { condicaoDe, disponivelParaJogo } from '../temporada/condicao'
 import { jogosNoClubeAtual } from '../tracos'
+import { entrosamentoEmCampo } from '../temporada/entrosamento'
 import { AUXILIAR_PADRAO, type Auxiliar, type Batedores, type ContextoPartida, type JogadorPartida, type RegraTroca, type TimePartida } from './tipos'
 
 // ---------------------------------------------------------------- prancheta salva
@@ -166,6 +167,21 @@ export function titularesDaPrancheta(elenco: readonly JogadorDisponivel[], pranc
   return { titulares: escalados, reservas: banco.slice(0, 9) }
 }
 
+/**
+ * "Poupar cansados" na Prancheta: cada titular abaixo de 70 de energia troca pelo reserva descansado mais
+ * forte da posicao da vaga (`trocasParaPoupar`). Devolve a Prancheta nova e quem saiu/entrou.
+ */
+export function pouparNaPrancheta(clubeId: string, elenco: readonly JogadorDisponivel[], prancheta: Prancheta): { prancheta: Prancheta; trocas: Array<{ sai: JogadorPartida; entra: JogadorPartida }> } {
+  const completo = completarComABase(clubeId, elenco)
+  const formacao: Formacao = prancheta.planos[0].formacao
+  const { titulares } = titularesDaPrancheta(completo, prancheta)
+  if (titulares.length !== FORMACOES[formacao].length) return { prancheta, trocas: [] }
+  const trocas = trocasParaPoupar(titulares, formacao, completo)
+  if (trocas.length === 0) return { prancheta, trocas: [] }
+  const ids = titulares.map((j, i) => trocas.find((t) => t.vaga === i)?.entra.id ?? j.id)
+  return { prancheta: { ...prancheta, titulares: ids }, trocas: trocas.map(({ sai, entra }) => ({ sai, entra })) }
+}
+
 // ---------------------------------------------------------------- cores e contexto
 
 const rgb = (hex: string) => [1, 3, 5].map((i) => parseInt(hex.slice(i, i + 2), 16) || 0)
@@ -198,7 +214,7 @@ export function contextoDoAmistoso(seed: number, mandante: Clube, penaltisSeEmpa
     seed,
     clima: sortearClima(seed, regiao, mandante.estadio.iluminacao),
     gramado: mandante.estadio.gramado,
-    bonusMandante: bonusMandante(),
+    bonusMandante: bonusMandante([efeitoDaArquibancada(mandante.estadio.arquibancada)]),
     importancia: 'normal',
     naZonaDeRebaixamento: [false, false],
     decisao: penaltisSeEmpatar || soPenaltis ? { prorrogacao: false, penaltis: true, agregado: [0, 0] } : null,
@@ -220,7 +236,8 @@ export function montarTime(clube: Clube, elenco: readonly JogadorPartida[], opco
     const escalados = escalarNaFormacao(completo, formacao)
     const forca = escalados.total / 11
     const tatica = taticaDaIA(completo, forca, opcoes.forcaRival)
-    ;({ titulares, reservas } = escalarNaFormacao(completo, tatica.formacao))
+    // A IA poupa quem esta cansado quando tem reserva descansado na posicao
+    ;({ titulares, reservas } = escalarPoupando(completo, tatica.formacao))
     planos = [tatica, { ...tatica, postura: 'ofensivo' }, { ...tatica, postura: 'defensivo' }]
   }
   return {
@@ -231,7 +248,7 @@ export function montarTime(clube: Clube, elenco: readonly JogadorPartida[], opco
     corSecundaria: opcoes.uniforme.cores[1],
     arquetipo: clube.arquetipo,
     moral: clube.moral,
-    entrosamento: clube.entrosamento,
+    entrosamento: entrosamentoEmCampo(clube),
     treino: clube.treino ? lerTreino(clube.treino) : null,
     planos,
     titulares,
