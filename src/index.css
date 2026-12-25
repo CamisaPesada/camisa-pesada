@@ -550,6 +550,15 @@ body {
   animation: contagem-pixel 400ms steps(4) both;
 }
 
+/* Dado da mesa esperando o toque: sobe e desce 2 px em degraus (sem transparencia) */
+@keyframes dado-esperando {
+  0%, 100% { translate: 0 0; }
+  50% { translate: 0 -2px; }
+}
+.dado-esperando {
+  animation: dado-esperando 900ms steps(2) infinite;
+}
+
 /* Balao da resenha: estoura de pequeno para o tamanho certo (sempre solido) */
 @keyframes balao-resenha {
   0% { transform: scale(0.4) translateY(10px); }
@@ -563,6 +572,7 @@ body {
 
 @media (prefers-reduced-motion: reduce) {
   .balao-resenha,
+  .dado-esperando,
   .contagem-pixel,
   .carimbo-assinado,
   .pulso-pixel,

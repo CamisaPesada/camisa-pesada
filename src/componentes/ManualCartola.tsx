@@ -405,7 +405,9 @@ export function ManualCartola() {
               de estrada: sai com 1 a 35 (35% das viagens; aparece antes do apito). Evento do jogo: cada evento tem a sua faixa
               (ex.: Festa da Torcida de 1 a 33), mostrada no pré-jogo; os sub-eventos (sinalizadores, Bubassauro, intoxicação,
               Romário 94, Bênção) mostram o dado deles no título da transmissão. O dado só mostra o sorteio que já existia: as
-              chances e os resultados são os mesmos de antes, e os dois técnicos veem o mesmo número. Borda dourada = saiu.
+              chances e os resultados são os mesmos de antes, e os dois técnicos veem o mesmo número. Borda dourada = saiu. Antes do
+              apito e no pop-up do evento, toque no dado para rolar (é só para a graça: o número já está decidido; sem toque, ele
+              rola sozinho em 8 segundos).
             </Topico>
             <Topico titulo="Pênaltis: duelo secreto">
               Batedor e goleiro escolhem ao mesmo tempo, sem ver o outro, em 10 segundos (acabou o tempo, a IA escolhe por

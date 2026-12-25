@@ -29,6 +29,11 @@ interface Props {
   tamanho?: number
 }
 
+interface PropsDado extends Props {
+  /** Parado na mesa esperando o toque: mostra "?" e balanca de leve. */
+  esperando?: boolean
+}
+
 /** As faces do d20 visto de frente (o triangulo do meio e onde fica o numero). */
 function Faces() {
   return (
@@ -50,10 +55,10 @@ function Faces() {
   )
 }
 
-export function DadoD100({ rolagem, rolar = false, tamanho = 44 }: Props) {
+export function DadoD100({ rolagem, rolar = false, tamanho = 44, esperando = false }: PropsDado) {
   const ok = acertou(rolagem)
   // Decidido uma vez, ao aparecer: o efeito nao pode depender do quadro que o proprio intervalo muda (R5.9)
-  const [vaiRolar] = useState(() => rolar && !semMovimento())
+  const [vaiRolar] = useState(() => rolar && !esperando && !semMovimento())
   const [ms, setMs] = useState(vaiRolar ? 0 : FIM_MS)
   useEffect(() => {
     if (!vaiRolar) return
@@ -68,8 +73,8 @@ export function DadoD100({ rolagem, rolar = false, tamanho = 44 }: Props) {
   }, [vaiRolar, ok])
 
   const q = quadroDoDado(ms)
-  const parado = q.fase !== 'ar'
-  const mostrado = numeroDePassagem(rolagem.valor, q.passagem)
+  const parado = q.fase !== 'ar' && !esperando
+  const mostrado = esperando ? '?' : numeroDePassagem(rolagem.valor, q.passagem)
   const altura = tamanho * (34 / 32)
   // "Nao saiu": balanca de lado a lado em degraus logo depois de parar
   const balanco = q.fase === 'resultado' && !ok && q.progressoResultado < 0.6 ? [0, -2, 2, -2, 2, -1, 1, 0][Math.floor(q.progressoResultado * 13) % 8] : 0
@@ -83,7 +88,7 @@ export function DadoD100({ rolagem, rolar = false, tamanho = 44 }: Props) {
       className="relative inline-block shrink-0 align-middle"
       style={{ width: tamanho, height: altura + tamanho * 0.16 }}
       role="img"
-      aria-label={`Dado d100: ${rolagem.valor} (faixa de ${rolagem.de} a ${rolagem.ate}${ok ? ', saiu' : ', não saiu'})`}
+      aria-label={esperando ? `Dado d100 esperando: precisa de ${rolagem.de} a ${rolagem.ate}` : `Dado d100: ${rolagem.valor} (faixa de ${rolagem.de} a ${rolagem.ate}${ok ? ', saiu' : ', não saiu'})`}
     >
       {/* Sombra na mesa: encolhe quando o dado sobe */}
       <span
@@ -94,7 +99,7 @@ export function DadoD100({ rolagem, rolar = false, tamanho = 44 }: Props) {
       {/* Corpo: sobe, vai de lado e amassa pela base; dentro, gira pelo centro */}
       <span
         aria-hidden
-        className="absolute left-0 top-0"
+        className={`absolute left-0 top-0 ${esperando ? 'dado-esperando' : ''}`}
         style={{
           width: tamanho,
           height: altura,
@@ -154,28 +159,55 @@ export function DadoD100({ rolagem, rolar = false, tamanho = 44 }: Props) {
   )
 }
 
-/** Dado + a frase da mesa ("d100: 27 ... sai com 1 a 33"); o resultado escrito aparece quando o dado para. */
+/** Sem toque, o dado rola sozinho depois deste tempo (nada fica escondido de quem nao clicou). */
+export const ROLA_SOZINHO_MS = 8000
+
+type Momento = 'esperando' | 'rolando' | 'revelado'
+
+/**
+ * Dado + a frase da mesa ("d100: 27 ... sai com 1 a 33"). Com `rolar`, o dado espera o toque do tecnico
+ * (pedido do dono em 2026-12-25: "clicar pra rolar, so estetico"): o numero ja veio da seed, o toque so
+ * solta a animacao. O resultado escrito aparece quando o dado para.
+ */
 export function RolagemNaMesa({ rolagem, rolar = false, texto, tamanho = 36 }: Props & { texto: string }) {
   const ok = acertou(rolagem)
-  // Sem estragar a surpresa: enquanto o dado rola, a frase diz so a faixa que precisa sair
-  const [revelado, setRevelado] = useState(() => !rolar || semMovimento())
+  const [momento, setMomento] = useState<Momento>(rolar ? 'esperando' : 'revelado')
+  // Rola sozinho se ninguem tocar; revela quando o dado para (na hora com "reduzir movimento")
   useEffect(() => {
-    if (revelado) return
-    const id = window.setTimeout(() => setRevelado(true), PARADA_MS)
+    if (momento === 'revelado') return
+    const espera = momento === 'esperando' ? ROLA_SOZINHO_MS : semMovimento() ? 0 : PARADA_MS
+    const id = window.setTimeout(() => setMomento(momento === 'esperando' ? 'rolando' : 'revelado'), espera)
     return () => window.clearTimeout(id)
-  }, [revelado])
+  }, [momento])
+
+  const dado =
+    momento === 'esperando' ? (
+      <button
+        type="button"
+        onClick={() => setMomento('rolando')}
+        className="shrink-0 cursor-pointer rounded-sm outline-offset-2 transition-transform hover:scale-110 focus-visible:outline-2 focus-visible:outline-ouro active:scale-95"
+        aria-label={`Rolar o dado d100 (precisa de ${rolagem.de} a ${rolagem.ate})`}
+      >
+        <DadoD100 rolagem={rolagem} tamanho={tamanho} esperando />
+      </button>
+    ) : (
+      <DadoD100 rolagem={rolagem} rolar={momento === 'rolando'} tamanho={tamanho} />
+    )
+
   return (
     <span className="inline-flex items-center gap-2 font-texto text-[13px]">
-      <DadoD100 rolagem={rolagem} rolar={rolar} tamanho={tamanho} />
+      {dado}
       <span aria-live="polite">
-        {revelado ? (
+        {momento === 'revelado' ? (
           <span className={`font-extrabold ${ok ? 'text-gramado' : 'text-apagado'}`}>
             d100: {rolagem.valor} {ok ? '• saiu!' : '• não saiu'}
           </span>
+        ) : momento === 'esperando' ? (
+          <span className="font-extrabold text-ouro">Toque no dado para rolar! Precisa de {rolagem.de} a {rolagem.ate}</span>
         ) : (
           <span className="font-extrabold text-ouro">Rolando o d100... precisa de {rolagem.de} a {rolagem.ate}</span>
         )}{' '}
-        {revelado && texto}
+        {momento === 'revelado' && texto}
       </span>
     </span>
   )
