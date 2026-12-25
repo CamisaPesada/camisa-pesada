@@ -59,6 +59,18 @@ test('temporada: jogo oficial ao vivo vale pontos, a rodada fecha sozinha e a ta
   await expect(page.getByRole('button', { name: /Jogar Rodada/ })).toBeVisible()
   await captura(page, 'sede-rodada-1')
 
+  // Dado do jogo (festa ou churrasco podem sair para mim): o resultado so aparece depois do toque
+  const dadoDoJogo = page.getByRole('region', { name: /^(Dado do jogo|Evento: )/ })
+  if (await dadoDoJogo.count()) {
+    await expect(dadoDoJogo).toHaveAccessibleName('Dado do jogo')
+    await expect(dadoDoJogo.getByText(/^d100: \d+/)).toHaveCount(0)
+    await expect(dadoDoJogo.getByText(/patrocinar|churrasco\.\.\./i)).toHaveCount(0)
+    await captura(page, 'dado-do-jogo-antes')
+    await dadoDoJogo.getByRole('button', { name: /Rolar o dado d100/ }).click()
+    await expect(dadoDoJogo.getByText(/^d100: \d+/)).toBeVisible()
+    await captura(page, 'dado-do-jogo')
+  }
+
   // Tabela de verdade (todos zerados) e os jogos da rodada
   await page.getByRole('tab', { name: '3. Liga & Mapa' }).click()
   await expect(page.getByRole('heading', { name: 'Rodada 1' })).toBeVisible()

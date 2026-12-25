@@ -28,7 +28,7 @@ import {
 } from '../../lib/temporada/preJogo'
 import type { Clube, Divisao, Partida, Rivalidade } from '../../tipos/dominio'
 import { contextoDoAmistoso } from '../../lib/motor/amistoso'
-import { ehEventoDePreJogo, type EventoDePreJogo } from '../../lib/motor/eventosEspeciais'
+import { dadoDoPreJogo, ehEventoDePreJogo, type EventoDePreJogo } from '../../lib/motor/eventosEspeciais'
 import { importanciaDoJogo } from '../../lib/temporada/fases'
 import { sorteioDoEventoDoJogo } from '../../lib/temporada/preJogo'
 import { MapaViagem } from './MapaViagem'
@@ -93,6 +93,9 @@ export function PainelPreJogo({ partida, clube, rival, gratis = false, finalNeut
   const plano = sorteio?.plano ?? null
   const ladoMeu = souMandante ? 0 : 1
   const eventoMeu: EventoDePreJogo | null = plano && plano.lado === ladoMeu && ehEventoDePreJogo(plano.id) ? plano.id : null
+  // O d100 da concentracao aparece em todo jogo em que a festa ou o churrasco pode sair para mim
+  const dadoMeu = sorteio ? dadoDoPreJogo(sorteio, ladoMeu) : null
+  const possiveis = useMemo(() => (sorteio?.tabela ?? []).filter((f) => f.lado === ladoMeu).map((f) => f.id).filter(ehEventoDePreJogo), [sorteio, ladoMeu])
 
   const responderEvento = async (evento: EventoDePreJogo, aceito: boolean) => {
     if (!atual) return
@@ -147,17 +150,20 @@ export function PainelPreJogo({ partida, clube, rival, gratis = false, finalNeut
       )}
       {classico && <p className="font-texto text-[13px] text-apagado">Rivalidade em jogo: bilheteria em dobro para o mandante, nervos à flor da pele (mais cartões).</p>}
 
-      {eventoMeu && (
+      {dadoMeu && (
         <EventoPreJogo
-          key={`${partida.id}-${eventoMeu}`}
+          key={partida.id}
           partidaId={partida.id}
+          dado={dadoMeu}
+          possiveis={possiveis}
           evento={eventoMeu}
           divisao={partida.divisao}
           gratis={gratis}
-          resposta={meu.evento?.id === eventoMeu ? meu.evento.aceito : null}
-          rolagem={sorteio?.rolagem ?? null}
+          resposta={eventoMeu && meu.evento?.id === eventoMeu ? meu.evento.aceito : null}
           salvando={salvando}
-          aoResponder={(aceito) => void responderEvento(eventoMeu, aceito)}
+          aoResponder={(aceito) => {
+            if (eventoMeu) void responderEvento(eventoMeu, aceito)
+          }}
         />
       )}
 

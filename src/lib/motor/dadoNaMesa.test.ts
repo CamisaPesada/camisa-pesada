@@ -4,7 +4,7 @@
 import { describe, expect, it } from 'vitest'
 import { criarRng, hashSeed } from '../prng'
 import { cartaDeEstrada, eventoDeEstrada } from '../temporada/preJogo'
-import { acertou, EVENTOS_ESPECIAIS, eventosElegiveis, noD100, rolagensDosSubEventos, sorteioDoEvento, type ElegibilidadeEvento, type EventoEspecialId, type PlanoEventoEspecial } from './eventosEspeciais'
+import { acertou, dadoDoPreJogo, EVENTOS_ESPECIAIS, ehEventoDePreJogo, eventosElegiveis, noD100, rolagensDosSubEventos, sorteioDoEvento, type ElegibilidadeEvento, type EventoEspecialId, type PlanoEventoEspecial } from './eventosEspeciais'
 import type { Lado } from './tipos'
 
 /** A conta de antes do dado (2026-12-20), congelada para comparar. */
@@ -68,6 +68,29 @@ describe('dado na mesa (d100)', () => {
         if (plano.id === 'caramelo') expect(plano.bencao).toBe(acertou(sub.bencao))
       }
     }
+  })
+
+  it('o dado do card da rodada so acerta quando a festa ou o churrasco sai para aquele tecnico', () => {
+    let saiu = 0
+    let naoSaiu = 0
+    for (const e of CENARIOS) {
+      for (let s = 1; s <= 3000; s++) {
+        const sorteio = sorteioDoEvento(s, e)
+        for (const lado of [0, 1] as const) {
+          const dado = dadoDoPreJogo(sorteio, lado)
+          const podeSair = sorteio.tabela.some((f) => f.lado === lado && ehEventoDePreJogo(f.id))
+          expect(dado !== null).toBe(podeSair)
+          if (!dado) continue
+          const meuEvento = !!sorteio.plano && sorteio.plano.lado === lado && ehEventoDePreJogo(sorteio.plano.id)
+          expect(acertou(dado)).toBe(meuEvento)
+          if (meuEvento) saiu++
+          else naoSaiu++
+        }
+      }
+    }
+    // O dado aparece tambem quando nao sai (o card nao entrega o resultado antes do toque)
+    expect(saiu).toBeGreaterThan(0)
+    expect(naoSaiu).toBeGreaterThan(saiu)
   })
 
   it('nas bordas das faixas o d100 e a conta antiga dizem a mesma coisa', () => {
