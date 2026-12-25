@@ -550,24 +550,13 @@ body {
   animation: contagem-pixel 400ms steps(4) both;
 }
 
-/* Dado da mesa: chacoalha em degraus e da um pulinho quando para (sem transparencia) */
-@keyframes dado-rolando {
-  0% { transform: rotate(-18deg) translateY(-3px); }
-  25% { transform: rotate(14deg) translateY(1px); }
-  50% { transform: rotate(-9deg) translateY(-2px); }
-  75% { transform: rotate(6deg) translateY(0); }
-  100% { transform: rotate(-18deg) translateY(-3px); }
+/* Dado da mesa esperando o toque: sobe e desce 2 px em degraus (sem transparencia) */
+@keyframes dado-esperando {
+  0%, 100% { translate: 0 0; }
+  50% { translate: 0 -2px; }
 }
-.dado-rolando {
-  animation: dado-rolando 280ms steps(4) infinite;
-}
-@keyframes dado-parou {
-  0% { transform: scale(1.25); }
-  60% { transform: scale(0.94); }
-  100% { transform: scale(1); }
-}
-.dado-parou {
-  animation: dado-parou 220ms steps(3) both;
+.dado-esperando {
+  animation: dado-esperando 900ms steps(2) infinite;
 }
 
 /* Balao da resenha: estoura de pequeno para o tamanho certo (sempre solido) */
@@ -582,9 +571,8 @@ body {
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .dado-rolando,
-  .dado-parou,
   .balao-resenha,
+  .dado-esperando,
   .contagem-pixel,
   .carimbo-assinado,
   .pulso-pixel,
