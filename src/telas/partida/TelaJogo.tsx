@@ -6,6 +6,7 @@
 import { ArrowLeft, CheckCircle2, Flame, Play, RotateCcw } from 'lucide-react'
 import { useCallback, useEffect, useState } from 'react'
 import { Carregando } from '../../componentes/Carregando'
+import { RolagemNaMesa } from '../../componentes/DadoD100'
 import { EscudoPixel } from '../../componentes/EscudoPixel'
 import { Tutor } from '../../componentes/Tutor'
 import { useDadosLiga } from '../../contexto/useDadosLiga'
@@ -17,12 +18,14 @@ import { useExtrasDoPreJogo } from '../../contexto/usePreJogo'
 import { VERSAO_DO_JOGO } from '../../contexto/usePartidaAoVivo'
 import type { RespostaAoVivo } from '../../dados/aoVivoLocal'
 import { useSalaDaRodada } from '../../contexto/useSalaDaRodada'
+import { useAvisarGol, usePlantao, useResenha } from '../../contexto/useMesa'
+import { PlantaoNaTela, ResenhaDaMesa } from '../../componentes/Resenha'
 import type { FichaAtributos } from '../../lib/atributos'
 import { jogadorParaPartida } from '../../lib/motor/amistoso'
 import type { Comando, Lado, ResultadoPartida } from '../../lib/motor/tipos'
 import { navegar } from '../../lib/rota'
 import { decisaoDoJogo, jogoDeIda, rotuloDoJogo, situacaoAntesDoJogo } from '../../lib/temporada/fases'
-import { comPlanosDoJogo, type ExtrasDoPreJogo } from '../../lib/temporada/preJogo'
+import { comPlanosDoJogo, type ExtrasDoPreJogo, type RolagensDoPreJogo } from '../../lib/temporada/preJogo'
 import { montarJogoOficial, pranchetaDoClube, registroDoMotor } from '../../lib/temporada/rodada'
 import { mandanteNaFinal } from '../../lib/copa'
 import type { Clube, Jogador, Partida } from '../../tipos/dominio'
@@ -99,6 +102,7 @@ function JogoOficialMontado({ partida, todas, clubes, meu, jogadores, fichas, ex
     return contasDoJogo({ clubes, lado: humano, salarios, noturno: montado.ctx.clima.horario === 'noite', extras })
   })
   const publico = semFinancas || partida.fase === 'final_unica' ? undefined : publicoDoJogo(clubes[0], ehClassico(clubes, extras))
+  const avisarGol = useAvisarGol(partida.ligaId, partida.id, true)
   const [gravacao, setGravacao] = useState<Gravacao | null>(null)
   const [ultimo, setUltimo] = useState<ResultadoPartida | null>(null)
   const [ultimosComandos, setUltimosComandos] = useState<ReadonlyArray<{ passo: number; comando: Comando }>>([])
@@ -162,7 +166,7 @@ function JogoOficialMontado({ partida, todas, clubes, meu, jogadores, fichas, ex
   const sincronia = amigos && entrada && 'ok' in entrada ? { repo, partidaId: partida.id, inicial: entrada.ok } : undefined
   return (
     <>
-      <AvisosDoPreJogo avisos={montado.avisos} />
+      <AvisosDoPreJogo avisos={montado.avisos} estrada={montado.rolagens.estrada} />
       <AoVivo
       times={montado.times}
       ctx={montado.ctx}
@@ -178,16 +182,27 @@ function JogoOficialMontado({ partida, todas, clubes, meu, jogadores, fichas, ex
       rodapePosJogo={rodape}
       publico={publico}
       semVirada={semFinancas}
+      rolagemDoEvento={montado.rolagens.evento}
+      aoGolNaTela={avisarGol}
     />
     </>
   )
 }
 
-/** O que aconteceu antes do apito: classico, carta de estrada, rituais e coletiva. */
-function AvisosDoPreJogo({ avisos }: { avisos: readonly string[] }) {
-  if (avisos.length === 0) return null
+/** O que aconteceu antes do apito: classico, carta de estrada (com o dado da mesa), rituais e coletiva. */
+function AvisosDoPreJogo({ avisos, estrada }: { avisos: readonly string[]; estrada: RolagensDoPreJogo['estrada'] }) {
+  if (avisos.length === 0 && !estrada) return null
   return (
     <ul className="caixa-rpg aparecer-devagar space-y-1 !py-2 font-texto text-[14px]">
+      {estrada && (
+        <li>
+          <RolagemNaMesa
+            rolagem={estrada.rolagem}
+            rolar
+            texto={estrada.carta ? `na estrada do ${estrada.sigla}: carta tirada (sai com 1 a ${estrada.rolagem.ate}).` : `na estrada do ${estrada.sigla}: viagem tranquila (carta só com 1 a ${estrada.rolagem.ate}).`}
+          />
+        </li>
+      )}
       {avisos.map((a) => (
         <li key={a} className={`flex items-start gap-2 ${a.startsWith('CLÁSSICO') ? 'font-bold text-perigo' : ''}`}>
           <Flame size={14} strokeWidth={3} className="mt-0.5 shrink-0" /> {a}
@@ -231,6 +246,15 @@ export function TelaJogo({ ligaId, partidaId }: { ligaId: string; partidaId: str
   const sala = useSalaDaRodada(ligaId, liga?.status === 'temporada' && !emCampo, `${liga?.temporadaAtual ?? 0}:${liga?.rodadaAtual ?? 0}`)
   const [tentativa, setTentativa] = useState(0)
   const preJogo = useExtrasDoPreJogo(ligaId, partidaId, sala.comecou && !emCampo, tentativa)
+  // Mesa dos amigos: Resenha ao vivo e o Plantao dos outros jogos da rodada (tambem na Sala da Rodada)
+  const resenha = useResenha(ligaId, clubes)
+  const plantao = usePlantao(ligaId, clubes, jogadores, partidas, liga?.status === 'temporada' ? liga.rodadaAtual : null)
+  const mesa = (
+    <>
+      <ResenhaDaMesa resenha={resenha} className="bottom-4 right-4" compacto />
+      <PlantaoNaTela noticia={plantao} posicao="rodape" />
+    </>
+  )
 
   if (carregando || (liga && carregandoJogos) || (!fichas && !erroFichas)) return <Carregando texto="Entrando em campo" />
   const falha = erro ?? erroFichas ?? erroJogos
@@ -240,13 +264,14 @@ export function TelaJogo({ ligaId, partidaId }: { ligaId: string; partidaId: str
 
   if (emCampo) {
     return (
-      <div className="min-h-screen pb-16">
+      <div className="min-h-screen pb-24">
         <main className="mx-auto max-w-7xl space-y-3 px-2 py-3 sm:px-4">
           <button type="button" className="botao-pixel fantasma !px-2 !py-1" onClick={() => navegar({ tela: 'sede', ligaId, aba: 'time' })}>
             <ArrowLeft size={12} strokeWidth={3} /> Voltar para a Sede
           </button>
           <JogoOficialMontado partida={emCampo.partida} todas={emCampo.todas} clubes={emCampo.clubes} meu={meu} jogadores={jogadores} fichas={fichas} extras={emCampo.extras} semFinancas={liga.modo === 'copa'} />
         </main>
+        {mesa}
         <Tutor tela="partida" />
       </div>
     )
@@ -283,9 +308,10 @@ export function TelaJogo({ ligaId, partidaId }: { ligaId: string; partidaId: str
               {sala.erro && <p className="font-texto text-[14px] font-bold text-perigo">{sala.erro}</p>}
             </div>
           ) : (
-            <SalaDaRodadaPainel sala={sala} clubes={clubes} meuClubeId={meu.id} souCriador={liga.criadorId === perfil?.id} />
+            <SalaDaRodadaPainel sala={sala} clubes={clubes} meuClubeId={meu.id} souCriador={liga.criadorId === perfil?.id} liga={liga} />
           )}
         </div>
+        {mesa}
       </main>
     )
   }

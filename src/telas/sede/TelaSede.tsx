@@ -2,6 +2,7 @@
 import { ArrowLeft } from 'lucide-react'
 import { useEffect, useState } from 'react'
 import { Carregando } from '../../componentes/Carregando'
+import { PlantaoNaTela, ResenhaDaMesa } from '../../componentes/Resenha'
 import { Tutor } from '../../componentes/Tutor'
 import type { TelaDica } from '../../contexto/dicas'
 import { useJogo } from '../../contexto/useJogo'
@@ -11,6 +12,7 @@ import { usePartidas } from '../../contexto/usePartidas'
 import { useRodada } from '../../contexto/useRodada'
 import { useTrofeus } from '../../contexto/useTrofeus'
 import { usePresenca } from '../../contexto/usePresenca'
+import { usePlantao, useResenha } from '../../contexto/useMesa'
 import { navegar, type AbaSede } from '../../lib/rota'
 import { som } from '../../lib/som'
 import { posicaoNaTabela } from '../../lib/temporada/rodada'
@@ -47,6 +49,9 @@ export function TelaSede({ ligaId, aba }: { ligaId: string; aba: AbaSede }) {
   const trofeus = useTrofeus(liga)
   // Canto do Botao Guia: a aba do Mercado poe ali a sobra do caixa e o ok dos alvos (createPortal)
   const [cantoGuia, setCantoGuia] = useState<HTMLDivElement | null>(null)
+  // Mesa dos amigos: Resenha ao vivo (em qualquer aba) e o Plantao dos jogos da rodada
+  const resenha = useResenha(ligaId, clubes)
+  const plantao = usePlantao(ligaId, clubes, jogadores, partidas, emTemporada ? liga.rodadaAtual : null)
 
   // Sem clube nesta liga: volta para o lobby para assumir uma vaga
   useEffect(() => {
@@ -75,7 +80,7 @@ export function TelaSede({ ligaId, aba }: { ligaId: string; aba: AbaSede }) {
   const dicaAtual = abas.find(([id]) => id === aba)?.[2] ?? 'sede_time'
 
   return (
-    <div className="min-h-screen pb-28">
+    <div className={`min-h-screen ${resenha.podeMandar ? 'pb-44' : 'pb-28'}`}>
       <BarraSuperior clube={clube} liga={liga} posicao={emTemporada || fimDeTemporada ? posicaoNaTabela(clube, clubes, partidas) : null} />
       <main className="mx-auto max-w-7xl px-3 py-5 sm:px-6">
         <div className="flex flex-wrap items-end gap-1">
@@ -115,6 +120,9 @@ export function TelaSede({ ligaId, aba }: { ligaId: string; aba: AbaSede }) {
         <div ref={setCantoGuia} className="contents" />
         <BotaoGuia liga={liga} clube={clube} souCriador={souCriador} elenco={elenco} abaAtual={aba} partidas={partidas} />
       </div>
+      {/* No celular, a aba Mercado tem o botao "Meu time" no mesmo canto: a Resenha sobe */}
+      <ResenhaDaMesa resenha={resenha} className={aba === 'mercado' ? 'bottom-40 right-4 lg:bottom-24' : 'bottom-24 right-4'} />
+      <PlantaoNaTela noticia={plantao} />
       <Tutor tela={dicaAtual} />
     </div>
   )

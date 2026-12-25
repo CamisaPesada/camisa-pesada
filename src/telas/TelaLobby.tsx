@@ -1,5 +1,7 @@
 // Tela 1 (parte 2): Lobby da Liga — Serie C em destaque (onde os amigos assumem as vagas)
 // (24 vagas, formato real) e Series A e B lado a lado, so com clubes da IA (20 vagas cada).
+import { ChamarGalera } from '../componentes/ChamarGalera'
+import { baseDoJogo, linkDoConvite, textoDoConvite } from '../lib/convite'
 import { MarcaJogo } from '../componentes/Marca'
 import { ArrowLeft, Bot, Copy, Crown, Hammer, Home, Users } from 'lucide-react'
 import { CamisaPixel } from '../componentes/CamisaPixel'
@@ -10,6 +12,8 @@ import { EscudoPixel } from '../componentes/EscudoPixel'
 import { Tutor } from '../componentes/Tutor'
 import { useJogo } from '../contexto/useJogo'
 import { useDadosLiga } from '../contexto/useDadosLiga'
+import { useResenha } from '../contexto/useMesa'
+import { ResenhaDaMesa } from '../componentes/Resenha'
 import { COR_TITULO_DIVISAO, DIVISAO_DE_ENTRADA, rodadasPrimeiraFase } from '../lib/divisoes'
 import { formatarDinheiro } from '../lib/formatacao'
 import { navegar } from '../lib/rota'
@@ -146,6 +150,7 @@ function Cabecalho({ liga, meuClube }: { liga: LigaResumo; meuClube: Clube | nul
             <Copy size={16} strokeWidth={3} />
           </button>
         </Dica>
+        {liga.status === 'lobby' && <ChamarGalera rotulo="Convidar" texto={textoDoConvite(liga, linkDoConvite(baseDoJogo(), liga.codigo))} />}
         {meuClube && !meuClube.forjaConcluida && (
           <button
             type="button"
@@ -178,6 +183,8 @@ function Cabecalho({ liga, meuClube }: { liga: LigaResumo; meuClube: Clube | nul
 export function TelaLobby({ ligaId, aba }: { ligaId: string; aba: 'vagas' | 'jogadores' }) {
   const { perfil, dicaJaVista } = useJogo()
   const { liga, clubes, jogadores, carregando, erro, recarregar } = useDadosLiga(ligaId)
+  // Resenha ao vivo: os amigos ja se provocam escolhendo as vagas
+  const resenha = useResenha(ligaId, clubes)
 
   if (carregando) return <Carregando texto="Abrindo o lobby" />
   if (erro || !liga) {
@@ -274,6 +281,7 @@ export function TelaLobby({ ligaId, aba }: { ligaId: string; aba: 'vagas' | 'jog
 
       <SaidaDaLiga liga={liga} clubes={clubes} />
 
+      <ResenhaDaMesa resenha={resenha} className="bottom-4 right-4" />
       <Tutor tela={aba === 'jogadores' ? 'jogadores' : dicaDoLobby} />
     </main>
   )

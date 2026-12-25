@@ -1,6 +1,7 @@
 // Contrato unico de acesso a dados. Duas implementacoes:
 //  * repoSupabase: modo oficial (online, multiplayer, Realtime gratuito)
 //  * repoLocal: modo de teste sem chaves (localStorage + BroadcastChannel entre abas)
+import type { MensagemDaMesa } from '../lib/resenha'
 import type { NivelPeneira, PeneiraDoClube, PropostaTroca } from '../lib/mercadoAberto'
 import type { RespostaAoVivo } from './aoVivoLocal'
 import type { Comando } from '../lib/motor/tipos'
@@ -89,6 +90,11 @@ export interface Repositorio {
    * no modo local, as abas do navegador. Retorna a funcao para sair.
    */
   ouvirPresenca(ligaId: string, perfilId: string, aoMudar: (online: string[]) => void): () => void
+  /**
+   * Canal da mesa da liga (Resenha ao vivo e Plantao da rodada): broadcast do Realtime, sem tabela; no
+   * modo local, as abas do navegador. A mensagem chega crua: quem recebe confere (`lerMensagemDaMesa`).
+   */
+  ouvirMesa(ligaId: string, aoReceber: (mensagem: unknown) => void): { enviar: (mensagem: MensagemDaMesa) => void; parar: () => void }
   // ---- Economia da temporada (regras em lib/financas; funcoes RPC no banco) ----
   /** Comeca a obra do proximo nivel do setor: paga na hora, leva 2 rodadas, uma por vez. */
   iniciarObra(clubeId: string, setor: keyof NivelEstadio): Promise<Clube>

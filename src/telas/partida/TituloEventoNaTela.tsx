@@ -2,6 +2,7 @@
 // icone do evento numa moldura da cor dele, o nome em Jersey 10 e o efeito em numeros embaixo, com uma
 // barrinha que esvazia enquanto o titulo fica na tela. Nao recebe clique (o campo continua usavel).
 import { Beef, Biohazard, Dog, Flame, Footprints, Ghost, Lightbulb, PartyPopper, Snowflake, Sparkles, Swords, Target, Wind, ZapOff, type LucideIcon } from 'lucide-react'
+import { DadoD100 } from '../../componentes/DadoD100'
 import { SEGUNDOS_TITULO, type IconeTitulo, type TituloEvento } from '../../lib/transmissao/tituloEvento'
 
 const ICONES: Readonly<Record<IconeTitulo, LucideIcon>> = {
@@ -43,6 +44,14 @@ export function TituloEventoNaTela({ titulo, aoLadoDoRadar }: { titulo: TituloEv
             <div className="titulo-evento-tempo h-full" style={{ backgroundColor: destaque, animationDuration: `${SEGUNDOS_TITULO}s` }} />
           </div>
         </div>
+        {titulo.dado && (
+          <div className="flex shrink-0 flex-col items-center justify-center border-l-4 border-[#0b0b0b] px-1.5 py-0.5" title={`Dado da mesa: saiu ${titulo.dado.valor} no d100 (acontece com ${titulo.dado.de} a ${titulo.dado.ate})`}>
+            <DadoD100 rolagem={titulo.dado} rolar tamanho={30} />
+            <span className="font-texto text-[10px] font-extrabold leading-none text-white">
+              {titulo.dado.de}-{titulo.dado.ate}
+            </span>
+          </div>
+        )}
       </div>
     </div>
   )

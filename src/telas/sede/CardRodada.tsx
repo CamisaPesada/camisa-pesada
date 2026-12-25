@@ -131,7 +131,7 @@ export function CardRodada({ clube, liga, clubes, partidas, rodada, souCriador, 
   const auxiliarJoga = async (jogos: readonly Partida[]) => {
     if (await largar()) await rodada.jogarPelaPrancheta(jogos)
   }
-  const salaPainel = <SalaDaRodadaPainel sala={sala} clubes={clubes} meuClubeId={clube.id} souCriador={souCriador} online={online} />
+  const salaPainel = <SalaDaRodadaPainel sala={sala} clubes={clubes} meuClubeId={clube.id} souCriador={souCriador} online={online} liga={liga} />
   const semSala = !sala.sala
 
   let corpo

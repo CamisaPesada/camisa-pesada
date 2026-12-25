@@ -148,10 +148,33 @@ function CartaoLiga({ liga, minha }: { liga: LigaResumo; minha: boolean }) {
   )
 }
 
-function PainelLigas() {
+function PainelLigas({ convite }: { convite?: string }) {
   const { repo, perfil, sair, avisar } = useJogo()
   const [criarAberto, setCriarAberto] = useState(false)
-  const [codigo, setCodigo] = useState('')
+  const [codigo, setCodigo] = useState(convite ?? '')
+
+  // Link de convite (Chamar a galera): entra direto no Lobby da liga do codigo
+  useEffect(() => {
+    if (!convite || !perfil) return
+    let ativo = true
+    repo.buscarLigaPorCodigo(convite).then(
+      (liga) => {
+        if (!ativo) return
+        if (liga) return navegar({ tela: 'lobby', ligaId: liga.id, aba: 'vagas' })
+        // O codigo fica no campo para conferir; o endereco volta para a entrada (o F5 nao repete o erro)
+        avisar(`Nenhuma liga com o código ${convite}. Confira o convite com o seu amigo.`, 'erro')
+        navegar({ tela: 'entrada' })
+      },
+      (erro: unknown) => {
+        if (!ativo) return
+        avisar(erro instanceof Error ? erro.message : 'Erro ao abrir o convite.', 'erro')
+        navegar({ tela: 'entrada' })
+      },
+    )
+    return () => {
+      ativo = false
+    }
+  }, [convite, perfil, repo, avisar])
   const [minhas, setMinhas] = useState<LigaResumo[] | null>(null)
   const [abertas, setAbertas] = useState<LigaResumo[] | null>(null)
 
@@ -275,7 +298,8 @@ function PainelLigas() {
   )
 }
 
-export function TelaEntrada() {
+/** `convite`: codigo do link que o amigo mandou (depois do login entra direto na liga). */
+export function TelaEntrada({ convite }: { convite?: string } = {}) {
   const { perfil, carregandoSessao } = useJogo()
   return (
     <main className="relative min-h-screen px-4 py-10">
@@ -283,7 +307,7 @@ export function TelaEntrada() {
       {perfil ? (
         <>
           <Logo variante="compacto" />
-          {carregandoSessao ? <Carregando texto="Conectando" /> : <PainelLigas />}
+          {carregandoSessao ? <Carregando texto="Conectando" /> : <PainelLigas convite={convite} />}
         </>
       ) : (
         // Computador: logo a esquerda e login a direita, centralizados na altura da tela

@@ -3,10 +3,8 @@
 // As escolhas ficam secretas no banco ate a bola rolar; cada clique ja salva.
 import { Bus, Eye, EyeOff, Flame, Mic, Plane, Sparkles } from 'lucide-react'
 import { useEffect, useMemo, useState } from 'react'
-import { CanvasPixel } from '../../componentes/CanvasPixel'
 import { useJogo } from '../../contexto/useJogo'
 import { formatarDinheiro } from '../../lib/formatacao'
-import { MAPA_ALTURA, MAPA_LARGURA, desenharMapaViagem } from '../../lib/mapaBrasil'
 import { som } from '../../lib/som'
 import {
   COLETIVAS,
@@ -32,7 +30,8 @@ import type { Clube, Divisao, Partida, Rivalidade } from '../../tipos/dominio'
 import { contextoDoAmistoso } from '../../lib/motor/amistoso'
 import { ehEventoDePreJogo, type EventoDePreJogo } from '../../lib/motor/eventosEspeciais'
 import { importanciaDoJogo } from '../../lib/temporada/fases'
-import { planoDoEvento } from '../../lib/temporada/preJogo'
+import { sorteioDoEventoDoJogo } from '../../lib/temporada/preJogo'
+import { MapaViagem } from './MapaViagem'
 import { EventoPreJogo } from './EventoPreJogo'
 
 interface Props {
@@ -76,15 +75,14 @@ export function PainelPreJogo({ partida, clube, rival, gratis = false, finalNeut
   const atual = lido?.partidaId === partida.id ? lido : null
   const meu: PreparoDoClube = (souMandante ? atual?.preparos.mandante : atual?.preparos.visitante) ?? PREPARO_VAZIO
   const transporte = meu.transporte ?? TRANSPORTE_PADRAO
-  const veiculo = transporte === 'onibus' ? 'onibus' : 'aviao'
-  const mapa = useMemo(() => desenharMapaViagem(visitante, mandante, veiculo), [visitante, mandante, veiculo])
+  const veiculo = transporte === 'onibus' ? 'onibus' : transporte === 'fretado' ? 'jatinho' : 'aviao'
   const classico = !!atual && saoRivais(atual.rivalidades, clube.id, rival.id)
   const amigos = !!rival.donoId
   // Evento Aleatorio de Partida: a mesma conta que a partida faz antes do apito
-  const plano = useMemo(() => {
+  const sorteio = useMemo(() => {
     if (!atual) return null
     const base = importanciaDoJogo(partida)
-    return planoDoEvento(partida.seed, {
+    return sorteioDoEventoDoJogo(partida.seed, {
       humanos: [!!mandante.donoId, !!visitante.donoId],
       horario: contextoDoAmistoso(partida.seed, estadioDoJogo, false).clima.horario,
       importancia: classico && base === 'normal' ? 'classico' : base,
@@ -92,6 +90,7 @@ export function PainelPreJogo({ partida, clube, rival, gratis = false, finalNeut
       campoNeutro: !!finalNeutra,
     })
   }, [atual, partida, mandante, visitante, classico, estadioDoJogo, finalNeutra])
+  const plano = sorteio?.plano ?? null
   const ladoMeu = souMandante ? 0 : 1
   const eventoMeu: EventoDePreJogo | null = plano && plano.lado === ladoMeu && ehEventoDePreJogo(plano.id) ? plano.id : null
 
@@ -156,6 +155,7 @@ export function PainelPreJogo({ partida, clube, rival, gratis = false, finalNeut
           divisao={partida.divisao}
           gratis={gratis}
           resposta={meu.evento?.id === eventoMeu ? meu.evento.aceito : null}
+          rolagem={sorteio?.rolagem ?? null}
           salvando={salvando}
           aoResponder={(aceito) => void responderEvento(eventoMeu, aceito)}
         />
@@ -166,18 +166,18 @@ export function PainelPreJogo({ partida, clube, rival, gratis = false, finalNeut
           <h4 className="titulo-pixel flex items-center gap-2 text-[20px]">
             <Plane size={14} /> Viagem • {km} km
           </h4>
-          <div className="flex flex-wrap items-start gap-3">
-            <CanvasPixel largura={MAPA_LARGURA} altura={MAPA_ALTURA} pixels={mapa} escala={2} titulo={`Rota de ${visitante.cidade} até ${mandante.cidade}`} />
+          <div className="grid gap-3">
+            <MapaViagem de={visitante} para={mandante} km={km} veiculo={veiculo} nomeTransporte={TRANSPORTES[transporte].nome} corDoClube={visitante.uniformeTitular.cores[0]} />
             {souMandante ? (
-              <p className="max-w-xs font-texto text-[14px]">
+              <p className="font-texto text-[14px]">
                 O {rival.sigla} viaja {km} km de {visitante.cidade} até {mandante.cidade}. Você joga em casa, sem gastar com estrada.
               </p>
             ) : (
-              <div className="grid flex-1 gap-2">
+              <div className="grid gap-2 sm:grid-cols-3">
                 {LISTA_TRANSPORTES.map((t) => (
                   <BotaoTransporte key={t} t={t} km={km} divisao={partida.divisao} gratis={gratis} escolhido={transporte === t} padrao={meu.transporte === null && t === TRANSPORTE_PADRAO} desativado={salvando} aoEscolher={() => void salvar({ ...meu, transporte: t })} />
                 ))}
-                <p className="font-texto text-[12px] text-apagado">Quem não escolhe vai de voo comercial. {gratis ? 'Na copa a organização paga a viagem' : 'O custo sai do caixa quando a rodada fecha'}; 35% das viagens têm uma carta de estrada.</p>
+                <p className="font-texto text-[12px] text-apagado sm:col-span-3">Quem não escolhe vai de voo comercial. {gratis ? 'Na copa a organização paga a viagem' : 'O custo sai do caixa quando a rodada fecha'}; 35% das viagens têm uma carta de estrada.</p>
               </div>
             )}
           </div>

@@ -3,7 +3,9 @@
 // Os jogos correm ao mesmo tempo, com contagem 3, 2, 1 igual para todos. Se alguem sumir, o criador
 // comeca sem quem falta depois de 1 minuto de sala aberta (quem falta joga quando voltar).
 import { CheckCircle2, Hourglass, Users } from 'lucide-react'
+import { ChamarGalera } from '../../componentes/ChamarGalera'
 import { EscudoPixel } from '../../componentes/EscudoPixel'
+import { baseDoJogo, linkDaSede, textoDeQuemFalta } from '../../lib/convite'
 import type { SalaNaTela } from '../../contexto/useSalaDaRodada'
 import { ESPERA_SEM_QUEM_FALTA_MS } from '../../lib/temporada/rodada'
 import type { Clube } from '../../tipos/dominio'
@@ -17,13 +19,15 @@ interface Props {
   souCriador: boolean
   /** Ids dos perfis com o jogo aberto agora (null: sem a bolinha de online). */
   online?: ReadonlySet<string> | null
+  /** Para o recado "so falta Fulano" (Chamar a galera). */
+  liga: { id: string; nome: string }
 }
 
 function mmss(segundos: number): string {
   return `${Math.floor(segundos / 60)}:${String(segundos % 60).padStart(2, '0')}`
 }
 
-export function SalaDaRodadaPainel({ sala: s, clubes, meuClubeId, souCriador, online }: Props) {
+export function SalaDaRodadaPainel({ sala: s, clubes, meuClubeId, souCriador, online, liga }: Props) {
   const sala = s.sala
   if (!sala) return <p className="font-texto text-[14px] text-apagado">Abrindo a Sala da Rodada...</p>
   const porId = new Map(clubes.map((c) => [c.id, c]))
@@ -92,6 +96,12 @@ export function SalaDaRodadaPainel({ sala: s, clubes, meuClubeId, souCriador, on
               : `Esperando ${faltam.length} técnico${faltam.length === 1 ? '' : 's'}: ${faltam.map((c) => c.sigla).join(', ')}`}
         </span>
       </div>
+      {!marcada && faltam.length > 0 && (
+        <ChamarGalera
+          rotulo="Chamar quem falta"
+          texto={textoDeQuemFalta({ tipo: 'rodada', rodada: sala.rodada }, liga.nome, faltam.map((c) => c.donoApelido ?? c.nome), linkDaSede(baseDoJogo(), liga.id))}
+        />
+      )}
       {souCriador && !marcada && faltam.length > 0 && (
         <div className="space-y-1 border-t-4 border-sombra pt-2">
           <p className="font-texto text-[13px]">

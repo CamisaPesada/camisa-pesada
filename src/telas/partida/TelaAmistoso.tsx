@@ -20,7 +20,7 @@ import { regiaoDaUf } from '../../lib/cidades'
 import { NOME_HORARIO, NOME_TEMPO } from '../../lib/estadio/clima'
 import { contextoDoAmistoso, efeitoDoClima, forcaEstimada, jogadorParaPartida, montarTime, uniformesDoJogo, type Prancheta } from '../../lib/motor/amistoso'
 import type { Motor } from '../../lib/motor/partida'
-import { eventoDoJogo, sortearEventoEspecial } from '../../lib/motor/eventosEspeciais'
+import { eventoDoJogo, rolagensDosSubEventos, sorteioDoEvento, type RolagemD100 } from '../../lib/motor/eventosEspeciais'
 import { efeitoDoLaboratorio, efeitoVisual } from '../../lib/transmissao/camadaEspecial'
 import { tituloDoEvento } from '../../lib/transmissao/tituloEvento'
 import { TituloEventoNaTela } from './TituloEventoNaTela'
@@ -202,6 +202,10 @@ interface PropsAoVivo {
   publico?: { publico: number; renda: number }
   /** Copa Relampago: sem virada de temporada (a ficha nao fala da evolucao dos jovens). */
   semVirada?: boolean
+  /** Dado da mesa que tirou o Evento Aleatorio deste jogo (aparece no titulo do evento). */
+  rolagemDoEvento?: RolagemD100 | null
+  /** Cada gol que aparece na tela (placar ja com ele): o jogo oficial avisa o Plantao dos amigos. */
+  aoGolNaTela?: (placar: [number, number], lado: Lado, minuto: number, jogadorId: string | null) => void
 }
 
 function OrdemBatedores({ ordem, nomes, aoConfirmar }: { ordem: readonly string[]; nomes: ReadonlyMap<string, string>; aoConfirmar: (o: string[]) => void }) {
@@ -283,7 +287,7 @@ function PlacarDisputa({ disputa, siglas, cores, nomes, humano }: { disputa: Dis
   )
 }
 
-export function AoVivo({ times, clubes, uniformes, ctx, chave, humano, aoSair, aoRevanche, aoNovoJogo, rotulo = 'Amistoso', soAssistir = false, ritmoFixo = false, aoTerminar, rodapePosJogo, sincronia, publico, semVirada = false }: PropsAoVivo) {
+export function AoVivo({ times, clubes, uniformes, ctx, chave, humano, aoSair, aoRevanche, aoNovoJogo, rotulo = 'Amistoso', soAssistir = false, ritmoFixo = false, aoTerminar, rodapePosJogo, sincronia, publico, semVirada = false, rolagemDoEvento = null, aoGolNaTela }: PropsAoVivo) {
   const [trocasAbertas, setTrocasAbertas] = useState(false)
   const [revelando, setRevelando] = useState<Evento | null>(null)
   const [ordemEntregue, setOrdemEntregue] = useState(false)
@@ -433,9 +437,10 @@ export function AoVivo({ times, clubes, uniformes, ctx, chave, humano, aoSair, a
     const primeiro = MOMENTO_DO_LABORATORIO[evento]
     setTitulosDoLaboratorio(primeiro ? [falso(primeiro)] : [])
   }
+  const rolagensDaMesa = useMemo(() => ({ evento: rolagemDoEvento, sub: rolagensDosSubEventos(ctx.seed) }), [rolagemDoEvento, ctx.seed])
   const eventoDoTitulo = useTitulosDeEvento(ferramentasDeTeste ? [...revelados, ...titulosDoLaboratorio] : revelados, emReplay)
   const titulo = eventoDoTitulo
-    ? tituloDoEvento(eventoDoTitulo, { nomes: [times[0].nome, times[1].nome], nomeDoJogador: (id) => (id ? (nomes.get(id) ?? null) : null), escolhaApagao: esp?.escolhaApagao ?? null })
+    ? tituloDoEvento(eventoDoTitulo, { nomes: [times[0].nome, times[1].nome], nomeDoJogador: (id) => (id ? (nomes.get(id) ?? null) : null), escolhaApagao: esp?.escolhaApagao ?? null, rolagens: rolagensDaMesa })
     : null
   const gol = revelados.find((e) => e.tipo === 'gol')
   const balao = [...revelados].reverse().find((e) => BALAO[e.tipo])
@@ -444,6 +449,20 @@ export function AoVivo({ times, clubes, uniformes, ctx, chave, humano, aoSair, a
   const siglas: [string, string] = [times[0].sigla, times[1].sigla]
   // Placar da tela: o do motor menos os gols que a animacao ainda nao mostrou
   const placar: [number, number] = [0, 1].map((l) => estado.placar[l] - ultimos.filter((e) => e.tipo === 'gol' && e.time === l && ocultos.has(e)).length) as [number, number]
+  // Plantao da rodada: cada gol vai para os amigos quando aparece na tela (o primeiro placar lido, como
+  // depois de um F5 no meio do jogo, nao repete os gols antigos)
+  const placarAvisado = useRef<string | null>(null)
+  const chavePlacar = `${placar[0]}-${placar[1]}`
+  useEffect(() => {
+    if (!aoGolNaTela || emReplay) return
+    const antes = placarAvisado.current
+    placarAvisado.current = chavePlacar
+    if (antes === null || antes === chavePlacar) return
+    const gol = [...motor.eventos()].reverse().find((e) => e.tipo === 'gol' && !ocultos.has(e))
+    if (!gol) return
+    const [m, v] = chavePlacar.split('-').map(Number)
+    aoGolNaTela([m, v], gol.time ?? 0, gol.minuto, gol.jogadorId)
+  }, [chavePlacar, aoGolNaTela, emReplay, motor, ocultos])
 
   if (terminouNaTela) {
     return (
@@ -794,7 +813,7 @@ function JogoMontado({ meu, rival, jogadores, fichas, ligaId, seed, mando, soPen
     const times: [TimePartida, TimePartida] = [montar(mandante, 0, humano === 0 ? prancheta : null), montar(visitante, 1, humano === 1 ? prancheta : null)]
     const ctx = contextoDoAmistoso(seed, mandante, true, soPenaltis)
     // Amistoso: so os eventos de dentro de campo (apagao e caramelo); festa e churrasco sao do campeonato
-    const plano = sortearEventoEspecial(seed, {
+    const sorteio = sorteioDoEvento(seed, {
       humanos: [humano === 0, humano === 1],
       horario: ctx.clima.horario,
       importancia: ctx.importancia,
@@ -805,8 +824,8 @@ function JogoMontado({ meu, rival, jogadores, fichas, ligaId, seed, mando, soPen
     })
     // Laboratorio (so na Previa): o Caramelo pedido entra de verdade neste jogo
     const pedido = ferramentasDeTeste ? carameloPedidoNoLaboratorio() : null
-    const planoDoJogo = pedido === null ? plano : { id: 'caramelo' as const, lado: humano, sinalizadores: false, bubassauro: false, intoxicacao: false, romario: false, bencao: pedido }
-    return { times, clubes: [mandante, visitante] as [Clube, Clube], uniformes, ctx: { ...ctx, eventoEspecial: eventoDoJogo(planoDoJogo, null) } }
+    const planoDoJogo = pedido === null ? sorteio.plano : { id: 'caramelo' as const, lado: humano, sinalizadores: false, bubassauro: false, intoxicacao: false, romario: false, bencao: pedido }
+    return { times, clubes: [mandante, visitante] as [Clube, Clube], uniformes, ctx: { ...ctx, eventoEspecial: eventoDoJogo(planoDoJogo, null) }, rolagemDoEvento: pedido === null ? sorteio.rolagem : null }
   })
   // O pedido do Laboratorio vale para 1 jogo so (apaga depois de montar, fora do useState do modo estrito)
   useEffect(() => {

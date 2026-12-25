@@ -4,6 +4,8 @@ import { useEffect, useState } from 'react'
 
 export type Rota =
   | { tela: 'entrada' }
+  /** Link de convite que um amigo mandou (Chamar a galera): depois do login, entra no Lobby da liga. */
+  | { tela: 'convite'; codigo: string }
   | { tela: 'lobby'; ligaId: string; aba: 'vagas' | 'jogadores' }
   | { tela: 'sede'; ligaId: string; aba: AbaSede }
   /** Forja do Clube: criar o clube numa vaga ou editar o proprio clube. */
@@ -32,6 +34,7 @@ export function lerRota(hash: string): Rota {
   if (partes[0] === 'forja' && partes[1] && partes[2]) {
     return { tela: 'forja', ligaId: partes[1], clubeId: partes[2] }
   }
+  if (partes[0] === 'convite' && /^[A-Za-z0-9]{4,8}$/.test(partes[1] ?? '')) return { tela: 'convite', codigo: partes[1].toUpperCase() }
   if (partes[0] === 'prancheta' && partes[1]) return { tela: 'prancheta', ligaId: partes[1] }
   if (partes[0] === 'amistoso' && partes[1] && partes[2] && /^\d{1,10}$/.test(partes[3] ?? '')) {
     return { tela: 'amistoso', ligaId: partes[1], rivalId: partes[2], seed: Number(partes[3]), mando: partes[4] === 'fora' ? 'fora' : 'casa', soPenaltis: partes[5] === 'penaltis' }
@@ -47,6 +50,8 @@ export function caminhoDaRota(rota: Rota): string {
   switch (rota.tela) {
     case 'entrada':
       return '#/'
+    case 'convite':
+      return `#/convite/${rota.codigo}`
     case 'lobby':
       return `#/liga/${rota.ligaId}${rota.aba === 'jogadores' ? '/jogadores' : ''}`
     case 'sede':

@@ -39,6 +39,8 @@ function Roteador() {
   switch (rota.tela) {
     case 'entrada':
       return <TelaEntrada />
+    case 'convite':
+      return <TelaEntrada convite={rota.codigo} />
     case 'lobby':
       return <TelaLobby key={rota.ligaId} ligaId={rota.ligaId} aba={rota.aba} />
     case 'forja':

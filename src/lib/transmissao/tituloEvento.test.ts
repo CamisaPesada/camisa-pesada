@@ -38,4 +38,19 @@ describe('titulo dos eventos especiais na tela', () => {
     expect(tituloDoEvento(ev('apagao_escolha'), ctx)?.titulo).toBe('Esfriar o jogo')
     expect(tituloDoEvento(ev('apagao_escolha'), { ...ctx, escolhaApagao: 'pressionar' })?.detalhe).toContain('30% de vermelho')
   })
+
+  it('dado da mesa: o titulo leva o d100 que fez o momento acontecer, e nunca um dado que nao bate', () => {
+    const r = (valor: number, ate: number) => ({ valor, de: 1, ate })
+    const rolagens = { evento: { valor: 40, de: 34, ate: 53 }, sub: { sinalizadores: r(7, 20), bubassauro: r(50, 20), intoxicacao: r(3, 15), romario: r(9, 10), bencao: r(12, 15) } }
+    const com = { ...ctx, rolagens }
+    expect(tituloDoEvento(ev('churrasco'), com)?.dado).toEqual(rolagens.evento)
+    expect(tituloDoEvento(ev('sinalizadores'), com)?.dado).toEqual(r(7, 20))
+    expect(tituloDoEvento(ev('bencao'), com)?.dado).toEqual(r(12, 15))
+    // Consequencias nao tem dado proprio
+    expect(tituloDoEvento(ev('fumaca_some'), com)?.dado).toBeUndefined()
+    // O Laboratorio forca o Bubassauro: o dado (50 > 20) nao concorda, entao nao aparece
+    expect(tituloDoEvento(ev('bubassauro'), com)?.dado).toBeUndefined()
+    // Sem rolagens (jogo antigo, Laboratorio), titulo igual ao de antes
+    expect(tituloDoEvento(ev('sinalizadores'), ctx)?.dado).toBeUndefined()
+  })
 })

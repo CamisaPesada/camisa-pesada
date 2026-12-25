@@ -7,7 +7,7 @@
 import type { AtributoVisivel } from '../atributos'
 import { criarRng, hashSeed } from '../prng'
 import type { ContextoPartida, JogadorPartida, Lado, TimePartida } from '../motor/tipos'
-import { bonusDaFesta, custoFesta, EVENTOS_ESPECIAIS, eventoDoJogo, sortearEventoEspecial, type EventoDePreJogo, type PlanoEventoEspecial } from '../motor/eventosEspeciais'
+import { acertou, bonusDaFesta, custoFesta, EVENTOS_ESPECIAIS, eventoDoJogo, noD100, sorteioDoEvento, type EventoDePreJogo, type PlanoEventoEspecial, type RolagemD100, type SorteioDoEvento } from '../motor/eventosEspeciais'
 import { FATOR_CASA } from '../estadio/clima'
 import type { Divisao, FasePartida, Posicao } from '../../tipos/dominio'
 import { ehMataMataCopa } from '../copa'
@@ -76,11 +76,25 @@ const EVENTOS: readonly EventoDeEstrada[] = [
   { id: 'feijoada', titulo: 'Feijoada do roupeiro', texto: 'O roupeiro caprichou no almoço da concentração. Moral lá em cima!', energia: 0, moral: 2, entrosamento: 1 },
 ]
 
-/** 35% das viagens tem uma carta de estrada (a mesma para os dois navegadores). */
-export function eventoDeEstrada(seed: number, clubeId: string, km: number): EventoDeEstrada | null {
+/** 35% das viagens tem uma carta de estrada: o d100 da mesa de 1 a 35 tira carta (igual nos dois navegadores). */
+export const CHANCE_CARTA_DE_ESTRADA = 0.35
+
+export interface CartaDeEstrada {
+  /** null: estrada tranquila (o dado passou de 35). */
+  evento: EventoDeEstrada | null
+  rolagem: RolagemD100
+}
+
+/** null: nao precisa viajar (menos de 100 km). */
+export function cartaDeEstrada(seed: number, clubeId: string, km: number): CartaDeEstrada | null {
   if (!precisaViajar(km)) return null
   const rng = criarRng(hashSeed(seed, 'estrada', clubeId))
-  return rng.chance(0.35) ? rng.escolher(EVENTOS) : null
+  const rolagem: RolagemD100 = { valor: noD100(rng.proximo()), de: 1, ate: Math.round(CHANCE_CARTA_DE_ESTRADA * 100) }
+  return { evento: acertou(rolagem) ? rng.escolher(EVENTOS) : null, rolagem }
+}
+
+export function eventoDeEstrada(seed: number, clubeId: string, km: number): EventoDeEstrada | null {
+  return cartaDeEstrada(seed, clubeId, km)?.evento ?? null
 }
 
 // ---------------------------------------------------------------- rituais
@@ -162,17 +176,28 @@ const limitar = (v: number) => Math.max(0, Math.min(100, Math.round(v)))
 
 const ATRIBUTOS_IDOLO: readonly AtributoVisivel[] = ['passeCurto', 'finalizacao', 'desarme', 'marcacao', 'posicionamento', 'reflexos', 'colocacao', 'drible', 'velocidade', 'cabeceio']
 
+/** Dados rolados na mesa antes do apito (so mostram; o jogo ja esta decidido pela seed). */
+export interface RolagensDoPreJogo {
+  /** Carta de estrada do visitante (null: jogo perto, sem viagem). */
+  estrada: { sigla: string; rolagem: RolagemD100; carta: string | null } | null
+  /** O d100 do Evento Aleatorio de Partida (null: nenhum evento neste jogo). */
+  evento: RolagemD100 | null
+}
+export const SEM_ROLAGENS: Readonly<RolagensDoPreJogo> = Object.freeze({ estrada: null, evento: null })
+
 export interface ResultadoPreJogo {
   times: [TimePartida, TimePartida]
   ctx: ContextoPartida
   /** Textos para a tela (carta de estrada, coletiva, ritual). */
   avisos: string[]
+  rolagens: RolagensDoPreJogo
 }
 
 /** Aplica viagem, carta de estrada, rituais, coletiva, classico e idolos nos dois times. */
 export function aplicarPreJogo(times: readonly [TimePartida, TimePartida], ctx: ContextoPartida, d: DadosPreJogo): ResultadoPreJogo {
   const novos = times.map((t) => ({ ...t, titulares: [...t.titulares], reservas: [...t.reservas] })) as [TimePartida, TimePartida]
   const avisos: string[] = []
+  const rolagens: RolagensDoPreJogo = { estrada: null, evento: null }
   const todos = (l: Lado, f: (j: JogadorPartida) => JogadorPartida) => {
     novos[l].titulares = novos[l].titulares.map(f)
     novos[l].reservas = novos[l].reservas.map(f)
@@ -190,7 +215,9 @@ export function aplicarPreJogo(times: readonly [TimePartida, TimePartida], ctx: 
     const perda = energiaDaViagem(transporte, d.km)
     if (perda) todos(1, (j) => ajustarEnergia(j, -perda))
     novos[1].moral = limitar(novos[1].moral + TRANSPORTES[transporte].moral)
-    const ev = eventoDeEstrada(d.seed, novos[1].clubeId, d.km)
+    const carta = cartaDeEstrada(d.seed, novos[1].clubeId, d.km)
+    const ev = carta?.evento ?? null
+    if (carta) rolagens.estrada = { sigla: novos[1].sigla, rolagem: carta.rolagem, carta: ev?.titulo ?? null }
     if (ev) {
       if (ev.energia) todos(1, (j) => ajustarEnergia(j, ev.energia))
       novos[1].moral = limitar(novos[1].moral + ev.moral)
@@ -229,7 +256,9 @@ export function aplicarPreJogo(times: readonly [TimePartida, TimePartida], ctx: 
   if (importancia === 'classico') avisos.unshift(`CLÁSSICO! ${novos[0].sigla} x ${novos[1].sigla}: rivalidade em jogo, nervos à flor da pele.`)
   // Evento Aleatorio de Partida (no maximo 1): sorteado pela seed, com a resposta do tecnico
   let bonus = ctx.bonusMandante
-  const plano = d.humanos && d.estadioMandante ? planoDoEvento(d.seed, { humanos: d.humanos, horario: ctx.clima.horario, importancia, estadioMandante: d.estadioMandante, soPenaltis: ctx.soPenaltis, campoNeutro: d.campoNeutro }) : null
+  const sorteio = d.humanos && d.estadioMandante ? sorteioDoEventoDoJogo(d.seed, { humanos: d.humanos, horario: ctx.clima.horario, importancia, estadioMandante: d.estadioMandante, soPenaltis: ctx.soPenaltis, campoNeutro: d.campoNeutro }) : null
+  const plano = sorteio?.plano ?? null
+  rolagens.evento = sorteio?.rolagem ?? null
   const resposta = plano ? d.preparos[plano.lado]?.evento : null
   const evento = eventoDoJogo(plano, resposta && resposta.id === plano?.id ? resposta.aceito : null)
   if (evento?.id === 'festa_torcida' && evento.aceito) {
@@ -243,15 +272,19 @@ export function aplicarPreJogo(times: readonly [TimePartida, TimePartida], ctx: 
     novos[l].entrosamento = limitar(novos[l].entrosamento + EVENTOS_ESPECIAIS.churrasco.entrosamento)
     avisos.push(`${novos[l].sigla}: churrasco de confraternização na concentração (+${EVENTOS_ESPECIAIS.churrasco.moral} de moral e +${EVENTOS_ESPECIAIS.churrasco.entrosamento} de entrosamento).`)
   }
-  return { times: novos, ctx: { ...ctx, importancia, bonusMandante: bonus, bichoDobrado: bicho[0] || bicho[1] ? bicho : undefined, treinoSecreto: secreto[0] || secreto[1] ? secreto : undefined, caldeirao: caldeirao || undefined, eventoEspecial: evento }, avisos }
+  return { times: novos, ctx: { ...ctx, importancia, bonusMandante: bonus, bichoDobrado: bicho[0] || bicho[1] ? bicho : undefined, treinoSecreto: secreto[0] || secreto[1] ? secreto : undefined, caldeirao: caldeirao || undefined, eventoEspecial: evento }, avisos, rolagens }
 }
 
 /** Evento Aleatorio de Partida de um jogo oficial (o card do pre-jogo e a partida usam a mesma conta). */
-export function planoDoEvento(
-  seed: number,
-  o: { humanos: readonly [boolean, boolean]; horario: 'dia' | 'entardecer' | 'noite'; importancia: ContextoPartida['importancia']; estadioMandante: { iluminacao: number; arquibancada: number }; soPenaltis?: boolean; campoNeutro?: boolean },
-): PlanoEventoEspecial | null {
-  return sortearEventoEspecial(seed, {
+type OpcoesDoEvento = { humanos: readonly [boolean, boolean]; horario: 'dia' | 'entardecer' | 'noite'; importancia: ContextoPartida['importancia']; estadioMandante: { iluminacao: number; arquibancada: number }; soPenaltis?: boolean; campoNeutro?: boolean }
+
+export function planoDoEvento(seed: number, o: OpcoesDoEvento): PlanoEventoEspecial | null {
+  return sorteioDoEventoDoJogo(seed, o).plano
+}
+
+/** O plano e o d100 que tirou o evento (o card do pre-jogo mostra o dado). */
+export function sorteioDoEventoDoJogo(seed: number, o: OpcoesDoEvento): SorteioDoEvento {
+  return sorteioDoEvento(seed, {
     humanos: o.humanos,
     horario: o.horario,
     importancia: o.importancia,

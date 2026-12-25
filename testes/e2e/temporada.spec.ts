@@ -94,6 +94,29 @@ test('temporada: jogo oficial ao vivo vale pontos, a rodada fecha sozinha e a ta
   await expect(treino).toHaveAttribute('aria-pressed', 'true')
   await expect(card.getByText(/O olheiro viu o .* treinando no/)).toBeVisible()
   await captura(page, 'pre-jogo')
+  // Viagem (so quando o jogo e fora e longe): mapa de fases com o letreiro; trocar o transporte faz a viagem
+  const mapaViagem = card.locator('figure', { hasText: 'RUMO A' })
+  if (await mapaViagem.count()) {
+    await expect(mapaViagem.getByRole('img', { name: /Rota de .* km de/ })).toBeVisible()
+    const onibus = card.getByRole('button', { name: /Ônibus interestadual/ })
+    // Quem joga em casa so ve a viagem do rival (sem botoes): o "Ver a viagem" anima igual
+    if (await onibus.count()) {
+      await onibus.click()
+      await expect(onibus).toHaveAttribute('aria-pressed', 'true')
+      await expect(mapaViagem).toContainText('ÔNIBUS INTERESTADUAL')
+    } else {
+      await mapaViagem.getByRole('button', { name: 'Ver a viagem no mapa' }).click()
+    }
+    await expect(mapaViagem.getByRole('button', { name: 'Ver a viagem no mapa' })).toBeDisabled()
+    if (PASTA) await mapaViagem.screenshot({ path: `${PASTA}/viagem-andando.png` })
+    await expect(mapaViagem.getByRole('button', { name: 'Ver a viagem no mapa' })).toBeEnabled({ timeout: 6000 })
+    if (PASTA) {
+      await mapaViagem.locator('xpath=ancestor::section[1]').screenshot({ path: `${PASTA}/viagem.png` })
+      await page.setViewportSize({ width: 390, height: 844 })
+      await mapaViagem.locator('xpath=ancestor::section[1]').screenshot({ path: `${PASTA}/viagem-celular.png` })
+      await page.setViewportSize({ width: 1400, height: 900 })
+    }
+  }
 
   // Rodada 2 pelo Auxiliar (sem abrir a partida)
   await card.getByRole('button', { name: /Deixar o Auxiliar jogar/ }).click()
@@ -110,6 +133,19 @@ test('temporada: jogo oficial ao vivo vale pontos, a rodada fecha sozinha e a ta
   await expect(linhas.first().locator('td').nth(3)).toHaveText('2')
   await expect(page.getByText('Nenhum gol ainda. A bola vai rolar!')).toHaveCount(0)
   await captura(page, 'tabela')
+  const mapaLiga = page.getByRole('img', { name: /Sedes dos clubes da Série C/ })
+  await expect(mapaLiga).toBeVisible()
+  // Tocar num marcador mostra qual e o clube (e tocar de novo fecha)
+  const secaoMapa = mapaLiga.locator('xpath=ancestor::section[1]')
+  // O ultimo marcador e o de cima de todos: o do proprio tecnico
+  await secaoMapa.getByRole('button', { pressed: false }).last().click()
+  await expect(secaoMapa.getByRole('status')).toContainText('O seu clube')
+  if (PASTA) {
+    await secaoMapa.screenshot({ path: `${PASTA}/mapa-liga.png` })
+    await page.setViewportSize({ width: 390, height: 844 })
+    await secaoMapa.screenshot({ path: `${PASTA}/mapa-liga-celular.png` })
+    await page.setViewportSize({ width: 1400, height: 900 })
+  }
   expect(erros).toEqual([])
 })
 
@@ -146,6 +182,72 @@ test('Sala da Rodada: com dois técnicos, a rodada só começa com todos prontos
   const semQuemFalta = sala.getByRole('button', { name: /Começar sem quem falta/ })
   await expect(semQuemFalta).toBeDisabled()
   await captura(page, 'sala-da-rodada')
+
+  // Chamar a galera: o recado pronto para o WhatsApp diz quem falta
+  const recado = (await sala.getByRole('link', { name: /Chamar quem falta no WhatsApp/ }).getAttribute('href')) ?? ''
+  expect(recado.startsWith('https://wa.me/?text=')).toBe(true)
+  expect(decodeURIComponent(recado.split('text=')[1])).toMatch(/^A rodada 1 da liga ".+" vai começar! Só falta .+ entrar e clicar em "Estou pronto": http.+#\/sede\//)
+
+  // Resenha ao vivo: a reacao aparece na hora para quem mandou e a frase do amigo chega pelo canal da mesa
+  await page.getByRole('button', { name: /Resenha: mandar/ }).click()
+  const paleta = page.getByRole('dialog', { name: 'Mandar resenha' })
+  await paleta.getByRole('button', { name: 'Kkkkk' }).click()
+  const baloes = page.getByRole('list', { name: 'Resenha dos técnicos' })
+  await expect(baloes).toContainText('Você')
+  // Esperando para mandar de novo (sem enxurrada)
+  await expect(paleta.getByRole('button', { name: 'Joia' })).toBeDisabled()
+  const mesa = await page.evaluate(() => {
+    const banco = JSON.parse(localStorage.getItem('camisapesada_local_v2') ?? '{}')
+    const amigo = banco.clubes.find((c: { donoId: string | null }) => c.donoId === 'amigo-sumido')
+    return { ligaId: amigo.ligaId as string, amigoId: amigo.id as string }
+  })
+  await page.evaluate(({ ligaId, amigoId }) => {
+    const canal = new BroadcastChannel(`camisapesada_local_mesa_${ligaId}`)
+    // Fora da lista (texto livre) e clube que nao e do perfil: ninguem ve
+    canal.postMessage({ v: 1, tipo: 'frase', id: 'xingamento', clubeId: amigoId, perfilId: 'amigo-sumido' })
+    canal.postMessage({ v: 1, tipo: 'frase', id: 'ole', clubeId: amigoId, perfilId: 'impostor' })
+    canal.postMessage({ v: 1, tipo: 'frase', id: 'fregues', clubeId: amigoId, perfilId: 'amigo-sumido' })
+    canal.close()
+  }, mesa)
+  await expect(baloes).toContainText('Freguês!')
+  await expect(baloes).not.toContainText('Olé!')
+  if (PASTA) {
+    await page.screenshot({ path: `${PASTA}/resenha-tela.png` })
+    // Conferencia no celular (largura do iPhone 13)
+    await page.setViewportSize({ width: 390, height: 844 })
+    await page.screenshot({ path: `${PASTA}/resenha-celular.png` })
+    await page.setViewportSize({ width: 1400, height: 900 })
+  }
+  await page.keyboard.press('Escape')
+  await expect(paleta).toHaveCount(0)
+
+  // Plantao da rodada: o gol do jogo de um amigo vira noticia para quem nao esta nele (se o amigo
+  // joga contra mim nesta rodada, outro amigo entra so para o Plantao)
+  const jogo = await page.evaluate(() => {
+    const chave = 'camisapesada_local_v2'
+    type C = { id: string; ligaId: string; divisao: string; donoId: string | null }
+    type J = { id: string; ligaId: string; rodada: number; mandanteId: string; visitanteId: string }
+    const banco = JSON.parse(localStorage.getItem(chave) ?? '{}') as { clubes: C[]; partidas: J[] }
+    const sessao = sessionStorage.getItem('camisapesada_local_sessao')
+    const meu = banco.clubes.find((c) => c.donoId === sessao)!
+    const daRodada = banco.partidas.filter((p) => p.ligaId === meu.ligaId && p.rodada === 1 && p.mandanteId !== meu.id && p.visitanteId !== meu.id)
+    const doAmigo = daRodada.find((p) => banco.clubes.some((c) => c.donoId === 'amigo-sumido' && (c.id === p.mandanteId || c.id === p.visitanteId)))
+    if (doAmigo) return { id: doAmigo.id, perfil: 'amigo-sumido', lado: banco.clubes.find((c) => c.id === doAmigo.mandanteId)?.donoId === 'amigo-sumido' ? 0 : 1, recarregar: false }
+    const outro = daRodada.find((p) => banco.clubes.find((c) => c.id === p.mandanteId)?.divisao === 'C')!
+    Object.assign(banco.clubes.find((c) => c.id === outro.mandanteId)!, { donoId: 'amigo-plantao', donoApelido: 'Plantonista', ehIa: false })
+    localStorage.setItem(chave, JSON.stringify(banco))
+    return { id: outro.id, perfil: 'amigo-plantao', lado: 0, recarregar: true }
+  })
+  if (jogo.recarregar) await page.reload()
+  await page.evaluate(({ ligaId, jogo }) => {
+    const canal = new BroadcastChannel(`camisapesada_local_mesa_${ligaId}`)
+    canal.postMessage({ v: 1, tipo: 'gol', partidaId: jogo.id, placar: jogo.lado === 0 ? [1, 0] : [0, 1], lado: jogo.lado, minuto: 23, jogadorId: null, perfilId: jogo.perfil })
+    canal.close()
+  }, { ligaId: mesa.ligaId, jogo })
+  const plantao = page.getByRole('status').filter({ hasText: 'Plantão' })
+  await expect(plantao).toContainText("Plantão • 23'")
+  await expect(plantao).toContainText('GOL do')
+  if (PASTA) await page.screenshot({ path: `${PASTA}/plantao-tela.png`, animations: 'disabled' })
 
   // A tela do jogo tambem espera a sala
   await page.getByRole('button', { name: /Jogar Rodada/ }).click()

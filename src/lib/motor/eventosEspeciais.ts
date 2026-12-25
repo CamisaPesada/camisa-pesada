@@ -144,43 +144,94 @@ export function eventosElegiveis(e: ElegibilidadeEvento, rngLado: () => Lado): A
 }
 
 /**
- * Sorteio unico ponderado: um numero de 0 a 1 percorre as faixas dos eventos elegiveis (cada faixa do
- * tamanho da chance do evento). Caiu fora de todas, o jogo segue sem evento. Assim cada evento sai com a
- * propria chance e nunca dois no mesmo jogo.
+ * Dado na mesa (pedido do dono em 2026-12-25, "jogo com ideia de sessao de RPG"): cada sorteio que ja
+ * existia aparece como um d100 rolado na mesa, com o MESMO numero que decide o sorteio (nada muda no
+ * jogo). As chances sao inteiras em %, entao "numero de 0 a 1 menor que a chance" e "d100 ate chance x
+ * 100" sao a mesma coisa (o numero do Mulberry32 e k / 2^32 e k x 100 cabe exato no double).
  */
-export function sortearEventoEspecial(seed: number, e: ElegibilidadeEvento): PlanoEventoEspecial | null {
+export interface RolagemD100 {
+  /** Numero que saiu no d100 (1 a 100). */
+  valor: number
+  /** Faixa que faz acontecer (inclusive). */
+  de: number
+  ate: number
+}
+
+/** O numero de 0 a 1 do gerador no d100 (1 a 100). */
+export const noD100 = (x: number): number => Math.floor(x * 100) + 1
+export const acertou = (r: RolagemD100): boolean => r.valor >= r.de && r.valor <= r.ate
+/** Chance (fracao com 2 casas) em numeros do d100. */
+const emPorcento = (chance: number): number => Math.round(chance * 100)
+
+/** As 5 rolagens dos sub-eventos: um gerador proprio, sempre na mesma ordem (nao depende do evento). */
+export interface RolagensDosSubEventos {
+  sinalizadores: RolagemD100
+  bubassauro: RolagemD100
+  intoxicacao: RolagemD100
+  romario: RolagemD100
+  bencao: RolagemD100
+}
+
+export function rolagensDosSubEventos(seed: number): RolagensDosSubEventos {
+  const sub = criarRng(hashSeed(seed, 'evento_especial', 'sub'))
+  const rolar = (chance: number): RolagemD100 => ({ valor: noD100(sub.proximo()), de: 1, ate: emPorcento(chance) })
+  const F = EVENTOS_ESPECIAIS.festa_torcida
+  const C = EVENTOS_ESPECIAIS.churrasco
+  // A ordem das linhas e a ordem dos numeros do gerador (nao mudar)
+  const sinalizadores = rolar(F.sinalizadores.chance)
+  const bubassauro = rolar(F.bubassauro.chance)
+  const intoxicacao = rolar(C.intoxicacao.chance)
+  const romario = rolar(C.romario.chance)
+  const bencao = rolar(EVENTOS_ESPECIAIS.caramelo.bencao.chance)
+  return { sinalizadores, bubassauro, intoxicacao, romario, bencao }
+}
+
+export interface SorteioDoEvento {
+  plano: PlanoEventoEspecial | null
+  /** O d100 que tirou o evento, com a faixa dele na tabela do jogo (null: nenhum evento saiu). */
+  rolagem: RolagemD100 | null
+}
+
+/**
+ * Sorteio unico ponderado: o d100 percorre a tabela dos eventos elegiveis (cada faixa do tamanho da
+ * chance do evento, na ordem da lista). Caiu fora de todas, o jogo segue sem evento. Assim cada evento
+ * sai com a propria chance e nunca dois no mesmo jogo.
+ */
+export function sorteioDoEvento(seed: number, e: ElegibilidadeEvento): SorteioDoEvento {
   const rng = criarRng(hashSeed(seed, 'evento_especial'))
-  const rolagem = rng.proximo()
+  const valor = noD100(rng.proximo())
   const ladoSorteado: Lado = rng.chance(0.5) ? 0 : 1
   const elegiveis = eventosElegiveis(e, () => ladoSorteado)
-  let faixa = 0
+  let ate = 0
   let escolhido: { id: EventoEspecialId; lado: Lado } | null = null
+  let rolagem: RolagemD100 | null = null
   for (const ev of elegiveis) {
-    faixa += EVENTOS_ESPECIAIS[ev.id].chance
-    if (rolagem < faixa) {
+    const de = ate + 1
+    ate += emPorcento(EVENTOS_ESPECIAIS[ev.id].chance)
+    if (valor <= ate) {
       escolhido = ev
+      rolagem = { valor, de, ate }
       break
     }
   }
-  if (!escolhido) return null
-  // Sub-eventos sorteados por um gerador proprio (o resultado nao depende da ordem das perguntas)
-  const sub = criarRng(hashSeed(seed, 'evento_especial', 'sub'))
-  const F = EVENTOS_ESPECIAIS.festa_torcida
-  const C = EVENTOS_ESPECIAIS.churrasco
-  const sinalizadores = sub.chance(F.sinalizadores.chance)
-  const bubassauro = sub.chance(F.bubassauro.chance)
-  const intoxicacao = sub.chance(C.intoxicacao.chance)
-  const romario = sub.chance(C.romario.chance)
-  const bencao = sub.chance(EVENTOS_ESPECIAIS.caramelo.bencao.chance)
-  return {
+  if (!escolhido) return { plano: null, rolagem: null }
+  const s = rolagensDosSubEventos(seed)
+  const sinalizadores = acertou(s.sinalizadores)
+  const intoxicacao = acertou(s.intoxicacao)
+  const plano: PlanoEventoEspecial = {
     id: escolhido.id,
     lado: escolhido.lado,
     sinalizadores: escolhido.id === 'festa_torcida' && sinalizadores,
-    bubassauro: escolhido.id === 'festa_torcida' && sinalizadores && bubassauro,
+    bubassauro: escolhido.id === 'festa_torcida' && sinalizadores && acertou(s.bubassauro),
     intoxicacao: escolhido.id === 'churrasco' && intoxicacao,
-    romario: escolhido.id === 'churrasco' && intoxicacao && romario,
-    bencao: escolhido.id === 'caramelo' && bencao,
+    romario: escolhido.id === 'churrasco' && intoxicacao && acertou(s.romario),
+    bencao: escolhido.id === 'caramelo' && acertou(s.bencao),
   }
+  return { plano, rolagem }
+}
+
+export function sortearEventoEspecial(seed: number, e: ElegibilidadeEvento): PlanoEventoEspecial | null {
+  return sorteioDoEvento(seed, e).plano
 }
 
 /** Junta o plano com a resposta do tecnico (null = nao respondeu: vale Nao / Vetar). */

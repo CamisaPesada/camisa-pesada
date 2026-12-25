@@ -505,6 +505,8 @@ function erroAmigavel(erro: PostgrestError | Error | { message: string }): Error
 
 export function criarRepoSupabase(): Repositorio {
   const sb = obterSupabase()
+  // Canais da mesa (Resenha ao vivo e Plantao), um por liga, abertos ate a pagina fechar
+  const mesas = new Map<string, { canal: ReturnType<typeof sb.channel>; ouvintes: Set<(m: unknown) => void> }>()
 
   async function uidAtual(): Promise<string | null> {
     const { data } = await sb.auth.getSession()
@@ -1164,6 +1166,30 @@ export function criarRepoSupabase(): Repositorio {
     async definirLanceAutomatico(leilaoId, teto) {
       const { error } = await sb.rpc('definir_lance_automatico', { p_leilao: leilaoId, p_teto: teto ?? 0 })
       if (error) throw erroAmigavel(error)
+    },
+
+    ouvirMesa(ligaId, aoReceber) {
+      // Um canal so por liga neste navegador, aberto ate a pagina fechar: o supabase-js devolve o mesmo
+      // canal para o mesmo nome (fechar o de uma tela derrubaria o da outra, e reabrir logo depois de
+      // fechar pegaria o canal ainda saindo). Cada tela so entra e sai da lista de quem ouve.
+      let mesa = mesas.get(ligaId)
+      if (!mesa) {
+        const canal = sb.channel(`mesa-${ligaId}`, { config: { broadcast: { self: false } } })
+        const nova = { canal, ouvintes: new Set<(m: unknown) => void>() }
+        canal.on('broadcast', { event: 'mesa' }, (msg: { payload?: unknown }) => nova.ouvintes.forEach((fn) => fn(msg.payload))).subscribe()
+        mesas.set(ligaId, nova)
+        mesa = nova
+      }
+      const m = mesa
+      m.ouvintes.add(aoReceber)
+      return {
+        enviar: (mensagem) => {
+          void m.canal.send({ type: 'broadcast', event: 'mesa', payload: mensagem })
+        },
+        parar: () => {
+          m.ouvintes.delete(aoReceber)
+        },
+      }
     },
 
     ouvirPresenca(ligaId, perfilId, aoMudar) {

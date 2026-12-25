@@ -2,7 +2,7 @@
 // legenda (titulo na tela) avisando da bencao"). Cada momento especial ganha um titulo grande por cima
 // da transmissao, com um icone, a cor do evento e o efeito em numeros (o que muda no jogo), como os
 // letreiros de TV. A narracao conta a historia; o titulo diz em 1 linha o que o tecnico precisa saber.
-import { EVENTOS_ESPECIAIS, type EscolhaApagao } from '../motor/eventosEspeciais'
+import { acertou, EVENTOS_ESPECIAIS, type EscolhaApagao, type RolagemD100, type RolagensDosSubEventos } from '../motor/eventosEspeciais'
 import type { Evento, Lado, MomentoEspecial } from '../motor/tipos'
 
 export type IconeTitulo = 'festa' | 'chama' | 'fantasma' | 'vento' | 'churrasco' | 'enjoo' | 'alvo' | 'apagao' | 'gelo' | 'pressao' | 'luz' | 'cachorro' | 'bencao' | 'pegadas'
@@ -20,6 +20,8 @@ export interface TituloEvento {
   detalhe: string
   icone: IconeTitulo
   cores: CoresTitulo
+  /** O d100 da mesa que fez o momento acontecer (dado na mesa; so quando o dado concorda com o jogo). */
+  dado?: RolagemD100
 }
 
 /** Quanto tempo o titulo fica na tela (segundos reais). */
@@ -39,12 +41,46 @@ export interface ContextoTitulo {
   /** Nome de cada jogador pelo id (intoxicados, Romario). */
   nomeDoJogador: (id: string | null) => string | null
   escolhaApagao: EscolhaApagao | null
+  /** Dados da mesa do jogo: o do sorteio do evento e os dos sub-eventos (pela seed). */
+  rolagens?: { evento: RolagemD100 | null; sub: RolagensDosSubEventos }
+}
+
+/** Qual dado fez cada momento acontecer (os outros momentos sao consequencia, sem dado proprio). */
+function dadoDoMomento(m: MomentoEspecial, r: ContextoTitulo['rolagens']): RolagemD100 | null {
+  if (!r) return null
+  switch (m) {
+    case 'festa':
+    case 'churrasco':
+    case 'apagao':
+    case 'caramelo':
+      return r.evento
+    case 'sinalizadores':
+      return r.sub.sinalizadores
+    case 'bubassauro':
+      return r.sub.bubassauro
+    case 'intoxicacao':
+      return r.sub.intoxicacao
+    case 'romario':
+      return r.sub.romario
+    case 'bencao':
+      return r.sub.bencao
+    default:
+      return null
+  }
+}
+
+/** Titulo de um momento especial com o dado da mesa (null = o evento nao tem titulo). */
+export function tituloDoEvento(e: Evento, ctx: ContextoTitulo): TituloEvento | null {
+  const t = textoDoTitulo(e, ctx)
+  if (!t || !e.especial) return t
+  const dado = dadoDoMomento(e.especial, ctx.rolagens)
+  // Um dado que nao bate com o que aconteceu (Laboratorio da Previa forca eventos) nao aparece
+  return dado && acertou(dado) ? { ...t, dado } : t
 }
 
 const pct = (f: number) => `${Math.round(f * 100)}%`
 
-/** Titulo de um momento especial (null = o evento nao tem titulo). */
-export function tituloDoEvento(e: Evento, ctx: ContextoTitulo): TituloEvento | null {
+function textoDoTitulo(e: Evento, ctx: ContextoTitulo): TituloEvento | null {
   const m: MomentoEspecial | undefined = e.especial
   if (!m) return null
   const lado: Lado = e.time ?? 0

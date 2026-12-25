@@ -1,10 +1,10 @@
 // Aba 3 da Sede: classificacao Series A, B e C (faixas verde e vermelha) e chaveamento das fases finais.
 // A e B: Mata-Mata do G4. C: formato real (2a fase em 2 grupos de 4 e final entre os lideres).
-import { ArrowDown, Check, ChevronLeft, ChevronRight, Goal, Trophy } from 'lucide-react'
+import { ArrowDown, Check, ChevronLeft, ChevronRight, Goal, Trophy, MousePointerClick } from 'lucide-react'
 import { useEffect, useMemo, useState } from 'react'
 import { CanvasPixel } from '../../componentes/CanvasPixel'
 import { useJogo } from '../../contexto/useJogo'
-import { MAPA_ALTURA, MAPA_LARGURA, desenharMapaDaLiga } from '../../lib/mapaBrasil'
+import { COR_MARCADOR, MAPA_ALTURA, MAPA_LARGURA, desenharMapaDaLiga, pixelDoMapa } from '../../lib/mapaBrasil'
 import { EscudoPixel } from '../../componentes/EscudoPixel'
 import { TacaPixel } from '../../componentes/TacaPixel'
 import {
@@ -326,10 +326,25 @@ function HistoricoDeCampeoes({ trofeus, porId, liga, meuId }: { trofeus: readonl
   )
 }
 
-/** Mapa Vivo do Brasil: sedes da divisao escolhida (todas, na Copa) e os classicos da liga. */
+/** Marcador da legenda igual ao do mapa (mesmas cores de `COR_MARCADOR`). */
+function MarcadorLegenda({ tipo }: { tipo: 'meu' | 'amigo' | 'ia' | 'classico' }) {
+  if (tipo === 'meu')
+    return (
+      <span className="relative inline-block h-5 w-4 shrink-0" aria-hidden>
+        <span className="absolute left-0 top-0 h-full w-[3px] bg-[#101018]" />
+        <span className="absolute left-0 top-0 h-3 w-4 border-[3px] border-[#101018]" style={{ background: COR_MARCADOR.meu }} />
+      </span>
+    )
+  if (tipo === 'amigo') return <span className="inline-block h-4 w-4 shrink-0 border-[3px] border-white outline outline-[3px] outline-[#101018]" style={{ background: COR_MARCADOR.amigo }} aria-hidden />
+  if (tipo === 'ia') return <span className="mx-0.5 inline-block h-3 w-3 shrink-0 border-[3px] border-[#101018]" style={{ background: COR_MARCADOR.ia }} aria-hidden />
+  return <span className="inline-block h-0 w-5 shrink-0 border-t-[3px] border-dashed border-[#e83838]" aria-hidden />
+}
+
+/** Mapa Vivo do Brasil: sedes da divisao escolhida (todas, na Copa) e os classicos da liga; toque num clube para ver quem e. */
 function MapaDaLiga({ clube, liga, clubes, divisao }: { clube: Clube; liga: LigaResumo; clubes: readonly Clube[]; divisao: Divisao }) {
   const { repo } = useJogo()
   const [rivalidades, setRivalidades] = useState<{ ligaId: string; lista: readonly Rivalidade[] } | null>(null)
+  const [escolhido, setEscolhido] = useState<string | null>(null)
   useEffect(() => {
     let vivo = true
     repo.listarRivalidades(liga.id).then(
@@ -348,26 +363,111 @@ function MapaDaLiga({ clube, liga, clubes, divisao }: { clube: Clube; liga: Liga
   const lista = rivalidades?.ligaId === liga.id ? rivalidades.lista : null
   const copa = !!liga.copa
   const meuId = clube.id
-  const { pixels, classicos } = useMemo(() => {
+  const { naTela, classicos } = useMemo(() => {
     const daVez = copa ? clubes : clubes.filter((c) => c.divisao === divisao)
     const ids = new Set(daVez.map((c) => c.id))
     const classicos = (lista ?? []).filter((r) => ids.has(r.clubeAId) || ids.has(r.clubeBId))
     // O rival de outra divisao tambem aparece, para a linha do classico ter as duas pontas
     for (const r of classicos) for (const id of [r.clubeAId, r.clubeBId]) ids.add(id)
-    const naTela = clubes.filter((c) => ids.has(c.id))
-    const pixels = desenharMapaDaLiga(
-      naTela.map((c) => ({ id: c.id, lat: c.lat, lng: c.lng, cor: c.uniformeTitular.cores[0], destaque: c.id === meuId ? ('meu' as const) : c.donoId ? ('amigo' as const) : null })),
-      classicos.map((r) => [r.clubeAId, r.clubeBId] as const),
-    )
-    return { pixels, classicos }
-  }, [clubes, divisao, copa, lista, meuId])
+    return { naTela: clubes.filter((c) => ids.has(c.id)), classicos }
+  }, [clubes, divisao, copa, lista])
+  const tipo = (c: Clube) => (c.id === meuId ? ('meu' as const) : c.donoId ? ('amigo' as const) : null)
+  const selecionado = escolhido && naTela.some((c) => c.id === escolhido) ? escolhido : null
+  const pixels = useMemo(
+    () =>
+      desenharMapaDaLiga(
+        naTela.map((c) => ({ id: c.id, lat: c.lat, lng: c.lng, destaque: c.id === meuId ? ('meu' as const) : c.donoId ? ('amigo' as const) : null })),
+        classicos.map((r) => [r.clubeAId, r.clubeBId] as const),
+        selecionado,
+      ),
+    [naTela, classicos, meuId, selecionado],
+  )
+  const info = selecionado ? porId.get(selecionado) : undefined
+  // Clubes colados no escolhido (mesma regiao do desenho): viram botoes no cartao, porque o toque pega so o de cima
+  const vizinhos = info
+    ? naTela.filter((c) => {
+        if (c.id === info.id) return false
+        const [ax, ay] = pixelDoMapa(info.lat, info.lng)
+        const [bx, by] = pixelDoMapa(c.lat, c.lng)
+        return Math.abs(ax - bx) <= 5 && Math.abs(ay - by) <= 5
+      })
+    : []
+  const contagem = { meu: 0, amigo: 0, ia: 0 }
+  for (const c of naTela) contagem[tipo(c) ?? 'ia'] += 1
   return (
     <section className="caixa-rpg">
       <h3 className="titulo-pixel mb-2 text-[20px] text-ouro">Mapa do Brasil {liga.copa ? '' : `• Série ${divisao}`}</h3>
-      <div className="flex flex-wrap items-start gap-3">
-        <CanvasPixel largura={MAPA_LARGURA} altura={MAPA_ALTURA} pixels={pixels} escala={3} titulo={`Sedes dos clubes${liga.copa ? ' da Copa' : ` da Série ${divisao}`} e clássicos`} />
-        <div className="min-w-[150px] flex-1 space-y-2 font-texto text-[13px]">
-          <p>Cada quadradinho é a sede de um clube, na cor da camisa. Borda amarela: o seu; borda branca: os amigos.</p>
+      <div className="flex flex-wrap items-start gap-4">
+        <div className="@container relative w-full max-w-[576px] border-4 border-sombra shadow-[4px_4px_0_var(--sombra)]">
+          <p className="titulo-pixel pointer-events-none absolute inset-x-[12%] top-[3%] truncate border-4 border-ouro-vivo bg-[#0c1438] px-2 py-0.5 text-center text-[clamp(15px,5.5cqw,28px)] leading-tight text-white shadow-[3px_3px_0_#000]" aria-hidden>
+            {liga.copa ? 'COPA' : `SÉRIE ${divisao}`}
+            {classicos.length > 0 && <span className="text-ouro-vivo"> • {classicos.length} {classicos.length === 1 ? 'CLÁSSICO' : 'CLÁSSICOS'}</span>}
+          </p>
+          <CanvasPixel largura={MAPA_LARGURA} altura={MAPA_ALTURA} pixels={pixels} escala={4} fluido className="block w-full" titulo={`Sedes dos clubes${liga.copa ? ' da Copa' : ` da Série ${divisao}`} e clássicos`} />
+          {/* Area de toque de cada clube, por cima do desenho (o de cima e o mais importante) */}
+          {[...naTela]
+            .sort((a, b) => (tipo(a) === 'meu' ? 2 : tipo(a) ? 1 : 0) - (tipo(b) === 'meu' ? 2 : tipo(b) ? 1 : 0))
+            .map((c) => {
+              const [x, y] = pixelDoMapa(c.lat, c.lng)
+              return (
+                <button
+                  key={c.id}
+                  type="button"
+                  className="absolute h-6 w-6 -translate-x-1/2 -translate-y-1/2 rounded-full focus-visible:outline focus-visible:outline-2 focus-visible:outline-ouro-vivo"
+                  style={{ left: `${((x + 0.5) / MAPA_LARGURA) * 100}%`, top: `${((y + 0.5) / MAPA_ALTURA) * 100}%` }}
+                  aria-label={`${c.nome} (${c.cidade})`}
+                  aria-pressed={selecionado === c.id}
+                  title={c.nome}
+                  onClick={() => setEscolhido(selecionado === c.id ? null : c.id)}
+                />
+              )
+            })}
+        </div>
+        <div className="min-w-[200px] flex-1 space-y-3 font-texto text-[14px]">
+          {info ? (
+            <div className="flex items-center gap-3 border-4 border-[#ff3a3a] bg-papel p-2 text-tinta" role="status">
+              <EscudoPixel escudo={info.escudo} escala={2} />
+              <div className="min-w-0 flex-1">
+                <p className="truncate font-extrabold">{info.nome}</p>
+                <p className="text-[13px]">
+                  {info.cidade} ({info.estado}) • {liga.copa ? 'Copa' : `Série ${info.divisao}`}
+                </p>
+                <p className="text-[13px] font-bold">{info.id === meuId ? 'O seu clube' : info.donoId ? `Técnico: ${info.donoApelido ?? 'amigo'}` : 'Clube da IA'}</p>
+                {vizinhos.length > 0 && (
+                  <p className="mt-1 flex flex-wrap items-center gap-1 text-[12px]">
+                    Bem pertinho:
+                    {vizinhos.map((v) => (
+                      <button key={v.id} type="button" className="chip-pixel !text-[11px]" onClick={() => setEscolhido(v.id)}>
+                        {v.sigla}
+                      </button>
+                    ))}
+                  </p>
+                )}
+              </div>
+              <button type="button" className="chip-pixel !text-[12px]" onClick={() => setEscolhido(null)} aria-label="Fechar">
+                ✕
+              </button>
+            </div>
+          ) : (
+            <p className="flex items-center gap-2 border-4 border-dashed border-borda p-2 font-bold">
+              <MousePointerClick size={18} className="shrink-0" /> Toque em um marcador do mapa para ver qual é o clube.
+            </p>
+          )}
+          <ul className="space-y-2" aria-label="Legenda do mapa">
+            <li className="flex items-center gap-3">
+              <MarcadorLegenda tipo="meu" /> Bandeira amarela: o seu clube
+            </li>
+            <li className="flex items-center gap-3">
+              <MarcadorLegenda tipo="amigo" /> Quadrado azul: clube de um amigo ({contagem.amigo})
+            </li>
+            <li className="flex items-center gap-3">
+              <MarcadorLegenda tipo="ia" /> Pontinho cinza: clube da IA ({contagem.ia})
+            </li>
+            <li className="flex items-center gap-3">
+              <MarcadorLegenda tipo="classico" /> Linha vermelha: clássico entre dois clubes
+            </li>
+          </ul>
+          <p className="text-[12px] text-apagado">As cores do chão mostram as regiões do Brasil (floresta no Norte, sertão no Nordeste, cerrado no Centro-Oeste...). São só enfeite.</p>
           <div>
             <p className="font-extrabold text-perigo">Clássicos ({classicos.length})</p>
             {classicos.length === 0 ? (
@@ -376,7 +476,7 @@ function MapaDaLiga({ clube, liga, clubes, divisao }: { clube: Clube; liga: Liga
               <ul>
                 {classicos.map((r) => (
                   <li key={`${r.clubeAId}-${r.clubeBId}`}>
-                    {porId.get(r.clubeAId)?.sigla ?? '?'} x {porId.get(r.clubeBId)?.sigla ?? '?'}
+                    {porId.get(r.clubeAId)?.nome ?? '?'} x {porId.get(r.clubeBId)?.nome ?? '?'}
                   </li>
                 ))}
               </ul>
@@ -482,7 +582,7 @@ export function AbaLigaMapa({ clube, liga, clubes, partidas, trofeus }: Props) {
           </table>
         </div>
         <p className="mt-3 font-texto text-[13px] text-apagado">
-          Nomes em azul = clubes de amigos. Desempate: vitórias, saldo, gols pró, confronto direto e ordem alfabética. O Mapa do Brasil com as sedes e os clássicos fica ao lado; a rota de cada viagem aparece no pré-jogo, no card da rodada.
+          Nomes em azul = clubes de amigos. Desempate: vitórias, saldo, gols pró, confronto direto e ordem alfabética. O Mapa do Brasil com as sedes e os clássicos fica no fim da página; a rota de cada viagem aparece no pré-jogo, no card da rodada.
         </p>
       </section>
       <div className="space-y-6">
@@ -492,13 +592,15 @@ export function AbaLigaMapa({ clube, liga, clubes, partidas, trofeus }: Props) {
             <Artilharia divisao={divisao} partidas={partidas} porId={porId} />
           </>
         )}
-        <MapaDaLiga clube={clube} liga={liga} clubes={clubes} divisao={divisao} />
         <Chaveamento divisao={divisao} partidas={partidas} porId={porId} posicao={posicao} meuId={clube.id} />
         <section className="caixa-rpg">
           <h3 className="titulo-pixel mb-2 text-[20px] text-ouro">Acesso e Rebaixamento</h3>
           <p className="font-texto text-[15px]">{regraAcessoRebaixamento()}</p>
           <HistoricoDeCampeoes trofeus={trofeus} porId={porId} liga={liga} meuId={clube.id} />
         </section>
+      </div>
+      <div className="xl:col-span-2">
+        <MapaDaLiga clube={clube} liga={liga} clubes={clubes} divisao={divisao} />
       </div>
     </div>
   )
