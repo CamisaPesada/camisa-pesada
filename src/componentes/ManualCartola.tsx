@@ -399,9 +399,12 @@ export function ManualCartola() {
             <Topico titulo="Dado na mesa (d100)">
               Os sorteios do jogo aparecem como um dado de RPG de 1 a 100 rolando na tela, com a faixa que precisava sair. Carta
               de estrada: sai com 1 a 35 (35% das viagens; aparece antes do apito). Evento do jogo: cada evento tem a sua faixa
-              (ex.: Festa da Torcida de 1 a 33), mostrada no pré-jogo; os sub-eventos (sinalizadores, Bubassauro, intoxicação,
+              (ex.: Festa da Torcida de 1 a 33); quando a Festa ou o Churrasco pode sair para você, o card da rodada mostra o
+              "Dado do jogo" e o evento só aparece depois de rolar (não saiu: jogo normal); os sub-eventos (sinalizadores, Bubassauro, intoxicação,
               Romário 94, Bênção) mostram o dado deles no título da transmissão. O dado só mostra o sorteio que já existia: as
-              chances e os resultados são os mesmos de antes, e os dois técnicos veem o mesmo número. Borda dourada = saiu.
+              chances e os resultados são os mesmos de antes, e os dois técnicos veem o mesmo número. Borda dourada = saiu. Antes do
+              apito e no card da rodada, toque no dado para rolar e ver o resultado (o número já está decidido; o toque só
+              revela). Com carta de estrada, o apito inicial só libera depois de rolar o dado.
             </Topico>
             <Topico titulo="Pênaltis: duelo secreto">
               Batedor e goleiro escolhem ao mesmo tempo, sem ver o outro, em 10 segundos (acabou o tempo, a IA escolhe por

@@ -186,10 +186,21 @@ export function rolagensDosSubEventos(seed: number): RolagensDosSubEventos {
   return { sinalizadores, bubassauro, intoxicacao, romario, bencao }
 }
 
+export interface FaixaDoEvento {
+  id: EventoEspecialId
+  lado: Lado
+  de: number
+  ate: number
+}
+
 export interface SorteioDoEvento {
   plano: PlanoEventoEspecial | null
   /** O d100 que tirou o evento, com a faixa dele na tabela do jogo (null: nenhum evento saiu). */
   rolagem: RolagemD100 | null
+  /** Numero que saiu no d100 do evento (sai em todo jogo, mesmo sem evento). */
+  valor: number
+  /** A tabela do jogo: a faixa de cada evento elegivel, na ordem em que o d100 percorre. */
+  tabela: FaixaDoEvento[]
 }
 
 /**
@@ -203,18 +214,15 @@ export function sorteioDoEvento(seed: number, e: ElegibilidadeEvento): SorteioDo
   const ladoSorteado: Lado = rng.chance(0.5) ? 0 : 1
   const elegiveis = eventosElegiveis(e, () => ladoSorteado)
   let ate = 0
-  let escolhido: { id: EventoEspecialId; lado: Lado } | null = null
-  let rolagem: RolagemD100 | null = null
+  const tabela: FaixaDoEvento[] = []
   for (const ev of elegiveis) {
     const de = ate + 1
     ate += emPorcento(EVENTOS_ESPECIAIS[ev.id].chance)
-    if (valor <= ate) {
-      escolhido = ev
-      rolagem = { valor, de, ate }
-      break
-    }
+    tabela.push({ ...ev, de, ate })
   }
-  if (!escolhido) return { plano: null, rolagem: null }
+  const escolhido = tabela.find((f) => valor >= f.de && valor <= f.ate) ?? null
+  if (!escolhido) return { plano: null, rolagem: null, valor, tabela }
+  const rolagem: RolagemD100 = { valor, de: escolhido.de, ate: escolhido.ate }
   const s = rolagensDosSubEventos(seed)
   const sinalizadores = acertou(s.sinalizadores)
   const intoxicacao = acertou(s.intoxicacao)
@@ -227,7 +235,21 @@ export function sorteioDoEvento(seed: number, e: ElegibilidadeEvento): SorteioDo
     romario: escolhido.id === 'churrasco' && intoxicacao && acertou(s.romario),
     bencao: escolhido.id === 'caramelo' && acertou(s.bencao),
   }
-  return { plano, rolagem }
+  return { plano, rolagem, valor, tabela }
+}
+
+/**
+ * O dado do card da rodada (pedido do dono em 2026-12-25, "esconder ate rolar"): o mesmo d100 do evento,
+ * mas so com as faixas da Festa e do Churrasco que cairiam para este lado. Sai em todo jogo em que um deles
+ * PODE sair para o tecnico (mesmo quando nao sai), para o card nao entregar o resultado antes do toque.
+ * As duas faixas vem juntas no comeco da tabela (festa e churrasco sao os 2 primeiros), entao o dado acerta
+ * exatamente quando o evento sorteado e de pre-jogo e deste lado. Apagao e caramelo ficam para a transmissao.
+ * null: nenhum evento de pre-jogo pode sair para este lado.
+ */
+export function dadoDoPreJogo(s: SorteioDoEvento, lado: Lado): RolagemD100 | null {
+  const minhas = s.tabela.filter((f) => f.lado === lado && ehEventoDePreJogo(f.id))
+  if (minhas.length === 0) return null
+  return { valor: s.valor, de: minhas[0].de, ate: minhas[minhas.length - 1].ate }
 }
 
 export function sortearEventoEspecial(seed: number, e: ElegibilidadeEvento): PlanoEventoEspecial | null {

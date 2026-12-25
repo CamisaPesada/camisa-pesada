@@ -16,9 +16,9 @@ export async function entrar(pagina: Page, apelido: string, pin: string, opcoes:
   if (opcoes.fecharBoasVindas !== false) await pagina.addLocatorHandler(pagina.getByRole('dialog', { name: /^Bem-vindo à/ }), async () => {
     await pagina.getByRole('button', { name: 'Vamos nessa!' }).click()
   })
-  // Evento do pre-jogo (Festa da Torcida / Churrasco, sorteado pela seed): fecha o pop-up quando estiver na frente
+  // Dado do jogo / evento do pre-jogo (Festa da Torcida / Churrasco, sorteado pela seed): fecha o pop-up quando estiver na frente
   // de um clique; a pergunta continua no card da rodada e sem resposta vale "Nao"
-  await pagina.addLocatorHandler(pagina.getByRole('dialog', { name: /^(Festa da Torcida|Churrasco na Concentração)$/ }), async (d) => {
+  await pagina.addLocatorHandler(pagina.getByRole('dialog', { name: /^(Dado do jogo|Festa da Torcida|Churrasco na Concentração)$/ }), async (d) => {
     await d.getByRole('button', { name: 'Fechar' }).click()
   })
   await pagina.locator('#apelido').fill(apelido)
