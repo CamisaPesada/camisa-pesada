@@ -203,10 +203,22 @@ export const som = {
   /** Sinalizadores acesos: chiado longo. */
   sinalizador: () => ruido(0, 1.6, 0.05, 'highpass', 2500),
   /** Dado da mesa rolando: tec-tec-tec na madeira e o baque quando para. */
-  dado: () => {
-    ;[0, 0.08, 0.15, 0.21, 0.26].forEach((t, i) => ruido(t, 0.03, 0.06 - i * 0.008, 'bandpass', 2600 - i * 260))
-    nota(165, 0.36, 0.08, 0.06, 'triangle')
-    ruido(0.36, 0.05, 0.05, 'lowpass', 700)
+  /** Dado da mesa: sopro do arremesso, os 3 toques na mesa (como na animacao) e o resultado. */
+  dado: (acertou = false) => {
+    ruido(0, 0.12, 0.025, 'highpass', 3000)
+    for (const [t, forca] of [[0.38, 1], [0.66, 0.65], [0.86, 0.4]] as const) {
+      ruido(t, 0.035, 0.07 * forca, 'bandpass', 2400)
+      nota(170, t, 0.06, 0.05 * forca, 'triangle')
+      ruido(t + 0.04, 0.025, 0.03 * forca, 'bandpass', 3400)
+    }
+    if (acertou) {
+      nota(988, 0.92, 0.08, 0.045, 'square')
+      nota(1319, 1.0, 0.16, 0.045, 'square')
+      nota(1976, 1.0, 0.12, 0.02, 'triangle')
+    } else {
+      nota(196, 0.92, 0.09, 0.04, 'square')
+      nota(147, 1.02, 0.14, 0.04, 'square')
+    }
   },
   /** Resenha de um amigo chegando: "ploc" curto de balao. */
   resenha: () => {
