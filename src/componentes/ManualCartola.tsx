@@ -315,8 +315,10 @@ export function ManualCartola() {
             <Topico titulo="Duelo tático (quem vence quem)">
               Ninguém é forte contra tudo: cada escolha tem um counter, e acertar o counter vale tanto quanto um bom reforço.
               Contra-ataque e Jogo Direto castigam a Linha Alta; Linha Baixa e Retranca anulam o Contra-ataque e fecham o
-              meio; Pelas Pontas abre a Linha Baixa e a Retranca, mas sofre contra 3 zagueiros; Pressão Alta rouba a saída
-              da Posse e o Jogo Direto passa por cima dela. Na Prancheta ao vivo o quadro Duelo tático mostra o plano do
+              meio, mas cobram o preço: o rival fica com a bola e chuta de fora, o seu ataque sai lá de trás e a Retranca
+              perde concentração a partir dos 70'. Pelas Pontas abre a Linha Baixa e a Retranca (até o 3-5-2 recuado), mas
+              sofre contra o 5-4-1; a Posse roda a bola contra o bloco baixo; Pressão Alta rouba a saída da Posse e o Jogo
+              Direto passa por cima dela. Na Prancheta ao vivo o quadro Duelo tático mostra o plano do
               rival que o seu auxiliar já leu, o saldo e o porquê. Os atributos decidem dentro disso: um time de velocistas
               no Contra-ataque, de passadores na Posse ou de cabeceadores nas Pontas rende ainda mais. A IA também lê o jogo:
               no intervalo e aos 70', se estiver levando a pior no duelo, ela troca uma peça do plano, e aí é a sua vez.
