@@ -47,7 +47,7 @@ export function RetratoTutor({ escala = 2 }: { escala?: number }) {
 }
 
 export function Tutor({ tela }: { tela: TelaDica }) {
-  const { dicasAtivas, dicaJaVista, marcarDicaVista, dispensarDicas } = useJogo()
+  const { dicasAtivas, dicaJaVista, marcarDicaVista, dispensarDicas, avisar } = useJogo()
   const visivel = dicasAtivas && !dicaJaVista(tela)
 
   useEffect(() => {
@@ -74,13 +74,23 @@ export function Tutor({ tela }: { tela: TelaDica }) {
             <br />
             {linha2}
           </p>
-          <div className="mt-3 flex flex-wrap gap-2">
+          <div className="mt-3 flex flex-wrap items-center gap-x-4 gap-y-2">
             <button type="button" className="botao-pixel verde" onClick={() => marcarDicaVista(tela)}>
               Entendi
             </button>
-            <button type="button" className="botao-pixel fantasma" onClick={dispensarDicas}>
-              Dispensar Dicas
-            </button>
+            {/* Caixinha de dispensar (pedido do dono em 2026-12-25): some de vez neste navegador; volta pelo Manual */}
+            <label className="flex cursor-pointer items-center gap-2 font-texto text-[13px] font-bold">
+              <input
+                type="checkbox"
+                className="h-5 w-5 shrink-0 cursor-pointer accent-ouro-vivo"
+                onChange={(e) => {
+                  if (!e.target.checked) return
+                  dispensarDicas()
+                  avisar('O Eurico foi descansar. Para chamar de volta: botão ? (Manual do Cartola), aba do Eurico.')
+                }}
+              />
+              Não mostrar mais o Eurico
+            </label>
           </div>
         </div>
       </aside>

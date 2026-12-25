@@ -36,7 +36,8 @@ export async function abrirCriarLiga(pagina: Page, modo: 'Carreira do Herói' | 
 
 /** Fecha o balao do Eurico Melamba para sempre (preferencia salva no navegador). */
 export async function dispensarDicas(pagina: Page): Promise<void> {
-  await pagina.getByRole('button', { name: 'Dispensar Dicas' }).click()
+  // O balao some no mesmo clique (por isso click e nao check, que espera a caixa marcada)
+  await pagina.getByRole('checkbox', { name: 'Não mostrar mais o Eurico' }).click()
   await expect(pagina.getByText('EURICO MELAMBA')).toHaveCount(0)
 }
 

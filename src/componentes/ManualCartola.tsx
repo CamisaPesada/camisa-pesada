@@ -8,6 +8,7 @@ import { INFO_ARQUETIPO, LISTA_ARQUETIPOS } from '../lib/arquetipos'
 import { NOME_TUTOR } from '../contexto/dicas'
 import { CLUBES_POR_DIVISAO, SERIE_C, TOTAL_CLUBES, regraAcessoRebaixamento, rodadasPrimeiraFase } from '../lib/divisoes'
 import { useJogo } from '../contexto/useJogo'
+import { RetratoTutor } from './Tutor'
 import {
   CAPACIDADE_ARQUIBANCADA,
   ELENCO_MINIMO,
@@ -45,7 +46,7 @@ import { FATOR_FAMILIARIDADE, NOME_FAMILIARIDADE } from '../lib/motor/jogador'
 import type { CartaTatica, Prelecao } from '../lib/motor/tipos'
 import type { MindGame } from '../lib/motor/penaltis'
 
-type Secao = 'basico' | 'economia' | 'mercado' | 'partida' | 'rpg' | 'estadio' | 'liga'
+type Secao = 'basico' | 'economia' | 'mercado' | 'partida' | 'rpg' | 'estadio' | 'liga' | 'tutor'
 
 const SECOES: Array<[Secao, string]> = [
   ['basico', 'Começo'],
@@ -55,6 +56,7 @@ const SECOES: Array<[Secao, string]> = [
   ['rpg', 'RPG'],
   ['estadio', 'Estádio'],
   ['liga', 'Liga'],
+  ['tutor', 'Eurico'],
 ]
 
 // Mesmos textos dos contratos da Forja (fonte unica: lib/arquetipos.ts)
@@ -92,7 +94,7 @@ export function ManualCartola() {
 
   return (
     <Modal aberto={manualAberto} titulo="Manual do Cartola" aoFechar={fecharManual} largura="lg">
-      <div className="mb-4 flex flex-wrap gap-1" role="tablist">
+      <div className="abas-coladas flex flex-wrap gap-1" role="tablist">
         {SECOES.map(([id, nome]) => (
           <button key={id} type="button" role="tab" aria-selected={secao === id} className="aba-pixel" onClick={() => setSecao(id)}>
             {nome}
@@ -120,12 +122,6 @@ export function ManualCartola() {
             </Topico>
             <Topico titulo="Botão guia">
               O botão amarelo pulsando no canto inferior direito sempre mostra a próxima ação obrigatória.
-            </Topico>
-            <Topico titulo={`Dicas do ${NOME_TUTOR}`}>
-              {dicasAtivas ? 'As dicas estão ligadas.' : 'As dicas estão desligadas.'}{' '}
-              <button type="button" className="botao-pixel azul ml-2" onClick={reativarDicas}>
-                Rever todas as dicas
-              </button>
             </Topico>
             <Topico titulo="Créditos">
               Boneco dos jogadores: &quot;Football sprite (based on LPC set)&quot; de asalinasci (vedoque.com), sobre os
@@ -597,6 +593,25 @@ export function ManualCartola() {
               moral até vencer em casa. Os dois aparecem no aviso antes do apito e na Gazeta.
             </Topico>
           </>
+        )}
+        {secao === 'tutor' && (
+          <div className="flex flex-col items-start gap-4 sm:flex-row">
+            <div className="shrink-0 border-4 border-sombra bg-celeste-vivo p-1 shadow-[4px_4px_0_var(--sombra)]">
+              <RetratoTutor escala={2} />
+            </div>
+            <div className="space-y-3">
+              <Topico titulo={NOME_TUTOR}>
+                O cartola das antigas que dá as dicas no canto da tela, uma vez em cada tela nova. No balão dele, marque &quot;Não
+                mostrar mais o Eurico&quot; para ele parar de aparecer (a escolha fica guardada neste navegador).
+              </Topico>
+              <p className="font-texto text-[14px] font-bold">
+                {dicasAtivas ? `O ${NOME_TUTOR} está ligado: ele aparece nas telas que você ainda não viu.` : `O ${NOME_TUTOR} está descansando: ele não aparece mais.`}
+              </p>
+              <button type="button" className="botao-pixel azul" onClick={reativarDicas}>
+                {dicasAtivas ? 'Rever todas as dicas do começo' : `Reativar o ${NOME_TUTOR}`}
+              </button>
+            </div>
+          </div>
         )}
       </div>
     </Modal>

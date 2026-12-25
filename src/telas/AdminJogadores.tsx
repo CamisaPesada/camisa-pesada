@@ -262,7 +262,7 @@ export function AdminJogadores({ liga, jogadores, souCriador, aoMudar }: Props) 
           <>
             <div className="mt-4 flex flex-wrap items-center gap-1">
               {(['TODOS', ...POSICOES] as const).map((p) => (
-                <button key={p} type="button" className="aba-pixel !border-b-4" aria-pressed={filtro === p} onClick={() => setFiltro(p)}>
+                <button key={p} type="button" className="aba-pixel" aria-pressed={filtro === p} onClick={() => setFiltro(p)}>
                   {p}
                 </button>
               ))}

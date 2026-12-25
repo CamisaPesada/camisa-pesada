@@ -214,7 +214,7 @@ export function TelaLobby({ ligaId, aba }: { ligaId: string; aba: 'vagas' | 'jog
     <main className="mx-auto max-w-7xl px-3 py-6 sm:px-6">
       <Cabecalho liga={liga} meuClube={meuClube} />
 
-      <nav className="flex flex-wrap gap-1" role="tablist" aria-label="Seções do lobby">
+      <nav className="abas-coladas flex flex-wrap gap-1" role="tablist" aria-label="Seções do lobby">
         <button
           type="button"
           role="tab"

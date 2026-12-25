@@ -57,6 +57,16 @@ test('jogo cabe na tela do celular do login ate a sede', async ({ page }) => {
     await page.getByRole('tab', { name: aba }).click()
     await semRolagemLateral(page)
   }
+  // O Eurico dispensado na caixinha volta pela aba dele no Manual do Cartola
+  await expect(page.getByText('EURICO MELAMBA')).toHaveCount(0)
+  await page.getByRole('button', { name: 'Manual do Cartola' }).click()
+  await page.getByRole('tab', { name: 'Eurico' }).click()
+  await expect(page.getByText(/está descansando/)).toBeVisible()
+  await semRolagemLateral(page)
+  await page.getByRole('button', { name: 'Reativar o Eurico Melamba' }).click()
+  await expect(page.getByText(/está ligado/)).toBeVisible()
+  await page.keyboard.press('Escape')
+  await expect(page.getByText('EURICO MELAMBA')).toBeVisible()
   expect(erros).toEqual([])
 })
 

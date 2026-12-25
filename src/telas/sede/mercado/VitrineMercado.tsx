@@ -95,7 +95,7 @@ export function VitrineMercado({ disponiveis, clubesPorId, verTracos, filtro, ao
           <button
             key={p}
             type="button"
-            className="aba-pixel !border-b-4"
+            className="aba-pixel"
             aria-pressed={p === 'TODOS' ? filtro.posicoes.length === 0 : filtro.posicoes.includes(p)}
             title={p === 'TODOS' ? 'Todas as posições' : 'Clique em mais de uma posição para ver juntas (ex.: ZAG + LAT)'}
             onClick={() => mudar({ posicoes: alternarPosicaoFiltro(filtro.posicoes, p) })}
@@ -106,7 +106,7 @@ export function VitrineMercado({ disponiveis, clubesPorId, verTracos, filtro, ao
         {marcacao && (
           <button
             type="button"
-            className="aba-pixel inline-flex items-center gap-1 !border-b-4"
+            className="aba-pixel inline-flex items-center gap-1"
             aria-pressed={filtro.soMarcados}
             onClick={() => mudar({ soMarcados: !filtro.soMarcados })}
           >
@@ -116,7 +116,7 @@ export function VitrineMercado({ disponiveis, clubesPorId, verTracos, filtro, ao
         {observacao && (
           <button
             type="button"
-            className="aba-pixel inline-flex items-center gap-1 !border-b-4"
+            className="aba-pixel inline-flex items-center gap-1"
             aria-pressed={filtro.soObservados}
             onClick={() => mudar({ soObservados: !filtro.soObservados })}
           >
@@ -172,7 +172,7 @@ export function VitrineMercado({ disponiveis, clubesPorId, verTracos, filtro, ao
         {cabe && (
           <button
             type="button"
-            className="aba-pixel inline-flex items-center gap-1 !border-b-4"
+            className="aba-pixel inline-flex items-center gap-1"
             aria-pressed={filtro.soQueCabe}
             title="Esconde quem a trava anti-falência bloqueia agora"
             onClick={() => mudar({ soQueCabe: !filtro.soQueCabe })}

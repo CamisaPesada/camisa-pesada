@@ -28,7 +28,7 @@ import { semAcentos } from './formatacao'
 import { situacaoEdicao } from './identidadeClube'
 import { PALETA_RETRO } from './paleta'
 import { criarRng, hashSeed } from './prng'
-import { lerUniforme } from './uniforme'
+import { ehPadraoMeioAMeio, lerUniforme, uniformesParecidos } from './uniforme'
 
 export const PASSOS_FORJA = ['Nome e cidade', 'Forma', 'Fundo e cores', 'Símbolo', 'Retoques', 'Uniforme titular', 'Uniforme reserva', 'Arquétipo'] as const
 export const PASSO_TITULAR = 5
@@ -53,8 +53,15 @@ export interface RascunhoForja {
   retoques: Retoques
   titular: Uniforme
   reserva: Uniforme
+  /** Camisas que o tecnico ja mexeu no Estudio; as outras acompanham as cores do escudo (camisasComCoresDoEscudo). */
+  camisasMexidas: CamisasMexidas
   /** Contrato escolhido no passo 8 (so vai para o banco ao fundar; depois e definitivo). */
   arquetipo: Arquetipo | null
+}
+
+export interface CamisasMexidas {
+  titular: boolean
+  reserva: boolean
 }
 
 export interface UniformesForja {
@@ -153,7 +160,7 @@ export function rascunhoInicial({ clube, seedLiga, perfilId, apelido, siglasUsad
   const escudo = salvo?.escudo ?? sortearEscolhas(seedLiga, perfilId, 0)
   const provisorios = uniformesProvisorios(seedLiga, perfilId)
   if (meu) {
-    return {
+    const rascunho: RascunhoForja = {
       versao: 1,
       passo: 0,
       nome: clube.nome,
@@ -167,13 +174,16 @@ export function rascunhoInicial({ clube, seedLiga, perfilId, apelido, siglasUsad
       retoques: salvo?.retoques ?? RETOQUES_VAZIOS,
       titular: lerUniforme(clube.uniformeTitular) ?? provisorios.titular,
       reserva: lerUniforme(clube.uniformeReserva) ?? provisorios.reserva,
+      // Clube ja fundado: as camisas sao as que o tecnico escolheu (nunca repinta)
+      camisasMexidas: { titular: clube.forjaConcluida, reserva: clube.forjaConcluida },
       arquetipo: clube.arquetipo,
     }
+    return camisasComCoresDoEscudo(rascunho)
   }
   const nome = `${apelido} F.C.`.slice(0, 28)
   const naLista = acharCidade(clube.estado, clube.cidade)
   const cidade = naLista ?? cidadesDoEstado('SP')[0]
-  return {
+  return camisasComCoresDoEscudo({
     versao: 1,
     passo: 0,
     nome,
@@ -186,8 +196,32 @@ export function rascunhoInicial({ clube, seedLiga, perfilId, apelido, siglasUsad
     escudo,
     retoques: RETOQUES_VAZIOS,
     ...provisorios,
+    camisasMexidas: { titular: false, reserva: false },
     arquetipo: null,
+  })
+}
+
+/**
+ * Camisas ja nas cores do clube (pedido do dono em 2026-12-25): enquanto o tecnico nao mexe numa camisa no
+ * Estudio, a titular usa a cor do fundo do escudo (primaria) como principal e a da faixa (secundaria) como
+ * segunda cor, e a reserva as mesmas invertidas; a terceira e a da sigla e do simbolo (o mesmo do botao "Usar as
+ * cores do escudo"). Padrao, gola, manga e patrocinio continuam os sorteados. Se a inversao fizer as duas se
+ * confundirem em campo (padrao meio a meio com as cores trocadas), a camisa nao mexida que esta em meio a meio
+ * vira lisa, para nao abrir o Estudio com o aviso de "parecidas". Camisa mexida nunca muda.
+ */
+export function camisasComCoresDoEscudo(r: RascunhoForja): RascunhoForja {
+  const { titular: tMexida, reserva: rMexida } = r.camisasMexidas
+  if (tMexida && rMexida) return r
+  const p = PALETA_RETRO[r.escudo.primaria]
+  const s = PALETA_RETRO[r.escudo.secundaria]
+  const d = PALETA_RETRO[r.escudo.detalhe]
+  let titular = tMexida ? r.titular : { ...r.titular, cores: [p, s, d] as [string, string, string] }
+  let reserva = rMexida ? r.reserva : { ...r.reserva, cores: [s, p, d] as [string, string, string] }
+  if (uniformesParecidos(titular, reserva)) {
+    if (!tMexida && ehPadraoMeioAMeio(titular.padrao)) titular = { ...titular, padrao: 'liso' }
+    if (!rMexida && ehPadraoMeioAMeio(reserva.padrao)) reserva = { ...reserva, padrao: 'liso' }
   }
+  return { ...r, titular, reserva }
 }
 
 /** Uniformes com que a vaga nova comeca: os do escudo provisorio sorteado (os mesmos gravados ao assinar). */
@@ -220,6 +254,13 @@ export function lerRascunho(texto: string | null, uniformes: UniformesForja): Ra
   const titular = r.titular === undefined ? uniformes.titular : lerUniforme(r.titular)
   const reserva = r.reserva === undefined ? uniformes.reserva : lerUniforme(r.reserva)
   if (!titular || !reserva) return null
+  // Rascunho de antes das camisas nas cores do escudo: quem ja passou pelo Estudio fica com as que tem
+  const passou = (r.passo as number) > PASSO_TITULAR
+  const lida = r.camisasMexidas as Partial<CamisasMexidas> | undefined
+  const camisasMexidas: CamisasMexidas = {
+    titular: typeof lida?.titular === 'boolean' ? lida.titular : passou,
+    reserva: typeof lida?.reserva === 'boolean' ? lida.reserva : passou,
+  }
   return {
     versao: 1,
     passo: r.passo as number,
@@ -234,6 +275,7 @@ export function lerRascunho(texto: string | null, uniformes: UniformesForja): Ra
     retoques: r.retoques as Retoques,
     titular,
     reserva,
+    camisasMexidas,
     arquetipo: lerArquetipo(r.arquetipo),
   }
 }

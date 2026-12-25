@@ -708,3 +708,13 @@
 * Sintoma: na Verificacao do PR do dado d100, o teste da partida nao achou o titulo "Apagao!" do Laboratorio (falhou 2 vezes no GitHub e passou na maquina local). No jogo de verdade, um titulo que chegava junto com um gol (ex.: "Salvo pela Bencao") podia sumir sem ninguem ver.
 * Causa Raiz: `TelaAmistoso` esconde o titulo enquanto o banner de GOL (ou o duelo de penalti) esta na tela, mas o relogio de `useTitulosDeEvento` continuava correndo; com o jogo a 1x, banner + replay passam dos 4,5 s do titulo, e ele saia da fila escondido. A seed do teste e fixa e a velocidade da maquina decide em que lance o Laboratorio e clicado, por isso so falhava no GitHub.
 * Regra Preventiva: tudo que tem tempo na tela (titulo, aviso, letreiro) so conta o tempo enquanto esta VISIVEL; se outra camada pode cobri-lo, o temporizador recebe esse "escondido" e pausa (`useTitulosDeEvento(revelados, pausado, escondido)` soma so o tempo visivel). Falha de e2e que so acontece no GitHub e quase sempre tempo/ordem: procurar o que pode cobrir ou atrasar o elemento, nunca so aumentar o timeout.
+
+### [2026-12-25] - Teste travava ao marcar a caixinha que fecha o proprio balao
+* Sintoma: no teste de ponta a ponta, `check()` na caixinha "Nao mostrar mais o Eurico" esperou 60 s e falhou, mesmo com o clique feito; e `getByText('EURICO MELAMBA')` achava 2 elementos (o titulo do balao e o texto da caixinha, que tinha o nome inteiro).
+* Causa Raiz: marcar a caixinha desliga as dicas e o balao some no mesmo clique; o `check()` do Playwright confere depois que a caixa ficou marcada e fica esperando um elemento que nao existe mais. O `getByText` compara sem diferenciar maiusculas e por trecho, entao "Nao mostrar mais o Eurico Melamba" tambem casava com "EURICO MELAMBA".
+* Regra Preventiva: controle que se desmonta ao ser usado e testado com `click()` e a conferencia do efeito (o balao sumiu), nunca com `check()`. Texto novo perto de um texto que os testes procuram nao pode repetir o mesmo trecho (aqui a caixinha diz so "Eurico").
+
+### [2026-12-25] - Abas com vao antes da caixa ficavam soltas
+* Sintoma: as abas Panorama / Maquete / Cartao-postal (e as do Manual do Cartola) tinham um espaco vazio antes da caixa de baixo e pareciam flutuar (print do dono).
+* Causa Raiz: `.aba-pixel` era desenhada sempre como aba de pasta (sem a borda de baixo), mas varias telas a usavam com margem (`mb-3`, `mb-4`) antes da caixa ou como botao de escolha sem caixa nenhuma embaixo.
+* Regra Preventiva: `.aba-pixel` sozinha tem a borda inteira; aba de pasta so dentro de `.abas-coladas`, colada (sem margem) na caixa logo abaixo. Grupo de abas que quebra em 2 linhas fica feio: rotulos curtos para caber numa linha.

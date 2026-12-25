@@ -95,6 +95,9 @@ test('criar liga, importar jogadores, assumir vagas e navegar pela sede', async 
   await expect(page.getByRole('button', { name: 'Português', exact: true })).toHaveAttribute('aria-pressed', 'true')
   await page.getByRole('button', { name: /^Avançar/ }).click()
   await page.getByRole('group', { name: 'Fundo do escudo' }).getByRole('button', { name: 'Faixa diagonal' }).click()
+  // As cores do escudo ja vestem as camisas (titular: fundo e faixa; reserva: invertidas)
+  await page.getByRole('group', { name: /^Cor do fundo/ }).getByRole('button', { name: 'Grená', exact: true }).click()
+  await page.getByRole('group', { name: /^Cor da faixa/ }).getByRole('button', { name: 'Dourado', exact: true }).click()
   await page.getByRole('button', { name: /^Avançar/ }).click()
   await page.getByRole('group', { name: 'Símbolo do escudo' }).getByRole('button', { name: 'Âncora' }).click()
   await page.getByRole('button', { name: /^Avançar/ }).click()
@@ -124,6 +127,9 @@ test('criar liga, importar jogadores, assumir vagas e navegar pela sede', async 
   // Passo 6: Estudio de Uniformes, titular (camisa, calcao, meiao e o jogador vestido ao lado)
   await expect(page.getByRole('heading', { name: '6. Uniforme titular' })).toBeVisible()
   await canvasDesenhado(page, 'Jogador com o uniforme')
+  const corDaCamisa = (grupo: RegExp, nome: string) => page.getByRole('group', { name: grupo }).getByRole('button', { name: nome, exact: true })
+  await expect(corDaCamisa(/^Cor primária/, 'Grená')).toHaveAttribute('aria-pressed', 'true')
+  await expect(corDaCamisa(/^Cor secundária/, 'Dourado')).toHaveAttribute('aria-pressed', 'true')
   const padroes = page.getByRole('group', { name: 'Padrão da camisa' })
   await padroes.getByRole('button', { name: 'Listras Verticais' }).click()
   await expect(padroes.getByRole('button', { name: 'Listras Verticais' })).toHaveAttribute('aria-pressed', 'true')
@@ -144,6 +150,8 @@ test('criar liga, importar jogadores, assumir vagas e navegar pela sede', async 
 
   // Passo 7: reserva. Igual ao titular, a Forja avisa que vai confundir em campo
   await expect(page.getByRole('heading', { name: '7. Uniforme reserva' })).toBeVisible()
+  await expect(corDaCamisa(/^Cor primária/, 'Dourado')).toHaveAttribute('aria-pressed', 'true')
+  await expect(corDaCamisa(/^Cor secundária/, 'Grená')).toHaveAttribute('aria-pressed', 'true')
   await page.getByRole('group', { name: 'Padrão da camisa' }).getByRole('button', { name: 'Listras Verticais' }).click()
   await page.getByRole('button', { name: /Inverter as cores do titular/ }).click()
   await expect(page.getByText(/reserva está parecido com o titular/)).toBeVisible()
