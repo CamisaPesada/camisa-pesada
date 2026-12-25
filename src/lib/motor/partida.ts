@@ -134,8 +134,9 @@ export const BALANCEAMENTO_MOTOR = {
   ia: { limiteEnergia: 58 },
   gramadoPasse: [0, -3, -2, 0, 1, 2],
   gramadoFisico: [0, 2, 1, 0, 0, 0],
-  /** O dono da casa sofre metade do gramado ruim; o visitante ganha metade do tapete. */
-  gramadoCasa: { ruimNoDono: 0.5, bomNoVisitante: 0.5 },
+  /** Tapete (nivel 4+): so o dono, que conhece o campo, ganha o bonus de passe; campo ruim vale igual para os dois
+   *  (revisao de 2026-12-25: com o dono sofrendo metade do campo ruim, o gramado 1 dava mais vantagem em casa que o 5). */
+  gramadoCasa: { nivelTapete: 4, bomNoVisitante: 0 },
   clima: {
     chuva: { passe: -2, goleiro: -1 },
     chuvaPesada: { passe: -4, goleiro: -3 },
@@ -700,9 +701,8 @@ export function criarMotor(times: [TimePartida, TimePartida], ctx: ContextoParti
    * Em campo neutro (final da Copa) vale igual.
    */
   const efeitoDoGramado = (valor: number, time: Lado) => {
-    if (ctx.bonusMandante === 0 || valor === 0) return valor
-    const emCasa = time === 0
-    return valor < 0 ? valor * (emCasa ? B.gramadoCasa.ruimNoDono : 1) : valor * (emCasa ? 1 : B.gramadoCasa.bomNoVisitante)
+    if (ctx.bonusMandante === 0 || valor <= 0 || time === 0 || ctx.gramado < B.gramadoCasa.nivelTapete) return valor
+    return valor * B.gramadoCasa.bomNoVisitante
   }
   const gramadoPasse = (p: EmCampo) => efeitoDoGramado(B.gramadoPasse[ctx.gramado] ?? 0, p.time)
   /** Toque curto na chuva: o time de posse sofre mais que quem joga direto. */
