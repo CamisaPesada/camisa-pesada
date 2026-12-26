@@ -12,6 +12,7 @@ import { Tutor } from '../../componentes/Tutor'
 import { useDadosLiga } from '../../contexto/useDadosLiga'
 import { useFichasReais } from '../../contexto/useFichasReais'
 import { useJogo } from '../../contexto/useJogo'
+import { duracaoDaLiga, type DuracaoPartida } from '../../lib/duracaoPartida'
 import { usePartidas } from '../../contexto/usePartidas'
 import { usePrancheta } from '../../contexto/usePrancheta'
 import { useExtrasDoPreJogo } from '../../contexto/usePreJogo'
@@ -50,6 +51,8 @@ interface PropsMontado {
   extras: ExtrasDoPreJogo
   /** Copa Relampago: sem financas por rodada (nem contas nem bilheteria). */
   semFinancas: boolean
+  /** Minutos de relogio escolhidos na criacao da liga (contra a IA e entre amigos). */
+  duracao: DuracaoPartida
 }
 
 /** Rotulo do placar de TV; na volta do mata-mata lembra o placar da ida (o que vale e o somado). */
@@ -62,7 +65,7 @@ function rotuloComIda(partida: Partida, todas: readonly Partida[], clubes: reado
 }
 
 /** Monta o jogo uma vez: atualizacoes da liga durante a partida nao mexem nos times. */
-function JogoOficialMontado({ partida, todas, clubes, meu, jogadores, fichas, extras, semFinancas }: PropsMontado) {
+function JogoOficialMontado({ partida, todas, clubes, meu, jogadores, fichas, extras, semFinancas, duracao }: PropsMontado) {
   const { repo } = useJogo()
   const [minhaPrancheta] = usePrancheta(meu)
   const humano: Lado = clubes[0].id === meu.id ? 0 : 1
@@ -195,6 +198,7 @@ function JogoOficialMontado({ partida, todas, clubes, meu, jogadores, fichas, ex
       aoSair={sair}
       rotulo={montado.rotulo}
       ritmoFixo={amigos}
+      duracaoMin={amigos ? duracao.amigos : duracao.bot}
       sincronia={sincronia}
       aoTerminar={gravar}
       rodapePosJogo={rodape}
@@ -334,7 +338,7 @@ export function TelaJogo({ ligaId, partidaId }: { ligaId: string; partidaId: str
           <button type="button" className="botao-pixel fantasma !px-2 !py-1" onClick={() => navegar({ tela: 'sede', ligaId, aba: 'time' })}>
             <ArrowLeft size={12} strokeWidth={3} /> Voltar para a Sede
           </button>
-          <JogoOficialMontado partida={emCampo.partida} todas={emCampo.todas} clubes={emCampo.clubes} meu={meu} jogadores={jogadores} fichas={fichas} extras={emCampo.extras} semFinancas={liga.modo === 'copa'} />
+          <JogoOficialMontado partida={emCampo.partida} todas={emCampo.todas} clubes={emCampo.clubes} meu={meu} jogadores={jogadores} fichas={fichas} extras={emCampo.extras} semFinancas={liga.modo === 'copa'} duracao={duracaoDaLiga(liga)} />
         </main>
         {mesa}
         <Tutor tela="partida" />

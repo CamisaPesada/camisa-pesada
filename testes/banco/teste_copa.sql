@@ -26,13 +26,29 @@ select teste.esperar_erro($$insert into public.ligas (codigo, nome, criador_id, 
 select teste.esperar_erro($$insert into public.ligas (codigo, nome, criador_id, seed, config)
   values ('CPX235', 'Modo Torto', '00000000-0000-0000-0000-0000000000c1', 1, '{"modo": "solo"}')$$,
   'ligas_config_valida');
+-- Duracao real dos jogos (2026-12-25): contra a IA 2 a 5 min, entre amigos 4 a 7, inteiros
+select teste.esperar_erro($$insert into public.ligas (codigo, nome, criador_id, seed, config)
+  values ('CPX236', 'Rapida Demais', '00000000-0000-0000-0000-0000000000c1', 1, '{"modo": "carreira", "duracao": {"bot": 1, "amigos": 5}}')$$,
+  'ligas_config_valida');
+select teste.esperar_erro($$insert into public.ligas (codigo, nome, criador_id, seed, config)
+  values ('CPX237', 'Lenta Demais', '00000000-0000-0000-0000-0000000000c1', 1, '{"modo": "carreira", "duracao": {"bot": 3, "amigos": 8}}')$$,
+  'ligas_config_valida');
+select teste.esperar_erro($$insert into public.ligas (codigo, nome, criador_id, seed, config)
+  values ('CPX238', 'Meio Minuto', '00000000-0000-0000-0000-0000000000c1', 1, '{"modo": "carreira", "duracao": {"bot": 3.5, "amigos": 5}}')$$,
+  'ligas_config_valida');
+select teste.esperar_erro($$insert into public.ligas (codigo, nome, criador_id, seed, config)
+  values ('CPX239', 'Texto', '00000000-0000-0000-0000-0000000000c1', 1, '{"modo": "carreira", "duracao": {"bot": "3", "amigos": 5}}')$$,
+  'ligas_config_valida');
+insert into public.ligas (codigo, nome, criador_id, seed, config)
+  values ('CPX240', 'Duracao Certa', '00000000-0000-0000-0000-0000000000c1', 1, '{"modo": "carreira", "duracao": {"bot": 2, "amigos": 7}}');
+delete from public.ligas where codigo = 'CPX240';
 
 -- Copa de 8 (2 grupos): o criador cria a liga e os 8 clubes da IA pela RLS, como o navegador
 set role authenticated;
 select teste.como('00000000-0000-0000-0000-0000000000c1');
 insert into public.ligas (codigo, nome, criador_id, seed, config, orcamento_inicial)
 values ('CPA234', 'Copa dos Amigos', '00000000-0000-0000-0000-0000000000c1', 77,
-        '{"modo": "copa", "copa": {"tamanho": 8, "vagasIA": "serie_a", "estadioFinal": "maracana"}}', 150000000);
+        '{"modo": "copa", "copa": {"tamanho": 8, "vagasIA": "serie_a", "estadioFinal": "maracana"}, "duracao": {"bot": 5, "amigos": 4}}', 150000000);
 insert into public.clubes (liga_id, divisao, vaga, nome, sigla, estado, cidade, lat, lng, escudo, uniforme_titular, uniforme_reserva, forca_real)
 select l.id, 'A', v, 'Gigante ' || v, 'G' || chr(64 + v) || 'X', 'SP', 'Campinas', -22.9, -47.06, teste.escudo(), teste.uniforme(), teste.uniforme(), 80 - v
 from public.ligas l, generate_series(1, 8) v where l.codigo = 'CPA234';

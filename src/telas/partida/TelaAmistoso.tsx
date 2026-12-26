@@ -12,6 +12,7 @@ import { useDadosLiga } from '../../contexto/useDadosLiga'
 import { useFichasReais } from '../../contexto/useFichasReais'
 import { useJogo } from '../../contexto/useJogo'
 import { usePartidaAoVivo, type OpcoesSincronia, type Velocidade } from '../../contexto/usePartidaAoVivo'
+import { rotuloDuracao } from '../../lib/duracaoPartida'
 import { textoDeEspera } from '../../lib/motor/sincronia'
 import { usePrancheta } from '../../contexto/usePrancheta'
 import type { CenarioPartida } from '../../lib/desenhoPartida'
@@ -192,6 +193,11 @@ interface PropsAoVivo {
    * ritmo para os dois tecnicos.
    */
   ritmoFixo?: boolean
+  /**
+   * Jogo oficial: minutos de relogio escolhidos na criacao da liga (lib/duracaoPartida.ts). Contra a IA
+   * so sobra a pausa; entre amigos o ritmo e o da liga para os dois. Sem isso (amistoso), as velocidades.
+   */
+  duracaoMin?: number
   /** Chamado uma vez quando o jogo termina (o campeonato grava o resultado). */
   aoTerminar?: (resultado: ResultadoPartida, comandos: ReadonlyArray<{ passo: number; comando: Comando }>) => void
   /** Rodape do Pos-jogo (o campeonato mostra se o resultado foi gravado). */
@@ -289,7 +295,7 @@ function PlacarDisputa({ disputa, siglas, cores, nomes, humano }: { disputa: Dis
   )
 }
 
-export function AoVivo({ times, clubes, uniformes, ctx, chave, humano, aoSair, aoRevanche, aoNovoJogo, rotulo = 'Amistoso', soAssistir = false, ritmoFixo = false, aoTerminar, rodapePosJogo, sincronia, publico, semVirada = false, rolagemDoEvento = null, aoGolNaTela, antesDoApito = null }: PropsAoVivo) {
+export function AoVivo({ times, clubes, uniformes, ctx, chave, humano, aoSair, aoRevanche, aoNovoJogo, rotulo = 'Amistoso', soAssistir = false, ritmoFixo = false, duracaoMin, aoTerminar, rodapePosJogo, sincronia, publico, semVirada = false, rolagemDoEvento = null, aoGolNaTela, antesDoApito = null }: PropsAoVivo) {
   const [trocasAbertas, setTrocasAbertas] = useState(false)
   const [revelando, setRevelando] = useState<Evento | null>(null)
   const [ordemEntregue, setOrdemEntregue] = useState(false)
@@ -324,7 +330,7 @@ export function AoVivo({ times, clubes, uniformes, ctx, chave, humano, aoSair, a
   }, [])
   // A revelacao do penalti segura o proximo passo; a janela de trocas pausa ate a animacao (no jogo
   // entre amigos ninguem pausa: a troca vale no proximo lance)
-  const jogo = usePartidaAoVivo(times, ctx, chave, humano, pararEm, revelando !== null, trocasAbertas && !ritmoFixo, aoPassar, sincronia)
+  const jogo = usePartidaAoVivo(times, ctx, chave, humano, pararEm, revelando !== null, trocasAbertas && !ritmoFixo, aoPassar, sincronia, duracaoMin !== undefined ? duracaoMin * 60 : null)
   const sinc = jogo.sincronia
   const { motor, ultimos, revelados, emLance, emReplay, avancar, tv } = jogo
   const estado = motor.estado()
@@ -538,8 +544,23 @@ export function AoVivo({ times, clubes, uniformes, ctx, chave, humano, aoSair, a
         <div className="ml-auto flex flex-wrap items-center gap-1" role="group" aria-label="Velocidade">
           {ritmoFixo ? (
             <span className="selo-pixel !text-[11px]" title="Jogo entre técnicos: ninguém pausa nem acelera, o jogo corre igual para os dois.">
-              Ritmo igual para os dois técnicos
+              {duracaoMin !== undefined ? `Liga • ${rotuloDuracao(duracaoMin)} • ritmo igual para os dois` : 'Ritmo igual para os dois técnicos'}
             </span>
+          ) : duracaoMin !== undefined ? (
+            <>
+              <button
+                type="button"
+                className="aba-pixel !px-2 !text-[12px]"
+                aria-pressed={jogo.velocidade === 0}
+                onClick={() => jogo.mudarVelocidade(jogo.velocidade === 0 ? 2 : 0)}
+                title={jogo.velocidade === 0 ? 'Continuar o jogo' : 'Pausar o jogo (a pausa não conta no tempo)'}
+              >
+                {jogo.velocidade === 0 ? <Play size={12} aria-label="Continuar" /> : <Pause size={12} aria-label="Pausar" />}
+              </button>
+              <span className="selo-pixel !text-[11px]" title="Duração escolhida na criação da liga. O vestiário, os pênaltis e as pausas não contam.">
+                Liga • {rotuloDuracao(duracaoMin)}
+              </span>
+            </>
           ) : (
             velocidades.map(([v, n]) => (
               <button key={v} type="button" className="aba-pixel !px-2 !text-[12px]" aria-pressed={jogo.velocidade === v} onClick={() => jogo.mudarVelocidade(v)} title={v === 16 ? 'Turbo: o jogo passa rapidinho, para quem só quer o resultado' : undefined}>

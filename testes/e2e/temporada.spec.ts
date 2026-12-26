@@ -23,7 +23,7 @@ async function comecarTemporada(page: Page) {
 /** Joga ate o Pos-jogo respondendo o que o motor pedir (vestiario e penaltis). */
 async function jogarAteOFim(page: Page) {
   const pos = page.getByRole('region', { name: 'Pós-jogo' })
-  for (let i = 0; i < 400 && !(await pos.isVisible()); i++) {
+  for (let i = 0; i < 900 && !(await pos.isVisible()); i++) {
     const segundoTempo = page.getByRole('button', { name: /Voltar para o 2º tempo/ })
     if (await segundoTempo.isVisible()) await segundoTempo.click()
     const duelo = page.getByRole('region', { name: 'Duelo de pênalti' })
@@ -38,12 +38,14 @@ async function jogarAteOFim(page: Page) {
 }
 
 test('temporada: jogo oficial ao vivo vale pontos, a rodada fecha sozinha e a tabela anda', async ({ page }) => {
-  test.setTimeout(240_000)
+  test.setTimeout(420_000)
   const erros = vigiarErros(page)
   await page.goto('/')
   await dispensarDicas(page)
   await entrar(page, 'Campeao', '2323')
   await abrirCriarLiga(page)
+  // Duracao real do jogo contra a IA: 2 minutos (a mais curta)
+  await page.getByRole('group', { name: 'Você contra a IA' }).getByRole('button', { name: '2 min' }).click()
   await page.getByRole('button', { name: 'Criar a liga' }).click()
   await page.getByRole('region', { name: 'Série C' }).getByRole('button', { name: 'Entrar aqui' }).first().click()
   await forjarRapido(page, 'Arena da Rodada')
@@ -99,8 +101,17 @@ test('temporada: jogo oficial ao vivo vale pontos, a rodada fecha sozinha e a ta
   }
   await apito.click()
   await transmissaoNoAr(page, null)
-  await page.getByRole('group', { name: 'Velocidade' }).getByRole('button', { name: 'Turbo' }).click()
+  // Jogo oficial contra a IA: so a pausa e o ritmo da liga (sem 1x, 2x, 4x e Turbo)
+  const velocidade = page.getByRole('group', { name: 'Velocidade' })
+  await expect(velocidade).toContainText('Liga • 2 min')
+  await expect(velocidade.getByRole('button', { name: 'Turbo' })).toHaveCount(0)
+  await expect(velocidade.getByRole('button', { name: '2x' })).toHaveCount(0)
+  const inicio = Date.now()
   const pos = await jogarAteOFim(page)
+  // O jogo dura perto dos 2 minutos escolhidos (o vestiario e os replays somam um pouco no teste)
+  const segundos = (Date.now() - inicio) / 1000
+  expect(segundos, `jogo de 2 min levou ${segundos.toFixed(0)} s`).toBeGreaterThan(90)
+  expect(segundos, `jogo de 2 min levou ${segundos.toFixed(0)} s`).toBeLessThan(200)
   await expect(pos).toContainText('Série C • Rodada 1')
   await expect(pos).toContainText('Resultado gravado')
   await captura(page, 'pos-jogo-oficial')
