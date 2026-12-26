@@ -102,9 +102,9 @@ export interface ContextoPartida {
   /** Treino de penaltis: o jogo comeca direto na disputa. */
   soPenaltis?: boolean
   /**
-   * Prototipo da Forma A (so o Laboratorio da Transmissao, na Previa): 2 = cada passo do motor vale 2 minutos
+   * Forma A (o padrao, sem o campo): cada passo do motor vale 2 minutos
    * de jogo (1 lance por passo, o relogio, o cansaco, as lesoes e as decisoes contam os 2 minutos) e cada chute
-   * vale o dobro, para os gols por jogo ficarem parecidos. Sem o campo (o jogo de verdade), 1 minuto por passo.
+   * vale mais (BALANCEAMENTO_MOTOR.formaA). 1 = o ritmo antigo de 1 lance por minuto (jogos comecados antes).
    */
   passoMinutos?: 1 | 2
   /** Ritual Bicho Dobrado de cada lado: +6% em velocidade, aceleracao, finalizacao e raca no jogo todo. */

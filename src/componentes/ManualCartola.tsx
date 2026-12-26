@@ -368,7 +368,10 @@ export function ManualCartola() {
               <ListaEfeitos itens={Object.keys(NOME_PRELECAO) as Prelecao[]} nome={NOME_PRELECAO} efeito={EFEITO_PRELECAO} />
             </Topico>
             <Topico titulo="Transmissão ao vivo">
-              O campo mostra o jogo que o motor está jogando, lance por lance: quem toca, quem dribla, quem desarma e quem
+              Sai um lance a cada 2 minutos de jogo (no minuto do meio o relógio corre, o time cansa e pode sair uma falta no
+              meio-campo): cada lance tem tempo de tela para ser acompanhado e vale mais, então os gols, as faltas e os cartões
+              por jogo são os de sempre (há menos chutes e escanteios, mas cada chute pesa mais). O campo mostra o jogo que o
+              motor está jogando, lance por lance: quem toca, quem dribla, quem desarma e quem
               chuta são os jogadores de verdade do lance, e a bola termina onde o motor decidiu (no gol, na trave, nas mãos
               do goleiro ou na arquibancada). O placar e a narração só mudam quando o lance chega na tela. Câmeras:
               Transmissão TV, Visão Tática (o campo inteiro, para ver a linha e a pressão da sua tática) e Foco na Bola.
@@ -399,7 +402,7 @@ export function ManualCartola() {
               perdem 30 de energia aos 15&apos;; às vezes o seu 9 vira o Romário de 94: lento, mas mortal na área). Apagão (só à
               noite com iluminação nível 1 ou 2, no 2º tempo, quando o técnico não está ganhando): esfriar trava o jogo por 10 minutos
               (metade dos lances some e o ataque do rival cai 6 pontos: bom para segurar o empate, ruim para buscar o gol); pressionar no escuro dobra marcação e desarme por 5 minutos, mas cada falta pode virar
-              vermelho direto. Cachorro Caramelo (arquibancada nível 1 ou 2): invade o campo quando o rival rouba a bola para o contra-ataque e
+              vermelho direto. Cachorro Caramelo (arquibancada nível 1 ou 2): invade o campo na primeira bola que o rival rouba e
               anula o lance. Ninguém mais toca na bola e todo mundo corre atrás dele, mas o relógio segue: são 5 minutos sem a
               bola rolar e depois bola ao chão; às vezes ele faz xixi na sua trave e as 2 próximas bolas do rival que iam entrar batem nela.
               Cada evento aparece com um título na transmissão e o efeito em números, e a narração conta o que aconteceu.

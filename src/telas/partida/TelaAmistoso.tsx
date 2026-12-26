@@ -199,7 +199,7 @@ interface PropsAoVivo {
    * so sobra a pausa; entre amigos o ritmo e o da liga para os dois. Sem isso (amistoso), as velocidades.
    */
   duracaoMin?: number
-  /** Laboratorio (so na Previa): o ritmo do prototipo da Forma A neste jogo. */
+  /** Laboratorio (so na Previa): o ritmo do motor e a duracao deste jogo. */
   ritmoDoLaboratorio?: RitmoLaboratorio
   /** Chamado uma vez quando o jogo termina (o campeonato grava o resultado). */
   aoTerminar?: (resultado: ResultadoPartida, comandos: ReadonlyArray<{ passo: number; comando: Comando }>) => void
@@ -870,9 +870,9 @@ function JogoMontado({ meu, rival, jogadores, fichas, ligaId, seed, mando, soPen
     // Laboratorio (so na Previa): o Caramelo pedido entra de verdade neste jogo
     const pedido = ferramentasDeTeste ? carameloPedidoNoLaboratorio() : null
     const planoDoJogo = pedido === null ? sorteio.plano : { id: 'caramelo' as const, lado: humano, sinalizadores: false, bubassauro: false, intoxicacao: false, romario: false, bencao: pedido }
-    // Laboratorio: prototipo da Forma A (2 minutos por passo) e duracao como a da liga
+    // Laboratorio: ritmo antigo do motor (1 minuto por passo, para comparar) e duracao como a da liga
     const ritmo = ferramentasDeTeste ? lerRitmoDoLaboratorio() : null
-    const passoMinutos = ritmo?.passo === 2 ? (2 as const) : undefined
+    const passoMinutos = ritmo?.passo === 1 ? (1 as const) : undefined
     return {
       times,
       clubes: [mandante, visitante] as [Clube, Clube],
@@ -889,7 +889,7 @@ function JogoMontado({ meu, rival, jogadores, fichas, ligaId, seed, mando, soPen
   }, [])
   const sair = () => navegar({ tela: 'sede', ligaId, aba: 'time' })
   const ritmoLab = montado.ritmoDoLaboratorio
-  const sufixoLab = ritmoLab && (ritmoLab.passo === 2 || ritmoLab.duracao !== null) ? `_lab${ritmoLab.passo}_${ritmoLab.duracao ?? 0}` : ''
+  const sufixoLab = ritmoLab && (ritmoLab.passo === 1 || ritmoLab.duracao !== null) ? `_lab${ritmoLab.passo}_${ritmoLab.duracao ?? 0}` : ''
   const chave = `camisapesada_amistoso_${ligaId}_${rival.id}_${seed}_${mando}${soPenaltis ? '_penaltis' : ''}${sufixoLab}`
   return (
     <AoVivo

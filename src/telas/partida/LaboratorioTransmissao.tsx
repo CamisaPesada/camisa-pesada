@@ -21,8 +21,8 @@ const EVENTOS_LAB: readonly { id: EventoLaboratorio; nome: string }[] = [
 ]
 
 const PASSOS_LAB: readonly { id: 1 | 2; nome: string }[] = [
-  { id: 1, nome: 'Hoje: 1 lance por minuto' },
   { id: 2, nome: 'Forma A: 1 lance a cada 2 minutos' },
+  { id: 1, nome: 'Ritmo antigo: 1 lance por minuto' },
 ]
 const DURACOES_LAB: readonly { id: number | null; nome: string }[] = [
   { id: null, nome: 'Velocidades do amistoso' },
@@ -103,7 +103,7 @@ export function LaboratorioTransmissao({ visual, aoMudar, aoForcarCaramelo, ritm
         </Grupo>
         {ritmo && aoMudarRitmo && (
           <>
-            <Grupo rotulo="Forma A (protótipo)">
+            <Grupo rotulo="Ritmo do motor">
               {PASSOS_LAB.map((p) => (
                 <button key={p.id} type="button" className="chip-pixel" aria-pressed={ritmo.passo === p.id} onClick={() => aoMudarRitmo({ ...ritmo, passo: p.id })}>
                   {p.nome}
@@ -118,7 +118,7 @@ export function LaboratorioTransmissao({ visual, aoMudar, aoForcarCaramelo, ritm
               ))}
             </Grupo>
             <p className="font-texto text-[11px] text-apagado">
-              Trocar começa um jogo novo. Na Forma A cada lance tem o dobro de tempo de tela (numa liga de 3 min, cerca de 3x em vez de 6x) e cada chute vale o dobro, para dar o mesmo número de gols. Protótipo: só vale aqui, as ligas não mudam. Ainda sem o ajuste do counter e dos cartões (saem cerca de metade das faltas e dos cartões).
+              Trocar começa um jogo novo. A Forma A é o ritmo de todos os jogos: cada lance tem o dobro de tempo de tela (numa liga de 3 min, cerca de 4x em vez de 6x) e o motor foi recalibrado para dar os mesmos gols, faltas, cartões e o mesmo peso do counter. O ritmo antigo fica aqui só para comparar (e para terminar os jogos que já tinham começado antes da atualização).
             </p>
           </>
         )}

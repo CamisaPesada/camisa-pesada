@@ -3,6 +3,7 @@
 import { describe, expect, it } from 'vitest'
 import { chanceDuelo, criarMotor, simularPartida } from './partida'
 import { contextoDeTeste, timeDeTeste, type OpcoesTimeTeste } from './paraTestes'
+import type { Tatica } from './tatica'
 import type { ContextoPartida, ResultadoPartida, TimePartida } from './tipos'
 
 interface Resumo {
@@ -113,12 +114,14 @@ describe('calibracao (300 jogos por cenario)', { timeout: 60_000 }, () => {
     expect(iguais.gols).toBeLessThan(3.5)
     expect(iguais.empates).toBeGreaterThan(0.12)
     expect(iguais.empates).toBeLessThan(0.35)
-    expect(iguais.finalizacoes).toBeGreaterThan(9)
-    expect(iguais.finalizacoes).toBeLessThan(22)
+    // Forma A (1 lance a cada 2 minutos, cada chute vale mais): ~8 finalizacoes e ~2,5 escanteios por time
+    // (no ritmo antigo eram ~15 e ~5); as faltas continuam ~12 por time (falta no minuto sem lance)
+    expect(iguais.finalizacoes).toBeGreaterThan(6.5)
+    expect(iguais.finalizacoes).toBeLessThan(12)
     expect(iguais.faltas).toBeGreaterThan(8)
     expect(iguais.faltas).toBeLessThan(18)
-    expect(iguais.escanteios).toBeGreaterThan(3)
-    expect(iguais.escanteios).toBeLessThan(8)
+    expect(iguais.escanteios).toBeGreaterThan(1.8)
+    expect(iguais.escanteios).toBeLessThan(5)
     expect(iguais.amarelos).toBeGreaterThan(2)
     expect(iguais.amarelos).toBeLessThan(6.5)
     expect(iguais.vermelhos).toBeLessThan(0.4)
@@ -154,13 +157,28 @@ describe('calibracao (300 jogos por cenario)', { timeout: 60_000 }, () => {
   })
 
   it('Retranca sofre menos gols e Tudo ou Nada faz e sofre mais', () => {
-    const retranca = serie(time('AAA', 65, { tatica: { postura: 'retranca' } }), time('BBB', 65), N)
-    const tudo = serie(time('AAA', 65, { tatica: { postura: 'tudo_ou_nada' } }), time('BBB', 65), N)
-    expect(retranca.golsB).toBeLessThan(iguais.golsB * 0.9)
-    expect(retranca.gols).toBeLessThan(iguais.gols)
-    expect(tudo.golsB).toBeGreaterThan(iguais.golsB * 1.1)
-    expect(tudo.finalizacoes).toBeGreaterThan(iguais.finalizacoes)
-  })
+    // Elencos variados e 2.000 jogos: o efeito medido (16 mil jogos, 2026-12-26) e ~0,90 dos gols sofridos nos
+    // dois ritmos; com 300 jogos de um par so de elencos a sorte passava para os dois lados do limite antigo (0,9)
+    const variada = (t: Partial<Tatica>) => {
+      let feitos = 0
+      let sofridos = 0
+      for (let i = 0; i < 2000; i++) {
+        const a = time(`A${String.fromCharCode(65 + (i % 8))}A`, 65, { tatica: t })
+        const b = time(`B${String.fromCharCode(65 + ((i * 3) % 8))}B`, 65)
+        const r = simularPartida([a, b], contextoDeTeste(20000 + i))
+        feitos += r.placar[0] / 2000
+        sofridos += r.placar[1] / 2000
+      }
+      return { feitos, sofridos }
+    }
+    const normal = variada({})
+    const retranca = variada({ postura: 'retranca' })
+    const tudo = variada({ postura: 'tudo_ou_nada' })
+    expect(retranca.sofridos).toBeLessThan(normal.sofridos * 0.95)
+    expect(retranca.feitos + retranca.sofridos).toBeLessThan(normal.feitos + normal.sofridos)
+    expect(tudo.sofridos).toBeGreaterThan(normal.sofridos * 1.1)
+    expect(tudo.feitos).toBeGreaterThan(normal.feitos)
+  }, 300_000)
 
   it('Contra-ataque veloz castiga Linha Alta mais que Linha Baixa', () => {
     const contra = { tatica: { estilo: 'contra_ataque' as const }, ajuste: { velocidade: 12, aceleracao: 12 } }
@@ -460,8 +478,8 @@ describe('gramado e mando', { timeout: 300_000 }, () => {
   })
 })
 
-describe('prototipo da Forma A (so o Laboratorio)', () => {
-  it('2 minutos por passo: o jogo chega aos 90 em metade dos passos, com gols parecidos e o mesmo resultado na mesma seed', () => {
+describe('Forma A (o padrao) e o ritmo antigo', { timeout: 60_000 }, () => {
+  it('2 minutos por passo: o jogo chega aos 90 em metade dos passos e a mesma seed da o mesmo jogo', () => {
     const a = time('AAA', 65)
     const b = time('BBB', 65)
     const passos = (ctx: ContextoPartida) => {
@@ -473,17 +491,26 @@ describe('prototipo da Forma A (so o Laboratorio)', () => {
       }
       return { n, r: m.resultado() }
     }
-    const hoje = passos(contextoDeTeste(321))
-    const formaA = passos(contextoDeTeste(321, { passoMinutos: 2 }))
-    expect(formaA.n).toBeLessThan(hoje.n * 0.6)
-    expect(formaA.n).toBeGreaterThan(hoje.n * 0.4)
+    const antigo = passos(contextoDeTeste(321, { passoMinutos: 1 }))
+    const formaA = passos(contextoDeTeste(321))
+    expect(formaA.n).toBeLessThan(antigo.n * 0.6)
+    expect(formaA.n).toBeGreaterThan(antigo.n * 0.4)
+    expect(passos(contextoDeTeste(321)).r.placar).toEqual(formaA.r.placar)
     expect(passos(contextoDeTeste(321, { passoMinutos: 2 })).r.placar).toEqual(formaA.r.placar)
-    let gols = 0
-    for (let i = 0; i < 400; i++) {
-      const r = simularPartida([a, b], contextoDeTeste(5000 + i, { passoMinutos: 2 }))
-      gols += (r.placar[0] + r.placar[1]) / 400
-    }
-    expect(gols).toBeGreaterThan(2.2)
-    expect(gols).toBeLessThan(3.6)
+  })
+
+  it('recalibrada: gols, faltas e cartoes como no ritmo antigo (o chute vale mais e sai falta no minuto sem lance)', () => {
+    const a = time('AAA', 65)
+    const b = time('BBB', 65)
+    const formaA = serie(a, b, 500)
+    const antigo = serie(a, b, 500, { passoMinutos: 1 })
+    expect(formaA.gols).toBeGreaterThan(antigo.gols * 0.88)
+    expect(formaA.gols).toBeLessThan(antigo.gols * 1.12)
+    expect(formaA.faltas).toBeGreaterThan(antigo.faltas * 0.88)
+    expect(formaA.faltas).toBeLessThan(antigo.faltas * 1.12)
+    expect(formaA.amarelos).toBeGreaterThan(antigo.amarelos * 0.82)
+    expect(formaA.amarelos).toBeLessThan(antigo.amarelos * 1.18)
+    // Metade dos lances: metade das finalizacoes e dos escanteios (cada chute vale mais)
+    expect(formaA.finalizacoes).toBeLessThan(antigo.finalizacoes * 0.65)
   })
 })
