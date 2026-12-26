@@ -83,15 +83,15 @@ export function cotacaoDoJogador(seedLiga: number, temporada: number, chave: str
 export type { NoticiaMercado, TipoNoticia }
 
 /** Faixas do d100 de cada noticia (fim inclusivo) e o efeito. */
-export const NOTICIAS: ReadonlyArray<{ tipo: TipoNoticia; ate: number; pct: number; titulo: string; texto: string }> = [
-  { tipo: 'calmo', ate: 30, pct: 100, titulo: 'Mercado calmo', texto: 'Nenhuma novidade nos bastidores: os preços seguem o valor justo.' },
-  { tipo: 'febre_ata', ate: 48, pct: 115, titulo: 'Febre por camisa 9', texto: 'Todo clube quer um goleador: atacantes custam 15% a mais nesta temporada.' },
-  { tipo: 'crise_clube', ate: 66, pct: 80, titulo: 'Crise no clube', texto: 'salários atrasados: o clube vende tudo com 20% de desconto.' },
-  { tipo: 'exterior', ate: 83, pct: 110, titulo: 'Proposta do exterior', texto: 'Os gringos estão de olho: craques de OVR 80 ou mais custam 10% a mais.' },
-  { tipo: 'feirao', ate: 100, pct: 85, titulo: 'Feirão de veteranos', texto: 'Os clubes querem rejuvenescer: quem tem 31 anos ou mais sai com 15% de desconto.' },
+export const NOTICIAS: ReadonlyArray<{ tipo: TipoNoticia; ate: number; pct: number }> = [
+  { tipo: 'calmo', ate: 30, pct: 100 },
+  { tipo: 'febre_ata', ate: 48, pct: 115 },
+  { tipo: 'crise_clube', ate: 66, pct: 80 },
+  { tipo: 'exterior', ate: 83, pct: 110 },
+  { tipo: 'feirao', ate: 100, pct: 92 },
 ]
 
-export const infoNoticia = (tipo: TipoNoticia) => NOTICIAS.find((n) => n.tipo === tipo) ?? NOTICIAS[0]
+const pctDaNoticia = (tipo: TipoNoticia): number => (NOTICIAS.find((n) => n.tipo === tipo) ?? NOTICIAS[0]).pct
 
 /** d100 da noticia da temporada. */
 export const dadoDaNoticia = (seedLiga: number, temporada: number): number => 1 + (hashSeed(seedLiga, 'noticia', temporada) % 100)
@@ -135,7 +135,7 @@ export interface AlvoDaNoticia {
 /** % da noticia para este jogador (100 = nada). */
 export function fatorNoticia(n: NoticiaMercado | null, j: AlvoDaNoticia): number {
   if (!n) return 100
-  const pct = infoNoticia(n.tipo).pct
+  const pct = pctDaNoticia(n.tipo)
   switch (n.tipo) {
     case 'febre_ata':
       return j.posicao === 'ATA' ? pct : 100
@@ -202,31 +202,6 @@ export function precificar(j: { overall: number; idade: number; fama: number; co
 /** Garoto que sobe da base (Peneira e base da IA): fama neutra, sem cotacao e sem noticia. */
 export function precificarGaroto(overall: number, idade: number, divisao: Divisao | null): Precificado {
   return precificar({ overall, idade, fama: FAMA_NEUTRA, cotacao: 100, vitrine: fatorVitrine(divisao), noticia: 100 })
-}
-
-// ---------------------------------------------------------------------
-// Selos do card ("por que esse preco")
-// ---------------------------------------------------------------------
-
-export interface MotivoDoPreco {
-  rotulo: string
-  /** Diferenca em pontos percentuais (+25 = +25%). */
-  pct: number
-}
-
-/** Os motivos que mexem no preco (so os diferentes de zero), do maior para o menor. */
-export function motivosDoPreco(e: Omit<EntradaPreco, 'overall'>, noticia: NoticiaMercado | null): MotivoDoPreco[] {
-  const idade = fatorIdade(e.idade) - 100
-  const v = REGRAS_PRECO.vitrine
-  const rotuloVitrine = e.vitrine === v.A ? 'Vitrine da Série A' : e.vitrine === v.C ? 'Vitrine da Série C' : e.vitrine === v.livre ? 'Sem clube' : 'Vitrine'
-  const lista: MotivoDoPreco[] = [
-    { rotulo: idade > 0 ? 'Jovem' : 'Veterano', pct: idade },
-    { rotulo: rotuloVitrine, pct: e.vitrine - 100 },
-    { rotulo: e.fama >= REGRAS_PRECO.fama.estrela ? 'Estrela' : e.fama >= REGRAS_PRECO.fama.titular ? 'Titular' : 'Fama', pct: e.fama - 100 },
-    { rotulo: e.cotacao >= 100 ? 'Em alta' : 'Em baixa', pct: e.cotacao - 100 },
-    { rotulo: noticia ? infoNoticia(noticia.tipo).titulo : 'Notícia', pct: e.noticia - 100 },
-  ]
-  return lista.filter((m) => m.pct !== 0).sort((a, b) => Math.abs(b.pct) - Math.abs(a.pct))
 }
 
 // ---------------------------------------------------------------------

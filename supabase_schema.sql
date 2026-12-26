@@ -493,7 +493,7 @@ alter table public.jogadores add column if not exists noticia smallint not null 
 alter table public.jogadores drop constraint if exists jogadores_fatores_preco_validos;
 alter table public.jogadores add constraint jogadores_fatores_preco_validos check (
   fama between 98 and 128 and cotacao between 90 and 112
-  and (vitrine is null or vitrine in (92, 97, 100, 110)) and noticia in (80, 85, 100, 110, 115));
+  and (vitrine is null or vitrine in (92, 97, 100, 110)) and noticia in (80, 92, 100, 110, 115));
 -- 2026-12-15: Marco 2, Forja do Clube. Escudo e identidade livres ate o campeonato comecar; depois,
 -- 1 mudanca por temporada (temporada da ultima mudanca; null = nunca mudou com o campeonato rolando).
 alter table public.clubes add column if not exists identidade_editada_temporada integer;
@@ -3731,7 +3731,7 @@ as $$
     when 'febre_ata' then case when p_posicao = 'ATA' then 115 else 100 end
     when 'crise_clube' then case when p_clube_real is not null and p_clube_real = p_noticia ->> 'clubeRealId' then 80 else 100 end
     when 'exterior' then case when p_ovr >= 80 then 110 else 100 end
-    when 'feirao' then case when p_idade >= 31 then 85 else 100 end
+    when 'feirao' then case when p_idade >= 31 then 92 else 100 end
     else 100 end;
 $$;
 

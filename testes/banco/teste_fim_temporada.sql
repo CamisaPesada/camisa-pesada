@@ -230,7 +230,7 @@ select teste.afirmar(public.noticia_fator('{"tipo":"febre_ata"}', 'ATA', 60, 25,
   and public.noticia_fator('{"tipo":"crise_clube","clubeRealId":"x"}', 'GOL', 60, 25, null) = 100
   and public.noticia_fator('{"tipo":"exterior"}', 'GOL', 80, 25, null) = 110
   and public.noticia_fator('{"tipo":"exterior"}', 'GOL', 79, 25, null) = 100
-  and public.noticia_fator('{"tipo":"feirao"}', 'GOL', 60, 31, null) = 85
+  and public.noticia_fator('{"tipo":"feirao"}', 'GOL', 60, 31, null) = 92
   and public.noticia_fator('{"tipo":"calmo"}', 'ATA', 90, 35, 'x') = 100
   and public.noticia_fator(null, 'ATA', 90, 35, 'x') = 100, 'Noticia igual ao fatorNoticia');
 
