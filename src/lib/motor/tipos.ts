@@ -101,6 +101,12 @@ export interface ContextoPartida {
   decisao: { prorrogacao: boolean; penaltis: boolean; agregado: [number, number] } | null
   /** Treino de penaltis: o jogo comeca direto na disputa. */
   soPenaltis?: boolean
+  /**
+   * Forma A (o padrao, sem o campo): cada passo do motor vale 2 minutos
+   * de jogo (1 lance por passo, o relogio, o cansaco, as lesoes e as decisoes contam os 2 minutos) e cada chute
+   * vale mais (BALANCEAMENTO_MOTOR.formaA). 1 = o ritmo antigo de 1 lance por minuto (jogos comecados antes).
+   */
+  passoMinutos?: 1 | 2
   /** Ritual Bicho Dobrado de cada lado: +6% em velocidade, aceleracao, finalizacao e raca no jogo todo. */
   bichoDobrado?: [boolean, boolean]
   /** Ritual Caldeirao Lotado do mandante: o visitante perde pontos em tudo no 1o tempo. */

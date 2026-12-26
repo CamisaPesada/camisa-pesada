@@ -160,11 +160,11 @@ describe('transmissao (coreografia)', { timeout: 120_000 }, () => {
       expect(q.bola.y).toBeGreaterThanOrEqual(0)
       expect(q.bola.y).toBeLessThan(14)
     })
-    const minutos = tempos.filter((t) => t > 1)
-    const media = minutos.reduce((s, t) => s + t, 0) / minutos.length
-    // Ritmo 1x: um minuto de jogo dura alguns segundos na tela (entre as sementes a media fica entre 11 e 13 s)
-    expect(media).toBeGreaterThan(2.5)
-    expect(media).toBeLessThan(14)
+    const passos = tempos.filter((t) => t > 1)
+    // Ritmo 1x: na Forma A cada passo e 2 minutos de jogo; um minuto dura alguns segundos na tela (~7,7 s)
+    const porMinuto = passos.reduce((s, t) => s + t, 0) / passos.length / 2
+    expect(porMinuto).toBeGreaterThan(2.5)
+    expect(porMinuto).toBeLessThan(10)
   })
 
   it('22 em campo o tempo todo (menos expulsos), e a troca troca o boneco', () => {

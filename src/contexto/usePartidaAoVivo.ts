@@ -13,7 +13,7 @@ import type { Repositorio } from '../dados/repositorio'
 import type { Acao, Comando, ContextoPartida, Evento, Lado, TimePartida } from '../lib/motor/tipos'
 import { Transmissao, type EstadoDosTimes, type Fotografia, type InfoJogador, type QuadroTransmissao } from '../lib/transmissao/coreografia'
 import { MediaDePosicoes } from '../lib/transmissao/radar'
-import { RITMO_DA_LIGA, ritmoDaLiga, type RelogioDaLiga } from '../lib/duracaoPartida'
+import { minutosPorPassoDoJogo, RITMO_DA_LIGA, ritmoDaLiga, type RelogioDaLiga } from '../lib/duracaoPartida'
 import { gritoDoComando } from '../lib/transmissao/grito'
 
 /** Multiplicador do tempo da transmissao (0 = pausado). Turbo (16x) e para quem so quer o resultado. */
@@ -56,12 +56,14 @@ const SEGUNDOS_ANTES_DO_LANCE = 5.5
 interface Gravacao {
   passo: number
   comandos: Array<{ passo: number; comando: Comando }>
+  /** Minutos por passo do motor em que o jogo comecou (gravacao sem o campo = jogo de antes da Forma A). */
+  passoMinutos?: 1 | 2
 }
 
 function lerGravacao(chave: string): Gravacao {
   try {
     const g = JSON.parse(sessionStorage.getItem(chave) ?? 'null') as Gravacao | null
-    if (g && Number.isInteger(g.passo) && Array.isArray(g.comandos)) return g
+    if (g && Number.isInteger(g.passo) && Array.isArray(g.comandos)) return { passo: g.passo, comandos: g.comandos, passoMinutos: g.passoMinutos === 1 || g.passoMinutos === 2 ? g.passoMinutos : undefined }
   } catch {
     // gravacao corrompida: comeca do zero
   }
@@ -170,9 +172,12 @@ export function usePartidaAoVivo(
       m = refazerJogo(times, ctx, sincronia.inicial.comandos.filter((c) => c.passo < ate), ate)
       g = { passo: ate, comandos: [] }
     } else {
-      m = criarMotor(times, ctx)
-      // Refaz o jogo gravado (F5): mesmos comandos nos mesmos passos
-      g = lerGravacao(chave)
+      // Refaz o jogo gravado (F5): mesmos comandos nos mesmos passos. Jogo comecado antes da Forma A
+      // (gravacao sem o ritmo) termina no ritmo antigo, de 1 minuto por passo, para o F5 dar o mesmo jogo.
+      const lido = lerGravacao(chave)
+      const passoMinutos = minutosPorPassoDoJogo(lido, ctx.passoMinutos)
+      g = { ...lido, passoMinutos }
+      m = criarMotor(times, { ...ctx, passoMinutos })
       for (let passo = 0; passo < g.passo && !m.terminou(); passo++) {
         for (const c of g.comandos) if (c.passo === passo) m.aplicar(c.comando)
         m.avancar()
@@ -286,10 +291,14 @@ export function usePartidaAoVivo(
     if (m.terminou()) return
     const foto = tv.fotografia()
     setAntes({ stats: m.estatisticas(), emCampo: [[...m.emCampo(0)], [...m.emCampo(1)]] })
-    const faseAntes = m.estado().fase
+    const antesDoPasso = m.estado()
+    const faseAntes = antesDoPasso.fase
     const novos = m.avancar()
     if (relogio.current) {
-      if (faseAntes === 'primeiro_tempo' || faseAntes === 'segundo_tempo') minutosJogados.current++
+      // Minutos que o passo andou (2 na Forma A; 1 no ritmo antigo). No fim do tempo o acrescimo zera: conta 1.
+      const depois = m.estado()
+      const andou = Math.max(1, depois.minuto + depois.acrescimo - (antesDoPasso.minuto + antesDoPasso.acrescimo))
+      if (faseAntes === 'primeiro_tempo' || faseAntes === 'segundo_tempo') minutosJogados.current += andou
       ritmoAtual.current = ritmoDaLiga(relogio.current, minutosJogados.current)
     }
     const estado = estadoDosTimes(m)
