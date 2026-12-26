@@ -286,10 +286,14 @@ export function usePartidaAoVivo(
     if (m.terminou()) return
     const foto = tv.fotografia()
     setAntes({ stats: m.estatisticas(), emCampo: [[...m.emCampo(0)], [...m.emCampo(1)]] })
-    const faseAntes = m.estado().fase
+    const antesDoPasso = m.estado()
+    const faseAntes = antesDoPasso.fase
     const novos = m.avancar()
     if (relogio.current) {
-      if (faseAntes === 'primeiro_tempo' || faseAntes === 'segundo_tempo') minutosJogados.current++
+      // Minutos que o passo andou (1; 2 no prototipo da Forma A). No fim do tempo o acrescimo zera: conta 1.
+      const depois = m.estado()
+      const andou = Math.max(1, depois.minuto + depois.acrescimo - (antesDoPasso.minuto + antesDoPasso.acrescimo))
+      if (faseAntes === 'primeiro_tempo' || faseAntes === 'segundo_tempo') minutosJogados.current += andou
       ritmoAtual.current = ritmoDaLiga(relogio.current, minutosJogados.current)
     }
     const estado = estadoDosTimes(m)

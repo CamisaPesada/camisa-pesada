@@ -38,6 +38,7 @@ import type { Clube, Jogador, Uniforme } from '../../tipos/dominio'
 import { DueloPenalti, RevelacaoPenalti } from './DueloPenalti'
 import { PainelTime, JanelaTrocas } from './PainelTime'
 import { LaboratorioTransmissao, type VisualLaboratorio } from './LaboratorioTransmissao'
+import { guardarRitmoDoLaboratorio, lerRitmoDoLaboratorio, type RitmoLaboratorio } from '../../lib/transmissao/ritmoLaboratorio'
 import { TransmissaoAoVivo } from './TransmissaoAoVivo'
 import { RadarPosicionamento } from './RadarPosicionamento'
 import { ferramentasDeTeste } from '../../dados/ambiente'
@@ -198,6 +199,8 @@ interface PropsAoVivo {
    * so sobra a pausa; entre amigos o ritmo e o da liga para os dois. Sem isso (amistoso), as velocidades.
    */
   duracaoMin?: number
+  /** Laboratorio (so na Previa): o ritmo do prototipo da Forma A neste jogo. */
+  ritmoDoLaboratorio?: RitmoLaboratorio
   /** Chamado uma vez quando o jogo termina (o campeonato grava o resultado). */
   aoTerminar?: (resultado: ResultadoPartida, comandos: ReadonlyArray<{ passo: number; comando: Comando }>) => void
   /** Rodape do Pos-jogo (o campeonato mostra se o resultado foi gravado). */
@@ -295,7 +298,7 @@ function PlacarDisputa({ disputa, siglas, cores, nomes, humano }: { disputa: Dis
   )
 }
 
-export function AoVivo({ times, clubes, uniformes, ctx, chave, humano, aoSair, aoRevanche, aoNovoJogo, rotulo = 'Amistoso', soAssistir = false, ritmoFixo = false, duracaoMin, aoTerminar, rodapePosJogo, sincronia, publico, semVirada = false, rolagemDoEvento = null, aoGolNaTela, antesDoApito = null }: PropsAoVivo) {
+export function AoVivo({ times, clubes, uniformes, ctx, chave, humano, aoSair, aoRevanche, aoNovoJogo, rotulo = 'Amistoso', soAssistir = false, ritmoFixo = false, duracaoMin, aoTerminar, rodapePosJogo, sincronia, publico, semVirada = false, rolagemDoEvento = null, aoGolNaTela, antesDoApito = null, ritmoDoLaboratorio }: PropsAoVivo) {
   const [trocasAbertas, setTrocasAbertas] = useState(false)
   const [revelando, setRevelando] = useState<Evento | null>(null)
   const [ordemEntregue, setOrdemEntregue] = useState(false)
@@ -732,6 +735,15 @@ export function AoVivo({ times, clubes, uniformes, ctx, chave, humano, aoSair, a
                     }
                   : undefined
               }
+              ritmo={ritmoDoLaboratorio}
+              aoMudarRitmo={
+                aoNovoJogo && ritmoDoLaboratorio
+                  ? (r) => {
+                      guardarRitmoDoLaboratorio(r)
+                      aoNovoJogo()
+                    }
+                  : undefined
+              }
             />
           )}
           {sinc && (sinc.foraDoComando || sinc.outroAusente || sinc.versaoDiferente || sinc.erro || sinc.adiadas > 0) && (
@@ -858,14 +870,27 @@ function JogoMontado({ meu, rival, jogadores, fichas, ligaId, seed, mando, soPen
     // Laboratorio (so na Previa): o Caramelo pedido entra de verdade neste jogo
     const pedido = ferramentasDeTeste ? carameloPedidoNoLaboratorio() : null
     const planoDoJogo = pedido === null ? sorteio.plano : { id: 'caramelo' as const, lado: humano, sinalizadores: false, bubassauro: false, intoxicacao: false, romario: false, bencao: pedido }
-    return { times, clubes: [mandante, visitante] as [Clube, Clube], uniformes, ctx: { ...ctx, eventoEspecial: eventoDoJogo(planoDoJogo, null) }, rolagemDoEvento: pedido === null ? sorteio.rolagem : null }
+    // Laboratorio: prototipo da Forma A (2 minutos por passo) e duracao como a da liga
+    const ritmo = ferramentasDeTeste ? lerRitmoDoLaboratorio() : null
+    const passoMinutos = ritmo?.passo === 2 ? (2 as const) : undefined
+    return {
+      times,
+      clubes: [mandante, visitante] as [Clube, Clube],
+      uniformes,
+      ctx: { ...ctx, eventoEspecial: eventoDoJogo(planoDoJogo, null), ...(passoMinutos ? { passoMinutos } : {}) },
+      rolagemDoEvento: pedido === null ? sorteio.rolagem : null,
+      ritmoDoLaboratorio: ritmo ?? undefined,
+      duracaoMin: ritmo?.duracao ?? undefined,
+    }
   })
   // O pedido do Laboratorio vale para 1 jogo so (apaga depois de montar, fora do useState do modo estrito)
   useEffect(() => {
     if (ferramentasDeTeste) sessionStorage.removeItem(CHAVE_CARAMELO_LAB)
   }, [])
   const sair = () => navegar({ tela: 'sede', ligaId, aba: 'time' })
-  const chave = `camisapesada_amistoso_${ligaId}_${rival.id}_${seed}_${mando}${soPenaltis ? '_penaltis' : ''}`
+  const ritmoLab = montado.ritmoDoLaboratorio
+  const sufixoLab = ritmoLab && (ritmoLab.passo === 2 || ritmoLab.duracao !== null) ? `_lab${ritmoLab.passo}_${ritmoLab.duracao ?? 0}` : ''
+  const chave = `camisapesada_amistoso_${ligaId}_${rival.id}_${seed}_${mando}${soPenaltis ? '_penaltis' : ''}${sufixoLab}`
   return (
     <AoVivo
       {...montado}

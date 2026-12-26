@@ -837,7 +837,9 @@ export function criarMotor(times: [TimePartida, TimePartida], ctx: ContextoParti
 
   type TipoChute = 'area' | 'cabeca' | 'longe' | 'enfiada' | 'contra' | 'drible' | 'falta' | 'escanteio' | 'rebote' | 'roubada'
 
-  const finalizacao = (l: Lado, atirador: EmCampo, assist: EmCampo | null, tipo: TipoChute, xgBase: number) => {
+  const finalizacao = (l: Lado, atirador: EmCampo, assist: EmCampo | null, tipo: TipoChute, xgDoLance: number) => {
+    // Forma A (prototipo): metade dos lances, entao cada chute vale o dobro (gols por jogo parecidos)
+    const xgBase = ctx.passoMinutos === 2 ? xgDoLance * 2 : xgDoLance
     const st = t[l].stats
     const g = goleiro(outro(l))
     const longe = tipo === 'longe' || tipo === 'falta'
@@ -1837,13 +1839,16 @@ export function criarMotor(times: [TimePartida, TimePartida], ctx: ContextoParti
     return m
   }
 
-  const minutoDeJogo = () => {
+  /** Um minuto de jogo. Sem lance (Forma A, o 1o minuto do passo): so o relogio, o cansaco e as decisoes.
+   *  Devolve true se o minuto ja teve o seu lance (ou um evento especial ocupou o passo). */
+  const minutoDeJogo = (comLance = true): boolean => {
     drenar()
     sortearLesoes()
     decisoes()
     narrarLeituras()
     amostrarFatores()
-    if (especialNoMinuto()) return
+    if (especialNoMinuto()) return true
+    if (!comLance) return false
     posse = disputaDePosse()
     t[posse].stats.posseMinutos++
     // Cera: quem esta ganhando e usa a carta faz o tempo passar sem lance
@@ -1854,9 +1859,10 @@ export function criarMotor(times: [TimePartida, TimePartida], ctx: ContextoParti
         const enrolao = sortearPonderado(rng, ativos(ceraDe), () => 1)
         if (enrolao) cartao(enrolao, 3)
       }
-      return
+      return true
     }
     jogada(posse)
+    return true
   }
 
   const fimDoTempo = (proxima: Fase, tipo: TipoEvento, frase: Frase) => {
@@ -1985,11 +1991,17 @@ export function criarMotor(times: [TimePartida, TimePartida], ctx: ContextoParti
       prorrogacao_2: [120, acrescimos.pr2],
     }
     const [fimTempo, extra] = limites[fase]
-    if (minuto < fimTempo) minuto++
-    else acrescimo++
-    minutoDeJogo()
+    const fimDoTempoChegou = () => minuto >= fimTempo && acrescimo >= extra
+    // Forma A (prototipo): 2 minutos por passo, o lance no ultimo (o 1o minuto so anda o relogio)
+    const minutosNoPasso = ctx.passoMinutos === 2 ? 2 : 1
+    for (let i = 0; i < minutosNoPasso; i++) {
+      if (minuto < fimTempo) minuto++
+      else acrescimo++
+      const ultimo = i === minutosNoPasso - 1 || fimDoTempoChegou()
+      if (minutoDeJogo(ultimo) || ultimo) break
+    }
     if (penaltiPendente) return eventos.slice(inicio)
-    if (minuto >= fimTempo && acrescimo >= extra) {
+    if (fimDoTempoChegou()) {
       if (fase === 'primeiro_tempo') {
         fimDoTempo('intervalo', 'intervalo', 'intervalo')
       } else if (fase === 'segundo_tempo') {

@@ -459,3 +459,31 @@ describe('gramado e mando', { timeout: 300_000 }, () => {
     expect(Math.abs(g1 - g3), resumo).toBeLessThan(0.06)
   })
 })
+
+describe('prototipo da Forma A (so o Laboratorio)', () => {
+  it('2 minutos por passo: o jogo chega aos 90 em metade dos passos, com gols parecidos e o mesmo resultado na mesma seed', () => {
+    const a = time('AAA', 65)
+    const b = time('BBB', 65)
+    const passos = (ctx: ContextoPartida) => {
+      const m = criarMotor([a, b], ctx)
+      let n = 0
+      while (!m.terminou() && n < 400) {
+        m.avancar()
+        n++
+      }
+      return { n, r: m.resultado() }
+    }
+    const hoje = passos(contextoDeTeste(321))
+    const formaA = passos(contextoDeTeste(321, { passoMinutos: 2 }))
+    expect(formaA.n).toBeLessThan(hoje.n * 0.6)
+    expect(formaA.n).toBeGreaterThan(hoje.n * 0.4)
+    expect(passos(contextoDeTeste(321, { passoMinutos: 2 })).r.placar).toEqual(formaA.r.placar)
+    let gols = 0
+    for (let i = 0; i < 400; i++) {
+      const r = simularPartida([a, b], contextoDeTeste(5000 + i, { passoMinutos: 2 }))
+      gols += (r.placar[0] + r.placar[1]) / 400
+    }
+    expect(gols).toBeGreaterThan(2.2)
+    expect(gols).toBeLessThan(3.6)
+  })
+})
