@@ -2,8 +2,9 @@
 // Conversao snake_case <-> camelCase acontece SOMENTE aqui (Regra R5.3).
 import type { PostgrestError } from '@supabase/supabase-js'
 import { LISTA_NIVEIS_PENEIRA, type CartaPeneira, type NivelPeneira, type PeneiraDoClube, type PropostaTroca } from '../lib/mercadoAberto'
-import { montarLigaReal } from '../lib/ligaReal'
-import { lerModoDaLiga, montarCopaReal } from '../lib/copa'
+import { ligaRealParaCriar } from '../lib/ligaPrecificada'
+import { lerNoticia } from '../lib/precoJogador'
+import { lerModoDaLiga } from '../lib/copa'
 import { duracaoNoConfig, lerDuracao } from '../lib/duracaoPartida'
 import { lerGols } from '../lib/temporada/classificacao'
 import { novaSeedAleatoria } from '../lib/prng'
@@ -165,6 +166,10 @@ interface LinhaJogador {
   valor_mercado: number | string
   origem: OrigemJogador
   real_id: string | null
+  fama?: number | null
+  cotacao?: number | null
+  vitrine?: number | null
+  noticia?: number | null
   vai_aposentar?: boolean | null
   energia?: number | null
   lesao_rodadas?: number | null
@@ -187,6 +192,7 @@ function ligaDoBanco(l: LinhaLiga): LigaResumo {
     orcamentoInicial: Number(l.orcamento_inicial),
     ...lerModoDaLiga(l.config),
     duracao: lerDuracao(l.config),
+    noticia: lerNoticia((l.config as Record<string, unknown> | null)?.noticia),
     status: l.status,
     temporadaAtual: l.temporada_atual,
     rodadaAtual: l.rodada_atual,
@@ -358,6 +364,10 @@ function linhaNovoJogador(ligaId: string, j: NovoJogador) {
     salario: j.salario,
     valor_mercado: j.valorMercado,
     origem: j.origem,
+    fama: j.fama ?? 100,
+    cotacao: j.cotacao ?? 100,
+    vitrine: j.vitrine ?? null,
+    noticia: j.noticia ?? 100,
   }
 }
 
@@ -383,6 +393,10 @@ function jogadorDoBanco(j: LinhaJogador): Jogador {
     valorMercado: Number(j.valor_mercado),
     origem: j.origem,
     realId: j.real_id ?? null,
+    fama: j.fama ?? 100,
+    cotacao: j.cotacao ?? 100,
+    vitrine: j.vitrine ?? null,
+    noticia: j.noticia ?? 100,
     vaiAposentar: j.vai_aposentar ?? false,
     energia: j.energia ?? 100,
     lesaoRodadas: j.lesao_rodadas ?? 0,
@@ -579,6 +593,14 @@ export function criarRepoSupabase(): Repositorio {
 
     async criarLiga(perfil, dados: NovaLiga) {
       const seed = novaSeedAleatoria()
+      // Passo 5: os 64 clubes brasileiros reais e os seus elencos, com o preco da liga (Secao 9 do CLAUDE.md)
+      let real
+      let noticia
+      try {
+        ;({ real, noticia } = ligaRealParaCriar(await carregarBanco(), seed, dados.modo === 'copa' && dados.copa ? dados.copa : null))
+      } catch (erro) {
+        throw erro instanceof Error ? erro : new Error('Não foi possível carregar os clubes reais.')
+      }
       let liga: LinhaLiga | null = null
       for (let tentativa = 0; tentativa < 5 && !liga; tentativa++) {
         const { data, error } = await sb
@@ -590,7 +612,7 @@ export function criarRepoSupabase(): Repositorio {
             formato: dados.formato,
             orcamento_inicial: dados.orcamentoInicial,
             seed,
-            config: { ...(dados.modo === 'copa' && dados.copa ? { modo: 'copa', copa: dados.copa } : { modo: 'carreira' }), duracao: duracaoNoConfig(dados.duracao) },
+            config: { ...(dados.modo === 'copa' && dados.copa ? { modo: 'copa', copa: dados.copa } : { modo: 'carreira' }), duracao: duracaoNoConfig(dados.duracao), noticia },
           })
           .select('*')
           .single()
@@ -600,17 +622,9 @@ export function criarRepoSupabase(): Repositorio {
       if (!liga) throw new Error('Não foi possível gerar um código único. Tente de novo.')
       const ligaCriada: LinhaLiga = liga
 
-      // Passo 5: os 64 clubes brasileiros reais e os seus elencos (Secao 9 do CLAUDE.md)
       const desfazer = async (erro: PostgrestError | Error) => {
         await sb.from('ligas').delete().eq('id', ligaCriada.id)
         return erro instanceof Error ? erro : erroAmigavel(erro)
-      }
-      let real
-      try {
-        real = montarLigaReal(await carregarBanco())
-        if (dados.modo === 'copa' && dados.copa) real = montarCopaReal(real, dados.copa, seed)
-      } catch (erro) {
-        throw await desfazer(erro instanceof Error ? erro : new Error('Não foi possível carregar os clubes reais.'))
       }
       const clubes = real.clubes.map((c) => ({
         liga_id: ligaCriada.id,
@@ -1068,7 +1082,7 @@ export function criarRepoSupabase(): Repositorio {
       for (let inicio = 0; ; inicio += TAMANHO_PAGINA) {
         const { data, error } = await sb
           .from('jogadores')
-          .select('id, liga_id, clube_id, nome, posicao, overall, potencial, idade, tracos, preco_base, salario, valor_mercado, origem, real_id, vai_aposentar, energia, lesao_rodadas, suspenso_rodadas, cartoes_amarelos, protegido_temporada, temporadas_no_clube, jogos_no_clube, jogos_temporada, legado_escolha')
+          .select('*')
           .eq('liga_id', ligaId)
           .order('overall', { ascending: false })
           .order('id')
