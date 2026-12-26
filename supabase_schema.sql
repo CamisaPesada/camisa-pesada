@@ -611,7 +611,14 @@ alter table public.ligas add constraint ligas_config_valida check (
     jsonb_typeof(config -> 'copa') = 'object'
     and config -> 'copa' ->> 'tamanho' in ('8', '16', '32')
     and config -> 'copa' ->> 'vagasIA' in ('serie_a', 'mistura', 'sorteio')
-    and config -> 'copa' ->> 'estadioFinal' in ('maracana', 'mineirao', 'arenaMrv', 'saoJanuario', 'oba', 'neoQuimica', 'morumbis'))));
+    and config -> 'copa' ->> 'estadioFinal' in ('maracana', 'mineirao', 'arenaMrv', 'saoJanuario', 'oba', 'neoQuimica', 'morumbis')))
+  -- Duracao real dos jogos oficiais (2026-12-25, lib/duracaoPartida.ts): opcional (ligas antigas usam o padrao)
+  and (not (config ? 'duracao') or (
+    jsonb_typeof(config -> 'duracao') = 'object'
+    and jsonb_typeof(config -> 'duracao' -> 'bot') = 'number'
+    and jsonb_typeof(config -> 'duracao' -> 'amigos') = 'number'
+    and config -> 'duracao' ->> 'bot' in ('2', '3', '4', '5')
+    and config -> 'duracao' ->> 'amigos' in ('4', '5', '6', '7'))));
 alter table public.partidas drop constraint if exists partidas_fase_valida;
 alter table public.partidas add constraint partidas_fase_valida check (fase in ('pontos_corridos', 'segunda_fase', 'semifinal', 'final',
   'grupos', 'oitavas', 'quartas', 'semifinal_unica', 'final_unica'));

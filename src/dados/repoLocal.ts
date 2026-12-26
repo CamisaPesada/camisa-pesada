@@ -7,6 +7,7 @@ import * as mercadoAberto from './mercadoAbertoLocal'
 import type { PropostaTroca } from '../lib/mercadoAberto'
 import { edicaoLivre, escudoValido, mudouDeCidade, normalizarIdentidade, problemaNaIdentidade, situacaoEdicao } from '../lib/identidadeClube'
 import { montarLigaReal } from '../lib/ligaReal'
+import { duracaoNoConfig } from '../lib/duracaoPartida'
 import { MSG_COPA_SEM_FINANCAS, divisaoDeEntrada, montarCopaReal } from '../lib/copa'
 import { hashSeed, novaSeedAleatoria } from '../lib/prng'
 import { MSG_CODIGO, MSG_CRIADOR_NAO_SAI, MSG_SEM_CLUBE, MSG_SO_CRIADOR, codigoConfere, saidaDaLiga } from '../lib/saidaLiga'
@@ -269,6 +270,7 @@ export function criarRepoLocal(): Repositorio {
         orcamentoInicial: dados.orcamentoInicial,
         modo: dados.modo,
         copa: dados.modo === 'copa' ? dados.copa : null,
+        duracao: duracaoNoConfig(dados.duracao),
         status: 'lobby',
         temporadaAtual: 1,
         rodadaAtual: 0,

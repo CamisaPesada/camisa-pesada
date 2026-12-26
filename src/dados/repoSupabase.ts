@@ -4,6 +4,7 @@ import type { PostgrestError } from '@supabase/supabase-js'
 import { LISTA_NIVEIS_PENEIRA, type CartaPeneira, type NivelPeneira, type PeneiraDoClube, type PropostaTroca } from '../lib/mercadoAberto'
 import { montarLigaReal } from '../lib/ligaReal'
 import { lerModoDaLiga, montarCopaReal } from '../lib/copa'
+import { duracaoNoConfig, lerDuracao } from '../lib/duracaoPartida'
 import { lerGols } from '../lib/temporada/classificacao'
 import { novaSeedAleatoria } from '../lib/prng'
 import type {
@@ -185,6 +186,7 @@ function ligaDoBanco(l: LinhaLiga): LigaResumo {
     formato: l.formato,
     orcamentoInicial: Number(l.orcamento_inicial),
     ...lerModoDaLiga(l.config),
+    duracao: lerDuracao(l.config),
     status: l.status,
     temporadaAtual: l.temporada_atual,
     rodadaAtual: l.rodada_atual,
@@ -588,7 +590,7 @@ export function criarRepoSupabase(): Repositorio {
             formato: dados.formato,
             orcamento_inicial: dados.orcamentoInicial,
             seed,
-            config: dados.modo === 'copa' && dados.copa ? { modo: 'copa', copa: dados.copa } : { modo: 'carreira' },
+            config: { ...(dados.modo === 'copa' && dados.copa ? { modo: 'copa', copa: dados.copa } : { modo: 'carreira' }), duracao: duracaoNoConfig(dados.duracao) },
           })
           .select('*')
           .single()

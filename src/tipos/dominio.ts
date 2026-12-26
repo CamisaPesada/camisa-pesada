@@ -21,6 +21,14 @@ export type EstadioEspecial = 'maracana' | 'mineirao' | 'arenaMrv' | 'saoJanuari
 export type TamanhoCopa = 8 | 16 | 32
 /** Quem completa as vagas da copa: os mais fortes, um terco de cada Serie ou sorteio. */
 export type VagasIACopa = 'serie_a' | 'mistura' | 'sorteio'
+/** Minutos de relogio dos jogos oficiais (regras em lib/duracaoPartida.ts). */
+export interface DuracaoPartida {
+  /** Jogo oficial contra a IA: 2 a 5. */
+  bot: number
+  /** Jogo entre dois tecnicos: 4 a 7. */
+  amigos: number
+}
+
 export interface ConfigCopa {
   tamanho: TamanhoCopa
   vagasIA: VagasIACopa
@@ -106,6 +114,8 @@ export interface Liga {
   modo: ModoLiga
   /** So na Copa Relampago (lerConfigCopa em lib/copa.ts). */
   copa: ConfigCopa | null
+  /** Minutos de relogio dos jogos oficiais (ligas.config.duracao; ligas antigas sem o campo usam o padrao: duracaoDaLiga). */
+  duracao?: DuracaoPartida
   status: StatusLiga
   temporadaAtual: number
   rodadaAtual: number
@@ -432,6 +442,7 @@ export interface NovaLiga {
   orcamentoInicial: number
   modo: ModoLiga
   copa: ConfigCopa | null
+  duracao: DuracaoPartida
 }
 
 /** Dados que o tecnico informa ao assumir uma vaga no lobby. */

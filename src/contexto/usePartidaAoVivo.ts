@@ -13,6 +13,7 @@ import type { Repositorio } from '../dados/repositorio'
 import type { Acao, Comando, ContextoPartida, Evento, Lado, TimePartida } from '../lib/motor/tipos'
 import { Transmissao, type EstadoDosTimes, type Fotografia, type InfoJogador, type QuadroTransmissao } from '../lib/transmissao/coreografia'
 import { MediaDePosicoes } from '../lib/transmissao/radar'
+import { RITMO_DA_LIGA, ritmoDaLiga, type RelogioDaLiga } from '../lib/duracaoPartida'
 import { gritoDoComando } from '../lib/transmissao/grito'
 
 /** Multiplicador do tempo da transmissao (0 = pausado). Turbo (16x) e para quem so quer o resultado. */
@@ -131,6 +132,8 @@ export interface PartidaAoVivo {
   comandos: () => ReadonlyArray<{ passo: number; comando: Comando }>
   /** So no jogo ao vivo entre amigos. */
   sincronia: EstadoDaSincronia | null
+  /** Jogo oficial com a duracao da liga: o ritmo e calculado (so Pausar muda alguma coisa). */
+  ritmoDaLiga: boolean
 }
 
 /**
@@ -141,6 +144,8 @@ export interface PartidaAoVivo {
  * `aoPassar` e chamado logo depois de cada passo do motor (a tela mostra a revelacao do penalti).
  * `sincronia` liga o jogo ao vivo entre amigos (lib/motor/sincronia.ts): cada passo so e jogado quando
  * os dois tecnicos fecharam aquele lance no banco, com as ordens dos dois na ordem do banco.
+ * `duracaoSeg` (jogo oficial da liga) faz o jogo durar isso no relogio: o ritmo e recalculado a cada
+ * minuto (lib/duracaoPartida.ts); pausa, vestiario, decisoes e penaltis nao contam.
  */
 export function usePartidaAoVivo(
   times: [TimePartida, TimePartida],
@@ -152,6 +157,7 @@ export function usePartidaAoVivo(
   congelado = false,
   aoPassar?: (novos: readonly Evento[]) => void,
   sincronia?: OpcoesSincronia,
+  duracaoSeg: number | null = null,
 ): PartidaAoVivo {
   // O motor e a transmissao nascem uma vez por jogo (a tela e recriada por key quando o jogo muda)
   const [inicial] = useState(() => {
@@ -202,6 +208,19 @@ export function usePartidaAoVivo(
   const golRepetido = useRef(true)
   const [temReplay, setTemReplay] = useState(false)
   const [posicoes] = useState(() => new MediaDePosicoes())
+  // Relogio da duracao da liga. Na tela o jogo continua com 2 tempos de 45' e acrescimos; a conta usa os
+  // minutos jogados de verdade (no acrescimo o motor segura o 45'/90' e soma o +1, +2 a parte).
+  // Depois do F5 o jogo continua como se estivesse no horario.
+  const [relogioInicial] = useState(() => {
+    if (duracaoSeg === null) return null
+    const e = inicial.motor.estado()
+    const jogados = Math.min(RITMO_DA_LIGA.minutosDoJogo, e.minuto + e.acrescimo)
+    const r: RelogioDaLiga = { alvo: duracaoSeg, decorrido: (duracaoSeg * jogados) / RITMO_DA_LIGA.minutosDoJogo, animacao1x: jogados * RITMO_DA_LIGA.segundos1xPorMinuto }
+    return { relogio: r, jogados, ritmo: ritmoDaLiga(r, jogados) }
+  })
+  const relogio = useRef<RelogioDaLiga | null>(relogioInicial?.relogio ?? null)
+  const minutosJogados = useRef(relogioInicial?.jogados ?? 0)
+  const ritmoAtual = useRef(relogioInicial?.ritmo ?? 1)
   // Numeros de antes do lance: enquanto a animacao nao chega no fim, o painel e o Stats nao contam o futuro
   const [antes, setAntes] = useState<NumerosDoJogo | null>(null)
   const desenhoRef = useRef<((q: QuadroTransmissao, dt: number) => void) | null>(null)
@@ -267,7 +286,12 @@ export function usePartidaAoVivo(
     if (m.terminou()) return
     const foto = tv.fotografia()
     setAntes({ stats: m.estatisticas(), emCampo: [[...m.emCampo(0)], [...m.emCampo(1)]] })
+    const faseAntes = m.estado().fase
     const novos = m.avancar()
+    if (relogio.current) {
+      if (faseAntes === 'primeiro_tempo' || faseAntes === 'segundo_tempo') minutosJogados.current++
+      ritmoAtual.current = ritmoDaLiga(relogio.current, minutosJogados.current)
+    }
     const estado = estadoDosTimes(m)
     const roteiro = m.roteiro()
     tv.carregar(roteiro, estado)
@@ -500,9 +524,23 @@ export function usePartidaAoVivo(
       const v = vivo.current
       // Le o replay pela ref (o estado do React so chega no proximo render)
       const repetindo = retorno.current !== null
-      // O replay roda mesmo com o jogo pausado (no ritmo 1x); a janela de trocas congela tudo
-      const ritmo = repetindo ? Math.max(1, v.velocidade) : v.velocidade
+      // O replay roda mesmo com o jogo pausado (no ritmo 1x); a janela de trocas congela tudo.
+      // Na duracao da liga o ritmo vem do relogio (penaltis e prorrogacao em 2x, fora da conta).
+      const rel = relogio.current
+      const fase = rel ? m.estado().fase : null
+      const noRelogio = rel !== null && (fase === 'primeiro_tempo' || fase === 'segundo_tempo')
+      const ritmoLiga = noRelogio ? ritmoAtual.current : 2
+      const ritmo = rel
+        ? repetindo
+          ? RITMO_DA_LIGA.ritmoDoReplay
+          : v.velocidade === 0 ? 0 : ritmoLiga
+        : repetindo ? Math.max(1, v.velocidade) : v.velocidade
       const parado = ritmo === 0 || v.congelado
+      // So conta no relogio o tempo com a bola rolando na tela (ou o replay)
+      if (rel && noRelogio && !parado && (repetindo || !tv.terminou())) {
+        rel.decorrido += real
+        if (!repetindo) rel.animacao1x += real * ritmo
+      }
       let resta = parado ? 0 : real * ritmo
       while (resta > 1e-6) {
         const passo = Math.min(PASSO_COREOGRAFIA, resta)
@@ -572,7 +610,7 @@ export function usePartidaAoVivo(
     [aoVivo],
   )
   const estadoDaSincronia: EstadoDaSincronia | null = sincronia ? { ...estadoSinc, voltarAoComando } : null
-  return { numeros, motor, versao, velocidade, mudarVelocidade: setVelocidade, comandar, avancar, ultimos, revelados, emLance, emReplay, replay, temReplay, tv, desenhoRef, posicoes, comandos, sincronia: estadoDaSincronia }
+  return { numeros, motor, versao, velocidade, mudarVelocidade: setVelocidade, comandar, avancar, ultimos, revelados, emLance, emReplay, replay, temReplay, tv, desenhoRef, posicoes, comandos, sincronia: estadoDaSincronia, ritmoDaLiga: duracaoSeg !== null }
 }
 
 /** Versao do jogo deste navegador (os dois tecnicos precisam da mesma para o jogo ser igual). */

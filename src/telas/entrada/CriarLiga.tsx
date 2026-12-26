@@ -23,6 +23,7 @@ import {
 } from '../../lib/copa'
 import { CLUBES_POR_DIVISAO, SERIE_C, TOTAL_CLUBES, rodadasPrimeiraFase } from '../../lib/divisoes'
 import { ORCAMENTO_PADRAO } from '../../lib/economia'
+import { DURACAO_PADRAO, LIMITES_DURACAO, type DuracaoPartida } from '../../lib/duracaoPartida'
 import { ESTADIOS_ESPECIAIS, NOME_ESTADIO_ESPECIAL } from '../../lib/estadio/clubesReais'
 import { formatarDinheiro } from '../../lib/formatacao'
 import { montarLigaReal } from '../../lib/ligaReal'
@@ -255,6 +256,32 @@ function RegrasCarreira({ formato, setFormato, orcamento, setOrcamento }: { form
   )
 }
 
+/** Duracao real dos jogos oficiais (pedido do dono em 2026-12-25): contra a IA de 2 a 5 min, entre amigos de 4 a 7. */
+function DuracaoDosJogos({ duracao, setDuracao }: { duracao: DuracaoPartida; setDuracao: (d: DuracaoPartida) => void }) {
+  const faixa = (min: number, max: number) => Array.from({ length: max - min + 1 }, (_, i) => min + i)
+  const linha = (chave: keyof DuracaoPartida, titulo: string, dica: string) => (
+    <div className="mb-3" role="group" aria-label={titulo}>
+      <span className="block font-texto text-[14px] font-extrabold">{titulo}</span>
+      <span className="mb-1 block font-texto text-[12px] text-apagado">{dica}</span>
+      <div className="grid grid-cols-4 gap-2">
+        {faixa(LIMITES_DURACAO[chave].min, LIMITES_DURACAO[chave].max).map((m) => (
+          <Opcao key={m} ativo={duracao[chave] === m} onClick={() => setDuracao({ ...duracao, [chave]: m })}>
+            {m} min
+          </Opcao>
+        ))}
+      </div>
+    </div>
+  )
+  return (
+    <>
+      <span className="rotulo-pixel">Duração real de cada jogo</span>
+      {linha('bot', 'Você contra a IA', 'O jogo dura isso no relógio; só dá para pausar.')}
+      {linha('amigos', 'Amigo contra amigo', 'Os dois veem o jogo no mesmo ritmo, sem pausa.')}
+      <p className="mb-5 font-texto text-[12px] text-apagado">O vestiário, os pênaltis e as decisões no meio do jogo não contam no tempo. O amistoso continua com as velocidades de sempre.</p>
+    </>
+  )
+}
+
 /** Forca dos clubes reais (para o orcamento recomendado da copa), carregada uma vez. */
 function useCandidatosDaCopa() {
   const [candidatos, setCandidatos] = useState<Array<{ id: string; divisao: 'A' | 'B' | 'C'; forca: number }> | null>(null)
@@ -376,6 +403,7 @@ export function ModalCriarLiga({ aberto, aoFechar }: { aberto: boolean; aoFechar
   const [orcamento, setOrcamento] = useState(ORCAMENTO_PADRAO)
   const [orcamentoCopa, setOrcamentoCopa] = useState<number | null>(null)
   const [copa, setCopa] = useState<ConfigCopa>(CONFIG_COPA_PADRAO)
+  const [duracao, setDuracao] = useState<DuracaoPartida>(DURACAO_PADRAO)
   const [criando, setCriando] = useState(false)
 
   const escolherModo = (m: ModoLiga) => {
@@ -390,8 +418,8 @@ export function ModalCriarLiga({ aberto, aoFechar }: { aberto: boolean; aoFechar
     if (modo === 'copa' && orcamentoCopa === null) return avisar('Espere o orçamento ser calculado.', 'erro')
     const dados: NovaLiga =
       modo === 'copa'
-        ? { nome: nome.trim(), formato: 'turno_unico', orcamentoInicial: orcamentoCopa ?? ORCAMENTO_PADRAO, modo: 'copa', copa }
-        : { nome: nome.trim(), formato, orcamentoInicial: orcamento, modo: 'carreira', copa: null }
+        ? { nome: nome.trim(), formato: 'turno_unico', orcamentoInicial: orcamentoCopa ?? ORCAMENTO_PADRAO, modo: 'copa', copa, duracao }
+        : { nome: nome.trim(), formato, orcamentoInicial: orcamento, modo: 'carreira', copa: null, duracao }
     setCriando(true)
     try {
       const liga = await repo.criarLiga(perfil, dados)
@@ -429,6 +457,7 @@ export function ModalCriarLiga({ aberto, aoFechar }: { aberto: boolean; aoFechar
           ) : (
             <RegrasCarreira formato={formato} setFormato={setFormato} orcamento={orcamento} setOrcamento={setOrcamento} />
           )}
+          <DuracaoDosJogos duracao={duracao} setDuracao={setDuracao} />
           <div className="flex gap-3">
             <button type="button" className="botao-pixel fantasma" onClick={() => setPasso(1)}>
               <ArrowLeft size={16} strokeWidth={3} /> Voltar
