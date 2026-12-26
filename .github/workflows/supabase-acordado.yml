@@ -1,0 +1,69 @@
+# Mantem o Supabase acordado (pedido do dono em 2026-12-25, depois da auditoria final): no plano gratuito o
+# projeto pausa depois de 7 dias sem nenhum uso e o jogo para de responder ate alguem clicar em "Restore".
+# Duas vezes por semana (e quando o dono quiser, pelo botao "Run workflow") esta automacao pede ao banco de
+# Producao e ao de TESTE a lista de ligas com a chave publica anon (a mesma que ja esta no site). A chave anon nao
+# le tabela nenhuma (regras de seguranca), entao o Postgres responde "permissao negada" (42501): essa resposta vem
+# do proprio banco e prova que ele esta acordado. Nao grava nada, nao le dado nenhum e nao usa a chave secreta. As chaves vem da propria Vercel (mesmo segredo VERCEL_TOKEN da
+# publicacao), entao nao ha segredo novo para configurar.
+name: Supabase acordado
+
+on:
+  schedule:
+    # Segunda e quinta as 06:17 (UTC): duas leituras por semana deixam folga se uma falhar
+    - cron: '17 6 * * 1,4'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  cutucar:
+    name: Leitura simples no banco (${{ matrix.ambiente }})
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    strategy:
+      fail-fast: false
+      matrix:
+        ambiente: [production, preview]
+    env:
+      VERCEL_TOKEN: ${{ secrets.VERCEL_TOKEN }}
+      VERCEL_TELEMETRY_DISABLED: '1'
+      AMBIENTE: ${{ matrix.ambiente }}
+    steps:
+      - name: Conferir a chave da Vercel
+        run: |
+          if [ -z "$VERCEL_TOKEN" ]; then
+            echo "::error::Falta o segredo VERCEL_TOKEN (GitHub > Settings > Secrets and variables > Actions)."
+            exit 1
+          fi
+      - run: npm install --global vercel@69.1.0
+      - name: Baixar o endereco e a chave publica do Supabase (${{ matrix.ambiente }})
+        run: |
+          vercel link --yes --project camisa-pesada --token "$VERCEL_TOKEN" > /dev/null
+          vercel env pull ".env.$AMBIENTE" --yes --environment="$AMBIENTE" --token "$VERCEL_TOKEN" > /dev/null
+      - name: Cutucar o banco (sem ler nem gravar dado nenhum)
+        run: |
+          set -a; . ".env.$AMBIENTE"; set +a
+          if [ -z "${VITE_SUPABASE_URL:-}" ] || [ -z "${VITE_SUPABASE_ANON_KEY:-}" ]; then
+            if [ "$AMBIENTE" = "production" ]; then
+              echo "::error::A Producao esta sem VITE_SUPABASE_URL/VITE_SUPABASE_ANON_KEY na Vercel."
+              exit 1
+            fi
+            echo "::warning::O ambiente de TESTE (Previa) nao tem as chaves do Supabase na Vercel: nada a cutucar."
+            exit 0
+          fi
+          echo "::add-mask::$VITE_SUPABASE_ANON_KEY"
+          for tentativa in 1 2 3 4; do
+            CODIGO=$(curl -s -o resposta.json -w '%{http_code}' --max-time 30 \
+              -H "apikey: $VITE_SUPABASE_ANON_KEY" -H "Authorization: Bearer $VITE_SUPABASE_ANON_KEY" \
+              "$VITE_SUPABASE_URL/rest/v1/ligas?select=id&limit=1" || echo 000)
+            # 200 (lista) ou 401/403 com o codigo 42501 do Postgres: o banco respondeu
+            if [ "$CODIGO" = "200" ] || { { [ "$CODIGO" = "401" ] || [ "$CODIGO" = "403" ]; } && grep -q '42501' resposta.json; }; then
+              echo "### Supabase ($AMBIENTE) respondeu: acordado." >> "$GITHUB_STEP_SUMMARY"
+              exit 0
+            fi
+            echo "Tentativa $tentativa: o Supabase respondeu $CODIGO ($(head -c 200 resposta.json 2>/dev/null)). Nova tentativa em 30 s."
+            sleep 30
+          done
+          echo "::error::O Supabase ($AMBIENTE) nao respondeu. Se o projeto pausou, abra o painel do Supabase e clique em Restore."
+          exit 1

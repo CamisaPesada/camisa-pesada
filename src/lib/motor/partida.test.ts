@@ -435,3 +435,27 @@ describe('Marcacao individual (Prancheta ao vivo)', { timeout: 300_000 }, () => 
     expect(junto.cartMarc).toBeGreaterThan(individual.cartMarc)
   })
 })
+
+describe('gramado e mando', { timeout: 300_000 }, () => {
+  // Revisao de 2026-12-25 (auditoria final): o campo ruim vale igual para os dois e so o tapete (nivel 4+)
+  // favorece o dono; antes o gramado 1 dava MAIS vantagem em casa que o 5 e a obra perdia o sentido.
+  const pontosEmCasa = (gramado: number, jogos: number) => {
+    let pts = 0
+    for (let s = 0; s < jogos; s++) {
+      const casa = timeDeTeste(`G${String.fromCharCode(65 + (s % 8))}G`, 65)
+      const fora = timeDeTeste(`H${String.fromCharCode(65 + ((s * 3) % 8))}H`, 65)
+      const r = simularPartida([casa, fora], contextoDeTeste(91000 + s, { gramado }))
+      pts += r.vencedor === 0 ? 3 : r.vencedor === null ? 1 : 0
+    }
+    return pts / jogos
+  }
+  it('o tapete da mais vantagem ao dono que o campo esburacado', () => {
+    const n = 1500
+    const [g1, g3, g5] = [1, 3, 5].map((g) => pontosEmCasa(g, n))
+    const resumo = `pontos em casa: gramado 1 ${g1.toFixed(3)} | 3 ${g3.toFixed(3)} | 5 ${g5.toFixed(3)}`
+    expect(g5, resumo).toBeGreaterThan(g1 + 0.02)
+    expect(g5, resumo).toBeGreaterThan(g3)
+    // Campo ruim: igual para os dois, a vantagem em casa fica perto da do campo neutro
+    expect(Math.abs(g1 - g3), resumo).toBeLessThan(0.06)
+  })
+})

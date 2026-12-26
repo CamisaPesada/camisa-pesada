@@ -549,8 +549,8 @@ export function ManualCartola() {
                 </li>
                 <li>
                   <span className="text-celeste">Gramado:</span> níveis 1-2 esburacados (jogo físico, risco de lesão
-                  dobrado); nível 5 tapete (bônus em passe e controle). O dono da casa conhece o próprio campo: sofre só
-                  metade do gramado ruim, e o visitante aproveita só metade do tapete.
+                  dobrado), igual para os dois times; níveis 4-5 tapete (bônus em passe e controle) só para o dono da casa,
+                  que conhece o próprio campo. Em campo neutro vale igual.
                 </li>
                 <li>
                   <span className="text-celeste">CT & DM:</span> recupera energia mais rápido e encurta lesões.
