@@ -6,9 +6,9 @@ import { MSG_ARQ_CLUBE, problemaNoArquetipo } from '../lib/arquetipos'
 import * as mercadoAberto from './mercadoAbertoLocal'
 import type { PropostaTroca } from '../lib/mercadoAberto'
 import { edicaoLivre, escudoValido, mudouDeCidade, normalizarIdentidade, problemaNaIdentidade, situacaoEdicao } from '../lib/identidadeClube'
-import { montarLigaReal } from '../lib/ligaReal'
+import { ligaRealParaCriar } from '../lib/ligaPrecificada'
 import { duracaoNoConfig } from '../lib/duracaoPartida'
-import { MSG_COPA_SEM_FINANCAS, divisaoDeEntrada, montarCopaReal } from '../lib/copa'
+import { MSG_COPA_SEM_FINANCAS, divisaoDeEntrada } from '../lib/copa'
 import { hashSeed, novaSeedAleatoria } from '../lib/prng'
 import { MSG_CODIGO, MSG_CRIADOR_NAO_SAI, MSG_SEM_CLUBE, MSG_SO_CRIADOR, codigoConfere, saidaDaLiga } from '../lib/saidaLiga'
 import { MAX_PATROCINIO, lerUniforme } from '../lib/uniforme'
@@ -277,9 +277,9 @@ export function criarRepoLocal(): Repositorio {
         seed,
         criadoEm: new Date().toISOString(),
       }
-      // Passo 5: os 64 clubes brasileiros reais e os seus elencos (Secao 9 do CLAUDE.md)
-      let real = montarLigaReal(await carregarBanco())
-      if (liga.modo === 'copa' && liga.copa) real = montarCopaReal(real, liga.copa, seed)
+      // Passo 5: os 64 clubes brasileiros reais e os seus elencos, com o preco da liga (Secao 9 do CLAUDE.md)
+      const { real, noticia } = ligaRealParaCriar(await carregarBanco(), seed, liga.modo === 'copa' ? liga.copa : null)
+      liga.noticia = noticia
       const clubes: Clube[] = real.clubes.map((c) => ({
         ...c,
         id: gerarId(),
