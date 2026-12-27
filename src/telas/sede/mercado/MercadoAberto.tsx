@@ -38,6 +38,7 @@ import { som } from '../../../lib/som'
 import { NOME_POSICAO, POSICOES, type Clube, type ClubeDaLiga, type Jogador, type LigaResumo, type Posicao } from '../../../tipos/dominio'
 import { LeilaoDivida } from './LeilaoDivida'
 import { VaiEVemIA } from './VaiEVemIA'
+import { MercadoMundial } from './MercadoMundial'
 import { PosicaoComLado } from '../../../componentes/SeloLado'
 import { TracosNaLista } from '../../../componentes/SeloTracos'
 import { jogosNoClubeAtual, visaoDosTracos } from '../../../lib/tracos'
@@ -162,7 +163,10 @@ function Contratar({ liga, clube, jogadores, clubesPorId, emLeilao, enviando, pe
   const { repo } = useJogo()
   const [posicao, setPosicao] = useState<Posicao | 'TODOS'>('TODOS')
   const [busca, setBusca] = useState('')
-  const [origem, setOrigem] = useState<'livres' | 'ia'>('livres')
+  const [origem, setOrigem] = useState<'livres' | 'ia' | 'mundo'>('livres')
+  // Lista de um clube so (o clube de fora que acabou de chegar pelo mercado mundial)
+  const [doClube, setDoClube] = useState<string | null>(null)
+  const mundial = !!liga.copas && liga.modo !== 'copa'
   const [aberto, setAberto] = useState<string | null>(null)
   // Propostas e pechinchas desta rodada (o pedido mostrado e o mesmo que o banco cobra)
   const [conversas, setConversas] = useState<readonly NegociacaoDoJogador[]>([])
@@ -182,7 +186,7 @@ function Contratar({ liga, clube, jogadores, clubesPorId, emLeilao, enviando, pe
     return m
   }, [jogadores])
   const lista = jogadores
-    .filter((j) => (origem === 'livres' ? j.clubeId === null && !emLeilao.has(j.id) : !!j.clubeId && !clubesPorId.get(j.clubeId)?.donoId))
+    .filter((j) => (origem === 'livres' ? j.clubeId === null && !emLeilao.has(j.id) : !!j.clubeId && !clubesPorId.get(j.clubeId)?.donoId && (!doClube || j.clubeId === doClube)))
     .filter((j) => (posicao === 'TODOS' || j.posicao === posicao) && j.nome.toLowerCase().includes(busca.trim().toLowerCase()))
     .sort((a, b) => b.overall - a.overall)
     .slice(0, 40)
@@ -195,19 +199,44 @@ function Contratar({ liga, clube, jogadores, clubesPorId, emLeilao, enviando, pe
         <button type="button" className="aba-pixel" aria-pressed={origem === 'ia'} onClick={() => setOrigem('ia')}>
           Clubes da IA (negociável)
         </button>
-        <select className="campo-pixel !w-auto !py-1" value={posicao} onChange={(e) => setPosicao(e.target.value as Posicao | 'TODOS')} aria-label="Posição">
-          <option value="TODOS">Todas as posições</option>
-          {POSICOES.map((p) => (
-            <option key={p} value={p}>
-              {NOME_POSICAO[p]}
-            </option>
-          ))}
-        </select>
-        <label className="flex items-center gap-1">
-          <Search size={14} />
-          <input className="campo-pixel !w-40 !py-1" placeholder="Nome" value={busca} onChange={(e) => setBusca(e.target.value)} aria-label="Buscar por nome" />
-        </label>
+        {mundial && (
+          <button type="button" className="aba-pixel" aria-pressed={origem === 'mundo'} onClick={() => setOrigem('mundo')}>
+            Mercado mundial
+          </button>
+        )}
+        {origem === 'ia' && doClube && (
+          <button type="button" className="selo-pixel !bg-ouro-vivo !text-sombra" onClick={() => setDoClube(null)} aria-label="Mostrar todos os clubes da IA">
+            Só {clubesPorId.get(doClube)?.nome ?? 'o clube'} ✕
+          </button>
+        )}
+        {origem !== 'mundo' && (
+          <>
+            <select className="campo-pixel !w-auto !py-1" value={posicao} onChange={(e) => setPosicao(e.target.value as Posicao | 'TODOS')} aria-label="Posição">
+              <option value="TODOS">Todas as posições</option>
+              {POSICOES.map((p) => (
+                <option key={p} value={p}>
+                  {NOME_POSICAO[p]}
+                </option>
+              ))}
+            </select>
+            <label className="flex items-center gap-1">
+              <Search size={14} />
+              <input className="campo-pixel !w-40 !py-1" placeholder="Nome" value={busca} onChange={(e) => setBusca(e.target.value)} aria-label="Buscar por nome" />
+            </label>
+          </>
+        )}
       </div>
+      {origem === 'mundo' ? (
+        <MercadoMundial
+          liga={liga}
+          clubes={[...clubesPorId.values()]}
+          verElenco={(id) => {
+            setDoClube(id)
+            setOrigem('ia')
+          }}
+        />
+      ) : (
+      <>
       <p className="font-texto text-[12px] text-apagado">
         {origem === 'ia'
           ? 'O clube da IA pede pela necessidade: o último da posição sai caro, quem sobra sai barato. Dá para fazer proposta (até 3 por rodada) e pechinchar no d100. Só vende se continuar com 18 e os mínimos; craque da Série A pode recusar divisão menor ou pedir salário dobrado.'
@@ -272,6 +301,8 @@ function Contratar({ liga, clube, jogadores, clubesPorId, emLeilao, enviando, pe
             )
           })}
         </ul>
+      )}
+      </>
       )}
     </div>
   )

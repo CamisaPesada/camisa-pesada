@@ -774,3 +774,8 @@
 * Sintoma: na temporada 2 das copas, as vagas da Libertadores pela Serie A da temporada 1 sairiam erradas: quem caiu sumia da tabela de 2026 e quem subiu aparecia nela com zero pontos.
 * Causa Raiz: `temporada_tabela` em pontos corridos escolhia os clubes pela divisao ATUAL (`clubes.divisao`), certo so durante a propria temporada; depois da virada a tabela de uma temporada passada era montada com o elenco de clubes da nova.
 * Regra Preventiva: tabela de pontos corridos lista quem tem jogo daquela divisao naquela temporada (a divisao atual so quando ainda nao ha calendario); toda regra que olha uma temporada passada e testada depois da virada (`teste_copas.sql`, parte 3).
+
+### [2026-12-27] - Telas da liga contavam as rodadas como se nao houvesse copa
+* Sintoma: com as copas no calendario, "Resultados da rodada" da Serie A mostrava rodadas vazias (a 3, a 6, a 9... sao de copa) e "de 55", e o card da rodada dizia "Rodada 9 de 55 da Serie A" numa rodada de Copa do Brasil.
+* Causa Raiz: as telas usavam o numero da rodada do ano como se fosse a rodada da Serie (`ultimaRodada` e setas de +1/-1), um calculo que so valia enquanto cada rodada do ano tinha jogo de todas as Series.
+* Regra Preventiva: rodada do ano (calendario, com as copas) e rodada do torneio sao coisas diferentes. Para listar/navegar jogos de um torneio, use as rodadas que TEM jogo dele (`new Set(partidas.filter(divisao).map(rodada))`) e numere pelo indice; para "Rodada X de N" com as copas use `rodadasDoAno` e `copaDaRodada` de `lib/competicoes.ts`.

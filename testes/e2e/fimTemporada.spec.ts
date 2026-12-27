@@ -7,14 +7,20 @@ async function captura(page: Page, nome: string) {
   if (PASTA) await page.screenshot({ path: `${PASTA}/${nome}.png`, fullPage: true })
 }
 
-/** Atalho do teste (modo local): o Mercado acabou e o campeonato comeca (o calendario nasce na hora). */
+/**
+ * Atalho do teste (modo local): o Mercado acabou e o campeonato comeca (o calendario nasce na hora).
+ * Liga sem as copas da Carreira: o atalho da rodada 23 conta as rodadas das Series (a temporada
+ * inteira com as copas e a virada esta em src/dados/copasLocal.test.ts).
+ */
 async function comecarTemporada(page: Page) {
   await page.evaluate(() => {
     const chave = 'camisapesada_local_v2'
     const banco = JSON.parse(localStorage.getItem(chave) ?? '{}')
     const sessao = sessionStorage.getItem('camisapesada_local_sessao')
     const clube = banco.clubes.find((c: { donoId: string | null }) => c.donoId === sessao)
-    banco.ligas.find((l: { id: string }) => l.id === clube.ligaId).status = 'temporada'
+    const liga = banco.ligas.find((l: { id: string }) => l.id === clube.ligaId)
+    liga.status = 'temporada'
+    liga.copas = false
     localStorage.setItem(chave, JSON.stringify(banco))
   })
   await page.reload()

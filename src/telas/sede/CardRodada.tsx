@@ -13,7 +13,7 @@ import { navegar } from '../../lib/rota'
 import { som } from '../../lib/som'
 import { jogoDeIda, rotuloDoJogo } from '../../lib/temporada/fases'
 import { ehFaseDaCopa, mandanteNaFinal } from '../../lib/copa'
-import { sedeNeutraDoJogo } from '../../lib/competicoes'
+import { copaDaRodada, rodadasDoAno, sedeNeutraDoJogo } from '../../lib/competicoes'
 import { proximoJogo, tipoDeJogo, ultimaRodada } from '../../lib/temporada/rodada'
 import type { Clube, ClubeDaLiga, LigaResumo, Partida } from '../../tipos/dominio'
 import { PainelPreJogo } from './PainelPreJogo'
@@ -124,7 +124,9 @@ export function CardRodada({ clube, liga, clubes, partidas, rodada, souCriador, 
   const ultimoMeu = partidas
     .filter((p) => p.status === 'encerrada' && (p.mandanteId === clube.id || p.visitanteId === clube.id))
     .sort((a, b) => b.rodada - a.rodada)[0]
-  const total = ultimaRodada(partidas, clube.divisao)
+  // Com as copas, as rodadas sao as do calendario do ano (as das Series e as de copa)
+  const total = liga.copas ? rodadasDoAno(liga.formato, true) : ultimaRodada(partidas, clube.divisao)
+  const rodadaDeCopa = liga.copas ? copaDaRodada(liga.rodadaAtual, liga.formato, true) : null
   const abrirJogo = async (p: Partida) => {
     som.confirmar()
     if (await largar()) navegar({ tela: 'jogo', ligaId: liga.id, partidaId: p.id })
@@ -261,7 +263,11 @@ export function CardRodada({ clube, liga, clubes, partidas, rodada, souCriador, 
     <section className="caixa-rpg space-y-3" aria-label="Próximo jogo">
       <h3 className="titulo-pixel flex flex-wrap items-center gap-2 text-[20px] text-ouro">
         <CalendarDays size={14} /> Rodada {Math.min(liga.rodadaAtual, Math.max(total, 1))}
-        {total > 0 && <span className="font-texto text-[13px] text-apagado">{liga.copa ? 'da copa' : `de ${total} da Série ${clube.divisao}`}</span>}
+        {total > 0 && (
+          <span className="font-texto text-[13px] text-apagado">
+            {liga.copa ? 'da copa' : liga.copas ? `de ${total} do calendário${rodadaDeCopa ? ' • rodada de copa' : ''}` : `de ${total} da Série ${clube.divisao}`}
+          </span>
+        )}
       </h3>
       {corpo}
       {proximo && proximo.id !== meuJogo?.id && (

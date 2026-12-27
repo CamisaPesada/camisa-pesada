@@ -115,7 +115,7 @@ export function niveisNoBanco(
   clube: Pick<ClubeReal, 'id' | 'pais' | 'divisao' | 'estadio'>,
 ): NivelEstadio | null {
   const grupo = grupoDoClube(clube)
-  if (grupo === 'estrangeiros') return null
+  if (grupo === 'estrangeiros' || grupo === 'mundo') return null
   const daDivisao = banco.clubesDoGrupo[grupo]
   const posicao = daDivisao.findIndex((c) => c.id === clube.id)
   return niveisDoClubeReal({ id: clube.id, divisao: grupo, posicao: Math.max(0, posicao), total: daDivisao.length, capacidade: clube.estadio?.capacidade })
