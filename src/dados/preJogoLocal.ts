@@ -1,5 +1,6 @@
 // Pre-jogo RPG no MODO LOCAL de teste: espelha preparo_salvar, preparos_do_jogo e escolher_legado
 // do supabase_schema.sql (mesmas regras e mensagens), sobre o banco do navegador.
+import { divisaoDasContas, serieDoClube } from '../lib/competicoes'
 import { custoFesta, type EventoDePreJogo } from '../lib/motor/eventosEspeciais'
 import {
   distanciaKm,
@@ -49,7 +50,7 @@ export function salvarPreparoLocal(base: BaseTemporadaLocal, partidaId: string, 
     km: distanciaKm(mandante, visitante),
     rivalHumano: !!rival.donoId,
     caixa: meu.caixa,
-    divisao: p.divisao,
+    divisao: divisaoDasContas(p.divisao, serieDoClube(meu.divisao)),
     rituaisUsados: ritualUsado(base, meu.id, p.temporada, partidaId),
   })
   if (problema) throw new Error(problema)
@@ -70,7 +71,7 @@ export function responderEventoLocal(base: BaseTemporadaLocal, partidaId: string
   }
   if (evento !== 'festa_torcida' && evento !== 'churrasco') throw new Error(MSG_PRE_JOGO.eventoInvalido)
   if (evento === 'festa_torcida' && meu.id !== mandante.id) throw new Error(MSG_PRE_JOGO.festaSoMandante)
-  if (evento === 'festa_torcida' && aceito && meu.caixa < custoFesta(p.divisao)) throw new Error(MSG_PRE_JOGO.semCaixaFesta)
+  if (evento === 'festa_torcida' && aceito && meu.caixa < custoFesta(divisaoDasContas(p.divisao, serieDoClube(meu.divisao)))) throw new Error(MSG_PRE_JOGO.semCaixaFesta)
   const lista = (base.preparos ??= [])
   const atual = lista.find((x) => x.partidaId === partidaId && x.clubeId === meu.id)
   if (atual) atual.evento = { id: evento, aceito }

@@ -2,6 +2,7 @@
 // Guarda tudo no localStorage deste navegador e avisa outras abas via BroadcastChannel.
 // Cada ABA e um "amigo" diferente (sessao no sessionStorage), otimo para testar o lobby.
 // As regras espelham as funcoes RPC do supabase_schema.sql.
+import { serieDoClube } from '../lib/competicoes'
 import { MSG_ARQ_CLUBE, problemaNoArquetipo } from '../lib/arquetipos'
 import * as mercadoAberto from './mercadoAbertoLocal'
 import type { PropostaTroca } from '../lib/mercadoAberto'
@@ -610,7 +611,7 @@ export function criarRepoLocal(): Repositorio {
         const problema = problemaNoEmprestimo({
           temporadaEmAndamento: campeonatoEmAndamento(liga.status),
           caixa: clube.caixa,
-          divisao: clube.divisao,
+          divisao: serieDoClube(clube.divisao),
           emprestimo: clube.emprestimo,
           valor,
         })

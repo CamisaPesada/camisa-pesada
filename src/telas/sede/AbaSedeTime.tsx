@@ -16,7 +16,7 @@ import { UF_POR_SIGLA } from '../../lib/geografia'
 import { situacaoEdicao } from '../../lib/identidadeClube'
 import { novaSeedAleatoria } from '../../lib/prng'
 import { navegar } from '../../lib/rota'
-import { NOME_POSICAO, POSICOES, type Clube, type IdoloLegado, type Jogador, type LigaResumo, type Partida, type TipoTrofeu, type Trofeu } from '../../tipos/dominio'
+import { NOME_POSICAO, POSICOES, type Clube, type ClubeDaLiga, type IdoloLegado, type Jogador, type LigaResumo, type Partida, type TipoTrofeu, type Trofeu } from '../../tipos/dominio'
 import type { RodadaNaTela } from '../../contexto/useRodada'
 import { TacaPixel } from '../../componentes/TacaPixel'
 import { useJogo } from '../../contexto/useJogo'
@@ -26,7 +26,7 @@ import { CardRodada } from './CardRodada'
 import { CardGazeta } from './Gazeta'
 
 interface Props {
-  clube: Clube
+  clube: ClubeDaLiga
   liga: LigaResumo
   clubes: Clube[]
   elenco: Jogador[]
@@ -40,7 +40,7 @@ interface Props {
 }
 
 
-function BotaoForja({ clube, liga }: { clube: Clube; liga: LigaResumo }) {
+function BotaoForja({ clube, liga }: { clube: ClubeDaLiga; liga: LigaResumo }) {
   const situacao = situacaoEdicao(clube, liga)
   const abrir = () => navegar({ tela: 'forja', ligaId: liga.id, clubeId: clube.id })
   if (!clube.forjaConcluida) {
@@ -63,7 +63,7 @@ function BotaoForja({ clube, liga }: { clube: Clube; liga: LigaResumo }) {
   )
 }
 
-function CardIdentidade({ clube, liga }: { clube: Clube; liga: LigaResumo }) {
+function CardIdentidade({ clube, liga }: { clube: ClubeDaLiga; liga: LigaResumo }) {
   return (
     <section className="caixa-rpg flex flex-col items-center gap-3 text-center">
       <EscudoPixel escudo={clube.escudo} escala={4} titulo={`Escudo do ${clube.nome}`} />
@@ -112,7 +112,7 @@ function CardIdentidade({ clube, liga }: { clube: Clube; liga: LigaResumo }) {
   )
 }
 
-function CardProximoAdversario({ clube, liga, clubes }: { clube: Clube; liga: LigaResumo; clubes: Clube[] }) {
+function CardProximoAdversario({ clube, liga, clubes }: { clube: ClubeDaLiga; liga: LigaResumo; clubes: Clube[] }) {
   // Regra R1b: numeros de rodadas vem de src/lib/divisoes.ts (a Serie C tem 1a fase de 23 rodadas)
   const rodadas = rodadasPrimeiraFase(clube.divisao, liga.formato)
   const fase = formatoDivisao(clube.divisao) === 'serie_c_real' ? '1ª fase da ' : ''
@@ -168,7 +168,7 @@ function Prateleira({ titulo, trofeus, vazio }: { titulo: string; trofeus: reado
 }
 
 /** Camisas aposentadas e Auxiliares Tecnicos idolos (Legado de Idolos). */
-function PrateleiraIdolos({ clube, aberta }: { clube: Clube; aberta: boolean }) {
+function PrateleiraIdolos({ clube, aberta }: { clube: ClubeDaLiga; aberta: boolean }) {
   const { repo } = useJogo()
   const [idolos, setIdolos] = useState<{ ligaId: string; lista: IdoloLegado[] } | null>(null)
   useEffect(() => {
@@ -214,7 +214,7 @@ function PrateleiraIdolos({ clube, aberta }: { clube: Clube; aberta: boolean }) 
   )
 }
 
-function SalaDeTrofeus({ clube, trofeus }: { clube: Clube; trofeus: readonly Trofeu[] }) {
+function SalaDeTrofeus({ clube, trofeus }: { clube: ClubeDaLiga; trofeus: readonly Trofeu[] }) {
   const [aberta, setAberta] = useState(false)
   const meus = trofeus
     .filter((t) => t.clubeId === clube.id)
@@ -244,7 +244,7 @@ function SalaDeTrofeus({ clube, trofeus }: { clube: Clube; trofeus: readonly Tro
   )
 }
 
-function CardJogoTreino({ clube, liga, clubes }: { clube: Clube; liga: LigaResumo; clubes: Clube[] }) {
+function CardJogoTreino({ clube, liga, clubes }: { clube: ClubeDaLiga; liga: LigaResumo; clubes: Clube[] }) {
   // Adversarios: a propria serie primeiro (os mais fortes em cima), depois as outras
   const opcoes = clubes
     .filter((c) => c.id !== clube.id)
@@ -304,7 +304,7 @@ function CardJogoTreino({ clube, liga, clubes }: { clube: Clube; liga: LigaResum
   )
 }
 
-function ResumoElenco({ clube, elenco }: { clube: Clube; elenco: Jogador[] }) {
+function ResumoElenco({ clube, elenco }: { clube: ClubeDaLiga; elenco: Jogador[] }) {
   const folha = elenco.reduce((s, j) => s + j.salario, 0)
   const media = elenco.length ? Math.round(elenco.reduce((s, j) => s + j.overall, 0) / elenco.length) : 0
   return (

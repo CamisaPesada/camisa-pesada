@@ -373,6 +373,7 @@ export function tabelaDaDivisao(clubes: readonly Clube[], partidas: readonly Par
 
 /** Posicao do clube na tabela da sua divisao (1 = lider), ou null antes do 1o jogo da divisao. */
 export function posicaoNaTabela(clube: Clube, clubes: readonly Clube[], partidas: readonly Partida[]): number | null {
+  if (clube.divisao === 'X') return null
   if (!partidas.some((p) => p.divisao === clube.divisao && p.fase === 'pontos_corridos' && p.status === 'encerrada')) return null
   const i = tabelaDaDivisao(clubes, partidas, clube.divisao).findIndex((l) => l.clubeId === clube.id)
   return i < 0 ? null : i + 1

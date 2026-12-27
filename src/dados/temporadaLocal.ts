@@ -1,6 +1,7 @@
 // Temporada no MODO LOCAL de teste: espelha as funcoes temporada_gerar_calendario, registrar_partida
 // e concluir_rodada do supabase_schema.sql (mesmas regras e mensagens), sobre o banco do navegador.
 // O Leilao da Divida (leilaoDividaLocal.ts) e o Vai e vem da IA (lib/mercadoIA.ts) tambem rodam aqui.
+import { divisaoDasContas, ehClubeDaLiga, serieDoClube } from '../lib/competicoes'
 import { DIVISOES } from '../lib/divisoes'
 import { lerPrancheta } from '../lib/motor/amistoso'
 import { lerTreino, treinarNaRodada } from '../lib/motor/planoDeJogo'
@@ -79,7 +80,7 @@ export function gerarCalendario(base: BaseTemporadaLocal, liga: Liga): number {
     abrirSala(base, liga)
     return jogosCopa.length
   }
-  const jogos = calendarioDaTemporada(clubes, liga.seed, liga.formato)
+  const jogos = calendarioDaTemporada(clubes.filter(ehClubeDaLiga), liga.seed, liga.formato)
   for (const j of jogos) partidas.push(novaPartida(liga, { ...j, fase: 'pontos_corridos', grupo: null }))
   liga.rodadaAtual = Math.max(liga.rodadaAtual, 1)
   abrirSala(base, liga)
@@ -246,7 +247,7 @@ function fecharContas(base: BaseTemporadaLocal, liga: Liga, rodada: number): voi
   fecharLeiloesDividaLocal(base, liga, rodada)
   const extrato = (base.extrato ??= [])
   // Clubes da IA: metade da cota de TV fica no caixa (para poderem comprar no Mercado Aberto)
-  for (const ia of base.clubes.filter((c) => c.ligaId === liga.id && !c.donoId)) ia.caixa += sobraDaIA(ia.divisao)
+  for (const ia of base.clubes.filter((c) => c.ligaId === liga.id && !c.donoId)) if (ia.divisao !== 'X') ia.caixa += sobraDaIA(ia.divisao)
   for (const clube of base.clubes.filter((c) => c.ligaId === liga.id && c.donoId)) {
     const jogo = base.partidas?.find((p) => p.ligaId === liga.id && p.temporada === liga.temporadaAtual && p.rodada === rodada && (p.mandanteId === clube.id || p.visitanteId === clube.id))
     const elenco = base.jogadores.filter((j) => j.clubeId === clube.id)
@@ -258,14 +259,14 @@ function fecharContas(base: BaseTemporadaLocal, liga: Liga, rodada: number): voi
         ? custosDoPreJogo({
             visitante: jogo.visitanteId === clube.id,
             km: distanciaKm(mandante, visitante),
-            divisao: jogo.divisao,
+            divisao: divisaoDasContas(jogo.divisao, serieDoClube(clube.divisao)),
             preparo: base.preparos?.find((x) => x.partidaId === jogo.id && x.clubeId === clube.id) ?? null,
           })
         : []
     const r = processarRodadaFinanceira(
       { caixa: clube.caixa, moral: clube.moral, emprestimo: clube.emprestimo ?? null, rodadasNoVermelho: clube.rodadasNoVermelho ?? 0 },
       {
-        divisao: clube.divisao,
+        divisao: serieDoClube(clube.divisao),
         emCasa: jogo?.mandanteId === clube.id,
         noturno: jogo?.noturno ?? false,
         niveis: clube.estadio,

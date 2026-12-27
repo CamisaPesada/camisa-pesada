@@ -1,6 +1,7 @@
 // Mercado durante e entre temporadas (Secao 5 e 7.4 da constituicao): abas Contratar, Meu elenco
 // (vender e renovar), Multa rescisoria, Trocas diretas e Peneira da Base. Regras em
 // lib/mercadoAberto.ts; o banco confere tudo de novo (mercado_aberto_*, troca_* e peneira_*).
+import { serieParaPreco } from '../../../lib/competicoes'
 import { ArrowLeftRight, BadgeDollarSign, FileSignature, Gavel, HandCoins, MessagesSquare, Repeat, Search, Sparkles, Sprout, UserPlus } from 'lucide-react'
 import { Fragment, useCallback, useEffect, useMemo, useState } from 'react'
 import { Dica } from '../../../componentes/Dica'
@@ -34,7 +35,7 @@ import {
   type PropostaTroca,
 } from '../../../lib/mercadoAberto'
 import { som } from '../../../lib/som'
-import { NOME_POSICAO, POSICOES, type Clube, type Jogador, type LigaResumo, type Posicao } from '../../../tipos/dominio'
+import { NOME_POSICAO, POSICOES, type Clube, type ClubeDaLiga, type Jogador, type LigaResumo, type Posicao } from '../../../tipos/dominio'
 import { LeilaoDivida } from './LeilaoDivida'
 import { VaiEVemIA } from './VaiEVemIA'
 import { PosicaoComLado } from '../../../componentes/SeloLado'
@@ -59,7 +60,7 @@ const mensagem = (e: unknown, padrao: string) => (e instanceof Error ? e.message
 
 interface Props {
   liga: LigaResumo
-  clube: Clube
+  clube: ClubeDaLiga
   clubes: readonly Clube[]
   jogadores: readonly Jogador[]
 }
@@ -157,7 +158,7 @@ export function MercadoAberto({ liga, clube, clubes, jogadores }: Props) {
 
 }
 
-function Contratar({ liga, clube, jogadores, clubesPorId, emLeilao, enviando, pedir }: { liga: LigaResumo; clube: Clube; jogadores: readonly Jogador[]; clubesPorId: Map<string, Clube>; emLeilao: ReadonlySet<string>; enviando: boolean; pedir: (t: string, a: () => Promise<unknown>, s: string) => void }) {
+function Contratar({ liga, clube, jogadores, clubesPorId, emLeilao, enviando, pedir }: { liga: LigaResumo; clube: ClubeDaLiga; jogadores: readonly Jogador[]; clubesPorId: Map<string, Clube>; emLeilao: ReadonlySet<string>; enviando: boolean; pedir: (t: string, a: () => Promise<unknown>, s: string) => void }) {
   const { repo } = useJogo()
   const [posicao, setPosicao] = useState<Posicao | 'TODOS'>('TODOS')
   const [busca, setBusca] = useState('')
@@ -221,7 +222,7 @@ function Contratar({ liga, clube, jogadores, clubesPorId, emLeilao, enviando, pe
             const elencoDono = dono ? (elencos.get(dono.id) ?? []) : null
             const conversa = porJogador.get(j.id)
             const preco = precoNoMercadoAberto(j, elencoDono, conversa?.pechincha ?? null, clube.arquetipo)
-            const exige = exigenciaDaEstrela(j.reputacao ?? reputacaoPeloOvr(j.overall), dono?.divisao ?? null, clube.divisao)
+            const exige = exigenciaDaEstrela(j.reputacao ?? reputacaoPeloOvr(j.overall), serieParaPreco(dono?.divisao ?? null), clube.divisao)
             const naoVende = !!elencoDono && !elencoContinuaCompleto(elencoDono.map((x) => x.posicao), [j.posicao])
             const descontos = [
               descontoLesao(j.lesaoRodadas ?? 0) > 0 ? `no DM -${descontoLesao(j.lesaoRodadas ?? 0)}%` : '',
@@ -276,7 +277,7 @@ function Contratar({ liga, clube, jogadores, clubesPorId, emLeilao, enviando, pe
   )
 }
 
-function MeuElenco({ liga, clube, clubes, elenco, posicoes, enviando, pedir }: { liga: LigaResumo; clube: Clube; clubes: readonly Clube[]; elenco: readonly Jogador[]; posicoes: readonly Posicao[]; enviando: boolean; pedir: (t: string, a: () => Promise<unknown>, s: string) => void }) {
+function MeuElenco({ liga, clube, clubes, elenco, posicoes, enviando, pedir }: { liga: LigaResumo; clube: ClubeDaLiga; clubes: readonly Clube[]; elenco: readonly Jogador[]; posicoes: readonly Posicao[]; enviando: boolean; pedir: (t: string, a: () => Promise<unknown>, s: string) => void }) {
   const { repo } = useJogo()
   const copa = liga.modo === 'copa'
   // Maior caixa entre os clubes da IA da divisao: a venda so passa se alguem puder pagar
@@ -335,7 +336,7 @@ function MeuElenco({ liga, clube, clubes, elenco, posicoes, enviando, pedir }: {
   )
 }
 
-function Multa({ liga, clube, jogadores, clubesPorId, enviando, pedir }: { liga: LigaResumo; clube: Clube; jogadores: readonly Jogador[]; clubesPorId: Map<string, Clube>; enviando: boolean; pedir: (t: string, a: () => Promise<unknown>, s: string) => void }) {
+function Multa({ liga, clube, jogadores, clubesPorId, enviando, pedir }: { liga: LigaResumo; clube: ClubeDaLiga; jogadores: readonly Jogador[]; clubesPorId: Map<string, Clube>; enviando: boolean; pedir: (t: string, a: () => Promise<unknown>, s: string) => void }) {
   const { repo } = useJogo()
   const amigos = [...clubesPorId.values()].filter((c) => c.donoId && c.id !== clube.id)
   const [alvo, setAlvo] = useState<string>(amigos[0]?.id ?? '')
@@ -383,7 +384,7 @@ function Multa({ liga, clube, jogadores, clubesPorId, enviando, pedir }: { liga:
   )
 }
 
-function Trocas({ liga, clube, clubes, jogadores, enviando, executar }: { liga: LigaResumo; clube: Clube; clubes: readonly Clube[]; jogadores: readonly Jogador[]; enviando: boolean; executar: (a: () => Promise<unknown>, s: string) => Promise<void> }) {
+function Trocas({ liga, clube, clubes, jogadores, enviando, executar }: { liga: LigaResumo; clube: ClubeDaLiga; clubes: readonly Clube[]; jogadores: readonly Jogador[]; enviando: boolean; executar: (a: () => Promise<unknown>, s: string) => Promise<void> }) {
   const { repo } = useJogo()
   const amigos = clubes.filter((c) => c.donoId && c.id !== clube.id)
   const [propostas, setPropostas] = useState<PropostaTroca[]>([])
@@ -524,7 +525,7 @@ function Trocas({ liga, clube, clubes, jogadores, enviando, executar }: { liga: 
   )
 }
 
-function Peneira({ liga, clube, enviando, executar }: { liga: LigaResumo; clube: Clube; enviando: boolean; executar: (a: () => Promise<unknown>, s: string) => Promise<void> }) {
+function Peneira({ liga, clube, enviando, executar }: { liga: LigaResumo; clube: ClubeDaLiga; enviando: boolean; executar: (a: () => Promise<unknown>, s: string) => Promise<void> }) {
   const { repo } = useJogo()
   const [peneira, setPeneira] = useState<PeneiraDoClube | null | undefined>(undefined)
   const [nivel, setNivel] = useState<NivelPeneira>('boa')

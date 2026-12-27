@@ -21,10 +21,10 @@ import {
 import { artilharia, type ResultadoLetra } from '../../lib/temporada/classificacao'
 import { tabelaDaDivisao, ultimaRodada } from '../../lib/temporada/rodada'
 import { confrontos, rotuloDoJogo, tabelaDoGrupo, vencedorDoConfronto } from '../../lib/temporada/fases'
-import type { Clube, Divisao, LigaResumo, Partida, Rivalidade, Trofeu } from '../../tipos/dominio'
+import type { Clube, ClubeDaLiga, Divisao, LigaResumo, Partida, Rivalidade, Trofeu } from '../../tipos/dominio'
 
 interface Props {
-  clube: Clube
+  clube: ClubeDaLiga
   liga: LigaResumo
   clubes: Clube[]
   partidas: readonly Partida[]
@@ -341,7 +341,7 @@ function MarcadorLegenda({ tipo }: { tipo: 'meu' | 'amigo' | 'ia' | 'classico' }
 }
 
 /** Mapa Vivo do Brasil: sedes da divisao escolhida (todas, na Copa) e os classicos da liga; toque num clube para ver quem e. */
-function MapaDaLiga({ clube, liga, clubes, divisao }: { clube: Clube; liga: LigaResumo; clubes: readonly Clube[]; divisao: Divisao }) {
+function MapaDaLiga({ clube, liga, clubes, divisao }: { clube: ClubeDaLiga; liga: LigaResumo; clubes: readonly Clube[]; divisao: Divisao }) {
   const { repo } = useJogo()
   const [rivalidades, setRivalidades] = useState<{ ligaId: string; lista: readonly Rivalidade[] } | null>(null)
   const [escolhido, setEscolhido] = useState<string | null>(null)

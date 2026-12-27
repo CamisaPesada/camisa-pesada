@@ -14,12 +14,12 @@ import { som } from '../../lib/som'
 import { jogoDeIda, rotuloDoJogo } from '../../lib/temporada/fases'
 import { ehFaseDaCopa, mandanteNaFinal } from '../../lib/copa'
 import { proximoJogo, tipoDeJogo, ultimaRodada } from '../../lib/temporada/rodada'
-import type { Clube, LigaResumo, Partida } from '../../tipos/dominio'
+import type { Clube, ClubeDaLiga, LigaResumo, Partida } from '../../tipos/dominio'
 import { PainelPreJogo } from './PainelPreJogo'
 import { SalaDaRodadaPainel } from './SalaDaRodada'
 
 interface Props {
-  clube: Clube
+  clube: ClubeDaLiga
   liga: LigaResumo
   clubes: readonly Clube[]
   partidas: readonly Partida[]
@@ -81,7 +81,7 @@ function FaseDoJogo({ partida, partidas, porId }: { partida: Partida; partidas: 
   )
 }
 
-function Confronto({ partida, clube, porId }: { partida: Partida; clube: Clube; porId: ReadonlyMap<string, Clube> }) {
+function Confronto({ partida, clube, porId }: { partida: Partida; clube: ClubeDaLiga; porId: ReadonlyMap<string, Clube> }) {
   const m = porId.get(partida.mandanteId)
   const v = porId.get(partida.visitanteId)
   if (!m || !v) return null

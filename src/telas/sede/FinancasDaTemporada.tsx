@@ -3,7 +3,7 @@ import { ReceiptText } from 'lucide-react'
 import { useExtrato } from '../../contexto/useExtrato'
 import { folhaSalarial, previsaoDaRodada, resumoDoExtrato } from '../../lib/financas'
 import { formatarDinheiro } from '../../lib/formatacao'
-import type { Clube, Jogador, LigaResumo } from '../../tipos/dominio'
+import type { ClubeDaLiga, Jogador, LigaResumo } from '../../tipos/dominio'
 
 function Valor({ valor, sinal = true }: { valor: number; sinal?: boolean }) {
   const cor = valor > 0 ? 'text-gramado' : valor < 0 ? 'text-perigo' : ''
@@ -15,7 +15,7 @@ function Valor({ valor, sinal = true }: { valor: number; sinal?: boolean }) {
   )
 }
 
-export function FinancasDaTemporada({ clube, liga, elenco }: { clube: Clube; liga: LigaResumo; elenco: readonly Jogador[] }) {
+export function FinancasDaTemporada({ clube, liga, elenco }: { clube: ClubeDaLiga; liga: LigaResumo; elenco: readonly Jogador[] }) {
   const folha = folhaSalarial(elenco.map((j) => j.salario), clube.arquetipo)
   const p = previsaoDaRodada(clube.divisao, clube.estadio, clube.obra, folha, clube.emprestimo)
   const versao = `${clube.caixa}|${clube.emprestimo?.saldo ?? 0}|${clube.obra?.setor ?? ''}`

@@ -8,15 +8,16 @@
 // divisao segue no seu ritmo: a fase seguinte comeca na rodada logo depois do ultimo jogo da anterior.
 import { SERIE_C, divisaoAcima, divisaoAbaixo, formatoDivisao } from '../divisoes'
 import type { ContextoPartida, Importancia } from '../motor/tipos'
-import type { Divisao, FasePartida, Partida } from '../../tipos/dominio'
+import type { Divisao, DivisaoDoJogo, FasePartida, Partida } from '../../tipos/dominio'
 import { turnoDeIda } from './calendario'
 import { classificar, type LinhaClassificacao } from './classificacao'
 import { ehFaseDaCopa, ehMataMataCopa, letraDoGrupo } from '../copa'
+import { NOME_COMPETICAO, ehCompeticaoCopa, ehDivisao } from '../competicoes'
 
 /** Jogo novo de uma fase final (o banco sorteia a seed). */
 export interface JogoDeFase {
   rodada: number
-  divisao: Divisao
+  divisao: DivisaoDoJogo
   fase: FasePartida
   grupo: number | null
   mandanteId: string
@@ -62,13 +63,13 @@ export function zonaDeRebaixamento(
   p: Pick<Partida, 'rodada' | 'divisao' | 'fase' | 'mandanteId' | 'visitanteId'> & Partial<Pick<Partida, 'temporada'>>,
   partidas: ReadonlyArray<JogoDaFase & Partial<Pick<Partida, 'temporada'>>>,
 ): [boolean, boolean] {
-  if ((p.fase ?? 'pontos_corridos') !== 'pontos_corridos') return [false, false]
+  if ((p.fase ?? 'pontos_corridos') !== 'pontos_corridos' || !ehDivisao(p.divisao)) return [false, false]
   const daDivisao = partidas.filter((x) => x.divisao === p.divisao && x.fase === 'pontos_corridos' && (p.temporada === undefined || x.temporada === undefined || x.temporada === p.temporada))
   const anteriores = daDivisao.filter((x) => x.rodada < p.rodada && x.status === 'encerrada')
   if (anteriores.length === 0) return [false, false]
   const ids = [...new Set(daDivisao.flatMap((x) => [x.mandanteId, x.visitanteId]))].sort()
   const tabela = classificar(ids, anteriores, (id) => id)
-  const zona = new Set(tabela.slice(-TAMANHO_ZONA[p.divisao]).map((l) => l.clubeId))
+  const zona = new Set(tabela.slice(-TAMANHO_ZONA[p.divisao as Divisao]).map((l) => l.clubeId))
   return [zona.has(p.mandanteId), zona.has(p.visitanteId)]
 }
 
@@ -199,6 +200,8 @@ export const NOME_FASE: Readonly<Record<FasePartida, string>> = {
   semifinal: 'Semifinal',
   final: 'Final',
   grupos: 'Fase de grupos',
+  trinta_e_dois_avos: '1ª fase',
+  dezesseis_avos: '2ª fase',
   oitavas: 'Oitavas de final',
   quartas: 'Quartas de final',
   semifinal_unica: 'Semifinal',
@@ -207,11 +210,18 @@ export const NOME_FASE: Readonly<Record<FasePartida, string>> = {
 
 /** Rotulo do jogo no placar de TV: "Série C • Rodada 3", "Série A • Semifinal (volta)". */
 export function rotuloDoJogo(p: Pick<Partida, 'divisao' | 'fase' | 'rodada' | 'grupo' | 'mandanteId' | 'visitanteId'>, partidas: readonly JogoDaFase[]): string {
-  if (p.fase === 'pontos_corridos') return `Série ${p.divisao} • Rodada ${p.rodada}`
+  // Numero da rodada na fase (com as copas no calendario, a rodada 9 do ano pode ser a 7a da Serie)
+  const naFase = (fase: FasePartida, grupo: number | null) =>
+    new Set(partidas.filter((x) => x.divisao === p.divisao && x.fase === fase && (grupo === null || x.grupo === grupo) && x.rodada <= p.rodada).map((x) => x.rodada)).size || p.rodada
+  if (ehCompeticaoCopa(p.divisao)) {
+    const copa = NOME_COMPETICAO[p.divisao]
+    return p.fase === 'grupos' ? `${copa} • Grupo ${letraDoGrupo(p.grupo ?? 1)}, rodada ${naFase('grupos', p.grupo)}` : `${copa} • ${NOME_FASE[p.fase]}`
+  }
+  if (p.fase === 'pontos_corridos') return `Série ${p.divisao} • Rodada ${naFase('pontos_corridos', null)}`
   if (p.fase === 'segunda_fase') return `Série ${p.divisao} • 2ª fase, Grupo ${p.grupo ?? '?'}`
   if (p.fase === 'grupos') return `Copa • Grupo ${letraDoGrupo(p.grupo ?? 1)}, rodada ${p.rodada}`
   if (ehMataMataCopa(p.fase)) return `Copa • ${NOME_FASE[p.fase]}`
-  const volta = partidas.some((x) => x.fase === p.fase && x.divisao === p.divisao && x.rodada === p.rodada - 1 && x.mandanteId === p.visitanteId && x.visitanteId === p.mandanteId)
+  const volta = partidas.some((x) => x.fase === p.fase && x.divisao === p.divisao && x.rodada < p.rodada && x.mandanteId === p.visitanteId && x.visitanteId === p.mandanteId)
   return `Série ${p.divisao} • ${NOME_FASE[p.fase]} (${volta ? 'volta' : 'ida'})`
 }
 

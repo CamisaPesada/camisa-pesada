@@ -12,6 +12,16 @@ export const NOME_POSICAO: Record<Posicao, string> = {
 }
 
 export type Divisao = 'A' | 'B' | 'C'
+/**
+ * Copas da Carreira (Fases 3-5 do plano do mundo, aprovadas pelo dono em 2026-12-27; regras em
+ * lib/competicoes.ts): Copa do Brasil, Libertadores, Sul-Americana, Recopa e Mundial. O jogo de copa
+ * guarda a copa na coluna `divisao` da partida (assim o que filtra por Serie A, B ou C nao ve as copas).
+ */
+export type CompeticaoCopa = 'CB' | 'LIB' | 'SUL' | 'REC' | 'MUN'
+/** Divisao do clube: a Serie ou 'X' (estrangeiro das copas). */
+export type DivisaoDoClube = Divisao | 'X'
+/** Divisao do jogo: a Serie (A, B, C) ou a copa. */
+export type DivisaoDoJogo = Divisao | CompeticaoCopa
 export type FormatoLiga = 'turno_unico' | 'turno_returno'
 export type StatusLiga = 'lobby' | 'mercado' | 'temporada' | 'mata_mata' | 'entre_temporadas' | 'encerrada'
 /** Carreira do Heroi (temporadas infinitas) ou Copa Relampago (torneio curto; lib/copa.ts). */
@@ -175,7 +185,8 @@ export interface Clube {
   donoId: string | null
   donoApelido: string | null
   ehIa: boolean
-  divisao: Divisao
+  /** Serie do clube; 'X' = clube estrangeiro que joga as copas (lib/competicoes.ts), fora das Series. */
+  divisao: DivisaoDoClube
   vaga: number
   /** Clube real gerido pela IA: id na base real (src/dados/baseReal.json); null nos clubes dos amigos e nos ficticios. */
   realId: string | null
@@ -226,12 +237,29 @@ export interface Clube {
   prontoTemporada?: number | null
 }
 
+/** Clube das Series (o do tecnico e os da IA brasileira): nunca o estrangeiro das copas. */
+export type ClubeDaLiga = Clube & { divisao: Divisao }
+
 /** Situacao de um jogo do calendario (o banco guarda mais estados para a partida online futura). */
 export type StatusPartida = 'agendada' | 'pre_jogo' | 'em_andamento' | 'intervalo' | 'encerrada'
 
 /** Fase do jogo: pontos corridos, 2a fase em grupos (Serie C), semifinal ou final (ida e volta). */
-/** Fases da carreira e da Copa Relampago (grupos e mata-mata em jogo unico; lib/copa.ts). */
-export type FasePartida = 'pontos_corridos' | 'segunda_fase' | 'semifinal' | 'final' | 'grupos' | 'oitavas' | 'quartas' | 'semifinal_unica' | 'final_unica'
+/**
+ * Fases da carreira, da Copa Relampago (grupos e mata-mata em jogo unico; lib/copa.ts) e das copas
+ * da Carreira (lib/competicoes.ts: a Copa do Brasil comeca nos 32 e nos 16 avos).
+ */
+export type FasePartida =
+  | 'pontos_corridos'
+  | 'segunda_fase'
+  | 'semifinal'
+  | 'final'
+  | 'grupos'
+  | 'trinta_e_dois_avos'
+  | 'dezesseis_avos'
+  | 'oitavas'
+  | 'quartas'
+  | 'semifinal_unica'
+  | 'final_unica'
 
 /** Gol guardado no jogo encerrado (regras em lib/temporada/classificacao). */
 export interface GolDaPartida {
@@ -248,7 +276,7 @@ export interface Partida {
   ligaId: string
   temporada: number
   rodada: number
-  divisao: Divisao
+  divisao: DivisaoDoJogo
   fase: FasePartida
   /** Grupo da 2a fase da Serie C (1 ou 2) e da fase de grupos da Copa; no mata-mata da Copa, a posicao na chave. */
   grupo: number | null

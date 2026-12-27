@@ -5,10 +5,10 @@ import { useState } from 'react'
 import { EscudoPixel } from '../../componentes/EscudoPixel'
 import { Modal } from '../../componentes/Modal'
 import { edicaoDaGazeta, type EdicaoGazeta, type MateriaGazeta } from '../../lib/gazeta'
-import type { Clube, Jogador, LigaResumo, Partida } from '../../tipos/dominio'
+import type { Clube, ClubeDaLiga, Jogador, LigaResumo, Partida } from '../../tipos/dominio'
 
 interface Props {
-  clube: Clube
+  clube: ClubeDaLiga
   liga: LigaResumo
   clubes: readonly Clube[]
   partidas: readonly Partida[]

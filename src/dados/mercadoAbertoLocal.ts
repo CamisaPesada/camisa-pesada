@@ -1,5 +1,6 @@
 // Modo local do Mercado durante e entre temporadas: as mesmas regras de mercado_aberto_*, troca_* e
 // peneira_* do banco (supabase_schema.sql, secao 11k), sobre o banco do navegador.
+import { ehClubeDaLiga, serieDoClube, serieParaPreco } from '../lib/competicoes'
 import {
   exigenciaDaEstrela,
   minimoAceito,
@@ -127,7 +128,7 @@ function conferirCompra(base: BaseMercadoAbertoLocal, j: Jogador, clube: Clube) 
   if (emLeilaoDivida(base, j.id)) throw new Error(MSG.noLeilaoDivida)
   if (clube.caixa < 0) throw new Error(MSG.noVermelho)
   if (dono && !elencoContinuaCompleto(posicoesDe(base, dono.id), [j.posicao])) throw new Error(MSG.iaFicariaIncompleta)
-  const exige = exigenciaDaEstrela(j.reputacao ?? reputacaoPeloOvr(j.overall), dono?.divisao ?? null, clube.divisao)
+  const exige = exigenciaDaEstrela(j.reputacao ?? reputacaoPeloOvr(j.overall), serieParaPreco(dono?.divisao ?? null), serieDoClube(clube.divisao))
   if (exige === 'recusa') throw new Error(MSG_NEGOCIACAO.recusaEstrela)
   return { dono, exige }
 }
@@ -220,8 +221,8 @@ export function venderParaIA(base: BaseMercadoAbertoLocal, jogadorId: string, ui
   if ((j.travaRevenda ?? 0) > 0) throw new Error(MSG_NEGOCIACAO.travaRevenda)
   if (!elencoContinuaCompleto(posicoesDe(base, clube.id), [j.posicao])) throw new Error(MSG.elencoFicariaIncompleto)
   const preco = vendaParaIA(j.precoBase, j.lesaoRodadas ?? 0)
-  const ias = base.clubes.filter((c) => c.ligaId === liga.id && !c.donoId).map((c) => ({ id: c.id, divisao: c.divisao, caixa: c.caixa, posicoes: posicoesDe(base, c.id) }))
-  const comprador = compradorIA(ias, clube.divisao, j.posicao, preco)
+  const ias = base.clubes.filter((c) => c.ligaId === liga.id && !c.donoId).filter(ehClubeDaLiga).map((c) => ({ id: c.id, divisao: c.divisao, caixa: c.caixa, posicoes: posicoesDe(base, c.id) }))
+  const comprador = compradorIA(ias, serieDoClube(clube.divisao), j.posicao, preco)
   if (!comprador) throw new Error(MSG.nenhumaIA)
   transferir(base, liga, j, comprador, preco, 'venda')
   return comprador

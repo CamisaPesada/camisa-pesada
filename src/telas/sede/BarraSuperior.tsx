@@ -8,10 +8,10 @@ import { Dica } from '../../componentes/Dica'
 import { EscudoPixel } from '../../componentes/EscudoPixel'
 import { useJogo } from '../../contexto/useJogo'
 import { formatarDinheiro, formatarDinheiroCompleto } from '../../lib/formatacao'
-import type { Clube, LigaResumo } from '../../tipos/dominio'
+import type { ClubeDaLiga, LigaResumo } from '../../tipos/dominio'
 
 interface Props {
-  clube: Clube
+  clube: ClubeDaLiga
   liga: LigaResumo
   posicao: number | null
 }
