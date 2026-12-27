@@ -12,7 +12,7 @@
 //    campo neutro (quartas, semifinal e final em jogo unico), depois do fim das Series.
 //  * Calendario: as copas tem rodadas proprias entre as rodadas das Series; quem nao tem jogo de copa
 //    descansa. A rodada N do calendario e a mesma para todas as Series e copas.
-import type { Clube, ClubeDaLiga, CompeticaoCopa, Divisao, DivisaoDoClube, DivisaoDoJogo, FasePartida, FormatoLiga, Partida } from '../tipos/dominio'
+import type { Clube, ClubeDaLiga, CompeticaoCopa, ConfigCopa, Divisao, DivisaoDoClube, DivisaoDoJogo, FasePartida, FormatoLiga, Partida } from '../tipos/dominio'
 import { DIVISOES, rodadasPrimeiraFase } from './divisoes'
 import type { EstadioEspecial } from '../tipos/dominio'
 import { cruzamentosDosGrupos, ordemDeCampanha, perdedorJogoUnico, tabelaDoGrupoCopa, vencedorJogoUnico } from './copa'
@@ -167,7 +167,7 @@ export const NOME_FASE_DE_COPA: Readonly<Partial<Record<FasePartida, string>>> =
 }
 
 /** Jogo em campo neutro (sem bonus do mandante, ninguem viaja como visitante): finais e o Mundial. */
-export const campoNeutro = (p: Pick<Partida, 'divisao' | 'fase'>): boolean => p.fase === 'final_unica' || p.divisao === 'MUN'
+export const campoNeutro = (p: Partial<Pick<Partida, 'divisao' | 'fase'>>): boolean => p.fase === 'final_unica' || p.divisao === 'MUN'
 
 /** Estadio das finais e do Mundial nas copas da Carreira (proposta de Claude para o dono conferir). */
 export const ESTADIO_DA_FINAL: Readonly<Record<CompeticaoCopa, EstadioEspecial>> = {
@@ -176,6 +176,15 @@ export const ESTADIO_DA_FINAL: Readonly<Record<CompeticaoCopa, EstadioEspecial>>
   SUL: 'mineirao',
   REC: 'neoQuimica',
   MUN: 'morumbis',
+}
+
+/**
+ * Estadio neutro do jogo (para mandanteNaFinal em lib/copa): nas copas da Carreira, as finais e o
+ * Mundial; na Copa Relampago, a final no estadio escolhido pelo criador. Null = joga na casa do mandante.
+ */
+export function sedeNeutraDoJogo(p: Pick<Partida, 'divisao' | 'fase'>, copaRelampago: ConfigCopa | null): Pick<ConfigCopa, 'estadioFinal'> | null {
+  if (ehCompeticaoCopa(p.divisao)) return campoNeutro(p) ? { estadioFinal: ESTADIO_DA_FINAL[p.divisao] } : null
+  return copaRelampago && p.fase === 'final_unica' ? copaRelampago : null
 }
 
 // ------------------------------------------------------------------ Copa do Brasil

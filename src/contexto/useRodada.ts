@@ -9,6 +9,7 @@ import type { FichaAtributos } from '../lib/atributos'
 import { jogadorParaPartida } from '../lib/motor/amistoso'
 import type { JogadorPartida } from '../lib/motor/tipos'
 import { mandanteNaFinal } from '../lib/copa'
+import { sedeNeutraDoJogo } from '../lib/competicoes'
 import { comPlanosDoJogo } from '../lib/temporada/preJogo'
 import { jogoPelaPranchetaDe, resultadosDaIA, situacaoDaRodada, type SituacaoDaRodada } from '../lib/temporada/rodada'
 import type { Clube, Jogador, LigaResumo, Partida } from '../tipos/dominio'
@@ -102,11 +103,11 @@ export function useRodada(
         for (const p of jogos) {
           // Pre-jogo (viagem, rituais, coletiva): a bola ja rolou, entao os dois lados estao abertos
           const preparos = await repo.preparosDoJogo(p.id)
-          // Final da Copa: o mesmo estadio neutro do jogo ao vivo (TelaJogo)
-          const copa = liga.copa
+          // Campo neutro (finais e Mundial): o mesmo estadio do jogo ao vivo (TelaJogo)
+          const sede = sedeNeutraDoJogo(p, liga.copa)
           const clube = (id: string) => {
             const c = porId.get(id)
-            return c && copa && p.fase === 'final_unica' && id === p.mandanteId ? mandanteNaFinal(c, copa) : c
+            return c && sede && id === p.mandanteId ? mandanteNaFinal(c, sede) : c
           }
           // Prancheta e treino dos dois tecnicos: o banco so entrega o do rival com a bola rolando
           const [m, v] = [clube(p.mandanteId), clube(p.visitanteId)]

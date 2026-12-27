@@ -10,6 +10,7 @@ import { Modal } from '../../componentes/Modal'
 import { RetratoArquetipo } from '../../componentes/RetratoArquetipo'
 import { INFO_ARQUETIPO } from '../../lib/arquetipos'
 import { formatoDivisao, rodadasPrimeiraFase } from '../../lib/divisoes'
+import { nomeDoTorneio } from '../../lib/competicoes'
 import { ELENCO_MINIMO } from '../../lib/economia'
 import { formatarDinheiro } from '../../lib/formatacao'
 import { UF_POR_SIGLA } from '../../lib/geografia'
@@ -156,7 +157,7 @@ function Prateleira({ titulo, trofeus, vazio }: { titulo: string; trofeus: reado
           trofeus.map((t) => (
             <span key={t.id} className="flex flex-col items-center gap-1">
               <TacaPixel tipo={t.tipo} escala={3} titulo={`${t.descricao} (temporada ${t.temporada})`} />
-              <span className="font-texto text-[11px] font-bold text-papel">T{t.temporada} • Série {t.divisao}</span>
+              <span className="font-texto text-[11px] font-bold text-papel">T{t.temporada} • {nomeDoTorneio(t.divisao)}</span>
             </span>
           ))
         )}

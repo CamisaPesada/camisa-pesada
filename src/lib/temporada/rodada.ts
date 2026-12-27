@@ -16,6 +16,7 @@ import type { Comando, ContextoPartida, JogadorPartida, Lado, ResultadoPartida, 
 import { criarRng, hashSeed } from '../prng'
 import { JOGOS_MANTO_SAGRADO, JOGOS_PRESSAO_ARQUIBANCADA, MORAL_MANTO_SAGRADO, MORAL_PRESSAO_ARQUIBANCADA, SEM_SITUACAO, decisaoDoJogo, importanciaDoJogo, situacaoAntesDoJogo, tabelaPontosCorridos, type SituacaoAntesDoJogo } from './fases'
 import type { Arquetipo, Clube, Divisao, GolDaPartida, Partida, ResultadoParaGravar } from '../../tipos/dominio'
+import { campoNeutro } from '../competicoes'
 import type { LinhaClassificacao } from './classificacao'
 import { condicaoDoMotor, condicaoDoRapido } from './condicao'
 import { aplicarPreJogo, dadosPreJogoDe, SEM_ROLAGENS, type ExtrasDoPreJogo } from './preJogo'
@@ -65,8 +66,8 @@ export function jogarIAxIA(
     return { clubeId: c.id, formacao, titulares: escalarPoupando(completo, formacao).titulares, moral: c.moral }
   }
   const times = [time(mandante, elencos[0]), time(visitante, elencos[1])] as const
-  // Final da Copa em campo neutro: sem o bonus do mandante
-  const r = jogoRapido([times[0], times[1]], partida.seed, partida.fase === 'final_unica' ? 0 : bonusMandante([efeitoDaArquibancada(mandante.estadio.arquibancada)]))
+  // Final da Copa e Mundial em campo neutro: sem o bonus do mandante
+  const r = jogoRapido([times[0], times[1]], partida.seed, campoNeutro(partida) ? 0 : bonusMandante([efeitoDaArquibancada(mandante.estadio.arquibancada)]))
   const nomes = new Map([...times[0].titulares, ...times[1].titulares].map((j) => [j.id, j.nome]))
   // Volta do mata-mata empatada no placar somado: penaltis
   const empatado = decisao?.penaltis && r.placar[0] + decisao.agregado[0] === r.placar[1] + decisao.agregado[1]
@@ -174,8 +175,8 @@ export function montarJogoOficial(
   ) as [TimePartida, TimePartida]
   // Volta do mata-mata: penaltis se o placar somado empatar (sem prorrogacao)
   const ctx: ContextoPartida = { ...contextoDoAmistoso(partida.seed, clubes[0], false), decisao, importancia: importanciaDoJogo({ fase: partida.fase ?? 'pontos_corridos' }), naZonaDeRebaixamento: [situacao.zona[0], situacao.zona[1]] }
-  // Final da Copa Relampago em campo neutro (no estadio escolhido pelo criador)
-  if (partida.fase === 'final_unica') ctx.bonusMandante = 0
+  // Final da Copa (Relampago ou da Carreira) e Mundial em campo neutro
+  if (campoNeutro(partida)) ctx.bonusMandante = 0
   // Mistica da campanha: Manto Sagrado (visitante) e Pressao da Arquibancada (mandante)
   const mistica: string[] = []
   if (situacao.manto[1]) {
@@ -188,7 +189,7 @@ export function montarJogoOficial(
   }
   if (!preJogo) return { times, ctx, uniformes, avisos: mistica, rolagens: SEM_ROLAGENS }
   // Marco 6: viagem, carta de estrada, rituais, coletiva, classico e idolos (iguais nos dois navegadores)
-  const r = aplicarPreJogo(times, ctx, dadosPreJogoDe(partida.seed, clubes, preJogo, partida.fase === 'final_unica'))
+  const r = aplicarPreJogo(times, ctx, dadosPreJogoDe(partida.seed, clubes, preJogo, campoNeutro(partida)))
   return { times: r.times, ctx: r.ctx, uniformes, avisos: [...mistica, ...r.avisos], rolagens: r.rolagens }
 }
 

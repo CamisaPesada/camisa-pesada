@@ -13,6 +13,7 @@ import { navegar } from '../../lib/rota'
 import { som } from '../../lib/som'
 import { jogoDeIda, rotuloDoJogo } from '../../lib/temporada/fases'
 import { ehFaseDaCopa, mandanteNaFinal } from '../../lib/copa'
+import { sedeNeutraDoJogo } from '../../lib/competicoes'
 import { proximoJogo, tipoDeJogo, ultimaRodada } from '../../lib/temporada/rodada'
 import type { Clube, ClubeDaLiga, LigaResumo, Partida } from '../../tipos/dominio'
 import { PainelPreJogo } from './PainelPreJogo'
@@ -140,10 +141,10 @@ export function CardRodada({ clube, liga, clubes, partidas, rodada, souCriador, 
   } else if (meuJogo && meuJogo.status !== 'encerrada') {
     const amigos = tipoDeJogo(meuJogo, humanos) === 'amigos'
     const rivalDoJogo = porId.get(meuJogo.mandanteId === clube.id ? meuJogo.visitanteId : meuJogo.mandanteId)
-    const copa = liga.copa
     const finalNeutraDe = (p: Partida) => {
       const m = porId.get(p.mandanteId)
-      return m && copa && p.fase === 'final_unica' ? mandanteNaFinal(m, copa) : null
+      const sede = sedeNeutraDoJogo(p, liga.copa)
+      return m && sede ? mandanteNaFinal(m, sede) : null
     }
     corpo = (
       <div className="space-y-3">

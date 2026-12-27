@@ -126,6 +126,8 @@ export interface Liga {
   copa: ConfigCopa | null
   /** Minutos de relogio dos jogos oficiais (ligas.config.duracao; ligas antigas sem o campo usam o padrao: duracaoDaLiga). */
   duracao?: DuracaoPartida
+  /** Copas da Carreira ligadas (ligas.config.copas; ligas antigas e a Copa Relampago nao tem: ligaTemCopas). */
+  copas?: boolean
   status: StatusLiga
   temporadaAtual: number
   rodadaAtual: number
@@ -324,7 +326,8 @@ export interface Trofeu {
   clubeId: string
   temporada: number
   tipo: TipoTrofeu
-  divisao: Divisao
+  /** Serie do trofeu ou a copa da Carreira (CB, LIB, SUL, REC, MUN). */
+  divisao: DivisaoDoJogo
   descricao: string
 }
 

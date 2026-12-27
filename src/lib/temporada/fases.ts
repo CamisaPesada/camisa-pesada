@@ -146,20 +146,24 @@ export function situacaoAntesDoJogo(
   }
 }
 
-/** Ida e volta: a ida na casa da pior campanha, a volta na casa da melhor. */
-function idaEVolta(melhor: string, pior: string, rodada: number, divisao: Divisao, fase: FasePartida): JogoDeFase[] {
+/** Rodada seguinte das Series (sem copas, r + 1; com as copas, pula as rodadas de copa). */
+export type ProximaRodada = (rodada: number) => number
+const rodadaSeguinte: ProximaRodada = (r) => r + 1
+
+/** Ida e volta: a ida na casa da pior campanha, a volta na casa da melhor (na rodada seguinte das Series). */
+function idaEVolta(melhor: string, pior: string, rodada: number, divisao: Divisao, fase: FasePartida, proxima: ProximaRodada): JogoDeFase[] {
   return [
     { rodada, divisao, fase, grupo: null, mandanteId: pior, visitanteId: melhor },
-    { rodada: rodada + 1, divisao, fase, grupo: null, mandanteId: melhor, visitanteId: pior },
+    { rodada: proxima(rodada), divisao, fase, grupo: null, mandanteId: melhor, visitanteId: pior },
   ]
 }
 
-/** Jogo de ida do confronto (a rodada anterior, com o mando trocado). */
+/** Jogo de ida do confronto (uma rodada antes, com o mando trocado; com as copas pode haver rodada de copa no meio). */
 export function jogoDeIda<P extends JogoDaFase>(volta: JogoDaFase, partidas: readonly P[]): P | null {
   if (volta.fase !== 'semifinal' && volta.fase !== 'final') return null
   return (
     partidas.find(
-      (p) => p.divisao === volta.divisao && p.fase === volta.fase && p.rodada === volta.rodada - 1 && p.mandanteId === volta.visitanteId && p.visitanteId === volta.mandanteId,
+      (p) => p.divisao === volta.divisao && p.fase === volta.fase && p.rodada < volta.rodada && p.mandanteId === volta.visitanteId && p.visitanteId === volta.mandanteId,
     ) ?? null
   )
 }
@@ -247,17 +251,23 @@ export function confrontos<P extends JogoDaFase>(partidas: readonly P[], divisao
   const primeira = jogos[0]?.rodada
   return jogos
     .filter((p) => p.rodada === primeira)
-    .map((ida) => ({ ida, volta: jogos.find((v) => v.rodada === ida.rodada + 1 && v.mandanteId === ida.visitanteId && v.visitanteId === ida.mandanteId) ?? null }))
+    .map((ida) => ({ ida, volta: jogos.find((v) => v.rodada > ida.rodada && v.mandanteId === ida.visitanteId && v.visitanteId === ida.mandanteId) ?? null }))
 }
 
 /**
  * Jogos da proxima fase de uma divisao, quando a fase atual acabou de terminar (todos os jogos da
  * divisao encerrados). Sem jogos novos: a divisao ainda joga, ja terminou a final ou esta incompleta.
  */
-export function jogosDaProximaFase(divisao: Divisao, idsDaDivisao: readonly string[], partidas: readonly JogoDaFase[], nome: (id: string) => string): JogoDeFase[] {
+export function jogosDaProximaFase(
+  divisao: Divisao,
+  idsDaDivisao: readonly string[],
+  partidas: readonly JogoDaFase[],
+  nome: (id: string) => string,
+  proxima: ProximaRodada = rodadaSeguinte,
+): JogoDeFase[] {
   const jogos = partidas.filter((p) => p.divisao === divisao)
   if (jogos.length === 0 || jogos.some((p) => p.status !== 'encerrada')) return []
-  const rodada = Math.max(...jogos.map((p) => p.rodada)) + 1
+  const rodada = proxima(Math.max(...jogos.map((p) => p.rodada)))
   const tabela = tabelaPontosCorridos(idsDaDivisao, jogos, nome)
   const posicao = new Map(tabela.map((l, i) => [l.clubeId, i + 1]))
   const melhorPrimeiro = (a: string, b: string): [string, string] => ((posicao.get(a) ?? 99) <= (posicao.get(b) ?? 99) ? [a, b] : [b, a])
@@ -269,15 +279,17 @@ export function jogosDaProximaFase(divisao: Divisao, idsDaDivisao: readonly stri
       const lideres = [1, 2].map((g) => tabelaDoGrupo(g, jogos, posicao)[0]?.clubeId).filter((id): id is string => !!id)
       if (lideres.length < 2) return []
       const [melhor, pior] = melhorPrimeiro(lideres[0], lideres[1])
-      return idaEVolta(melhor, pior, rodada, divisao, 'final')
+      return idaEVolta(melhor, pior, rodada, divisao, 'final', proxima)
     }
     if (tabela.length < SERIE_C.classificadosSegundaFase) return []
     // Grupos: ida pelo metodo do circulo na ordem da campanha (a melhor campanha comeca em casa) e a
-    // volta com o mando trocado: 6 rodadas
+    // volta com o mando trocado: 6 rodadas das Series seguidas
+    const rodadas = [rodada]
+    while (rodadas.length < 6) rodadas.push(proxima(rodadas[rodadas.length - 1]))
     return gruposSegundaFase(tabela).flatMap((ids, g) => {
       const ida = turnoDeIda(ids)
       return [...ida, ...ida.map((r) => r.map(([m, v]): [string, string] => [v, m]))].flatMap((jogosDaRodada, r) =>
-        jogosDaRodada.map(([m, v]) => ({ rodada: rodada + r, divisao, fase: 'segunda_fase' as const, grupo: g + 1, mandanteId: m, visitanteId: v })),
+        jogosDaRodada.map(([m, v]) => ({ rodada: rodadas[r], divisao, fase: 'segunda_fase' as const, grupo: g + 1, mandanteId: m, visitanteId: v })),
       )
     })
   }
@@ -287,11 +299,11 @@ export function jogosDaProximaFase(divisao: Divisao, idsDaDivisao: readonly stri
     const vencedores = confrontos(jogos, divisao, 'semifinal').flatMap(({ ida, volta }) => (volta ? [vencedorDoConfronto(ida, volta)] : []))
     if (vencedores.length < 2) return []
     const [melhor, pior] = melhorPrimeiro(vencedores[0], vencedores[1])
-    return idaEVolta(melhor, pior, rodada, divisao, 'final')
+    return idaEVolta(melhor, pior, rodada, divisao, 'final', proxima)
   }
   if (tabela.length < CLASSIFICADOS_G4) return []
   const g4 = tabela.slice(0, CLASSIFICADOS_G4).map((l) => l.clubeId)
-  return [...idaEVolta(g4[0], g4[3], rodada, divisao, 'semifinal'), ...idaEVolta(g4[1], g4[2], rodada, divisao, 'semifinal')]
+  return [...idaEVolta(g4[0], g4[3], rodada, divisao, 'semifinal', proxima), ...idaEVolta(g4[1], g4[2], rodada, divisao, 'semifinal', proxima)]
 }
 
 /** Resultado de uma divisao na temporada (premiacao, trofeus, acesso e rebaixamento). */

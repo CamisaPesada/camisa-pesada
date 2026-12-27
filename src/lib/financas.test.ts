@@ -1,3 +1,4 @@
+import { contasDaRodadaDeCopa } from './financasCopa'
 import { describe, expect, it } from 'vitest'
 import { ORCAMENTO_PADRAO, precoBasePorOvr, salarioPorRodada } from './economia'
 import { custosDoPreJogo } from './temporada/preJogo'
@@ -204,7 +205,13 @@ describe('simulacao C -> B -> A (meta: estadio maximo depois de 2 a 3 temporadas
   // o nivel da divisao (guardando 10 rodadas de salario) e so faz obra com o elenco no nivel; a viagem
   // de voo comercial (900 km) sai do caixa em todo jogo fora.
   const valorDoElenco = (ovr: number) => 11 * precoBasePorOvr(ovr) + 7 * precoBasePorOvr(55)
-  function carreira(rodadasPorTemporada: number) {
+  // Copas da Carreira (Fases 3-5): o clube medio cai na 2a fase da Copa do Brasil (1 jogo em casa e 1
+  // fora) e, na Serie A, meio da tabela nao vai para a Libertadores; `copasA` liga uma campanha extra
+  // por temporada de Serie A (6 jogos de grupo, 3 em casa, e as oitavas fora)
+  type JogoDeCopaSim = { copa: 'CB' | 'LIB'; emCasa: boolean }
+  const CB_MEDIA: JogoDeCopaSim[] = [{ copa: 'CB', emCasa: true }, { copa: 'CB', emCasa: false }]
+  const LIB_GRUPOS: JogoDeCopaSim[] = [true, false, true, false, true, false, false].map((emCasa) => ({ copa: 'LIB', emCasa }))
+  function carreira(rodadasPorTemporada: number, copas: { cb: boolean; copasA: JogoDeCopaSim[] } = { cb: false, copasA: [] }) {
     let valor = valorDoElenco(67)
     let caixa = ORCAMENTO_PADRAO - valor
     let niveis: NivelEstadio = { ...NIVEL_1 }
@@ -246,13 +253,33 @@ describe('simulacao C -> B -> A (meta: estadio maximo depois de 2 a 3 temporadas
           }
         }
       }
+      const jogosDeCopa = [...(copas.cb ? CB_MEDIA : []), ...(temp.divisao === 'A' ? copas.copasA : [])]
+      for (const j of jogosDeCopa) {
+        for (const l of contasDaRodadaDeCopa({
+          copa: j.copa, fase: 'grupos', emCasa: j.emCasa, divisao: temp.divisao, niveis, obra, folhaSalarial: salario, classico: false,
+          custosPreJogo: custosDoPreJogo({ visitante: !j.emCasa, km: j.copa === 'LIB' ? 2500 : 900, divisao: temp.divisao, preparo: null }),
+        }))
+          caixa += l.valor
+      }
       caixa += premiacao(temp.divisao, temp.colocacao)
       maximoNaTemporada.push(custoAteOMaximo(niveis) === 0 && !obra ? 1 : 0)
     }
     // Temporada (contando so a Serie A) em que o estadio ficou completo
     const indice = maximoNaTemporada.indexOf(1)
-    return { temporadaNaA: indice < 0 ? Infinity : indice - 2, elencoNoNivelNaA: elencoNoNivel.slice(4) }
+    return { temporadaNaA: indice < 0 ? Infinity : indice - 2, elencoNoNivelNaA: elencoNoNivel.slice(4), caixaFinal: caixa }
   }
+  it('copas: a Copa do Brasil do clube medio quase nao mexe na meta; a Libertadores adianta, sem atropelar', () => {
+    const sem = carreira(38)
+    const comCB = carreira(38, { cb: true, copasA: [] })
+    const comLib = carreira(38, { cb: true, copasA: LIB_GRUPOS })
+    // Medido em 2026-12-27: estadio maximo na 2a temporada de A nos 3 casos; caixa final $ 761M, 775M e 873M
+    expect(comCB.temporadaNaA).toBeGreaterThanOrEqual(2)
+    expect(comCB.temporadaNaA).toBeLessThanOrEqual(3)
+    expect(comLib.temporadaNaA).toBeGreaterThanOrEqual(1)
+    expect(comLib.temporadaNaA).toBeLessThanOrEqual(comCB.temporadaNaA)
+    expect(comCB.caixaFinal).toBeGreaterThan(sem.caixaFinal)
+    expect(comLib.caixaFinal).toBeGreaterThan(comCB.caixaFinal)
+  })
   it('turno e returno: estadio maximo na 2a ou 3a temporada da Serie A, sem largar o elenco', () => {
     const c = carreira(38)
     expect(c.temporadaNaA).toBeGreaterThanOrEqual(2)

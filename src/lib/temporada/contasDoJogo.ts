@@ -1,9 +1,10 @@
 // Contas de um jogo oficial para o Pos-jogo e o placar (publico e renda): as mesmas regras de
 // processar_financas_rodada e pre_jogo_custos. Parcela do emprestimo e juros do vermelho sao da
 // rodada (nao do jogo) e aparecem no extrato da aba Estadio & Caixa.
-import { serieDoClube } from '../competicoes'
+import { campoNeutro, ehCompeticaoCopa, serieDoClube } from '../competicoes'
+import { contasDaRodadaDeCopa } from '../financasCopa'
 import { FATOR_BILHETERIA_CLASSICO, bilheteria, cotaTv, folhaSalarial, publicoPagante, type Lancamento } from '../financas'
-import type { Clube } from '../../tipos/dominio'
+import type { Clube, Partida } from '../../tipos/dominio'
 import { custosDoPreJogo, distanciaKm, saoRivais, type ExtrasDoPreJogo } from './preJogo'
 
 /** Publico pagante e renda do mandante (classico dobra a renda). */
@@ -26,8 +27,26 @@ export function contasDoJogo(o: {
   salarios: readonly number[]
   noturno: boolean
   extras: ExtrasDoPreJogo
+  /** Jogo de copa da Carreira: as contas da rodada de copa (contasDaRodadaDeCopa). */
+  jogo?: Pick<Partida, 'divisao' | 'fase'>
 }): { lancamentos: Lancamento[]; saldo: number } {
   const meu = o.clubes[o.lado]
+  if (o.jogo && ehCompeticaoCopa(o.jogo.divisao)) {
+    const divisao = serieDoClube(meu.divisao)
+    const preparo = o.lado === 0 ? (o.extras.preparos?.mandante ?? null) : (o.extras.preparos?.visitante ?? null)
+    const lancamentos = contasDaRodadaDeCopa({
+      copa: o.jogo.divisao,
+      fase: o.jogo.fase,
+      emCasa: o.lado === 0,
+      divisao,
+      niveis: meu.estadio,
+      obra: meu.obra ?? null,
+      folhaSalarial: folhaSalarial(o.salarios, meu.arquetipo),
+      classico: ehClassico(o.clubes, o.extras),
+      custosPreJogo: custosDoPreJogo({ visitante: o.lado === 1, km: campoNeutro(o.jogo) ? 0 : distanciaKm(o.clubes[0], o.clubes[1]), divisao, preparo }),
+    })
+    return { lancamentos, saldo: lancamentos.reduce((a, l) => a + l.valor, 0) }
+  }
   const lancamentos: Lancamento[] = []
   const lancar = (l: Lancamento) => {
     if (l.valor !== 0) lancamentos.push(l)
