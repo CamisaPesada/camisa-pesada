@@ -278,8 +278,7 @@ export function criarRepoLocal(): Repositorio {
         criadoEm: new Date().toISOString(),
       }
       // Passo 5: os 64 clubes brasileiros reais e os seus elencos, com o preco da liga (Secao 9 do CLAUDE.md)
-      const { real, noticia } = ligaRealParaCriar(await carregarBanco(), seed, liga.modo === 'copa' ? liga.copa : null)
-      liga.noticia = noticia
+      const real = ligaRealParaCriar(await carregarBanco(), seed, liga.modo === 'copa' ? liga.copa : null)
       const clubes: Clube[] = real.clubes.map((c) => ({
         ...c,
         id: gerarId(),

@@ -501,6 +501,7 @@ const patchDoClube = ler<Record<string, string | null>>('patch_clubes.json')
 const escalacoes = ler<Record<string, Escalado[]>>('escalacoes_2026.json')
 const titularesCbf = ler<Record<string, { jogos_lidos: number; atletas: AtletaNasSumulas[] }>>('titulares_2026.json')
 const estrelasDoClube = ler<Record<string, string[] | string>>('estrelas.json')
+const craquesDoClube = ler<Record<string, Record<string, [number, number]> | string>>('craques.json')
 // Escudos reais em pixel art (escudos_pixel.py). Chave: nome do clube (brasileiros) ou "PAIS|nome".
 const escudosPixel: Record<string, string> = existsSync(`${PASTA}/escudos_pixel.json`)
   ? ler<{ escudos: Record<string, string> }>('escudos_pixel.json').escudos
@@ -647,6 +648,19 @@ for (const clube of clubes) {
   })
 }
 
+// Craques (Forca v2): OVR justo e reputacao feitos a mao. Clube ou nome que nao existe reprova.
+for (const [chave, lista] of Object.entries(craquesDoClube)) {
+  if (chave.startsWith('_') || typeof lista === 'string') continue
+  if (!clubes.some((c) => c.id === chave)) throw new Error(`craques.json: clube inexistente ${chave}`)
+  for (const [nome, [ovrJusto, reputacao]] of Object.entries(lista)) {
+    const doClube = jogadores.flatMap((j, i) => (j.clubeId === chave && j.nome === nome ? [i] : []))
+    if (doClube.length !== 1) throw new Error(`craques.json: ${nome} ${doClube.length ? 'repetido' : 'nao esta'} no elenco de ${chave}`)
+    if (!Number.isInteger(ovrJusto) || ovrJusto < 40 || ovrJusto > 94) throw new Error(`craques.json: OVR invalido ${nome} (${chave})`)
+    if (!Number.isInteger(reputacao) || reputacao < 1 || reputacao > 5) throw new Error(`craques.json: reputacao invalida ${nome} (${chave})`)
+    jogadores[doClube[0]] = { ...jogadores[doClube[0]], craque: { ovr: ovrJusto, reputacao } }
+  }
+}
+
 // Correcoes manuais (dados/coleta/correcoes.json): o que as fontes trouxeram errado. Aplicadas por
 // ultimo; id que nao existe reprova a montagem (correcao velha nunca fica esquecida no arquivo).
 const correcoes = ler<{ posicao: Record<string, Posicao> }>('correcoes.json')
@@ -698,7 +712,7 @@ console.log(
   `com pe: ${jogadores.filter((j) => j.pe).length}, com caracteristicas: ${jogadores.filter((j) => j.caracteristicas.length).length}, ` +
     `elencos do patch: ${clubes.filter((c) => c.fonte === FONTE_PATCH).map((c) => c.nome).join(', ') || 'nenhum'}`,
 )
-console.log(`titulares: ${jogadores.filter((j) => j.destaque).length}, estrelas: ${jogadores.filter((j) => j.estrela).length}, clubes sem titulares definidos: ${clubesSemTitulares.join(', ') || 'nenhum'}`)
+console.log(`titulares: ${jogadores.filter((j) => j.destaque).length}, estrelas: ${jogadores.filter((j) => j.estrela).length}, craques: ${jogadores.filter((j) => j.craque).length}, clubes sem titulares definidos: ${clubesSemTitulares.join(', ') || 'nenhum'}`)
 console.log(`repetidos em outro clube (removidos ${removidos.length}): ${removidos.join(', ') || 'nenhum'}`)
 for (const c of clubes) {
   const l = porClube.get(c.id) ?? []

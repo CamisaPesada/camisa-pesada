@@ -15,7 +15,7 @@ import { ESPERA_SALA_MS, ESPERA_SEM_QUEM_FALTA_MS, MORAL_NORMAL, MSG_SALA, MSG_T
 import { aplicarCondicaoDaRodada, CONDICAO_INICIAL, condicaoValida } from '../lib/temporada/condicao'
 import { castigoSerieD, iaAposenta, jogadorDepoisDaVirada, jovensDaBaseIA, podeAposentar, REGRAS_VIRADA } from '../lib/temporada/virada'
 import { contratoDaBase } from '../lib/mercadoAberto'
-import { precificarNaTemporada, sortearNoticia } from '../lib/precoJogador'
+import { precificarNaTemporada, reputacaoNaVirada, reputacaoPeloOvr } from '../lib/precoJogador'
 import { custosDoPreJogo, distanciaKm, novasRivalidades, podeTerLegado, saoRivais, temporadasNoClubeAtual, type PreparoDoClube } from '../lib/temporada/preJogo'
 import type { Clube, Divisao, IdoloLegado, Jogador, LancamentoExtrato, Liga, Partida, ResultadoParaGravar, Rivalidade, SalaDaRodada, TipoTrofeu, TransferenciaIA, Trofeu } from '../tipos/dominio'
 import { abrirLeilaoDividaLocal, fecharLeiloesDividaLocal, type LeilaoDividaLocal } from './leilaoDividaLocal'
@@ -537,7 +537,11 @@ export function virarTemporada(base: BaseTemporadaLocal, ligaId: string, uid: st
     const temporadas = j.clubeId ? temporadasNoClubeAtual(j) + 1 : 0
     // Jovens do clube de tecnico: os jogos da temporada mexem na evolucao (IA: so a idade)
     const jogos = j.clubeId && porId.get(j.clubeId)?.donoId ? (j.jogosTemporada ?? 0) : null
+    const jogosNaTemporada = j.jogosTemporada ?? 0
+    const reputacaoAntes = j.reputacao ?? reputacaoPeloOvr(j.overall)
     Object.assign(j, jogadorDepoisDaVirada(j, sorteioDaEvolucao(liga.seed, liga.temporadaAtual, j.id), jogos), CONDICAO_INICIAL)
+    // Reputacao anda com o desempenho (lib/precoJogador; o banco faz o mesmo em virar_temporada)
+    j.reputacao = reputacaoNaVirada({ reputacao: reputacaoAntes, overall: j.overall, idade: j.idade, jogos: jogosNaTemporada })
     j.jogosTemporada = 0
     j.vaiAposentar = false
     j.legadoEscolha = null
@@ -594,14 +598,12 @@ export function virarTemporada(base: BaseTemporadaLocal, ligaId: string, uid: st
     if (novo) j.clubeId = novo
   }
 
-  // Preco da temporada nova (lib/precoJogador; o banco faz o mesmo no fim de virar_temporada): noticia
-  // sorteada entre os clubes da IA, cotacao nova e vitrine do clube em que cada um esta agora
+  // Preco da temporada nova (lib/precoJogador; o banco faz o mesmo no fim de virar_temporada): momento
+  // novo, reputacao ja andada e vitrine do clube em que cada um esta agora
   const temporadaNova = liga.temporadaAtual + 1
-  const noticia = sortearNoticia(liga.seed, temporadaNova, clubes.filter((c) => !c.donoId && c.realId).map((c) => ({ realId: c.realId as string, nome: c.nome })))
-  liga.noticia = noticia
   for (const j of base.jogadores.filter((x) => x.ligaId === ligaId)) {
     const c = j.clubeId ? porId.get(j.clubeId) : undefined
-    Object.assign(j, precificarNaTemporada(liga.seed, temporadaNova, noticia, j, c ? { divisao: c.divisao as Divisao, realId: c.realId, donoId: c.donoId } : null))
+    Object.assign(j, precificarNaTemporada(liga.seed, temporadaNova, j, c ? (c.divisao as Divisao) : null))
   }
 
   for (const c of clubes) c.prontoTemporada = null

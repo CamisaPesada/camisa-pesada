@@ -73,6 +73,11 @@ export interface JogadorReal {
   destaque: boolean
   /** Potencial de 0 a 10 (patch: "Hash"); null se o jogador nao estiver no patch. */
   potencial: number | null
+  /**
+   * Lista de craques feita a mao (dados/coleta/craques.json, Forca v2 de 2026-12-27): OVR justo e
+   * reputacao (1 a 5 estrelas). Fora da lista o campo nao existe e a reputacao vem do OVR.
+   */
+  craque?: { ovr: number; reputacao: number }
   estimados: CampoEstimado[]
 }
 

@@ -3,9 +3,10 @@
 // teste avisa antes de chegar aos amigos.
 import { describe, expect, it } from 'vitest'
 import { carregarBanco } from '../dados/bancoReal'
-import { ORCAMENTO_PADRAO, precoBasePorOvr } from './economia'
+import { ORCAMENTO_PADRAO } from './economia'
 import { bilheteria, cotaTv, premiacao } from './financas'
 import { simularPartida } from './motor/partida'
+import { ligaRealParaCriar } from './ligaPrecificada'
 import { contextoDeTeste, timeDeTeste } from './motor/paraTestes'
 import { treinarNaRodada, treinoDaIA, treinoInicial } from './motor/planoDeJogo'
 import { jogoRapido, type TimeRapido } from './motor/rapido'
@@ -67,9 +68,12 @@ interface Faixas {
 
 async function simularCarreiras(bonusTecnico: number, carreiras: number): Promise<Faixas> {
   const banco = await carregarBanco()
+  // A e B como ficam depois de 1 ou 2 viradas: no mega patch os menores da Serie A (nivel 12) sao mais fracos que
+  // os grandes da B (Internacional, Botafogo) e trocam de divisao logo; as 20 mais fortes das duas ficam na A
+  const aeB = [...banco.clubesDoGrupo.A, ...banco.clubesDoGrupo.B].map((c) => banco.forca(c.id)).sort((x, y) => y - x)
   const reais: Record<Div, number[]> = {
-    A: banco.clubesDoGrupo.A.map((c) => banco.forca(c.id)),
-    B: banco.clubesDoGrupo.B.map((c) => banco.forca(c.id)),
+    A: aeB.slice(0, 20),
+    B: aeB.slice(20),
     C: banco.clubesDoGrupo.C.map((c) => banco.forca(c.id)),
   }
   const cache = new Map<number, TimeRapido>()
@@ -83,11 +87,34 @@ async function simularCarreiras(bonusTecnico: number, carreiras: number): Promis
     }
     return t
   }
-  // Elenco de 11 titulares + 7 reservas baratos (OVR 55)
+  // Elenco: 11 titulares de OVR >= o (4-4-2) + 7 reservas, os mais baratos do mercado de uma liga de verdade
+  // (Preco v2, momento da temporada 1); entre dois OVR inteiros, interpolado.
+  const mercado = ligaRealParaCriar(banco, 7919, null).jogadores
+  const XI: Record<string, number> = { GOL: 1, ZAG: 2, LAT: 2, VOL: 2, MEI: 2, ATA: 2 }
+  const custoDoTime = (minimo: number): number => {
+    const usados = new Set<string>()
+    let custo = 0
+    const pegar = (filtro: (j: (typeof mercado)[number]) => boolean, n: number) => {
+      for (const j of mercado.filter((x) => !usados.has(x.realId) && filtro(x)).sort((x, y) => x.precoBase - y.precoBase).slice(0, n)) {
+        usados.add(j.realId)
+        custo += j.precoBase
+      }
+    }
+    for (const [pos, n] of Object.entries(XI)) pegar((j) => j.posicao === pos && j.overall >= minimo, n)
+    pegar(() => true, 7)
+    return custo
+  }
+  const custos = new Map<number, number>()
+  const custoInteiro = (o: number): number => {
+    let c = custos.get(o)
+    if (c === undefined) custos.set(o, (c = custoDoTime(o)))
+    return c
+  }
   const ovrDoValor = (v: number) => {
     let o = 50
-    while (o < 95 && 11 * precoBasePorOvr(o + 0.25) + 7 * precoBasePorOvr(55) <= v) o += 0.25
-    return o
+    while (o < 90 && custoInteiro(o + 1) <= v) o++
+    const [baixo, alto] = [custoInteiro(o), custoInteiro(o + 1)]
+    return o + (alto > baixo ? Math.min(1, Math.max(0, (v - baixo) / (alto - baixo))) : 0)
   }
   const rng = criarRng(hashSeed('equilibrio-carreira', bonusTecnico))
   let seed = 1

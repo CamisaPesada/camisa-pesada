@@ -1,22 +1,25 @@
-// Preco dos jogadores (pedido do dono em 2026-12-26: "o unico definidor do preco e o overall... deixa o jogo
-// chato"; proposta aprovada na mesma data). Preco Base = curva do OVR x fatores, todos em porcentagem inteira:
-//   idade, vitrine (divisao do clube), fama (status no clube real + pontos fortes), cotacao da temporada
-//   (sorteio pela seed da liga) e a noticia da janela (sorteada a cada Mercado Inicial e virada).
-// Os atributos ocultos (Potencial, Regularidade, Jogos Grandes, Propensao a Lesao) e os tracos NAO entram:
-// o mercado so "acha", e o Olheiro ve o real (as pechinchas e as furadas).
-// O salario sai do OVR e da idade (veterano barato para comprar, caro para manter; garoto o contrario).
-// O banco repete as contas em preco_do_jogador, salario_do_jogador, cotacao_do_jogador e noticia_fator.
+// Preco dos jogadores, versao 2 (Fase 2 do plano do mundo, aprovada pelo dono em 2026-12-27 depois de
+// "Neymar com mesmo preco de Garro e um absurdo"; a primeira versao, de 2026-12-26, ainda saia quase so
+// pelo OVR). Preco Base = curva do OVR x fatores, todos em porcentagem inteira:
+//   reputacao (1 a 5 estrelas: a fama, que a lista de craques da base real define e que anda com o
+//   desempenho na virada), idade, vitrine (divisao do clube em que ele esta) e momento (sorteio da
+//   temporada pela seed da liga, igual para todos os amigos), com a calibragem geral.
+// Potencial, tracos e atributos ocultos NAO entram: o mercado so "acha", e o Olheiro ve o real.
+// O salario sai do OVR, da idade e da reputacao (craque famoso custa caro para manter).
+// O banco repete as contas em preco_do_jogador, salario_do_jogador, reputacao_pelo_ovr e
+// reputacao_na_virada (teste de igualdade em testes/banco/teste_fim_temporada.sql).
 
-import type { Caracteristica } from './baseReal'
 import { arredondarDinheiro, PERCENTUAL_SALARIO, precoBasePorOvr } from './economia'
 import { hashSeed } from './prng'
-import type { Divisao, NoticiaMercado, Posicao, TipoNoticia } from '../tipos/dominio'
+import type { Divisao } from '../tipos/dominio'
 
 export const REGRAS_PRECO = {
+  /** Reputacao (indice = estrelas, 1 a 5) -> % do preco. */
+  reputacao: [0, 100, 115, 140, 180, 220] as readonly number[],
   /** Idade -> % do preco (ate a idade, inclusive). */
   idade: [
-    [21, 125],
-    [23, 110],
+    [21, 115],
+    [23, 107],
     [28, 100],
     [30, 96],
     [32, 90],
@@ -24,23 +27,28 @@ export const REGRAS_PRECO = {
     [99, 78],
   ] as ReadonlyArray<readonly [number, number]>,
   /** Divisao do clube -> %; sem clube (livre) vale `livre`. */
-  vitrine: { A: 110, B: 100, C: 97, livre: 92 } as const,
-  /** Status no clube real (fama). */
-  fama: { estrela: 120, titular: 108, reserva: 98 } as const,
-  /** Pontos fortes mais procurados: +4% cada, ate +8%. */
-  pontosFortesValiosos: ['finalizacao', 'velocidade', 'drible', 'cabeceio', 'defesa-penalti'] as readonly Caracteristica[],
-  pontoForte: 4,
-  pontosFortesMaximo: 8,
-  /** Cotacao da temporada: de -12% a +15%. */
-  cotacao: { min: 90, max: 112 },
+  vitrine: { A: 110, B: 100, C: 95, livre: 90 } as const,
+  /** Momento da temporada: de -10% a +12%. */
+  momento: { min: 90, max: 112 },
   /** Os fatores juntos nunca saem desta faixa. */
-  total: { min: 75, max: 180 },
+  total: { min: 70, max: 260 },
   /**
-   * Ajuste geral (medido na base real em 2026-12-26): com 112% o time mais barato de OVR 67-68 custa 5% a 8%
-   * menos que antes (as pechinchas existem, mas sem super-time na Serie C) e o preco medio sobe ~8%
-   * (o elenco medio da Serie C vai de ~$ 40M para ~$ 46M; o orcamento de $ 63M continua folgado).
+   * Ajuste geral (medido na base do mega patch com a Forca v2 em 2026-12-27): com 115% o elenco medio de
+   * 18 da Serie C custa ~$ 42M (era ~$ 39M), os 18 mais baratos com OVR 65+ ~$ 62M (o orcamento de $ 63M
+   * continua justo), Neymar ~$ 63M, Garro ~$ 43M e De Arrascaeta ~$ 67M.
    */
-  calibragem: 112,
+  calibragem: 115,
+  /** Reputacao de quem nao esta na lista de craques (e alvo da virada), pelo OVR: [OVR minimo, estrelas]. */
+  reputacaoPeloOvr: [
+    [88, 5],
+    [85, 4],
+    [80, 3],
+    [72, 2],
+  ] as ReadonlyArray<readonly [number, number]>,
+  /** Virada: sobe 1 estrela com esse numero de jogos na temporada (e o OVR pedindo). */
+  jogosParaSubir: 10,
+  /** Virada: acima do que o OVR pede, cai 1 estrela a partir dessa idade ou com menos jogos que jogosParaSubir. */
+  idadeParaCair: 31,
   /** Salario: % pela idade sobre 1,5% da curva do OVR. */
   salarioIdade: [
     [23, 70],
@@ -49,6 +57,8 @@ export const REGRAS_PRECO = {
     [32, 120],
     [99, 135],
   ] as ReadonlyArray<readonly [number, number]>,
+  /** Salario: % pela reputacao (indice = estrelas). */
+  salarioReputacao: [0, 100, 105, 125, 160, 200] as readonly number[],
   salarioMinimo: 10_000,
 } as const
 
@@ -57,97 +67,39 @@ const porFaixa = (tabela: ReadonlyArray<readonly [number, number]>, idade: numbe
   return tabela[tabela.length - 1][1]
 }
 
+/** Estrelas validas (1 a 5). */
+export const limitarReputacao = (r: number): number => Math.min(5, Math.max(1, Math.round(r)))
+
 export const fatorIdade = (idade: number): number => porFaixa(REGRAS_PRECO.idade, idade)
 export const fatorVitrine = (divisao: Divisao | null): number => (divisao ? REGRAS_PRECO.vitrine[divisao] : REGRAS_PRECO.vitrine.livre)
+export const fatorReputacao = (r: number): number => REGRAS_PRECO.reputacao[limitarReputacao(r)]
 
-/** Fama do jogador real (fica gravada: o status no clube real e os pontos fortes nao mudam com o tempo). */
-export function famaDoJogador(real: { estrela: boolean; destaque: boolean; caracteristicas: readonly Caracteristica[] }): number {
-  const status = real.estrela ? REGRAS_PRECO.fama.estrela : real.destaque ? REGRAS_PRECO.fama.titular : REGRAS_PRECO.fama.reserva
-  const fortes = real.caracteristicas.filter((c) => REGRAS_PRECO.pontosFortesValiosos.includes(c)).length
-  return status + Math.min(REGRAS_PRECO.pontosFortesMaximo, fortes * REGRAS_PRECO.pontoForte)
+/** Reputacao pelo OVR: de quem nao esta na lista de craques e o alvo da virada. */
+export function reputacaoPeloOvr(overall: number): number {
+  for (const [minimo, estrelas] of REGRAS_PRECO.reputacaoPeloOvr) if (overall >= minimo) return estrelas
+  return 1
 }
 
-/** Fama de quem nao veio da base real (garotos da base, peneira, fictícios): neutra. */
-export const FAMA_NEUTRA = 100
-
-/** Cotacao da temporada (88 a 115), igual para todos os amigos da liga (Regra R2). */
-export function cotacaoDoJogador(seedLiga: number, temporada: number, chave: string): number {
-  const { min, max } = REGRAS_PRECO.cotacao
-  return min + (hashSeed(seedLiga, 'cotacao', temporada, chave) % (max - min + 1))
-}
-
-// ---------------------------------------------------------------------
-// Noticia da janela
-// ---------------------------------------------------------------------
-
-export type { NoticiaMercado, TipoNoticia }
-
-/** Faixas do d100 de cada noticia (fim inclusivo) e o efeito. */
-export const NOTICIAS: ReadonlyArray<{ tipo: TipoNoticia; ate: number; pct: number }> = [
-  { tipo: 'calmo', ate: 30, pct: 100 },
-  { tipo: 'febre_ata', ate: 48, pct: 115 },
-  { tipo: 'crise_clube', ate: 66, pct: 80 },
-  { tipo: 'exterior', ate: 83, pct: 110 },
-  { tipo: 'feirao', ate: 100, pct: 92 },
-]
-
-const pctDaNoticia = (tipo: TipoNoticia): number => (NOTICIAS.find((n) => n.tipo === tipo) ?? NOTICIAS[0]).pct
-
-/** d100 da noticia da temporada. */
-export const dadoDaNoticia = (seedLiga: number, temporada: number): number => 1 + (hashSeed(seedLiga, 'noticia', temporada) % 100)
+/** Reputacao do jogador real na criacao da liga: a da lista de craques, senao pelo OVR. */
+export const reputacaoInicial = (craque: { reputacao: number } | undefined, overall: number): number =>
+  craque ? limitarReputacao(craque.reputacao) : reputacaoPeloOvr(overall)
 
 /**
- * Sorteia a noticia da temporada. `clubesDaIA` (id da base real; em qualquer ordem: a lista e ordenada
- * pelo id) so e usado na crise; sem clube possivel, o mercado fica calmo.
+ * Reputacao na virada (desempenho): anda no maximo 1 estrela por temporada na direcao do que o OVR novo
+ * pede. Sobe so quem jogou (jogosParaSubir); a fama acima do OVR so cai com a idade ou sem jogar.
  */
-export function sortearNoticia(seedLiga: number, temporada: number, clubesDaIA: ReadonlyArray<{ realId: string; nome: string }>): NoticiaMercado {
-  const dado = dadoDaNoticia(seedLiga, temporada)
-  const tipo = (NOTICIAS.find((n) => dado <= n.ate) ?? NOTICIAS[0]).tipo
-  if (tipo !== 'crise_clube') return { tipo, temporada, dado }
-  const ordem = [...clubesDaIA].sort((a, b) => (a.realId < b.realId ? -1 : a.realId > b.realId ? 1 : 0))
-  if (ordem.length === 0) return { tipo: 'calmo', temporada, dado }
-  const c = ordem[hashSeed(seedLiga, 'noticia_clube', temporada) % ordem.length]
-  return { tipo, temporada, dado, clubeRealId: c.realId, clubeNome: c.nome }
+export function reputacaoNaVirada(r: { reputacao: number; overall: number; idade: number; jogos: number }): number {
+  const atual = limitarReputacao(r.reputacao)
+  const alvo = reputacaoPeloOvr(r.overall)
+  if (alvo > atual) return r.jogos >= REGRAS_PRECO.jogosParaSubir ? atual + 1 : atual
+  if (alvo < atual && (r.idade >= REGRAS_PRECO.idadeParaCair || r.jogos < REGRAS_PRECO.jogosParaSubir)) return atual - 1
+  return atual
 }
 
-/** Le a noticia gravada na liga (qualquer coisa estranha vira null). */
-export function lerNoticia(v: unknown): NoticiaMercado | null {
-  if (!v || typeof v !== 'object') return null
-  const o = v as Record<string, unknown>
-  if (!NOTICIAS.some((n) => n.tipo === o.tipo) || typeof o.temporada !== 'number' || typeof o.dado !== 'number') return null
-  return {
-    tipo: o.tipo as TipoNoticia,
-    temporada: o.temporada,
-    dado: o.dado,
-    ...(typeof o.clubeRealId === 'string' ? { clubeRealId: o.clubeRealId } : {}),
-    ...(typeof o.clubeNome === 'string' ? { clubeNome: o.clubeNome } : {}),
-  }
-}
-
-export interface AlvoDaNoticia {
-  posicao: Posicao
-  overall: number
-  idade: number
-  /** Clube de onde o jogador sai (id na base real; null = sem clube ou clube de tecnico). */
-  clubeRealId: string | null
-}
-
-/** % da noticia para este jogador (100 = nada). */
-export function fatorNoticia(n: NoticiaMercado | null, j: AlvoDaNoticia): number {
-  if (!n) return 100
-  const pct = pctDaNoticia(n.tipo)
-  switch (n.tipo) {
-    case 'febre_ata':
-      return j.posicao === 'ATA' ? pct : 100
-    case 'crise_clube':
-      return j.clubeRealId !== null && j.clubeRealId === n.clubeRealId ? pct : 100
-    case 'exterior':
-      return j.overall >= 80 ? pct : 100
-    case 'feirao':
-      return j.idade >= 31 ? pct : 100
-    default:
-      return 100
-  }
+/** Momento da temporada (90 a 112), igual para todos os amigos da liga (Regra R2). */
+export function momentoDoJogador(seedLiga: number, temporada: number, chave: string): number {
+  const { min, max } = REGRAS_PRECO.momento
+  return min + (hashSeed(seedLiga, 'momento', temporada, chave) % (max - min + 1))
 }
 
 // ---------------------------------------------------------------------
@@ -157,17 +109,17 @@ export function fatorNoticia(n: NoticiaMercado | null, j: AlvoDaNoticia): number
 export interface EntradaPreco {
   overall: number
   idade: number
+  /** Estrelas (1 a 5). */
+  reputacao: number
   /** % da vitrine (fatorVitrine da divisao do clube). */
   vitrine: number
-  fama: number
-  cotacao: number
-  noticia: number
+  momento: number
 }
 
-/** Os fatores juntos, em % inteira (com a calibragem e dentro de 75..180). Conta inteira, igual no banco. */
+/** Os fatores juntos, em % inteira (com a calibragem e dentro de 70..260). Conta inteira, igual no banco. */
 export function fatorTotal(e: Omit<EntradaPreco, 'overall'>): number {
-  const produto = fatorIdade(e.idade) * e.vitrine * e.fama * e.cotacao * e.noticia * REGRAS_PRECO.calibragem
-  const pct = Math.round(produto / 1e10)
+  const produto = fatorReputacao(e.reputacao) * fatorIdade(e.idade) * e.vitrine * e.momento * REGRAS_PRECO.calibragem
+  const pct = Math.round(produto / 1e8)
   return Math.min(REGRAS_PRECO.total.max, Math.max(REGRAS_PRECO.total.min, pct))
 }
 
@@ -176,10 +128,14 @@ export function precoDoJogador(e: EntradaPreco): number {
   return Math.max(50_000, arredondarDinheiro((precoBasePorOvr(e.overall) * fatorTotal(e)) / 100))
 }
 
-/** Salario por rodada: 1,5% da curva do OVR, pela idade (minimo $ 10 mil, multiplo de $ 1 mil; conta inteira). */
-export function salarioDoJogador(overall: number, idade: number): number {
-  const milesimos = precoBasePorOvr(overall) * Math.round(PERCENTUAL_SALARIO * 1000) * porFaixa(REGRAS_PRECO.salarioIdade, idade)
-  return Math.max(REGRAS_PRECO.salarioMinimo, Math.round(milesimos / 100_000_000) * 1_000)
+/**
+ * Salario por rodada: 1,5% da curva do OVR, pela idade e pela reputacao (minimo $ 10 mil, multiplo de
+ * $ 1 mil; conta inteira, igual no banco).
+ */
+export function salarioDoJogador(overall: number, idade: number, reputacao: number): number {
+  const conta =
+    precoBasePorOvr(overall) * Math.round(PERCENTUAL_SALARIO * 1000) * porFaixa(REGRAS_PRECO.salarioIdade, idade) * REGRAS_PRECO.salarioReputacao[limitarReputacao(reputacao)]
+  return Math.max(REGRAS_PRECO.salarioMinimo, Math.round(conta / 10_000_000_000) * 1_000)
 }
 
 /** Fatores e valores de um jogador precificado (o que vai para o banco). */
@@ -187,51 +143,42 @@ export interface Precificado {
   precoBase: number
   salario: number
   valorMercado: number
-  fama: number
-  cotacao: number
+  reputacao: number
   vitrine: number
-  noticia: number
+  momento: number
 }
 
 /** Precifica um jogador: o mesmo Preco Base vira valor de mercado (multa e venda partem dele). */
-export function precificar(j: { overall: number; idade: number; fama: number; cotacao: number; vitrine: number; noticia: number }): Precificado {
-  const precoBase = precoDoJogador(j)
-  return { precoBase, salario: salarioDoJogador(j.overall, j.idade), valorMercado: precoBase, fama: j.fama, cotacao: j.cotacao, vitrine: j.vitrine, noticia: j.noticia }
+export function precificar(j: EntradaPreco): Precificado {
+  const reputacao = limitarReputacao(j.reputacao)
+  const precoBase = precoDoJogador({ ...j, reputacao })
+  return { precoBase, salario: salarioDoJogador(j.overall, j.idade, reputacao), valorMercado: precoBase, reputacao, vitrine: j.vitrine, momento: j.momento }
 }
 
-/** Garoto que sobe da base (Peneira e base da IA): fama neutra, sem cotacao e sem noticia. */
+/** Garoto que sobe da base (Peneira e base da IA): 1 estrela, momento neutro, vitrine do clube. */
 export function precificarGaroto(overall: number, idade: number, divisao: Divisao | null): Precificado {
-  return precificar({ overall, idade, fama: FAMA_NEUTRA, cotacao: 100, vitrine: fatorVitrine(divisao), noticia: 100 })
+  return precificar({ overall, idade, reputacao: 1, vitrine: fatorVitrine(divisao), momento: 100 })
 }
 
 // ---------------------------------------------------------------------
 // Virada de temporada (o banco faz a mesma regra no fim de virar_temporada)
 // ---------------------------------------------------------------------
 
-export interface ClubeNoPreco {
-  divisao: Divisao
-  /** Clube real (da IA); null no clube de tecnico. */
-  realId: string | null
-  donoId: string | null
-}
-
 /**
- * Preco da temporada nova: OVR e idade novos, vitrine do clube em que o jogador esta (livre = sem clube),
- * cotacao nova (chave = id do jogador na liga) e a noticia da temporada. A crise so pega jogador de clube da IA.
+ * Preco da temporada nova: OVR, idade e reputacao novos, vitrine do clube em que o jogador esta (livre =
+ * sem clube) e momento novo (chave = id do jogador na liga). Sem reputacao gravada (liga antiga), vale a do OVR.
  */
 export function precificarNaTemporada(
   seedLiga: number,
   temporada: number,
-  noticia: NoticiaMercado | null,
-  j: { id: string; posicao: Posicao; overall: number; idade: number; fama?: number },
-  clube: ClubeNoPreco | null,
+  j: { id: string; overall: number; idade: number; reputacao?: number | null },
+  divisao: Divisao | null,
 ): Precificado {
   return precificar({
     overall: j.overall,
     idade: j.idade,
-    fama: j.fama ?? FAMA_NEUTRA,
-    vitrine: fatorVitrine(clube ? clube.divisao : null),
-    cotacao: cotacaoDoJogador(seedLiga, temporada, j.id),
-    noticia: fatorNoticia(noticia, { posicao: j.posicao, overall: j.overall, idade: j.idade, clubeRealId: clube && !clube.donoId ? clube.realId : null }),
+    reputacao: j.reputacao ?? reputacaoPeloOvr(j.overall),
+    vitrine: fatorVitrine(divisao),
+    momento: momentoDoJogador(seedLiga, temporada, j.id),
   })
 }

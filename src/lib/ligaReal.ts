@@ -10,7 +10,7 @@ import { fichaDaLista, type FichaAtributos } from './atributos'
 import { escudoDoClubeReal, uniformeDoClubeReal, type BancoMontado, type LinhaJogador } from './bancoDeDados'
 import { niveisDoClubeReal, nomeDoEstadioReal } from './estadio/clubesReais'
 import { DIVISOES } from './divisoes'
-import { famaDoJogador, precificar } from './precoJogador'
+import { precificar, reputacaoInicial } from './precoJogador'
 import { criarRng, hashSeed } from './prng'
 import { sortearUniformeReserva } from './uniforme'
 
@@ -72,8 +72,9 @@ export function jogadorDaLiga(linha: LinhaJogador, ficha: FichaAtributos): NovoJ
   const { overallMin, overallMax, idadeMin, idadeMax } = LIMITES_JOGADOR_NO_BANCO
   const overall = limitar(linha.ovr, overallMin, overallMax)
   const idade = limitar(linha.idade, idadeMin, idadeMax)
-  // Preco sem a cotacao e a noticia da liga (precificarLigaReal poe as da liga na criacao) e com vitrine neutra
-  const preco = precificar({ overall, idade, fama: famaDoJogador(linha.jogador), cotacao: 100, vitrine: 100, noticia: 100 })
+  // Preco sem o momento da liga (precificarLigaReal poe o da liga na criacao) e com vitrine neutra; a
+  // reputacao e a da lista de craques da base real, senao pelo OVR
+  const preco = precificar({ overall, idade, reputacao: reputacaoInicial(linha.jogador.craque, overall), vitrine: 100, momento: 100 })
   return {
     realId: linha.jogador.id,
     clubeReal: linha.jogador.clubeId,

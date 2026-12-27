@@ -137,12 +137,13 @@ export function ManualCartola() {
               Todo clube humano começa com o mesmo orçamento (padrão {formatarDinheiro(ORCAMENTO_PADRAO)}).
             </Topico>
             <Topico titulo="Preço base: o OVR e muito mais">
-              O ponto de partida é o OVR (tabela abaixo, para um jogador de 24 a 28 anos de um clube da Série B, sem
-              fama). Em cima dele pesam a idade (até 21 anos +25%; 35 ou mais −22%), a vitrine do clube (Série A +10%,
-              Série C −3%, sem clube −8%), a fama no clube real (estrela +20%, titular +8%, reserva −2% e pontos fortes
-              procurados até +8%), a cotação da temporada (de −10% a +12%, sorteada a cada temporada) e a notícia do
-              mercado (febre por atacantes, crise num clube da IA, proposta do exterior para os craques ou feirão de
-              veteranos). Potencial, traços e os atributos ocultos não entram: o mercado não sabe, o Olheiro sabe.
+              O ponto de partida é o OVR (tabela abaixo, para um jogador de 24 a 28 anos, de 2 estrelas, de um clube da
+              Série B). Em cima dele pesam a reputação (de 1 a 5 estrelas: 1 estrela −13%, 3 estrelas +22%, 5 estrelas quase o
+              dobro), a idade (até 21 anos +15%; 35 ou mais −22%), a vitrine do clube (Série A +10%, Série C −5%, sem clube −10%)
+              e o momento da temporada (de −10% a +12%, sorteado a cada temporada). A reputação anda com o desempenho: na
+              virada, quem jogou 10 jogos ou mais e cresceu de OVR ganha 1 estrela; a fama acima do futebol cai 1 estrela por
+              temporada com a idade (31+) ou sem jogar. Potencial, traços e os atributos ocultos não entram: o mercado não sabe,
+              o Olheiro sabe.
               <table className="tabela-pixel mt-2">
                 <thead>
                   <tr>
@@ -155,16 +156,17 @@ export function ManualCartola() {
                   {tabelaOvr.map((ovr) => (
                     <tr key={ovr}>
                       <td>{ovr}</td>
-                      <td>{formatarDinheiro(precoDoJogador({ overall: ovr, idade: 26, vitrine: 100, fama: 100, cotacao: 100, noticia: 100 }))}</td>
-                      <td>{formatarDinheiro(salarioDoJogador(ovr, 26))}</td>
+                      <td>{formatarDinheiro(precoDoJogador({ overall: ovr, idade: 26, reputacao: 2, vitrine: 100, momento: 100 }))}</td>
+                      <td>{formatarDinheiro(salarioDoJogador(ovr, 26, 2))}</td>
                     </tr>
                   ))}
                 </tbody>
               </table>
             </Topico>
             <Topico titulo="Salários">
-              Saem do OVR e da idade, por rodada disputada, descontados após cada jogo: o garoto de até 23 anos ganha 30%
-              menos e o veterano até 35% mais (barato para comprar, caro para manter). Bilheteria + cota da liga compensam (a
+              Saem do OVR, da idade e da reputação, por rodada disputada, descontados após cada jogo: o garoto de até 23 anos
+              ganha 30% menos e o veterano até 35% mais (barato para comprar, caro para manter); o craque de 3 estrelas ganha
+              25% a mais e o de 5 estrelas o dobro. Bilheteria + cota da liga compensam (a
               Série A recebe o dobro da cota da B, que recebe o dobro da C).
             </Topico>
             <Topico titulo="Receitas por rodada">

@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { ATRIBUTOS, FUNCOES, FUNCOES_DA_POSICAO, fichaDaLista, forcaNaFuncao, listaDaFicha, melhorFuncao, ovr } from './atributos'
-import { BALANCEAMENTO_ATRIBUTOS, ajusteDeIdade, comTetoSuave, gerarAtributos, ovrAlvo, rngDoJogador, type EntradaGerador } from './geradorAtributos'
+import { BALANCEAMENTO_ATRIBUTOS, ajusteDeIdade, comTetoSuave, gerarAtributos, ovrAlvo, ovrDaRegua, rngDoJogador, type EntradaGerador } from './geradorAtributos'
 
 const base: EntradaGerador = {
   id: 'teste-meia',
@@ -11,6 +11,8 @@ const base: EntradaGerador = {
   alturaCm: 178,
   destaque: false,
   estrela: false,
+  titularesConhecidos: true,
+  craqueOvr: null,
   potencial: 5,
   clube: { nivel: 19, reputacao: 4, divisao: 1, pais: 'BRA' },
 }
@@ -59,7 +61,32 @@ describe('gerador de atributos', () => {
     const serieC = { ...base, clube: { nivel: 10, reputacao: 1, divisao: 3 as const, pais: 'BRA' } }
     expect(forca(base)).toBeGreaterThan(forca(serieC) + 10)
     expect(forca({ ...base, destaque: true })).toBeGreaterThan(forca(base))
-    expect(forca({ ...base, destaque: true, estrela: true })).toBeGreaterThanOrEqual(85)
+    expect(forca({ ...base, destaque: true, estrela: true })).toBeGreaterThanOrEqual(83)
+    // Sem titulares conhecidos, titular e reserva valem o mesmo
+    const semLista = { ...base, titularesConhecidos: false }
+    expect(ovrDaRegua({ ...semLista, destaque: true })).toBe(ovrDaRegua(semLista))
+  })
+
+  it('o craque da lista leva o OVR justo, preso perto da regua', () => {
+    const regua = ovrDaRegua(base)
+    const forca = (craqueOvr: number): number => ovrAlvo({ ...base, craqueOvr }, rngDoJogador(base.id))
+    expect(forca(regua + 4)).toBe(regua + 4)
+    expect(forca(regua + 20)).toBe(regua + BALANCEAMENTO_ATRIBUTOS.reguaV2.craqueAcima)
+    expect(forca(regua - 20)).toBe(regua - BALANCEAMENTO_ATRIBUTOS.reguaV2.craqueAbaixo)
+  })
+
+  it('a regua v2 poe o Brasil abaixo do que era e o pais pesa', () => {
+    const regua = (nivel: number, reputacao: number, pais: string): number =>
+      ovrDaRegua({ ...base, titularesConhecidos: false, clube: { nivel, reputacao, divisao: pais === 'BRA' ? 1 : null, pais } })
+    expect(regua(19, 4, 'BRA')).toBe(78)
+    // Clube pequeno (nivel 10): na Serie A ganha o bonus cheio da divisao (+8), na C nao
+    expect(regua(10, 1, 'BRA')).toBe(65)
+    expect(ovrDaRegua({ ...base, titularesConhecidos: false, clube: { nivel: 10, reputacao: 1, divisao: 3, pais: 'BRA' } })).toBe(57)
+    expect(ovrDaRegua({ ...base, titularesConhecidos: false, clube: { nivel: 10, reputacao: 1, divisao: 2, pais: 'BRA' } })).toBe(64)
+    // Grande (nivel 18 ou mais): o nivel ja diz quem ele e, a divisao nao soma
+    expect(ovrDaRegua({ ...base, titularesConhecidos: false, clube: { nivel: 19, reputacao: 4, divisao: 2, pais: 'BRA' } })).toBe(78)
+    expect(regua(19, 4, 'ARG')).toBe(73)
+    expect(regua(19, 4, 'VEN')).toBeLessThan(regua(19, 4, 'ARG'))
   })
 
   it('goleiro defende e nao finaliza; atacante finaliza e nao defende como goleiro', () => {

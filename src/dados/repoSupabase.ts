@@ -3,7 +3,6 @@
 import type { PostgrestError } from '@supabase/supabase-js'
 import { LISTA_NIVEIS_PENEIRA, type CartaPeneira, type NivelPeneira, type PeneiraDoClube, type PropostaTroca } from '../lib/mercadoAberto'
 import { ligaRealParaCriar } from '../lib/ligaPrecificada'
-import { lerNoticia } from '../lib/precoJogador'
 import { lerModoDaLiga } from '../lib/copa'
 import { duracaoNoConfig, lerDuracao } from '../lib/duracaoPartida'
 import { lerGols } from '../lib/temporada/classificacao'
@@ -166,10 +165,9 @@ interface LinhaJogador {
   valor_mercado: number | string
   origem: OrigemJogador
   real_id: string | null
-  fama?: number | null
-  cotacao?: number | null
+  reputacao?: number | null
   vitrine?: number | null
-  noticia?: number | null
+  momento?: number | null
   vai_aposentar?: boolean | null
   energia?: number | null
   lesao_rodadas?: number | null
@@ -192,7 +190,6 @@ function ligaDoBanco(l: LinhaLiga): LigaResumo {
     orcamentoInicial: Number(l.orcamento_inicial),
     ...lerModoDaLiga(l.config),
     duracao: lerDuracao(l.config),
-    noticia: lerNoticia((l.config as Record<string, unknown> | null)?.noticia),
     status: l.status,
     temporadaAtual: l.temporada_atual,
     rodadaAtual: l.rodada_atual,
@@ -364,10 +361,9 @@ function linhaNovoJogador(ligaId: string, j: NovoJogador) {
     salario: j.salario,
     valor_mercado: j.valorMercado,
     origem: j.origem,
-    fama: j.fama ?? 100,
-    cotacao: j.cotacao ?? 100,
+    reputacao: j.reputacao ?? null,
     vitrine: j.vitrine ?? null,
-    noticia: j.noticia ?? 100,
+    momento: j.momento ?? 100,
   }
 }
 
@@ -393,10 +389,9 @@ function jogadorDoBanco(j: LinhaJogador): Jogador {
     valorMercado: Number(j.valor_mercado),
     origem: j.origem,
     realId: j.real_id ?? null,
-    fama: j.fama ?? 100,
-    cotacao: j.cotacao ?? 100,
+    reputacao: j.reputacao ?? null,
     vitrine: j.vitrine ?? null,
-    noticia: j.noticia ?? 100,
+    momento: j.momento ?? 100,
     vaiAposentar: j.vai_aposentar ?? false,
     energia: j.energia ?? 100,
     lesaoRodadas: j.lesao_rodadas ?? 0,
@@ -595,9 +590,8 @@ export function criarRepoSupabase(): Repositorio {
       const seed = novaSeedAleatoria()
       // Passo 5: os 64 clubes brasileiros reais e os seus elencos, com o preco da liga (Secao 9 do CLAUDE.md)
       let real
-      let noticia
       try {
-        ;({ real, noticia } = ligaRealParaCriar(await carregarBanco(), seed, dados.modo === 'copa' && dados.copa ? dados.copa : null))
+        real = ligaRealParaCriar(await carregarBanco(), seed, dados.modo === 'copa' && dados.copa ? dados.copa : null)
       } catch (erro) {
         throw erro instanceof Error ? erro : new Error('Não foi possível carregar os clubes reais.')
       }
@@ -612,7 +606,7 @@ export function criarRepoSupabase(): Repositorio {
             formato: dados.formato,
             orcamento_inicial: dados.orcamentoInicial,
             seed,
-            config: { ...(dados.modo === 'copa' && dados.copa ? { modo: 'copa', copa: dados.copa } : { modo: 'carreira' }), duracao: duracaoNoConfig(dados.duracao), noticia },
+            config: { ...(dados.modo === 'copa' && dados.copa ? { modo: 'copa', copa: dados.copa } : { modo: 'carreira' }), duracao: duracaoNoConfig(dados.duracao) },
           })
           .select('*')
           .single()

@@ -1,17 +1,16 @@
-// Liga real pronta para criar (Carreira ou Copa) com o preco novo dos jogadores (lib/precoJogador):
-// a vitrine e a divisao REAL do clube de origem (na Copa todos viram "Serie A" so na tabela), a cotacao
-// da temporada 1 sai da seed da liga e a noticia da janela e sorteada aqui. Na Carreira a crise so cai
-// num clube da Serie A ou B (os da Serie C podem virar clube de tecnico no Lobby).
+// Liga real pronta para criar (Carreira ou Copa) com o preco dos jogadores (lib/precoJogador): a vitrine
+// e a divisao REAL do clube de origem (na Copa todos viram "Serie A" so na tabela) e o momento da
+// temporada 1 sai da seed da liga. A reputacao ja vem de montarLigaReal (lista de craques ou OVR).
 
-import type { ConfigCopa, Divisao, NoticiaMercado } from '../tipos/dominio'
+import type { ConfigCopa, Divisao } from '../tipos/dominio'
 import type { BancoMontado } from './bancoDeDados'
 import { montarCopaReal } from './copa'
 import { montarLigaReal, type LigaRealMontada } from './ligaReal'
-import { cotacaoDoJogador, FAMA_NEUTRA, fatorNoticia, fatorVitrine, precificar, sortearNoticia } from './precoJogador'
+import { fatorVitrine, momentoDoJogador, precificar, reputacaoPeloOvr } from './precoJogador'
 
 export const TEMPORADA_INICIAL = 1
 
-export function precificarLigaReal(real: LigaRealMontada, divisaoReal: ReadonlyMap<string, Divisao>, seed: number, noticia: NoticiaMercado): LigaRealMontada {
+export function precificarLigaReal(real: LigaRealMontada, divisaoReal: ReadonlyMap<string, Divisao>, seed: number): LigaRealMontada {
   return {
     clubes: real.clubes,
     jogadores: real.jogadores.map((j) => ({
@@ -19,20 +18,16 @@ export function precificarLigaReal(real: LigaRealMontada, divisaoReal: ReadonlyM
       ...precificar({
         overall: j.overall,
         idade: j.idade,
-        fama: j.fama ?? FAMA_NEUTRA,
+        reputacao: j.reputacao ?? reputacaoPeloOvr(j.overall),
         vitrine: fatorVitrine(divisaoReal.get(j.clubeReal) ?? null),
-        cotacao: cotacaoDoJogador(seed, TEMPORADA_INICIAL, j.realId),
-        noticia: fatorNoticia(noticia, { posicao: j.posicao, overall: j.overall, idade: j.idade, clubeRealId: j.clubeReal }),
+        momento: momentoDoJogador(seed, TEMPORADA_INICIAL, j.realId),
       }),
     })),
   }
 }
 
-export function ligaRealParaCriar(banco: BancoMontado, seed: number, copa: ConfigCopa | null): { real: LigaRealMontada; noticia: NoticiaMercado } {
+export function ligaRealParaCriar(banco: BancoMontado, seed: number, copa: ConfigCopa | null): LigaRealMontada {
   const base = montarLigaReal(banco)
   const divisaoReal = new Map(base.clubes.map((c) => [c.realId, c.divisao]))
-  const real = copa ? montarCopaReal(base, copa, seed) : base
-  const candidatos = real.clubes.filter((c) => copa || c.divisao !== 'C').map((c) => ({ realId: c.realId, nome: c.nome }))
-  const noticia = sortearNoticia(seed, TEMPORADA_INICIAL, candidatos)
-  return { real: precificarLigaReal(real, divisaoReal, seed, noticia), noticia }
+  return precificarLigaReal(copa ? montarCopaReal(base, copa, seed) : base, divisaoReal, seed)
 }

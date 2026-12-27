@@ -5,7 +5,7 @@
 // - Jogador que saiu da base: a ficha FICA no arquivo (as ligas que ja existem continuam com ele no
 //   elenco e o motor le a ficha pelo id; sem ela o jogador viraria ficha sintetica no meio da temporada).
 // Rodar (na pasta do projeto):  node --experimental-strip-types ferramentas/gerarAtributos.ts
-// Para refazer TODAS as fichas (so antes de o jogo usar a base):  ... gerarAtributos.ts --refazer-tudo
+// Para refazer TODAS as fichas da base (decisao do dono; quem saiu da base guarda a dele):  ... gerarAtributos.ts --refazer-tudo
 // Para refazer so alguns jogadores (dado corrigido): ... gerarAtributos.ts --refazer=<id>,<id>
 
 import { existsSync, readFileSync, writeFileSync } from 'node:fs'
@@ -13,7 +13,7 @@ import type { Divisao } from '../src/tipos/dominio.ts'
 import { ATRIBUTOS, fichaDaLista, listaDaFicha, melhorFuncao, ovr } from '../src/lib/atributos.ts'
 import { idadeEm, type BaseReal, type ClubeReal } from '../src/lib/baseReal.ts'
 import type { DivisaoClube } from '../src/lib/forca.ts'
-import { gerarAtributos } from '../src/lib/geradorAtributos.ts'
+import { BALANCEAMENTO_ATRIBUTOS, gerarAtributos, ovrDaRegua, type EntradaGerador } from '../src/lib/geradorAtributos.ts'
 
 const BASE = 'src/dados/baseReal.json'
 const SAIDA = 'src/dados/atributosReais.json'
@@ -41,17 +41,22 @@ const refazerIds = new Set(
     .flatMap((a) => a.slice('--refazer='.length).split(','))
     .filter((id) => id.length > 0),
 )
-const anterior: ArquivoAtributos | null = existsSync(SAIDA) && !refazer ? (JSON.parse(readFileSync(SAIDA, 'utf8')) as ArquivoAtributos) : null
+// O arquivo anterior e lido mesmo com --refazer-tudo: quem saiu da base guarda a ficha (ligas antigas).
+const anterior: ArquivoAtributos | null = existsSync(SAIDA) ? (JSON.parse(readFileSync(SAIDA, 'utf8')) as ArquivoAtributos) : null
 if (anterior && anterior.ordem.join() !== ATRIBUTOS.join()) {
   throw new Error('A ordem dos atributos mudou: converta o arquivo antes (nunca reinterpretar numeros congelados).')
 }
 
 const clubes = new Map<string, ClubeReal>(base.clubes.map((c) => [c.id, c]))
+// Forca v2: titular e reserva so contam no clube com os titulares conhecidos (9 ou mais marcados)
+const titularesDoClube = new Map<string, number>()
+for (const j of base.jogadores) if (j.destaque) titularesDoClube.set(j.clubeId, (titularesDoClube.get(j.clubeId) ?? 0) + 1)
+const presos: string[] = []
 const jogadores: Record<string, FichaCongelada> = {}
 let mantidos = 0
 let novos = 0
 for (const j of base.jogadores) {
-  const congelada = refazerIds.has(j.id) ? undefined : anterior?.jogadores[j.id]
+  const congelada = refazer || refazerIds.has(j.id) ? undefined : anterior?.jogadores[j.id]
   if (congelada) {
     jogadores[j.id] = congelada
     mantidos++
@@ -59,7 +64,7 @@ for (const j of base.jogadores) {
   }
   const clube = clubes.get(j.clubeId)
   if (!clube) throw new Error(`Jogador sem clube: ${j.id}`)
-  const ficha = gerarAtributos({
+  const entrada: EntradaGerador = {
     id: j.id,
     posicao: j.posicao,
     idade: idadeEm(j.nascimento, base.referenciaIdade),
@@ -68,9 +73,17 @@ for (const j of base.jogadores) {
     alturaCm: j.alturaCm,
     destaque: j.destaque,
     estrela: j.estrela,
+    titularesConhecidos: (titularesDoClube.get(clube.id) ?? 0) >= BALANCEAMENTO_ATRIBUTOS.reguaV2.minimoTitularesConhecidos,
+    craqueOvr: j.craque?.ovr ?? null,
     potencial: j.potencial,
     clube: { nivel: clube.nivel, reputacao: clube.reputacao, divisao: clube.divisao ? DIVISAO_NUMERO[clube.divisao] : null, pais: clube.pais },
-  })
+  }
+  const ficha = gerarAtributos(entrada)
+  if (j.craque) {
+    const regua = ovrDaRegua(entrada)
+    const r = BALANCEAMENTO_ATRIBUTOS.reguaV2
+    if (j.craque.ovr > regua + r.craqueAcima || j.craque.ovr < regua - r.craqueAbaixo) presos.push(`${j.nome} (${clube.sigla}: lista ${j.craque.ovr}, regua ${regua})`)
+  }
   jogadores[j.id] = { a: listaDaFicha(ficha.atributos), peRuim: ficha.peRuim }
   novos++
 }
@@ -98,6 +111,7 @@ for (const grupo of ['A', 'B', 'C', 'estrangeiros'] as const) {
   const ovrs = daqui.map((x) => x.ovr).sort((a, b) => b - a)
   console.log(`${grupo.padEnd(12)} jogadores ${String(daqui.length).padStart(4)}  OVR medio ${media(ovrs)}  melhor ${ovrs[0]}  pior ${ovrs[ovrs.length - 1]}`)
 }
+console.log(`craques presos pela regua (${presos.length}): ${presos.join('; ') || 'nenhum'}`)
 console.log('Os 15 mais fortes:')
 for (const { j, ovr: o } of [...comOvr].sort((a, b) => b.ovr - a.ovr || a.j.id.localeCompare(b.j.id)).slice(0, 15)) {
   const f = melhorFuncao(fichaDaLista(jogadores[j.id].a), j.posicao)
