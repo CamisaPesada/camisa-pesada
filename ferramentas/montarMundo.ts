@@ -94,6 +94,12 @@ for (const arquivo of readdirSync(pasta).filter((a) => a.endsWith('.ban')).sort(
   lidos.push({ ref: arquivo.slice(0, -4), pais: t.a as number, nivel: t.c as number, reputacao: t.n as number, nome: String(t.e).trim(), bruto })
 }
 
+// Escudos do patch convertidos em pixel art 32x32 (ferramentas/escudosDoPatch.py; chave = arquivo do patch)
+const ESCUDOS_PATCH = 'dados/coleta/escudos_patch.json'
+const escudosDoPatch: Record<string, string> = existsSync(ESCUDOS_PATCH) ? (JSON.parse(readFileSync(ESCUDOS_PATCH, 'utf8')) as { escudos: Record<string, string> }).escudos : {}
+// --refs: so lista os arquivos dos clubes escolhidos (entrada do conversor de escudos)
+const soRefs = process.argv.includes('--refs')
+const refsEscolhidas: string[] = []
 const usadas = new Set(base.clubes.map((c) => c.sigla))
 const clubes: ClubeReal[] = []
 const jogadores: JogadorReal[] = []
@@ -107,6 +113,8 @@ for (const pais of PAISES_DO_MUNDO) {
     .slice(0, pais.clubes)
   if (escolhidos.length < pais.clubes) throw new Error(`${pais.fifa}: so ${escolhidos.length} clubes no patch (pedido ${pais.clubes})`)
   for (const l of escolhidos) {
+    refsEscolhidas.push(l.ref)
+    if (soRefs) continue
     const c: ClubeSaida = clubeDoPatch(`${l.ref}.ban`, l.bruto, '?')
     const nome = limparNome(c.nome)
     const id = `${pais.fifa.toLowerCase()}-${slug(nome)}`
@@ -127,7 +135,7 @@ for (const pais of PAISES_DO_MUNDO) {
       estadio: c.estadio ? { nome: c.estadio.trim(), capacidade: c.capacidade } : null,
       nivel: c.nivel,
       reputacao: c.reputacao,
-      escudo: null,
+      escudo: /^[a-x.]{1024}$/.test(escudosDoPatch[l.ref] ?? '') ? { versao: 2, pixels: escudosDoPatch[l.ref] } : null,
       sede: null,
     }
     clubes.push(clube)
@@ -192,6 +200,10 @@ interface ArquivoAtributos {
   versao: 1
   ordem: string[]
   jogadores: Record<string, { a: number[]; peRuim: number }>
+}
+if (soRefs) {
+  console.log(JSON.stringify(refsEscolhidas))
+  process.exit(0)
 }
 const anterior: ArquivoAtributos | null = !refazer && existsSync(SAIDA_ATRIBUTOS) ? (JSON.parse(readFileSync(SAIDA_ATRIBUTOS, 'utf8')) as ArquivoAtributos) : null
 const porClube = new Map(clubes.map((c) => [c.id, c]))

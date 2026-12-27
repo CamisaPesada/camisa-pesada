@@ -506,8 +506,13 @@ const craquesDoClube = ler<Record<string, Record<string, [number, number]> | str
 const escudosPixel: Record<string, string> = existsSync(`${PASTA}/escudos_pixel.json`)
   ? ler<{ escudos: Record<string, string> }>('escudos_pixel.json').escudos
   : {}
-const escudoReal = (chave: string): ClubeReal['escudo'] => {
-  const pixels = escudosPixel[chave]
+// Sem escudo da Wikipedia: o do patch convertido (escudos_pixel.py --patch; chave = arquivo do patch)
+const escudosDoPatch: Record<string, string> = existsSync(`${PASTA}/escudos_patch.json`)
+  ? ler<{ escudos: Record<string, string> }>('escudos_patch.json').escudos
+  : {}
+const escudoReal = (chave: string, id: string): ClubeReal['escudo'] => {
+  const ref = patchDoClube[id]
+  const pixels = escudosPixel[chave] ?? (ref ? escudosDoPatch[ref] : undefined)
   if (pixels === undefined) return null
   if (!/^[a-x.]{1024}$/.test(pixels)) throw new Error(`Escudo invalido em escudos_pixel.json: ${chave}`)
   return { versao: 2, pixels }
@@ -569,7 +574,7 @@ for (const c of brasil) {
     uf: c.uf,
     divisao: c.serie,
     copas: copasDoBrasil.get(c.clube) ?? [],
-    escudo: escudoReal(c.clube),
+    escudo: escudoReal(c.clube, id),
     sede: sedeDo(c.clube),
     fonte: elencoDoPatch
       ? FONTE_PATCH
@@ -602,7 +607,7 @@ for (const c of estrangeiros) {
     divisao: null,
     copas: [...new Set(c.copas.map((x) => COPA_DA_LISTA[x]))].sort(),
     fonte: elencoDoPatch ? FONTE_PATCH : `Wikipedia (es): ${c.fonte ?? c.artigo}`,
-    escudo: escudoReal(`${c.pais}|${c.clube}`),
+    escudo: escudoReal(`${c.pais}|${c.clube}`, id),
     sede: null,
     ...dadosDoClube(doPatch),
   }

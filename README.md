@@ -119,7 +119,7 @@ vercel.json              Build e cabeçalhos de segurança da Vercel
 ## Créditos dos dados
 
 - Cidades da Forja do Clube: coordenadas dos municípios de [kelvins/municipios-brasileiros](https://github.com/kelvins/municipios-brasileiros) (licença MIT, dados do IBGE; cópia da licença em `dados/coleta/municipios/LICENSE-kelvins.txt`) e lista de cidades com mais de 100 mil habitantes da Wikipédia em português (CC BY-SA).
-- Elencos e clubes estrangeiros: mega patch de dados do Brasfoot feito por fã, uso autorizado pelo autor. Nenhum arquivo original do Brasfoot está neste repositório.
+- Elencos, clubes estrangeiros e escudos dos clubes de fora: mega patch de dados do Brasfoot feito por fã, uso autorizado pelo autor. Os escudos entram só convertidos pelo jogo em pixel art 32x32 (`dados/coleta/escudos_pixel.py --patch`); nenhum arquivo original do Brasfoot está neste repositório.
 
 ## Créditos da arte
 
