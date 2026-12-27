@@ -1,4 +1,3 @@
-import { existsSync, readFileSync, writeFileSync } from 'node:fs'
 import { describe, expect, it } from 'vitest'
 import base from '../dados/baseReal.json'
 import atributos from '../dados/atributosReais.json'
@@ -10,7 +9,6 @@ import { PAISES_AFRICA_MUNDIAL, PAISES_ASIA_MUNDIAL, PAISES_CONMEBOL, PAISES_EUR
 import { montarMundo } from './mundo'
 import { sqlDoMundo, vagasIniciais } from './mundoSql'
 
-const ARQUIVO = 'supabase_mundo.sql'
 const real = montarBanco(base as unknown as BaseReal, atributos as unknown as ArquivoAtributos)
 const mundo = montarBanco(mundoBase as unknown as BaseReal, mundoAtributos as unknown as ArquivoAtributos)
 const { clubes, jogadores } = montarMundo([real, mundo])
@@ -50,10 +48,7 @@ describe('Tabela mundial', () => {
     for (const v of vagas) expect(br.has(v.realId) || doMundo.has(v.realId), v.realId).toBe(true)
   })
 
-  it('o supabase_mundo.sql esta igual aos dados (ATUALIZAR_MUNDO=1 grava de novo)', () => {
-    const sql = sqlDoMundo(clubes, jogadores, vagas)
-    if (process.env.ATUALIZAR_MUNDO === '1') writeFileSync(ARQUIVO, sql)
-    expect(existsSync(ARQUIVO)).toBe(true)
-    expect(readFileSync(ARQUIVO, 'utf8')).toBe(sql)
+  it('o supabase_mundo.sql esta igual aos dados (npx vitest run -u src/lib/mundoSql.test.ts grava de novo)', async () => {
+    await expect(sqlDoMundo(clubes, jogadores, vagas)).toMatchFileSnapshot('../../supabase_mundo.sql')
   })
 })

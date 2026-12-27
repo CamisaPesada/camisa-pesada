@@ -1,7 +1,7 @@
 // Texto do supabase_mundo.sql: a tabela mundial (clubes estrangeiros e os seus elencos) gravada uma vez so
 // para todas as ligas. As tabelas e as funcoes que as usam ficam no supabase_schema.sql; este arquivo so
 // troca os dados (apaga e grava de novo, entao pode rodar quantas vezes precisar). Gerado por
-// src/lib/mundoSql.test.ts (ATUALIZAR_MUNDO=1 npx vitest run src/lib/mundoSql.test.ts).
+// src/lib/mundoSql.test.ts (npx vitest run -u src/lib/mundoSql.test.ts).
 import type { ClubeDoMundo, JogadorDoMundo } from './mundo'
 
 /** Vagas da 1a temporada da liga: os brasileiros da temporada real e a Recopa (Flamengo x Lanus). */
