@@ -116,6 +116,8 @@ export interface Liga {
   copa: ConfigCopa | null
   /** Minutos de relogio dos jogos oficiais (ligas.config.duracao; ligas antigas sem o campo usam o padrao: duracaoDaLiga). */
   duracao?: DuracaoPartida
+  /** Noticia do mercado da temporada (ausente nas ligas antigas). */
+  noticia?: NoticiaMercado | null
   status: StatusLiga
   temporadaAtual: number
   rodadaAtual: number
@@ -333,6 +335,24 @@ export interface NovoJogador extends JogadorImportado {
   salario: number
   valorMercado: number
   origem: OrigemJogador
+  /** Fatores do Preco Base em % (lib/precoJogador; 100 = neutro). Sem `vitrine` = preco antigo, so pelo OVR. */
+  fama?: number
+  cotacao?: number
+  vitrine?: number | null
+  noticia?: number
+}
+
+export type TipoNoticia = 'calmo' | 'febre_ata' | 'crise_clube' | 'exterior' | 'feirao'
+
+/** Noticia do mercado da temporada (lib/precoJogador; fica em ligas.config.noticia). */
+export interface NoticiaMercado {
+  tipo: TipoNoticia
+  temporada: number
+  /** d100 que saiu (o Eurico rola na Sala do Mercado). */
+  dado: number
+  /** So na crise: o clube da IA que vende barato (id do clube na base real; todo clube da IA e real). */
+  clubeRealId?: string
+  clubeNome?: string
 }
 
 export interface Jogador extends NovoJogador {

@@ -36,6 +36,203 @@ select teste.afirmar(public.temporada_preco_base(40) = 900000 and public.tempora
   and public.temporada_preco_base(67) = 4550000 and public.temporada_preco_base(70) = 6000000 and public.temporada_preco_base(75) = 10400000
   and public.temporada_preco_base(83) = 24300000 and public.temporada_preco_base(90) = 46900000 and public.temporada_preco_base(93) = 59600000
   and public.temporada_preco_base(99) = 70000000, 'Preco Base igual ao precoBasePorOvr');
+-- Preco dos jogadores (2026-12-26): os mesmos valores de precoDoJogador e salarioDoJogador (precoJogador.ts)
+select teste.afirmar(not exists (
+  select 1 from (values
+  (40, 17, 97, 100, 95, 110, 1300000, 10000),
+  (40, 21, 100, 108, 100, 85, 1150000, 10000),
+  (40, 22, 110, 116, 107, 115, 1600000, 10000),
+  (40, 23, 92, 120, 112, 100, 1350000, 10000),
+  (40, 24, 97, 128, 90, 80, 900000, 14000),
+  (40, 28, 100, 98, 95, 110, 1050000, 14000),
+  (40, 29, 110, 100, 100, 85, 900000, 15000),
+  (40, 30, 92, 108, 107, 115, 1200000, 15000),
+  (40, 31, 97, 116, 112, 100, 1150000, 16000),
+  (40, 32, 100, 120, 90, 80, 800000, 16000),
+  (40, 33, 110, 128, 95, 110, 1250000, 18000),
+  (40, 34, 92, 98, 100, 85, 700000, 18000),
+  (40, 35, 97, 100, 107, 115, 950000, 18000),
+  (40, 40, 100, 108, 112, 100, 950000, 18000),
+  (50, 17, 110, 116, 90, 80, 1150000, 10000),
+  (50, 21, 92, 120, 95, 110, 1450000, 10000),
+  (50, 22, 97, 128, 100, 85, 1150000, 10000),
+  (50, 23, 100, 98, 107, 115, 1350000, 10000),
+  (50, 24, 110, 100, 112, 100, 1250000, 14000),
+  (50, 28, 92, 108, 90, 80, 700000, 14000),
+  (50, 29, 97, 116, 95, 110, 1150000, 15000),
+  (50, 30, 100, 120, 100, 85, 1000000, 15000),
+  (50, 31, 110, 128, 107, 115, 1600000, 16000),
+  (50, 32, 92, 98, 112, 100, 900000, 16000),
+  (50, 33, 97, 100, 90, 80, 700000, 18000),
+  (50, 34, 100, 108, 95, 110, 950000, 18000),
+  (50, 35, 110, 116, 100, 85, 850000, 18000),
+  (50, 40, 92, 120, 107, 115, 1050000, 18000),
+  (55, 17, 97, 128, 112, 100, 2700000, 16000),
+  (55, 21, 100, 98, 90, 80, 1500000, 16000),
+  (55, 22, 110, 100, 95, 110, 2150000, 16000),
+  (55, 23, 92, 108, 100, 85, 1550000, 16000),
+  (55, 24, 97, 116, 107, 115, 2350000, 23000),
+  (55, 28, 100, 120, 112, 100, 2250000, 23000),
+  (55, 29, 110, 128, 90, 80, 1650000, 25000),
+  (55, 30, 92, 98, 95, 110, 1500000, 25000),
+  (55, 31, 97, 100, 100, 85, 1250000, 27000),
+  (55, 32, 100, 108, 107, 115, 2000000, 27000),
+  (55, 33, 110, 116, 112, 100, 2000000, 30000),
+  (55, 34, 92, 120, 90, 80, 1150000, 30000),
+  (55, 35, 97, 128, 95, 110, 1700000, 30000),
+  (55, 40, 100, 98, 100, 85, 1150000, 30000),
+  (58, 17, 110, 100, 107, 115, 3600000, 21000),
+  (58, 21, 92, 108, 112, 100, 3100000, 21000),
+  (58, 22, 97, 116, 90, 80, 2000000, 21000),
+  (58, 23, 100, 120, 95, 110, 3100000, 21000),
+  (58, 24, 110, 128, 100, 85, 2700000, 30000),
+  (58, 28, 92, 98, 107, 115, 2500000, 30000),
+  (58, 29, 97, 100, 112, 100, 2350000, 33000),
+  (58, 30, 100, 108, 90, 80, 1700000, 33000),
+  (58, 31, 110, 116, 95, 110, 2700000, 36000),
+  (58, 32, 92, 120, 100, 85, 1900000, 36000),
+  (58, 33, 97, 128, 107, 115, 2900000, 41000),
+  (58, 34, 100, 98, 112, 100, 2050000, 41000),
+  (58, 35, 110, 100, 90, 80, 1500000, 41000),
+  (58, 40, 92, 108, 95, 110, 1800000, 41000),
+  (62, 17, 97, 116, 100, 85, 3800000, 30000),
+  (62, 21, 100, 120, 107, 115, 5150000, 30000),
+  (62, 22, 110, 128, 112, 100, 5150000, 30000),
+  (62, 23, 92, 98, 90, 80, 2300000, 30000),
+  (62, 24, 97, 100, 95, 110, 3250000, 43000),
+  (62, 28, 100, 108, 100, 85, 2950000, 43000),
+  (62, 29, 110, 116, 107, 115, 4800000, 47000),
+  (62, 30, 92, 120, 112, 100, 3800000, 47000),
+  (62, 31, 97, 128, 90, 80, 2550000, 51000),
+  (62, 32, 100, 98, 95, 110, 2950000, 51000),
+  (62, 33, 110, 100, 100, 85, 2500000, 58000),
+  (62, 34, 92, 108, 107, 115, 3300000, 58000),
+  (62, 35, 97, 116, 112, 100, 3150000, 58000),
+  (62, 40, 100, 120, 90, 80, 2150000, 58000),
+  (66, 17, 110, 128, 95, 110, 7450000, 44000),
+  (66, 21, 92, 98, 100, 85, 4450000, 44000),
+  (66, 22, 97, 100, 107, 115, 6100000, 44000),
+  (66, 23, 100, 108, 112, 100, 6200000, 44000),
+  (66, 24, 110, 116, 90, 80, 4250000, 62000),
+  (66, 28, 92, 120, 95, 110, 5350000, 62000),
+  (66, 29, 97, 128, 100, 85, 4700000, 68000),
+  (66, 30, 100, 98, 107, 115, 5400000, 68000),
+  (66, 31, 110, 100, 112, 100, 5150000, 75000),
+  (66, 32, 92, 108, 90, 80, 3100000, 75000),
+  (66, 33, 97, 116, 95, 110, 4600000, 84000),
+  (66, 34, 100, 120, 100, 85, 4000000, 84000),
+  (66, 35, 110, 128, 107, 115, 6250000, 84000),
+  (66, 40, 92, 98, 112, 100, 3650000, 84000),
+  (70, 17, 97, 100, 90, 80, 5900000, 63000),
+  (70, 21, 100, 108, 95, 110, 9500000, 63000),
+  (70, 22, 110, 116, 100, 85, 8050000, 63000),
+  (70, 23, 92, 120, 107, 115, 10000000, 63000),
+  (70, 24, 97, 128, 112, 100, 9350000, 90000),
+  (70, 28, 100, 98, 90, 80, 4750000, 90000),
+  (70, 29, 110, 100, 95, 110, 7450000, 99000),
+  (70, 30, 92, 108, 100, 85, 5450000, 99000),
+  (70, 31, 97, 116, 107, 115, 8400000, 108000),
+  (70, 32, 100, 120, 112, 100, 8100000, 108000),
+  (70, 33, 110, 128, 90, 80, 5700000, 122000),
+  (70, 34, 92, 98, 95, 110, 5350000, 122000),
+  (70, 35, 97, 100, 100, 85, 4500000, 122000),
+  (70, 40, 100, 108, 107, 115, 6950000, 122000),
+  (74, 17, 110, 116, 112, 100, 16750000, 98000),
+  (74, 21, 92, 120, 90, 80, 10300000, 98000),
+  (74, 22, 97, 128, 95, 110, 14900000, 98000),
+  (74, 23, 100, 98, 100, 85, 9600000, 98000),
+  (74, 24, 110, 100, 107, 115, 14150000, 140000),
+  (74, 28, 92, 108, 112, 100, 11650000, 140000),
+  (74, 29, 97, 116, 90, 80, 8100000, 153000),
+  (74, 30, 100, 120, 95, 110, 12550000, 153000),
+  (74, 31, 110, 128, 100, 85, 11250000, 167000),
+  (74, 32, 92, 98, 107, 115, 10400000, 167000),
+  (74, 33, 97, 100, 112, 100, 9500000, 188000),
+  (74, 34, 100, 108, 90, 80, 7000000, 188000),
+  (74, 35, 110, 116, 95, 110, 10800000, 188000),
+  (74, 40, 92, 120, 100, 85, 7650000, 188000),
+  (79, 17, 97, 128, 107, 115, 29050000, 170000),
+  (79, 21, 100, 98, 112, 100, 24850000, 170000),
+  (79, 22, 110, 100, 90, 80, 15850000, 170000),
+  (79, 23, 92, 108, 95, 110, 20650000, 170000),
+  (79, 24, 97, 116, 100, 85, 17300000, 242000),
+  (79, 28, 100, 120, 107, 115, 26650000, 242000),
+  (79, 29, 110, 128, 112, 100, 27450000, 266000),
+  (79, 30, 92, 98, 90, 80, 12100000, 266000),
+  (79, 31, 97, 100, 95, 110, 16450000, 291000),
+  (79, 32, 100, 108, 100, 85, 15000000, 291000),
+  (79, 33, 110, 116, 107, 115, 23900000, 327000),
+  (79, 34, 92, 120, 112, 100, 18750000, 327000),
+  (79, 35, 97, 128, 90, 80, 12600000, 327000),
+  (79, 40, 100, 98, 95, 110, 14350000, 327000),
+  (83, 17, 110, 100, 100, 85, 31850000, 255000),
+  (83, 21, 92, 108, 107, 115, 41550000, 255000),
+  (83, 22, 97, 116, 112, 100, 37650000, 255000),
+  (83, 23, 100, 120, 90, 80, 25750000, 255000),
+  (83, 24, 110, 128, 95, 110, 40100000, 365000),
+  (83, 28, 92, 98, 100, 85, 20900000, 365000),
+  (83, 29, 97, 100, 107, 115, 31100000, 401000),
+  (83, 30, 100, 108, 112, 100, 31600000, 401000),
+  (83, 31, 110, 116, 90, 80, 22600000, 437000),
+  (83, 32, 92, 120, 95, 110, 28200000, 437000),
+  (83, 33, 97, 128, 100, 85, 24050000, 492000),
+  (83, 34, 100, 98, 107, 115, 27450000, 492000),
+  (83, 35, 110, 100, 112, 100, 26250000, 492000),
+  (83, 40, 92, 108, 90, 80, 18250000, 492000),
+  (88, 17, 97, 116, 95, 110, 66000000, 420000),
+  (88, 21, 100, 120, 100, 85, 57200000, 420000),
+  (88, 22, 110, 128, 107, 115, 72000000, 420000),
+  (88, 23, 92, 98, 112, 100, 49600000, 420000),
+  (88, 24, 97, 100, 90, 80, 31200000, 600000),
+  (88, 28, 100, 108, 95, 110, 50400000, 600000),
+  (88, 29, 110, 116, 100, 85, 46800000, 660000),
+  (88, 30, 92, 120, 107, 115, 58400000, 660000),
+  (88, 31, 97, 128, 112, 100, 56000000, 720000),
+  (88, 32, 100, 98, 90, 80, 30000000, 720000),
+  (88, 33, 110, 100, 95, 110, 43200000, 810000),
+  (88, 34, 92, 108, 100, 85, 31600000, 810000),
+  (88, 35, 97, 116, 107, 115, 48400000, 810000),
+  (88, 40, 100, 120, 112, 100, 46800000, 810000),
+  (93, 17, 110, 128, 90, 80, 84650000, 626000),
+  (93, 21, 92, 98, 95, 110, 78650000, 626000),
+  (93, 22, 97, 100, 100, 85, 60800000, 626000),
+  (93, 23, 100, 108, 107, 115, 97750000, 626000),
+  (93, 24, 110, 116, 112, 100, 95350000, 894000),
+  (93, 28, 92, 120, 90, 80, 53050000, 894000),
+  (93, 29, 97, 128, 95, 110, 83450000, 983000),
+  (93, 30, 100, 98, 100, 85, 53650000, 983000),
+  (93, 31, 110, 100, 107, 115, 81050000, 1073000),
+  (93, 32, 92, 108, 112, 100, 66750000, 1073000),
+  (93, 33, 97, 116, 90, 80, 45300000, 1207000),
+  (93, 34, 100, 120, 95, 110, 70350000, 1207000),
+  (93, 35, 110, 128, 100, 85, 62600000, 1207000),
+  (93, 40, 92, 98, 107, 115, 57800000, 1207000),
+  (99, 17, 97, 100, 112, 100, 106400000, 735000),
+  (99, 21, 100, 108, 90, 80, 76300000, 735000),
+  (99, 22, 110, 116, 95, 110, 114800000, 735000),
+  (99, 23, 92, 120, 100, 85, 81200000, 735000),
+  (99, 24, 97, 128, 107, 115, 119700000, 1050000),
+  (99, 28, 100, 98, 112, 100, 86100000, 1050000),
+  (99, 29, 110, 100, 90, 80, 59500000, 1155000),
+  (99, 30, 92, 108, 95, 110, 78400000, 1155000),
+  (99, 31, 97, 116, 100, 85, 67200000, 1260000),
+  (99, 32, 100, 120, 107, 115, 104300000, 1260000),
+  (99, 33, 110, 128, 112, 100, 103600000, 1418000),
+  (99, 34, 92, 98, 90, 80, 52500000, 1418000),
+  (99, 35, 97, 100, 95, 110, 62300000, 1418000),
+  (99, 40, 100, 108, 100, 85, 56000000, 1418000)
+  ) as c(ovr, idade, vitrine, fama, cotacao, noticia, preco, salario)
+  where public.preco_do_jogador(c.ovr, c.idade, c.vitrine, c.fama, c.cotacao, c.noticia) <> c.preco
+     or public.salario_do_jogador(c.ovr, c.idade) <> c.salario), 'Preco e salario iguais ao precoJogador.ts');
+select teste.afirmar(public.noticia_fator('{"tipo":"febre_ata"}', 'ATA', 60, 25, null) = 115
+  and public.noticia_fator('{"tipo":"febre_ata"}', 'MEI', 60, 25, null) = 100
+  and public.noticia_fator('{"tipo":"crise_clube","clubeRealId":"x"}', 'GOL', 60, 25, 'x') = 80
+  and public.noticia_fator('{"tipo":"crise_clube","clubeRealId":"x"}', 'GOL', 60, 25, null) = 100
+  and public.noticia_fator('{"tipo":"exterior"}', 'GOL', 80, 25, null) = 110
+  and public.noticia_fator('{"tipo":"exterior"}', 'GOL', 79, 25, null) = 100
+  and public.noticia_fator('{"tipo":"feirao"}', 'GOL', 60, 31, null) = 92
+  and public.noticia_fator('{"tipo":"calmo"}', 'ATA', 90, 35, 'x') = 100
+  and public.noticia_fator(null, 'ATA', 90, 35, 'x') = 100, 'Noticia igual ao fatorNoticia');
 
 -- Liga completa (20 + 20 + 24) em turno unico, com 2 tecnicos na Serie C
 insert into public.ligas (codigo, nome, criador_id, seed, status, formato) values ('FIM234', 'Liga do Fim', '00000000-0000-0000-0000-000000000081', 31, 'lobby', 'turno_unico');
@@ -288,7 +485,18 @@ select teste.afirmar(not exists (select 1 from public.jogadores where nome like 
 select teste.afirmar((select idade = 36 from public.jogadores where nome = 'PAE-1'), 'IA manteve o de 35 bom');
 select teste.afirmar(not exists (select 1 from public.jogadores j join public.ligas l on l.id = j.liga_id where l.codigo = 'FIM234' and j.vai_aposentar), 'Marcas zeradas');
 select teste.afirmar(not exists (select 1 from public.jogadores j join public.ligas l on l.id = j.liga_id
-  where l.codigo = 'FIM234' and (j.preco_base <> public.temporada_preco_base(j.overall) or j.valor_mercado <> j.preco_base or j.potencial < j.overall)), 'Precos e Potencial acompanham o OVR novo');
+  where l.codigo = 'FIM234' and (j.preco_base <> public.preco_do_jogador(j.overall, j.idade, j.vitrine, j.fama, j.cotacao, j.noticia)
+    or j.salario <> public.salario_do_jogador(j.overall, j.idade) or j.valor_mercado <> j.preco_base or j.potencial < j.overall)), 'Precos e Potencial acompanham o OVR novo');
+-- Preco da temporada nova: vitrine do clube atual, cotacao sorteada (variada), noticia gravada na liga
+select teste.afirmar(not exists (select 1 from public.jogadores j left join public.clubes c on c.id = j.clube_id join public.ligas l on l.id = j.liga_id
+  where l.codigo = 'FIM234' and j.nome <> 'FAB-0' -- (saiu do clube depois da virada, acima)
+    and (j.vitrine is distinct from public.preco_fator_vitrine(c.divisao) or j.cotacao not between 90 and 112)), 'Vitrine e cotacao da temporada nova');
+select teste.afirmar((select count(distinct j.cotacao) > 15 from public.jogadores j join public.ligas l on l.id = j.liga_id where l.codigo = 'FIM234'), 'Cotacao varia entre os jogadores');
+select teste.afirmar((select config -> 'noticia' ->> 'temporada' = '2' and (config -> 'noticia' ->> 'dado')::integer between 1 and 100
+  and (config -> 'noticia' ->> 'tipo' <> 'crise_clube' or exists (select 1 from public.clubes c where c.liga_id = l.id and c.dono_id is null and c.real_id = config -> 'noticia' ->> 'clubeRealId'))
+  from public.ligas l where l.codigo = 'FIM234'), 'Noticia da temporada 2 gravada na liga');
+select teste.afirmar(public.noticia_sortear(teste.liga('FIM234'), 7, 3) = public.noticia_sortear(teste.liga('FIM234'), 7, 3)
+  and (select count(distinct public.noticia_sortear(teste.liga('FIM234'), 7, t) ->> 'tipo') >= 4 from generate_series(1, 60) t), 'Noticia: mesma seed, mesma noticia; tipos variados');
 select teste.afirmar(not exists (select 1 from public.clubes c join public.ligas l on l.id = c.liga_id
   where l.codigo = 'FIM234' and c.dono_id is null and (select count(*) from public.jogadores j where j.clube_id = c.id) < 18), 'IA completou os elencos');
 select teste.afirmar(not exists (select 1 from public.clubes c join public.ligas l on l.id = c.liga_id where l.codigo = 'FIM234' and c.pronto_temporada is not null), 'Prontos zerados');
@@ -303,5 +511,7 @@ select teste.esperar_erro($$select public.marcar_aposentadoria(gen_random_uuid()
 set role authenticated;
 select teste.esperar_erro($$select public.temporada_avancar_fases(gen_random_uuid())$$, 'permission denied');
 select teste.esperar_erro($$select public.temporada_proxima_fase(gen_random_uuid(), 'A')$$, 'permission denied');
+select teste.esperar_erro($$select public.noticia_sortear(gen_random_uuid(), 1, 1)$$, 'permission denied');
+select teste.esperar_erro($$select public.preco_do_jogador(70, 25, 100, 100, 100, 100)$$, 'permission denied');
 reset role;
 select 'teste_fim_temporada: ok' as resultado;

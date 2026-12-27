@@ -1,6 +1,5 @@
 // Modo local do Mercado durante e entre temporadas: as mesmas regras de mercado_aberto_*, troca_* e
 // peneira_* do banco (supabase_schema.sql, secao 11k), sobre o banco do navegador.
-import { arredondarDinheiro } from '../lib/economia'
 import { precoCompraDireta } from '../lib/mercado'
 import {
   cartasDaPeneira,
@@ -20,7 +19,7 @@ import {
   type PeneiraDoClube,
   type PropostaTroca,
 } from '../lib/mercadoAberto'
-import type { Clube, Jogador, LancamentoExtrato, Liga, Partida } from '../tipos/dominio'
+import type { Clube, Divisao, Jogador, LancamentoExtrato, Liga, Partida } from '../tipos/dominio'
 import { gerarId } from './repositorio'
 import { contarChegada } from '../lib/temporada/entrosamento'
 import { emLeilaoDivida, type LeilaoDividaLocal } from './leilaoDividaLocal'
@@ -244,11 +243,10 @@ export function escolherNaPeneiraLocal(base: BaseMercadoAbertoLocal, ligaId: str
   if (p.escolhida !== null) throw new Error(MSG.peneiraEscolhida)
   const c = p.cartas[indice]
   if (!c) throw new Error(MSG.peneiraNaoAberta)
-  const { precoBase, salario } = contratoDaBase(c.overall)
   const id = gerarId()
   base.jogadores.push({
     id, ligaId, clubeId: clube.id, nome: c.nome, posicao: c.posicao, overall: c.overall, potencial: c.potencial, idade: c.idade, tracos: c.tracos,
-    precoBase, salario, valorMercado: arredondarDinheiro(precoBase), origem: 'base', realId: null,
+    ...contratoDaBase(c.overall, c.idade, clube.divisao as Divisao), origem: 'base', realId: null,
   })
   p.escolhida = indice
   return id

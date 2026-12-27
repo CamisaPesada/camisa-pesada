@@ -13,7 +13,8 @@
 //  * Trocas diretas: jogadores + dinheiro entre amigos (ate 5 de cada lado); o outro aceita ou recusa.
 //  * Peneira da Base: 1 vez por temporada; o investimento abre 3 cartas de jovens (17 a 19 anos) e o
 //    tecnico escolhe 1 para subir ao elenco.
-import { arredondarDinheiro, multaRescisoria, precoBasePorOvr, salarioPorRodada } from './economia'
+import { arredondarDinheiro, multaRescisoria } from './economia'
+import { precificarGaroto, type Precificado } from './precoJogador'
 import { gerarNome } from './jogadores'
 import { MINIMO_POSICAO, precoCompraDireta } from './mercado'
 import { criarRng, hashSeed } from './prng'
@@ -148,10 +149,9 @@ export function cartasDaPeneira(seedLiga: number, temporada: number, clubeId: st
   })
 }
 
-/** Preco e salario do garoto que sobe da base. */
-export function contratoDaBase(overall: number): { precoBase: number; salario: number } {
-  const precoBase = precoBasePorOvr(overall)
-  return { precoBase, salario: salarioPorRodada(precoBase) }
+/** Preco e salario do garoto que sobe da base (lib/precoJogador: idade e vitrine do clube, fama neutra). */
+export function contratoDaBase(overall: number, idade: number, divisao: Divisao | null): Precificado {
+  return precificarGaroto(overall, idade, divisao)
 }
 
 export interface PropostaTroca {

@@ -482,6 +482,18 @@ alter table public.jogadores add constraint jogadores_real_coerente check ((orig
 alter table public.clubes drop constraint if exists clubes_forca_real_valida;
 alter table public.clubes add constraint clubes_forca_real_valida check (forca_real is null or forca_real between 1 and 99);
 create unique index if not exists clubes_real_unico on public.clubes (liga_id, real_id) where real_id is not null;
+-- 2026-12-26: preco dos jogadores (pedido do dono: "o unico definidor do preco e o overall"; regras em
+-- src/lib/precoJogador.ts). Fatores do Preco Base em % (100 = neutro): fama (status no clube real e pontos
+-- fortes, fixa), cotacao da temporada (sorteio pela seed), vitrine (divisao do clube; null = preco antigo,
+-- so pelo OVR, ligas criadas antes) e noticia da janela. O preco ja vem calculado; as colunas mostram o porque.
+alter table public.jogadores add column if not exists fama smallint not null default 100;
+alter table public.jogadores add column if not exists cotacao smallint not null default 100;
+alter table public.jogadores add column if not exists vitrine smallint;
+alter table public.jogadores add column if not exists noticia smallint not null default 100;
+alter table public.jogadores drop constraint if exists jogadores_fatores_preco_validos;
+alter table public.jogadores add constraint jogadores_fatores_preco_validos check (
+  fama between 98 and 128 and cotacao between 90 and 112
+  and (vitrine is null or vitrine in (92, 97, 100, 110)) and noticia in (80, 92, 100, 110, 115));
 -- 2026-12-15: Marco 2, Forja do Clube. Escudo e identidade livres ate o campeonato comecar; depois,
 -- 1 mudanca por temporada (temporada da ultima mudanca; null = nunca mudou com o campeonato rolando).
 alter table public.clubes add column if not exists identidade_editada_temporada integer;
@@ -618,7 +630,14 @@ alter table public.ligas add constraint ligas_config_valida check (
     and jsonb_typeof(config -> 'duracao' -> 'bot') = 'number'
     and jsonb_typeof(config -> 'duracao' -> 'amigos') = 'number'
     and config -> 'duracao' ->> 'bot' in ('2', '3', '4', '5')
-    and config -> 'duracao' ->> 'amigos' in ('4', '5', '6', '7'))));
+    and config -> 'duracao' ->> 'amigos' in ('4', '5', '6', '7')))
+  -- Noticia do mercado da temporada (2026-12-26, lib/precoJogador.ts): opcional (ligas antigas nao tem)
+  and (not (config ? 'noticia') or (
+    jsonb_typeof(config -> 'noticia') = 'object'
+    and config -> 'noticia' ->> 'tipo' in ('calmo', 'febre_ata', 'crise_clube', 'exterior', 'feirao')
+    and jsonb_typeof(config -> 'noticia' -> 'temporada') = 'number'
+    and jsonb_typeof(config -> 'noticia' -> 'dado') = 'number'
+    and config -> 'noticia' ->> 'dado' ~ '^([1-9][0-9]?|100)$')));
 alter table public.partidas drop constraint if exists partidas_fase_valida;
 alter table public.partidas add constraint partidas_fase_valida check (fase in ('pontos_corridos', 'segunda_fase', 'semifinal', 'final',
   'grupos', 'oitavas', 'quartas', 'semifinal_unica', 'final_unica'));
@@ -3621,6 +3640,101 @@ as $$
   limit 1;
 $$;
 
+-- Preco dos jogadores (2026-12-26; precoJogador.ts faz a MESMA conta, toda em inteiros):
+-- Preco Base = curva do OVR x idade x vitrine x fama x cotacao x noticia x 112% (calibragem), com os
+-- fatores juntos entre 75% e 180%, em multiplos de $ 50 mil (minimo $ 50 mil).
+create or replace function public.preco_fator_idade(p_idade integer)
+returns integer
+language sql
+immutable
+set search_path = public
+as $$
+  select case when p_idade <= 21 then 125 when p_idade <= 23 then 110 when p_idade <= 28 then 100
+    when p_idade <= 30 then 96 when p_idade <= 32 then 90 when p_idade <= 34 then 84 else 78 end;
+$$;
+
+-- Vitrine pela divisao do clube (A 110, B 100, C 97; sem clube 92).
+create or replace function public.preco_fator_vitrine(p_divisao text)
+returns integer
+language sql
+immutable
+set search_path = public
+as $$
+  select case p_divisao when 'A' then 110 when 'B' then 100 when 'C' then 97 else 92 end;
+$$;
+
+create or replace function public.preco_do_jogador(p_ovr integer, p_idade integer, p_vitrine integer, p_fama integer, p_cotacao integer, p_noticia integer)
+returns bigint
+language sql
+immutable
+set search_path = public
+as $$
+  select greatest(50000, (round(public.temporada_preco_base(p_ovr)::numeric
+    * least(180, greatest(75, round(public.preco_fator_idade(p_idade)::numeric * p_vitrine * p_fama * p_cotacao * p_noticia * 112 / 10000000000)))
+    / 100 / 50000) * 50000)::bigint);
+$$;
+
+-- Salario por rodada: 1,5% da curva do OVR pela idade (ate 23: 70%; 24-28: 100%; 29-30: 110%; 31-32: 120%;
+-- 33+: 135%), em multiplos de $ 1 mil (minimo $ 10 mil).
+create or replace function public.salario_do_jogador(p_ovr integer, p_idade integer)
+returns bigint
+language sql
+immutable
+set search_path = public
+as $$
+  select greatest(10000, (round(public.temporada_preco_base(p_ovr)::numeric * 15
+    * (case when p_idade <= 23 then 70 when p_idade <= 28 then 100 when p_idade <= 30 then 110 when p_idade <= 32 then 120 else 135 end)
+    / 100000000) * 1000)::bigint);
+$$;
+
+-- Noticia da janela: d100 pela seed e temporada (1-30 calmo, 31-48 febre por camisa 9, 49-66 crise num
+-- clube da IA, 67-83 proposta do exterior, 84-100 feirao de veteranos). A crise sorteia entre os clubes
+-- da IA (todos reais), pela ordem do id na base real.
+create or replace function public.noticia_sortear(p_liga uuid, p_seed bigint, p_temporada integer)
+returns jsonb
+language plpgsql
+stable
+security definer
+set search_path = public
+as $$
+declare
+  v_dado integer := 1 + (abs(hashtext(p_seed::text || ':noticia:' || p_temporada)::bigint) % 100)::integer;
+  v_tipo text;
+  v_total integer;
+  v_clube record;
+begin
+  v_tipo := case when v_dado <= 30 then 'calmo' when v_dado <= 48 then 'febre_ata' when v_dado <= 66 then 'crise_clube'
+    when v_dado <= 83 then 'exterior' else 'feirao' end;
+  if v_tipo <> 'crise_clube' then
+    return jsonb_build_object('tipo', v_tipo, 'temporada', p_temporada, 'dado', v_dado);
+  end if;
+  select count(*) into v_total from public.clubes where liga_id = p_liga and dono_id is null and real_id is not null;
+  if v_total = 0 then
+    return jsonb_build_object('tipo', 'calmo', 'temporada', p_temporada, 'dado', v_dado);
+  end if;
+  select c.real_id, c.nome into v_clube from public.clubes c
+  where c.liga_id = p_liga and c.dono_id is null and c.real_id is not null
+  order by c.real_id collate "C"
+  offset (abs(hashtext(p_seed::text || ':noticia_clube:' || p_temporada)::bigint) % v_total) limit 1;
+  return jsonb_build_object('tipo', v_tipo, 'temporada', p_temporada, 'dado', v_dado, 'clubeRealId', v_clube.real_id, 'clubeNome', v_clube.nome);
+end;
+$$;
+
+-- % da noticia para um jogador (100 = nada). p_clube_real: clube da IA em que ele esta (null = livre ou tecnico).
+create or replace function public.noticia_fator(p_noticia jsonb, p_posicao text, p_ovr integer, p_idade integer, p_clube_real text)
+returns integer
+language sql
+immutable
+set search_path = public
+as $$
+  select case p_noticia ->> 'tipo'
+    when 'febre_ata' then case when p_posicao = 'ATA' then 115 else 100 end
+    when 'crise_clube' then case when p_clube_real is not null and p_clube_real = p_noticia ->> 'clubeRealId' then 80 else 100 end
+    when 'exterior' then case when p_ovr >= 80 then 110 else 100 end
+    when 'feirao' then case when p_idade >= 31 then 92 else 100 end
+    else 100 end;
+$$;
+
 -- O tecnico marca (ou desmarca) um veterano do proprio elenco para se aposentar na virada.
 create or replace function public.marcar_aposentadoria(p_jogador uuid, p_aposentar boolean)
 returns void
@@ -3730,6 +3844,7 @@ declare
   v_multa bigint;
   v_ia record;
   v_jog uuid;
+  v_noticia jsonb;
   v_art jsonb;
 begin
   select * into v_liga from public.ligas where id = p_liga for update;
@@ -3855,8 +3970,29 @@ begin
     end loop;
   end loop;
 
+  -- Preco da temporada nova (precificarNaTemporada em precoJogador.ts; 2026-12-26): noticia sorteada entre
+  -- os clubes da IA, cotacao nova (90 a 112) e vitrine do clube em que cada um esta agora; OVR e idade ja
+  -- sao os novos. Ligas antigas passam a usar o preco novo aqui (a fama delas fica neutra).
+  v_noticia := public.noticia_sortear(p_liga, v_liga.seed, v_liga.temporada_atual + 1);
+  update public.jogadores j set
+    cotacao = 90 + (abs(hashtext(v_liga.seed::text || ':cotacao:' || (v_liga.temporada_atual + 1) || ':' || j.id::text)::bigint) % 23)::integer,
+    vitrine = public.preco_fator_vitrine(x.divisao),
+    noticia = public.noticia_fator(v_noticia, j.posicao, j.overall, j.idade, x.real_ia)
+  from (
+    select j2.id, c.divisao, case when c.dono_id is null then c.real_id end as real_ia
+    from public.jogadores j2 left join public.clubes c on c.id = j2.clube_id
+    where j2.liga_id = p_liga
+  ) x
+  where x.id = j.id;
+  update public.jogadores set
+    preco_base = public.preco_do_jogador(overall, idade, vitrine, fama, cotacao, noticia),
+    valor_mercado = public.preco_do_jogador(overall, idade, vitrine, fama, cotacao, noticia),
+    salario = public.salario_do_jogador(overall, idade)
+  where liga_id = p_liga;
+
   update public.clubes set pronto_temporada = null where liga_id = p_liga;
-  update public.ligas set temporada_atual = temporada_atual + 1, rodada_atual = 0, status = 'temporada' where id = p_liga;
+  update public.ligas set temporada_atual = temporada_atual + 1, rodada_atual = 0, status = 'temporada',
+    config = config || jsonb_build_object('noticia', v_noticia) where id = p_liga;
   perform public.temporada_gerar_calendario(p_liga);
   return v_liga.temporada_atual + 1;
 end;
@@ -4808,10 +4944,12 @@ begin
     raise exception 'Escolha uma das 3 cartas.';
   end if;
   v_c := v_pen.cartas -> p_indice;
-  v_preco := public.temporada_preco_base((v_c ->> 'overall')::integer);
-  insert into public.jogadores (liga_id, clube_id, nome, posicao, overall, potencial, idade, preco_base, salario, valor_mercado, origem)
+  -- Preco do garoto (contratoDaBase em mercadoAberto.ts): idade e vitrine do clube, fama, cotacao e noticia neutras
+  v_preco := public.preco_do_jogador((v_c ->> 'overall')::integer, (v_c ->> 'idade')::integer, public.preco_fator_vitrine(v_clube.divisao), 100, 100, 100);
+  insert into public.jogadores (liga_id, clube_id, nome, posicao, overall, potencial, idade, preco_base, salario, valor_mercado, origem, vitrine)
   values (p_liga, v_clube.id, left(v_c ->> 'nome', 60), v_c ->> 'posicao', (v_c ->> 'overall')::smallint, (v_c ->> 'potencial')::smallint,
-          (v_c ->> 'idade')::smallint, v_preco, greatest(10000, round(v_preco * 0.015 / 1000) * 1000), v_preco, 'base')
+          (v_c ->> 'idade')::smallint, v_preco, public.salario_do_jogador((v_c ->> 'overall')::integer, (v_c ->> 'idade')::integer), v_preco, 'base',
+          public.preco_fator_vitrine(v_clube.divisao))
   returning id into v_id;
   update public.peneiras_base set escolhida = p_indice where id = v_pen.id;
   return v_id;
@@ -5766,6 +5904,12 @@ revoke all on function public.temporada_avancar_fases(uuid) from public, anon, a
 revoke all on function public.temporada_evolucao(integer, integer, integer, double precision) from public, anon, authenticated;
 revoke all on function public.temporada_evolucao_com_jogos(integer, integer, integer, double precision, integer) from public, anon, authenticated;
 revoke all on function public.temporada_preco_base(integer) from public, anon, authenticated;
+revoke all on function public.preco_fator_idade(integer) from public, anon, authenticated;
+revoke all on function public.preco_fator_vitrine(text) from public, anon, authenticated;
+revoke all on function public.preco_do_jogador(integer, integer, integer, integer, integer, integer) from public, anon, authenticated;
+revoke all on function public.salario_do_jogador(integer, integer) from public, anon, authenticated;
+revoke all on function public.noticia_sortear(uuid, bigint, integer) from public, anon, authenticated;
+revoke all on function public.noticia_fator(jsonb, text, integer, integer, text) from public, anon, authenticated;
 revoke all on function public.marcar_aposentadoria(uuid, boolean) from public, anon;
 grant execute on function public.marcar_aposentadoria(uuid, boolean) to authenticated;
 revoke all on function public.confirmar_virada(uuid) from public, anon;

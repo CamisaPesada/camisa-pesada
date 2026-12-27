@@ -308,7 +308,7 @@ test('criar liga, importar jogadores, assumir vagas e navegar pela sede', async 
   // --- Manual do Cartola ---
   await page.getByRole('button', { name: 'Manual do Cartola' }).click()
   await page.getByRole('tab', { name: 'Economia' }).click()
-  await expect(page.getByText(/1,5M/).first()).toBeVisible()
+  await expect(page.getByText(/1,7M/).first()).toBeVisible()
   await page.keyboard.press('Escape')
 
   // --- Modo Noite: liga, muda as cores e continua ligado depois do F5 ---
