@@ -90,11 +90,13 @@ describe('arquivo congelado src/dados/ladosReais.json', () => {
   it('palpite (minusculas) so em laterais e atacantes', () => {
     const porId = new Map(jogadores.map((j) => [j.id, j]))
     for (const [id, codigo] of Object.entries(lados)) {
-      if (codigo === codigo.toLowerCase()) expect(['LAT', 'ATA'], id).toContain(porId.get(id)?.posicao)
+      // Quem saiu da base (fica para as ligas antigas) foi conferido quando estava nela
+      const j = porId.get(id)
+      if (j && codigo === codigo.toLowerCase()) expect(['LAT', 'ATA'], id).toContain(j.posicao)
     }
   })
 
-  it('so tem jogadores da base e nenhum goleiro', () => {
+  it('nenhum goleiro e so codigos validos', () => {
     const porId = new Map(jogadores.map((j) => [j.id, j]))
     for (const [id, codigo] of Object.entries(lados)) {
       expect(porId.get(id)?.posicao, id).not.toBe('GOL')

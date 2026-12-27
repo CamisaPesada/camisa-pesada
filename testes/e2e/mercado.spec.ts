@@ -114,8 +114,9 @@ test('Mercado Inicial: sala, prancheta, selecao oculta, leilao com lance automat
   await page.getByRole('button', { name: 'ATA', exact: true }).click()
   await page.getByLabel('Origem').selectOption('C')
   const cards = page.getByRole('region', { name: 'Vitrine do Mercado' }).getByRole('article')
-  const disputado = (await cards.nth(0).getAttribute('aria-label')) ?? ''
-  const direto = (await cards.nth(1).getAttribute('aria-label')) ?? ''
+  // Os dois primeiros com nome unico na vitrine (a base real tem xaras em clubes diferentes)
+  const nomes = await cards.evaluateAll((lista) => lista.map((c) => c.getAttribute('aria-label') ?? ''))
+  const [disputado = '', direto = '', observado = ''] = nomes.filter((n) => n !== '' && nomes.indexOf(n) === nomes.lastIndexOf(n))
   expect(disputado).not.toBe('')
   expect(direto).not.toBe(disputado)
   for (const nome of [disputado, direto]) {
@@ -129,7 +130,6 @@ test('Mercado Inicial: sala, prancheta, selecao oculta, leilao com lance automat
   await expect(prancheta.locator('[title*="alvo marcado"]')).toHaveCount(2)
 
   // Lista de observacao: a estrela guarda no navegador
-  const observado = (await cards.nth(2).getAttribute('aria-label')) ?? ''
   await cardDe(page, observado).getByRole('button', { name: `Observar ${observado}` }).click()
   await expect(page.getByRole('button', { name: /Observados \(1\)/ })).toBeVisible()
   await expect(page.getByRole('button', { name: /Remarcar observados \(1\)/ })).toBeVisible()

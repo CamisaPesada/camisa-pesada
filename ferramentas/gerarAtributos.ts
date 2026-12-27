@@ -2,7 +2,8 @@
 // Le src/dados/baseReal.json e grava src/dados/atributosReais.json.
 // - Jogador que ja tem ficha no arquivo: NADA muda (atributos congelados; editar so na administracao).
 // - Jogador novo na base: ganha ficha gerada.
-// - Jogador que saiu da base: a ficha sai do arquivo.
+// - Jogador que saiu da base: a ficha FICA no arquivo (as ligas que ja existem continuam com ele no
+//   elenco e o motor le a ficha pelo id; sem ela o jogador viraria ficha sintetica no meio da temporada).
 // Rodar (na pasta do projeto):  node --experimental-strip-types ferramentas/gerarAtributos.ts
 // Para refazer TODAS as fichas (so antes de o jogo usar a base):  ... gerarAtributos.ts --refazer-tudo
 // Para refazer so alguns jogadores (dado corrigido): ... gerarAtributos.ts --refazer=<id>,<id>
@@ -75,7 +76,9 @@ for (const j of base.jogadores) {
 }
 const semJogador = [...refazerIds].filter((id) => !base.jogadores.some((j) => j.id === id))
 if (semJogador.length) throw new Error(`--refazer com jogador inexistente: ${semJogador.join(', ')}`)
-const removidos = anterior ? Object.keys(anterior.jogadores).filter((id) => !(id in jogadores)) : []
+// Quem saiu da base fica com a ficha congelada (ligas antigas), depois dos jogadores da base
+const foraDaBase = anterior ? Object.keys(anterior.jogadores).filter((id) => !(id in jogadores)).sort() : []
+for (const id of foraDaBase) jogadores[id] = (anterior as ArquivoAtributos).jogadores[id]
 
 // Um jogador por linha: o arquivo fica leve e as mudancas aparecem claras no GitHub.
 const linhas = Object.entries(jogadores)
@@ -84,7 +87,7 @@ const linhas = Object.entries(jogadores)
 writeFileSync(SAIDA, `{"versao":1,"ordem":${JSON.stringify(ATRIBUTOS)},"jogadores":{\n${linhas}\n}}\n`)
 
 // --- relatorio ----------------------------------------------------------------------------------
-console.log(`${novos} fichas novas, ${mantidos} mantidas (congeladas), ${removidos.length} removidas -> ${SAIDA}`)
+console.log(`${novos} fichas novas, ${mantidos} mantidas (congeladas), ${foraDaBase.length} de quem saiu da base (guardadas para as ligas antigas) -> ${SAIDA}`)
 const comOvr = base.jogadores.map((j) => ({ j, ovr: ovr(fichaDaLista(jogadores[j.id].a), j.posicao) }))
 const media = (lista: number[]): string => (lista.length ? (lista.reduce((s, x) => s + x, 0) / lista.length).toFixed(1) : '-')
 for (const grupo of ['A', 'B', 'C', 'estrangeiros'] as const) {

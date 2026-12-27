@@ -21,10 +21,11 @@ describe('atributos congelados dos jogadores reais', () => {
     expect(arquivo.ordem).toEqual([...ATRIBUTOS])
   })
 
-  it('todo jogador da base tem ficha, e so eles', () => {
-    const ids = new Set(base.jogadores.map((j) => j.id))
+  it('todo jogador da base tem ficha; quem saiu da base guarda a dele para as ligas antigas', () => {
     expect(base.jogadores.filter((j) => !arquivo.jogadores[j.id]).map((j) => j.id)).toEqual([])
-    expect(Object.keys(arquivo.jogadores).filter((id) => !ids.has(id))).toEqual([])
+    // As fichas de quem saiu vem depois das da base (o arquivo e montado nessa ordem)
+    const ids = Object.keys(arquivo.jogadores)
+    expect(ids.slice(0, base.jogadores.length)).toEqual(base.jogadores.map((j) => j.id))
   })
 
   it('toda ficha tem 43 atributos de 1 a 99 e pe ruim de 1 a 5', () => {

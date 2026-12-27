@@ -24,6 +24,8 @@ import {
   SIGLAS_DE_PAISES,
   caracteristicaDoPatch,
   casarElencos,
+  semAcento,
+  semelhancaComPatch,
   repetidosParaRemover,
   statusDoPatchConfiavel,
   titularesPelasSumulas,
@@ -308,12 +310,23 @@ function rascunhoPatch(p: JogadorPatch, paisClube: string): Rascunho | null {
   }
 }
 
-/** O mesmo jogador no patch: completa o que a fonte do elenco nao trouxe (nunca troca o que veio). */
+/**
+ * O mesmo jogador no patch e na Wikipedia/CBF: a ficha da Wikipedia/CBF completa o patch (nome,
+ * nascimento exato, altura, pe, artigo). A posicao detalhada da Wikipedia vale quando combina com a
+ * do patch; quando discorda, vale a do patch (o patch manda no elenco desde 2026-12-27).
+ */
 function completarComPatch(r: Rascunho, p: JogadorPatch): Rascunho {
   const caracteristicas = caracteristicasDo(p)
   const pos = posicaoDoPatch(p.posicao, caracteristicas)
   const candidato = { ...r.candidato }
-  if (!candidato.posicao && pos) {
+  const discorda =
+    pos !== null &&
+    ((candidato.posicao !== null && !posicaoCombinaComPatch(candidato.posicao, pos)) ||
+      (candidato.posicao === null && candidato.grupo !== null && !eGrupo(pos) && !POSICOES_DO_GRUPO[candidato.grupo].includes(pos)))
+  if (discorda) {
+    candidato.posicao = eGrupo(pos) ? null : pos
+    candidato.grupo = eGrupo(pos) ? pos : null
+  } else if (!candidato.posicao && pos) {
     if (!eGrupo(pos) && (!candidato.grupo || POSICOES_DO_GRUPO[candidato.grupo].includes(pos))) {
       candidato.posicao = pos
       candidato.grupo = null
@@ -336,10 +349,17 @@ function completarComPatch(r: Rascunho, p: JogadorPatch): Rascunho {
   }
 }
 
-/** Par fraco (nota 1, so apelido parecido) so vale quando a posicao conhecida confere com a do patch. */
-function parConfere(r: Rascunho, p: JogadorPatch, nota: number): boolean {
-  if (nota >= 2) return true
+/**
+ * Par fraco (nota 1, so apelido parecido) so vale quando a posicao conhecida confere com a do patch,
+ * ou quando o nome (5 letras ou mais) e unico nos dois elencos ("Neymar Jr" x "Neymar"). Goleiro
+ * nunca casa com jogador de linha.
+ */
+function parConfere(r: Rascunho, p: JogadorPatch, nota: number, unico: boolean): boolean {
   const pos = posicaoDoPatch(p.posicao, caracteristicasDo(p))
+  // Goleiro de um lado e jogador de linha do outro: xara, nao a mesma pessoa
+  const posFonte = r.candidato.posicao ?? r.candidato.grupo
+  if (pos && posFonte && (pos === 'GOL') !== (posFonte === 'GOL')) return false
+  if (nota >= 2 || unico) return true
   if (!pos) return false
   if (r.candidato.posicao) return posicaoCombinaComPatch(r.candidato.posicao, pos)
   if (r.candidato.grupo) return eGrupo(pos) ? pos === r.candidato.grupo : POSICOES_DO_GRUPO[r.candidato.grupo].includes(pos)
@@ -348,59 +368,27 @@ function parConfere(r: Rascunho, p: JogadorPatch, nota: number): boolean {
 
 /** Pares (rascunho da fonte do elenco -> jogador do patch) aceitos. */
 function paresComPatch(rascunhos: readonly Rascunho[], patch: readonly JogadorPatch[]): Map<number, number> {
-  const pares = casarElencos(
-    rascunhos,
-    patch.map((p) => p.nome),
-  ).filter((x) => parConfere(rascunhos[x.a], patch[x.b], x.nota))
+  const nomesPatch = patch.map((p) => p.nome)
+  // Nota 1 com nome unico: so esse par tem nota acima de zero nas duas listas
+  const notas = rascunhos.map((r) => nomesPatch.map((n) => semelhancaComPatch(r.nome, r.nomeCompleto, n)))
+  const unico = (a: number, b: number): boolean =>
+    Math.min(semAcento(rascunhos[a].nome).length, semAcento(nomesPatch[b]).length) >= 5 &&
+    notas[a].filter((x) => x > 0).length === 1 &&
+    notas.filter((linha) => linha[b] > 0).length === 1
+  const pares = casarElencos(rascunhos, nomesPatch, semelhancaComPatch, (a, b, nota) => parConfere(rascunhos[a], patch[b], nota, unico(a, b)))
   return new Map(pares.map((x) => [x.a, x.b]))
 }
 
-/** Quantos dos que jogaram em 2026 estao numa lista de nomes (nota 2+ para nao contar coincidencia). */
-function presentesNaLista(escalados: readonly Escalado[], nomes: readonly string[]): number {
-  return casarElencos(
-    escalados.map((e) => ({ nome: e.apelido || e.nome, nomeCompleto: e.nome })),
-    nomes,
-  ).filter((x) => x.nota >= 2).length
-}
-
 /**
- * Elenco final de um clube. Fonte principal: Wikipedia/CBF. Quando ha sumulas de 2026 e o elenco
- * do patch bate mais com quem jogou do que o da Wikipedia, a pagina da Wikipedia esta velha e o
- * elenco passa a ser o do patch (os jogadores que tambem estao na Wikipedia mantem a ficha dela).
+ * Elenco final de um clube. Fonte principal: o mega patch do Brasfoot (decisao do dono em
+ * 2026-12-27: "confie nos jogadores que estao no patch"). Quem esta no patch e no elenco da
+ * Wikipedia/CBF mantem o id e a ficha dela (nome, nascimento exato, altura, pe, artigo), com a
+ * posicao do patch quando as duas discordam. Quem so esta na Wikipedia/CBF sai; clube sem patch
+ * continua com o elenco da Wikipedia/CBF.
  */
-function rascunhosDoClube(
-  daFonte: Rascunho[],
-  patch: ClubePatch | undefined,
-  escalados: readonly Escalado[] | undefined,
-  pais: string,
-): { rascunhos: Rascunho[]; elencoDoPatch: boolean } {
+function rascunhosDoClube(daFonte: Rascunho[], patch: ClubePatch | undefined, pais: string): { rascunhos: Rascunho[]; elencoDoPatch: boolean } {
   if (!patch) return { rascunhos: daFonte, elencoDoPatch: false }
   const pares = paresComPatch(daFonte, patch.jogadores)
-  let elencoDoPatch = false
-  if (escalados) {
-    const noPatch = presentesNaLista(
-      escalados,
-      patch.jogadores.map((p) => p.nome),
-    )
-    const naFonte = Math.max(
-      presentesNaLista(
-        escalados,
-        daFonte.map((r) => r.nome),
-      ),
-      presentesNaLista(
-        escalados,
-        daFonte.map((r) => r.nomeCompleto ?? r.nome),
-      ),
-    )
-    elencoDoPatch = noPatch > naFonte
-  }
-  if (!elencoDoPatch) {
-    const rascunhos = daFonte.map((r, i) => {
-      const k = pares.get(i)
-      return k === undefined ? r : completarComPatch(r, patch.jogadores[k])
-    })
-    return { rascunhos, elencoDoPatch }
-  }
   const daFontePorPatch = new Map([...pares].map(([i, k]) => [k, i]))
   const rascunhos = patch.jogadores
     .map((p, k) => {
@@ -408,7 +396,7 @@ function rascunhosDoClube(
       return i !== undefined ? completarComPatch(daFonte[i], p) : rascunhoPatch(p, pais)
     })
     .filter((r): r is Rascunho => r !== null)
-  return { rascunhos, elencoDoPatch }
+  return { rascunhos, elencoDoPatch: true }
 }
 
 const COR = /^#[0-9a-f]{6}$/i
@@ -539,7 +527,7 @@ function clubeNoPatch(id: string): ClubePatch | undefined {
   if (ref && !patch[ref]) throw new Error(`Clube ${ref} nao esta em patch_brasfoot.json`)
   return ref ? patch[ref] : undefined
 }
-const FONTE_PATCH = 'Patch de dados do Brasfoot (elenco mais recente que a Wikipedia, conferido com as sumulas da CBF de 2026)'
+const FONTE_PATCH = 'Mega patch de dados do Brasfoot (elenco de 27/12/2026; fichas completadas pela Wikipedia e pela CBF)'
 
 const copasDoBrasil = new Map<string, Copa[]>()
 for (const [lista, clubes] of Object.entries(participantes).sort(([a], [b]) => a.localeCompare(b))) {
@@ -570,7 +558,6 @@ for (const c of brasil) {
   const { rascunhos, elencoDoPatch } = rascunhosDoClube(
     daFonte.filter((r): r is Rascunho => r !== null),
     doPatch,
-    escalacoes[c.clube],
     'BRA',
   )
   const clube: ClubeReal = {
@@ -604,7 +591,7 @@ for (const c of estrangeiros) {
   const doPatch = clubeNoPatch(id)
   const generico = meioGenericoDo(c.jogadores)
   const daFonte = c.jogadores.map((j) => rascunhoWiki(j, 'es', fichas.es, c.pais, generico)).filter((r): r is Rascunho => r !== null)
-  const { rascunhos } = rascunhosDoClube(daFonte, doPatch, undefined, c.pais)
+  const { rascunhos, elencoDoPatch } = rascunhosDoClube(daFonte, doPatch, c.pais)
   const clube: ClubeReal = {
     id,
     nome: c.clube,
@@ -613,7 +600,7 @@ for (const c of estrangeiros) {
     uf: null,
     divisao: null,
     copas: [...new Set(c.copas.map((x) => COPA_DA_LISTA[x]))].sort(),
-    fonte: `Wikipedia (es): ${c.fonte ?? c.artigo}`,
+    fonte: elencoDoPatch ? FONTE_PATCH : `Wikipedia (es): ${c.fonte ?? c.artigo}`,
     escudo: escudoReal(`${c.pais}|${c.clube}`),
     sede: null,
     ...dadosDoClube(doPatch),
@@ -681,9 +668,9 @@ const base: BaseReal = {
   coletadaEm: COLETADA_EM,
   referenciaIdade: REFERENCIA_IDADE,
   creditos: [
-    'Elencos e fichas de jogadores: Wikipedia em portugues e em espanhol (pt.wikipedia.org, es.wikipedia.org), licenca Creative Commons Atribuicao-CompartilhaIgual 4.0 (CC BY-SA 4.0).',
+    'Fichas de jogadores (nome completo, nascimento, altura, pe, posicao detalhada) e elencos dos clubes fora do patch: Wikipedia em portugues e em espanhol (pt.wikipedia.org, es.wikipedia.org), licenca Creative Commons Atribuicao-CompartilhaIgual 4.0 (CC BY-SA 4.0).',
     'Elencos dos clubes sem pagina de elenco na Wikipedia: escalacoes oficiais e paginas de atletas da Confederacao Brasileira de Futebol (www.cbf.com.br).',
-    'Posicao, pe, idade, caracteristicas e estrelas dos jogadores; cores, estadio, nivel e reputacao dos clubes; elencos onde a Wikipedia estava desatualizada: patch de dados do Brasfoot feito por fa (yzpeedro.github.io/brassfoot-patch), usado com autorizacao do autor.',
+    'Elencos (quem joga em cada clube), posicao, idade, caracteristicas e titulares dos jogadores; cores, estadio, nivel e reputacao dos clubes: mega patch de dados do Brasfoot feito por fa (yzpeedro.github.io/brassfoot-patch), usado com autorizacao do autor (elencos de 27/12/2026).',
     'Escudos dos clubes: versoes em pixel art 32x32 geradas pelo jogo a partir dos arquivos de escudo da Wikipedia e do Wikimedia Commons (as marcas pertencem aos clubes; uso privado e nao comercial entre amigos).',
     'Campos listados em "estimados" nao vieram das fontes e foram estimados pelo montador; podem ser corrigidos na administracao.',
   ],

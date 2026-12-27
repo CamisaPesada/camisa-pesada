@@ -335,16 +335,19 @@ export function semelhancaDeNome(nome: string, nomeCompleto: string | null, outr
 /**
  * Pares (indice em `a`, indice em `b`, nota) do mesmo jogador em duas listas do mesmo clube, um
  * para um, das notas mais altas para as mais baixas. Deterministico (empates pela ordem das listas).
+ * `aceitar` descarta um candidato antes da escolha (um par recusado nao toma o lugar de outro).
  */
 export function casarElencos(
   a: readonly { nome: string; nomeCompleto: string | null }[],
   b: readonly string[],
+  notaDe: (nome: string, nomeCompleto: string | null, outro: string) => number = semelhancaDeNome,
+  aceitar: (a: number, b: number, nota: number) => boolean = () => true,
 ): { a: number; b: number; nota: number }[] {
   const candidatos: { a: number; b: number; nota: number }[] = []
   a.forEach((x, i) =>
     b.forEach((y, k) => {
-      const nota = semelhancaDeNome(x.nome, x.nomeCompleto, y)
-      if (nota > 0) candidatos.push({ a: i, b: k, nota })
+      const nota = notaDe(x.nome, x.nomeCompleto, y)
+      if (nota > 0 && aceitar(i, k, nota)) candidatos.push({ a: i, b: k, nota })
     }),
   )
   candidatos.sort((x, y) => y.nota - x.nota || x.a - y.a || x.b - y.b)
@@ -358,6 +361,40 @@ export function casarElencos(
     pares.push(c)
   }
   return pares.sort((x, y) => x.a - y.a)
+}
+
+/** Grafia comparavel: sem acento e sem as trocas comuns entre fontes (Jonatan/Jonathan, Gomez/Gomes). */
+function grafiaComparavel(texto: string): string {
+  return semAcento(texto)
+    .replace(/[^a-z0-9]+/g, ' ')
+    .trim()
+    .replace(/th/g, 't')
+    .replace(/sch/g, 'sh')
+    .replace(/ct([aeiou])/g, 't$1')
+    .replace(/ph/g, 'f')
+    .replace(/y/g, 'i')
+    .replace(/z/g, 's')
+    .replace(/w/g, 'v')
+    .replace(/k/g, 'c')
+    .replace(/([a-z])\1+/g, '$1')
+}
+
+/**
+ * Nota do mesmo jogador entre o elenco da Wikipedia/CBF e o do patch, que agora manda no elenco
+ * (decisao do dono em 2026-12-27): alem de `semelhancaDeNome`, vale a grafia parecida (nota 2:
+ * "Felipe Jonatan" x "Felipe Jonathan") e o apelido curto que e o primeiro nome do outro (nota 1, so
+ * com a posicao conferindo: "Ruan" x "Ruan Tressoldi", "Kadu" x "Kadu Santos").
+ */
+export function semelhancaComPatch(nome: string, nomeCompleto: string | null, outro: string): number {
+  const nota = semelhancaDeNome(nome, nomeCompleto, outro)
+  if (nota >= 2) return nota
+  const o = grafiaComparavel(outro)
+  if (o.includes(' ') && (grafiaComparavel(nome) === o || (nomeCompleto !== null && grafiaComparavel(nomeCompleto) === o))) return 2
+  if (nota === 1) return 1
+  const n = grafiaComparavel(nome).split(' ')
+  const os = o.split(' ')
+  const curtoPrimeiro = (curto: string[], longo: string[]): boolean => curto.length === 1 && curto[0].length >= 3 && longo.length >= 2 && longo[0] === curto[0]
+  return curtoPrimeiro(n, os) || curtoPrimeiro(os, n) ? 1 : 0
 }
 
 /** Nascimento aproximado (1o de julho) de quem tinha `idade` anos no ano das idades do patch. */
