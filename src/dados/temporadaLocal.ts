@@ -1,6 +1,8 @@
 // Temporada no MODO LOCAL de teste: espelha as funcoes temporada_gerar_calendario, registrar_partida
 // e concluir_rodada do supabase_schema.sql (mesmas regras e mensagens), sobre o banco do navegador.
 // O Leilao da Divida (leilaoDividaLocal.ts) e o Vai e vem da IA (lib/mercadoIA.ts) tambem rodam aqui.
+import { copaDaRodada, divisaoDasContas, ehClubeDaLiga, proximaRodadaDaLiga, rodadaDaLiga, serieDoClube, serieParaPreco } from '../lib/competicoes'
+import { avancarCopas, fecharContasDaCopa, jogosDoInicioDasCopas } from './copasLocal'
 import { DIVISOES } from '../lib/divisoes'
 import { lerPrancheta } from '../lib/motor/amistoso'
 import { lerTreino, treinarNaRodada } from '../lib/motor/planoDeJogo'
@@ -18,7 +20,7 @@ import { castigoSerieD, iaAposenta, jogadorDepoisDaVirada, jovensDaBaseIA, podeA
 import { contratoDaBase } from '../lib/mercadoAberto'
 import { precificarNaTemporada, reputacaoNaVirada, reputacaoPeloOvr } from '../lib/precoJogador'
 import { custosDoPreJogo, distanciaKm, novasRivalidades, podeTerLegado, saoRivais, temporadasNoClubeAtual, type PreparoDoClube } from '../lib/temporada/preJogo'
-import type { Clube, Divisao, IdoloLegado, Jogador, LancamentoExtrato, Liga, Partida, ResultadoParaGravar, Rivalidade, SalaDaRodada, TipoTrofeu, TransferenciaIA, Trofeu } from '../tipos/dominio'
+import type { Clube, IdoloLegado, Jogador, LancamentoExtrato, Liga, Partida, ResultadoParaGravar, Rivalidade, SalaDaRodada, TipoTrofeu, TransferenciaIA, Trofeu } from '../tipos/dominio'
 import { abrirLeilaoDividaLocal, fecharLeiloesDividaLocal, type LeilaoDividaLocal } from './leilaoDividaLocal'
 import { jogoAoVivoRolando, jogoFoiAoVivo, type JogoAoVivoLocal } from './aoVivoLocal'
 import { entrosamentoDepoisDaRodada } from '../lib/temporada/entrosamento'
@@ -79,12 +81,20 @@ export function gerarCalendario(base: BaseTemporadaLocal, liga: Liga): number {
     abrirSala(base, liga)
     return jogosCopa.length
   }
-  const jogos = calendarioDaTemporada(clubes, liga.seed, liga.formato)
-  for (const j of jogos) partidas.push(novaPartida(liga, { ...j, fase: 'pontos_corridos', grupo: null }))
-  liga.rodadaAtual = Math.max(liga.rodadaAtual, 1)
+  // Com as copas da Carreira, as rodadas das Series pulam as rodadas de copa (rodadaDaLiga)
+  const comCopas = !!liga.copas
+  const jogos = calendarioDaTemporada(clubes.filter(ehClubeDaLiga), liga.seed, liga.formato)
+  for (const j of jogos) partidas.push(novaPartida(liga, { ...j, rodada: rodadaDaLiga(j.rodada, liga.formato, comCopas), fase: 'pontos_corridos', grupo: null }))
+  const copas = jogosDoInicioDasCopas(base, liga)
+  for (const j of copas) partidas.push(novaPartida(liga, j))
+  const rodadas = daTemporada(base, liga).map((p) => p.rodada)
+  liga.rodadaAtual = Math.max(liga.rodadaAtual, rodadas.length > 0 ? Math.min(...rodadas) : 1)
   abrirSala(base, liga)
-  return jogos.length
+  return jogos.length + copas.length
 }
+
+/** A rodada e de copa (as Series descansam): contas e negocios da IA mudam (copas_eh_rodada_de_copa). */
+const ehRodadaDeCopa = (liga: Liga, rodada: number) => copaDaRodada(rodada, liga.formato, !!liga.copas) !== null
 
 function novaPartida(liga: Liga, j: JogoDeFase): Partida {
   return {
@@ -244,9 +254,14 @@ function fecharContas(base: BaseTemporadaLocal, liga: Liga, rodada: number): voi
   feitas.push(chave)
   // Fecha os Leiloes da Divida abertos nas rodadas anteriores (antes das contas, como no banco)
   fecharLeiloesDividaLocal(base, liga, rodada)
+  // Rodada de copa: so quem joga recebe e paga (sem parcela, juros nem obra)
+  if (ehRodadaDeCopa(liga, rodada)) {
+    fecharContasDaCopa(base, liga, rodada)
+    return
+  }
   const extrato = (base.extrato ??= [])
   // Clubes da IA: metade da cota de TV fica no caixa (para poderem comprar no Mercado Aberto)
-  for (const ia of base.clubes.filter((c) => c.ligaId === liga.id && !c.donoId)) ia.caixa += sobraDaIA(ia.divisao)
+  for (const ia of base.clubes.filter((c) => c.ligaId === liga.id && !c.donoId)) if (ia.divisao !== 'X') ia.caixa += sobraDaIA(ia.divisao)
   for (const clube of base.clubes.filter((c) => c.ligaId === liga.id && c.donoId)) {
     const jogo = base.partidas?.find((p) => p.ligaId === liga.id && p.temporada === liga.temporadaAtual && p.rodada === rodada && (p.mandanteId === clube.id || p.visitanteId === clube.id))
     const elenco = base.jogadores.filter((j) => j.clubeId === clube.id)
@@ -258,14 +273,14 @@ function fecharContas(base: BaseTemporadaLocal, liga: Liga, rodada: number): voi
         ? custosDoPreJogo({
             visitante: jogo.visitanteId === clube.id,
             km: distanciaKm(mandante, visitante),
-            divisao: jogo.divisao,
+            divisao: divisaoDasContas(jogo.divisao, serieDoClube(clube.divisao)),
             preparo: base.preparos?.find((x) => x.partidaId === jogo.id && x.clubeId === clube.id) ?? null,
           })
         : []
     const r = processarRodadaFinanceira(
       { caixa: clube.caixa, moral: clube.moral, emprestimo: clube.emprestimo ?? null, rodadasNoVermelho: clube.rodadasNoVermelho ?? 0 },
       {
-        divisao: clube.divisao,
+        divisao: serieDoClube(clube.divisao),
         emCasa: jogo?.mandanteId === clube.id,
         noturno: jogo?.noturno ?? false,
         niveis: clube.estadio,
@@ -304,14 +319,15 @@ function fecharContas(base: BaseTemporadaLocal, liga: Liga, rodada: number): voi
 
 /** Vai e vem da IA depois da rodada (mercado_ia_rodada no banco; regras em lib/mercadoIA.ts). */
 function negociarIA(base: BaseTemporadaLocal, liga: Liga, rodada: number): void {
-  const ias = base.clubes.filter((c) => c.ligaId === liga.id && !c.donoId)
+  // So os clubes da IA das Series (o estrangeiro das copas nao compra nem vende)
+  const ias = base.clubes.filter((c) => c.ligaId === liga.id && !c.donoId).filter(ehClubeDaLiga)
   const negocios = negociosDaIA(
     liga.seed,
     liga.temporadaAtual,
     rodada,
     ias.map((c) => ({
       id: c.id,
-      divisao: c.divisao as Divisao,
+      divisao: c.divisao,
       caixa: c.caixa,
       jogadores: base.jogadores.filter((j) => j.clubeId === c.id).map((j) => ({ id: j.id, nome: j.nome, posicao: j.posicao, overall: j.overall, idade: j.idade, precoBase: j.precoBase })),
     })),
@@ -366,9 +382,12 @@ export function concluirRodada(
     c.entrosamento = entrosamentoDepoisDaRodada(c.entrosamento, jogou, c.chegadasJanela ?? 0)
     c.chegadasJanela = 0
   }
-  // Estilo da casa: cada clube de tecnico treina o Plano A da Prancheta (treino_depois_da_rodada)
+  // Estilo da casa: cada clube de tecnico treina o Plano A da Prancheta (treino_depois_da_rodada); na
+  // rodada de copa so treina quem jogou (quem descansa nao ganha nem perde treino)
+  const deCopa = ehRodadaDeCopa(liga, rodada)
   for (const c of base.clubes) {
     if (c.ligaId !== ligaId || !c.donoId) continue
+    if (deCopa && !daRodada.some((p) => p.mandanteId === c.id || p.visitanteId === c.id)) continue
     const planoA = lerPrancheta(c.prancheta).planos[0]
     c.treino = treinarNaRodada(lerTreino(c.treino), planoA, c.arquetipo)
   }
@@ -383,11 +402,14 @@ export function concluirRodada(
   // Copa Relampago: sem financas por rodada nem vai e vem da IA (torneio curto)
   if (liga.modo !== 'copa') {
     fecharContas(base, liga, rodada)
-    negociarIA(base, liga, rodada)
+    if (!deCopa) negociarIA(base, liga, rodada)
   }
   liga.rodadaAtual = rodada + 1
   avancarFases(base, liga)
   atualizarRivalidades(base, liga)
+  // Rodadas sem nenhum jogo (copa de que ninguem da liga participa mais) sao puladas
+  const seguintes = daTemporada(base, liga).filter((p) => p.rodada >= liga.rodadaAtual).map((p) => p.rodada)
+  if (liga.status === 'temporada' && seguintes.length > 0) liga.rodadaAtual = Math.min(...seguintes)
   abrirSala(base, liga)
   return liga.rodadaAtual
 }
@@ -444,10 +466,11 @@ function avancarFases(base: BaseTemporadaLocal, liga: Liga): void {
     }
     return
   }
+  const proxima = (r: number) => proximaRodadaDaLiga(r, liga.formato, !!liga.copas)
   for (const d of DIVISOES) {
     const partidas = daTemporada(base, liga)
     const ids = clubes.filter((c) => c.divisao === d).map((c) => c.id)
-    for (const j of jogosDaProximaFase(d, ids, partidas, (id) => nomes.get(id) ?? '')) base.partidas?.push(novaPartida(liga, j))
+    for (const j of jogosDaProximaFase(d, ids, partidas, (id) => nomes.get(id) ?? '', proxima)) base.partidas?.push(novaPartida(liga, j))
     const jaPremiada = trofeus.some((t) => t.ligaId === liga.id && t.temporada === liga.temporadaAtual && t.divisao === d)
     if (jaPremiada || !partidas.some((p) => p.divisao === d) || !divisaoConcluida(d, partidas)) continue
     const r = resultadoDaDivisao(d, ids, partidas, (id) => nomes.get(id) ?? '')
@@ -463,6 +486,8 @@ function avancarFases(base: BaseTemporadaLocal, liga: Liga): void {
     })
     for (const clubeId of r.sobem) trofeu(clubeId, 'acesso')
   }
+  // Copas da Carreira: etapas novas, Mundial, trofeus e premios (antes de ver se a temporada acabou)
+  avancarCopas(base, liga, (j) => base.partidas?.push(novaPartida(liga, j)))
   const partidas = daTemporada(base, liga)
   if (DIVISOES.every((d) => divisaoConcluida(d, partidas)) && partidas.every((p) => p.status === 'encerrada')) liga.status = 'entre_temporadas'
 }
@@ -579,13 +604,14 @@ export function virarTemporada(base: BaseTemporadaLocal, ligaId: string, uid: st
     }
   }
 
-  // Base da IA: cada clube da IA sobe garotos da base (posicao mais carente, OVR pela divisao nova)
-  for (const c of clubes.filter((x) => !x.donoId)) {
+  // Base da IA: cada clube da IA das Series sobe garotos da base (posicao mais carente, OVR pela divisao
+  // nova); o estrangeiro das copas nao (o elenco dele vem da tabela mundial)
+  for (const c of clubes.filter((x) => !x.donoId).filter(ehClubeDaLiga)) {
     const posicoes = base.jogadores.filter((j) => j.clubeId === c.id).map((j) => j.posicao)
-    for (const g of jovensDaBaseIA(liga.seed, liga.temporadaAtual, c.id, c.divisao as Divisao, posicoes)) {
+    for (const g of jovensDaBaseIA(liga.seed, liga.temporadaAtual, c.id, c.divisao, posicoes)) {
       base.jogadores.push({
         id: gerarId(), ligaId, clubeId: c.id, nome: g.nome, posicao: g.posicao, overall: g.overall, potencial: g.potencial, idade: g.idade, tracos: g.tracos,
-        ...contratoDaBase(g.overall, g.idade, c.divisao as Divisao), origem: 'base', realId: null,
+        ...contratoDaBase(g.overall, g.idade, c.divisao), origem: 'base', realId: null,
       })
     }
   }
@@ -593,7 +619,10 @@ export function virarTemporada(base: BaseTemporadaLocal, ligaId: string, uid: st
   // A IA completa os elencos com os livres (o mais forte escolhe antes)
   const livres = base.jogadores.filter((j) => j.ligaId === ligaId && j.clubeId === null)
   const destino = completarElencosIA(
-    clubes.filter((c) => !c.donoId).map((c) => ({ id: c.id, divisao: c.divisao as Divisao, vaga: c.vaga, elenco: base.jogadores.filter((j) => j.clubeId === c.id) })),
+    clubes
+      .filter((c) => !c.donoId)
+      .filter(ehClubeDaLiga)
+      .map((c) => ({ id: c.id, divisao: c.divisao, vaga: c.vaga, elenco: base.jogadores.filter((j) => j.clubeId === c.id) })),
     livres,
   )
   for (const j of livres) {
@@ -606,7 +635,7 @@ export function virarTemporada(base: BaseTemporadaLocal, ligaId: string, uid: st
   const temporadaNova = liga.temporadaAtual + 1
   for (const j of base.jogadores.filter((x) => x.ligaId === ligaId)) {
     const c = j.clubeId ? porId.get(j.clubeId) : undefined
-    Object.assign(j, precificarNaTemporada(liga.seed, temporadaNova, j, c ? (c.divisao as Divisao) : null))
+    Object.assign(j, precificarNaTemporada(liga.seed, temporadaNova, j, c ? serieParaPreco(c.divisao) : null))
   }
 
   for (const c of clubes) c.prontoTemporada = null

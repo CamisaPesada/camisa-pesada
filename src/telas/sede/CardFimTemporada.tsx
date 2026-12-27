@@ -13,10 +13,10 @@ import { som } from '../../lib/som'
 import { destinoNaVirada, resultadoDaDivisao, type DestinoNaVirada } from '../../lib/temporada/fases'
 import { BONUS_IDOLO_AUXILIAR, podeTerLegado, temporadasNoClubeAtual } from '../../lib/temporada/preJogo'
 import { REGRAS_VIRADA, evolucaoDoOvr, podeAposentar } from '../../lib/temporada/virada'
-import type { Clube, Divisao, Jogador, LigaResumo, Partida, Trofeu } from '../../tipos/dominio'
+import type { Clube, ClubeDaLiga, Divisao, Jogador, LigaResumo, Partida, Trofeu } from '../../tipos/dominio'
 
 interface Props {
-  clube: Clube
+  clube: ClubeDaLiga
   liga: LigaResumo
   clubes: readonly Clube[]
   elenco: readonly Jogador[]

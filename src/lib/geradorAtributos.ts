@@ -74,7 +74,12 @@ export const BALANCEAMENTO_ATRIBUTOS = {
     /** Pela reputacao do clube (0 a 5). */
     porReputacao: [0, 0, 1, 2, 3, 4] as readonly number[],
     /** Nivel do futebol do pais do clube. */
-    porPais: { BRA: 0, ARG: -5, URU: -4, COL: -4, CHI: -4, ECU: -4, PAR: -4, PER: -5, BOL: -6, VEN: -6 } as Readonly<Record<string, number>>,
+    porPais: {
+      BRA: 0, ARG: -5, URU: -4, COL: -4, CHI: -4, ECU: -4, PAR: -4, PER: -5, BOL: -6, VEN: -6,
+      // Mundo (competicoes de 2026-12-27): as 5 grandes ligas da Europa acima do Brasil (o Real Madrid de nivel 20 tem
+      // estrelas de ~91; o meio da Premier League ~77 nos titulares), Portugal e Holanda perto, o resto abaixo.
+      ENG: 4, ESP: 4, ITA: 4, GER: 4, FRA: 3, POR: 1, NED: 0, MEX: -3, KSA: -4, JPN: -4, KOR: -4, QAT: -5, UAE: -5, EGY: -5, MAR: -5, TUN: -6, RSA: -6,
+    } as Readonly<Record<string, number>>,
     porPaisPadrao: -5,
     /** Pela divisao brasileira em que o clube joga (indice 1 = A, 2 = B, 3 = C): no patch os niveis da B e da C
      *  quase nao se separam (os dois entre 10 e 14) e os que acabaram de subir para a A tem nivel 12, mas quem
@@ -99,7 +104,7 @@ export const BALANCEAMENTO_ATRIBUTOS = {
   variacaoIndividual: 2,
   ovrMaximo: 94,
   /** Nivel do futebol de cada pais (1 a 20), entrada da forca inicial. */
-  nivelPais: { BRA: 20, ARG: 19, URU: 16, COL: 16, ECU: 16, PAR: 15, CHI: 14, PER: 13, BOL: 12, VEN: 12 } as Readonly<Record<string, number>>,
+  nivelPais: { BRA: 20, ARG: 19, URU: 16, COL: 16, ECU: 16, PAR: 15, CHI: 14, PER: 13, BOL: 12, VEN: 12, ENG: 20, ESP: 20, ITA: 20, GER: 20, FRA: 19, POR: 17, NED: 17, MEX: 15 } as Readonly<Record<string, number>>,
   nivelPaisPadrao: 12,
   /** Clube sem nivel conhecido: nivel pela divisao. */
   nivelPorDivisao: { 1: 15, 2: 12, 3: 10, outra: 10 },

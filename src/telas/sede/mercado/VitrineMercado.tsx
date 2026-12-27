@@ -3,6 +3,7 @@
 // Na Selecao Oculta cada card tem o botao de marcar interesse (borda verde = marcado,
 // cinza com cadeado = bloqueado pela trava anti-falencia). Fora dela, so para estudar os alvos.
 // Cada card compara o jogador com o titular da posicao e tem a estrela da lista de observacao.
+import { serieParaPreco } from '../../../lib/competicoes'
 import { Check, Lock, Search, Star, Wallet, X } from 'lucide-react'
 import { useMemo, useState } from 'react'
 import { Dica } from '../../../componentes/Dica'
@@ -76,7 +77,7 @@ export function VitrineMercado({ disponiveis, clubesPorId, verTracos, filtro, ao
   const observados = observacao?.observados
 
   const lista = useMemo(
-    () => filtrarVitrine(disponiveis, filtro, (id) => clubesPorId.get(id)?.divisao ?? null, marcados, observados, cabe),
+    () => filtrarVitrine(disponiveis, filtro, (id) => serieParaPreco(clubesPorId.get(id)?.divisao ?? null), marcados, observados, cabe),
     [disponiveis, filtro, clubesPorId, marcados, observados, cabe],
   )
   const ativos = filtrosAtivos(filtro)

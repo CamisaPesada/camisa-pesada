@@ -17,6 +17,8 @@ for CONCEDER in on off; do
   rodar supabase_schema.sql
   echo "Schema aplicado. Aplicando de novo para provar que e idempotente..."
   rodar supabase_schema.sql
+  # A tabela mundial das copas (clubes e jogadores de fora), depois do schema, como o dono roda
+  rodar supabase_mundo.sql
   rodar testes/banco/teste_regras.sql
   rodar testes/banco/teste_mercado.sql
   rodar testes/banco/teste_economia.sql
@@ -27,6 +29,7 @@ for CONCEDER in on off; do
   rodar testes/banco/teste_pre_jogo.sql
   rodar testes/banco/teste_mercado_ia.sql
   rodar testes/banco/teste_copa.sql
+  rodar testes/banco/teste_copas.sql
 done
 
 # Atualizacao a partir da main (Regra R3.15) e compatibilidade com o site no ar (Regra R3.17):

@@ -30,7 +30,7 @@ interface Props {
 
 const corDoClube = (c: Clube, meuId: string) => (c.id === meuId ? 'font-bold text-ouro' : c.donoId ? 'text-celeste' : '')
 
-function TabelaGrupoCopa({ grupo, partidas, porId, meuId }: { grupo: number; partidas: readonly Partida[]; porId: PorId; meuId: string }) {
+export function TabelaGrupoCopa({ grupo, partidas, porId, meuId }: { grupo: number; partidas: readonly Partida[]; porId: PorId; meuId: string }) {
   const linhas = tabelaDoGrupoCopa(grupo, partidas, (id) => porId.get(id)?.nome ?? '')
   return (
     <div>
@@ -65,7 +65,7 @@ function TabelaGrupoCopa({ grupo, partidas, porId, meuId }: { grupo: number; par
 }
 
 /** Um jogo do mata-mata: os dois clubes, o placar, os penaltis e quem passou. */
-function CaixaJogoUnico({ jogo, porId, meuId }: { jogo: Partida | undefined; porId: PorId; meuId: string }) {
+export function CaixaJogoUnico({ jogo, porId, meuId }: { jogo: Partida | undefined; porId: PorId; meuId: string }) {
   if (!jogo) {
     return <div className="border-4 border-dashed border-borda bg-noite-2 px-2 py-3 text-center font-texto text-[13px] text-apagado">A definir</div>
   }

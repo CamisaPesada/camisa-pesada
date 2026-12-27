@@ -17,11 +17,11 @@ import {
 } from '../../lib/financas'
 import { formatarDinheiro } from '../../lib/formatacao'
 import { som } from '../../lib/som'
-import type { Clube, LigaResumo } from '../../tipos/dominio'
+import type { ClubeDaLiga, LigaResumo } from '../../tipos/dominio'
 
 const mensagem = (e: unknown, padrao: string) => (e instanceof Error ? e.message : padrao)
 
-export function PainelBanco({ clube, liga }: { clube: Clube; liga: LigaResumo }) {
+export function PainelBanco({ clube, liga }: { clube: ClubeDaLiga; liga: LigaResumo }) {
   const { repo, avisar } = useJogo()
   const limite = limiteEmprestimo(clube.divisao)
   const [valor, setValor] = useState(() => Math.min(limite, 5_000_000))

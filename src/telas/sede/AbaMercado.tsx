@@ -34,7 +34,7 @@ import {
 } from '../../lib/mercado'
 import { chaveFormacao, chaveObservados, comparacaoComTitular, escalar, lerFormacao, lerObservados, type Formacao } from '../../lib/prancheta'
 import { som } from '../../lib/som'
-import { POSICOES, type Clube, type EstadoMercado, type Jogador, type LigaResumo, type Posicao } from '../../tipos/dominio'
+import { POSICOES, type Clube, type ClubeDaLiga, type EstadoMercado, type Jogador, type LigaResumo, type Posicao } from '../../tipos/dominio'
 import { MercadoAberto } from './mercado/MercadoAberto'
 import { PalcoLeilao, type LanceDisponivel } from './mercado/PalcoLeilao'
 import { PranchetaMercado } from './mercado/PranchetaMercado'
@@ -42,7 +42,7 @@ import { ContagemLargada, SalaMercado } from './mercado/SalaMercado'
 import { VitrineMercado, type SituacaoCard } from './mercado/VitrineMercado'
 
 interface Props {
-  clube: Clube
+  clube: ClubeDaLiga
   liga: LigaResumo
   clubes: Clube[]
   jogadores: Jogador[]

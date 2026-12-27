@@ -1,6 +1,7 @@
 // Mercado Inicial no MODO LOCAL de teste: a mesma maquina de estados das funcoes RPC do
 // supabase_schema.sql (abrir_mercado, marcar_interesse, avancar_mercado, dar_lance...), escrita
 // com as regras puras de src/lib/mercado.ts. O relogio e o do navegador (no Supabase, o do banco).
+import { ehClubeDaLiga } from '../lib/competicoes'
 import {
   apurarInteresses,
   arredondarTeto,
@@ -160,6 +161,7 @@ function resolverAutomaticos(base: BaseMercadoLocal, leilao: LeilaoMercado, agor
 function fechar(base: BaseMercadoLocal, liga: Liga): void {
   const clubesIA = base.clubes
     .filter((c) => c.ligaId === liga.id && c.donoId === null)
+    .filter(ehClubeDaLiga)
     .map((c) => ({ id: c.id, divisao: c.divisao, vaga: c.vaga, elenco: base.jogadores.filter((j) => j.clubeId === c.id) }))
   const livres = base.jogadores.filter((j) => j.ligaId === liga.id && j.clubeId === null)
   for (const [jogadorId, clubeId] of completarElencosIA(clubesIA, livres)) {
@@ -417,6 +419,7 @@ export function completarEEncerrar(base: BaseMercadoLocal, ligaId: string, perfi
   }
   const humanos = base.clubes
     .filter((c) => c.ligaId === ligaId && c.donoId !== null)
+    .filter(ehClubeDaLiga)
     .sort((a, b) => ORDEM_DIVISAO[a.divisao] - ORDEM_DIVISAO[b.divisao] || a.vaga - b.vaga)
   for (const clube of humanos) {
     const opcoes = disponiveis(base, ligaId).filter((j) => j.clubeId !== clube.id)

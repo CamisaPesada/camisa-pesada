@@ -44,7 +44,9 @@ export const COPA = { porGrupo: 4, passam: 2, rodadasDeGrupo: 3 } as const
 export const FASES_MATA_MATA_COPA = ['oitavas', 'quartas', 'semifinal_unica', 'final_unica'] as const satisfies readonly FasePartida[]
 export type FaseMataMataCopa = (typeof FASES_MATA_MATA_COPA)[number]
 
-export const ehMataMataCopa = (fase: FasePartida): fase is FaseMataMataCopa => (FASES_MATA_MATA_COPA as readonly FasePartida[]).includes(fase)
+/** Fases em jogo unico com penaltis no empate: as da Copa Relampago e as duas primeiras da Copa do Brasil. */
+export const FASES_JOGO_UNICO = ['trinta_e_dois_avos', 'dezesseis_avos', ...FASES_MATA_MATA_COPA] as const satisfies readonly FasePartida[]
+export const ehMataMataCopa = (fase: FasePartida): boolean => (FASES_JOGO_UNICO as readonly FasePartida[]).includes(fase)
 export const ehFaseDaCopa = (fase: FasePartida): boolean => fase === 'grupos' || ehMataMataCopa(fase)
 
 export const gruposDaCopa = (tamanho: TamanhoCopa): number => tamanho / COPA.porGrupo

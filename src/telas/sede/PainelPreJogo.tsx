@@ -26,17 +26,18 @@ import {
   type PreparosDoJogo,
   type Transporte,
 } from '../../lib/temporada/preJogo'
-import type { Clube, Divisao, Partida, Rivalidade } from '../../tipos/dominio'
+import type { Clube, ClubeDaLiga, Divisao, Partida, Rivalidade } from '../../tipos/dominio'
 import { contextoDoAmistoso } from '../../lib/motor/amistoso'
 import { dadoDoPreJogo, ehEventoDePreJogo, type EventoDePreJogo } from '../../lib/motor/eventosEspeciais'
 import { importanciaDoJogo } from '../../lib/temporada/fases'
 import { sorteioDoEventoDoJogo } from '../../lib/temporada/preJogo'
 import { MapaViagem } from './MapaViagem'
+import { divisaoDasContas } from '../../lib/competicoes'
 import { EventoPreJogo } from './EventoPreJogo'
 
 interface Props {
   partida: Partida
-  clube: Clube
+  clube: ClubeDaLiga
   rival: Clube
   /** Copa Relampago: viagem e rituais por conta da organizacao (sem financas por rodada). */
   gratis?: boolean
@@ -48,6 +49,7 @@ type Lido = { partidaId: string; preparos: PreparosDoJogo; rivalidades: Rivalida
 
 export function PainelPreJogo({ partida, clube, rival, gratis = false, finalNeutra = null }: Props) {
   const { repo } = useJogo()
+  const divisaoDoCusto = divisaoDasContas(partida.divisao, clube.divisao)
   const [lido, setLido] = useState<Lido | null>(null)
   const [erro, setErro] = useState<string | null>(null)
   const [salvando, setSalvando] = useState(false)
@@ -119,7 +121,7 @@ export function PainelPreJogo({ partida, clube, rival, gratis = false, finalNeut
       km,
       rivalHumano: amigos,
       caixa: clube.caixa,
-      divisao: partida.divisao,
+      divisao: divisaoDoCusto,
       rituaisUsados: atual.preparos.rituaisUsados,
     })
     if (problema) {
@@ -157,7 +159,7 @@ export function PainelPreJogo({ partida, clube, rival, gratis = false, finalNeut
           dado={dadoMeu}
           possiveis={possiveis}
           evento={eventoMeu}
-          divisao={partida.divisao}
+          divisao={divisaoDoCusto}
           gratis={gratis}
           resposta={eventoMeu && meu.evento?.id === eventoMeu ? meu.evento.aceito : null}
           salvando={salvando}
@@ -181,7 +183,7 @@ export function PainelPreJogo({ partida, clube, rival, gratis = false, finalNeut
             ) : (
               <div className="grid gap-2 sm:grid-cols-3">
                 {LISTA_TRANSPORTES.map((t) => (
-                  <BotaoTransporte key={t} t={t} km={km} divisao={partida.divisao} gratis={gratis} escolhido={transporte === t} padrao={meu.transporte === null && t === TRANSPORTE_PADRAO} desativado={salvando} aoEscolher={() => void salvar({ ...meu, transporte: t })} />
+                  <BotaoTransporte key={t} t={t} km={km} divisao={divisaoDoCusto} gratis={gratis} escolhido={transporte === t} padrao={meu.transporte === null && t === TRANSPORTE_PADRAO} desativado={salvando} aoEscolher={() => void salvar({ ...meu, transporte: t })} />
                 ))}
                 <p className="font-texto text-[12px] text-apagado sm:col-span-3">Quem não escolhe vai de voo comercial. {gratis ? 'Na copa a organização paga a viagem' : 'O custo sai do caixa quando a rodada fecha'}; 35% das viagens têm uma carta de estrada.</p>
               </div>
@@ -210,7 +212,7 @@ export function PainelPreJogo({ partida, clube, rival, gratis = false, finalNeut
               >
                 <span className="block font-bold">{RITUAIS[r].nome}</span>
                 <span className="block">{RITUAIS[r].efeito}</span>
-                {r === 'bicho_dobrado' && <span className="block text-apagado">{gratis ? 'Na copa, por conta da organização.' : `Custa ${formatarDinheiro(custoBicho(partida.divisao))}.`}</span>}
+                {r === 'bicho_dobrado' && <span className="block text-apagado">{gratis ? 'Na copa, por conta da organização.' : `Custa ${formatarDinheiro(custoBicho(divisaoDoCusto))}.`}</span>}
                 {usado && <span className="block font-bold text-apagado">Já usado nesta temporada.</span>}
                 {proibido && <span className="block font-bold text-apagado">{finalNeutra ? 'Final em campo neutro: sem torcida da casa.' : 'Só em casa.'}</span>}
               </button>

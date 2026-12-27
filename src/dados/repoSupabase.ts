@@ -5,6 +5,7 @@ import type { PostgrestError } from '@supabase/supabase-js'
 import { LISTA_NIVEIS_PENEIRA, type CartaPeneira, type NivelPeneira, type PeneiraDoClube, type PropostaTroca } from '../lib/mercadoAberto'
 import { ligaRealParaCriar } from '../lib/ligaPrecificada'
 import { lerModoDaLiga } from '../lib/copa'
+import { ligaTemCopas } from '../lib/competicoes'
 import { duracaoNoConfig, lerDuracao } from '../lib/duracaoPartida'
 import { lerGols } from '../lib/temporada/classificacao'
 import { novaSeedAleatoria } from '../lib/prng'
@@ -193,6 +194,7 @@ function ligaDoBanco(l: LinhaLiga): LigaResumo {
     orcamentoInicial: Number(l.orcamento_inicial),
     ...lerModoDaLiga(l.config),
     duracao: lerDuracao(l.config),
+    copas: ligaTemCopas(l.config),
     status: l.status,
     temporadaAtual: l.temporada_atual,
     rodadaAtual: l.rodada_atual,
@@ -611,7 +613,7 @@ export function criarRepoSupabase(): Repositorio {
             formato: dados.formato,
             orcamento_inicial: dados.orcamentoInicial,
             seed,
-            config: { ...(dados.modo === 'copa' && dados.copa ? { modo: 'copa', copa: dados.copa } : { modo: 'carreira' }), duracao: duracaoNoConfig(dados.duracao) },
+            config: { ...(dados.modo === 'copa' && dados.copa ? { modo: 'copa', copa: dados.copa } : { modo: 'carreira', copas: true }), duracao: duracaoNoConfig(dados.duracao) },
           })
           .select('*')
           .single()
@@ -975,6 +977,12 @@ export function criarRepoSupabase(): Repositorio {
     async darLanceDivida(leilaoId, clubeId, valor) {
       const { error } = await sb.rpc('lance_leilao_divida', { p_leilao: leilaoId, p_clube: clubeId, p_valor: valor })
       if (error) throw erroAmigavel(error)
+    },
+
+    async trazerClubeDoMundo(ligaId, realId) {
+      const { data, error } = await sb.rpc('mundo_trazer_clube', { p_liga: ligaId, p_real_id: realId })
+      if (error) throw erroAmigavel(error)
+      return data as string
     },
 
     async listarTransferenciasIA(ligaId) {

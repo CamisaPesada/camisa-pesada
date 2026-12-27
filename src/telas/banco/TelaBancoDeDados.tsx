@@ -168,7 +168,7 @@ function Banco({ banco, clubeId, jogadorId }: { banco: BancoMontado; clubeId: st
           {larga ? (
             <ul className="max-h-[70vh] space-y-1 overflow-y-auto pr-1">
               {clubesDoGrupo.map((c, i) => {
-                const novoPais = grupo === 'estrangeiros' && c.pais !== clubesDoGrupo[i - 1]?.pais
+                const novoPais = (grupo === 'estrangeiros' || grupo === 'mundo') && c.pais !== clubesDoGrupo[i - 1]?.pais
                 return (
                   <li key={c.id}>
                     {novoPais && <p className="rotulo-pixel mt-2">{NOME_PAIS[c.pais] ?? c.pais}</p>}

@@ -33,8 +33,11 @@ test('Banco de Dados: clubes, elenco, ficha e busca (computador)', async ({ page
   await expect(page.getByRole('article', { name: 'Ficha de De Arrascaeta' })).toBeVisible()
 
   // Estrangeiros e busca por nome em qualquer clube
-  await page.getByRole('button', { name: 'Estrangeiros' }).click()
-  await expect(page.getByRole('navigation', { name: /Clubes: Estrangeiros/ })).toBeVisible()
+  await page.getByRole('button', { name: 'América do Sul' }).click()
+  await expect(page.getByRole('navigation', { name: /Clubes: América do Sul/ })).toBeVisible()
+  // Resto do mundo: os clubes de fora das copas, com o escudo do patch convertido
+  await page.getByRole('button', { name: 'Resto do mundo' }).click()
+  await expect(page.getByRole('navigation', { name: /Clubes: Resto do mundo/ })).toBeVisible()
   await page.getByPlaceholder(/Buscar jogador/).fill('neymar')
   await page.getByRole('button', { name: /Neymar/ }).first().click()
   await expect(page).toHaveURL(/#\/banco\/santos\//)

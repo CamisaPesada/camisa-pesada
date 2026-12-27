@@ -13,13 +13,14 @@ import { navegar } from '../../lib/rota'
 import { som } from '../../lib/som'
 import { jogoDeIda, rotuloDoJogo } from '../../lib/temporada/fases'
 import { ehFaseDaCopa, mandanteNaFinal } from '../../lib/copa'
+import { copaDaRodada, rodadasDoAno, sedeNeutraDoJogo } from '../../lib/competicoes'
 import { proximoJogo, tipoDeJogo, ultimaRodada } from '../../lib/temporada/rodada'
-import type { Clube, LigaResumo, Partida } from '../../tipos/dominio'
+import type { Clube, ClubeDaLiga, LigaResumo, Partida } from '../../tipos/dominio'
 import { PainelPreJogo } from './PainelPreJogo'
 import { SalaDaRodadaPainel } from './SalaDaRodada'
 
 interface Props {
-  clube: Clube
+  clube: ClubeDaLiga
   liga: LigaResumo
   clubes: readonly Clube[]
   partidas: readonly Partida[]
@@ -81,7 +82,7 @@ function FaseDoJogo({ partida, partidas, porId }: { partida: Partida; partidas: 
   )
 }
 
-function Confronto({ partida, clube, porId }: { partida: Partida; clube: Clube; porId: ReadonlyMap<string, Clube> }) {
+function Confronto({ partida, clube, porId }: { partida: Partida; clube: ClubeDaLiga; porId: ReadonlyMap<string, Clube> }) {
   const m = porId.get(partida.mandanteId)
   const v = porId.get(partida.visitanteId)
   if (!m || !v) return null
@@ -123,7 +124,9 @@ export function CardRodada({ clube, liga, clubes, partidas, rodada, souCriador, 
   const ultimoMeu = partidas
     .filter((p) => p.status === 'encerrada' && (p.mandanteId === clube.id || p.visitanteId === clube.id))
     .sort((a, b) => b.rodada - a.rodada)[0]
-  const total = ultimaRodada(partidas, clube.divisao)
+  // Com as copas, as rodadas sao as do calendario do ano (as das Series e as de copa)
+  const total = liga.copas ? rodadasDoAno(liga.formato, true) : ultimaRodada(partidas, clube.divisao)
+  const rodadaDeCopa = liga.copas ? copaDaRodada(liga.rodadaAtual, liga.formato, true) : null
   const abrirJogo = async (p: Partida) => {
     som.confirmar()
     if (await largar()) navegar({ tela: 'jogo', ligaId: liga.id, partidaId: p.id })
@@ -140,10 +143,10 @@ export function CardRodada({ clube, liga, clubes, partidas, rodada, souCriador, 
   } else if (meuJogo && meuJogo.status !== 'encerrada') {
     const amigos = tipoDeJogo(meuJogo, humanos) === 'amigos'
     const rivalDoJogo = porId.get(meuJogo.mandanteId === clube.id ? meuJogo.visitanteId : meuJogo.mandanteId)
-    const copa = liga.copa
     const finalNeutraDe = (p: Partida) => {
       const m = porId.get(p.mandanteId)
-      return m && copa && p.fase === 'final_unica' ? mandanteNaFinal(m, copa) : null
+      const sede = sedeNeutraDoJogo(p, liga.copa)
+      return m && sede ? mandanteNaFinal(m, sede) : null
     }
     corpo = (
       <div className="space-y-3">
@@ -260,7 +263,11 @@ export function CardRodada({ clube, liga, clubes, partidas, rodada, souCriador, 
     <section className="caixa-rpg space-y-3" aria-label="Próximo jogo">
       <h3 className="titulo-pixel flex flex-wrap items-center gap-2 text-[20px] text-ouro">
         <CalendarDays size={14} /> Rodada {Math.min(liga.rodadaAtual, Math.max(total, 1))}
-        {total > 0 && <span className="font-texto text-[13px] text-apagado">{liga.copa ? 'da copa' : `de ${total} da Série ${clube.divisao}`}</span>}
+        {total > 0 && (
+          <span className="font-texto text-[13px] text-apagado">
+            {liga.copa ? 'da copa' : liga.copas ? `de ${total} do calendário${rodadaDeCopa ? ' • rodada de copa' : ''}` : `de ${total} da Série ${clube.divisao}`}
+          </span>
+        )}
       </h3>
       {corpo}
       {proximo && proximo.id !== meuJogo?.id && (

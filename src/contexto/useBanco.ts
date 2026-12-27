@@ -1,6 +1,6 @@
 // Hooks do Banco de Dados (arquivo .ts: so componentes ficam em .tsx, Regra R5.6).
 import { useEffect, useState } from 'react'
-import { carregarBanco } from '../dados/bancoReal'
+import { carregarBancoComMundo } from '../dados/bancoReal'
 import type { BancoMontado } from '../lib/bancoDeDados'
 
 /** Banco carregado (ou erro). Padrao da Regra R3.11: busca e so aplica se a tela ainda esta aberta. */
@@ -8,7 +8,7 @@ export function useBanco(tentativa: number): { banco: BancoMontado | null; erro:
   const [estado, setEstado] = useState<{ banco: BancoMontado | null; erro: string | null }>({ banco: null, erro: null })
   useEffect(() => {
     let ativo = true
-    carregarBanco().then(
+    carregarBancoComMundo().then(
       (banco) => {
         if (ativo) setEstado({ banco, erro: null })
       },

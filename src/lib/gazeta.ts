@@ -2,12 +2,13 @@
 // liga (o jogo do clube do tecnico, a maior goleada, a zebra, o lider, o artilheiro e a lanterna).
 // Antes do campeonato sai a edicao de pre-temporada. Tudo deterministico (Regra R2): a mesma
 // edicao em qualquer navegador e a cada F5.
+import { ehDivisao, nomeDoTorneio } from './competicoes'
 import { hashSeed } from './prng'
 import { letraDoGrupo, tabelaDoGrupoCopa } from './copa'
 import { artilharia, classificar, type LinhaClassificacao } from './temporada/classificacao'
 import { formatarDinheiro } from './formatacao'
 import { JOGOS_MANTO_SAGRADO, JOGOS_PRESSAO_ARQUIBANCADA, MORAL_MANTO_SAGRADO, MORAL_PRESSAO_ARQUIBANCADA, misticaDoClube } from './temporada/fases'
-import type { Clube, Divisao, Jogador, LigaResumo, Partida } from '../tipos/dominio'
+import type { Clube, ClubeDaLiga, Divisao, DivisaoDoJogo, Jogador, LigaResumo, Partida } from '../tipos/dominio'
 
 export interface MateriaGazeta {
   /** Rotulo pequeno acima do titulo (a editoria). */
@@ -184,7 +185,7 @@ export function contratacaoQueNaoRendeu(elenco: readonly Jogador[], golsNaTempor
   return devendo[0] ?? null
 }
 
-export function edicaoDaGazeta(clube: Clube, liga: LigaResumo, clubes: readonly Clube[], partidas: readonly Partida[], livres: readonly Jogador[], elenco: readonly Jogador[] = []): EdicaoGazeta {
+export function edicaoDaGazeta(clube: ClubeDaLiga, liga: LigaResumo, clubes: readonly Clube[], partidas: readonly Partida[], livres: readonly Jogador[], elenco: readonly Jogador[] = []): EdicaoGazeta {
   const encerradas = partidas.filter((p) => p.status === 'encerrada' && p.temporada === liga.temporadaAtual)
   if (encerradas.length === 0) return edicaoPreTemporada(clube, liga, clubes, livres)
   const rodada = Math.max(...encerradas.map((p) => p.rodada))
@@ -193,7 +194,7 @@ export function edicaoDaGazeta(clube: Clube, liga: LigaResumo, clubes: readonly 
   const grupoCopa = liga.copa ? tabelaDoMeuGrupo(clube, clubes, partidas) : null
   const tabela = grupoCopa ? grupoCopa.tabela : tabelaDaDivisao(clube.divisao, clubes, partidas)
   // Rotulo da disputa nas materias: "Série B" na carreira, "Copa" na Copa Relampago
-  const serie = (d: Divisao) => (liga.copa ? 'Copa' : `Série ${d}`)
+  const serie = (d: DivisaoDoJogo) => (liga.copa ? 'Copa' : nomeDoTorneio(d))
   const posicaoDe = (id: string) => {
     const i = tabela.findIndex((l) => l.clubeId === id)
     return i >= 0 ? i + 1 : null
@@ -207,7 +208,7 @@ export function edicaoDaGazeta(clube: Clube, liga: LigaResumo, clubes: readonly 
   let zebra: Partida | undefined
   const tabelas = new Map<Divisao, LinhaClassificacao[]>()
   for (const p of daRodada) {
-    if (liga.copa || p.golsMandante === p.golsVisitante || p.fase !== 'pontos_corridos') continue
+    if (liga.copa || p.golsMandante === p.golsVisitante || p.fase !== 'pontos_corridos' || !ehDivisao(p.divisao)) continue
     const t = tabelas.get(p.divisao) ?? tabelaDaDivisao(p.divisao, clubes, partidas)
     tabelas.set(p.divisao, t)
     const vencedor = p.golsMandante > p.golsVisitante ? p.mandanteId : p.visitanteId

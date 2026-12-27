@@ -21,7 +21,7 @@ import { useJogo } from '../../contexto/useJogo'
 import { som } from '../../lib/som'
 import { formatarDinheiro, formatarNumero } from '../../lib/formatacao'
 import { ferramentasDeTeste } from '../../dados/ambiente'
-import type { Clube, Jogador, LigaResumo, NivelEstadio } from '../../tipos/dominio'
+import type { ClubeDaLiga, Jogador, LigaResumo, NivelEstadio } from '../../tipos/dominio'
 import { FinancasDaTemporada } from './FinancasDaTemporada'
 import { LaboratorioEstadio } from './LaboratorioEstadio'
 import { PainelBanco } from './PainelBanco'
@@ -68,7 +68,7 @@ const SETORES: readonly Setor[] = [
 
 const mensagem = (e: unknown, padrao: string) => (e instanceof Error ? e.message : padrao)
 
-export function AbaEstadioCaixa({ clube, liga, elenco }: { clube: Clube; liga: LigaResumo; elenco: readonly Jogador[] }) {
+export function AbaEstadioCaixa({ clube, liga, elenco }: { clube: ClubeDaLiga; liga: LigaResumo; elenco: readonly Jogador[] }) {
   const { repo, avisar } = useJogo()
   const [confirmandoObra, setConfirmandoObra] = useState<SetorEstadio | null>(null)
   const [enviando, setEnviando] = useState(false)

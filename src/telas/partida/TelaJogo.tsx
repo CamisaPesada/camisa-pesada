@@ -29,6 +29,7 @@ import { decisaoDoJogo, jogoDeIda, rotuloDoJogo, situacaoAntesDoJogo } from '../
 import { comPlanosDoJogo, type ExtrasDoPreJogo, type RolagensDoPreJogo } from '../../lib/temporada/preJogo'
 import { montarJogoOficial, pranchetaDoClube, registroDoMotor } from '../../lib/temporada/rodada'
 import { mandanteNaFinal } from '../../lib/copa'
+import { campoNeutro, sedeNeutraDoJogo } from '../../lib/competicoes'
 import type { Clube, Jogador, Partida } from '../../tipos/dominio'
 import { SalaDaRodadaPainel } from '../sede/SalaDaRodada'
 import { AoVivo } from './TelaAmistoso'
@@ -111,9 +112,9 @@ function JogoOficialMontado({ partida, todas, clubes, meu, jogadores, fichas, ex
   const [contas] = useState(() => {
     if (semFinancas) return null
     const salarios = jogadores.filter((j) => j.clubeId === meu.id).map((j) => j.salario)
-    return contasDoJogo({ clubes, lado: humano, salarios, noturno: montado.ctx.clima.horario === 'noite', extras })
+    return contasDoJogo({ clubes, lado: humano, salarios, noturno: montado.ctx.clima.horario === 'noite', extras, jogo: partida })
   })
-  const publico = semFinancas || partida.fase === 'final_unica' ? undefined : publicoDoJogo(clubes[0], ehClassico(clubes, extras))
+  const publico = semFinancas || campoNeutro(partida) ? undefined : publicoDoJogo(clubes[0], ehClassico(clubes, extras))
   const avisarGol = useAvisarGol(partida.ligaId, partida.id, true)
   const [gravacao, setGravacao] = useState<Gravacao | null>(null)
   const [ultimo, setUltimo] = useState<ResultadoPartida | null>(null)
@@ -398,8 +399,9 @@ export function TelaJogo({ ligaId, partidaId }: { ligaId: string; partidaId: str
     )
   }
   // Primeira leitura valida: congela o jogo (setState durante a renderizacao, padrao do React para estado derivado)
-  // Final da Copa Relampago: no estadio escolhido pelo criador (campo neutro)
-  const casa = partida.fase === 'final_unica' && liga.copa ? mandanteNaFinal(m, liga.copa) : m
+  // Campo neutro (final da Copa Relampago no estadio escolhido pelo criador; finais e Mundial das copas)
+  const sede = sedeNeutraDoJogo(partida, liga.copa)
+  const casa = sede ? mandanteNaFinal(m, sede) : m
   // Prancheta e treino do rival: o banco so entrega com a bola rolando (chegam junto com o pre-jogo)
   setEmCampo({ partida, todas: partidas, clubes: comPlanosDoJogo([casa, v], preJogo.planos), extras: preJogo.extras })
   return <Carregando texto="Entrando em campo" />

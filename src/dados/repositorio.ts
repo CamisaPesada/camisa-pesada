@@ -162,6 +162,11 @@ export interface Repositorio {
   darLanceDivida(leilaoId: string, clubeId: string, valor: number): Promise<void>
   /** Vai e vem da IA: os 30 negocios mais recentes entre clubes da IA, o mais novo primeiro. */
   listarTransferenciasIA(ligaId: string): Promise<TransferenciaIA[]>
+  /**
+   * Mercado mundial (ligas com as copas da Carreira): traz para a liga um clube da tabela mundial pelo id
+   * real; os jogadores dele passam a aparecer no Mercado Aberto como clube da IA. Devolve o id do clube.
+   */
+  trazerClubeDoMundo(ligaId: string, realId: string): Promise<string>
   // ---- Fim de temporada ----
   /** Trofeus de todas as temporadas da liga (Sala de Trofeus e Historico de Campeoes). */
   listarTrofeus(ligaId: string): Promise<Trofeu[]>

@@ -764,3 +764,18 @@
 * Sintoma: com a Forca v2 e o Preco v2, 3 testes de navegador falharam sem nenhum bug no jogo: o Leilao da Divida achava "Craque Penhorado" na vitrine do Mercado Inicial (que aparece embaixo do Mercado Aberto), a Prancheta nao mostrava o Varela (virou o 4o lateral do Flamengo e saiu da lista) e o filtro "OVR 85+" com "So quem cabe no caixa" ficou vazio (nenhum craque de 85+ cabe mais nos \$ 63M, que e justamente o objetivo do preco novo).
 * Causa Raiz: os testes contavam com fatos dos dados (quem e o melhor, quem e reserva, quem cabe no caixa) sem montar esses fatos: qualquer troca de forca ou de preco os derrubava.
 * Regra Preventiva: teste de navegador que depende de um jogador ou de um preco monta o cenario que precisa (move o jogador, procura dentro da regiao certa da tela, liga e desliga os filtros que usa) em vez de contar com os numeros da base; toda mudanca de forca ou de preco roda a bateria inteira de navegador antes do PR.
+
+### [2026-12-27] - Permissao de leitura para o Postgres marcou 53 arquivos como executaveis no Git
+* Sintoma: o commit do banco das copas trouxe 53 arquivos com "mode change 100644 => 100755" (README, index.html, .ts, .sql) sem nenhuma mudanca de conteudo.
+* Causa Raiz: para o usuario postgres ler os testes rodei `chmod -R a+rX` na pasta do projeto; o "X" maiusculo poe o bit de execucao em todo arquivo que ja tinha execucao para alguem, e o Git guarda esse bit. O `git add -A` levou a troca junto.
+* Regra Preventiva: nunca mudar permissao dentro do repositorio; para o Postgres ler, copiar os arquivos para uma pasta temporaria fora dele (ou usar `chmod o+r` so nos arquivos, sem X); antes de todo commit, conferir `git status --short` e desconfiar de arquivo modificado que nao foi editado.
+
+### [2026-12-27] - Tabela da temporada passada mudava depois do acesso e do rebaixamento
+* Sintoma: na temporada 2 das copas, as vagas da Libertadores pela Serie A da temporada 1 sairiam erradas: quem caiu sumia da tabela de 2026 e quem subiu aparecia nela com zero pontos.
+* Causa Raiz: `temporada_tabela` em pontos corridos escolhia os clubes pela divisao ATUAL (`clubes.divisao`), certo so durante a propria temporada; depois da virada a tabela de uma temporada passada era montada com o elenco de clubes da nova.
+* Regra Preventiva: tabela de pontos corridos lista quem tem jogo daquela divisao naquela temporada (a divisao atual so quando ainda nao ha calendario); toda regra que olha uma temporada passada e testada depois da virada (`teste_copas.sql`, parte 3).
+
+### [2026-12-27] - Telas da liga contavam as rodadas como se nao houvesse copa
+* Sintoma: com as copas no calendario, "Resultados da rodada" da Serie A mostrava rodadas vazias (a 3, a 6, a 9... sao de copa) e "de 55", e o card da rodada dizia "Rodada 9 de 55 da Serie A" numa rodada de Copa do Brasil.
+* Causa Raiz: as telas usavam o numero da rodada do ano como se fosse a rodada da Serie (`ultimaRodada` e setas de +1/-1), um calculo que so valia enquanto cada rodada do ano tinha jogo de todas as Series.
+* Regra Preventiva: rodada do ano (calendario, com as copas) e rodada do torneio sao coisas diferentes. Para listar/navegar jogos de um torneio, use as rodadas que TEM jogo dele (`new Set(partidas.filter(divisao).map(rodada))`) e numere pelo indice; para "Rodada X de N" com as copas use `rodadasDoAno` e `copaDaRodada` de `lib/competicoes.ts`.

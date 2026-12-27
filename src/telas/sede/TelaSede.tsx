@@ -1,4 +1,5 @@
 // Tela 3: Sede Principal do Clube (HUD Global) com 4 abas limpas.
+import { ehClubeDaLiga } from '../../lib/competicoes'
 import { ArrowLeft } from 'lucide-react'
 import { useEffect, useState } from 'react'
 import { Carregando } from '../../componentes/Carregando'
@@ -34,7 +35,7 @@ const ABAS: ReadonlyArray<[AbaSede, string, TelaDica]> = [
 export function TelaSede({ ligaId, aba }: { ligaId: string; aba: AbaSede }) {
   const { perfil } = useJogo()
   const { liga, clubes, jogadores, carregando, erro } = useDadosLiga(ligaId)
-  const clube = clubes.find((c) => perfil && c.donoId === perfil.id) ?? null
+  const clube = clubes.filter(ehClubeDaLiga).find((c) => perfil && c.donoId === perfil.id) ?? null
   // Presenca na liga enquanto o Mercado esta aberto (Sala do Mercado e "Fulano desconectou"),
   // em qualquer aba da Sede: quem esta olhando o elenco continua online
   const online = usePresenca(ligaId, liga?.status === 'mercado' || liga?.status === 'temporada')

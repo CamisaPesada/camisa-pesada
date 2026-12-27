@@ -1,9 +1,9 @@
 import { describe, expect, it } from 'vitest'
 import { contratacaoQueNaoRendeu, edicaoDaGazeta } from './gazeta'
-import type { Clube, LigaResumo, Partida } from '../tipos/dominio'
+import type { ClubeDaLiga, LigaResumo, Partida } from '../tipos/dominio'
 
 const clube = (id: string, donoId: string | null = null) =>
-  ({ id, nome: `Clube ${id}`, sigla: id, divisao: 'C', donoId, donoApelido: donoId ? 'Zé' : null, cidade: 'Campinas', nomeEstadio: 'Arena' }) as Clube
+  ({ id, nome: `Clube ${id}`, sigla: id, divisao: 'C', donoId, donoApelido: donoId ? 'Zé' : null, cidade: 'Campinas', nomeEstadio: 'Arena' }) as ClubeDaLiga
 const liga = { id: 'L', nome: 'Liga dos Amigos', temporadaAtual: 1, rodadaAtual: 2, status: 'temporada' } as LigaResumo
 
 function jogo(rodada: number, m: string, v: string, gm: number, gv: number): Partida {

@@ -2,6 +2,7 @@
 // Guarda tudo no localStorage deste navegador e avisa outras abas via BroadcastChannel.
 // Cada ABA e um "amigo" diferente (sessao no sessionStorage), otimo para testar o lobby.
 // As regras espelham as funcoes RPC do supabase_schema.sql.
+import { serieDoClube } from '../lib/competicoes'
 import { MSG_ARQ_CLUBE, problemaNoArquetipo } from '../lib/arquetipos'
 import * as mercadoAberto from './mercadoAbertoLocal'
 import type { PropostaTroca } from '../lib/mercadoAberto'
@@ -25,6 +26,8 @@ import {
 import type { Clube, IdoloLegado, Jogador, LancamentoExtrato, Liga, LigaResumo, NovaLiga, Partida, Perfil, Rivalidade, TransferenciaIA, Trofeu } from '../tipos/dominio'
 import { darLanceDividaLocal, type LeilaoDividaLocal } from './leilaoDividaLocal'
 import { carregarBanco } from './bancoReal'
+import { carregarMundoLocal } from './mundoLocal'
+import { trazerClubeDoMundo } from './copasLocal'
 import * as mercadoLocal from './mercadoLocal'
 import * as temporadaLocal from './temporadaLocal'
 import * as preJogoLocal from './preJogoLocal'
@@ -149,6 +152,14 @@ function avisarMudanca(ligaId: string): void {
 }
 
 /** Le, muda o Mercado e grava de uma vez (como uma transacao); avisa as outras abas. */
+/**
+ * Liga com as copas da Carreira: a tabela mundial precisa estar carregada antes de qualquer acao que
+ * possa sortear o calendario, avancar as copas ou virar a temporada (copasLocal le a copia carregada).
+ */
+async function prepararCopas(ligaId: string): Promise<void> {
+  if (lerBanco().ligas.find((l) => l.id === ligaId)?.copas) await carregarMundoLocal()
+}
+
 function mudarMercado(ligaId: string, mudar: (banco: BancoLocal) => void): void {
   const banco = lerBanco()
   mudar(banco)
@@ -273,6 +284,8 @@ export function criarRepoLocal(): Repositorio {
         modo: dados.modo,
         copa: dados.modo === 'copa' ? dados.copa : null,
         duracao: duracaoNoConfig(dados.duracao),
+        // Copas da Carreira (Fases 3-5 do plano do mundo): toda liga nova da Carreira nasce com elas
+        copas: dados.modo !== 'copa',
         status: 'lobby',
         temporadaAtual: 1,
         rodadaAtual: 0,
@@ -531,6 +544,7 @@ export function criarRepoLocal(): Repositorio {
 
     // ---- Mercado Inicial (mesmas regras das funcoes RPC; relogio do navegador) ----
     async abrirMercado(ligaId) {
+      await prepararCopas(ligaId)
       mudarMercado(ligaId, (b) => mercadoLocal.abrirMercado(b, ligaId, perfilDaSessao(), Date.now()))
     },
     async estadoMercado(ligaId) {
@@ -538,42 +552,53 @@ export function criarRepoLocal(): Repositorio {
     },
     async marcarInteresse(jogadorId, marcar) {
       const ligaId = lerBanco().jogadores.find((j) => j.id === jogadorId)?.ligaId ?? ''
+      await prepararCopas(ligaId)
       mudarMercado(ligaId, (b) => mercadoLocal.marcarInteresse(b, jogadorId, marcar, perfilDaSessao(), Date.now()))
     },
     async confirmarAlvos(ligaId) {
+      await prepararCopas(ligaId)
       mudarMercado(ligaId, (b) => mercadoLocal.confirmarAlvos(b, ligaId, perfilDaSessao(), Date.now()))
     },
     async avancarMercado(ligaId) {
+      await prepararCopas(ligaId)
       mudarMercado(ligaId, (b) => mercadoLocal.avancarMercado(b, ligaId, Date.now()))
     },
     async darLance(leilaoId, valor) {
       const b = lerBanco()
       const rodadaId = b.mercado?.leiloes.find((l) => l.id === leilaoId)?.rodadaId
       const ligaId = b.mercado?.rodadas.find((r) => r.id === rodadaId)?.ligaId ?? ''
+      await prepararCopas(ligaId)
       mudarMercado(ligaId, (x) => mercadoLocal.darLance(x, leilaoId, valor, perfilDaSessao(), Date.now()))
     },
     async encerrarCompras(ligaId) {
+      await prepararCopas(ligaId)
       mudarMercado(ligaId, (b) => mercadoLocal.encerrarCompras(b, ligaId, perfilDaSessao(), Date.now()))
     },
     async completarEEncerrarMercado(ligaId) {
+      await prepararCopas(ligaId)
       mudarMercado(ligaId, (b) => mercadoLocal.completarEEncerrar(b, ligaId, perfilDaSessao()))
     },
     async marcarPronto(ligaId, pronto) {
+      await prepararCopas(ligaId)
       mudarMercado(ligaId, (b) => mercadoLocal.marcarPronto(b, ligaId, pronto, perfilDaSessao(), Date.now()))
     },
     async comecarSemQuemFalta(ligaId) {
+      await prepararCopas(ligaId)
       mudarMercado(ligaId, (b) => mercadoLocal.comecarSemQuemFalta(b, ligaId, perfilDaSessao(), Date.now()))
     },
     async pausarMercado(ligaId) {
+      await prepararCopas(ligaId)
       mudarMercado(ligaId, (b) => mercadoLocal.pausarMercado(b, ligaId, perfilDaSessao(), Date.now()))
     },
     async retomarMercado(ligaId) {
+      await prepararCopas(ligaId)
       mudarMercado(ligaId, (b) => mercadoLocal.retomarMercado(b, ligaId, perfilDaSessao(), Date.now()))
     },
     async definirLanceAutomatico(leilaoId, teto) {
       const b = lerBanco()
       const rodadaId = b.mercado?.leiloes.find((l) => l.id === leilaoId)?.rodadaId
       const ligaId = b.mercado?.rodadas.find((r) => r.id === rodadaId)?.ligaId ?? ''
+      await prepararCopas(ligaId)
       mudarMercado(ligaId, (x) => mercadoLocal.definirLanceAutomatico(x, leilaoId, teto, perfilDaSessao(), Date.now()))
     },
     ouvirMercado(ligaId, aoMudar) {
@@ -610,7 +635,7 @@ export function criarRepoLocal(): Repositorio {
         const problema = problemaNoEmprestimo({
           temporadaEmAndamento: campeonatoEmAndamento(liga.status),
           caixa: clube.caixa,
-          divisao: clube.divisao,
+          divisao: serieDoClube(clube.divisao),
           emprestimo: clube.emprestimo,
           valor,
         })
@@ -633,6 +658,7 @@ export function criarRepoLocal(): Repositorio {
     },
     // ---- Temporada (mesmas regras e mensagens de registrar_partida, concluir_rodada e salvar_prancheta)
     async listarPartidas(ligaId, temporada) {
+      await prepararCopas(ligaId)
       const banco = lerBanco()
       const liga = banco.ligas.find((l) => l.id === ligaId)
       // Liga local que fechou o Mercado antes do calendario existir: ganha o calendario agora
@@ -667,6 +693,7 @@ export function criarRepoLocal(): Repositorio {
       return feita
     },
     async concluirRodada(ligaId, rodada, resultadosIA) {
+      await prepararCopas(ligaId)
       const banco = lerBanco()
       const aberta = temporadaLocal.concluirRodada(banco, ligaId, rodada, resultadosIA, perfilDaSessao())
       gravarBanco(banco)
@@ -749,6 +776,18 @@ export function criarRepoLocal(): Repositorio {
     async darLanceDivida(leilaoId, clubeId, valor) {
       mudarMercadoAberto((b, uid) => darLanceDividaLocal(b, leilaoId, clubeId, valor, uid))
     },
+    async trazerClubeDoMundo(ligaId, realId) {
+      await carregarMundoLocal()
+      const uid = perfilDaSessao()
+      const banco = lerBanco()
+      const liga = banco.ligas.find((l) => l.id === ligaId)
+      const membro = !!uid && !!liga && (liga.criadorId === uid || banco.clubes.some((c) => c.ligaId === ligaId && c.donoId === uid))
+      if (!membro || !liga) throw new Error('Só quem joga nesta liga usa o mercado mundial.')
+      const id = trazerClubeDoMundo(banco, liga, realId)
+      gravarBanco(banco)
+      avisarMudanca(ligaId)
+      return id
+    },
     async listarTransferenciasIA(ligaId) {
       return (lerBanco().transferenciasIA ?? [])
         .filter((t) => t.ligaId === ligaId)
@@ -827,6 +866,7 @@ export function criarRepoLocal(): Repositorio {
       avisarMudanca(ligaId)
     },
     async virarTemporada(ligaId) {
+      await prepararCopas(ligaId)
       const banco = lerBanco()
       const nova = temporadaLocal.virarTemporada(banco, ligaId, perfilDaSessao())
       gravarBanco(banco)

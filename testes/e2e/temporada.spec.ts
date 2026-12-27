@@ -55,7 +55,7 @@ test('temporada: jogo oficial ao vivo vale pontos, a rodada fecha sozinha e a ta
   // Card da rodada: o adversario, o mando e os dois jeitos de jogar
   const card = page.getByRole('region', { name: 'Próximo jogo' })
   await expect(card).toContainText('Rodada 1')
-  await expect(card).toContainText('de 23 da Série C')
+  await expect(card).toContainText('de 62 do calendário')
   await expect(card.getByText(/EM CASA|FORA/)).toBeVisible()
   await expect(card.getByRole('button', { name: /Deixar o Auxiliar jogar/ })).toBeVisible()
   await expect(page.getByRole('button', { name: /Jogar Rodada/ })).toBeVisible()
@@ -77,6 +77,14 @@ test('temporada: jogo oficial ao vivo vale pontos, a rodada fecha sozinha e a ta
   await page.getByRole('tab', { name: '3. Liga & Mapa' }).click()
   await expect(page.getByRole('heading', { name: 'Rodada 1' })).toBeVisible()
   await expect(page.getByText('Nenhum gol ainda. A bola vai rolar!')).toBeVisible()
+  // Copas da Carreira: a Copa do Brasil ja sorteada com os 64 clubes e a Libertadores com os 8 grupos
+  await page.getByRole('button', { name: 'Copa do Brasil' }).click()
+  await expect(page.getByRole('heading', { name: 'Copa do Brasil', exact: true })).toBeVisible()
+  await expect(page.getByText('1ª fase • 32 jogos')).toBeVisible()
+  await page.getByRole('button', { name: 'Libertadores' }).click()
+  await expect(page.getByRole('heading', { name: 'Fase de grupos' })).toBeVisible()
+  await expect(page.getByText('Grupo H')).toBeVisible()
+  await page.getByRole('button', { name: 'Série C' }).click()
   await page.getByRole('tab', { name: '1. Sede & Time' }).click()
 
   // Jogo oficial ao vivo

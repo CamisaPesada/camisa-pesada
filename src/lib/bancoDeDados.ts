@@ -18,9 +18,11 @@ export interface ArquivoAtributos {
   jogadores: Record<string, { a: number[]; peRuim: number }>
 }
 
-export type GrupoBanco = 'A' | 'B' | 'C' | 'estrangeiros'
-export const GRUPOS_BANCO: readonly GrupoBanco[] = ['A', 'B', 'C', 'estrangeiros']
-export const NOME_GRUPO: Readonly<Record<GrupoBanco, string>> = { A: 'Série A', B: 'Série B', C: 'Série C', estrangeiros: 'Estrangeiros' }
+export type GrupoBanco = 'A' | 'B' | 'C' | 'estrangeiros' | 'mundo'
+export const GRUPOS_BANCO: readonly GrupoBanco[] = ['A', 'B', 'C', 'estrangeiros', 'mundo']
+/** 'estrangeiros' = America do Sul (base real); 'mundo' = a tabela mundial das copas (mundoReal.json). */
+export const NOME_GRUPO: Readonly<Record<GrupoBanco, string>> = { A: 'Série A', B: 'Série B', C: 'Série C', estrangeiros: 'América do Sul', mundo: 'Resto do mundo' }
+const PAISES_DA_AMERICA_DO_SUL = new Set(['ARG', 'URU', 'PAR', 'ECU', 'COL', 'CHI', 'PER', 'BOL', 'VEN'])
 
 export const NOME_CARACTERISTICA: Readonly<Record<Caracteristica, string>> = {
   colocacao: 'Colocação', 'defesa-penalti': 'Defesa de pênalti', reflexo: 'Reflexo', 'saida-gol': 'Saída do gol',
@@ -32,6 +34,7 @@ export const NOME_PAIS: Readonly<Record<string, string>> = {
   BRA: 'Brasil', ARG: 'Argentina', URU: 'Uruguai', COL: 'Colômbia', PAR: 'Paraguai', CHI: 'Chile', ECU: 'Equador',
   PER: 'Peru', BOL: 'Bolívia', VEN: 'Venezuela', POR: 'Portugal', ESP: 'Espanha', ITA: 'Itália', FRA: 'França',
   USA: 'Estados Unidos', MEX: 'México', JPN: 'Japão', ANG: 'Angola', GHA: 'Gana', NED: 'Holanda', MAR: 'Marrocos',
+  ENG: 'Inglaterra', GER: 'Alemanha', KSA: 'Arábia Saudita', KOR: 'Coreia do Sul', QAT: 'Catar', EGY: 'Egito', TUN: 'Tunísia', RSA: 'África do Sul',
 }
 
 /** Quantos jogadores entram na conta da forca do time (o time titular). */
@@ -54,8 +57,8 @@ export interface LinhaJogador {
 }
 
 export function grupoDoClube(clube: Pick<ClubeReal, 'pais' | 'divisao'>): GrupoBanco {
-  if (clube.pais !== 'BRA' || !clube.divisao) return 'estrangeiros'
-  return clube.divisao
+  if (clube.pais === 'BRA' && clube.divisao) return clube.divisao
+  return PAISES_DA_AMERICA_DO_SUL.has(clube.pais) || clube.pais === 'BRA' ? 'estrangeiros' : 'mundo'
 }
 
 /** Linha do jogador na tabela e na ficha, calculada dos atributos congelados (nada e gravado). */
@@ -197,13 +200,13 @@ export function montarBanco(base: BaseReal, atributos: ArquivoAtributos): BancoM
   const forcas = new Map([...porClube].map(([id, l]) => [id, forcaDoTime(l)]))
   const clubes = new Map(base.clubes.map((c) => [c.id, c]))
   const porJogador = new Map(linhas.map((l) => [l.jogador.id, l]))
-  const clubesDoGrupo = { A: [], B: [], C: [], estrangeiros: [] } as Record<GrupoBanco, ClubeReal[]>
+  const clubesDoGrupo = { A: [], B: [], C: [], estrangeiros: [], mundo: [] } as Record<GrupoBanco, ClubeReal[]>
   for (const c of base.clubes) clubesDoGrupo[grupoDoClube(c)].push(c)
   // Brasileiros pela forca; estrangeiros por pais e depois pela forca
   for (const g of GRUPOS_BANCO) {
     clubesDoGrupo[g].sort(
       (a, b) =>
-        (g === 'estrangeiros' ? (NOME_PAIS[a.pais] ?? a.pais).localeCompare(NOME_PAIS[b.pais] ?? b.pais, 'pt-BR') : 0) ||
+        (g === 'estrangeiros' || g === 'mundo' ? (NOME_PAIS[a.pais] ?? a.pais).localeCompare(NOME_PAIS[b.pais] ?? b.pais, 'pt-BR') : 0) ||
         (forcas.get(b.id) ?? 0) - (forcas.get(a.id) ?? 0) ||
         a.nome.localeCompare(b.nome, 'pt-BR'),
     )

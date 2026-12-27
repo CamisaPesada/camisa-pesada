@@ -89,6 +89,25 @@ if sys.argv[1] == "--folha":
     print(len(escudos), "escudos na folha", sys.argv[3])
     sys.exit(0)
 
+# Escudos do mega patch do Brasfoot (uso autorizado pelo autor) dos clubes de fora (competicoes):
+#   python3 -I escudos_pixel.py --patch <refs.json> <pasta teams/escudos> <escudos_patch.json> [folha.png]
+# refs.json = lista dos arquivos do patch (sem .png); a saida e refeita do zero (deterministica)
+if sys.argv[1] == "--patch":
+    refs = json.load(open(sys.argv[2]))
+    pasta, saida = sys.argv[3], sys.argv[4]
+    escudos = {}
+    for ref in sorted(set(refs)):
+        png = f"{pasta}/{ref}.png"
+        if not os.path.exists(png):
+            print("SEM IMAGEM", ref)
+            continue
+        escudos[ref] = converter(png)
+    json.dump({"_sobre": "Escudos do mega patch do Brasfoot (uso autorizado pelo autor) em pixel art 32x32 (PALETA_RETRO), gerados por escudos_pixel.py --patch; a imagem original nunca entra no repositorio.",
+               "escudos": escudos}, open(saida, "w"), ensure_ascii=False, indent=1)
+    if len(sys.argv) > 5: folha(escudos, sys.argv[5])
+    print(len(escudos), "escudos ->", saida)
+    sys.exit(0)
+
 fontes = json.load(open(sys.argv[1]))
 pasta, saida = sys.argv[2], sys.argv[3]
 # Acumula: mantem os escudos ja convertidos em lotes anteriores e junta os desta pasta

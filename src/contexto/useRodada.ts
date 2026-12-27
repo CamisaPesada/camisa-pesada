@@ -3,12 +3,14 @@
 // (formula rapida, deterministica) e fecha a rodada no banco (concluir_rodada e idempotente: se
 // dois amigos fecharem juntos, vale o primeiro). Rodada so com a IA (a Serie C ja acabou a 1a fase
 // e a A e a B seguem) nao fecha sozinha: alguem aperta o botao, ou "Simular rodadas seguidas", que
-// fecha uma atras da outra ate aparecer jogo de tecnico ou a temporada acabar.
+// fecha uma atras da outra ate aparecer jogo de tecnico ou a temporada acabar. Rodada de copa sem
+// jogo de tecnico (decisao do dono em 2026-12-27, "Rodadas de copa") fecha sozinha: quem nao joga descansa.
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import type { FichaAtributos } from '../lib/atributos'
 import { jogadorParaPartida } from '../lib/motor/amistoso'
 import type { JogadorPartida } from '../lib/motor/tipos'
 import { mandanteNaFinal } from '../lib/copa'
+import { copaDaRodada, sedeNeutraDoJogo } from '../lib/competicoes'
 import { comPlanosDoJogo } from '../lib/temporada/preJogo'
 import { jogoPelaPranchetaDe, resultadosDaIA, situacaoDaRodada, type SituacaoDaRodada } from '../lib/temporada/rodada'
 import type { Clube, Jogador, LigaResumo, Partida } from '../tipos/dominio'
@@ -30,8 +32,8 @@ export interface RodadaNaTela {
   simularSeguidas: () => Promise<void>
 }
 
-/** Limite de rodadas por clique em "Simular rodadas seguidas" (a temporada mais longa tem 42). */
-const MAX_RODADAS_SEGUIDAS = 45
+/** Limite de rodadas por clique em "Simular rodadas seguidas" (com as copas, o ano tem ate 62). */
+const MAX_RODADAS_SEGUIDAS = 70
 
 export function useRodada(
   liga: LigaResumo | null,
@@ -102,11 +104,11 @@ export function useRodada(
         for (const p of jogos) {
           // Pre-jogo (viagem, rituais, coletiva): a bola ja rolou, entao os dois lados estao abertos
           const preparos = await repo.preparosDoJogo(p.id)
-          // Final da Copa: o mesmo estadio neutro do jogo ao vivo (TelaJogo)
-          const copa = liga.copa
+          // Campo neutro (finais e Mundial): o mesmo estadio do jogo ao vivo (TelaJogo)
+          const sede = sedeNeutraDoJogo(p, liga.copa)
           const clube = (id: string) => {
             const c = porId.get(id)
-            return c && copa && p.fase === 'final_unica' && id === p.mandanteId ? mandanteNaFinal(c, copa) : c
+            return c && sede && id === p.mandanteId ? mandanteNaFinal(c, sede) : c
           }
           // Prancheta e treino dos dois tecnicos: o banco so entrega o do rival com a bola rolando
           const [m, v] = [clube(p.mandanteId), clube(p.visitanteId)]
@@ -126,8 +128,10 @@ export function useRodada(
 
   // Fecha sozinha quando o ultimo tecnico termina (uma tentativa por rodada neste navegador)
   const tentadaRef = useRef<number | null>(null)
-  const pronta = !!situacao && situacao.prontaParaFechar && comTecnicos && !!fichas
   const rodada = situacao?.rodada ?? null
+  // Rodada de copa so com a IA: fecha sozinha, como a rodada de tecnico que acabou
+  const copaSoDaIA = !!liga?.copas && rodada !== null && !comTecnicos && copaDaRodada(rodada, liga.formato, true) !== null
+  const pronta = !!situacao && !!fichas && ((situacao.prontaParaFechar && comTecnicos) || copaSoDaIA)
   useEffect(() => {
     if (!pronta || rodada === null || tentadaRef.current === rodada) return
     tentadaRef.current = rodada
