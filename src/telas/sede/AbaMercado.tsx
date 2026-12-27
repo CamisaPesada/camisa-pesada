@@ -319,6 +319,10 @@ export function AbaMercado({ clube, liga, clubes, jogadores, elenco, online, can
 
   const segundosSelecao = emSelecao ? segundosRestantes(rodada.terminaEm, agora, rodada.pausadaEm) : 0
 
+  // Temporada e entre temporadas: so o Mercado Aberto (layout "Balcao de negocios", aprovado pelo dono em
+  // 2026-12-27), sem os indicadores, a vitrine e a Prancheta do Mercado Inicial
+  if (liga.status !== 'lobby' && liga.status !== 'mercado') return <MercadoAberto liga={liga} clube={clube} clubes={clubes} jogadores={jogadores} />
+
   return (
     <div className="lg:grid lg:grid-cols-[minmax(0,1fr)_320px] lg:items-start lg:gap-6">
       {cantoGuia &&
@@ -434,7 +438,6 @@ export function AbaMercado({ clube, liga, clubes, jogadores, elenco, online, can
               Mercado Inicial fechado: ele abre quando o criador da liga der a largada no Lobby, depois que todos terminarem a Forja. Estude os alvos!
             </p>
           )}
-          {liga.status !== 'lobby' && liga.status !== 'mercado' && <MercadoAberto liga={liga} clube={clube} clubes={clubes} jogadores={jogadores} />}
           {liga.status === 'mercado' && erro && (
             <p className="mt-4 font-texto text-[15px] font-extrabold text-perigo">
               {erro}{' '}

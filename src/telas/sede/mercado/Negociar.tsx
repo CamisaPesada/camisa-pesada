@@ -85,26 +85,30 @@ export function Negociar({ j, pedido, caixa, conversa, salarioDobrado, recarrega
   const contra = resposta?.resultado === 'contraproposta' ? resposta.valor : null
 
   return (
-    <div className="caixa-papel space-y-2 p-2 font-texto text-[13px]" aria-label={`Negociar ${j.nome}`}>
-      <p>
-        Pedido do clube: <strong>{formatarDinheiro(pedido)}</strong>
-        {conversa?.pechincha != null && conversa.pechincha !== 100 && <span className="text-apagado"> (com a pechincha desta rodada)</span>} • Propostas nesta rodada: {tentativas}/{REGRAS_NEGOCIACAO.tentativasPorRodada}
-        {salarioDobrado && <span className="text-perigo"> • o craque pede salário dobrado</span>}
+    <div className="space-y-3 font-texto text-[13px]" aria-label={`Negociar ${j.nome}`}>
+      <p className="font-extrabold">
+        1. Fazer uma proposta{' '}
+        <span className="font-normal text-apagado">
+          (Propostas nesta rodada: {tentativas}/{REGRAS_NEGOCIACAO.tentativasPorRodada})
+        </span>
+        {salarioDobrado && <span className="font-normal text-perigo"> • o craque pede salário dobrado</span>}
       </p>
       {fechada ? (
         <p className="text-apagado">O clube cansou de negociar {j.nome}: tente na próxima rodada.</p>
       ) : (
         <>
-          <div className="flex flex-wrap items-center gap-1">
+          <div className="flex flex-wrap items-center gap-2">
             {atalhos.map(({ p, valor }) => (
-              <button key={p} type="button" className="aba-pixel !py-0.5" aria-pressed={oferta === valor} onClick={() => setOferta(valor)}>
-                -{p}% ({formatarDinheiro(valor)})
+              <button key={p} type="button" className="aba-pixel !px-2 !py-1 !text-[13px]" aria-pressed={oferta === valor} onClick={() => setOferta(valor)}>
+                -{p}% • {formatarDinheiro(valor)}
               </button>
             ))}
+          </div>
+          <div className="flex flex-wrap items-center gap-2">
             <label className="flex items-center gap-1">
-              <span className="text-apagado">$</span>
+              <span>ou outro valor: $</span>
               <input
-                className="campo-pixel !w-28 !py-1"
+                className="campo-pixel !w-24 !py-1"
                 type="number"
                 min={0.05}
                 step={0.05}
@@ -112,42 +116,50 @@ export function Negociar({ j, pedido, caixa, conversa, salarioDobrado, recarrega
                 onChange={(e) => setOferta(Math.round(Number(e.target.value) * 20) * 50_000)}
                 aria-label="Sua proposta em milhões"
               />
-              <span className="text-apagado">milhões</span>
+              <span>milhões</span>
             </label>
-          </div>
-          <div className="flex flex-wrap items-center gap-1">
-            <button type="button" className="botao-pixel verde !px-2 !py-0.5 !text-[13px]" disabled={enviando || !ofertaValida} onClick={() => void propor(oferta)}>
-              <Send size={12} /> Fazer proposta de {formatarDinheiro(oferta)}
+            <button type="button" className="botao-pixel verde !px-3 !py-1 !text-[13px]" disabled={enviando || !ofertaValida} onClick={() => void propor(oferta)}>
+              <Send size={13} /> Fazer proposta de {formatarDinheiro(oferta)}
             </button>
             {contra !== null && (
-              <button type="button" className="botao-pixel !px-2 !py-0.5 !text-[13px]" disabled={enviando || contra > caixa} onClick={() => void propor(contra)}>
-                <HandCoins size={12} /> Aceitar {formatarDinheiro(contra)}
+              <button type="button" className="botao-pixel !px-3 !py-1 !text-[13px]" disabled={enviando || contra > caixa} onClick={() => void propor(contra)}>
+                <HandCoins size={13} /> Aceitar {formatarDinheiro(contra)}
               </button>
             )}
-            <button
-              type="button"
-              className="botao-pixel fantasma !px-2 !py-0.5 !text-[13px]"
-              disabled={enviando || jaPechinchou}
-              title={jaPechinchou ? 'Uma pechincha por jogador em cada rodada' : 'd100: 1-15 o clube se ofende (+10%), 16-60 nada, 61-90 -5%, 91-100 -12% nesta rodada'}
-              onClick={() => void pechinchar()}
-            >
-              <Dices size={12} /> Pechinchar (d100)
-            </button>
           </div>
         </>
       )}
-      {resposta && resposta.resultado !== 'aceita' && <p className={resposta.resultado === 'contraproposta' ? 'text-texto' : 'text-perigo'}>{textoDaResposta(resposta, j.nome)}</p>}
-      {pechincha && (
-        <RolagemNaMesa
-          rolagem={{ valor: pechincha.dado, de: 61, ate: 100 }}
-          rolar
-          texto={`${resultadoDaPechincha(pechincha.dado).texto}${revelada ? ` Pedido agora: ${formatarDinheiro(pechincha.pedido)}.` : ''}`}
-          aoRevelar={() => {
-            setRevelada(true)
-            recarregar()
-          }}
-        />
+      {resposta && resposta.resultado !== 'aceita' && (
+        <p className={`border-2 p-2 ${resposta.resultado === 'contraproposta' ? 'border-ouro' : 'border-perigo text-perigo'}`}>{textoDaResposta(resposta, j.nome)}</p>
       )}
+      <div className="space-y-2 border-2 border-dashed border-ouro p-2">
+        <div className="flex flex-wrap items-center gap-2">
+          <p className="flex-1 font-extrabold">
+            2. Pechinchar no d100{' '}
+            <span className="font-normal text-apagado">(1 vez por rodada{jaPechinchou ? ' • já usado' : ''}: 1-15 o clube se ofende +10%, 16-60 nada, 61-90 -5%, 91-100 -12%)</span>
+          </p>
+          <button
+            type="button"
+            className="botao-pixel fantasma !px-3 !py-1 !text-[13px]"
+            disabled={enviando || jaPechinchou || fechada}
+            title={jaPechinchou ? 'Uma pechincha por jogador em cada rodada' : 'Só vale nesta rodada'}
+            onClick={() => void pechinchar()}
+          >
+            <Dices size={13} /> Pechinchar (d100)
+          </button>
+        </div>
+        {pechincha && (
+          <RolagemNaMesa
+            rolagem={{ valor: pechincha.dado, de: 61, ate: 100 }}
+            rolar
+            texto={`${resultadoDaPechincha(pechincha.dado).texto}${revelada ? ` Pedido agora: ${formatarDinheiro(pechincha.pedido)}.` : ''}`}
+            aoRevelar={() => {
+              setRevelada(true)
+              recarregar()
+            }}
+          />
+        )}
+      </div>
     </div>
   )
 }
