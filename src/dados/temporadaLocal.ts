@@ -13,6 +13,7 @@ import { jogosDaProximaFaseCopa, jogosDosGrupos, podioDaCopa, sortearGrupos } fr
 import { divisaoConcluida, jogosDaProximaFase, penaltisDoRegistro, resultadoDaDivisao, trocasDaVirada, type JogoDeFase, type ResultadoDaDivisao } from '../lib/temporada/fases'
 import { ESPERA_SALA_MS, ESPERA_SEM_QUEM_FALTA_MS, MORAL_NORMAL, MSG_SALA, MSG_TEMPORADA, moralDepoisDoJogo, resultadoValido } from '../lib/temporada/rodada'
 import { aplicarCondicaoDaRodada, CONDICAO_INICIAL, condicaoValida } from '../lib/temporada/condicao'
+import { negociacaoDepoisDaRodada } from './mercadoAbertoLocal'
 import { castigoSerieD, iaAposenta, jogadorDepoisDaVirada, jovensDaBaseIA, podeAposentar, REGRAS_VIRADA } from '../lib/temporada/virada'
 import { contratoDaBase } from '../lib/mercadoAberto'
 import { precificarNaTemporada, reputacaoNaVirada, reputacaoPeloOvr } from '../lib/precoJogador'
@@ -377,6 +378,8 @@ export function concluirRodada(
     base.clubes.filter((c) => c.ligaId === ligaId),
     daRodada,
   )
+  // Negociacao: o livre encalha mais uma rodada e a trava contra revenda anda
+  negociacaoDepoisDaRodada(base.jogadores, ligaId)
   // Copa Relampago: sem financas por rodada nem vai e vem da IA (torneio curto)
   if (liga.modo !== 'copa') {
     fecharContas(base, liga, rodada)

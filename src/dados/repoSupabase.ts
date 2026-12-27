@@ -1,5 +1,6 @@
 // Implementacao oficial do repositorio sobre o Supabase (Free Tier).
 // Conversao snake_case <-> camelCase acontece SOMENTE aqui (Regra R5.3).
+import type { ResultadoProposta } from '../lib/negociacao'
 import type { PostgrestError } from '@supabase/supabase-js'
 import { LISTA_NIVEIS_PENEIRA, type CartaPeneira, type NivelPeneira, type PeneiraDoClube, type PropostaTroca } from '../lib/mercadoAberto'
 import { ligaRealParaCriar } from '../lib/ligaPrecificada'
@@ -174,6 +175,8 @@ interface LinhaJogador {
   suspenso_rodadas?: number | null
   cartoes_amarelos?: number | null
   protegido_temporada?: number | null
+  rodadas_livre?: number | null
+  trava_revenda?: number | null
   temporadas_no_clube?: number | null
   jogos_no_clube?: number | null
   jogos_temporada?: number | null
@@ -398,6 +401,8 @@ function jogadorDoBanco(j: LinhaJogador): Jogador {
     suspensoRodadas: j.suspenso_rodadas ?? 0,
     amarelosAcumulados: j.cartoes_amarelos ?? 0,
     protegidoTemporada: j.protegido_temporada ?? null,
+    rodadasLivre: j.rodadas_livre ?? 0,
+    travaRevenda: j.trava_revenda ?? 0,
     temporadasNoClube: j.temporadas_no_clube ?? 0,
     jogosNoClube: j.jogos_no_clube ?? 0,
     jogosTemporada: j.jogos_temporada ?? 0,
@@ -834,6 +839,33 @@ export function criarRepoSupabase(): Repositorio {
     async mercadoComprar(jogadorId) {
       const { error } = await sb.rpc('mercado_aberto_comprar', { p_jogador: jogadorId })
       if (error) throw erroAmigavel(error)
+    },
+
+    async mercadoOfertar(jogadorId, oferta) {
+      const { data, error } = await sb.rpc('mercado_aberto_ofertar', { p_jogador: jogadorId, p_oferta: Math.round(oferta) })
+      if (error) throw erroAmigavel(error)
+      const r = data as { resultado: ResultadoProposta['resultado']; valor?: number | string; tentativas?: number }
+      const tentativas = Number(r.tentativas ?? 0)
+      if (r.resultado === 'aceita' || r.resultado === 'contraproposta') return { resultado: r.resultado, valor: Number(r.valor ?? 0), tentativas }
+      return { resultado: r.resultado, tentativas }
+    },
+
+    async mercadoPechinchar(jogadorId) {
+      const { data, error } = await sb.rpc('mercado_aberto_pechinchar', { p_jogador: jogadorId })
+      if (error) throw erroAmigavel(error)
+      const r = data as { dado: number; fator: number; pedido: number | string }
+      return { dado: Number(r.dado), fator: Number(r.fator), pedido: Number(r.pedido) }
+    },
+
+    async minhasNegociacoes(ligaId) {
+      const { data, error } = await sb.rpc('mercado_aberto_minhas_negociacoes', { p_liga: ligaId })
+      if (error) throw erroAmigavel(error)
+      return ((data ?? []) as Array<{ jogador_id: string; tentativas: number; pechincha: number | null; dado: number | null }>).map((n) => ({
+        jogadorId: n.jogador_id,
+        tentativas: Number(n.tentativas),
+        pechincha: n.pechincha == null ? null : Number(n.pechincha),
+        dado: n.dado == null ? null : Number(n.dado),
+      }))
     },
 
     async mercadoVender(jogadorId) {

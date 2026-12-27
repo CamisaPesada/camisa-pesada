@@ -356,7 +356,12 @@ export interface Jogador extends NovoJogador {
   suspensoRodadas?: number
   amarelosAcumulados?: number
   /** Temporada em que o contrato foi renovado (ou chegou pela multa): protegido da multa rescisoria nela. */
-  protegidoTemporada?: number | null  /** Temporadas completas no clube atual (zera quando troca de clube; use temporadasNoClubeAtual). */
+  protegidoTemporada?: number | null
+  /** Negociacao (lib/negociacao): rodadas seguidas sem clube (o encalhado fica mais barato) e rodadas que
+   *  faltam para poder ser vendido para a IA depois de chegar pelo Mercado Aberto (trava contra revenda). */
+  rodadasLivre?: number
+  travaRevenda?: number
+  /** Temporadas completas no clube atual (zera quando troca de clube; use temporadasNoClubeAtual). */
   temporadasNoClube?: number
   /** Modo local: clube em que a contagem de temporadas foi feita (no banco, um gatilho zera a contagem). */
   clubeDaContagem?: string

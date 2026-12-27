@@ -3,6 +3,7 @@
 //  * repoLocal: modo de teste sem chaves (localStorage + BroadcastChannel entre abas)
 import type { MensagemDaMesa } from '../lib/resenha'
 import type { NivelPeneira, PeneiraDoClube, PropostaTroca } from '../lib/mercadoAberto'
+import type { NegociacaoDoJogador, ResultadoPechincha, ResultadoProposta } from '../lib/negociacao'
 import type { RespostaAoVivo } from './aoVivoLocal'
 import type { Comando } from '../lib/motor/tipos'
 import type { PreparoDoClube, PreparosDoJogo } from '../lib/temporada/preJogo'
@@ -133,13 +134,19 @@ export interface Repositorio {
   /** Aviso rapido entre os dois navegadores ("mandei ordem", "fechei o passo"): so acorda a consulta. */
   ouvirAoVivo(partidaId: string, aoMudar: () => void): { avisar: () => void; parar: () => void }
   // ---- Mercado durante e entre temporadas (regras em lib/mercadoAberto; funcoes mercado_aberto_*, troca_* e peneira_*) ----
-  /** Compra um livre (Preco Base) ou de um clube da IA (125%). */
+  /** Compra um livre ou de um clube da IA pelo preco de agora (lib/negociacao: precoNoMercadoAberto). */
   mercadoComprar(jogadorId: string): Promise<void>
-  /** Vende para a IA (80% do Preco Base); devolve o clube que comprou. */
+  /** Proposta por um jogador de clube da IA: aceita (ja compra), contraproposta, recusa ou fechada. */
+  mercadoOfertar(jogadorId: string, oferta: number): Promise<ResultadoProposta>
+  /** Pechincha no d100 (1 vez por jogador e por rodada); devolve o dado e o pedido novo. */
+  mercadoPechinchar(jogadorId: string): Promise<ResultadoPechincha>
+  /** Propostas e pechinchas do meu clube nesta rodada. */
+  minhasNegociacoes(ligaId: string): Promise<NegociacaoDoJogador[]>
+  /** Vende para a IA (80% do Preco Base, menos o DM); devolve o clube que comprou. */
   mercadoVender(jogadorId: string): Promise<string>
   /** Paga a multa rescisoria (2,5x o valor de mercado) e leva o jogador de um amigo. */
   pagarMulta(jogadorId: string): Promise<void>
-  /** Renova o contrato (luvas de 20% do valor na hora e salario +30%): protegido da multa ate o fim da temporada. */
+  /** Renova o contrato (luvas de 20% do valor na hora e o salario de -12% a +15% pelo momento): protegido da multa ate o fim da temporada. */
   renovarContrato(jogadorId: string): Promise<void>
   listarPropostasTroca(ligaId: string): Promise<PropostaTroca[]>
   proporTroca(paraClubeId: string, oferecidos: readonly string[], pedidos: readonly string[], dinheiro: number): Promise<string>

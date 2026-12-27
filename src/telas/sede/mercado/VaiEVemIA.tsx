@@ -63,7 +63,7 @@ export function VaiEVemIA({ ligaId, rodadaAtual, clubesPorId }: { ligaId: string
         </ul>
       )}
       <p className="flex items-center gap-1 font-texto text-[12px] text-apagado">
-        <Repeat size={12} /> Com os técnicos a IA só negocia pelo Mercado Aberto (a IA vende por 125% do Preço Base e compra por 80%).
+        <Repeat size={12} /> Com os técnicos a IA só negocia pelo Mercado Aberto (vende pelo pedido da necessidade, aceita proposta e compra por 80%).
       </p>
     </div>
   )

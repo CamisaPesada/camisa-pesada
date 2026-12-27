@@ -3167,6 +3167,9 @@ begin
     where c.liga_id = p_liga and c.dono_id is not null;
   -- Marco 6: energia, lesoes e suspensoes passam para a proxima rodada
   perform public.condicao_depois_da_rodada(p_liga, p_rodada);
+  -- Negociacao: o livre encalha mais uma rodada e a trava contra revenda anda
+  update public.jogadores set rodadas_livre = least(rodadas_livre + 1, 999) where liga_id = p_liga and clube_id is null;
+  update public.jogadores set trava_revenda = trava_revenda - 1 where liga_id = p_liga and trava_revenda > 0;
   -- Copa Relampago: sem financas por rodada nem vai e vem da IA (torneio curto)
   if v_liga.config ->> 'modo' is distinct from 'copa' then
     perform public.processar_financas_rodada(p_liga, p_rodada);
@@ -4542,26 +4545,189 @@ as $$
     );
 $$;
 
--- Comprar um livre (Preco Base) ou do clube da IA (125%); o Negociador paga 95%
-create or replace function public.mercado_aberto_comprar(p_jogador uuid)
-returns void
+-- Negociacao no Mercado Aberto (Fase 2, 2026-12-27; src/lib/negociacao.ts faz as MESMAS contas, todas em
+-- inteiros): pedido da IA pela carencia do elenco, proposta e contraproposta, pechincha no d100, craque que
+-- recusa clube pequeno ou pede salario dobrado, lesionado e livre encalhado mais baratos, trava contra revenda.
+alter table public.jogadores add column if not exists rodadas_livre smallint not null default 0;
+alter table public.jogadores add column if not exists trava_revenda smallint not null default 0;
+alter table public.jogadores drop constraint if exists jogadores_negociacao_valida;
+alter table public.jogadores add constraint jogadores_negociacao_valida check (rodadas_livre >= 0 and trava_revenda >= 0);
+
+-- Propostas e pechincha de cada tecnico por jogador e por rodada (so as funcoes leem e gravam)
+create table if not exists public.negociacoes (
+  clube_id uuid not null references public.clubes (id) on delete cascade,
+  jogador_id uuid not null references public.jogadores (id) on delete cascade,
+  liga_id uuid not null references public.ligas (id) on delete cascade,
+  temporada integer not null,
+  rodada integer not null,
+  tentativas smallint not null default 0,
+  pechincha smallint,
+  dado smallint,
+  primary key (clube_id, jogador_id, temporada, rodada),
+  constraint negociacoes_valida check (tentativas between 0 and 10 and (pechincha is null or pechincha in (88, 95, 100, 110))
+    and (dado is null or dado between 1 and 100))
+);
+alter table public.negociacoes enable row level security;
+revoke all on public.negociacoes from anon, authenticated;
+
+-- Quem troca de clube (ou fica livre) recomeca a contagem do encalhado
+create or replace function public.jogadores_zerar_livre()
+returns trigger
 language plpgsql
+set search_path = public
+as $$
+begin
+  if new.clube_id is distinct from old.clube_id then
+    new.rodadas_livre := 0;
+  end if;
+  return new;
+end;
+$$;
+drop trigger if exists jogadores_zerar_livre on public.jogadores;
+create trigger jogadores_zerar_livre before update of clube_id on public.jogadores
+  for each row execute function public.jogadores_zerar_livre();
+
+-- Preco x 3 porcentagens, em multiplos de $ 50 mil (minimo $ 50 mil)
+create or replace function public.negociacao_aplicar(p_preco bigint, p1 integer, p2 integer, p3 integer)
+returns bigint
+language sql
+immutable
+set search_path = public
+as $$
+  select greatest(50000, (round(p_preco::numeric * p1 * p2 * p3 / 50000000000) * 50000)::bigint);
+$$;
+
+-- O Negociador paga 95% (precoCompraDireta)
+create or replace function public.negociacao_negociador(p_preco bigint, p_arquetipo text)
+returns bigint
+language sql
+immutable
+set search_path = public
+as $$
+  select case when p_arquetipo = 'negociador' then (round(p_preco * 0.95 / 50000.0) * 50000)::bigint else p_preco end;
+$$;
+
+create or replace function public.negociacao_desconto_lesao(p_rodadas integer)
+returns integer
+language sql
+immutable
+set search_path = public
+as $$
+  select case when coalesce(p_rodadas, 0) > 0 then least(40, 10 + 5 * p_rodadas) else 0 end;
+$$;
+
+create or replace function public.negociacao_desconto_encalhado(p_rodadas integer)
+returns integer
+language sql
+immutable
+set search_path = public
+as $$
+  select case when coalesce(p_rodadas, 0) >= 3 then least(30, 4 * (p_rodadas - 2)) else 0 end;
+$$;
+
+-- Onde o jogador esta no elenco do clube da IA (situacaoNaIA)
+create or replace function public.negociacao_situacao(p_jogador uuid)
+returns text
+language sql
+stable
+security definer
+set search_path = public
+as $$
+  with eu as (select * from public.jogadores where id = p_jogador),
+  mesma as (
+    select j.id, (row_number() over (order by j.overall desc, j.id::text collate "C") - 1)::integer as lugar, count(*) over ()::integer as n
+    from public.jogadores j, eu
+    where j.clube_id = eu.clube_id and j.posicao = eu.posicao
+  )
+  select case
+    when m.n - 1 <= (case eu.posicao when 'ZAG' then 3 else 2 end) then 'carenciaForte'
+    when m.lugar = 0 then 'carencia'
+    when m.n > (case eu.posicao when 'GOL' then 3 when 'ZAG' then 5 else 4 end)
+      and (eu.idade >= 31 or m.lugar >= (case eu.posicao when 'ZAG' then 3 else 2 end)) then 'sobra'
+    else 'normal' end
+  from eu join mesma m on m.id = eu.id;
+$$;
+
+-- % do Preco Base que a IA pede (fatorDoPedido): a faixa da situacao e o momento decide onde nela
+create or replace function public.negociacao_fator_pedido(p_situacao text, p_momento integer)
+returns integer
+language sql
+immutable
+set search_path = public
+as $$
+  select f.de + round((f.ate - f.de) * (least(112, greatest(90, coalesce(p_momento, 100))) - 90) / 22.0)::integer
+  from (select case p_situacao when 'carenciaForte' then 200 when 'carencia' then 150 when 'sobra' then 80 else 120 end as de,
+               case p_situacao when 'carenciaForte' then 250 when 'carencia' then 200 when 'sobra' then 98 else 150 end as ate) f;
+$$;
+
+-- Quanto o tecnico paga agora pelo jogador: livre (DM e encalhado) ou do clube da IA (pedido, DM, pechincha)
+create or replace function public.negociacao_pedido(p_jogador uuid, p_comprador uuid)
+returns bigint
+language plpgsql
+stable
 security definer
 set search_path = public
 as $$
 declare
   v_jog public.jogadores;
   v_liga public.ligas;
+  v_arquetipo text;
+  v_pechincha integer;
+begin
+  select * into v_jog from public.jogadores where id = p_jogador;
+  select * into v_liga from public.ligas where id = v_jog.liga_id;
+  select arquetipo into v_arquetipo from public.clubes where id = p_comprador;
+  if v_jog.clube_id is null then
+    return public.negociacao_negociador(public.negociacao_aplicar(v_jog.preco_base, 100 - public.negociacao_desconto_lesao(v_jog.lesao_rodadas),
+      100 - public.negociacao_desconto_encalhado(v_jog.rodadas_livre), 100), v_arquetipo);
+  end if;
+  select n.pechincha into v_pechincha from public.negociacoes n
+  where n.clube_id = p_comprador and n.jogador_id = p_jogador and n.temporada = v_liga.temporada_atual and n.rodada = v_liga.rodada_atual;
+  return public.negociacao_negociador(public.negociacao_aplicar(v_jog.preco_base,
+    public.negociacao_fator_pedido(public.negociacao_situacao(p_jogador), v_jog.momento),
+    100 - public.negociacao_desconto_lesao(v_jog.lesao_rodadas), coalesce(v_pechincha, 100)), v_arquetipo);
+end;
+$$;
+
+-- A menor proposta que a IA aceita (minimoAceito): 4% a 10% abaixo do pedido, pelo momento
+create or replace function public.negociacao_minimo(p_pedido bigint, p_momento integer)
+returns bigint
+language sql
+immutable
+set search_path = public
+as $$
+  select public.negociacao_aplicar(p_pedido, 100 - (4 + least(112, greatest(90, coalesce(p_momento, 100))) % 7), 100, 100);
+$$;
+
+-- Craque de clube da Serie A da IA olha a divisao de quem compra (exigenciaDaEstrela)
+create or replace function public.negociacao_estrela(p_reputacao integer, p_div_vendedor text, p_div_comprador text)
+returns text
+language sql
+immutable
+set search_path = public
+as $$
+  select case
+    when p_div_vendedor is distinct from 'A' then 'normal'
+    when p_reputacao - (case p_div_comprador when 'A' then 3 when 'B' then 2 else 1 end) >= 3 then 'recusa'
+    when p_reputacao - (case p_div_comprador when 'A' then 3 when 'B' then 2 else 1 end) >= 2 then 'salarioDobrado'
+    else 'normal' end;
+$$;
+
+-- Conferencias de toda compra no Mercado Aberto (livre ou da IA): devolve a exigencia do craque
+create or replace function public.negociacao_conferir(p_jogador uuid, p_clube uuid)
+returns text
+language plpgsql
+security definer
+set search_path = public
+as $$
+declare
+  v_jog public.jogadores;
   v_clube public.clubes;
   v_dono public.clubes;
-  v_preco bigint;
+  v_exige text;
 begin
-  select * into v_jog from public.jogadores where id = p_jogador for update;
-  if v_jog.id is null then
-    raise exception 'Este jogador não está à venda aqui.';
-  end if;
-  v_liga := public.mercado_aberto_janela(v_jog.liga_id);
-  v_clube := public.mercado_aberto_meu_clube(v_jog.liga_id);
+  select * into v_jog from public.jogadores where id = p_jogador;
+  select * into v_clube from public.clubes where id = p_clube;
   if v_jog.clube_id is not null then
     select * into v_dono from public.clubes where id = v_jog.clube_id for update;
     if v_dono.dono_id is not null then
@@ -4574,21 +4740,168 @@ begin
   if v_clube.caixa < 0 then
     raise exception 'Caixa no vermelho: o banco não deixa comprar.';
   end if;
-  v_preco := case when v_dono.id is null then v_jog.preco_base else round(v_jog.preco_base * 1.25 / 50000.0) * 50000 end;
-  if v_clube.arquetipo = 'negociador' then
-    v_preco := round(v_preco * 0.95 / 50000.0) * 50000;
-  end if;
   if v_dono.id is not null and not public.mercado_aberto_continua_completo(v_dono.id, array[p_jogador], '{}') then
     raise exception 'O clube da IA não vende: ficaria abaixo de 18 ou sem o mínimo da posição.';
   end if;
-  if v_preco > v_clube.caixa then
-    raise exception 'Caixa insuficiente.';
+  v_exige := public.negociacao_estrela(coalesce(v_jog.reputacao, public.reputacao_pelo_ovr(v_jog.overall)), v_dono.divisao, v_clube.divisao);
+  if v_exige = 'recusa' then
+    raise exception 'O craque não quer jogar nesta divisão: recusou a proposta.';
   end if;
-  perform public.mercado_transferir(p_jogador, v_clube.id, v_preco, 'compra');
+  return v_exige;
 end;
 $$;
 
--- Vender para a IA (80% do Preco Base); devolve o clube que comprou
+-- Fecha a compra: transfere, trava a revenda por 5 rodadas e dobra o salario do craque exigente
+create or replace function public.negociacao_fechar(p_jogador uuid, p_clube uuid, p_preco bigint, p_exige text)
+returns void
+language plpgsql
+security definer
+set search_path = public
+as $$
+begin
+  if p_preco > (select caixa from public.clubes where id = p_clube) then
+    raise exception 'Caixa insuficiente.';
+  end if;
+  perform public.mercado_transferir(p_jogador, p_clube, p_preco, 'compra');
+  update public.jogadores set trava_revenda = 5,
+    salario = case when p_exige = 'salarioDobrado' then salario * 2 else salario end
+  where id = p_jogador;
+  delete from public.negociacoes where jogador_id = p_jogador;
+end;
+$$;
+
+-- Comprar um livre ou do clube da IA pelo preco de agora (negociacao_pedido)
+create or replace function public.mercado_aberto_comprar(p_jogador uuid)
+returns void
+language plpgsql
+security definer
+set search_path = public
+as $$
+declare
+  v_jog public.jogadores;
+  v_clube public.clubes;
+  v_exige text;
+begin
+  select * into v_jog from public.jogadores where id = p_jogador for update;
+  if v_jog.id is null then
+    raise exception 'Este jogador não está à venda aqui.';
+  end if;
+  perform public.mercado_aberto_janela(v_jog.liga_id);
+  v_clube := public.mercado_aberto_meu_clube(v_jog.liga_id);
+  v_exige := public.negociacao_conferir(p_jogador, v_clube.id);
+  perform public.negociacao_fechar(p_jogador, v_clube.id, public.negociacao_pedido(p_jogador, v_clube.id), v_exige);
+end;
+$$;
+
+-- Proposta por um jogador de clube da IA: aceita, contraproposta, recusa ou fechada (responderOferta)
+create or replace function public.mercado_aberto_ofertar(p_jogador uuid, p_oferta bigint)
+returns jsonb
+language plpgsql
+security definer
+set search_path = public
+as $$
+declare
+  v_jog public.jogadores;
+  v_liga public.ligas;
+  v_clube public.clubes;
+  v_exige text;
+  v_pedido bigint;
+  v_minimo bigint;
+  v_tentativas integer;
+begin
+  select * into v_jog from public.jogadores where id = p_jogador for update;
+  if v_jog.id is null then
+    raise exception 'Este jogador não está à venda aqui.';
+  end if;
+  v_liga := public.mercado_aberto_janela(v_jog.liga_id);
+  v_clube := public.mercado_aberto_meu_clube(v_jog.liga_id);
+  if v_jog.clube_id is null then
+    raise exception 'Proposta e pechincha valem para jogadores de clubes da IA.';
+  end if;
+  if p_oferta is null or p_oferta < 50000 or p_oferta > 5000000000 then
+    raise exception 'Proposta inválida.';
+  end if;
+  v_exige := public.negociacao_conferir(p_jogador, v_clube.id);
+  select coalesce(max(n.tentativas), 0) into v_tentativas from public.negociacoes n
+  where n.clube_id = v_clube.id and n.jogador_id = p_jogador and n.temporada = v_liga.temporada_atual and n.rodada = v_liga.rodada_atual;
+  if v_tentativas >= 3 then
+    return jsonb_build_object('resultado', 'fechada', 'tentativas', v_tentativas);
+  end if;
+  v_pedido := public.negociacao_pedido(p_jogador, v_clube.id);
+  v_minimo := public.negociacao_minimo(v_pedido, v_jog.momento);
+  if p_oferta >= v_minimo then
+    perform public.negociacao_fechar(p_jogador, v_clube.id, p_oferta, v_exige);
+    return jsonb_build_object('resultado', 'aceita', 'valor', p_oferta, 'tentativas', v_tentativas);
+  end if;
+  insert into public.negociacoes (clube_id, jogador_id, liga_id, temporada, rodada, tentativas)
+  values (v_clube.id, p_jogador, v_liga.id, v_liga.temporada_atual, v_liga.rodada_atual, 1)
+  on conflict (clube_id, jogador_id, temporada, rodada) do update set tentativas = public.negociacoes.tentativas + 1;
+  if p_oferta * 100 >= v_pedido * 80 and v_clube.caixa >= v_minimo then
+    return jsonb_build_object('resultado', 'contraproposta', 'tentativas', v_tentativas + 1,
+      'valor', greatest(v_minimo, (round((p_oferta + v_pedido) / 2 / 50000.0) * 50000)::bigint));
+  end if;
+  return jsonb_build_object('resultado', 'recusa', 'tentativas', v_tentativas + 1);
+end;
+$$;
+
+-- As conversas do meu clube nesta rodada (a tela mostra o pedido com a pechincha e as propostas que faltam)
+create or replace function public.mercado_aberto_minhas_negociacoes(p_liga uuid)
+returns table (jogador_id uuid, tentativas integer, pechincha integer, dado integer)
+language plpgsql
+stable
+security definer
+set search_path = public
+as $$
+declare
+  v_liga public.ligas;
+  v_clube uuid;
+begin
+  select * into v_liga from public.ligas where id = p_liga;
+  select c.id into v_clube from public.clubes c where c.liga_id = p_liga and c.dono_id = auth.uid();
+  return query select n.jogador_id, n.tentativas::integer, n.pechincha::integer, n.dado::integer from public.negociacoes n
+    where n.clube_id = v_clube and n.temporada = v_liga.temporada_atual and n.rodada = v_liga.rodada_atual;
+end;
+$$;
+
+-- Pechinchar no d100 (1 vez por jogador e por rodada): 1-15 +10%, 16-60 nada, 61-90 -5%, 91-100 -12%
+create or replace function public.mercado_aberto_pechinchar(p_jogador uuid)
+returns jsonb
+language plpgsql
+security definer
+set search_path = public
+as $$
+declare
+  v_jog public.jogadores;
+  v_liga public.ligas;
+  v_clube public.clubes;
+  v_dado integer;
+  v_fator integer;
+begin
+  select * into v_jog from public.jogadores where id = p_jogador for update;
+  if v_jog.id is null then
+    raise exception 'Este jogador não está à venda aqui.';
+  end if;
+  v_liga := public.mercado_aberto_janela(v_jog.liga_id);
+  v_clube := public.mercado_aberto_meu_clube(v_jog.liga_id);
+  if v_jog.clube_id is null then
+    raise exception 'Proposta e pechincha valem para jogadores de clubes da IA.';
+  end if;
+  perform public.negociacao_conferir(p_jogador, v_clube.id);
+  if exists (select 1 from public.negociacoes n where n.clube_id = v_clube.id and n.jogador_id = p_jogador
+             and n.temporada = v_liga.temporada_atual and n.rodada = v_liga.rodada_atual and n.pechincha is not null) then
+    raise exception 'Você já pechinchou este jogador nesta rodada.';
+  end if;
+  v_dado := 1 + (abs(hashtext(v_liga.seed::text || ':pechincha:' || v_liga.temporada_atual || ':' || v_liga.rodada_atual || ':'
+    || v_clube.id::text || ':' || p_jogador::text)::bigint) % 100)::integer;
+  v_fator := case when v_dado <= 15 then 110 when v_dado <= 60 then 100 when v_dado <= 90 then 95 else 88 end;
+  insert into public.negociacoes (clube_id, jogador_id, liga_id, temporada, rodada, pechincha, dado)
+  values (v_clube.id, p_jogador, v_liga.id, v_liga.temporada_atual, v_liga.rodada_atual, v_fator, v_dado)
+  on conflict (clube_id, jogador_id, temporada, rodada) do update set pechincha = excluded.pechincha, dado = excluded.dado;
+  return jsonb_build_object('dado', v_dado, 'fator', v_fator, 'pedido', public.negociacao_pedido(p_jogador, v_clube.id));
+end;
+$$;
+
+-- Vender para a IA (80% do Preco Base, menos o DM; trava de 5 rodadas para quem chegou pelo Mercado Aberto)
 create or replace function public.mercado_aberto_vender(p_jogador uuid)
 returns uuid
 language plpgsql
@@ -4610,10 +4923,14 @@ begin
   if v_jog.clube_id is distinct from v_clube.id then
     raise exception 'Este jogador não é do seu clube.';
   end if;
+  if v_jog.trava_revenda > 0 then
+    raise exception 'Chegou há pouco pelo Mercado Aberto: só pode ser vendido para a IA depois de 5 rodadas.';
+  end if;
   if not public.mercado_aberto_continua_completo(v_clube.id, array[p_jogador], '{}') then
     raise exception 'Seu elenco ficaria abaixo de 18 ou sem o mínimo da posição.';
   end if;
-  v_preco := round(v_jog.preco_base * 0.8 / 50000.0) * 50000;
+  -- 80% do Preco Base, menos o desconto do DM (vendaParaIA)
+  v_preco := public.negociacao_aplicar(v_jog.preco_base, 80, 100 - public.negociacao_desconto_lesao(v_jog.lesao_rodadas), 100);
   select c.id into v_comprador
   from public.clubes c
   where c.liga_id = v_jog.liga_id and c.dono_id is null and c.divisao = v_clube.divisao and c.caixa >= v_preco
@@ -4718,7 +5035,9 @@ begin
   update public.clubes set caixa = caixa - v_luvas where id = v_clube.id;
   insert into public.extrato_financeiro (liga_id, clube_id, temporada, rodada, tipo, descricao, valor) values
     (v_liga.id, v_clube.id, v_liga.temporada_atual, v_liga.rodada_atual, 'luvas', 'Luvas da renovação: ' || v_jog.nome, -v_luvas);
-  update public.jogadores set salario = round(salario * 1.3 / 1000.0) * 1000, protegido_temporada = v_liga.temporada_atual where id = p_jogador;
+  -- O jogador pede de -12% a +15% no salario, pelo momento (salarioDaRenovacao)
+  update public.jogadores set salario = greatest(10000, (round(salario * (100 - 12 + round(27 * (least(112, greatest(90, momento)) - 90) / 22.0)) / 100.0 / 1000) * 1000)::bigint),
+    protegido_temporada = v_liga.temporada_atual where id = p_jogador;
 end;
 $$;
 
@@ -5851,6 +6170,21 @@ revoke all on function public.mercado_aberto_meu_clube(uuid) from public, anon, 
 revoke all on function public.mercado_aberto_janela(uuid) from public, anon, authenticated;
 revoke all on function public.mercado_aberto_continua_completo(uuid, uuid[], uuid[]) from public, anon, authenticated;
 revoke all on function public.mercado_aberto_comprar(uuid) from public, anon;
+revoke all on function public.mercado_aberto_ofertar(uuid, bigint) from public, anon;
+revoke all on function public.mercado_aberto_pechinchar(uuid) from public, anon;
+revoke all on function public.mercado_aberto_minhas_negociacoes(uuid) from public, anon;
+revoke all on function public.negociacao_aplicar(bigint, integer, integer, integer) from public, anon, authenticated;
+revoke all on function public.negociacao_negociador(bigint, text) from public, anon, authenticated;
+revoke all on function public.negociacao_desconto_lesao(integer) from public, anon, authenticated;
+revoke all on function public.negociacao_desconto_encalhado(integer) from public, anon, authenticated;
+revoke all on function public.negociacao_situacao(uuid) from public, anon, authenticated;
+revoke all on function public.negociacao_fator_pedido(text, integer) from public, anon, authenticated;
+revoke all on function public.negociacao_pedido(uuid, uuid) from public, anon, authenticated;
+revoke all on function public.negociacao_minimo(bigint, integer) from public, anon, authenticated;
+revoke all on function public.negociacao_estrela(integer, text, text) from public, anon, authenticated;
+revoke all on function public.negociacao_conferir(uuid, uuid) from public, anon, authenticated;
+revoke all on function public.negociacao_fechar(uuid, uuid, bigint, text) from public, anon, authenticated;
+revoke all on function public.jogadores_zerar_livre() from public, anon, authenticated;
 revoke all on function public.mercado_aberto_vender(uuid) from public, anon;
 revoke all on function public.mercado_aberto_multa(uuid) from public, anon;
 revoke all on function public.mercado_aberto_renovar(uuid) from public, anon;
@@ -5859,7 +6193,9 @@ revoke all on function public.troca_responder(uuid, boolean) from public, anon;
 revoke all on function public.troca_cancelar(uuid) from public, anon;
 revoke all on function public.peneira_abrir(uuid, text) from public, anon;
 revoke all on function public.peneira_escolher(uuid, integer) from public, anon;
-grant execute on function public.mercado_aberto_comprar(uuid), public.mercado_aberto_vender(uuid), public.mercado_aberto_multa(uuid),
+grant execute on function public.mercado_aberto_comprar(uuid), public.mercado_aberto_ofertar(uuid, bigint), public.mercado_aberto_pechinchar(uuid),
+  public.mercado_aberto_minhas_negociacoes(uuid),
+  public.mercado_aberto_vender(uuid), public.mercado_aberto_multa(uuid),
   public.mercado_aberto_renovar(uuid), public.troca_propor(uuid, uuid[], uuid[], bigint), public.troca_responder(uuid, boolean),
   public.troca_cancelar(uuid), public.peneira_abrir(uuid, text), public.peneira_escolher(uuid, integer) to authenticated;
 -- Marco 5d: fim de temporada (so as 3 acoes do tecnico ficam abertas; o resto e interno)

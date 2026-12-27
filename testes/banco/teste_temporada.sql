@@ -195,6 +195,10 @@ reset role;
 insert into public.jogadores (liga_id, nome, posicao, overall, potencial, idade, preco_base, salario, valor_mercado)
 values (teste.liga('TMP234'), 'Reforco Tia', 'MEI', 60, 65, 25, 2000000, 30000, 2000000);
 update public.jogadores set clube_id = teste.clube('TIA') where nome = 'Reforco Tia';
+-- Negociacao: um livre encalhando e um reforco com a trava contra revenda
+insert into public.jogadores (liga_id, nome, posicao, overall, potencial, idade, preco_base, salario, valor_mercado, rodadas_livre)
+values (teste.liga('TMP234'), 'Livre Parado', 'ATA', 55, 60, 30, 1000000, 20000, 1000000, 2);
+update public.jogadores set trava_revenda = 5 where nome = 'Reforco Tia';
 select teste.afirmar((select chegadas_janela = 1 from public.clubes where sigla = 'TIA'), 'Chegada contada pelo gatilho');
 set role authenticated;
 select teste.como('00000000-0000-0000-0000-000000000072');
@@ -202,6 +206,8 @@ select teste.afirmar(public.concluir_rodada(teste.liga('TMP234'), 1, (select r f
 select teste.afirmar((select entrosamento = 41 and chegadas_janela = 0 from public.clubes where sigla = 'TIA'), 'Tia: entrosamento 40 + 4 - 3 (chegada)');
 select teste.afirmar((select entrosamento = 44 from public.clubes where sigla = 'TEO'), 'Teo: entrosamento 40 + 4');
 select teste.afirmar((select rodada_atual = 2 from public.ligas where codigo = 'TMP234'), 'Liga na rodada 2');
+select teste.afirmar((select rodadas_livre = 3 from public.jogadores where nome = 'Livre Parado'), 'O livre encalha mais uma rodada');
+select teste.afirmar((select trava_revenda = 4 from public.jogadores where nome = 'Reforco Tia'), 'A trava contra revenda anda uma rodada');
 select teste.afirmar(not exists (select 1 from public.partidas where id in (select id from jogo where rodada = 1) and status <> 'encerrada'), 'Todos os jogos da rodada 1 encerrados');
 select teste.afirmar((select moral = 74 from public.clubes where sigla = 'TIA'), 'Tia venceu: moral 74');
 select teste.afirmar((select moral = 70 from public.clubes where sigla = 'TEO'), 'Teo empatou: moral 70');

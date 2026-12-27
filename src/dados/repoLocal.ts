@@ -68,6 +68,8 @@ interface BancoLocal {
   /** Leilao da Divida e Vai e vem da IA (bancos antigos nao tem). */
   leiloesDivida?: LeilaoDividaLocal[]
   transferenciasIA?: Array<TransferenciaIA & { ligaId: string }>
+  /** Negociacao no Mercado Aberto (bancos antigos nao tem). */
+  negociacoes?: mercadoAberto.NegociacaoLocal[]
 }
 
 function lerBanco(): BancoLocal {
@@ -694,6 +696,15 @@ export function criarRepoLocal(): Repositorio {
     },
     async mercadoComprar(jogadorId) {
       mudarMercadoAberto((b, uid, comecou) => mercadoAberto.comprarNoMercadoAberto(b, jogadorId, uid, comecou))
+    },
+    async mercadoOfertar(jogadorId, oferta) {
+      return mudarMercadoAberto((b, uid, comecou) => mercadoAberto.ofertarLocal(b, jogadorId, oferta, uid, comecou))
+    },
+    async mercadoPechinchar(jogadorId) {
+      return mudarMercadoAberto((b, uid, comecou) => mercadoAberto.pechincharLocal(b, jogadorId, uid, comecou))
+    },
+    async minhasNegociacoes(ligaId) {
+      return mercadoAberto.minhasNegociacoesLocal(lerBanco(), ligaId, sessionStorage.getItem(CHAVE_SESSAO))
     },
     async mercadoVender(jogadorId) {
       return mudarMercadoAberto((b, uid, comecou) => mercadoAberto.venderParaIA(b, jogadorId, uid, comecou))

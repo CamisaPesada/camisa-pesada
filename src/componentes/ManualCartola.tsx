@@ -267,8 +267,18 @@ export function ManualCartola() {
             <Topico titulo="Mercado contínuo">
               Multa rescisória ({MULTIPLICADOR_MULTA}x o valor de mercado), trocas diretas (jogador + dinheiro) e
               Peneira da Base (1x por temporada, 3 cartas de jovens de 17 a 19 anos). Renovar o contrato protege da multa
-              na temporada, mas custa luvas de 20% do valor de mercado na hora e +30% no salário. A IA junta metade da
-              cota de TV por rodada para comprar quem você vende (80% do Preço Base).
+              na temporada, mas custa luvas de 20% do valor de mercado na hora e o jogador pede de -12% a +15% no salário,
+              pela fase dele. A IA junta metade da cota de TV por rodada para comprar quem você vende (80% do Preço Base,
+              menos se ele estiver no DM). Quem chegou pelo Mercado Aberto só pode ir para a IA depois de 5 rodadas.
+            </Topico>
+            <Topico titulo="Negociar com a IA">
+              O clube da IA pede pela necessidade: o último da posição sai por 200% a 250% do Preço Base, o melhor da
+              posição por 150% a 200%, o veterano ou reserva que sobra por 80% a 98% e o resto por 120% a 150% (a fase do
+              jogador decide onde na faixa). Em &quot;Negociar&quot;, faça até 3 propostas por rodada: um pouco abaixo do
+              pedido ela aceita; perto do pedido ela faz contraproposta; longe, recusa. Pechinchar rola o d100 uma vez por
+              rodada: 1-15 o clube se ofende (+10%), 16-60 nada, 61-90 -5%, 91-100 -12%. Craque de clube da Série A olha a
+              sua divisão: muito acima dela recusa, um pouco acima pede salário dobrado. Livre no DM ou encalhado há 3
+              rodadas ou mais sai mais barato.
             </Topico>
             <Topico titulo="Vai e vem da IA">
               Quando a rodada fecha, os clubes da IA negociam entre si (até {REGRAS_MERCADO_IA.negociosPorRodada} negócios por rodada):

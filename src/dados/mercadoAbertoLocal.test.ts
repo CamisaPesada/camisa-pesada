@@ -1,11 +1,15 @@
 import { describe, expect, it } from 'vitest'
-import { luvasDaRenovacao, compradorIA, elencoContinuaCompleto, precoCompraIA, precoVendaIA, salarioRenovado, trocaValida, valorDaMulta, cartasDaPeneira, NIVEIS_PENEIRA } from '../lib/mercadoAberto'
+import { luvasDaRenovacao, compradorIA, elencoContinuaCompleto, trocaValida, valorDaMulta, cartasDaPeneira, NIVEIS_PENEIRA } from '../lib/mercadoAberto'
 import type { Clube, Jogador, Liga, Posicao } from '../tipos/dominio'
 import {
   abrirPeneiraLocal,
   cancelarTrocaLocal,
   comprarNoMercadoAberto,
   escolherNaPeneiraLocal,
+  minhasNegociacoesLocal,
+  negociacaoDepoisDaRodada,
+  ofertarLocal,
+  pechincharLocal,
   pagarMultaLocal,
   proporTrocaLocal,
   renovarContratoLocal,
@@ -34,11 +38,7 @@ const caixa = (b: BaseMercadoAbertoLocal, id: string) => b.clubes.find((c) => c.
 
 describe('regras do mercado aberto', () => {
   it('precos', () => {
-    expect(precoCompraIA(2 * M, null)).toBe(2.5 * M)
-    expect(precoCompraIA(2 * M, 'negociador')).toBe(2.4 * M)
-    expect(precoVendaIA(2 * M)).toBe(1.6 * M)
     expect(valorDaMulta(2 * M)).toBe(5 * M)
-    expect(salarioRenovado(30_000)).toBe(39_000)
   })
   it('elenco completo e comprador da IA', () => {
     expect(elencoContinuaCompleto(ELENCO, ['ATA'])).toBe(true)
@@ -66,11 +66,49 @@ describe('modo local do mercado aberto (igual ao banco)', () => {
     const b = base()
     comprarNoMercadoAberto(b, 'livre', 'u1', nunca)
     expect(caixa(b, 'dan')).toBe(30 * M - 5.7 * M)
+    // Ultimo atacante que pode sair (o clube fica no minimo): 223% no momento 100, Negociador 95%
     comprarNoMercadoAberto(b, 'ia1-ATA-16', 'u1', nunca)
-    expect(caixa(b, 'ia1')).toBe(30 * M + 2.4 * M)
+    expect(caixa(b, 'ia1')).toBe(30 * M + 4.25 * M)
+    expect(b.jogadores.find((j) => j.id === 'ia1-ATA-16')?.travaRevenda).toBe(5)
+    expect(() => venderParaIA(b, 'ia1-ATA-16', 'u1', nunca)).toThrow(/5 rodadas/)
     expect(() => comprarNoMercadoAberto(b, 'ia1-ATA-17', 'u1', nunca)).toThrow(/não vende/)
     expect(() => comprarNoMercadoAberto(b, 'edu-ATA-16', 'u1', nunca)).toThrow(/não está à venda/)
     expect(venderParaIA(b, 'dan-ATA-16', 'u1', nunca)).toBe('ia1')
+  })
+  it('negociacao: proposta, contraproposta, pechincha, craque exigente e fim de rodada', () => {
+    const b = base()
+    // Robo 1 com 6 meias: o craque e o melhor da posicao (150% a 200%)
+    b.jogadores.push(
+      { ...b.jogadores[0], id: 'craque', nome: 'Craque', clubeId: 'ia1', posicao: 'MEI', overall: 75, precoBase: 10 * M, momento: 101 },
+      { ...b.jogadores[0], id: 'velho', nome: 'Velho', clubeId: 'ia1', posicao: 'MEI', overall: 55, idade: 33, precoBase: M, momento: 90 },
+      { ...b.jogadores[0], id: 'parado', nome: 'Parado', clubeId: null, posicao: 'ATA', precoBase: 5 * M, rodadasLivre: 5, lesaoRodadas: 1 },
+    )
+    b.clubes.find((c) => c.id === 'dan')!.caixa = 40 * M
+    expect(ofertarLocal(b, 'craque', 10 * M, 'u1', nunca)).toEqual({ resultado: 'recusa', tentativas: 1 })
+    expect(minhasNegociacoesLocal(b, 'L', 'u1')).toEqual([{ jogadorId: 'craque', tentativas: 1, pechincha: null, dado: null }])
+    expect(ofertarLocal(b, 'craque', 14 * M, 'u1', nunca)).toEqual({ resultado: 'contraproposta', valor: 15.5 * M, tentativas: 2 })
+    expect(ofertarLocal(b, 'craque', 15.5 * M, 'u1', nunca)).toEqual({ resultado: 'aceita', valor: 15.5 * M, tentativas: 2 })
+    expect(caixa(b, 'dan')).toBe(24.5 * M)
+    expect(minhasNegociacoesLocal(b, 'L', 'u1')).toEqual([])
+    // Pechincha: o dado da seed, 1 vez por rodada
+    const p = pechincharLocal(b, 'velho', 'u1', nunca)
+    expect(p.dado).toBeGreaterThanOrEqual(1)
+    expect(p.dado).toBeLessThanOrEqual(100)
+    expect(pechincharLocal.bind(null, b, 'velho', 'u1', nunca)).toThrow(/já pechinchou/)
+    expect(() => ofertarLocal(b, 'parado', M, 'u1', nunca)).toThrow(/clubes da IA/)
+    // Livre encalhado e no DM: 5M x 85% x 88% = 3,75M; Negociador 3,55M
+    comprarNoMercadoAberto(b, 'parado', 'u1', nunca)
+    expect(caixa(b, 'dan')).toBe(24.5 * M - 3.55 * M)
+    expect(b.jogadores.find((j) => j.id === 'parado')?.rodadasLivre).toBe(0)
+    // Craque de 5 estrelas de clube da Serie A recusa a Serie C
+    b.clubes.find((c) => c.id === 'ia2')!.divisao = 'A'
+    b.jogadores.find((j) => j.id === 'ia2-ATA-16')!.reputacao = 5
+    expect(() => comprarNoMercadoAberto(b, 'ia2-ATA-16', 'u1', nunca)).toThrow(/recusou/)
+    // Fim da rodada: a trava anda e o livre encalha
+    b.jogadores.push({ ...b.jogadores[0], id: 'sozinho', clubeId: null })
+    negociacaoDepoisDaRodada(b.jogadores, 'L')
+    expect(b.jogadores.find((j) => j.id === 'craque')?.travaRevenda).toBe(4)
+    expect(b.jogadores.find((j) => j.id === 'sozinho')?.rodadasLivre).toBe(1)
   })
   it('fecha enquanto a bola rola', () => {
     const b = base()
@@ -79,9 +117,12 @@ describe('modo local do mercado aberto (igual ao banco)', () => {
   })
   it('multa e renovacao', () => {
     const b = base()
+    b.jogadores.find((j) => j.id === 'edu-MEI-13')!.momento = 112
     const antes = caixa(b, 'edu')
     const valor = b.jogadores.find((j) => j.id === 'edu-MEI-13')?.valorMercado ?? 0
     renovarContratoLocal(b, 'edu-MEI-13', 'u2')
+    // No momento 112 o jogador pede +15% para renovar: 30 mil -> 34,5 mil, em multiplos de 1 mil = 35 mil (igual ao banco)
+    expect(b.jogadores.find((j) => j.id === 'edu-MEI-13')?.salario).toBe(35_000)
     // Luvas de 20% do valor de mercado saem do caixa na hora
     expect((antes ?? 0) - (caixa(b, 'edu') ?? 0)).toBe(luvasDaRenovacao(valor))
     expect(luvasDaRenovacao(valor)).toBeGreaterThan(0)
