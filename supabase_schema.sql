@@ -634,7 +634,9 @@ alter table public.ligas add constraint ligas_config_valida check (
     and jsonb_typeof(config -> 'duracao' -> 'bot') = 'number'
     and jsonb_typeof(config -> 'duracao' -> 'amigos') = 'number'
     and config -> 'duracao' ->> 'bot' in ('2', '3', '4', '5')
-    and config -> 'duracao' ->> 'amigos' in ('4', '5', '6', '7'))));
+    and config -> 'duracao' ->> 'amigos' in ('4', '5', '6', '7')))
+  -- Copas da Carreira (2026-12-27, ligaTemCopas): as ligas novas da Carreira nascem com "copas": true
+  and (not (config ? 'copas') or jsonb_typeof(config -> 'copas') = 'boolean'));
 alter table public.partidas drop constraint if exists partidas_fase_valida;
 alter table public.partidas add constraint partidas_fase_valida check (fase in ('pontos_corridos', 'segunda_fase', 'semifinal', 'final',
   'grupos', 'oitavas', 'quartas', 'semifinal_unica', 'final_unica'));
@@ -1463,7 +1465,7 @@ declare
 begin
   for v_clube in
     select c.id from public.clubes c
-    where c.liga_id = p_liga and c.dono_id is null
+    where c.liga_id = p_liga and c.dono_id is null and c.divisao <> 'X'
     order by case c.divisao when 'A' then 0 when 'B' then 1 else 2 end, c.vaga
   loop
     while (select count(*) from public.jogadores where clube_id = v_clube.id) < 18 loop
@@ -2471,9 +2473,14 @@ begin
   end if;
   -- Fecha os Leiloes da Divida abertos nas rodadas anteriores (leiloes_divida_fechar, secao 11m)
   perform public.leiloes_divida_fechar(p_liga, p_rodada);
+  -- Rodada de copa: so quem joga recebe e paga (copas_financas_rodada, secao 11r)
+  if public.copas_eh_rodada_de_copa(v_liga, p_rodada) then
+    perform public.copas_financas_rodada(v_liga, p_rodada);
+    return;
+  end if;
   -- Clubes da IA: metade da cota de TV fica no caixa (sobraDaIA no TS), para poderem comprar no Mercado Aberto
   update public.clubes set caixa = caixa + case divisao when 'A' then 2000000 when 'B' then 1000000 else 500000 end
-  where liga_id = p_liga and dono_id is null;
+  where liga_id = p_liga and dono_id is null and divisao <> 'X';
   for v_clube in
     select * from public.clubes where liga_id = p_liga and dono_id is not null order by divisao, vaga for update
   loop
@@ -2814,13 +2821,16 @@ begin
           v_m := v_roda[v_n - v_i];
           v_v := v_roda[v_i + 1];
         end if;
+        -- Com as copas, a k-esima rodada das Series cai na rodada copas_rodada_da_liga do calendario
         insert into public.partidas (liga_id, temporada, rodada, divisao, mandante_id, visitante_id, seed)
-        values (p_liga, v_liga.temporada_atual, v_r + 1, v_div, v_m, v_v,
+        values (p_liga, v_liga.temporada_atual,
+                case when public.copas_ativas(v_liga) then public.copas_rodada_da_liga(v_r + 1, v_liga.formato) else v_r + 1 end, v_div, v_m, v_v,
                 abs(hashtext(v_liga.seed::text || ':' || v_liga.temporada_atual || ':' || v_div || ':' || (v_r + 1) || ':' || v_m::text)::bigint));
         v_criados := v_criados + 1;
         if v_returno then
           insert into public.partidas (liga_id, temporada, rodada, divisao, mandante_id, visitante_id, seed)
-          values (p_liga, v_liga.temporada_atual, v_r + 1 + v_turno, v_div, v_v, v_m,
+          values (p_liga, v_liga.temporada_atual,
+                  case when public.copas_ativas(v_liga) then public.copas_rodada_da_liga(v_r + 1 + v_turno, v_liga.formato) else v_r + 1 + v_turno end, v_div, v_v, v_m,
                   abs(hashtext(v_liga.seed::text || ':' || v_liga.temporada_atual || ':' || v_div || ':' || (v_r + 1 + v_turno) || ':' || v_v::text)::bigint));
           v_criados := v_criados + 1;
         end if;
@@ -2828,7 +2838,10 @@ begin
       v_roda := array[v_roda[1], v_roda[v_n]] || v_roda[2:v_n - 1];
     end loop;
   end loop;
-  update public.ligas set rodada_atual = greatest(rodada_atual, 1) where id = p_liga;
+  -- Copas da Carreira: Recopa, Copa do Brasil e os grupos da Libertadores e da Sul-Americana (secao 11r)
+  v_criados := v_criados + public.copas_iniciar_temporada(v_liga);
+  update public.ligas set rodada_atual = greatest(rodada_atual,
+    coalesce((select min(rodada) from public.partidas where liga_id = p_liga and temporada = v_liga.temporada_atual), 1)) where id = p_liga;
   return v_criados;
 end;
 $$;
@@ -2915,13 +2928,13 @@ declare
   v_ida public.partidas;
 begin
   -- Copa Relampago: jogo unico, empate vai direto para os penaltis
-  if p_volta.fase in ('oitavas', 'quartas', 'semifinal_unica', 'final_unica') then
+  if p_volta.fase in ('trinta_e_dois_avos', 'dezesseis_avos', 'oitavas', 'quartas', 'semifinal_unica', 'final_unica') then
     if (p_resultado ->> 'golsMandante')::integer <> (p_resultado ->> 'golsVisitante')::integer then
       return null;
     end if;
     if jsonb_typeof(p_resultado -> 'penaltis') is distinct from 'array'
        or (p_resultado -> 'penaltis' ->> 0)::integer = (p_resultado -> 'penaltis' ->> 1)::integer then
-      raise exception 'Empate no mata-mata da Copa: o jogo precisa dos pênaltis.';
+      raise exception 'Empate no mata-mata da copa: o jogo precisa dos pênaltis.';
     end if;
     return array[(p_resultado -> 'penaltis' ->> 0)::smallint, (p_resultado -> 'penaltis' ->> 1)::smallint];
   end if;
@@ -2930,7 +2943,7 @@ begin
   end if;
   select * into v_ida from public.partidas
   where liga_id = p_volta.liga_id and temporada = p_volta.temporada and divisao = p_volta.divisao and fase = p_volta.fase
-    and rodada = p_volta.rodada - 1 and mandante_id = p_volta.visitante_id and visitante_id = p_volta.mandante_id;
+    and rodada < p_volta.rodada and mandante_id = p_volta.visitante_id and visitante_id = p_volta.mandante_id;
   if v_ida.id is null or v_ida.status <> 'encerrada' then
     return null;
   end if;
@@ -3161,10 +3174,13 @@ begin
       - 3 * least(c.chegadas_janela, 4))),
     chegadas_janela = 0
   where c.liga_id = p_liga and c.dono_id is not null;
-  -- Estilo da casa: cada clube de tecnico treina o Plano A da Prancheta
+  -- Estilo da casa: cada clube de tecnico treina o Plano A da Prancheta (na rodada de copa, so quem jogou)
   update public.clubes c set treino = public.treino_depois_da_rodada(c.treino,
       coalesce(c.prancheta -> 'planos' -> 0 ->> 'estilo', 'posse'), coalesce(c.prancheta -> 'planos' -> 0 ->> 'formacao', '4-4-2'), c.arquetipo)
-    where c.liga_id = p_liga and c.dono_id is not null;
+    where c.liga_id = p_liga and c.dono_id is not null
+      and (not public.copas_eh_rodada_de_copa(v_liga, p_rodada)
+           or exists (select 1 from public.partidas p where p.liga_id = p_liga and p.temporada = v_liga.temporada_atual
+                      and p.rodada = p_rodada and c.id in (p.mandante_id, p.visitante_id)));
   -- Marco 6: energia, lesoes e suspensoes passam para a proxima rodada
   perform public.condicao_depois_da_rodada(p_liga, p_rodada);
   -- Negociacao: o livre encalha mais uma rodada e a trava contra revenda anda
@@ -3173,15 +3189,22 @@ begin
   -- Copa Relampago: sem financas por rodada nem vai e vem da IA (torneio curto)
   if v_liga.config ->> 'modo' is distinct from 'copa' then
     perform public.processar_financas_rodada(p_liga, p_rodada);
-    -- Marco 6: vai e vem da IA (negocios entre os clubes da IA, secao 11m)
-    perform public.mercado_ia_rodada(p_liga, p_rodada);
+    -- Marco 6: vai e vem da IA (negocios entre os clubes da IA, secao 11m); na rodada de copa, nao
+    if not public.copas_eh_rodada_de_copa(v_liga, p_rodada) then
+      perform public.mercado_ia_rodada(p_liga, p_rodada);
+    end if;
   end if;
   update public.ligas set rodada_atual = p_rodada + 1 where id = p_liga;
   -- Marco 5d: fases finais, trofeus, premiacao e o fim da temporada
   perform public.temporada_avancar_fases(p_liga);
   -- Marco 6: confrontos de mata-mata e disputas de leilao viram classicos
   perform public.rivalidades_atualizar(p_liga);
-  return p_rodada + 1;
+  -- Copas: rodada sem jogo nenhum (o clube que cai cedo na copa, o calendario do Mundial) e pulada
+  update public.ligas l set rodada_atual = x.proxima
+  from (select min(rodada) as proxima from public.partidas
+        where liga_id = p_liga and temporada = v_liga.temporada_atual and rodada > p_rodada) x
+  where l.id = p_liga and l.status = 'temporada' and x.proxima is not null and x.proxima > p_rodada + 1;
+  return (select rodada_atual from public.ligas where id = p_liga);
 end;
 $$;
 
@@ -3230,7 +3253,16 @@ begin
   with ids as (
     select c.id, c.nome from public.clubes c
     where c.liga_id = p_liga
-      and ((p_fase = 'pontos_corridos' and c.divisao = p_divisao)
+      -- Pontos corridos: quem tem jogo da divisao naquela temporada (a tabela de uma temporada passada
+      -- continua com quem jogou, mesmo depois do acesso e do rebaixamento); sem calendario, a divisao atual
+      and ((p_fase = 'pontos_corridos' and (c.id in (
+          select x.mandante_id from public.partidas x
+          where x.liga_id = p_liga and x.temporada = p_temporada and x.divisao = p_divisao and x.fase = 'pontos_corridos'
+          union
+          select x.visitante_id from public.partidas x
+          where x.liga_id = p_liga and x.temporada = p_temporada and x.divisao = p_divisao and x.fase = 'pontos_corridos')
+          or (c.divisao = p_divisao and not exists (select 1 from public.partidas x
+            where x.liga_id = p_liga and x.temporada = p_temporada and x.divisao = p_divisao and x.fase = 'pontos_corridos'))))
         or (p_fase <> 'pontos_corridos' and c.id in (
           select x.mandante_id from public.partidas x
           where x.liga_id = p_liga and x.temporada = p_temporada and x.divisao = p_divisao and x.fase = p_fase and x.grupo is not distinct from p_grupo
@@ -3317,7 +3349,7 @@ begin
   loop
     select * into v_volta from public.partidas
     where liga_id = p_liga and temporada = p_temporada and divisao = p_divisao and fase = p_fase
-      and rodada = v_ida.rodada + 1 and mandante_id = v_ida.visitante_id and visitante_id = v_ida.mandante_id;
+      and rodada > v_ida.rodada and mandante_id = v_ida.visitante_id and visitante_id = v_ida.mandante_id;
     continue when v_volta.id is null;
     v_passou := public.temporada_vencedor(v_ida, v_volta);
     v_lista := v_lista || case when p_vencedores then v_passou
@@ -3339,7 +3371,8 @@ as $$
           abs(hashtext(p_liga.seed::text || ':' || p_liga.temporada_atual || ':' || p_divisao || ':' || p_fase || ':' || p_rodada || ':' || p_mandante::text)::bigint));
 $$;
 
--- Ida e volta: a ida na casa da pior campanha, a volta na casa da melhor.
+-- Ida e volta: a ida na casa da pior campanha, a volta na casa da melhor (na rodada seguinte das Series:
+-- com as copas, pode haver uma rodada de copa no meio).
 create or replace function public.temporada_ida_e_volta(p_liga public.ligas, p_rodada integer, p_divisao text, p_fase text, p_melhor uuid, p_pior uuid)
 returns void
 language plpgsql
@@ -3348,7 +3381,7 @@ set search_path = public
 as $$
 begin
   perform public.temporada_novo_jogo(p_liga, p_rodada, p_divisao, p_fase, null, p_pior, p_melhor);
-  perform public.temporada_novo_jogo(p_liga, p_rodada + 1, p_divisao, p_fase, null, p_melhor, p_pior);
+  perform public.temporada_novo_jogo(p_liga, public.copas_proxima_rodada(p_liga, p_rodada), p_divisao, p_fase, null, p_melhor, p_pior);
 end;
 $$;
 
@@ -3381,6 +3414,7 @@ declare
   v_venc uuid[];
   v_g integer;
   v_roda uuid[];
+  v_rodadas integer[];
   v_r integer;
   v_i integer;
   v_m uuid;
@@ -3392,7 +3426,7 @@ begin
      or exists (select 1 from public.partidas where liga_id = p_liga and temporada = v_liga.temporada_atual and divisao = p_divisao and fase = 'final') then
     return 0;
   end if;
-  select max(rodada) + 1 into v_rodada from public.partidas where liga_id = p_liga and temporada = v_liga.temporada_atual and divisao = p_divisao;
+  select public.copas_proxima_rodada(v_liga, max(rodada)) into v_rodada from public.partidas where liga_id = p_liga and temporada = v_liga.temporada_atual and divisao = p_divisao;
   select coalesce(array_agg(t.clube_id order by t.posicao), '{}') into v_tab
   from public.temporada_tabela(p_liga, v_liga.temporada_atual, p_divisao, 'pontos_corridos', null) t;
 
@@ -3415,7 +3449,12 @@ begin
     if coalesce(array_length(v_tab, 1), 0) < 8 then
       return 0;
     end if;
-    -- Grupos: ida pelo metodo do circulo na ordem da campanha e a volta com o mando trocado (6 rodadas)
+    -- Grupos: ida pelo metodo do circulo na ordem da campanha e a volta com o mando trocado (6 rodadas
+    -- das Series seguidas: com as copas, as rodadas de copa ficam no meio)
+    v_rodadas := array[v_rodada];
+    for v_r in 2 .. 6 loop
+      v_rodadas := v_rodadas || public.copas_proxima_rodada(v_liga, v_rodadas[v_r - 1]);
+    end loop;
     for v_g in 1 .. 2 loop
       v_roda := case v_g when 1 then array[v_tab[1], v_tab[4], v_tab[5], v_tab[8]] else array[v_tab[2], v_tab[3], v_tab[6], v_tab[7]] end;
       for v_r in 0 .. 2 loop
@@ -3427,8 +3466,8 @@ begin
             v_m := v_roda[4 - v_i];
             v_v := v_roda[v_i + 1];
           end if;
-          perform public.temporada_novo_jogo(v_liga, v_rodada + v_r, 'C', 'segunda_fase', v_g, v_m, v_v);
-          perform public.temporada_novo_jogo(v_liga, v_rodada + 3 + v_r, 'C', 'segunda_fase', v_g, v_v, v_m);
+          perform public.temporada_novo_jogo(v_liga, v_rodadas[v_r + 1], 'C', 'segunda_fase', v_g, v_m, v_v);
+          perform public.temporada_novo_jogo(v_liga, v_rodadas[v_r + 4], 'C', 'segunda_fase', v_g, v_v, v_m);
         end loop;
         v_roda := array[v_roda[1], v_roda[4]] || v_roda[2:3];
       end loop;
@@ -3571,6 +3610,9 @@ begin
       values (p_liga, v_clube, v_liga.temporada_atual, 'acesso', v_div, 'Acesso da Série ' || v_div);
     end loop;
   end loop;
+  -- Copas da Carreira: etapas novas, o Mundial, trofeus e premios (secao 11r); a temporada so acaba
+  -- sem nenhum jogo pendente (o Mundial nasce quando a final da Libertadores termina)
+  perform public.copas_avancar(p_liga);
   if public.temporada_divisao_concluida(p_liga, v_liga.temporada_atual, 'A')
      and public.temporada_divisao_concluida(p_liga, v_liga.temporada_atual, 'B')
      and public.temporada_divisao_concluida(p_liga, v_liga.temporada_atual, 'C')
@@ -3934,7 +3976,7 @@ begin
   -- mais longe do elenco ideal, OVR pela divisao nova (C 48-56, B 52-60, A 56-64) e Potencial +12 a +22 (max 92);
   -- clube com 28 ou mais nao sobe ninguem.
   for v_ia in
-    select c.id, c.divisao from public.clubes c where c.liga_id = p_liga and c.dono_id is null order by c.divisao, c.vaga
+    select c.id, c.divisao from public.clubes c where c.liga_id = p_liga and c.dono_id is null and c.divisao <> 'X' order by c.divisao, c.vaga
   loop
     for v_i in 0..1 loop
       exit when (select count(*) from public.jogadores where clube_id = v_ia.id) >= 28;
@@ -3945,7 +3987,7 @@ begin
   -- A IA completa os elencos com os livres (como no fim do Mercado: A, depois B, depois C)
   for v_ia in
     select c.id from public.clubes c
-    where c.liga_id = p_liga and c.dono_id is null
+    where c.liga_id = p_liga and c.dono_id is null and c.divisao <> 'X'
     order by case c.divisao when 'A' then 0 when 'B' then 1 else 2 end, c.vaga
   loop
     while (select count(*) from public.jogadores where clube_id = v_ia.id) < 18 loop
@@ -5391,7 +5433,13 @@ begin
     return;
   end if;
   select * into v_prep from public.partida_preparos where partida_id = p_partida and clube_id = p_clube;
-  if v_p.visitante_id = p_clube then
+  -- Na copa vale a divisao do proprio clube (divisaoDasContas; o estrangeiro conta como Serie A)
+  if v_p.divisao not in ('A', 'B', 'C') then
+    v_p.divisao := (select case when divisao in ('A', 'B', 'C') then divisao else 'A' end from public.clubes where id = p_clube);
+  end if;
+  -- Campo neutro (finais e Mundial): a organizacao leva os dois, ninguem paga viagem
+  if v_p.visitante_id = p_clube and v_p.fase <> 'final_unica' and v_p.divisao is not null
+     and not exists (select 1 from public.partidas x where x.id = p_partida and x.divisao = 'MUN') then
     v_km := public.pre_jogo_km(v_p.mandante_id, v_p.visitante_id);
     if v_km >= 100 then
       v_t := coalesce(v_prep.transporte, 'comercial');
@@ -5729,7 +5777,7 @@ begin
   select * into v_liga from public.ligas where id = p_liga;
   for v_comprador in
     select c.* from public.clubes c
-    where c.liga_id = p_liga and c.dono_id is null
+    where c.liga_id = p_liga and c.dono_id is null and c.divisao <> 'X'
     order by hashtext(v_liga.seed::text || ':mercado_ia:' || v_liga.temporada_atual || ':' || p_rodada || ':' || c.id::text), c.id
   loop
     exit when v_negocios >= 3;
@@ -5748,7 +5796,7 @@ begin
     into v_alvo
     from public.jogadores j
     join public.clubes s on s.id = j.clube_id
-    where s.liga_id = p_liga and s.dono_id is null and s.id <> v_comprador.id and not (s.id = any(v_ocupados))
+    where s.liga_id = p_liga and s.dono_id is null and s.divisao <> 'X' and s.id <> v_comprador.id and not (s.id = any(v_ocupados))
       and (case s.divisao when 'A' then 0 when 'B' then 1 else 2 end) >= (case v_comprador.divisao when 'A' then 0 when 'B' then 1 else 2 end)
       and j.posicao = v_pos and j.idade <= 33 and j.overall >= v_titular + 3
       and (round(j.preco_base / 50000.0) * 50000)::bigint <= v_comprador.caixa
@@ -5932,6 +5980,873 @@ begin
 end;
 $$;
 
+-- ---------------------------------------------------------------------
+-- 11r. COPAS DA CARREIRA (Fases 3-5 do plano do mundo, aprovadas pelo dono em 2026-12-27: "Aprovo como
+--      recomendou", "Rodadas de copa", "2 + 3 + 3" e "Tabela mundial"). Regras puras em
+--      src/lib/competicoes.ts, que faz a MESMA conta (Regra R2).
+--  * Liga nova da Carreira nasce com ligas.config.copas = true (as antigas e a Copa Relampago nao tem).
+--  * Jogo de copa fica em partidas com divisao = codigo da copa ('CB', 'LIB', 'SUL', 'REC', 'MUN'):
+--    todo filtro por Serie A, B ou C ja deixa as copas de fora.
+--  * Clube estrangeiro entra na liga (divisao 'X', vaga = numero na tabela mundial) so quando joga uma
+--    copa ou quando alguem quer comprar um jogador dele; os dados vem de mundo_clubes e mundo_jogadores
+--    (supabase_mundo.sql). As ligas de fora sao resolvidas "por tras" (ranking pela forca e um sorteio).
+--  * Calendario: 17 rodadas de copa espalhadas pela 1a fase da Serie A e as 3 do Mundial no fim; quem
+--    nao tem jogo de copa descansa; rodada sem jogo nenhum e pulada.
+-- ---------------------------------------------------------------------
+alter table public.clubes drop constraint if exists clubes_divisao_valida;
+alter table public.clubes add constraint clubes_divisao_valida check (divisao in ('A', 'B', 'C', 'X'));
+alter table public.clubes drop constraint if exists clubes_vaga_valida;
+alter table public.clubes add constraint clubes_vaga_valida check (vaga between 1 and 20 or (divisao = 'C' and vaga between 1 and 24)
+  or (divisao = 'A' and vaga between 1 and 32) or (divisao = 'X' and vaga between 1 and 9999));
+alter table public.clubes drop constraint if exists clubes_estado_valido;
+alter table public.clubes add constraint clubes_estado_valido check (estado ~ '^[A-Z]{2}$' or (divisao = 'X' and estado ~ '^[A-Z]{3}$'));
+alter table public.partidas drop constraint if exists partidas_divisao_valida;
+alter table public.partidas add constraint partidas_divisao_valida check (divisao in ('A', 'B', 'C', 'CB', 'LIB', 'SUL', 'REC', 'MUN'));
+alter table public.partidas drop constraint if exists partidas_fase_valida;
+alter table public.partidas add constraint partidas_fase_valida check (fase in ('pontos_corridos', 'segunda_fase', 'semifinal', 'final',
+  'grupos', 'trinta_e_dois_avos', 'dezesseis_avos', 'oitavas', 'quartas', 'semifinal_unica', 'final_unica'));
+alter table public.partidas drop constraint if exists partidas_grupo_valido;
+alter table public.partidas add constraint partidas_grupo_valido check (
+  (fase in ('segunda_fase', 'grupos', 'trinta_e_dois_avos', 'dezesseis_avos', 'oitavas', 'quartas', 'semifinal_unica', 'final_unica')) = (grupo is not null)
+  and (grupo is null or grupo between 1 and 32)
+  and (fase <> 'segunda_fase' or grupo between 1 and 2)
+  and (fase not in ('grupos', 'oitavas') or grupo between 1 and 8));
+
+-- Tabela mundial (os dados entram pelo supabase_mundo.sql; ninguem le direto, so as funcoes abaixo)
+create table if not exists public.mundo_clubes (
+  real_id text primary key,
+  ordem integer not null unique,
+  pais text not null,
+  nome text not null,
+  sigla text not null,
+  estado text not null,
+  cidade text not null,
+  lat double precision not null,
+  lng double precision not null,
+  nome_estadio text not null,
+  estadio_arquibancada smallint not null,
+  estadio_gramado smallint not null,
+  estadio_ct smallint not null,
+  estadio_iluminacao smallint not null,
+  escudo jsonb not null,
+  uniforme_titular jsonb not null,
+  uniforme_reserva jsonb not null,
+  forca_real integer not null,
+  forca integer not null
+);
+create table if not exists public.mundo_jogadores (
+  real_id text primary key,
+  clube_real text not null references public.mundo_clubes (real_id) on delete cascade,
+  nome text not null,
+  posicao text not null,
+  overall smallint not null,
+  potencial smallint not null,
+  idade smallint not null,
+  tracos text[] not null default '{}',
+  reputacao smallint not null default 1
+);
+create index if not exists mundo_jogadores_clube_idx on public.mundo_jogadores (clube_real);
+-- Vagas da 1a temporada (a temporada real): brasileiros e estrangeiros com a copa e a Recopa (ordem 1 = em casa)
+create table if not exists public.mundo_vagas_iniciais (
+  real_id text not null,
+  copa text not null,
+  ordem smallint not null default 1,
+  primary key (real_id, copa)
+);
+alter table public.mundo_clubes enable row level security;
+alter table public.mundo_jogadores enable row level security;
+alter table public.mundo_vagas_iniciais enable row level security;
+
+-- O estrangeiro das copas conta como Serie A no preco (vitrine) e nas exigencias das estrelas
+create or replace function public.preco_fator_vitrine(p_divisao text)
+returns integer
+language sql
+immutable
+set search_path = public
+as $$
+  select case p_divisao when 'A' then 110 when 'X' then 110 when 'B' then 100 when 'C' then 95 else 90 end;
+$$;
+
+-- Liga com as copas ligadas (ligaTemCopas)
+create or replace function public.copas_ativas(p_liga public.ligas)
+returns boolean
+language sql
+immutable
+set search_path = public
+as $$
+  select coalesce(p_liga.config ->> 'modo', 'carreira') <> 'copa' and coalesce(p_liga.config ->> 'copas', 'false') = 'true';
+$$;
+
+-- As rodadas de copa do ano em ordem (slotsDeCopa): j = posicao (1..20), depois = rodada das Series
+-- depois da qual a copa joga. P = 1a fase da Serie A (38 ou 19); o Mundial vem depois de tudo.
+create or replace function public.copas_slots(p_formato text)
+returns table (j integer, faixa text, etapa integer, depois integer)
+language sql
+immutable
+set search_path = public
+as $$
+  with p as (select case when p_formato = 'turno_unico' then 19 else 38 end as n),
+  seq (i, f, e) as (values (1, 'REC', 1), (2, 'CONT', 1), (3, 'CB', 1), (4, 'CONT', 2), (5, 'CONT', 3), (6, 'CB', 2),
+    (7, 'CONT', 4), (8, 'CONT', 5), (9, 'CB', 3), (10, 'CONT', 6), (11, 'CONT', 7), (12, 'CB', 4), (13, 'CONT', 8),
+    (14, 'CB', 5), (15, 'CONT', 9), (16, 'CB', 6), (17, 'CONT', 10))
+  select seq.i, seq.f, seq.e, (seq.i * p.n) / 18 from seq, p
+  union all
+  select 17 + e, 'MUN', e, greatest((select n from p) + 4, 31) from generate_series(1, 3) e
+  order by 1;
+$$;
+
+-- Rodada do calendario da k-esima rodada das Series (rodadaDaLiga)
+create or replace function public.copas_rodada_da_liga(p_k integer, p_formato text)
+returns integer
+language sql
+immutable
+set search_path = public
+as $$
+  select p_k + (select count(*)::integer from public.copas_slots(p_formato) s where s.depois < p_k);
+$$;
+
+-- Rodada do calendario de uma etapa de copa (rodadaDaCopa)
+create or replace function public.copas_rodada_da_copa(p_faixa text, p_etapa integer, p_formato text)
+returns integer
+language sql
+immutable
+set search_path = public
+as $$
+  select s.depois + s.j from public.copas_slots(p_formato) s where s.faixa = p_faixa and s.etapa = p_etapa;
+$$;
+
+-- E rodada de copa? (copaDaRodada)
+create or replace function public.copas_eh_rodada_de_copa(p_liga public.ligas, p_rodada integer)
+returns boolean
+language sql
+immutable
+set search_path = public
+as $$
+  select public.copas_ativas(p_liga) and exists (select 1 from public.copas_slots(p_liga.formato) s where s.depois + s.j = p_rodada);
+$$;
+
+-- Primeira rodada das Series depois desta (proximaRodadaDaLiga); sem copas, a seguinte
+create or replace function public.copas_proxima_rodada(p_liga public.ligas, p_rodada integer)
+returns integer
+language sql
+immutable
+set search_path = public
+as $$
+  select case when not public.copas_ativas(p_liga) then p_rodada + 1
+    else public.copas_rodada_da_liga(p_rodada - (select count(*)::integer from public.copas_slots(p_liga.formato) s where s.depois + s.j <= p_rodada) + 1, p_liga.formato) end;
+$$;
+
+-- Seed do sorteio de uma copa na temporada (seedDaCopa)
+create or replace function public.copas_seed(p_seed bigint, p_temporada integer, p_copa text)
+returns bigint
+language sql
+immutable
+set search_path = public
+as $$
+  select abs(p_seed) + p_temporada::bigint * 7919 + array_position(array['CB', 'LIB', 'SUL', 'REC', 'MUN'], p_copa)::bigint * 104729;
+$$;
+
+-- Forca do clube em decimos: a media dos 11 melhores OVR x 10 (forcaEmDecimos)
+create or replace function public.copas_forca(p_clube uuid)
+returns integer
+language sql
+stable
+set search_path = public
+as $$
+  select coalesce(round(sum(o)::numeric * 10 / 11)::integer, 0)
+  from (select overall as o from public.jogadores where clube_id = p_clube order by overall desc limit 11) x;
+$$;
+
+-- Ranking da liga de fora "por tras" (rankingPorTras): a forca e um sorteio de -3,0 a +3,0 por temporada
+create or replace function public.copas_ranking(p_forca integer, p_ordem integer, p_seed bigint, p_temporada integer)
+returns integer
+language sql
+immutable
+set search_path = public
+as $$
+  select p_forca + (public.temporada_chave_sorteio(p_ordem, abs(p_seed) + p_temporada::bigint * 7919) % 61)::integer - 30;
+$$;
+
+-- Jogadores de um clube da tabela mundial que ainda nao estao na liga (na idade da temporada; quem
+-- passaria dos 36 fica de fora, aposentado la fora)
+create or replace function public.copas_trazer_elenco(p_liga public.ligas, p_clube uuid, p_real_id text)
+returns integer
+language plpgsql
+security definer
+set search_path = public
+as $$
+declare
+  v_total integer;
+begin
+  insert into public.jogadores (liga_id, clube_id, nome, posicao, overall, potencial, idade, tracos, preco_base, salario,
+    valor_mercado, origem, reputacao, vitrine, momento, real_id, clube_real)
+  select p_liga.id, p_clube, m.nome, m.posicao, m.overall, greatest(m.potencial, m.overall), m.idade + p_liga.temporada_atual - 1, m.tracos,
+    public.preco_do_jogador(m.overall, m.idade + p_liga.temporada_atual - 1, m.reputacao, 110, x.momento),
+    public.salario_do_jogador(m.overall, m.idade + p_liga.temporada_atual - 1, m.reputacao),
+    public.preco_do_jogador(m.overall, m.idade + p_liga.temporada_atual - 1, m.reputacao, 110, x.momento),
+    'real', m.reputacao, 110, x.momento, m.real_id, p_real_id
+  from public.mundo_jogadores m
+  cross join lateral (select 90 + (abs(hashtext(p_liga.seed::text || ':momento:' || p_liga.temporada_atual || ':' || m.real_id)::bigint) % 23)::integer as momento) x
+  where m.clube_real = p_real_id and m.idade + p_liga.temporada_atual - 1 <= 36
+    and not exists (select 1 from public.jogadores j where j.liga_id = p_liga.id and j.real_id = m.real_id);
+  get diagnostics v_total = row_count;
+  return v_total;
+end;
+$$;
+revoke all on function public.copas_trazer_elenco(public.ligas, uuid, text) from public, anon, authenticated;
+
+-- Clube da tabela mundial na liga (cria uma vez so; o elenco vem junto). Devolve o id ou null.
+create or replace function public.copas_materializar(p_liga public.ligas, p_real_id text)
+returns uuid
+language plpgsql
+security definer
+set search_path = public
+as $$
+declare
+  v_id uuid;
+  v_m public.mundo_clubes;
+begin
+  select id into v_id from public.clubes where liga_id = p_liga.id and real_id = p_real_id;
+  if v_id is not null then
+    -- Elenco que minguou (aposentadorias, vendas): volta a ter pelo menos 18 com quem ainda esta la fora
+    if (select count(*) from public.jogadores where clube_id = v_id) < 18
+       and (select divisao from public.clubes where id = v_id) = 'X' then
+      perform public.copas_trazer_elenco(p_liga, v_id, p_real_id);
+    end if;
+    return v_id;
+  end if;
+  select * into v_m from public.mundo_clubes where real_id = p_real_id;
+  if v_m.real_id is null then
+    return null;
+  end if;
+  insert into public.clubes (liga_id, divisao, vaga, real_id, forca_real, nome, sigla, estado, cidade, lat, lng, fundacao, lema,
+    nome_estadio, escudo, uniforme_titular, uniforme_reserva, estadio_arquibancada, estadio_gramado, estadio_ct, estadio_iluminacao, entrosamento)
+  values (p_liga.id, 'X', v_m.ordem, v_m.real_id, greatest(1, least(99, v_m.forca_real)), v_m.nome, v_m.sigla, v_m.estado, v_m.cidade, v_m.lat, v_m.lng,
+    0, '', v_m.nome_estadio, v_m.escudo, v_m.uniforme_titular, v_m.uniforme_reserva,
+    v_m.estadio_arquibancada, v_m.estadio_gramado, v_m.estadio_ct, v_m.estadio_iluminacao, 60)
+  returning id into v_id;
+  perform public.copas_trazer_elenco(p_liga, v_id, p_real_id);
+  return v_id;
+end;
+$$;
+revoke all on function public.copas_materializar(public.ligas, text) from public, anon, authenticated;
+
+-- Cotas por pais ajustadas ao total (cotasAjustadas), na ordem ARG, URU, PAR, ECU, COL, CHI, PER, BOL, VEN
+create or replace function public.copas_cotas(p_copa text, p_total integer)
+returns integer[]
+language plpgsql
+immutable
+set search_path = public
+as $$
+declare
+  v_r integer[] := case p_copa when 'LIB' then array[5, 3, 3, 3, 3, 2, 2, 2, 2] else array[5, 3, 3, 3, 2, 2, 3, 3, 2] end;
+  v_soma integer;
+  v_i integer := 0;
+  v_p integer;
+begin
+  select sum(x) into v_soma from unnest(v_r) x;
+  while v_soma > p_total and v_i < 1000 loop
+    v_p := 9 - (v_i % 9);
+    if v_r[v_p] > 0 then
+      v_r[v_p] := v_r[v_p] - 1;
+      v_soma := v_soma - 1;
+    end if;
+    v_i := v_i + 1;
+  end loop;
+  v_i := 0;
+  while v_soma < p_total and v_i < 1000 loop
+    v_r[(v_i % 9) + 1] := v_r[(v_i % 9) + 1] + 1;
+    v_soma := v_soma + 1;
+    v_i := v_i + 1;
+  end loop;
+  return v_r;
+end;
+$$;
+
+-- Vencedor do jogo de copa de uma temporada (a final; null se nao terminou)
+create or replace function public.copas_campeao(p_liga uuid, p_temporada integer, p_copa text)
+returns uuid
+language sql
+stable
+security definer
+set search_path = public
+as $$
+  select public.copa_vencedor(p) from public.partidas p
+  where p.liga_id = p_liga and p.temporada = p_temporada and p.divisao = p_copa and p.fase = 'final_unica' and p.status = 'encerrada'
+  limit 1;
+$$;
+
+-- Os 32 da Libertadores e da Sul-Americana e o jogo da Recopa da temporada (brasileirosNasCopas e
+-- estrangeirosDasCopas). Na 1a temporada valem as vagas da temporada real; depois, a Serie A e a Copa
+-- do Brasil do ano anterior. Devolve {"LIB": [ids], "SUL": [ids], "REC": [mandante, visitante]}.
+create or replace function public.copas_classificados(p_liga public.ligas)
+returns jsonb
+language plpgsql
+security definer
+set search_path = public
+as $$
+declare
+  v_t integer := p_liga.temporada_atual;
+  v_tab uuid[];
+  v_cb uuid;
+  v_lib uuid[] := '{}';
+  v_sul uuid[] := '{}';
+  v_rec uuid[] := '{}';
+  v_usados text[] := '{}';
+  v_copa text;
+  v_cotas integer[];
+  v_paises text[] := array['ARG', 'URU', 'PAR', 'ECU', 'COL', 'CHI', 'PER', 'BOL', 'VEN'];
+  v_k integer;
+  v_real text;
+  v_id uuid;
+  v_inicial boolean;
+begin
+  v_inicial := v_t = 1 or not exists (select 1 from public.partidas where liga_id = p_liga.id and temporada = v_t - 1 and divisao = 'A');
+  if v_inicial then
+    select coalesce(array_agg(c.id order by c.divisao, c.vaga), '{}') into v_lib from public.clubes c
+    join public.mundo_vagas_iniciais v on v.real_id = c.real_id and v.copa = 'LIB'
+    where c.liga_id = p_liga.id and c.divisao in ('A', 'B', 'C');
+    select coalesce(array_agg(c.id order by c.divisao, c.vaga), '{}') into v_sul from public.clubes c
+    join public.mundo_vagas_iniciais v on v.real_id = c.real_id and v.copa = 'SUL'
+    where c.liga_id = p_liga.id and c.divisao in ('A', 'B', 'C') and c.id <> all(v_lib);
+  else
+    select coalesce(array_agg(t.clube_id order by t.posicao), '{}') into v_tab
+    from public.temporada_tabela(p_liga.id, v_t - 1, 'A', 'pontos_corridos', null) t;
+    v_cb := public.copas_campeao(p_liga.id, v_t - 1, 'CB');
+    v_lib := coalesce(v_tab[1:6], '{}');
+    if v_cb is not null and not v_cb = any(v_lib) then
+      v_lib := v_lib || v_cb;
+    end if;
+    v_k := 1;
+    while coalesce(array_length(v_lib, 1), 0) < 7 and v_k <= coalesce(array_length(v_tab, 1), 0) loop
+      if not v_tab[v_k] = any(v_lib) then
+        v_lib := v_lib || v_tab[v_k];
+      end if;
+      v_k := v_k + 1;
+    end loop;
+    select coalesce(array_agg(x order by o), '{}') into v_sul
+    from (select x, o from unnest(v_tab) with ordinality u(x, o) where not x = any(v_lib) order by o limit 6) s;
+  end if;
+  -- Estrangeiros: as cotas por pais, cada pais pelo ranking por tras (na 1a temporada os da copa real antes)
+  foreach v_copa in array array['LIB', 'SUL'] loop
+    v_cotas := public.copas_cotas(v_copa, 32 - coalesce(array_length(case v_copa when 'LIB' then v_lib else v_sul end, 1), 0));
+    for v_k in 1 .. 9 loop
+      for v_real in
+        select m.real_id from public.mundo_clubes m
+        where m.pais = v_paises[v_k] and not m.real_id = any(v_usados)
+        order by case when v_t = 1 and exists (select 1 from public.mundo_vagas_iniciais v where v.real_id = m.real_id and v.copa = v_copa) then 0 else 1 end,
+          public.copas_ranking(m.forca, m.ordem, p_liga.seed, v_t) desc, m.ordem
+        limit v_cotas[v_k]
+      loop
+        v_usados := v_usados || v_real;
+        v_id := public.copas_materializar(p_liga, v_real);
+        continue when v_id is null;
+        if v_copa = 'LIB' then v_lib := v_lib || v_id; else v_sul := v_sul || v_id; end if;
+      end loop;
+    end loop;
+  end loop;
+  -- Recopa: o campeao da Libertadores (em casa) contra o da Sul-Americana do ano anterior
+  if v_inicial then
+    for v_real in select v.real_id from public.mundo_vagas_iniciais v where v.copa = 'REC' order by v.ordem loop
+      select id into v_id from public.clubes where liga_id = p_liga.id and real_id = v_real;
+      if v_id is null then
+        v_id := public.copas_materializar(p_liga, v_real);
+      end if;
+      if v_id is not null then
+        v_rec := v_rec || v_id;
+      end if;
+    end loop;
+  else
+    v_rec := array_remove(array[public.copas_campeao(p_liga.id, v_t - 1, 'LIB'), public.copas_campeao(p_liga.id, v_t - 1, 'SUL')], null);
+  end if;
+  return jsonb_build_object('LIB', to_jsonb(v_lib), 'SUL', to_jsonb(v_sul), 'REC', to_jsonb(v_rec));
+end;
+$$;
+revoke all on function public.copas_classificados(public.ligas) from public, anon, authenticated;
+
+-- Pais do clube para o sorteio dos grupos (brasileiros = BRA)
+create or replace function public.copas_pais(p_clube uuid)
+returns text
+language sql
+stable
+set search_path = public
+as $$
+  select case when c.divisao = 'X' then coalesce(m.pais, c.estado) else 'BRA' end
+  from public.clubes c left join public.mundo_clubes m on m.real_id = c.real_id
+  where c.id = p_clube;
+$$;
+
+-- Grupos da Libertadores ou da Sul-Americana (sortearGruposContinentais) e os jogos em ida e volta
+-- (jogosDosGruposContinentais): 4 potes pela forca; cada clube vai para o 1o grupo livre sem clube do
+-- mesmo pais; turno pelo metodo do circulo e returno com o mando trocado.
+create or replace function public.copas_grupos_continentais(p_liga public.ligas, p_copa text, p_ids uuid[])
+returns integer
+language plpgsql
+security definer
+set search_path = public
+as $$
+declare
+  v_seed bigint := public.copas_seed(p_liga.seed, p_liga.temporada_atual, p_copa);
+  v_ordem uuid[];
+  v_paises text[];
+  v_grupo uuid[];
+  v_grupos uuid[][] := array_fill(null::uuid, array[8, 4]);
+  v_gpais text[][] := array_fill(null::text, array[8, 4]);
+  v_pote integer;
+  v_g integer;
+  v_escolhido integer;
+  v_c record;
+  v_roda uuid[];
+  v_r integer;
+  v_i integer;
+  v_m uuid;
+  v_v uuid;
+  v_criados integer := 0;
+begin
+  if coalesce(array_length(p_ids, 1), 0) <> 32 then
+    return 0;
+  end if;
+  select array_agg(x.id order by x.forca desc, x.id::text collate "C"), array_agg(x.pais order by x.forca desc, x.id::text collate "C")
+  into v_ordem, v_paises
+  from (select id, public.copas_forca(id) as forca, public.copas_pais(id) as pais from unnest(p_ids) id) x;
+  for v_pote in 0 .. 3 loop
+    for v_c in
+      select n from generate_series(v_pote * 8 + 1, v_pote * 8 + 8) n
+      order by public.temporada_chave_sorteio(n, v_seed), n
+    loop
+      v_escolhido := null;
+      for v_g in 1 .. 8 loop
+        continue when v_grupos[v_g][v_pote + 1] is not null;
+        if v_escolhido is null then
+          -- O 1o grupo livre sem clube do mesmo pais; se nao houver, o 1o livre
+          if not coalesce(v_paises[v_c.n] = any(v_gpais[v_g:v_g][1:4]), false) then
+            v_escolhido := v_g;
+          end if;
+        end if;
+      end loop;
+      if v_escolhido is null then
+        select min(g) into v_escolhido from generate_series(1, 8) g where v_grupos[g][v_pote + 1] is null;
+      end if;
+      v_grupos[v_escolhido][v_pote + 1] := v_ordem[v_c.n];
+      v_gpais[v_escolhido][v_pote + 1] := v_paises[v_c.n];
+    end loop;
+  end loop;
+  for v_g in 1 .. 8 loop
+    v_roda := array[v_grupos[v_g][1], v_grupos[v_g][2], v_grupos[v_g][3], v_grupos[v_g][4]];
+    for v_r in 0 .. 2 loop
+      for v_i in 0 .. 1 loop
+        if (v_i = 0 and v_r % 2 = 0) or (v_i > 0 and v_i % 2 = 0) then
+          v_m := v_roda[v_i + 1];
+          v_v := v_roda[4 - v_i];
+        else
+          v_m := v_roda[4 - v_i];
+          v_v := v_roda[v_i + 1];
+        end if;
+        perform public.temporada_novo_jogo(p_liga, public.copas_rodada_da_copa('CONT', v_r + 1, p_liga.formato), p_copa, 'grupos', v_g, v_m, v_v);
+        perform public.temporada_novo_jogo(p_liga, public.copas_rodada_da_copa('CONT', v_r + 4, p_liga.formato), p_copa, 'grupos', v_g, v_v, v_m);
+        v_criados := v_criados + 2;
+      end loop;
+      v_roda := array[v_roda[1], v_roda[4]] || v_roda[2:3];
+    end loop;
+  end loop;
+  return v_criados;
+end;
+$$;
+revoke all on function public.copas_grupos_continentais(public.ligas, text, uuid[]) from public, anon, authenticated;
+
+-- Copa do Brasil: quem joga em casa (o da divisao de baixo; na mesma divisao, a vaga maior)
+create or replace function public.copas_mando_cb(p_a uuid, p_b uuid)
+returns uuid[]
+language sql
+stable
+set search_path = public
+as $$
+  select case when a.divisao <> b.divisao then case when a.divisao > b.divisao then array[a.id, b.id] else array[b.id, a.id] end
+    when a.vaga > b.vaga then array[a.id, b.id] else array[b.id, a.id] end
+  from public.clubes a, public.clubes b where a.id = p_a and b.id = p_b;
+$$;
+
+-- Copas no comeco da temporada (depois do calendario das Series): Recopa, 1a fase da Copa do Brasil
+-- (jogosDaPrimeiraFaseCB) e os grupos da Libertadores e da Sul-Americana. Devolve quantos jogos criou.
+create or replace function public.copas_iniciar_temporada(p_liga public.ligas)
+returns integer
+language plpgsql
+security definer
+set search_path = public
+as $$
+declare
+  v_seed bigint := public.copas_seed(p_liga.seed, p_liga.temporada_atual, 'CB');
+  v_class jsonb;
+  v_ids uuid[];
+  v_p1 uuid[];
+  v_p2 uuid[];
+  v_par uuid[];
+  v_i integer;
+  v_criados integer := 0;
+begin
+  if not public.copas_ativas(p_liga)
+     or exists (select 1 from public.partidas where liga_id = p_liga.id and temporada = p_liga.temporada_atual and divisao in ('CB', 'LIB', 'SUL', 'REC')) then
+    return 0;
+  end if;
+  -- Copa do Brasil: os 64 clubes da liga; pote 1 = os 32 primeiros pela divisao e pela vaga
+  with ordem as (
+    select c.id, (case c.divisao when 'A' then 0 when 'B' then 1 else 2 end) * 100 + c.vaga as n,
+      row_number() over (order by (case c.divisao when 'A' then 0 when 'B' then 1 else 2 end) * 100 + c.vaga) as pos
+    from public.clubes c where c.liga_id = p_liga.id and c.divisao in ('A', 'B', 'C')
+  )
+  select array_agg(id order by public.temporada_chave_sorteio(n, v_seed), n) filter (where pos <= 32),
+         array_agg(id order by public.temporada_chave_sorteio(n, v_seed), n) filter (where pos > 32)
+  into v_p1, v_p2
+  from ordem;
+  if coalesce(array_length(v_p1, 1), 0) = 32 and coalesce(array_length(v_p2, 1), 0) = 32 then
+    for v_i in 1 .. 32 loop
+      v_par := public.copas_mando_cb(v_p1[v_i], v_p2[v_i]);
+      perform public.temporada_novo_jogo(p_liga, public.copas_rodada_da_copa('CB', 1, p_liga.formato), 'CB', 'trinta_e_dois_avos', v_i, v_par[1], v_par[2]);
+      v_criados := v_criados + 1;
+    end loop;
+  end if;
+  v_class := public.copas_classificados(p_liga);
+  select coalesce(array_agg(x::uuid), '{}') into v_ids from jsonb_array_elements_text(v_class -> 'LIB') x;
+  v_criados := v_criados + public.copas_grupos_continentais(p_liga, 'LIB', v_ids);
+  select coalesce(array_agg(x::uuid), '{}') into v_ids from jsonb_array_elements_text(v_class -> 'SUL') x;
+  v_criados := v_criados + public.copas_grupos_continentais(p_liga, 'SUL', v_ids);
+  select coalesce(array_agg(x::uuid order by o), '{}') into v_ids from jsonb_array_elements_text(v_class -> 'REC') with ordinality u(x, o);
+  if coalesce(array_length(v_ids, 1), 0) = 2 and v_ids[1] <> v_ids[2] then
+    perform public.temporada_novo_jogo(p_liga, public.copas_rodada_da_copa('REC', 1, p_liga.formato), 'REC', 'final_unica', 1, v_ids[1], v_ids[2]);
+    v_criados := v_criados + 1;
+  end if;
+  return v_criados;
+end;
+$$;
+revoke all on function public.copas_iniciar_temporada(public.ligas) from public, anon, authenticated;
+
+-- Fases de cada copa (FASES_DA_COPA)
+create or replace function public.copas_fases(p_copa text)
+returns text[]
+language sql
+immutable
+set search_path = public
+as $$
+  select case p_copa
+    when 'CB' then array['trinta_e_dois_avos', 'dezesseis_avos', 'oitavas', 'quartas', 'semifinal_unica', 'final_unica']
+    when 'REC' then array['final_unica']
+    when 'MUN' then array['quartas', 'semifinal_unica', 'final_unica']
+    else array['grupos', 'grupos', 'grupos', 'grupos', 'grupos', 'grupos', 'oitavas', 'quartas', 'semifinal_unica', 'final_unica'] end;
+$$;
+
+-- Etapa seguinte de uma copa quando a atual acabou (jogosDaProximaEtapa). Devolve quantos jogos criou.
+create or replace function public.copas_proxima_etapa(p_liga public.ligas, p_copa text)
+returns integer
+language plpgsql
+security definer
+set search_path = public
+as $$
+declare
+  v_fases text[] := public.copas_fases(p_copa);
+  v_faixa text := case p_copa when 'LIB' then 'CONT' when 'SUL' then 'CONT' else p_copa end;
+  v_etapa integer := 0;
+  v_seg text;
+  v_rodada integer;
+  v_lid uuid[];
+  v_vic uuid[];
+  v_camp uuid[];
+  v_venc uuid[];
+  v_par uuid[];
+  v_i integer;
+  v_k integer := 0;
+  v_a uuid;
+  v_b uuid;
+begin
+  if not exists (select 1 from public.partidas where liga_id = p_liga.id and temporada = p_liga.temporada_atual and divisao = p_copa)
+     or exists (select 1 from public.partidas where liga_id = p_liga.id and temporada = p_liga.temporada_atual and divisao = p_copa and status <> 'encerrada') then
+    return 0;
+  end if;
+  select coalesce(max(case when f.nome = 'grupos' then 6 else f.ordem end), 0) into v_etapa
+  from unnest(v_fases) with ordinality f(nome, ordem)
+  where exists (select 1 from public.partidas where liga_id = p_liga.id and temporada = p_liga.temporada_atual and divisao = p_copa and fase = f.nome);
+  if v_etapa = 0 or v_etapa >= array_length(v_fases, 1) then
+    return 0;
+  end if;
+  v_seg := v_fases[v_etapa + 1];
+  v_rodada := public.copas_rodada_da_copa(v_faixa, v_etapa + 1, p_liga.formato);
+  if v_fases[v_etapa] = 'grupos' then
+    select array_agg(t.clube_id order by g) filter (where t.posicao = 1), array_agg(t.clube_id order by g) filter (where t.posicao = 2)
+    into v_lid, v_vic
+    from generate_series(1, 8) g
+    cross join lateral public.temporada_tabela(p_liga.id, p_liga.temporada_atual, p_copa, 'grupos', g) t;
+    if coalesce(array_length(v_lid, 1), 0) < 8 or coalesce(array_length(v_vic, 1), 0) < 8 then
+      return 0;
+    end if;
+    v_i := 1;
+    while v_i < 8 loop
+      v_k := v_k + 1;
+      perform public.temporada_novo_jogo(p_liga, v_rodada, p_copa, v_seg, v_k, v_lid[v_i], v_vic[v_i + 1]);
+      v_i := v_i + 2;
+    end loop;
+    v_i := 1;
+    while v_i < 8 loop
+      v_k := v_k + 1;
+      perform public.temporada_novo_jogo(p_liga, v_rodada, p_copa, v_seg, v_k, v_lid[v_i + 1], v_vic[v_i]);
+      v_i := v_i + 2;
+    end loop;
+    return v_k;
+  end if;
+  select array_agg(public.copa_vencedor(p) order by p.grupo) into v_venc
+  from public.partidas p where p.liga_id = p_liga.id and p.temporada = p_liga.temporada_atual and p.divisao = p_copa and p.fase = v_fases[v_etapa];
+  if p_copa in ('LIB', 'SUL') then
+    select coalesce(array_agg(t.clube_id order by t.posicao, t.pontos desc, t.saldo desc, t.gols_pro desc, g), '{}') into v_camp
+    from generate_series(1, 8) g
+    cross join lateral public.temporada_tabela(p_liga.id, p_liga.temporada_atual, p_copa, 'grupos', g) t;
+  end if;
+  v_i := 1;
+  while v_i < coalesce(array_length(v_venc, 1), 0) loop
+    v_a := v_venc[v_i];
+    v_b := v_venc[v_i + 1];
+    v_k := v_k + 1;
+    if p_copa = 'CB' then
+      v_par := public.copas_mando_cb(v_a, v_b);
+    elsif p_copa = 'MUN' or coalesce(array_position(v_camp, v_a), 99) <= coalesce(array_position(v_camp, v_b), 99) then
+      v_par := array[v_a, v_b];
+    else
+      v_par := array[v_b, v_a];
+    end if;
+    perform public.temporada_novo_jogo(p_liga, v_rodada, p_copa, v_seg, v_k, v_par[1], v_par[2]);
+    v_i := v_i + 2;
+  end loop;
+  return v_k;
+end;
+$$;
+revoke all on function public.copas_proxima_etapa(public.ligas, text) from public, anon, authenticated;
+
+-- Mundial (convidadosDoMundial + jogosDasQuartasDoMundial): quando a final da Libertadores termina,
+-- o campeao e o vice, os 3 europeus, 1 do Mexico, 1 da Asia e 1 da Africa pelo ranking por tras.
+create or replace function public.copas_criar_mundial(p_liga public.ligas)
+returns integer
+language plpgsql
+security definer
+set search_path = public
+as $$
+declare
+  v_final public.partidas;
+  v_campeao uuid;
+  v_vice uuid;
+  v_eur uuid[] := '{}';
+  v_mex uuid;
+  v_asi uuid;
+  v_afr uuid;
+  v_real text;
+  v_pares uuid[];
+  v_rodada integer;
+  v_i integer;
+begin
+  if exists (select 1 from public.partidas where liga_id = p_liga.id and temporada = p_liga.temporada_atual and divisao = 'MUN') then
+    return 0;
+  end if;
+  select * into v_final from public.partidas
+  where liga_id = p_liga.id and temporada = p_liga.temporada_atual and divisao = 'LIB' and fase = 'final_unica' and status = 'encerrada';
+  if v_final.id is null then
+    return 0;
+  end if;
+  v_campeao := public.copa_vencedor(v_final);
+  v_vice := case when v_campeao = v_final.mandante_id then v_final.visitante_id else v_final.mandante_id end;
+  for v_real in
+    select m.real_id from public.mundo_clubes m where m.pais in ('ENG', 'ESP', 'ITA', 'GER', 'POR')
+    order by public.copas_ranking(m.forca, m.ordem, p_liga.seed, p_liga.temporada_atual) desc, m.ordem limit 3
+  loop
+    v_eur := v_eur || public.copas_materializar(p_liga, v_real);
+  end loop;
+  -- (primeiro escolhe, depois traz para a liga: a funcao que cria o clube nao roda dentro do sorteio)
+  select m.real_id into v_real from public.mundo_clubes m where m.pais = 'MEX'
+  order by public.copas_ranking(m.forca, m.ordem, p_liga.seed, p_liga.temporada_atual) desc, m.ordem limit 1;
+  v_mex := public.copas_materializar(p_liga, v_real);
+  select m.real_id into v_real from public.mundo_clubes m where m.pais in ('KSA', 'JPN', 'KOR', 'QAT')
+  order by public.copas_ranking(m.forca, m.ordem, p_liga.seed, p_liga.temporada_atual) desc, m.ordem limit 1;
+  v_asi := public.copas_materializar(p_liga, v_real);
+  select m.real_id into v_real from public.mundo_clubes m where m.pais in ('EGY', 'MAR', 'TUN', 'RSA')
+  order by public.copas_ranking(m.forca, m.ordem, p_liga.seed, p_liga.temporada_atual) desc, m.ordem limit 1;
+  v_afr := public.copas_materializar(p_liga, v_real);
+  if coalesce(array_length(array_remove(v_eur, null), 1), 0) < 3 or v_mex is null or v_asi is null or v_afr is null then
+    return 0;
+  end if;
+  v_pares := array[v_campeao, v_afr, v_eur[3], v_vice, v_eur[1], v_asi, v_eur[2], v_mex];
+  v_rodada := public.copas_rodada_da_copa('MUN', 1, p_liga.formato);
+  for v_i in 1 .. 4 loop
+    perform public.temporada_novo_jogo(p_liga, v_rodada, 'MUN', 'quartas', v_i, v_pares[v_i * 2 - 1], v_pares[v_i * 2]);
+  end loop;
+  return 4;
+end;
+$$;
+revoke all on function public.copas_criar_mundial(public.ligas) from public, anon, authenticated;
+
+-- Dinheiro das copas (DINHEIRO_DAS_COPAS): cota por jogo, campeao, vice e semifinalista
+create or replace function public.copas_dinheiro(p_copa text, p_item text)
+returns bigint
+language sql
+immutable
+set search_path = public
+as $$
+  select (case p_copa
+    when 'CB' then array[1500000, 20000000, 8000000, 4000000]
+    when 'LIB' then array[3000000, 50000000, 20000000, 8000000]
+    when 'SUL' then array[1500000, 20000000, 8000000, 4000000]
+    when 'REC' then array[2000000, 6000000, 2000000, 0]
+    else array[4000000, 40000000, 15000000, 6000000] end)[array_position(array['cota', 'campeao', 'vice', 'semifinal'], p_item)]::bigint;
+$$;
+
+create or replace function public.copas_nome(p_copa text)
+returns text
+language sql
+immutable
+set search_path = public
+as $$
+  select case p_copa when 'CB' then 'da Copa do Brasil' when 'LIB' then 'da Libertadores' when 'SUL' then 'da Sul-Americana'
+    when 'REC' then 'da Recopa' else 'do Mundial de Clubes' end;
+$$;
+
+-- Depois de cada rodada: etapas novas, o Mundial e, nas finais que terminaram, trofeus e premios
+create or replace function public.copas_avancar(p_liga uuid)
+returns void
+language plpgsql
+security definer
+set search_path = public
+as $$
+declare
+  v_liga public.ligas;
+  v_copa text;
+  v_final public.partidas;
+  v_campeao uuid;
+  v_vice uuid;
+  v_item record;
+begin
+  select * into v_liga from public.ligas where id = p_liga;
+  if not public.copas_ativas(v_liga) then
+    return;
+  end if;
+  foreach v_copa in array array['CB', 'LIB', 'SUL', 'REC', 'MUN'] loop
+    perform public.copas_proxima_etapa(v_liga, v_copa);
+    if v_copa = 'LIB' then
+      perform public.copas_criar_mundial(v_liga);
+    end if;
+    select * into v_final from public.partidas
+    where liga_id = p_liga and temporada = v_liga.temporada_atual and divisao = v_copa and fase = 'final_unica' and status = 'encerrada';
+    continue when v_final.id is null;
+    continue when exists (select 1 from public.trofeus where liga_id = p_liga and temporada = v_liga.temporada_atual and divisao = v_copa);
+    v_campeao := public.copa_vencedor(v_final);
+    v_vice := case when v_campeao = v_final.mandante_id then v_final.visitante_id else v_final.mandante_id end;
+    insert into public.trofeus (liga_id, clube_id, temporada, tipo, divisao, descricao)
+    values (p_liga, v_campeao, v_liga.temporada_atual, 'campeao', v_copa, 'Campeão ' || public.copas_nome(v_copa)),
+           (p_liga, v_vice, v_liga.temporada_atual, 'vice', v_copa, 'Vice-campeão ' || public.copas_nome(v_copa));
+    -- Premio so para o clube de tecnico: campeao, vice e os 2 que cairam na semifinal
+    for v_item in
+      select v_campeao as clube, 'campeao' as item, 'campeão' as rotulo
+      union all select v_vice, 'vice', 'vice-campeão'
+      union all select case when public.copa_vencedor(p) = p.mandante_id then p.visitante_id else p.mandante_id end, 'semifinal', 'semifinalista'
+      from public.partidas p where p.liga_id = p_liga and p.temporada = v_liga.temporada_atual and p.divisao = v_copa and p.fase = 'semifinal_unica'
+    loop
+      continue when public.copas_dinheiro(v_copa, v_item.item) <= 0;
+      continue when not exists (select 1 from public.clubes where id = v_item.clube and dono_id is not null);
+      update public.clubes set caixa = caixa + public.copas_dinheiro(v_copa, v_item.item) where id = v_item.clube;
+      insert into public.extrato_financeiro (liga_id, clube_id, temporada, rodada, tipo, descricao, valor)
+      values (p_liga, v_item.clube, v_liga.temporada_atual, null, 'premiacao',
+              'Premiação: ' || v_item.rotulo || ' ' || public.copas_nome(v_copa), public.copas_dinheiro(v_copa, v_item.item));
+    end loop;
+  end loop;
+end;
+$$;
+revoke all on function public.copas_avancar(uuid) from public, anon, authenticated;
+
+-- Financas da rodada de copa (contasDaRodadaDeCopa em financas.ts): so quem joga; a cota da copa no
+-- lugar da cota da Serie, salarios, bilheteria em casa pela propria divisao (campo neutro nao tem) e
+-- viagem/rituais. O clube da IA que joga fica com metade da cota. Sem parcela, juros nem obra.
+create or replace function public.copas_financas_rodada(p_liga public.ligas, p_rodada integer)
+returns void
+language plpgsql
+security definer
+set search_path = public
+as $$
+declare
+  v_clube public.clubes;
+  v_partida public.partidas;
+  v_caixa bigint;
+  v_valor bigint;
+  v_custo record;
+  v_div text;
+begin
+  update public.clubes c set caixa = c.caixa + public.copas_dinheiro(p.divisao, 'cota') / 2
+  from public.partidas p
+  where c.liga_id = p_liga.id and c.dono_id is null and c.divisao <> 'X'
+    and p.liga_id = p_liga.id and p.temporada = p_liga.temporada_atual and p.rodada = p_rodada and c.id in (p.mandante_id, p.visitante_id);
+  for v_clube in
+    select * from public.clubes where liga_id = p_liga.id and dono_id is not null order by divisao, vaga for update
+  loop
+    select * into v_partida from public.partidas
+    where liga_id = p_liga.id and temporada = p_liga.temporada_atual and rodada = p_rodada
+      and (mandante_id = v_clube.id or visitante_id = v_clube.id)
+    limit 1;
+    continue when v_partida.id is null;
+    v_caixa := v_clube.caixa;
+    v_div := case when v_clube.divisao in ('A', 'B', 'C') then v_clube.divisao else 'A' end;
+    v_valor := public.copas_dinheiro(v_partida.divisao, 'cota');
+    v_caixa := v_caixa + v_valor;
+    insert into public.extrato_financeiro (liga_id, clube_id, temporada, rodada, tipo, descricao, valor)
+    values (p_liga.id, v_clube.id, p_liga.temporada_atual, p_rodada, 'cota_tv', 'Cota ' || public.copas_nome(v_partida.divisao), v_valor);
+    if v_partida.mandante_id = v_clube.id and v_partida.fase <> 'final_unica' and v_partida.divisao <> 'MUN' then
+      v_valor := public.financas_bilheteria(v_div, v_clube.estadio_arquibancada, v_clube.obra_setor = 'arquibancada');
+      if public.sao_rivais(p_liga.id, v_partida.mandante_id, v_partida.visitante_id) then
+        v_valor := v_valor * 2;
+      end if;
+      v_caixa := v_caixa + v_valor;
+      insert into public.extrato_financeiro (liga_id, clube_id, temporada, rodada, tipo, descricao, valor)
+      values (p_liga.id, v_clube.id, p_liga.temporada_atual, p_rodada, 'bilheteria',
+              case when public.sao_rivais(p_liga.id, v_partida.mandante_id, v_partida.visitante_id) then 'Bilheteria (clássico)' else 'Bilheteria' end, v_valor);
+    end if;
+    select coalesce(sum(salario), 0) into v_valor from public.jogadores where clube_id = v_clube.id;
+    if v_clube.arquetipo = 'negociador' then
+      v_valor := round(v_valor * 0.9);
+    end if;
+    if v_valor > 0 then
+      v_caixa := v_caixa - v_valor;
+      insert into public.extrato_financeiro (liga_id, clube_id, temporada, rodada, tipo, descricao, valor)
+      values (p_liga.id, v_clube.id, p_liga.temporada_atual, p_rodada, 'salarios', 'Salários da rodada', -v_valor);
+    end if;
+    for v_custo in select * from public.pre_jogo_custos(v_partida.id, v_clube.id) loop
+      v_caixa := v_caixa - v_custo.valor;
+      insert into public.extrato_financeiro (liga_id, clube_id, temporada, rodada, tipo, descricao, valor)
+      values (p_liga.id, v_clube.id, p_liga.temporada_atual, p_rodada, v_custo.tipo, v_custo.descricao, -v_custo.valor);
+    end loop;
+    update public.clubes set caixa = v_caixa where id = v_clube.id;
+  end loop;
+end;
+$$;
+revoke all on function public.copas_financas_rodada(public.ligas, integer) from public, anon, authenticated;
+
+-- Mercado mundial: traz para a liga um clube da tabela mundial (os jogadores dele passam a aparecer no
+-- Mercado Aberto como clube da IA, com o preco e a negociacao de sempre).
+create or replace function public.mundo_trazer_clube(p_liga uuid, p_real_id text)
+returns uuid
+language plpgsql
+security definer
+set search_path = public
+as $$
+declare
+  v_liga public.ligas;
+begin
+  if auth.uid() is null or not public.eh_membro_liga(p_liga) then
+    raise exception 'Só quem joga nesta liga usa o mercado mundial.';
+  end if;
+  select * into v_liga from public.ligas where id = p_liga for update;
+  if not public.copas_ativas(v_liga) or v_liga.status not in ('temporada', 'entre_temporadas') then
+    raise exception 'O mercado mundial abre com a temporada em andamento (ou entre as temporadas).';
+  end if;
+  if not exists (select 1 from public.mundo_clubes where real_id = p_real_id) then
+    raise exception 'Clube não encontrado na tabela mundial.';
+  end if;
+  return public.copas_materializar(v_liga, p_real_id);
+end;
+$$;
+revoke all on function public.mundo_trazer_clube(uuid, text) from public, anon;
+grant execute on function public.mundo_trazer_clube(uuid, text) to authenticated;
+
 create or replace view public.ligas_resumo
 with (security_invoker = true)
 as
@@ -6038,6 +6953,8 @@ create policy clubes_criacao on public.clubes for insert to authenticated
   with check (
     public.liga_em_lobby_do_criador(liga_id)
     and dono_id is null and eh_ia and caixa = 0
+    -- Estrangeiro das copas so entra pelo banco (copas_materializar)
+    and divisao <> 'X'
     -- Vagas 21 a 32 da divisao 'A' so na Copa Relampago (a constraint nao enxerga a liga)
     and (divisao <> 'A' or vaga <= 20 or public.liga_eh_copa(liga_id))
     and (real_id is not null

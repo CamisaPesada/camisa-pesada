@@ -8,6 +8,8 @@ import type { ClubeDoMundo, JogadorDoMundo } from './mundo'
 export interface VagaInicial {
   realId: string
   copa: 'LIB' | 'SUL' | 'REC'
+  /** Na Recopa, 1 = joga em casa (o campeao da Libertadores) e 2 = visitante; nas outras, 1 */
+  ordem: number
 }
 
 const COPA_DA_TAG: Readonly<Record<string, 'LIB' | 'SUL'>> = { libertadores: 'LIB', 'sul-americana': 'SUL' }
@@ -17,10 +19,10 @@ export function vagasIniciais(brasileiros: readonly { id: string; copas?: readon
   for (const c of [...brasileiros, ...clubes.map((x) => ({ id: x.realId, copas: x.copas }))]) {
     for (const tag of c.copas ?? []) {
       const copa = COPA_DA_TAG[tag]
-      if (copa) vagas.push({ realId: c.id, copa })
+      if (copa) vagas.push({ realId: c.id, copa, ordem: 1 })
     }
   }
-  vagas.push({ realId: 'flamengo', copa: 'REC' }, { realId: 'arg-lanus', copa: 'REC' })
+  vagas.push({ realId: 'flamengo', copa: 'REC', ordem: 1 }, { realId: 'arg-lanus', copa: 'REC', ordem: 2 })
   return vagas.sort((a, b) => (a.copa + a.realId < b.copa + b.realId ? -1 : 1))
 }
 
@@ -79,8 +81,8 @@ export function sqlDoMundo(clubes: readonly ClubeDoMundo[], jogadores: readonly 
     'insert into public.mundo_jogadores (real_id, clube_real, nome, posicao, overall, potencial, idade, tracos, reputacao) values',
     blocos(linhasJogadores),
     '',
-    'insert into public.mundo_vagas_iniciais (real_id, copa) values',
-    blocos(vagas.map((v) => `${texto(v.realId)}, ${texto(v.copa)}`)),
+    'insert into public.mundo_vagas_iniciais (real_id, copa, ordem) values',
+    blocos(vagas.map((v) => `${texto(v.realId)}, ${texto(v.copa)}, ${v.ordem}`)),
     'commit;',
     '',
     `select count(*) as clubes_do_mundo from public.mundo_clubes;`,
