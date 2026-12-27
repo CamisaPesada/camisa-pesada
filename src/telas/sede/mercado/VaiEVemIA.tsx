@@ -26,7 +26,7 @@ export function VaiEVemIA({ ligaId, rodadaAtual, clubesPorId }: { ligaId: string
   }, [repo, ligaId, rodadaAtual])
 
   return (
-    <div className="caixa-rpg space-y-2">
+    <div className="space-y-2">
       <p className="font-texto text-[13px] text-apagado">
         Depois de cada rodada, os clubes da IA negociam entre si (até {REGRAS_MERCADO_IA.negociosPorRodada} negócios): quem tem caixa reforça a posição mais fraca com um
         jogador melhor de outro clube da IA da mesma divisão ou de baixo, pelo Preço Base. Fique de olho: o rival da IA pode chegar mais forte.

@@ -149,6 +149,15 @@ export function comparacaoComTitular(jogador: Pick<JogadorPrancheta, 'posicao' |
   return diferenca > 0 ? { tipo: 'melhora', diferenca } : { tipo: 'reserva', diferenca }
 }
 
+/** Comparacao com o pior titular da posicao nas cartas do Mercado Aberto e na Mesa de negociacao. */
+export function textoGanho(jogador: Pick<JogadorPrancheta, 'posicao' | 'overall'>, escalacao: Escalacao): { texto: string; bom: boolean } {
+  const c = comparacaoComTitular(jogador, escalacao)
+  if (c.tipo === 'vaga') return { texto: 'vaga aberta no seu time', bom: true }
+  if (c.tipo === 'fora') return { texto: 'posição fora da formação', bom: false }
+  if (c.tipo === 'melhora') return { texto: `+${c.diferenca} sobre seu titular`, bom: true }
+  return { texto: c.diferenca === 0 ? 'igual ao seu titular' : `${c.diferenca} do seu titular`, bom: false }
+}
+
 /** Texto curto da comparacao para o card da vitrine. */
 export function textoComparacao(c: Comparacao): string | null {
   if (c.tipo === 'vaga') return 'Vaga aberta no seu time'

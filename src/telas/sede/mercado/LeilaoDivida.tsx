@@ -35,7 +35,7 @@ export function LeilaoDivida({ liga, clube, clubesPorId, jogadores, leiloes, rec
   const passo = incrementoMinimoLance(INCREMENTO_LANCE, clube.arquetipo)
 
   return (
-    <div className="caixa-rpg space-y-3">
+    <div className="space-y-3">
       <p className="font-texto text-[13px] text-apagado">
         Quando um clube fica 3 rodadas no vermelho, o banco leva o jogador mais caro dele a leilão entre os amigos. O lance mínimo é {pct}% do Preço Base; o maior lance
         leva quando a rodada seguinte fechar, e o que passar dos {pct}% vai para o clube endividado. Sem lances, o jogador fica livre no mercado.
