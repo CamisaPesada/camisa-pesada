@@ -13,9 +13,10 @@ import { jogosDaProximaFaseCopa, jogosDosGrupos, podioDaCopa, sortearGrupos } fr
 import { divisaoConcluida, jogosDaProximaFase, penaltisDoRegistro, resultadoDaDivisao, trocasDaVirada, type JogoDeFase, type ResultadoDaDivisao } from '../lib/temporada/fases'
 import { ESPERA_SALA_MS, ESPERA_SEM_QUEM_FALTA_MS, MORAL_NORMAL, MSG_SALA, MSG_TEMPORADA, moralDepoisDoJogo, resultadoValido } from '../lib/temporada/rodada'
 import { aplicarCondicaoDaRodada, CONDICAO_INICIAL, condicaoValida } from '../lib/temporada/condicao'
+import { negociacaoDepoisDaRodada } from './mercadoAbertoLocal'
 import { castigoSerieD, iaAposenta, jogadorDepoisDaVirada, jovensDaBaseIA, podeAposentar, REGRAS_VIRADA } from '../lib/temporada/virada'
 import { contratoDaBase } from '../lib/mercadoAberto'
-import { arredondarDinheiro } from '../lib/economia'
+import { precificarNaTemporada, reputacaoNaVirada, reputacaoPeloOvr } from '../lib/precoJogador'
 import { custosDoPreJogo, distanciaKm, novasRivalidades, podeTerLegado, saoRivais, temporadasNoClubeAtual, type PreparoDoClube } from '../lib/temporada/preJogo'
 import type { Clube, Divisao, IdoloLegado, Jogador, LancamentoExtrato, Liga, Partida, ResultadoParaGravar, Rivalidade, SalaDaRodada, TipoTrofeu, TransferenciaIA, Trofeu } from '../tipos/dominio'
 import { abrirLeilaoDividaLocal, fecharLeiloesDividaLocal, type LeilaoDividaLocal } from './leilaoDividaLocal'
@@ -377,6 +378,8 @@ export function concluirRodada(
     base.clubes.filter((c) => c.ligaId === ligaId),
     daRodada,
   )
+  // Negociacao: o livre encalha mais uma rodada e a trava contra revenda anda
+  negociacaoDepoisDaRodada(base.jogadores, ligaId)
   // Copa Relampago: sem financas por rodada nem vai e vem da IA (torneio curto)
   if (liga.modo !== 'copa') {
     fecharContas(base, liga, rodada)
@@ -537,7 +540,11 @@ export function virarTemporada(base: BaseTemporadaLocal, ligaId: string, uid: st
     const temporadas = j.clubeId ? temporadasNoClubeAtual(j) + 1 : 0
     // Jovens do clube de tecnico: os jogos da temporada mexem na evolucao (IA: so a idade)
     const jogos = j.clubeId && porId.get(j.clubeId)?.donoId ? (j.jogosTemporada ?? 0) : null
+    const jogosNaTemporada = j.jogosTemporada ?? 0
+    const reputacaoAntes = j.reputacao ?? reputacaoPeloOvr(j.overall)
     Object.assign(j, jogadorDepoisDaVirada(j, sorteioDaEvolucao(liga.seed, liga.temporadaAtual, j.id), jogos), CONDICAO_INICIAL)
+    // Reputacao anda com o desempenho (lib/precoJogador; o banco faz o mesmo em virar_temporada)
+    j.reputacao = reputacaoNaVirada({ reputacao: reputacaoAntes, overall: j.overall, idade: j.idade, jogos: jogosNaTemporada })
     j.jogosTemporada = 0
     j.vaiAposentar = false
     j.legadoEscolha = null
@@ -576,10 +583,9 @@ export function virarTemporada(base: BaseTemporadaLocal, ligaId: string, uid: st
   for (const c of clubes.filter((x) => !x.donoId)) {
     const posicoes = base.jogadores.filter((j) => j.clubeId === c.id).map((j) => j.posicao)
     for (const g of jovensDaBaseIA(liga.seed, liga.temporadaAtual, c.id, c.divisao as Divisao, posicoes)) {
-      const { precoBase, salario } = contratoDaBase(g.overall)
       base.jogadores.push({
         id: gerarId(), ligaId, clubeId: c.id, nome: g.nome, posicao: g.posicao, overall: g.overall, potencial: g.potencial, idade: g.idade, tracos: g.tracos,
-        precoBase, salario, valorMercado: arredondarDinheiro(precoBase), origem: 'base', realId: null,
+        ...contratoDaBase(g.overall, g.idade, c.divisao as Divisao), origem: 'base', realId: null,
       })
     }
   }
@@ -593,6 +599,14 @@ export function virarTemporada(base: BaseTemporadaLocal, ligaId: string, uid: st
   for (const j of livres) {
     const novo = destino.get(j.id)
     if (novo) j.clubeId = novo
+  }
+
+  // Preco da temporada nova (lib/precoJogador; o banco faz o mesmo no fim de virar_temporada): momento
+  // novo, reputacao ja andada e vitrine do clube em que cada um esta agora
+  const temporadaNova = liga.temporadaAtual + 1
+  for (const j of base.jogadores.filter((x) => x.ligaId === ligaId)) {
+    const c = j.clubeId ? porId.get(j.clubeId) : undefined
+    Object.assign(j, precificarNaTemporada(liga.seed, temporadaNova, j, c ? (c.divisao as Divisao) : null))
   }
 
   for (const c of clubes) c.prontoTemporada = null

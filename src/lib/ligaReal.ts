@@ -10,7 +10,7 @@ import { fichaDaLista, type FichaAtributos } from './atributos'
 import { escudoDoClubeReal, uniformeDoClubeReal, type BancoMontado, type LinhaJogador } from './bancoDeDados'
 import { niveisDoClubeReal, nomeDoEstadioReal } from './estadio/clubesReais'
 import { DIVISOES } from './divisoes'
-import { precoBasePorOvr, salarioPorRodada } from './economia'
+import { precificar, reputacaoInicial } from './precoJogador'
 import { criarRng, hashSeed } from './prng'
 import { sortearUniformeReserva } from './uniforme'
 
@@ -71,7 +71,10 @@ export function tracosPelosAtributos(ficha: Pick<FichaAtributos, 'jogosGrandes' 
 export function jogadorDaLiga(linha: LinhaJogador, ficha: FichaAtributos): NovoJogadorReal {
   const { overallMin, overallMax, idadeMin, idadeMax } = LIMITES_JOGADOR_NO_BANCO
   const overall = limitar(linha.ovr, overallMin, overallMax)
-  const precoBase = precoBasePorOvr(overall)
+  const idade = limitar(linha.idade, idadeMin, idadeMax)
+  // Preco sem o momento da liga (precificarLigaReal poe o da liga na criacao) e com vitrine neutra; a
+  // reputacao e a da lista de craques da base real, senao pelo OVR
+  const preco = precificar({ overall, idade, reputacao: reputacaoInicial(linha.jogador.craque, overall), vitrine: 100, momento: 100 })
   return {
     realId: linha.jogador.id,
     clubeReal: linha.jogador.clubeId,
@@ -79,11 +82,9 @@ export function jogadorDaLiga(linha: LinhaJogador, ficha: FichaAtributos): NovoJ
     posicao: linha.jogador.posicao,
     overall,
     potencial: limitar(Math.max(ficha.potencial, overall), overall, overallMax),
-    idade: limitar(linha.idade, idadeMin, idadeMax),
+    idade,
     tracos: tracosPelosAtributos(ficha),
-    precoBase,
-    salario: salarioPorRodada(precoBase),
-    valorMercado: precoBase,
+    ...preco,
     origem: 'real',
   }
 }

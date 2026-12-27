@@ -1,7 +1,21 @@
 // Modo local do Mercado durante e entre temporadas: as mesmas regras de mercado_aberto_*, troca_* e
 // peneira_* do banco (supabase_schema.sql, secao 11k), sobre o banco do navegador.
-import { arredondarDinheiro } from '../lib/economia'
-import { precoCompraDireta } from '../lib/mercado'
+import {
+  exigenciaDaEstrela,
+  minimoAceito,
+  MSG_NEGOCIACAO,
+  precoNoMercadoAberto,
+  REGRAS_NEGOCIACAO,
+  responderOferta,
+  resultadoDaPechincha,
+  salarioDaRenovacao,
+  vendaParaIA,
+  type NegociacaoDoJogador,
+  type ResultadoPechincha,
+  type ResultadoProposta,
+} from '../lib/negociacao'
+import { criarRng, hashSeed } from '../lib/prng'
+import { reputacaoPeloOvr } from '../lib/precoJogador'
 import {
   cartasDaPeneira,
   compradorIA,
@@ -9,10 +23,7 @@ import {
   elencoContinuaCompleto,
   MSG_MERCADO_ABERTO as MSG,
   NIVEIS_PENEIRA,
-  precoCompraIA,
-  precoVendaIA,
   REGRAS_MERCADO_ABERTO,
-  salarioRenovado,
   luvasDaRenovacao,
   trocaValida,
   valorDaMulta,
@@ -20,7 +31,7 @@ import {
   type PeneiraDoClube,
   type PropostaTroca,
 } from '../lib/mercadoAberto'
-import type { Clube, Jogador, LancamentoExtrato, Liga, Partida } from '../tipos/dominio'
+import type { Clube, Divisao, Jogador, LancamentoExtrato, Liga, Partida } from '../tipos/dominio'
 import { gerarId } from './repositorio'
 import { contarChegada } from '../lib/temporada/entrosamento'
 import { emLeilaoDivida, type LeilaoDividaLocal } from './leilaoDividaLocal'
@@ -28,6 +39,14 @@ import { emLeilaoDivida, type LeilaoDividaLocal } from './leilaoDividaLocal'
 export interface PeneiraLocal extends PeneiraDoClube {
   ligaId: string
   clubeId: string
+}
+
+/** negociacoes do banco: propostas e pechincha de um clube por um jogador numa rodada. */
+export interface NegociacaoLocal extends NegociacaoDoJogador {
+  ligaId: string
+  clubeId: string
+  temporada: number
+  rodada: number
 }
 
 export interface BaseMercadoAbertoLocal {
@@ -39,6 +58,7 @@ export interface BaseMercadoAbertoLocal {
   propostasTroca?: PropostaTroca[]
   peneiras?: PeneiraLocal[]
   leiloesDivida?: LeilaoDividaLocal[]
+  negociacoes?: NegociacaoLocal[]
 }
 
 type RodadaComecou = (liga: Liga) => boolean
@@ -80,6 +100,7 @@ function transferir(base: BaseMercadoAbertoLocal, liga: Liga, j: Jogador, compra
   const comprador = base.clubes.find((c) => c.id === compradorId)
   if (!comprador) return
   j.clubeId = compradorId
+  j.rodadasLivre = 0
   contarChegada(comprador)
   comprador.caixa -= preco
   lancar(base, liga, compradorId, tipo, `Contratação: ${j.nome}`, -preco)
@@ -89,18 +110,106 @@ function transferir(base: BaseMercadoAbertoLocal, liga: Liga, j: Jogador, compra
   }
 }
 
-export function comprarNoMercadoAberto(base: BaseMercadoAbertoLocal, jogadorId: string, uid: string | null, comecou: RodadaComecou): void {
-  const j = jogador(base, jogadorId, MSG.naoDisponivel)
-  const liga = janela(base, j.ligaId, comecou)
-  const clube = meuClube(base, j.ligaId, uid)
+const daRodada = (liga: Liga, clubeId: string, jogadorId: string) => (n: NegociacaoLocal) =>
+  n.clubeId === clubeId && n.jogadorId === jogadorId && n.temporada === liga.temporadaAtual && n.rodada === liga.rodadaAtual
+
+/** negociacao_pedido: o preco de agora (livre ou do clube da IA, com a pechincha da rodada). */
+function pedidoAgora(base: BaseMercadoAbertoLocal, liga: Liga, j: Jogador, clube: Clube): number {
+  const elenco = j.clubeId ? base.jogadores.filter((x) => x.clubeId === j.clubeId) : null
+  const pechincha = (base.negociacoes ?? []).find(daRodada(liga, clube.id, j.id))?.pechincha ?? null
+  return precoNoMercadoAberto(j, elenco, pechincha, clube.arquetipo)
+}
+
+/** negociacao_conferir: as travas de toda compra no Mercado Aberto; devolve a exigencia do craque. */
+function conferirCompra(base: BaseMercadoAbertoLocal, j: Jogador, clube: Clube) {
   const dono = j.clubeId ? base.clubes.find((c) => c.id === j.clubeId) : undefined
   if (dono?.donoId) throw new Error(MSG.naoDisponivel)
   if (emLeilaoDivida(base, j.id)) throw new Error(MSG.noLeilaoDivida)
   if (clube.caixa < 0) throw new Error(MSG.noVermelho)
-  const preco = dono ? precoCompraIA(j.precoBase, clube.arquetipo) : precoCompraDireta(j.precoBase, clube.arquetipo)
   if (dono && !elencoContinuaCompleto(posicoesDe(base, dono.id), [j.posicao])) throw new Error(MSG.iaFicariaIncompleta)
+  const exige = exigenciaDaEstrela(j.reputacao ?? reputacaoPeloOvr(j.overall), dono?.divisao ?? null, clube.divisao)
+  if (exige === 'recusa') throw new Error(MSG_NEGOCIACAO.recusaEstrela)
+  return { dono, exige }
+}
+
+/** negociacao_fechar: transfere, trava a revenda e dobra o salario do craque exigente. */
+function fecharCompra(base: BaseMercadoAbertoLocal, liga: Liga, j: Jogador, clube: Clube, preco: number, exige: string): void {
   if (preco > clube.caixa) throw new Error(MSG.semCaixa)
   transferir(base, liga, j, clube.id, preco, 'compra')
+  j.travaRevenda = REGRAS_NEGOCIACAO.travaRevendaRodadas
+  if (exige === 'salarioDobrado') j.salario *= 2
+  base.negociacoes = (base.negociacoes ?? []).filter((n) => n.jogadorId !== j.id)
+}
+
+export function comprarNoMercadoAberto(base: BaseMercadoAbertoLocal, jogadorId: string, uid: string | null, comecou: RodadaComecou): void {
+  const j = jogador(base, jogadorId, MSG.naoDisponivel)
+  const liga = janela(base, j.ligaId, comecou)
+  const clube = meuClube(base, j.ligaId, uid)
+  const { exige } = conferirCompra(base, j, clube)
+  fecharCompra(base, liga, j, clube, pedidoAgora(base, liga, j, clube), exige)
+}
+
+/** mercado_aberto_ofertar: proposta por um jogador de clube da IA. */
+export function ofertarLocal(base: BaseMercadoAbertoLocal, jogadorId: string, oferta: number, uid: string | null, comecou: RodadaComecou): ResultadoProposta {
+  const j = jogador(base, jogadorId, MSG.naoDisponivel)
+  const liga = janela(base, j.ligaId, comecou)
+  const clube = meuClube(base, j.ligaId, uid)
+  if (!j.clubeId) throw new Error(MSG_NEGOCIACAO.soDaIA)
+  if (!Number.isFinite(oferta) || oferta < 50_000 || oferta > 5_000_000_000) throw new Error(MSG_NEGOCIACAO.ofertaInvalida)
+  const { exige } = conferirCompra(base, j, clube)
+  const lista = (base.negociacoes ??= [])
+  const conversa = lista.find(daRodada(liga, clube.id, j.id))
+  const tentativas = conversa?.tentativas ?? 0
+  const pedido = pedidoAgora(base, liga, j, clube)
+  const resposta = responderOferta({ pedido, minimo: minimoAceito(pedido, j.momento ?? 100), oferta, caixa: clube.caixa, tentativas })
+  if (resposta.resultado === 'fechada') return { ...resposta, tentativas }
+  if (resposta.resultado === 'aceita') {
+    fecharCompra(base, liga, j, clube, oferta, exige)
+    return { ...resposta, tentativas }
+  }
+  if (conversa) conversa.tentativas += 1
+  else lista.push({ ligaId: liga.id, clubeId: clube.id, jogadorId: j.id, temporada: liga.temporadaAtual, rodada: liga.rodadaAtual, tentativas: 1, pechincha: null, dado: null })
+  return { ...resposta, tentativas: tentativas + 1 }
+}
+
+/** mercado_aberto_pechinchar: o d100 da pechincha, 1 vez por jogador e por rodada. */
+export function pechincharLocal(base: BaseMercadoAbertoLocal, jogadorId: string, uid: string | null, comecou: RodadaComecou): ResultadoPechincha {
+  const j = jogador(base, jogadorId, MSG.naoDisponivel)
+  const liga = janela(base, j.ligaId, comecou)
+  const clube = meuClube(base, j.ligaId, uid)
+  if (!j.clubeId) throw new Error(MSG_NEGOCIACAO.soDaIA)
+  conferirCompra(base, j, clube)
+  const lista = (base.negociacoes ??= [])
+  let conversa = lista.find(daRodada(liga, clube.id, j.id))
+  if (conversa?.pechincha != null) throw new Error(MSG_NEGOCIACAO.jaPechinchou)
+  const dado = criarRng(hashSeed(liga.seed, 'pechincha', liga.temporadaAtual, liga.rodadaAtual, clube.id, j.id)).inteiro(1, 100)
+  const { fator } = resultadoDaPechincha(dado)
+  if (!conversa) {
+    conversa = { ligaId: liga.id, clubeId: clube.id, jogadorId: j.id, temporada: liga.temporadaAtual, rodada: liga.rodadaAtual, tentativas: 0, pechincha: null, dado: null }
+    lista.push(conversa)
+  }
+  conversa.pechincha = fator
+  conversa.dado = dado
+  return { dado, fator, pedido: pedidoAgora(base, liga, j, clube) }
+}
+
+/** mercado_aberto_minhas_negociacoes */
+export function minhasNegociacoesLocal(base: BaseMercadoAbertoLocal, ligaId: string, uid: string | null): NegociacaoDoJogador[] {
+  const liga = base.ligas.find((l) => l.id === ligaId)
+  const clube = uid ? base.clubes.find((c) => c.ligaId === ligaId && c.donoId === uid) : undefined
+  if (!liga || !clube) return []
+  return (base.negociacoes ?? [])
+    .filter((n) => n.clubeId === clube.id && n.temporada === liga.temporadaAtual && n.rodada === liga.rodadaAtual)
+    .map((n) => ({ jogadorId: n.jogadorId, tentativas: n.tentativas, pechincha: n.pechincha, dado: n.dado }))
+}
+
+/** Fim da rodada (concluir_rodada): o livre encalha mais uma rodada e a trava contra revenda anda. */
+export function negociacaoDepoisDaRodada(jogadores: Jogador[], ligaId: string): void {
+  for (const j of jogadores) {
+    if (j.ligaId !== ligaId) continue
+    if (!j.clubeId) j.rodadasLivre = Math.min(999, (j.rodadasLivre ?? 0) + 1)
+    if ((j.travaRevenda ?? 0) > 0) j.travaRevenda = (j.travaRevenda ?? 0) - 1
+  }
 }
 
 export function venderParaIA(base: BaseMercadoAbertoLocal, jogadorId: string, uid: string | null, comecou: RodadaComecou): string {
@@ -108,8 +217,9 @@ export function venderParaIA(base: BaseMercadoAbertoLocal, jogadorId: string, ui
   const liga = janela(base, j.ligaId, comecou)
   const clube = meuClube(base, j.ligaId, uid)
   if (j.clubeId !== clube.id) throw new Error(MSG.naoESeu)
+  if ((j.travaRevenda ?? 0) > 0) throw new Error(MSG_NEGOCIACAO.travaRevenda)
   if (!elencoContinuaCompleto(posicoesDe(base, clube.id), [j.posicao])) throw new Error(MSG.elencoFicariaIncompleto)
-  const preco = precoVendaIA(j.precoBase)
+  const preco = vendaParaIA(j.precoBase, j.lesaoRodadas ?? 0)
   const ias = base.clubes.filter((c) => c.ligaId === liga.id && !c.donoId).map((c) => ({ id: c.id, divisao: c.divisao, caixa: c.caixa, posicoes: posicoesDe(base, c.id) }))
   const comprador = compradorIA(ias, clube.divisao, j.posicao, preco)
   if (!comprador) throw new Error(MSG.nenhumaIA)
@@ -150,7 +260,7 @@ export function renovarContratoLocal(base: BaseMercadoAbertoLocal, jogadorId: st
   if (luvas > clube.caixa) throw new Error(MSG.semCaixa)
   clube.caixa -= luvas
   lancar(base, liga, clube.id, 'luvas', `Luvas da renovação: ${j.nome}`, -luvas)
-  j.salario = salarioRenovado(j.salario)
+  j.salario = salarioDaRenovacao(j.salario, j.momento ?? 100)
   j.protegidoTemporada = liga.temporadaAtual
 }
 
@@ -244,11 +354,10 @@ export function escolherNaPeneiraLocal(base: BaseMercadoAbertoLocal, ligaId: str
   if (p.escolhida !== null) throw new Error(MSG.peneiraEscolhida)
   const c = p.cartas[indice]
   if (!c) throw new Error(MSG.peneiraNaoAberta)
-  const { precoBase, salario } = contratoDaBase(c.overall)
   const id = gerarId()
   base.jogadores.push({
     id, ligaId, clubeId: clube.id, nome: c.nome, posicao: c.posicao, overall: c.overall, potencial: c.potencial, idade: c.idade, tracos: c.tracos,
-    precoBase, salario, valorMercado: arredondarDinheiro(precoBase), origem: 'base', realId: null,
+    ...contratoDaBase(c.overall, c.idade, clube.divisao as Divisao), origem: 'base', realId: null,
   })
   p.escolhida = indice
   return id

@@ -1,12 +1,12 @@
 // Monta e CONGELA o lado de campo de cada jogador real (Esquerda, Direita ou os dois).
 // Le src/dados/baseReal.json, dados/coleta/lados_artigos.json (coletar_lados.py),
 // dados/coleta/elencos_brasileiros.json (codigos LD/LE) e src/dados/atributosReais.json (funcao)
-// e grava src/dados/ladosReais.json.
+// e grava src/dados/ladosReais.json (quem saiu da base guarda o lado: as ligas antigas ainda o tem).
 // Ordem das fontes: ficha do artigo pt/es > ficha em ingles > abertura pt/es > abertura em ingles >
 // codigo do elenco > palpite pelo pe (estimado; so laterais e pontas, quem joga pelo meio fica sem lado).
 // Rodar (na pasta do projeto):  node --experimental-strip-types ferramentas/montarLadosReais.ts
 
-import { readFileSync, writeFileSync } from 'node:fs'
+import { existsSync, readFileSync, writeFileSync } from 'node:fs'
 import { fichaDaLista, melhorFuncao } from '../src/lib/atributos.ts'
 import { slug, type BaseReal } from '../src/lib/baseReal.ts'
 import {
@@ -79,6 +79,11 @@ for (const j of base.jogadores) {
     contagem.estimado++
   } else contagem.semLado++
 }
+
+// Quem saiu da base guarda o lado (as ligas que ja existem continuam com ele no elenco)
+const naBase = new Set(base.jogadores.map((j) => j.id))
+const anterior = existsSync(SAIDA) ? (JSON.parse(readFileSync(SAIDA, 'utf8')) as ArquivoLados).jogadores : {}
+for (const [id, codigo] of Object.entries(anterior).sort(([a], [b]) => a.localeCompare(b))) if (!naBase.has(id)) jogadores[id] = codigo
 
 const arquivo: ArquivoLados = {
   versao: 1,

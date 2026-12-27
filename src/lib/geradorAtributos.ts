@@ -2,8 +2,8 @@
 // (ferramentas/gerarAtributos.ts) e o resultado fica congelado em src/dados/atributosReais.json.
 //
 // Como funciona:
-// 1. Forca-alvo (OVR): a forca inicial da especificacao do dono (forca.ts: nivel e divisao do clube,
-//    destaque, estrela, nivel do pais), levada para a escala de OVR da economia e ajustada pela idade.
+// 1. Forca-alvo (OVR): regua v2 (nivel, reputacao e pais do clube, titular, estrela, idade) e a lista
+//    de craques feita a mao (dados/coleta/craques.json), que acerta quem a regua erra.
 // 2. Perfil: cada atributo parte do alvo e sobe ou desce conforme o peso dele nas funcoes da posicao,
 //    as 2 caracteristicas do jogador, a idade e a altura, com uma variacao pequena sorteada.
 // 3. Ajuste fino: todos os atributos visiveis sao deslocados juntos ate o OVR (melhor funcao da
@@ -26,14 +26,7 @@ import {
   type FichaAtributos,
 } from './atributos.ts'
 import type { Caracteristica, Pe } from './baseReal.ts'
-import {
-  BALANCEAMENTO_FORCA,
-  baseDaDivisao,
-  multiplicadorDoPais,
-  nivelAjustado,
-  type DadosClubeForca,
-  type DivisaoClube,
-} from './forca.ts'
+import { BALANCEAMENTO_FORCA, type DadosClubeForca, type DivisaoClube } from './forca.ts'
 import { criarRng, hashSeed, type Rng } from './prng.ts'
 
 export interface EntradaGerador {
@@ -46,6 +39,10 @@ export interface EntradaGerador {
   alturaCm: number | null
   destaque: boolean
   estrela: boolean
+  /** O clube tem os titulares conhecidos (9 ou mais marcados): so assim titular e reserva mudam a forca. */
+  titularesConhecidos: boolean
+  /** OVR justo da lista de craques (dados/coleta/craques.json); null se nao esta na lista. */
+  craqueOvr: number | null
   /** 0 a 10 (patch); null se desconhecido. */
   potencial: number | null
   clube: {
@@ -66,9 +63,37 @@ export interface FichaGerada {
 
 /** Todos os numeros do balanceamento do gerador (ajuste aqui, nunca nas funcoes). */
 export const BALANCEAMENTO_ATRIBUTOS = {
-  /** OVR = ovrBase + forca inicial (escala do Brasfoot) x ovrPorForca. */
-  ovrBase: 45,
-  ovrPorForca: 0.75,
+  /**
+   * Regua da Forca v2 (2026-12-27; o dono achou os brasileiros superestimados: a Serie A tinha OVR
+   * medio 74,9 e a C 56,6). Medido na base do mega patch: Serie A ~72, B ~64, C ~57, Argentina ~70,
+   * Colombia/Uruguai/Chile/Equador/Paraguai ~68, Peru ~65, Bolivia ~64, Venezuela ~61.
+   */
+  reguaV2: {
+    /** [nivel do clube no patch, OVR], interpolado entre os pontos. */
+    curvaDoNivel: [[1, 42], [5, 49], [8, 54], [10, 57], [12, 62], [14, 66], [16, 70], [17, 72], [18, 73], [19, 75], [20, 77]] as readonly (readonly [number, number])[],
+    /** Pela reputacao do clube (0 a 5). */
+    porReputacao: [0, 0, 1, 2, 3, 4] as readonly number[],
+    /** Nivel do futebol do pais do clube. */
+    porPais: { BRA: 0, ARG: -5, URU: -4, COL: -4, CHI: -4, ECU: -4, PAR: -4, PER: -5, BOL: -6, VEN: -6 } as Readonly<Record<string, number>>,
+    porPaisPadrao: -5,
+    /** Pela divisao brasileira em que o clube joga (indice 1 = A, 2 = B, 3 = C): no patch os niveis da B e da C
+     *  quase nao se separam (os dois entre 10 e 14) e os que acabaram de subir para a A tem nivel 12, mas quem
+     *  joga a A ou a B tem elenco melhor que um clube da C do mesmo nivel; sem isso a escada C -> B -> A
+     *  encurtava (o tecnico passivo passava 4,3 temporadas na Serie A em vez de 1,4; equilibrio.test.ts).
+     *  Vale cheio ate o nivel `divisaoCheiaAte` e some no `divisaoZeraEm`: os grandes (nivel 18+) ja tem o
+     *  nivel de quem eles sao, entao o topo da lista de craques nao sobe. */
+    porDivisao: [0, 8, 7, 0] as readonly number[],
+    divisaoCheiaAte: 13,
+    divisaoZeraEm: 18,
+    titular: 3,
+    reserva: -2,
+    estrela: 4,
+    /** Quantos titulares marcados o clube precisa ter para titular/reserva contarem. */
+    minimoTitularesConhecidos: 9,
+    /** A lista de craques so pode por o OVR ate 5 abaixo ou 8 acima da regua (trava contra erro de digitacao). */
+    craqueAbaixo: 5,
+    craqueAcima: 8,
+  },
   ovrMinimo: 40,
   /** Variacao individual sorteada do alvo (de -N a +N), para o elenco nao sair todo igual. */
   variacaoIndividual: 2,
@@ -176,19 +201,61 @@ export function ajusteDeIdade(idade: number, cfg: Balanceamento = BALANCEAMENTO_
   return 0
 }
 
+/** Forca do clube pela regua v2: curva do nivel (1 a 20, interpolada) mais a reputacao e o pais. */
+export function forcaDoClube(clube: EntradaGerador['clube'], cfg: Balanceamento = BALANCEAMENTO_ATRIBUTOS): number {
+  const r = cfg.reguaV2
+  const nivel = clubeParaForca(clube, cfg).nivel
+  const curva = r.curvaDoNivel
+  let valor = curva[curva.length - 1][1]
+  if (nivel <= curva[0][0]) valor = curva[0][1]
+  else {
+    for (let k = 1; k < curva.length; k++) {
+      if (nivel <= curva[k][0]) {
+        const [x0, y0] = curva[k - 1]
+        const [x1, y1] = curva[k]
+        valor = y0 + ((nivel - x0) * (y1 - y0)) / (x1 - x0)
+        break
+      }
+    }
+  }
+  const reputacao = Math.min(r.porReputacao.length - 1, Math.max(0, clube.reputacao ?? cfg.reputacaoPadrao))
+  return valor + r.porReputacao[reputacao] + (r.porPais[clube.pais] ?? r.porPaisPadrao) + bonusDaDivisao(clube.divisao, nivel, cfg)
+}
+
+/** Bonus da divisao brasileira do clube na regua v2 (cheio nos niveis baixos, zero nos altos). */
+function bonusDaDivisao(divisao: DivisaoClube, nivel: number, cfg: Balanceamento): number {
+  const r = cfg.reguaV2
+  if (divisao === null) return 0
+  const cheio = r.porDivisao[divisao] ?? 0
+  const t = Math.min(1, Math.max(0, (r.divisaoZeraEm - nivel) / (r.divisaoZeraEm - r.divisaoCheiaAte)))
+  return cheio * t
+}
+
+/** OVR que a regua v2 da ao jogador, sem a variacao individual e sem a lista de craques. */
+export function ovrDaRegua(e: EntradaGerador, cfg: Balanceamento = BALANCEAMENTO_ATRIBUTOS): number {
+  const r = cfg.reguaV2
+  const titular = e.titularesConhecidos ? (e.destaque ? r.titular : r.reserva) : 0
+  return Math.round(forcaDoClube(e.clube, cfg) + titular + (e.estrela ? r.estrela : 0) + ajusteDeIdade(e.idade, cfg))
+}
+
 /**
- * OVR-alvo. Ordem dos sorteios (contrato, Regra R2.4): base, destaque (so se for), estrela (so se for),
- * os mesmos da forca inicial da especificacao, e por fim a variacao individual.
+ * OVR-alvo (Forca v2, decisao do dono em 2026-12-27, caminho C): regua do clube (nivel, reputacao,
+ * pais) + titular/reserva (so quando o clube tem os titulares conhecidos) + estrela + idade, com a
+ * variacao individual (o mesmo sorteio da forca antiga). Craque da lista (dados/coleta/craques.json): o OVR justo dele, preso entre
+ * craqueAbaixo e craqueAcima da regua (a lista corrige, nao inventa). A variacao e sorteada mesmo
+ * para o craque, para os sorteios seguintes da ficha nao dependerem da lista.
  */
 export function ovrAlvo(e: EntradaGerador, rng: Rng, cfg: Balanceamento = BALANCEAMENTO_ATRIBUTOS): number {
-  const clube = clubeParaForca(e.clube, cfg)
+  const r = cfg.reguaV2
+  const regua = ovrDaRegua(e, cfg)
+  // Os sorteios da forca antiga continuam sendo feitos (e descartados): assim os sorteios seguintes
+  // (perfil de cada atributo) nao mudam e o jogador das ligas que ja existem mantem o mesmo estilo.
   const f = BALANCEAMENTO_FORCA
-  let bruta = nivelAjustado(clube.nivel) + baseDaDivisao(clube) + rng.inteiro(0, f.sorteioBaseMax)
-  if (e.destaque) bruta += f.destaque.bonus + rng.inteiro(0, f.destaque.sorteioMax)
-  if (e.estrela) bruta += f.estrela.bonus + rng.inteiro(0, f.estrela.sorteioMax)
-  const forca = bruta * multiplicadorDoPais(clube)
-  const alvo =
-    Math.round(cfg.ovrBase + forca * cfg.ovrPorForca) + ajusteDeIdade(e.idade, cfg) + rng.inteiro(-cfg.variacaoIndividual, cfg.variacaoIndividual)
+  rng.inteiro(0, f.sorteioBaseMax)
+  if (e.destaque) rng.inteiro(0, f.destaque.sorteioMax)
+  if (e.estrela) rng.inteiro(0, f.estrela.sorteioMax)
+  const variacao = rng.inteiro(-cfg.variacaoIndividual, cfg.variacaoIndividual)
+  const alvo = e.craqueOvr === null ? regua + variacao : Math.min(regua + r.craqueAcima, Math.max(regua - r.craqueAbaixo, e.craqueOvr))
   return Math.min(cfg.ovrMaximo, Math.max(cfg.ovrMinimo, alvo))
 }
 

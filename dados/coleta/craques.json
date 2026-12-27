@@ -1,0 +1,226 @@
+{
+  "_leia": "Craques da base real (Fase 2 do plano do mundo, decisao do dono em 2026-12-27: Claude monta a lista; o dono confere os 30 melhores do mundo e os 5 melhores de cada clube da Serie A). Formato: clube -> nome -> [OVR justo, reputacao de 1 a 5 estrelas]. O montador da base reprova clube ou nome que nao existem. O gerador de atributos so aceita o OVR justo ate 5 abaixo ou 8 acima da regua do clube (o resto continua vindo do patch). Quem nao esta aqui tem reputacao pelo OVR: 88+ = 5, 85+ = 4, 80+ = 3, 72+ = 2, o resto 1 (reputacaoPeloOvr em src/lib/precoJogador.ts).",
+  "flamengo": {
+    "Lucas Paquetá": [86, 4], "De Arrascaeta": [86, 4], "Pedro": [85, 4], "Jorge Carrascal": [81, 3], "Samuel Lino": [81, 3],
+    "Léo Ortiz": [81, 3], "Léo Pereira": [80, 3], "Rossi": [81, 3], "Varela": [77, 3], "Ayrton Lucas": [79, 3],
+    "Jorginho": [79, 4], "Erick": [79, 2], "Saúl": [78, 4], "Alex Sandro": [76, 4], "Danilo": [76, 4], "Emerson Royal": [78, 3],
+    "De la Cruz": [80, 3], "Gonzalo Plata": [80, 3], "Bruno Henrique": [76, 4]
+  },
+  "palmeiras": {
+    "Vitor Roque": [85, 3], "Andreas Pereira": [84, 3], "Jhon Arias": [84, 4], "Gustavo Gómez": [83, 4], "Flaco López": [82, 3],
+    "Carlos Miguel": [81, 3], "Ramón Sosa": [80, 3], "Maurício": [80, 3], "Murilo": [80, 3], "Alexander Barboza": [79, 3],
+    "Bruno Fuchs": [79, 2], "Joaquín Piquerez": [79, 3], "Felipe Anderson": [77, 3], "Paulinho": [79, 3],
+    "Agustín Giay": [79, 2], "Marlon Freitas": [80, 3], "Emiliano Martínez": [78, 2], "Lucas Evangelista": [77, 2]
+  },
+  "cruzeiro": {
+    "Matheus Pereira": [83, 4], "Kaio Jorge": [82, 3], "Gerson": [81, 3], "Fabrício Bruno": [80, 3], "Cássio": [76, 4],
+    "Lucas Romero": [79, 3], "Matheus Henrique": [79, 2], "Luis Sinisterra": [78, 3], "Keny Arroyo": [77, 2], "William": [77, 3],
+    "Gabriel Pec": [78, 2], "Lucas Villalba": [77, 2], "Wanderson": [76, 2]
+  },
+  "fluminense": {
+    "Savarino": [82, 3], "Hulk": [78, 5], "Thiago Silva": [76, 5], "Lucho Acosta": [80, 3], "Martinelli": [79, 2],
+    "Canobbio": [79, 3], "Germán Cano": [74, 4], "Soteldo": [78, 3], "Fábio": [72, 4], "Guilherme Arana": [78, 3],
+    "Ignácio": [77, 2], "Hércules": [77, 2], "Kevin Serna": [77, 2], "John Kennedy": [76, 2], "Freytes": [77, 2], "Renê": [74, 2]
+  },
+  "santos": {
+    "Neymar Jr": [84, 5], "Philippe Coutinho": [79, 4], "Gabriel Barbosa": [80, 4], "Rollheiser": [78, 2], "Barreal": [77, 2],
+    "Gabriel Brazão": [78, 2], "Willian Arão": [76, 3], "Thaciano": [76, 2], "Christian Oliva": [76, 2], "Gabriel Menino": [77, 3],
+    "Escobar": [76, 2], "Lucas Veríssimo": [76, 3], "Gabriel Bontempo": [75, 2], "Rony": [75, 3]
+  },
+  "red-bull-bragantino": {
+    "Juninho Capixaba": [78, 2], "Guzmán Rodríguez": [78, 2], "Tiago Volpi": [76, 3], "Lucas Barbosa": [78, 2], "Sasha": [74, 2], "Gustavo Marques": [77, 2], "Fernando": [76, 2], "Pitta": [77, 2], "Vanderlan": [76, 2]
+  },
+  "vasco-da-gama": {
+    "Léo Jardim": [82, 3], "Facundo Colidio": [78, 2], "Lucas Piton": [79, 2], "Puma Rodriguez": [77, 2],
+    "Robert Renan": [78, 2], "Thiago Mendes": [75, 3], "Tchê Tchê": [75, 2], "Alan Lescano": [77, 2], "Nuno Moreira": [77, 2],
+    "Andrés Gómez": [78, 2], "David": [75, 2], "Brenner": [76, 2], "Paulo Henrique": [77, 2], "Carlos Cuesta": [77, 2]
+  },
+  "atletico-mg": {
+    "Gustavo Scarpa": [81, 4], "Renan Lodi": [81, 3], "Bernard": [76, 3], "Dudu": [76, 4], "Alan Franco": [78, 2],
+    "Fred": [74, 3], "Tomás Cuello": [78, 2], "Lyanco": [78, 2], "Igor Gomes": [77, 2], "Maycon": [77, 2],
+    "Éverson": [75, 3], "Reinier": [76, 2], "Alexsander": [77, 2], "Mateo Cassierra": [77, 2], "Vitor Hugo": [74, 2], "Ruan": [77, 2],
+    "Natanael": [77, 2], "Gabriel Delfim": [76, 2], "Alan Minda": [76, 2], "Angelo Preciado": [77, 2]
+  },
+  "sao-paulo": {
+    "Lucas Moura": [80, 4], "Jonathan Calleri": [80, 3], "Luciano": [78, 3], "Rafael": [76, 3], "Arboleda": [77, 3],
+    "Marcos Antônio": [79, 2], "Damián Bobadilla": [79, 2], "Pablo Maia": [79, 2], "Cédric Soares": [75, 3],
+    "Wendell": [76, 2], "Enzo Díaz": [77, 2], "Ferreira": [77, 2], "André Silva": [77, 2], "Rafael Tolói": [75, 3], "Sabino": [77, 2],
+    "Carlos Coronel": [77, 2], "Cauly": [76, 2]
+  },
+  "corinthians": {
+    "Memphis Depay": [83, 4], "Rodrigo Garro": [83, 3], "Yuri Alberto": [82, 3], "Hugo Souza": [82, 3], "Jesse Lingard": [78, 4],
+    "Breno Bidon": [80, 2], "Matheuzinho": [79, 2], "Raniele": [78, 2], "André Carrillo": [74, 3], "Gustavo Henrique": [77, 2],
+    "Fabrizio Angileri": [77, 2], "Matheus Bidu": [77, 2], "Gabriel Paulista": [75, 3], "Vitinho": [75, 2], "Charles": [77, 2],
+    "Kaio César": [77, 2], "Allan": [76, 2], "Pedro Raul": [76, 2]
+  },
+  "mirassol": {
+    "Walter": [70, 2], "Reinaldo": [72, 2], "Alesson": [74, 2], "Chico Kim": [72, 2], "Negueba": [73, 2]
+  },
+  "athletico-pr": {
+    "Luiz Gustavo": [72, 3], "Kevin Viveros": [78, 2], "Leozinho": [76, 2], "Mycael": [77, 2], "Kerwin Vargas": [76, 2],
+    "Gastón Benavídez": [75, 2], "Lucas Esquivel": [76, 2], "Bruno Zapelli": [76, 2], "Steven Mendoza": [72, 2]
+  },
+  "coritiba": {
+    "Josué": [74, 2], "Pedro Morisco": [77, 2], "Sebastián Gómez": [76, 2], "Joaquín Lavega": [76, 2], "Pedro Rocha": [74, 2],
+    "Breno Lopes": [75, 2], "Keno": [72, 2], "Brian Ocampo": [75, 2]
+  },
+  "gremio": {
+    "Weverton": [74, 3], "Braithwaite": [77, 3], "Kannemann": [74, 3], "Villasanti": [79, 2], "Amuzu": [77, 2],
+    "Carlos Vinícius": [77, 2], "Marlon": [77, 2], "Balbuena": [75, 3], "Noriega": [77, 2], "Gustavo Martins": [77, 2],
+    "Marcos Rocha": [72, 3], "Enamorado": [77, 2], "Krovinović": [75, 2], "Tetê": [76, 2]
+  },
+  "bahia": {
+    "Éverton Ribeiro": [77, 4], "Jean Lucas": [79, 2], "Luciano Juba": [79, 2], "Rodrigo Nestor": [78, 2], "Erick Pulga": [78, 2],
+    "Kanu": [77, 2], "Ronaldo": [77, 2], "Acevedo": [77, 2], "Willian José": [74, 2], "Michel Araújo": [76, 2], "David Duarte": [76, 2],
+    "Caio Alexandre": [77, 2], "Everaldo": [72, 2], "Kike Olivera": [77, 2]
+  },
+  "vitoria": {
+    "Lucas Arcanjo": [76, 2], "Matheuzinho": [76, 2], "Renato Kayzer": [75, 2], "Erick": [75, 2], "Emmanuel Martínez": [75, 2], "Osvaldo": [68, 2]
+  },
+  "vila-nova": {
+    "Helton Leite": [70, 2], "Marquinhos Gabriel": [69, 2]
+  },
+  "juventude": {
+    "Gabriel Pires": [70, 2], "Alan Kardec": [64, 2]
+  },
+  "fortaleza": {
+    "João Ricardo": [68, 2], "Lucas Sasha": [70, 2], "Tomas Cardona": [71, 2], "Pierre": [70, 1], "Luiz Fernando": [69, 1]
+  },
+  "botafogo": {
+    "Alex Telles": [78, 4], "Ziyech": [80, 4], "Arthur Cabral": [79, 3], "Vitinho": [79, 2], "Cristian Medina": [79, 2],
+    "Danilo": [78, 2], "Marçal": [72, 3], "Tiquinho Soares": [74, 3], "Matheus Martins": [78, 2], "Montoro": [76, 2], "Ferraresi": [77, 2]
+  },
+  "internacional": {
+    "Sergio Rochet": [80, 3], "Alan Patrick": [79, 3], "Bernabei": [80, 2], "Rodrigo Villagra": [78, 2], "Thiago Maia": [77, 2],
+    "Gabriel Mercado": [72, 3], "Vitinho": [77, 2], "Alerrandro": [77, 2], "Braian Aguirre": [77, 2], "Juninho": [76, 2]
+  },
+  "sport": {
+    "Juan Alano": [72, 2], "Patrick de Paula": [72, 2], "Chrystian Barletta": [72, 2]
+  },
+  "remo": {
+    "Marllon": [70, 2], "Jajá": [72, 2]
+  },
+  "chapecoense": {
+    "Giovanni Augusto": [68, 2]
+  },
+  "ceara": {
+    "Richard": [68, 2], "Vinícius Zanocelo": [70, 1]
+  },
+  "goias": {
+    "Tadeu": [70, 2], "Lucas Lima": [68, 2]
+  },
+  "criciuma": {
+    "Rodrigo": [66, 1], "Luciano Castán": [67, 1]
+  },
+  "america-mg": {
+    "Guilherme Parede": [64, 1]
+  },
+  "ponte-preta": {
+    "Danilo Barcelos": [62, 1]
+  },
+  "arg-river-plate": {
+    "Thiago Almada": [84, 4], "Gonzalo Montiel": [80, 4], "Nicolás Otamendi": [76, 5], "Marcos Acuña": [76, 4],
+    "Lucas Martínez Quarta": [80, 3], "Ángel Correa": [79, 4], "Tomás Galván": [77, 2], "Lucas Beltrán": [77, 2], "Santiago Beltrán": [74, 2]
+  },
+  "arg-boca-juniors": {
+    "Leandro Paredes": [81, 5], "Miguel Merentiel": [80, 3], "Sebastián Villa": [77, 3], "Álvaro Montero": [77, 2],
+    "Lautaro Blanco": [77, 2], "Santiago Ascacíbar": [78, 2], "Milton Delgado": [76, 2], "Lautaro Di Lollo": [76, 2]
+  },
+  "arg-rosario-central": {
+    "Ángel Di María": [76, 5], "Enzo Copetti": [75, 2], "Jáminton Campaz": [76, 2], "Franco Ibarra": [75, 2], "Vicente Pizarro": [75, 2]
+  },
+  "arg-estudiantes-lp": {
+    "Fernando Muslera": [72, 4], "Joaquín Correa": [77, 3], "Guido Carrillo": [74, 2], "Tiago Palacios": [76, 2], "Alexis Castro": [75, 2],
+    "Leandro González Pírez": [74, 2], "Eros Mancuso": [75, 2]
+  },
+  "arg-velez-sarsfield": {
+    "Manuel Lanzini": [74, 3], "Rodrigo Aliendro": [73, 2], "Lucas Robertone": [75, 2], "Tomás Marchiori": [75, 2]
+  },
+  "arg-lanus": {
+    "Eduardo Salvio": [71, 3], "Carlos Izquierdoz": [70, 2], "Agustín Cardozo": [73, 2]
+  },
+  "arg-argentinos-juniors": {
+    "Hernán López Muñoz": [74, 2], "Francisco Álvarez": [73, 2]
+  },
+  "arg-belgrano": {
+    "Franco Vázquez": [70, 2], "Lucas Zelarayán": [72, 2], "Lucas Passerini": [70, 2]
+  },
+  "arg-gimnasia-y-esgrima-lp": {
+    "Nacho Fernández": [70, 2]
+  },
+  "col-atletico-nacional": {
+    "James Rodríguez": [77, 5], "Franco Armani": [70, 3], "Alfredo Morelos": [76, 3], "Edwin Cardona": [73, 3], "Jorman Campuzano": [73, 2]
+  },
+  "col-junior": {
+    "Luis Muriel": [74, 4], "Yimmi Chará": [71, 2], "Kevin Pérez": [70, 2]
+  },
+  "col-deportivo-cali": {
+    "Pedro Gallese": [70, 3], "Emanuel Reynoso": [74, 2], "Nicolás Benedetti": [72, 2]
+  },
+  "col-independiente-medellin": {
+    "Frank Fabra": [70, 3], "Didier Moreno": [70, 2], "Agustín Martegani": [72, 2]
+  },
+  "col-santa-fe": {
+    "Hugo Rodallega": [66, 3]
+  },
+  "col-once-caldas": {
+    "Michael Barrios": [68, 2]
+  },
+  "uru-penarol": {
+    "German Pezzella": [74, 3], "Matías Arezo": [74, 2], "Eric Remedi": [72, 2], "Javier Cabrera": [70, 2]
+  },
+  "uru-nacional": {
+    "Sebastián Coates": [72, 3], "Maximiliano Gómez": [74, 3], "Gastón Martirena": [72, 2], "Luciano Boggio": [72, 2]
+  },
+  "uru-montevideo-city-torque": {
+    "Gary Kagelmacher": [66, 2]
+  },
+  "chi-colo-colo": {
+    "Arturo Vidal": [72, 5], "Javier Correa": [72, 2], "Tomás Alarcón": [72, 2], "Víctor Méndez": [72, 2]
+  },
+  "chi-universidad-de-chile": {
+    "Eduardo Vargas": [68, 4], "Marcelo Díaz": [66, 3], "Gabriel Castellón": [72, 2], "Charles Aránguiz": [70, 4]
+  },
+  "chi-coquimbo-unido": {
+    "Alejandro Camargo": [66, 2]
+  },
+  "par-olimpia": {
+    "Richard Ortiz": [68, 2], "Gabriel Ávalos": [68, 2], "Sebastián Ferreira": [71, 2]
+  },
+  "par-libertad": {
+    "Lucas Sanabria": [71, 2], "Hugo Fernández": [70, 2]
+  },
+  "par-cerro-porteno": {
+    "Juan Iturbe": [70, 3]
+  },
+  "ecu-independiente-del-valle": {
+    "Júnior Sornoza": [70, 2], "Richard Schunke": [69, 2], "Matías Perelló": [72, 2]
+  },
+  "ecu-liga-de-quito": {
+    "Ricardo Adé": [70, 2], "Michael Estrada": [71, 2], "Fernando Cornejo": [70, 2]
+  },
+  "ecu-barcelona": {
+    "Damián Díaz": [64, 3], "Darío Benedetto": [69, 4]
+  },
+  "per-universitario": {
+    "Gianluca Lapadula": [68, 3], "Edison Flores": [69, 3], "Andy Polo": [69, 2]
+  },
+  "per-alianza-lima": {
+    "Luis Advíncula": [68, 3], "Kevin Quevedo": [69, 2]
+  },
+  "per-sporting-cristal": {
+    "Yoshimar Yotún": [67, 3]
+  },
+  "bol-bolivar": {
+    "Carlos Lampe": [64, 2], "Martín Cauteruccio": [64, 2]
+  },
+  "bol-always-ready": {
+    "Joel Amoroso": [62, 2]
+  },
+  "ven-carabobo": {
+    "Darwin Machís": [66, 3]
+  },
+  "ven-academia-puerto-cabello": {
+    "Roberto Rosales": [62, 2]
+  }
+}

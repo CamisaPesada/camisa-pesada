@@ -4,26 +4,28 @@
 //  * Janela: com a temporada em andamento ou entre temporadas; fecha enquanto a bola rola (rodada
 //    comecada com jogo de tecnico ainda aberto).
 //  * Livres: Preco Base (o Negociador paga 95%). Jogador no Leilao da Divida so sai pelo leilao.
-//  * Clube da IA vende por 125% do Preco Base (Negociador 95% disso), se continuar com 18 e os minimos.
-//  * Vender para a IA: 80% do Preco Base; compra o clube da IA da mesma divisao com menos jogadores
+//  * Clube da IA vende pelo pedido da carencia, com proposta e pechincha (lib/negociacao.ts, Fase 2),
+//    se continuar com 18 e os minimos.
+//  * Vender para a IA: 80% do Preco Base (menos o desconto do DM); compra o clube da IA da mesma divisao com menos jogadores
 //    na posicao (que tenha caixa). Quem vende continua com 18 e os minimos.
 //  * Multa rescisoria: 2,5x o valor de mercado, a vista, para tirar o jogador de um amigo. O dono
-//    protege o jogador renovando o contrato (salario +30%) ate o fim da temporada; quem chega pela
+//    protege o jogador renovando o contrato (luvas e o salario pelo momento, lib/negociacao) ate o fim da temporada; quem chega pela
 //    multa tambem fica protegido na temporada. O elenco do amigo nunca fica abaixo de 18 e dos minimos.
 //  * Trocas diretas: jogadores + dinheiro entre amigos (ate 5 de cada lado); o outro aceita ou recusa.
 //  * Peneira da Base: 1 vez por temporada; o investimento abre 3 cartas de jovens (17 a 19 anos) e o
 //    tecnico escolhe 1 para subir ao elenco.
-import { arredondarDinheiro, multaRescisoria, precoBasePorOvr, salarioPorRodada } from './economia'
+import { arredondarDinheiro, multaRescisoria } from './economia'
+import { precificarGaroto, type Precificado } from './precoJogador'
 import { gerarNome } from './jogadores'
-import { MINIMO_POSICAO, precoCompraDireta } from './mercado'
+import { MINIMO_POSICAO } from './mercado'
 import { criarRng, hashSeed } from './prng'
 import { sortearTracos } from './tracos'
-import type { Arquetipo, Divisao, Posicao, TracoRPG } from '../tipos/dominio'
+import type { Divisao, Posicao, TracoRPG } from '../tipos/dominio'
 
 export const REGRAS_MERCADO_ABERTO = {
-  fatorCompraIA: 1.25,
+  /** Vender para a IA (o desconto do DM sai em lib/negociacao: vendaParaIA). O pedido da IA e o salario da
+   *  renovacao sairam daqui na Fase 2 (2026-12-27): agora dependem da carencia e do momento (lib/negociacao). */
   fatorVendaIA: 0.8,
-  aumentoRenovacao: 0.3,
   /** Luvas pagas na hora ao renovar (fracao do valor de mercado; revisao de 2026-12-25: antes so o salario subia e proteger o craque da multa de 2,5x saia barato). */
   luvasRenovacao: 0.2,
   elencoMinimo: 18,
@@ -71,15 +73,6 @@ export const MSG_MERCADO_ABERTO = {
   nivelInvalido: 'Escolha um tipo de peneira.',
 } as const
 
-/** Contratar do clube da IA (durante/entre temporadas). */
-export function precoCompraIA(precoBase: number, arquetipo: Arquetipo | null): number {
-  return precoCompraDireta(arredondarDinheiro(precoBase * REGRAS_MERCADO_ABERTO.fatorCompraIA), arquetipo)
-}
-
-export function precoVendaIA(precoBase: number): number {
-  return arredondarDinheiro(precoBase * REGRAS_MERCADO_ABERTO.fatorVendaIA)
-}
-
 export function valorDaMulta(valorMercado: number): number {
   return multaRescisoria(valorMercado)
 }
@@ -87,10 +80,6 @@ export function valorDaMulta(valorMercado: number): number {
 /** Luvas da renovacao, pagas a vista (arredondadas a $ 50 mil, como a multa). */
 export function luvasDaRenovacao(valorMercado: number): number {
   return arredondarDinheiro(valorMercado * REGRAS_MERCADO_ABERTO.luvasRenovacao)
-}
-
-export function salarioRenovado(salario: number): number {
-  return Math.round((salario * (1 + REGRAS_MERCADO_ABERTO.aumentoRenovacao)) / 1_000) * 1_000
 }
 
 /** O elenco continua com 18 e os minimos por posicao depois de sair e entrar quem esta na lista. */
@@ -148,10 +137,9 @@ export function cartasDaPeneira(seedLiga: number, temporada: number, clubeId: st
   })
 }
 
-/** Preco e salario do garoto que sobe da base. */
-export function contratoDaBase(overall: number): { precoBase: number; salario: number } {
-  const precoBase = precoBasePorOvr(overall)
-  return { precoBase, salario: salarioPorRodada(precoBase) }
+/** Preco e salario do garoto que sobe da base (lib/precoJogador: idade e vitrine do clube, fama neutra). */
+export function contratoDaBase(overall: number, idade: number, divisao: Divisao | null): Precificado {
+  return precificarGaroto(overall, idade, divisao)
 }
 
 export interface PropostaTroca {

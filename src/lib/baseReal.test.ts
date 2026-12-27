@@ -17,6 +17,7 @@ import {
   posicaoCombinaComPatch,
   posicaoDoPatch,
   semelhancaDeNome,
+  semelhancaComPatch,
   meioGenerico,
   mesmaPessoa,
   statusDoPatchConfiavel,
@@ -140,6 +141,24 @@ describe('patch do Brasfoot', () => {
     expect(semelhancaDeNome('Léo Ortiz', null, 'Leo Ortiz')).toBe(3)
     expect(semelhancaDeNome('Ziyech', null, 'Hakim Ziyech')).toBe(1)
     expect(semelhancaDeNome('Pedro', null, 'Bruno Henrique')).toBe(0)
+  })
+
+  it('com o patch: grafia parecida e apelido que e o primeiro nome', () => {
+    expect(semelhancaComPatch('Felipe Jonathan', null, 'Felipe Jonatan')).toBe(2)
+    expect(semelhancaComPatch('Andrés Shmalbach', null, 'Andres Schmalbach')).toBe(2)
+    expect(semelhancaComPatch('João Victor', null, 'João Vitor')).toBe(2)
+    expect(semelhancaComPatch('Ruan', null, 'Ruan Tressoldi')).toBe(1)
+    expect(semelhancaComPatch('Kadu Santos', null, 'Kadu')).toBe(1)
+    expect(semelhancaComPatch('Léo Ortiz', null, 'Leo Ortiz')).toBe(3)
+    // Apelido curto (3 ou 4 letras) so vale quando e o primeiro nome
+    expect(semelhancaComPatch('Léo', null, 'Felipe Léo')).toBe(0)
+    expect(semelhancaComPatch('Gabriel Pires', null, 'Gabriel Knesowitsch')).toBe(0)
+  })
+
+  it('casa elencos so com os candidatos aceitos (o recusado nao toma a vaga de outro)', () => {
+    const nossos = [{ nome: 'Bruno', nomeCompleto: null }]
+    // "Bruno Silva" vem antes, mas nao confere; "Bruno Baldini" fica com o par
+    expect(casarElencos(nossos, ['Bruno Silva', 'Bruno Baldini'], semelhancaDeNome, (_a, b) => b === 1)).toEqual([{ a: 0, b: 1, nota: 1 }])
   })
 
   it('casa elencos um para um, pela nota mais alta', () => {

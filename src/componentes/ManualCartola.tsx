@@ -1,4 +1,5 @@
 // Manual do Cartola: regras do jogo com numeros exatos (botao "?" no topo).
+import { precoDoJogador, salarioDoJogador } from '../lib/precoJogador'
 import { REGRAS_MERCADO_IA } from '../lib/mercadoIA'
 import { MORAL_NORMAL, MORAL_RESULTADO, MORAL_VOLTA_AO_NORMAL } from '../lib/temporada/rodada'
 import { ENTROSAMENTO } from '../lib/temporada/entrosamento'
@@ -16,8 +17,6 @@ import {
   INCREMENTO_LANCE,
   MULTIPLICADOR_MULTA,
   ORCAMENTO_PADRAO,
-  precoBasePorOvr,
-  salarioPorRodada,
 } from '../lib/economia'
 import { formatarDinheiro, formatarNumero } from '../lib/formatacao'
 import { SETORES_ESTADIO } from '../lib/estadio/comum'
@@ -137,7 +136,14 @@ export function ManualCartola() {
             <Topico titulo="Orçamento igualitário">
               Todo clube humano começa com o mesmo orçamento (padrão {formatarDinheiro(ORCAMENTO_PADRAO)}).
             </Topico>
-            <Topico titulo="Preço base pelo OVR (curva exponencial)">
+            <Topico titulo="Preço base: o OVR e muito mais">
+              O ponto de partida é o OVR (tabela abaixo, para um jogador de 24 a 28 anos, de 2 estrelas, de um clube da
+              Série B). Em cima dele pesam a reputação (de 1 a 5 estrelas: 1 estrela −13%, 3 estrelas +22%, 5 estrelas quase o
+              dobro), a idade (até 21 anos +15%; 35 ou mais −22%), a vitrine do clube (Série A +10%, Série C −5%, sem clube −10%)
+              e o momento da temporada (de −10% a +12%, sorteado a cada temporada). A reputação anda com o desempenho: na
+              virada, quem jogou 10 jogos ou mais e cresceu de OVR ganha 1 estrela; a fama acima do futebol cai 1 estrela por
+              temporada com a idade (31+) ou sem jogar. Potencial, traços e os atributos ocultos não entram: o mercado não sabe,
+              o Olheiro sabe.
               <table className="tabela-pixel mt-2">
                 <thead>
                   <tr>
@@ -150,15 +156,17 @@ export function ManualCartola() {
                   {tabelaOvr.map((ovr) => (
                     <tr key={ovr}>
                       <td>{ovr}</td>
-                      <td>{formatarDinheiro(precoBasePorOvr(ovr))}</td>
-                      <td>{formatarDinheiro(salarioPorRodada(precoBasePorOvr(ovr)))}</td>
+                      <td>{formatarDinheiro(precoDoJogador({ overall: ovr, idade: 26, reputacao: 2, vitrine: 100, momento: 100 }))}</td>
+                      <td>{formatarDinheiro(salarioDoJogador(ovr, 26, 2))}</td>
                     </tr>
                   ))}
                 </tbody>
               </table>
             </Topico>
             <Topico titulo="Salários">
-              1,5% do preço base por rodada disputada, descontados após cada jogo. Bilheteria + cota da liga compensam (a
+              Saem do OVR, da idade e da reputação, por rodada disputada, descontados após cada jogo: o garoto de até 23 anos
+              ganha 30% menos e o veterano até 35% mais (barato para comprar, caro para manter); o craque de 3 estrelas ganha
+              25% a mais e o de 5 estrelas o dobro. Bilheteria + cota da liga compensam (a
               Série A recebe o dobro da cota da B, que recebe o dobro da C).
             </Topico>
             <Topico titulo="Receitas por rodada">
@@ -259,8 +267,18 @@ export function ManualCartola() {
             <Topico titulo="Mercado contínuo">
               Multa rescisória ({MULTIPLICADOR_MULTA}x o valor de mercado), trocas diretas (jogador + dinheiro) e
               Peneira da Base (1x por temporada, 3 cartas de jovens de 17 a 19 anos). Renovar o contrato protege da multa
-              na temporada, mas custa luvas de 20% do valor de mercado na hora e +30% no salário. A IA junta metade da
-              cota de TV por rodada para comprar quem você vende (80% do Preço Base).
+              na temporada, mas custa luvas de 20% do valor de mercado na hora e o jogador pede de -12% a +15% no salário,
+              pela fase dele. A IA junta metade da cota de TV por rodada para comprar quem você vende (80% do Preço Base,
+              menos se ele estiver no DM). Quem chegou pelo Mercado Aberto só pode ir para a IA depois de 5 rodadas.
+            </Topico>
+            <Topico titulo="Negociar com a IA">
+              O clube da IA pede pela necessidade: o último da posição sai por 200% a 250% do Preço Base, o melhor da
+              posição por 150% a 200%, o veterano ou reserva que sobra por 80% a 98% e o resto por 120% a 150% (a fase do
+              jogador decide onde na faixa). Em &quot;Negociar&quot;, faça até 3 propostas por rodada: um pouco abaixo do
+              pedido ela aceita; perto do pedido ela faz contraproposta; longe, recusa. Pechinchar rola o d100 uma vez por
+              rodada: 1-15 o clube se ofende (+10%), 16-60 nada, 61-90 -5%, 91-100 -12%. Craque de clube da Série A olha a
+              sua divisão: muito acima dela recusa, um pouco acima pede salário dobrado. Livre no DM ou encalhado há 3
+              rodadas ou mais sai mais barato.
             </Topico>
             <Topico titulo="Vai e vem da IA">
               Quando a rodada fecha, os clubes da IA negociam entre si (até {REGRAS_MERCADO_IA.negociosPorRodada} negócios por rodada):

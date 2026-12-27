@@ -6,9 +6,9 @@ import { MSG_ARQ_CLUBE, problemaNoArquetipo } from '../lib/arquetipos'
 import * as mercadoAberto from './mercadoAbertoLocal'
 import type { PropostaTroca } from '../lib/mercadoAberto'
 import { edicaoLivre, escudoValido, mudouDeCidade, normalizarIdentidade, problemaNaIdentidade, situacaoEdicao } from '../lib/identidadeClube'
-import { montarLigaReal } from '../lib/ligaReal'
+import { ligaRealParaCriar } from '../lib/ligaPrecificada'
 import { duracaoNoConfig } from '../lib/duracaoPartida'
-import { MSG_COPA_SEM_FINANCAS, divisaoDeEntrada, montarCopaReal } from '../lib/copa'
+import { MSG_COPA_SEM_FINANCAS, divisaoDeEntrada } from '../lib/copa'
 import { hashSeed, novaSeedAleatoria } from '../lib/prng'
 import { MSG_CODIGO, MSG_CRIADOR_NAO_SAI, MSG_SEM_CLUBE, MSG_SO_CRIADOR, codigoConfere, saidaDaLiga } from '../lib/saidaLiga'
 import { MAX_PATROCINIO, lerUniforme } from '../lib/uniforme'
@@ -68,6 +68,8 @@ interface BancoLocal {
   /** Leilao da Divida e Vai e vem da IA (bancos antigos nao tem). */
   leiloesDivida?: LeilaoDividaLocal[]
   transferenciasIA?: Array<TransferenciaIA & { ligaId: string }>
+  /** Negociacao no Mercado Aberto (bancos antigos nao tem). */
+  negociacoes?: mercadoAberto.NegociacaoLocal[]
 }
 
 function lerBanco(): BancoLocal {
@@ -277,9 +279,8 @@ export function criarRepoLocal(): Repositorio {
         seed,
         criadoEm: new Date().toISOString(),
       }
-      // Passo 5: os 64 clubes brasileiros reais e os seus elencos (Secao 9 do CLAUDE.md)
-      let real = montarLigaReal(await carregarBanco())
-      if (liga.modo === 'copa' && liga.copa) real = montarCopaReal(real, liga.copa, seed)
+      // Passo 5: os 64 clubes brasileiros reais e os seus elencos, com o preco da liga (Secao 9 do CLAUDE.md)
+      const real = ligaRealParaCriar(await carregarBanco(), seed, liga.modo === 'copa' ? liga.copa : null)
       const clubes: Clube[] = real.clubes.map((c) => ({
         ...c,
         id: gerarId(),
@@ -695,6 +696,15 @@ export function criarRepoLocal(): Repositorio {
     },
     async mercadoComprar(jogadorId) {
       mudarMercadoAberto((b, uid, comecou) => mercadoAberto.comprarNoMercadoAberto(b, jogadorId, uid, comecou))
+    },
+    async mercadoOfertar(jogadorId, oferta) {
+      return mudarMercadoAberto((b, uid, comecou) => mercadoAberto.ofertarLocal(b, jogadorId, oferta, uid, comecou))
+    },
+    async mercadoPechinchar(jogadorId) {
+      return mudarMercadoAberto((b, uid, comecou) => mercadoAberto.pechincharLocal(b, jogadorId, uid, comecou))
+    },
+    async minhasNegociacoes(ligaId) {
+      return mercadoAberto.minhasNegociacoesLocal(lerBanco(), ligaId, sessionStorage.getItem(CHAVE_SESSAO))
     },
     async mercadoVender(jogadorId) {
       return mudarMercadoAberto((b, uid, comecou) => mercadoAberto.venderParaIA(b, jogadorId, uid, comecou))

@@ -1,9 +1,10 @@
 // Implementacao oficial do repositorio sobre o Supabase (Free Tier).
 // Conversao snake_case <-> camelCase acontece SOMENTE aqui (Regra R5.3).
+import type { ResultadoProposta } from '../lib/negociacao'
 import type { PostgrestError } from '@supabase/supabase-js'
 import { LISTA_NIVEIS_PENEIRA, type CartaPeneira, type NivelPeneira, type PeneiraDoClube, type PropostaTroca } from '../lib/mercadoAberto'
-import { montarLigaReal } from '../lib/ligaReal'
-import { lerModoDaLiga, montarCopaReal } from '../lib/copa'
+import { ligaRealParaCriar } from '../lib/ligaPrecificada'
+import { lerModoDaLiga } from '../lib/copa'
 import { duracaoNoConfig, lerDuracao } from '../lib/duracaoPartida'
 import { lerGols } from '../lib/temporada/classificacao'
 import { novaSeedAleatoria } from '../lib/prng'
@@ -165,12 +166,17 @@ interface LinhaJogador {
   valor_mercado: number | string
   origem: OrigemJogador
   real_id: string | null
+  reputacao?: number | null
+  vitrine?: number | null
+  momento?: number | null
   vai_aposentar?: boolean | null
   energia?: number | null
   lesao_rodadas?: number | null
   suspenso_rodadas?: number | null
   cartoes_amarelos?: number | null
   protegido_temporada?: number | null
+  rodadas_livre?: number | null
+  trava_revenda?: number | null
   temporadas_no_clube?: number | null
   jogos_no_clube?: number | null
   jogos_temporada?: number | null
@@ -358,6 +364,9 @@ function linhaNovoJogador(ligaId: string, j: NovoJogador) {
     salario: j.salario,
     valor_mercado: j.valorMercado,
     origem: j.origem,
+    reputacao: j.reputacao ?? null,
+    vitrine: j.vitrine ?? null,
+    momento: j.momento ?? 100,
   }
 }
 
@@ -383,12 +392,17 @@ function jogadorDoBanco(j: LinhaJogador): Jogador {
     valorMercado: Number(j.valor_mercado),
     origem: j.origem,
     realId: j.real_id ?? null,
+    reputacao: j.reputacao ?? null,
+    vitrine: j.vitrine ?? null,
+    momento: j.momento ?? 100,
     vaiAposentar: j.vai_aposentar ?? false,
     energia: j.energia ?? 100,
     lesaoRodadas: j.lesao_rodadas ?? 0,
     suspensoRodadas: j.suspenso_rodadas ?? 0,
     amarelosAcumulados: j.cartoes_amarelos ?? 0,
     protegidoTemporada: j.protegido_temporada ?? null,
+    rodadasLivre: j.rodadas_livre ?? 0,
+    travaRevenda: j.trava_revenda ?? 0,
     temporadasNoClube: j.temporadas_no_clube ?? 0,
     jogosNoClube: j.jogos_no_clube ?? 0,
     jogosTemporada: j.jogos_temporada ?? 0,
@@ -579,6 +593,13 @@ export function criarRepoSupabase(): Repositorio {
 
     async criarLiga(perfil, dados: NovaLiga) {
       const seed = novaSeedAleatoria()
+      // Passo 5: os 64 clubes brasileiros reais e os seus elencos, com o preco da liga (Secao 9 do CLAUDE.md)
+      let real
+      try {
+        real = ligaRealParaCriar(await carregarBanco(), seed, dados.modo === 'copa' && dados.copa ? dados.copa : null)
+      } catch (erro) {
+        throw erro instanceof Error ? erro : new Error('Não foi possível carregar os clubes reais.')
+      }
       let liga: LinhaLiga | null = null
       for (let tentativa = 0; tentativa < 5 && !liga; tentativa++) {
         const { data, error } = await sb
@@ -600,17 +621,9 @@ export function criarRepoSupabase(): Repositorio {
       if (!liga) throw new Error('Não foi possível gerar um código único. Tente de novo.')
       const ligaCriada: LinhaLiga = liga
 
-      // Passo 5: os 64 clubes brasileiros reais e os seus elencos (Secao 9 do CLAUDE.md)
       const desfazer = async (erro: PostgrestError | Error) => {
         await sb.from('ligas').delete().eq('id', ligaCriada.id)
         return erro instanceof Error ? erro : erroAmigavel(erro)
-      }
-      let real
-      try {
-        real = montarLigaReal(await carregarBanco())
-        if (dados.modo === 'copa' && dados.copa) real = montarCopaReal(real, dados.copa, seed)
-      } catch (erro) {
-        throw await desfazer(erro instanceof Error ? erro : new Error('Não foi possível carregar os clubes reais.'))
       }
       const clubes = real.clubes.map((c) => ({
         liga_id: ligaCriada.id,
@@ -826,6 +839,33 @@ export function criarRepoSupabase(): Repositorio {
     async mercadoComprar(jogadorId) {
       const { error } = await sb.rpc('mercado_aberto_comprar', { p_jogador: jogadorId })
       if (error) throw erroAmigavel(error)
+    },
+
+    async mercadoOfertar(jogadorId, oferta) {
+      const { data, error } = await sb.rpc('mercado_aberto_ofertar', { p_jogador: jogadorId, p_oferta: Math.round(oferta) })
+      if (error) throw erroAmigavel(error)
+      const r = data as { resultado: ResultadoProposta['resultado']; valor?: number | string; tentativas?: number }
+      const tentativas = Number(r.tentativas ?? 0)
+      if (r.resultado === 'aceita' || r.resultado === 'contraproposta') return { resultado: r.resultado, valor: Number(r.valor ?? 0), tentativas }
+      return { resultado: r.resultado, tentativas }
+    },
+
+    async mercadoPechinchar(jogadorId) {
+      const { data, error } = await sb.rpc('mercado_aberto_pechinchar', { p_jogador: jogadorId })
+      if (error) throw erroAmigavel(error)
+      const r = data as { dado: number; fator: number; pedido: number | string }
+      return { dado: Number(r.dado), fator: Number(r.fator), pedido: Number(r.pedido) }
+    },
+
+    async minhasNegociacoes(ligaId) {
+      const { data, error } = await sb.rpc('mercado_aberto_minhas_negociacoes', { p_liga: ligaId })
+      if (error) throw erroAmigavel(error)
+      return ((data ?? []) as Array<{ jogador_id: string; tentativas: number; pechincha: number | null; dado: number | null }>).map((n) => ({
+        jogadorId: n.jogador_id,
+        tentativas: Number(n.tentativas),
+        pechincha: n.pechincha == null ? null : Number(n.pechincha),
+        dado: n.dado == null ? null : Number(n.dado),
+      }))
     },
 
     async mercadoVender(jogadorId) {
@@ -1068,7 +1108,7 @@ export function criarRepoSupabase(): Repositorio {
       for (let inicio = 0; ; inicio += TAMANHO_PAGINA) {
         const { data, error } = await sb
           .from('jogadores')
-          .select('id, liga_id, clube_id, nome, posicao, overall, potencial, idade, tracos, preco_base, salario, valor_mercado, origem, real_id, vai_aposentar, energia, lesao_rodadas, suspenso_rodadas, cartoes_amarelos, protegido_temporada, temporadas_no_clube, jogos_no_clube, jogos_temporada, legado_escolha')
+          .select('*')
           .eq('liga_id', ligaId)
           .order('overall', { ascending: false })
           .order('id')

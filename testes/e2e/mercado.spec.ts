@@ -93,10 +93,14 @@ test('Mercado Inicial: sala, prancheta, selecao oculta, leilao com lance automat
   await expect(maisCaro.getByRole('button', { name: /^Marcar / })).toBeEnabled()
   await page.getByLabel('Ordenar').selectOption('ovr')
 
-  // Filtros de OVR e preco (nenhum craque de OVR 85+ custa ate $ 1M) e "Limpar filtros"
+  // Filtros de OVR e preco (nenhum craque de OVR 85+ custa ate $ 1M) e "Limpar filtros".
+  // Desliga antes o "So quem cabe no caixa": desde o Preco v2 nenhum craque de OVR 85+ cabe nos $ 63M.
   const vitrine = page.getByRole('region', { name: 'Vitrine do Mercado' })
+  await page.getByRole('button', { name: 'Só quem cabe no caixa' }).click()
+  await expect(page.getByRole('button', { name: 'Só quem cabe no caixa' })).toHaveAttribute('aria-pressed', 'false')
   await page.getByLabel('OVR mínimo').selectOption('85')
   await expect(vitrine.getByRole('article').first()).toBeVisible()
+  await page.getByRole('button', { name: 'Só quem cabe no caixa' }).click()
   await page.getByLabel('Preço máximo').selectOption(String(1_000_000))
   await expect(vitrine.getByText(/Nenhum jogador com esses filtros/)).toBeVisible()
   await vitrine.getByRole('button', { name: 'Limpar filtros (3)' }).click()
@@ -114,8 +118,9 @@ test('Mercado Inicial: sala, prancheta, selecao oculta, leilao com lance automat
   await page.getByRole('button', { name: 'ATA', exact: true }).click()
   await page.getByLabel('Origem').selectOption('C')
   const cards = page.getByRole('region', { name: 'Vitrine do Mercado' }).getByRole('article')
-  const disputado = (await cards.nth(0).getAttribute('aria-label')) ?? ''
-  const direto = (await cards.nth(1).getAttribute('aria-label')) ?? ''
+  // Os dois primeiros com nome unico na vitrine (a base real tem xaras em clubes diferentes)
+  const nomes = await cards.evaluateAll((lista) => lista.map((c) => c.getAttribute('aria-label') ?? ''))
+  const [disputado = '', direto = '', observado = ''] = nomes.filter((n) => n !== '' && nomes.indexOf(n) === nomes.lastIndexOf(n))
   expect(disputado).not.toBe('')
   expect(direto).not.toBe(disputado)
   for (const nome of [disputado, direto]) {
@@ -129,7 +134,6 @@ test('Mercado Inicial: sala, prancheta, selecao oculta, leilao com lance automat
   await expect(prancheta.locator('[title*="alvo marcado"]')).toHaveCount(2)
 
   // Lista de observacao: a estrela guarda no navegador
-  const observado = (await cards.nth(2).getAttribute('aria-label')) ?? ''
   await cardDe(page, observado).getByRole('button', { name: `Observar ${observado}` }).click()
   await expect(page.getByRole('button', { name: /Observados \(1\)/ })).toBeVisible()
   await expect(page.getByRole('button', { name: /Remarcar observados \(1\)/ })).toBeVisible()

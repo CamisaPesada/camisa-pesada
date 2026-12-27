@@ -1,22 +1,32 @@
 // Mercado durante e entre temporadas (Secao 5 e 7.4 da constituicao): abas Contratar, Meu elenco
 // (vender e renovar), Multa rescisoria, Trocas diretas e Peneira da Base. Regras em
 // lib/mercadoAberto.ts; o banco confere tudo de novo (mercado_aberto_*, troca_* e peneira_*).
-import { ArrowLeftRight, BadgeDollarSign, FileSignature, Gavel, HandCoins, Repeat, Search, Sparkles, Sprout, UserPlus } from 'lucide-react'
-import { useCallback, useEffect, useMemo, useState } from 'react'
+import { ArrowLeftRight, BadgeDollarSign, FileSignature, Gavel, HandCoins, MessagesSquare, Repeat, Search, Sparkles, Sprout, UserPlus } from 'lucide-react'
+import { Fragment, useCallback, useEffect, useMemo, useState } from 'react'
 import { Dica } from '../../../componentes/Dica'
 import { EscudoPixel } from '../../../componentes/EscudoPixel'
 import { useJogo } from '../../../contexto/useJogo'
 import { useLeiloesDivida } from '../../../contexto/useLeiloesDivida'
 import { formatarDinheiro } from '../../../lib/formatacao'
-import { precoCompraDireta } from '../../../lib/mercado'
+import {
+  descontoEncalhado,
+  descontoLesao,
+  exigenciaDaEstrela,
+  NOME_SITUACAO,
+  pedidoDeRenovacao,
+  precoNoMercadoAberto,
+  salarioDaRenovacao,
+  situacaoNaIA,
+  vendaParaIA,
+  type NegociacaoDoJogador,
+} from '../../../lib/negociacao'
+import { reputacaoPeloOvr } from '../../../lib/precoJogador'
+import { Negociar } from './Negociar'
 import {
   LISTA_NIVEIS_PENEIRA,
   NIVEIS_PENEIRA,
   REGRAS_MERCADO_ABERTO,
   elencoContinuaCompleto,
-  precoCompraIA,
-  precoVendaIA,
-  salarioRenovado,
   luvasDaRenovacao,
   valorDaMulta,
   type NivelPeneira,
@@ -135,7 +145,7 @@ export function MercadoAberto({ liga, clube, clubes, jogadores }: Props) {
         </div>
       )}
 
-      {aba === 'contratar' && <Contratar clube={clube} jogadores={jogadores} clubesPorId={clubesPorId} emLeilao={emLeilao} enviando={enviando} pedir={pedir} />}
+      {aba === 'contratar' && <Contratar liga={liga} clube={clube} jogadores={jogadores} clubesPorId={clubesPorId} emLeilao={emLeilao} enviando={enviando} pedir={pedir} />}
       {aba === 'elenco' && <MeuElenco liga={liga} clube={clube} clubes={clubes} elenco={elenco} posicoes={posicoes} enviando={enviando} pedir={pedir} />}
       {aba === 'multa' && <Multa liga={liga} clube={clube} jogadores={jogadores} clubesPorId={clubesPorId} enviando={enviando} pedir={pedir} />}
       {aba === 'trocas' && <Trocas liga={liga} clube={clube} clubes={clubes} jogadores={jogadores} enviando={enviando} executar={executar} />}
@@ -147,11 +157,29 @@ export function MercadoAberto({ liga, clube, clubes, jogadores }: Props) {
 
 }
 
-function Contratar({ clube, jogadores, clubesPorId, emLeilao, enviando, pedir }: { clube: Clube; jogadores: readonly Jogador[]; clubesPorId: Map<string, Clube>; emLeilao: ReadonlySet<string>; enviando: boolean; pedir: (t: string, a: () => Promise<unknown>, s: string) => void }) {
+function Contratar({ liga, clube, jogadores, clubesPorId, emLeilao, enviando, pedir }: { liga: LigaResumo; clube: Clube; jogadores: readonly Jogador[]; clubesPorId: Map<string, Clube>; emLeilao: ReadonlySet<string>; enviando: boolean; pedir: (t: string, a: () => Promise<unknown>, s: string) => void }) {
   const { repo } = useJogo()
   const [posicao, setPosicao] = useState<Posicao | 'TODOS'>('TODOS')
   const [busca, setBusca] = useState('')
   const [origem, setOrigem] = useState<'livres' | 'ia'>('livres')
+  const [aberto, setAberto] = useState<string | null>(null)
+  // Propostas e pechinchas desta rodada (o pedido mostrado e o mesmo que o banco cobra)
+  const [conversas, setConversas] = useState<readonly NegociacaoDoJogador[]>([])
+  const [versao, setVersao] = useState(0)
+  const recarregar = useCallback(() => setVersao((v) => v + 1), [])
+  useEffect(() => {
+    let vivo = true
+    repo.minhasNegociacoes(liga.id).then((n) => vivo && setConversas(n), () => vivo && setConversas([]))
+    return () => {
+      vivo = false
+    }
+  }, [repo, liga.id, liga.temporadaAtual, liga.rodadaAtual, versao, clube.caixa])
+  const porJogador = useMemo(() => new Map(conversas.map((n) => [n.jogadorId, n])), [conversas])
+  const elencos = useMemo(() => {
+    const m = new Map<string, Jogador[]>()
+    for (const j of jogadores) if (j.clubeId) (m.get(j.clubeId) ?? m.set(j.clubeId, []).get(j.clubeId))?.push(j)
+    return m
+  }, [jogadores])
   const lista = jogadores
     .filter((j) => (origem === 'livres' ? j.clubeId === null && !emLeilao.has(j.id) : !!j.clubeId && !clubesPorId.get(j.clubeId)?.donoId))
     .filter((j) => (posicao === 'TODOS' || j.posicao === posicao) && j.nome.toLowerCase().includes(busca.trim().toLowerCase()))
@@ -164,7 +192,7 @@ function Contratar({ clube, jogadores, clubesPorId, emLeilao, enviando, pedir }:
           Livres (Preço Base)
         </button>
         <button type="button" className="aba-pixel" aria-pressed={origem === 'ia'} onClick={() => setOrigem('ia')}>
-          Clubes da IA ({Math.round(REGRAS_MERCADO_ABERTO.fatorCompraIA * 100)}%)
+          Clubes da IA (negociável)
         </button>
         <select className="campo-pixel !w-auto !py-1" value={posicao} onChange={(e) => setPosicao(e.target.value as Posicao | 'TODOS')} aria-label="Posição">
           <option value="TODOS">Todas as posições</option>
@@ -179,31 +207,67 @@ function Contratar({ clube, jogadores, clubesPorId, emLeilao, enviando, pedir }:
           <input className="campo-pixel !w-40 !py-1" placeholder="Nome" value={busca} onChange={(e) => setBusca(e.target.value)} aria-label="Buscar por nome" />
         </label>
       </div>
-      {origem === 'ia' && <p className="font-texto text-[12px] text-apagado">O clube da IA só vende se continuar com 18 jogadores e os mínimos por posição.</p>}
+      <p className="font-texto text-[12px] text-apagado">
+        {origem === 'ia'
+          ? 'O clube da IA pede pela necessidade: o último da posição sai caro, quem sobra sai barato. Dá para fazer proposta (até 3 por rodada) e pechinchar no d100. Só vende se continuar com 18 e os mínimos; craque da Série A pode recusar divisão menor ou pedir salário dobrado.'
+          : 'Livre pelo Preço Base; no DM ou encalhado há algumas rodadas sai mais barato.'}
+      </p>
       {lista.length === 0 ? (
         <p className="font-texto text-[14px] text-apagado">Ninguém com esses filtros.</p>
       ) : (
         <ul className="space-y-1">
           {lista.map((j) => {
-            const preco = origem === 'livres' ? precoCompraDireta(j.precoBase, clube.arquetipo) : precoCompraIA(j.precoBase, clube.arquetipo)
             const dono = j.clubeId ? clubesPorId.get(j.clubeId) : undefined
+            const elencoDono = dono ? (elencos.get(dono.id) ?? []) : null
+            const conversa = porJogador.get(j.id)
+            const preco = precoNoMercadoAberto(j, elencoDono, conversa?.pechincha ?? null, clube.arquetipo)
+            const exige = exigenciaDaEstrela(j.reputacao ?? reputacaoPeloOvr(j.overall), dono?.divisao ?? null, clube.divisao)
+            const naoVende = !!elencoDono && !elencoContinuaCompleto(elencoDono.map((x) => x.posicao), [j.posicao])
+            const descontos = [
+              descontoLesao(j.lesaoRodadas ?? 0) > 0 ? `no DM -${descontoLesao(j.lesaoRodadas ?? 0)}%` : '',
+              !dono && descontoEncalhado(j.rodadasLivre ?? 0) > 0 ? `encalhado -${descontoEncalhado(j.rodadasLivre ?? 0)}%` : '',
+            ].filter(Boolean)
+            const extra = [dono ? `${dono.nome} (${NOME_SITUACAO[situacaoNaIA(j, elencoDono ?? [])]})` : 'sem clube', ...descontos, exige === 'salarioDobrado' ? 'pede salário dobrado' : ''].filter(Boolean).join(' • ')
+            const bloqueio = exige === 'recusa' ? `O craque não quer jogar na Série ${clube.divisao}` : naoVende ? 'O clube da IA ficaria abaixo de 18 ou sem o mínimo da posição' : ''
+            const textoSalario = exige === 'salarioDobrado' ? ` Ele chega pedindo salário dobrado (${formatarDinheiro(j.salario * 2)} por rodada).` : ''
             return (
-              <LinhaJogador
-                key={j.id}
-                j={j}
-                meuClube={clube}
-                extra={dono ? dono.nome : 'sem clube'}
-                acao={
-                  <button
-                    type="button"
-                    className="botao-pixel verde !px-2 !py-0.5 !text-[13px]"
-                    disabled={enviando || preco > clube.caixa || clube.caixa < 0}
-                    onClick={() => pedir(`Contratar ${j.nome} (${j.posicao}, OVR ${j.overall}) por ${formatarDinheiro(preco)}?`, () => repo.mercadoComprar(j.id), `${j.nome} chegou ao clube!`)}
-                  >
-                    <HandCoins size={12} /> {formatarDinheiro(preco)}
-                  </button>
-                }
-              />
+              <Fragment key={j.id}>
+                <LinhaJogador
+                  j={j}
+                  meuClube={clube}
+                  extra={extra}
+                  acao={
+                    <span className="flex gap-1">
+                      {dono && (
+                        <button
+                          type="button"
+                          className="botao-pixel fantasma !px-2 !py-0.5 !text-[12px]"
+                          aria-expanded={aberto === j.id}
+                          disabled={enviando || !!bloqueio || clube.caixa < 0}
+                          title={bloqueio}
+                          onClick={() => setAberto(aberto === j.id ? null : j.id)}
+                        >
+                          <MessagesSquare size={12} /> Negociar
+                        </button>
+                      )}
+                      <button
+                        type="button"
+                        className="botao-pixel verde !px-2 !py-0.5 !text-[13px]"
+                        disabled={enviando || preco > clube.caixa || clube.caixa < 0 || !!bloqueio}
+                        title={bloqueio}
+                        onClick={() => pedir(`Contratar ${j.nome} (${j.posicao}, OVR ${j.overall}) por ${formatarDinheiro(preco)}?${textoSalario}`, () => repo.mercadoComprar(j.id), `${j.nome} chegou ao clube!`)}
+                      >
+                        <HandCoins size={12} /> {formatarDinheiro(preco)}
+                      </button>
+                    </span>
+                  }
+                />
+                {aberto === j.id && dono && (
+                  <li>
+                    <Negociar j={j} pedido={preco} caixa={clube.caixa} conversa={conversa} salarioDobrado={exige === 'salarioDobrado'} recarregar={recarregar} />
+                  </li>
+                )}
+              </Fragment>
             )
           })}
         </ul>
@@ -221,13 +285,18 @@ function MeuElenco({ liga, clube, clubes, elenco, posicoes, enviando, pedir }: {
     <div className="caixa-rpg space-y-2">
       <p className="font-texto text-[13px] text-apagado">
         Vender para a IA rende {Math.round(REGRAS_MERCADO_ABERTO.fatorVendaIA * 100)}% do Preço Base (compra o clube da IA {copa ? 'da copa' : 'da sua divisão'} que mais precisa da posição).
-        {copa ? ' Na copa não há renovação: qualquer amigo pode pagar a multa rescisória.' : ` A IA junta dinheiro a cada rodada (metade da cota de TV). Renovar custa luvas de ${Math.round(REGRAS_MERCADO_ABERTO.luvasRenovacao * 100)}% do valor de mercado na hora, aumenta o salário em ${Math.round(REGRAS_MERCADO_ABERTO.aumentoRenovacao * 100)}% e protege da multa rescisória até o fim da temporada.`}
+        {' '}Quem está no DM sai mais barato e quem chegou pelo Mercado Aberto só pode ir para a IA depois de 5 rodadas.
+        {copa ? ' Na copa não há renovação: qualquer amigo pode pagar a multa rescisória.' : ` A IA junta dinheiro a cada rodada (metade da cota de TV). Renovar custa luvas de ${Math.round(REGRAS_MERCADO_ABERTO.luvasRenovacao * 100)}% do valor de mercado na hora; o jogador pede de -12% a +15% no salário, pela fase dele, e fica protegido da multa rescisória até o fim da temporada.`}
       </p>
       <ul className="space-y-1">
         {elenco.map((j) => {
           const protegido = j.protegidoTemporada === liga.temporadaAtual
           const podeVender = elencoContinuaCompleto(posicoes, [j.posicao])
-          const venda = precoVendaIA(j.precoBase)
+          const venda = vendaParaIA(j.precoBase, j.lesaoRodadas ?? 0)
+          const trava = j.travaRevenda ?? 0
+          const novoSalario = salarioDaRenovacao(j.salario, j.momento ?? 100)
+          const pede = pedidoDeRenovacao(j.momento ?? 100)
+          const textoPede = pede === 0 ? 'mantém o salário' : pede > 0 ? `pede +${pede}%` : `aceita ${pede}%`
           return (
             <LinhaJogador
               key={j.id}
@@ -241,8 +310,8 @@ function MeuElenco({ liga, clube, clubes, elenco, posicoes, enviando, pedir }: {
                     type="button"
                     className="botao-pixel fantasma !px-2 !py-0.5 !text-[12px]"
                     disabled={enviando || protegido}
-                    title={protegido ? 'Já renovado nesta temporada' : `Luvas de ${formatarDinheiro(luvasDaRenovacao(j.valorMercado))} na hora e salário de ${formatarDinheiro(j.salario)} para ${formatarDinheiro(salarioRenovado(j.salario))} por rodada`}
-                    onClick={() => pedir(`Renovar com ${j.nome}? Você paga ${formatarDinheiro(luvasDaRenovacao(j.valorMercado))} de luvas agora, o salário sobe para ${formatarDinheiro(salarioRenovado(j.salario))} por rodada e ele fica protegido da multa nesta temporada.`, () => repo.renovarContrato(j.id), `Contrato de ${j.nome} renovado!`)}
+                    title={protegido ? 'Já renovado nesta temporada' : `Luvas de ${formatarDinheiro(luvasDaRenovacao(j.valorMercado))} na hora; ele ${textoPede}: salário de ${formatarDinheiro(j.salario)} para ${formatarDinheiro(novoSalario)} por rodada`}
+                    onClick={() => pedir(`Renovar com ${j.nome}? Você paga ${formatarDinheiro(luvasDaRenovacao(j.valorMercado))} de luvas agora; ele ${textoPede} e o salário fica em ${formatarDinheiro(novoSalario)} por rodada. Protegido da multa nesta temporada.`, () => repo.renovarContrato(j.id), `Contrato de ${j.nome} renovado!`)}
                   >
                     <FileSignature size={12} /> Renovar
                   </button>
@@ -250,8 +319,8 @@ function MeuElenco({ liga, clube, clubes, elenco, posicoes, enviando, pedir }: {
                   <button
                     type="button"
                     className="botao-pixel !px-2 !py-0.5 !text-[12px]"
-                    disabled={enviando || !podeVender || venda > maiorCaixaIA}
-                    title={!podeVender ? 'O elenco ficaria abaixo de 18 ou sem o mínimo da posição' : venda > maiorCaixaIA ? `Nenhum clube da IA ${copa ? 'da copa' : 'da sua divisão'} tem ${formatarDinheiro(venda)} em caixa agora (a IA junta dinheiro a cada rodada)` : ''}
+                    disabled={enviando || !podeVender || venda > maiorCaixaIA || trava > 0}
+                    title={trava > 0 ? `Chegou pelo Mercado Aberto: pode ir para a IA daqui a ${trava} rodada${trava > 1 ? 's' : ''}` : !podeVender ? 'O elenco ficaria abaixo de 18 ou sem o mínimo da posição' : venda > maiorCaixaIA ? `Nenhum clube da IA ${copa ? 'da copa' : 'da sua divisão'} tem ${formatarDinheiro(venda)} em caixa agora (a IA junta dinheiro a cada rodada)` : ''}
                     onClick={() => pedir(`Vender ${j.nome} para a IA por ${formatarDinheiro(venda)}?`, () => repo.mercadoVender(j.id), `${j.nome} vendido por ${formatarDinheiro(venda)}.`)}
                   >
                     Vender {formatarDinheiro(venda)}
