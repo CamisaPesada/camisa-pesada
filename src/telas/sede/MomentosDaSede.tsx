@@ -20,7 +20,7 @@ import {
   TrendingDown,
   type LucideIcon,
 } from 'lucide-react'
-import { useEffect, useMemo, useRef, useState } from 'react'
+import { Fragment, useEffect, useMemo, useRef, useState } from 'react'
 import { BarraPixel } from '../../componentes/BarraPixel'
 import { EscudoPixel } from '../../componentes/EscudoPixel'
 import { FogosPixel } from '../../componentes/FogosPixel'
@@ -140,22 +140,27 @@ function CardResultadoDaRodada({ resumo, clube, clubes, aoSeguir }: { resumo: Re
       <h3 className="titulo-pixel flex items-center gap-2 text-[20px] text-ouro">
         <Award size={16} /> {titulo}
       </h3>
-      {resumo.jogos.map((j) => {
-        const rival = porId.get(j.rivalId)
-        return (
-          <div key={j.partida.id} className="flex flex-wrap items-center justify-center gap-3">
-            <span className={`selo-pixel !text-[13px] ${COR_RESULTADO[j.resultado]}`}>{NOME_RESULTADO[j.resultado]}</span>
-            <EscudoPixel escudo={clube.escudo} escala={2} titulo={clube.nome} />
-            <span className="titulo-pixel text-[30px]">
-              {j.golsPro} x {j.golsContra}
-            </span>
-            {rival && <EscudoPixel escudo={rival.escudo} escala={2} titulo={rival.nome} />}
-            <span className="font-texto text-[13px] text-apagado">
-              {j.emCasa ? 'em casa' : 'fora'} contra o {rival?.sigla ?? 'rival'}
-            </span>
-          </div>
-        )
-      })}
+      {resumo.jogos.length > 0 && (
+        // Uma grade so para todos os jogos: selo, escudos e placar ficam nas mesmas colunas (alinhados um embaixo do outro)
+        <div className="mx-auto grid w-fit grid-cols-[auto_auto_auto_auto] items-center justify-items-center gap-x-3 gap-y-2 sm:grid-cols-[auto_auto_auto_auto_auto]">
+          {resumo.jogos.map((j) => {
+            const rival = porId.get(j.rivalId)
+            return (
+              <Fragment key={j.partida.id}>
+                <span className={`selo-pixel justify-self-end !text-[13px] ${COR_RESULTADO[j.resultado]}`}>{NOME_RESULTADO[j.resultado]}</span>
+                <EscudoPixel escudo={clube.escudo} escala={2} titulo={clube.nome} />
+                <span className="titulo-pixel whitespace-nowrap text-center text-[30px] tabular-nums">
+                  {j.golsPro} x {j.golsContra}
+                </span>
+                {rival ? <EscudoPixel escudo={rival.escudo} escala={2} titulo={rival.nome} /> : <span />}
+                <span className="col-span-4 -mt-1 font-texto text-[13px] text-apagado sm:col-span-1 sm:mt-0 sm:justify-self-start">
+                  {j.emCasa ? 'em casa' : 'fora'} contra o {rival?.sigla ?? 'rival'}
+                </span>
+              </Fragment>
+            )
+          })}
+        </div>
+      )}
       {resumo.jogos.length === 0 && <p className="text-center font-texto text-[14px] text-apagado">O seu clube não jogou: os números abaixo são do resto da rodada (cota, salários e negócios).</p>}
       <div className="grid gap-2 sm:grid-cols-4">
         <div className="flex flex-col gap-1 border-2 border-borda p-2">
