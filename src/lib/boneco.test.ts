@@ -3,18 +3,23 @@ import dados from '../dados/boneco.json'
 import type { Uniforme } from '../tipos/dominio'
 import {
   ALTURA_BONECO,
+  ALTURA_POSE,
   APARENCIA_PADRAO,
+  COMEMORACAO,
   CORES_CABELO,
   CORES_OLHOS,
   ESTILOS_CABELO,
   LARGURA_BONECO,
+  LARGURA_POSE,
   QUADROS_PASSADA,
   TONS_PELE,
   TOTAL_QUADROS,
   bonecoParaRgba,
+  poseParaRgba,
   lerAparencia,
   sortearAparencia,
   type Aparencia,
+  type PoseBoneco,
 } from './boneco'
 import { hexParaRgb } from './paleta'
 import { criarRng, hashSeed } from './prng'
@@ -206,5 +211,45 @@ describe('padroes de posicao fixa no boneco', () => {
       expect(pontos.filter(([, y]) => y >= ty + ta * 0.6).length).toBeGreaterThan(4)
       expect(pontos.filter(([, y]) => y < ty + ta * 0.4).length).toBe(0)
     }
+  })
+})
+
+describe('Boneco de frente (pos-jogo e vestiario)', () => {
+  const POSES: readonly PoseBoneco[] = ['frente', 'abraco', 'vibra', 'triste']
+
+  it('cada pose tem o tamanho certo, so materiais conhecidos e todas as partes do uniforme', () => {
+    const poses = dados.poses as Record<PoseBoneco, { linhas: string[]; cabelo: string[]; tronco: number[] }>
+    for (const nome of POSES) {
+      const p = poses[nome]
+      expect(p.linhas).toHaveLength(ALTURA_POSE)
+      expect(p.cabelo).toHaveLength(ALTURA_POSE)
+      const todos = p.linhas.join('')
+      for (const l of p.linhas) expect(l).toHaveLength(LARGURA_POSE)
+      for (const m of todos) expect(MATERIAIS_CORPO.has(m) || 'ijvw'.includes(m)).toBe(true)
+      for (const m of ['A', 'D', 'l', 'o', 'g', '5']) expect(todos.includes(m), `${nome} sem ${m}`).toBe(true)
+      for (const m of p.cabelo.join('')) expect('.abcd'.includes(m)).toBe(true)
+    }
+  })
+
+  it('veste o uniforme, troca de pele e de cabelo e cobre o braco na manga longa', () => {
+    const base = poseParaRgba(UNIFORME, APARENCIA_PADRAO, 'frente')
+    expect(base.length).toBe(LARGURA_POSE * ALTURA_POSE * 4)
+    expect(contarCor(base, UNIFORME.cores[0])).toBeGreaterThan(20)
+    expect(assinatura(poseParaRgba({ ...UNIFORME, cores: ['#1e4fc8', '#f4f4f4', '#c81e1e'] }, APARENCIA_PADRAO, 'frente'))).not.toBe(assinatura(base))
+    expect(assinatura(poseParaRgba(UNIFORME, { ...APARENCIA_PADRAO, pele: 5 }, 'frente'))).not.toBe(assinatura(base))
+    const careca = poseParaRgba(UNIFORME, { ...APARENCIA_PADRAO, cabelo: 'careca' }, 'frente')
+    expect(contarCor(base, CORES_CABELO[APARENCIA_PADRAO.corCabelo].rampa[0])).toBeGreaterThan(5)
+    expect(contarCor(careca, CORES_CABELO[APARENCIA_PADRAO.corCabelo].rampa[0])).toBe(0)
+    const longa = poseParaRgba({ ...UNIFORME, manga: 'longa' }, APARENCIA_PADRAO, 'frente')
+    const pele = TONS_PELE[APARENCIA_PADRAO.pele].rampa
+    const peleNaTela = (rgba: Uint8ClampedArray) => pele.reduce((n, c) => n + contarCor(rgba, c), 0)
+    expect(peleNaTela(longa)).toBeLessThan(peleNaTela(base) - 20)
+  })
+
+  it('as poses sao diferentes e a comemoracao pula com os bracos para cima', () => {
+    const assinaturas = POSES.map((p) => assinatura(poseParaRgba(UNIFORME, APARENCIA_PADRAO, p)))
+    expect(new Set(assinaturas).size).toBe(POSES.length)
+    expect(COMEMORACAO.some(([p, altura]) => p === 'vibra' && altura >= 5)).toBe(true)
+    expect(COMEMORACAO.every(([, altura]) => altura <= 8 && altura >= -8)).toBe(true)
   })
 })

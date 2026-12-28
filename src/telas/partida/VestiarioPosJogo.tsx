@@ -4,7 +4,7 @@ import { CanvasPixel } from '../../componentes/CanvasPixel'
 import { RetratoTutor } from '../../componentes/Tutor'
 import { ALTURA_VESTIARIO, desenharVestiario, LARGURA_VESTIARIO, linhasDaFormacao } from '../../lib/cenaVestiario'
 import { useMemo, useState, type ReactNode } from 'react'
-import { BonecoPixel } from '../../componentes/BonecoPixel'
+import { BonecoPose } from '../../componentes/BonecoPose'
 import { sortearAparencia } from '../../lib/boneco'
 import { EFEITO_PRELECAO, NOME_PRELECAO, type Motor } from '../../lib/motor/partida'
 import type { Comando, Estatisticas, Lado, Prelecao, ResultadoPartida } from '../../lib/motor/tipos'
@@ -26,7 +26,7 @@ interface PropsVestiario {
   aoVoltar: () => void
   aoAbrirTrocas: () => void
   titulo: string
-  /** Uniforme do time no jogo (pinta os armarios). */
+  /** Uniforme do time no jogo (pinta a sala e as camisas penduradas). */
   uniforme?: Uniforme
   /** Capitao escolhido na Prancheta (sem ele, fala o de melhor nota em campo). */
   capitaoId?: string | null
@@ -57,7 +57,7 @@ export function Vestiario({ motor, lado, comandar, aoVoltar, aoAbrirTrocas, titu
   const saldo = nosso - deles
   const formacao = motor.tatica(lado).formacao
   const cena = useMemo(
-    () => desenharVestiario({ cores: (uniforme ?? UNIFORME_NEUTRO).cores, linhas: linhasDaFormacao(formacao), placar: [nosso, deles] }),
+    () => desenharVestiario({ uniforme: uniforme ?? UNIFORME_NEUTRO, linhas: linhasDaFormacao(formacao), placar: [nosso, deles] }),
     [uniforme, formacao, nosso, deles],
   )
   const capitao = emCampo.find((p) => p.id === capitaoId) ?? [...emCampo].sort((a, b) => b.nota - a.nota)[0]
@@ -69,9 +69,9 @@ export function Vestiario({ motor, lado, comandar, aoVoltar, aoAbrirTrocas, titu
           largura={LARGURA_VESTIARIO}
           altura={ALTURA_VESTIARIO}
           pixels={cena}
-          escala={8}
+          escala={4}
           fluido
-          titulo={`Vestiário com o quadro-negro no ${formacao}`}
+          titulo={`Vestiário com as camisas do time penduradas e o quadro-negro no ${formacao}`}
           className="mx-auto block"
         />
       </div>
@@ -79,7 +79,7 @@ export function Vestiario({ motor, lado, comandar, aoVoltar, aoAbrirTrocas, titu
         {capitao && (
           <div className="flex items-start gap-2">
             <span className="shrink-0 border-4 border-sombra bg-painel-2">
-              <BonecoPixel uniforme={uniforme ?? UNIFORME_NEUTRO} aparencia={sortearAparencia(criarRng(hashSeed('aparencia', capitao.id)))} escala={2} titulo={capitao.nome} />
+              <BonecoPose uniforme={uniforme ?? UNIFORME_NEUTRO} aparencia={sortearAparencia(criarRng(hashSeed('aparencia', capitao.id)))} jeito="parado" escala={2} titulo={capitao.nome} />
             </span>
             <p className="balao-pixel entrar-devagar font-texto text-[14px]">
               <b>{capitao.nome}{capitao.id === capitaoId ? ' (capitão)' : ''}:</b> “{falaDoCapitao(saldo)}”
@@ -199,6 +199,13 @@ export function PosJogo({ resultado, siglas, nomes, uniformes, lado, aoRevanche,
   const clima: 'vitoria' | 'empate' | 'derrota' = venceu ? 'vitoria' : r.vencedor === null ? 'empate' : 'derrota'
   const golsDe = (l: Lado) => r.eventos.filter((e) => e.tipo === 'gol' && e.time === l)
   const semente = hashSeed('pos-jogo', `${siglas.join('-')}-${r.placar.join('-')}-${mvp?.id ?? ''}`)
+  // os 3 melhores do time do tecnico em campo: pulam na vitoria, ficam parados no empate e cabisbaixos na derrota
+  const destaques = useMemo(
+    () => [...r.desempenhos].filter((d) => d.time === lado).sort((a, b) => b.nota - a.nota).slice(0, 3),
+    [r.desempenhos, lado],
+  )
+  const jeitoDoTime = clima === 'vitoria' ? 'comemorando' : clima === 'empate' ? 'parado' : 'triste'
+  const craquePerdeu = mvp !== null && r.vencedor !== null && r.vencedor !== mvp.time
   const fundo = {
     vitoria: 'border-ouro-escuro bg-[radial-gradient(circle_at_50%_0%,var(--color-ouro-vivo)_0%,transparent_70%)]',
     empate: 'border-sombra bg-painel-2',
@@ -224,6 +231,21 @@ export function PosJogo({ resultado, siglas, nomes, uniformes, lado, aoRevanche,
         >
           {venceu ? 'Vitória!' : r.vencedor === null ? 'Empate' : 'Derrota'}
         </p>
+        {destaques.length > 0 && (
+          <div className="mt-2 flex items-end justify-center gap-1" aria-label={clima === 'vitoria' ? 'Jogadores comemorando' : clima === 'empate' ? 'Jogadores de pé' : 'Jogadores cabisbaixos'}>
+            {destaques.map((d, i) => (
+              <BonecoPose
+                key={d.id}
+                uniforme={uniformes[lado]}
+                aparencia={sortearAparencia(criarRng(hashSeed('aparencia', d.id)))}
+                jeito={jeitoDoTime}
+                atraso={i * 170}
+                escala={2}
+                titulo={d.nome}
+              />
+            ))}
+          </div>
+        )}
         <div className="mx-auto mt-3 flex max-w-xl items-start justify-center gap-2 text-left">
           <span className="shrink-0">
             <RetratoTutor escala={1} />
@@ -241,7 +263,14 @@ export function PosJogo({ resultado, siglas, nomes, uniformes, lado, aoRevanche,
             </p>
             <span className="relative my-1 flex items-end justify-center">
               <span className="absolute inset-x-2 bottom-0 top-3 rounded-full bg-[radial-gradient(circle,var(--color-ouro-vivo)_0%,transparent_70%)] opacity-70" aria-hidden />
-              <BonecoPixel uniforme={uniformes[mvp.time]} aparencia={aparencia} escala={4} titulo={`${mvp.nome} comemorando`} className="relative" />
+              <BonecoPose
+                uniforme={uniformes[mvp.time]}
+                aparencia={aparencia}
+                jeito={craquePerdeu ? 'parado' : 'comemorando'}
+                escala={3}
+                titulo={craquePerdeu ? mvp.nome : `${mvp.nome} comemorando`}
+                className="relative"
+              />
             </span>
             <p className="font-texto text-[16px] font-extrabold">{mvp.nome}</p>
             <p className="titulo-pixel text-[34px] leading-none">{mvp.nota.toFixed(1)}</p>

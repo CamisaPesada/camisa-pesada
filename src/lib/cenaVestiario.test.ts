@@ -1,21 +1,38 @@
 import { describe, expect, it } from 'vitest'
+import type { Uniforme } from '../tipos/dominio'
 import { ALTURA_VESTIARIO, desenharVestiario, LARGURA_VESTIARIO, linhasDaFormacao } from './cenaVestiario'
 import { dicasDaEspera } from './dicasDeEspera'
 import { desenharRetratoDirigente, TAMANHO_RETRATO_ARQUETIPO } from './retratoArquetipo'
 
+const VERMELHO: Uniforme = { padrao: 'liso', cores: ['#b8302a', '#f0e8d8', '#1f1f2e'], gola: 'redonda', manga: 'curta', patrocinio: '' }
+
+/** Quantos pixels mudam entre duas cenas. */
+function diferencas(a: Uint8ClampedArray, b: Uint8ClampedArray): number {
+  let n = 0
+  for (let i = 0; i < a.length; i += 4) if (a[i] !== b[i] || a[i + 1] !== b[i + 1] || a[i + 2] !== b[i + 2]) n++
+  return n
+}
+
 describe('cena do vestiario', () => {
+  const base = desenharVestiario({ uniforme: VERMELHO, linhas: [4, 4, 2], placar: [0, 1] })
+
   it('pinta a tela inteira, sem buraco transparente', () => {
-    const px = desenharVestiario({ cores: ['#b8302a', '#f0e8d8', '#1f1f2e'], linhas: [4, 4, 2], placar: [0, 1] })
-    expect(px.length).toBe(LARGURA_VESTIARIO * ALTURA_VESTIARIO * 4)
-    for (let i = 3; i < px.length; i += 4) expect(px[i]).toBe(255)
+    expect(base.length).toBe(LARGURA_VESTIARIO * ALTURA_VESTIARIO * 4)
+    for (let i = 3; i < base.length; i += 4) expect(base[i]).toBe(255)
   })
 
-  it('os armarios mudam com as cores do clube e o quadro com o placar', () => {
-    const a = desenharVestiario({ cores: ['#b8302a', '#f0e8d8', '#1f1f2e'], linhas: [4, 4, 2], placar: [0, 1] })
-    const b = desenharVestiario({ cores: ['#2050c0', '#f0e8d8', '#1f1f2e'], linhas: [4, 4, 2], placar: [0, 1] })
-    const c = desenharVestiario({ cores: ['#b8302a', '#f0e8d8', '#1f1f2e'], linhas: [4, 4, 2], placar: [2, 0] })
-    expect(a).not.toEqual(b)
-    expect(a).not.toEqual(c)
+  it('a sala muda com as cores do uniforme, as camisas com o padrao e o quadro com o placar e a formacao', () => {
+    const azul = desenharVestiario({ uniforme: { ...VERMELHO, cores: ['#2050c0', '#f0e8d8', '#1f1f2e'] }, linhas: [4, 4, 2], placar: [0, 1] })
+    const listrado = desenharVestiario({ uniforme: { ...VERMELHO, padrao: 'listras_verticais' }, linhas: [4, 4, 2], placar: [0, 1] })
+    const ganhando = desenharVestiario({ uniforme: VERMELHO, linhas: [4, 4, 2], placar: [2, 0] })
+    const outraFormacao = desenharVestiario({ uniforme: VERMELHO, linhas: [3, 5, 2], placar: [0, 1] })
+    // parede, faixas, escudo e camisas: boa parte da tela
+    expect(diferencas(base, azul)).toBeGreaterThan(2000)
+    // so as camisas penduradas trocam
+    expect(diferencas(base, listrado)).toBeGreaterThan(30)
+    expect(diferencas(base, listrado)).toBeLessThan(diferencas(base, azul))
+    expect(diferencas(base, ganhando)).toBeGreaterThan(0)
+    expect(diferencas(base, outraFormacao)).toBeGreaterThan(0)
   })
 
   it('le a formacao do nome', () => {

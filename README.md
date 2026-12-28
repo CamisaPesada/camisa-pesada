@@ -123,4 +123,4 @@ vercel.json              Build e cabeçalhos de segurança da Vercel
 
 ## Créditos da arte
 
-- Boneco dos jogadores: "Football sprite (based on LPC set)" de asalinasci (www.vedoque.com), sobre os personagens LPC de Stephen Challener (Redshrike), MadMarcel e Matthew Krohn, licença [CC-BY-SA 3.0](https://creativecommons.org/licenses/by-sa/3.0/), via OpenGameArt. A cabeça careca, os cabelos e a troca de cores são do Camisa Pesada e seguem a mesma licença (detalhes em `ferramentas/boneco/LEIAME.md`).
+- Boneco dos jogadores: "Football sprite (based on LPC set)" de asalinasci (www.vedoque.com), sobre os personagens LPC de Stephen Challener (Redshrike), MadMarcel e Matthew Krohn, licença [CC-BY-SA 3.0](https://creativecommons.org/licenses/by-sa/3.0/), via OpenGameArt. As poses de frente (pós-jogo e vestiário) vêm dos modelos masculinos da "LPC Base Assets" de Stephen Challener (Redshrike), CC-BY-SA 3.0, via OpenGameArt. A cabeça careca, os cabelos, as poses vestidas e a troca de cores são do Camisa Pesada e seguem a mesma licença (detalhes em `ferramentas/boneco/LEIAME.md`).
