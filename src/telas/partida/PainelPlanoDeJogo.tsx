@@ -3,7 +3,7 @@
 //   Treino: o quanto o time sabe jogar o estilo e a formacao (estilo da casa)
 //   Ajuste: ao vivo, o custo de trocar o plano com a bola rolando
 // Duelo tatico com neblina: o plano do rival aparece aos poucos, peca por peca.
-import { Eye, EyeOff, Hourglass } from 'lucide-react'
+import { Dumbbell, Eye, EyeOff, Hourglass } from 'lucide-react'
 import { BONUS_ARQUETIPO } from '../../lib/arquetipos'
 import { BALANCEAMENTO_MOTOR } from '../../lib/motor/partida'
 import { dominioDoPlano, encaixeDoPlano, NOME_NIVEL_ENCAIXE, PECAS_LIDAS, pontosDoTreino, TREINO, type LeituraDoRival, type PecaLida, type TreinoTatico } from '../../lib/motor/planoDeJogo'
@@ -52,6 +52,29 @@ function textoDoTreino(estrategista: boolean): string {
   return `O Plano A treina a cada rodada: estilo e formação +${ganho}${estrategista ? ' (você é Estrategista)' : ''}; o resto cai ${TREINO.perda}. ${TREINO.teto} = ${no(TREINO.teto)} em tudo; ${TREINO.piso} = ${no(TREINO.piso)}.`
 }
 
+/** Selo do Plano A na Prancheta da Sede (pedido do dono em 2026-12-28: "nao encontro onde treinar"): sempre
+ *  aberto, diz que este plano e o treinado e como fica depois da proxima rodada. */
+function SeloDoTreino({ tatica, treino, estrategista }: { tatica: Tatica; treino: TreinoTatico | null; estrategista: boolean }) {
+  const ganho = TREINO.ganho * (estrategista ? BONUS_ARQUETIPO.ritmoEntrosamento : 1)
+  const estilo = treino?.estilos[tatica.estilo] ?? 50
+  const formacao = treino?.formacoes[tatica.formacao] ?? 50
+  const depois = (v: number) => Math.min(TREINO.teto, v + ganho)
+  return (
+    <div className="space-y-1 border-2 border-ouro-escuro bg-ouro/25 p-2 font-texto text-[13px]" data-teste="selo-treino">
+      <p className="flex items-center gap-1.5 font-extrabold">
+        <Dumbbell size={16} strokeWidth={2.5} /> Este é o plano que o time treina
+      </p>
+      <p>
+        A cada rodada, {NOME_ESTILO[tatica.estilo]} e o {tatica.formacao} sobem +{ganho}
+        {estrategista ? ' (Estrategista)' : ''}; os outros estilos e formações caem {TREINO.perda}. Para treinar outro estilo ou formação, troque aqui no Plano A e salve.
+      </p>
+      <p className="text-[12px]">
+        Depois da próxima rodada: {NOME_ESTILO[tatica.estilo]} {estilo} → <b>{depois(estilo)}</b> • {tatica.formacao} {formacao} → <b>{depois(formacao)}</b>
+      </p>
+    </div>
+  )
+}
+
 export function PainelPlanoDeJogo({ tatica, treino, ajuste, aoVivo, ehPlanoA, estrategista = false }: Props) {
   const enc = encaixeDoPlano(tatica)
   const ptsTreino = pontosDoTreino(treino, tatica)
@@ -65,6 +88,7 @@ export function PainelPlanoDeJogo({ tatica, treino, ajuste, aoVivo, ehPlanoA, es
           {sinal(total)}
         </span>
       </h3>
+      {ehPlanoA === true && <SeloDoTreino tatica={tatica} treino={treino} estrategista={estrategista} />}
       <div className="flex flex-wrap items-center gap-2 font-texto text-[13px]">
         <span className={`border-2 px-1.5 py-0.5 font-extrabold ${COR_NIVEL[enc.nivel]}`}>
           Encaixe {NOME_NIVEL_ENCAIXE[enc.nivel]} {enc.pontos !== 0 && `(${enc.pontos > 0 ? '+' : ''}${enc.pontos})`}
