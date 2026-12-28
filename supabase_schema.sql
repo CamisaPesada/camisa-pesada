@@ -3104,7 +3104,12 @@ begin
   update public.jogadores j set energia = c.energia, lesao_rodadas = c.lesao, suspenso_rodadas = c.suspenso, cartoes_amarelos = c.amarelos,
     jogos_no_clube = j.jogos_no_clube + case when c.entrou then 1 else 0 end,
     jogos_temporada = j.jogos_temporada + case when c.entrou then 1 else 0 end
-  from conta c where c.id = j.id;
+  from conta c where c.id = j.id
+    -- So regrava quem muda (teste de carga de 2026-12-28): antes os ~3.400 jogadores da liga (reservas ja
+    -- com 100 de energia e os elencos de fora, que nao jogam) eram regravados toda rodada e o fechamento
+    -- passava de 8 s no banco gratuito com 6 tecnicos. O resultado e o mesmo.
+    and (c.entrou or (j.energia, j.lesao_rodadas, j.suspenso_rodadas, j.cartoes_amarelos)
+                     is distinct from (c.energia, c.lesao, c.suspenso, c.amarelos));
 end;
 $$;
 
