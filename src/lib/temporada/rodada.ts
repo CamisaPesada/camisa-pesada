@@ -69,13 +69,24 @@ export function jogarIAxIA(
   // Final da Copa e Mundial em campo neutro: sem o bonus do mandante
   const r = jogoRapido([times[0], times[1]], partida.seed, campoNeutro(partida) ? 0 : bonusMandante([efeitoDaArquibancada(mandante.estadio.arquibancada)]))
   const nomes = new Map([...times[0].titulares, ...times[1].titulares].map((j) => [j.id, j.nome]))
-  // Volta do mata-mata empatada no placar somado: penaltis
-  const empatado = decisao?.penaltis && r.placar[0] + decisao.agregado[0] === r.placar[1] + decisao.agregado[1]
+  const empate = (p: readonly [number, number]) => !!decisao && p[0] + decisao.agregado[0] === p[1] + decisao.agregado[1]
+  const placar: [number, number] = [r.placar[0], r.placar[1]]
+  const golsDoJogo = [...r.gols]
+  // Jogo unico empatado: prorrogacao rapida (os gols dos primeiros 30' de um 2o jogo rapido, com a seed propria)
+  if (decisao?.prorrogacao && empate(placar)) {
+    const extra = jogoRapido([times[0], times[1]], hashSeed(partida.seed, 'prorrogacao'), campoNeutro(partida) ? 0 : bonusMandante([efeitoDaArquibancada(mandante.estadio.arquibancada)]))
+    for (const g of extra.gols.filter((x) => x.minuto <= MINUTOS_PRORROGACAO)) {
+      placar[g.time]++
+      golsDoJogo.push({ ...g, minuto: 90 + g.minuto })
+    }
+  }
+  // Ainda empatado (no jogo ou no placar somado da volta): penaltis
+  const empatado = decisao?.penaltis && empate(placar)
   return {
-    golsMandante: r.placar[0],
-    golsVisitante: r.placar[1],
+    golsMandante: placar[0],
+    golsVisitante: placar[1],
     penaltis: empatado ? penaltisDaIA(partida.seed, [times[0].titulares, times[1].titulares]) : null,
-    gols: r.gols.map((g) => ({ minuto: g.minuto, time: g.time, jogadorId: g.jogadorId, nome: nomes.get(g.jogadorId) ?? '', assistenciaId: g.assistenciaId })),
+    gols: golsDoJogo.map((g) => ({ minuto: g.minuto, time: g.time, jogadorId: g.jogadorId, nome: nomes.get(g.jogadorId) ?? '', assistenciaId: g.assistenciaId })),
     noturno: jogoNoturno(partida.seed, mandante),
     automatico: true,
     mvpNome: null,
@@ -85,6 +96,9 @@ export function jogarIAxIA(
     condicao: condicaoDoRapido(r, [...times[0].titulares, ...times[1].titulares].filter((j) => !j.id.startsWith('base-'))),
   }
 }
+
+/** Minutos da prorrogacao (2 x 15'). */
+const MINUTOS_PRORROGACAO = 30
 
 /** Numeros da disputa de penaltis rapida (IA x IA): chance de gol de cada cobranca. */
 export const PENALTIS_RAPIDOS = { base: 0.75, pesoBatedor: 1 / 200, pesoGoleiro: 1 / 250, minimo: 0.5, maximo: 0.92, cobrancas: 5, limite: 40 } as const
