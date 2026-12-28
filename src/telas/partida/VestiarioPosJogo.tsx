@@ -6,6 +6,7 @@ import { ALTURA_VESTIARIO, desenharVestiario, LARGURA_VESTIARIO, linhasDaFormaca
 import { useMemo, useState, type ReactNode } from 'react'
 import { BonecoPose } from '../../componentes/BonecoPose'
 import { sortearAparencia } from '../../lib/boneco'
+import { BarraDeComando } from './BarraDeComando'
 import { EFEITO_PRELECAO, NOME_PRELECAO, type Motor } from '../../lib/motor/partida'
 import type { Comando, Estatisticas, Lado, Prelecao, ResultadoPartida } from '../../lib/motor/tipos'
 import { criarRng, hashSeed } from '../../lib/prng'
@@ -115,6 +116,8 @@ export function Vestiario({ motor, lado, comandar, aoVoltar, aoAbrirTrocas, titu
       <button type="button" className="botao-pixel azul" onClick={aoAbrirTrocas}>
         <Shirt size={14} strokeWidth={3} /> Trocas e formação ({intervaloNormal ? 'não gastam parada' : 'prorrogação'})
       </button>
+      {/* Planos A/B/C no vestiario: a barra de baixo do campo some no intervalo (no intervalo a troca custa metade) */}
+      <BarraDeComando motor={motor} lado={lado} comandar={comandar} soPlanos />
       {intervaloNormal && (
         <fieldset>
           <legend className="font-texto text-[15px] font-extrabold">Preleção: o que você diz ao time?</legend>

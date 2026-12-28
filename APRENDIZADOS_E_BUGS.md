@@ -860,3 +860,8 @@
 * Sintoma: o tecnico fechava o jogo ao vivo e, ao entrar de novo, a partida comecava do 0' (dava para "jogar de novo" um jogo que estava perdendo).
 * Causa Raiz: a gravacao do jogo (passo + ordens) ficava no sessionStorage, que so sobrevive ao F5 da mesma aba; fechar a aba apagava. Alem disso o jogo refeito usava a Prancheta atual da Sede, entao mudar a escalacao com o jogo fechado refaria o jogo com outros jogadores.
 * Regra Preventiva: estado que decide resultado oficial fica no localStorage (ou no banco), nunca so na aba; o que monta o jogo (Prancheta) fica congelado junto com a gravacao (`lib/gravacaoDoJogo.ts`), e toda gravacao duravel tem hora e limpeza.
+
+### [2026-12-28] - Vestiario do jogo com um banco no meio que o prototipo aprovado nao tinha
+* Sintoma: o dono viu na Producao um banco com toalha flutuando no meio do corredor do vestiario, tampando a vista do tunel; o desenho aprovado tinha o corredor livre.
+* Causa Raiz: ao passar o prototipo (script de desenho) para o jogo, entrou um "banco do meio com a toalha do clube" para mostrar a cor do time, sem mostrar a imagem de novo ao dono.
+* Regra Preventiva: o que vai para o jogo e o prototipo aprovado; qualquer objeto novo num desenho aprovado e mudanca visual e precisa de imagem de antes/depois para o dono aprovar antes do envio.

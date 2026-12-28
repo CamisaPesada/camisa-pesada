@@ -36,6 +36,7 @@ import type { FichaAtributos } from '../../lib/atributos'
 import type { Clube, Jogador, Uniforme } from '../../tipos/dominio'
 import { DueloPenalti, RevelacaoPenalti } from './DueloPenalti'
 import { PainelTime, JanelaTrocas } from './PainelTime'
+import { BarraDeComando } from './BarraDeComando'
 import { LaboratorioTransmissao, type VisualLaboratorio } from './LaboratorioTransmissao'
 import { guardarRitmoDoLaboratorio, lerRitmoDoLaboratorio, type RitmoLaboratorio } from '../../lib/transmissao/ritmoLaboratorio'
 import { TransmissaoAoVivo } from './TransmissaoAoVivo'
@@ -743,6 +744,7 @@ export function AoVivo({ times, clubes, uniformes, ctx, chave, humano, aoSair, a
               />
             )}
           </TransmissaoAoVivo>
+          {!soAssistir && pendencia?.tipo !== 'vestiario' && estado.fase !== 'intervalo' && estado.fase !== 'penaltis' && estado.fase !== 'encerrada' && <BarraDeComando motor={motor} lado={humano} comandar={jogo.comandar} avisar={avisar} />}
           {ferramentasDeTeste && (
             <LaboratorioTransmissao
               visual={laboratorio}

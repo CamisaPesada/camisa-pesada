@@ -1,22 +1,16 @@
 // Painel lateral da partida: os 11 em campo (nota, energia, cartoes), postura rapida, planos A/B/C,
-// cartas de grito tatico e a janela de substituicao / formacao.
-import { ArrowRightLeft, ClipboardList, Hourglass, Megaphone, Repeat } from 'lucide-react'
+// janela de substituicao / formacao (planos e cartas de grito ficam embaixo do campo, BarraDeComando).
+import { ArrowRightLeft, ClipboardList, Hourglass, Repeat } from 'lucide-react'
 import { useState } from 'react'
 import { Modal } from '../../componentes/Modal'
-import { NOME_PLANO } from '../../lib/motor/amistoso'
-import { BALANCEAMENTO_MOTOR, EFEITO_CARTA, NOME_CARTA, forcaNaVaga, type EmCampoPublico, type Motor } from '../../lib/motor/partida'
-import { dominioDoPlano, pontosDoTreino } from '../../lib/motor/planoDeJogo'
-import { NOME_POSTURA, POSTURAS, type Tatica } from '../../lib/motor/tatica'
-
-const sinalPts = (n: number) => `${n > 0 ? '+' : n < 0 ? '−' : ''}${Math.abs(Math.round(n * 10) / 10).toString().replace('.', ',')}`
-import type { CartaTatica, Comando, JogadorPartida, Lado } from '../../lib/motor/tipos'
+import { BALANCEAMENTO_MOTOR, forcaNaVaga, type EmCampoPublico, type Motor } from '../../lib/motor/partida'
+import { NOME_POSTURA, POSTURAS } from '../../lib/motor/tatica'
+import type { Comando, JogadorPartida, Lado } from '../../lib/motor/tipos'
 import { LISTA_FORMACOES, type Formacao } from '../../lib/prancheta'
 import { som } from '../../lib/som'
 import { corEnergia, corNota } from './estilos'
 import { PranchetaAoVivo } from './PranchetaAoVivo'
 import { PosicaoComLado } from '../../componentes/SeloLado'
-
-const CARTAS: readonly CartaTatica[] = ['blitz', 'cera', 'chuveirinho', 'anular_craque']
 
 interface Props {
   motor: Motor
@@ -39,7 +33,7 @@ interface Props {
 }
 
 /** Custo de trocar o plano com a bola rolando (auditoria INV-01/02): o mesmo do motor (mudarTatica). */
-function AvisoDeCusto({ motor, lado }: { motor: Motor; lado: Lado }) {
+export function AvisoDeCusto({ motor, lado }: { motor: Motor; lado: Lado }) {
   const ajuste = motor.ajuste(lado)
   const C = BALANCEAMENTO_MOTOR.trocaDePlano
   if (ajuste)
@@ -54,8 +48,6 @@ function AvisoDeCusto({ motor, lado }: { motor: Motor; lado: Lado }) {
     </p>
   )
 }
-
-const mesmoPlano = (a: Tatica, b: Tatica) => a.formacao === b.formacao && a.estilo === b.estilo && a.linha === b.linha && a.marcacao === b.marcacao && a.foco === b.foco
 
 export function JanelaTrocas({ motor, lado, comandar, aberta, aoFechar, avisar }: { motor: Motor; lado: Lado; comandar: Props['comandar']; aberta: boolean; aoFechar: () => void; avisar: Props['avisar'] }) {
   const treino = motor.treino(lado)
@@ -168,15 +160,9 @@ export function PainelTime({ motor, lado, comandar, aoAbrirTrocas, avisar, emCam
   const [trocas, setTrocas] = useState(false)
   const [prancheta, setPrancheta] = useState(false)
   const tatica = motor.tatica(lado)
-  const planos = motor.planos(lado)
-  const treino = motor.treino(lado)
-  const [planoPedido, setPlanoPedido] = useState<number | null>(null)
   // A lista segue a transmissao (o cartao e a nota aparecem quando o lance chega neles)
   const emCampo = emCampoVisivel ?? motor.emCampo(lado)
   const fase = motor.estado().fase
-  const rolando = fase === 'primeiro_tempo' || fase === 'segundo_tempo' || fase === 'prorrogacao_1' || fase === 'prorrogacao_2'
-  const ativas = motor.cartasAtivas(lado)
-  const minuto = motor.estado().minuto
   const abrir = (v: boolean) => {
     setTrocas(v)
     aoAbrirTrocas(v)
@@ -184,13 +170,6 @@ export function PainelTime({ motor, lado, comandar, aoAbrirTrocas, avisar, emCam
   const abrirPrancheta = (v: boolean) => {
     setPrancheta(v)
     aoAbrirTrocas(v)
-  }
-  const usarCarta = (c: CartaTatica) => {
-    const motivo = comandar({ tipo: 'carta', time: lado, carta: c })
-    if (motivo) {
-      som.erro()
-      avisar(motivo)
-    } else som.confirmar()
   }
   return (
     <aside className="caixa-rpg space-y-3" aria-label="Seu time em campo">
@@ -267,86 +246,9 @@ export function PainelTime({ motor, lado, comandar, aoAbrirTrocas, avisar, emCam
         </div>
       </div>
 
-      <div>
-        <h3 className="font-texto text-[14px] font-extrabold">Planos da prancheta</h3>
-        <div className="mt-1 flex flex-wrap gap-1">
-          {NOME_PLANO.map((n, i) => {
-            const p = planos[i]
-            if (!p) return null
-            const ativo = mesmoPlano(p, tatica)
-            const pts = pontosDoTreino(treino, p)
-            return (
-              <button
-                key={n}
-                type="button"
-                aria-pressed={ativo}
-                title={treino ? `Domínio ${dominioDoPlano(treino, p)}/100 (${sinalPts(pts)} em tudo)` : undefined}
-                className={`botao-pixel !px-2 !py-1 !text-[12px] ${ativo ? 'verde' : 'fantasma'}`}
-                onClick={() => {
-                  if (ativo || somenteLeitura) return
-                  // Com a bola rolando a troca custa: confirma antes (no intervalo e antes do apito vai direto)
-                  if (rolando) setPlanoPedido(i)
-                  else comandar({ tipo: 'plano', time: lado, plano: i })
-                }}
-              >
-                {n}
-                {treino && <span className="ml-1 font-texto text-[11px] opacity-80">{sinalPts(pts)}</span>}
-              </button>
-            )
-          })}
-        </div>
-        {planoPedido !== null && planos[planoPedido] && (
-          <div className="mt-1 space-y-1 border-2 border-sombra bg-papel p-2 font-texto text-[12px]" role="alertdialog" aria-label="Confirmar troca de plano">
-            <p>
-              Trocar para o <b>{NOME_PLANO[planoPedido]}</b> ({planos[planoPedido].formacao})? O time fica <b>−{BALANCEAMENTO_MOTOR.trocaDePlano.pontos} em tudo por {BALANCEAMENTO_MOTOR.trocaDePlano.minutos}'</b>
-              {treino ? <> e joga com o treino do plano: <b>{sinalPts(pontosDoTreino(treino, planos[planoPedido]))}</b> (o Plano A é o mais treinado).</> : '.'}
-            </p>
-            <div className="flex gap-1">
-              <button
-                type="button"
-                className="botao-pixel verde !px-2 !py-1 !text-[12px]"
-                onClick={() => {
-                  comandar({ tipo: 'plano', time: lado, plano: planoPedido })
-                  setPlanoPedido(null)
-                }}
-              >
-                Trocar
-              </button>
-              <button type="button" className="botao-pixel fantasma !px-2 !py-1 !text-[12px]" onClick={() => setPlanoPedido(null)}>
-                Cancelar
-              </button>
-            </div>
-          </div>
-        )}
-        <p className="mt-1 font-texto text-[12px] text-apagado">
-          Agora: {tatica.formacao} • {NOME_POSTURA[tatica.postura]}
-        </p>
-        <AvisoDeCusto motor={motor} lado={lado} />
-      </div>
-
-      <div>
-        <h3 className="flex items-center gap-1 font-texto text-[14px] font-extrabold">
-          <Megaphone size={14} /> Cartas de grito ({motor.cargasRestantes(lado)}/3 neste tempo)
-        </h3>
-        <div className="mt-1 grid grid-cols-2 gap-1">
-          {CARTAS.map((c) => {
-            const ativa = ativas.find((a) => a.carta === c)
-            return (
-              <button
-                key={c}
-                type="button"
-                className={`flex min-h-[54px] flex-col items-start border-4 p-1 text-left font-texto text-[12px] leading-tight ${ativa ? 'border-ouro-vivo bg-ouro-vivo text-sombra' : 'border-sombra bg-painel-2'}`}
-                title={EFEITO_CARTA[c]}
-                disabled={!rolando || !!ativa || motor.cargasRestantes(lado) <= 0}
-                onClick={() => usarCarta(c)}
-              >
-                <span className="font-extrabold">{NOME_CARTA[c]}</span>
-                <span>{ativa ? `Valendo: ${Math.max(0, ativa.ate - minuto + 1)}'` : 'Usar'}</span>
-              </button>
-            )
-          })}
-        </div>
-      </div>
+      <p className="font-texto text-[12px] text-apagado">
+        Agora: {tatica.formacao} • {NOME_POSTURA[tatica.postura]}. Planos e cartas de grito ficam embaixo do campo.
+      </p>
       <JanelaTrocas motor={motor} lado={lado} comandar={comandar} aberta={trocas} aoFechar={() => abrir(false)} avisar={avisar} />
       {fichas && <PranchetaAoVivo motor={motor} lado={lado} fichas={fichas} comandar={comandar} avisar={avisar} aberta={prancheta} aoFechar={() => abrirPrancheta(false)} olheiro={olheiro} semVirada={semVirada} />}
         </>
