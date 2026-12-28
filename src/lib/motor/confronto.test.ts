@@ -74,15 +74,22 @@ describe('todos contra todos em campo (revisao de 2026-12-25)', () => {
     ['toque 4-2-3-1', plano({ formacao: '4-2-3-1', estilo: 'posse', marcacao: 'leve', foco: 'centro' })],
     ['posse 3-5-2', plano({ formacao: '3-5-2', estilo: 'posse', foco: 'centro' })],
   ]
-  // 400 jogos por confronto: com 100 a sorte decide quem vence quem
-  const JOGOS = 400
+  // 1000 jogos por confronto: com 100 a sorte decide quem vence quem, e com 400 o erro (~0,12 ponto) ainda
+  // engana (Forma A, 2026-12-26: toque x direto deu +0,04 em 400 jogos e -0,19 em 6.000, igual ao ritmo antigo)
+  const JOGOS = 1000
   const time = (sigla: string, t: Tatica) => ({ ...timeDeTeste(sigla, 65, { tatica: t }), treino: treinoDaIA(t) })
-  /** Pontos por jogo de a menos os de b, metade em casa e metade fora. */
+  /**
+   * Pontos por jogo de a menos os de b, metade em casa e metade fora, com elencos variados que trocam de lado
+   * (com o mesmo par de elencos, a diferenca entre eles se mistura com a do plano).
+   */
   function saldo(a: Tatica, b: Tatica, semente: number) {
     let s = 0
     for (let i = 0; i < JOGOS; i++) {
       const casa = i % 2 === 0
-      const r = simularPartida(casa ? [time('AAA', a), time('BBB', b)] : [time('BBB', b), time('AAA', a)], contextoDeTeste(semente + i * 7))
+      const e1 = `E${String.fromCharCode(65 + (i % 8))}E`
+      const e2 = `F${String.fromCharCode(65 + ((i * 3 + 1) % 8))}F`
+      const [ea, eb] = Math.floor(i / 2) % 2 === 0 ? [e1, e2] : [e2, e1]
+      const r = simularPartida(casa ? [time(ea, a), time(eb, b)] : [time(eb, b), time(ea, a)], contextoDeTeste(semente + i * 7))
       const eu = casa ? 0 : 1
       s += r.vencedor === null ? 0 : r.vencedor === eu ? 3 : -3
     }
@@ -99,5 +106,5 @@ describe('todos contra todos em campo (revisao de 2026-12-25)', () => {
       }
     const resumo = PLANOS.map(([nome], i) => `${nome}: ${tabela[i].map((v) => v.toFixed(2)).join(' ')}`).join(' | ')
     for (let i = 0; i < n; i++) expect(Math.min(...tabela[i].filter((_, j) => j !== i)), `${PLANOS[i][0]} | ${resumo}`).toBeLessThan(-0.1)
-  }, 300_000)
+  }, 900_000)
 })

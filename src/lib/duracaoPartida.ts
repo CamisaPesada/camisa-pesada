@@ -39,8 +39,11 @@ export const duracaoNoConfig = (d: DuracaoPartida): DuracaoPartida => lerDuracao
 export const RITMO_DA_LIGA = {
   /** Minutos de jogo que a conta espera (90 + acrescimos medios). */
   minutosDoJogo: 94,
-  /** Segundos de tela por minuto de jogo no ritmo 1x antes de medir o proprio jogo (medido: 11 a 13 s). */
-  segundos1xPorMinuto: 12,
+  /**
+   * Segundos de tela por minuto de jogo no ritmo 1x antes de medir o proprio jogo. No ritmo antigo (1 lance
+   * por minuto) o medido era 11 a 13 s; na Forma A (1 lance a cada 2 minutos) e ~7,7 s (coreografia.test.ts).
+   */
+  segundos1xPorMinuto: 8,
   /** A partir de quantos minutos jogados a media do proprio jogo substitui o valor medido. */
   minutosParaMedir: 5,
   /** Nunca mais lento que isto nem mais rapido (atrasado demais, o jogo acaba um pouco depois do alvo). */
@@ -76,3 +79,13 @@ export function ritmoDaLiga(relogio: RelogioDaLiga, minuto: number): number {
 
 /** Texto curto para a tela ("3 min"). */
 export const rotuloDuracao = (minutos: number): string => `${minutos} min`
+
+/**
+ * Minutos por passo do motor de um jogo ao vivo gravado no navegador (F5). Jogo que ja andou e foi gravado
+ * antes da Forma A (gravacao sem o ritmo) termina no ritmo antigo, 1 minuto por passo, para o F5 refazer o
+ * mesmo jogo; o resto usa o ritmo pedido (Laboratorio) ou a Forma A, 2 minutos por passo.
+ */
+export function minutosPorPassoDoJogo(gravado: { passo: number; passoMinutos?: 1 | 2 }, pedido?: 1 | 2): 1 | 2 {
+  if (gravado.passo > 0) return gravado.passoMinutos ?? 1
+  return pedido ?? 2
+}

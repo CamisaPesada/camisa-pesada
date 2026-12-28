@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { DURACAO_PADRAO, lerDuracao, RITMO_DA_LIGA, ritmoDaLiga, type RelogioDaLiga } from './duracaoPartida'
+import { DURACAO_PADRAO, lerDuracao, RITMO_DA_LIGA, ritmoDaLiga, type RelogioDaLiga, minutosPorPassoDoJogo } from './duracaoPartida'
 
 describe('duracao da partida na liga', () => {
   it('le a duracao do config e cai no padrao fora dos limites', () => {
@@ -41,5 +41,15 @@ describe('duracao da partida na liga', () => {
       }
       expect(Math.abs(relogio.decorrido - relogio.alvo) / relogio.alvo, `alvo ${alvoMin} min: ${relogio.decorrido.toFixed(0)} s`).toBeLessThan(0.06)
     }
+  })
+})
+
+describe('ritmo do motor de um jogo gravado (F5)', () => {
+  it('jogo novo na Forma A; gravado antes dela termina no ritmo antigo; gravado depois continua no seu', () => {
+    expect(minutosPorPassoDoJogo({ passo: 0 })).toBe(2)
+    expect(minutosPorPassoDoJogo({ passo: 0 }, 1)).toBe(1)
+    expect(minutosPorPassoDoJogo({ passo: 37 })).toBe(1)
+    expect(minutosPorPassoDoJogo({ passo: 37, passoMinutos: 2 })).toBe(2)
+    expect(minutosPorPassoDoJogo({ passo: 37, passoMinutos: 1 }, 2)).toBe(1)
   })
 })
