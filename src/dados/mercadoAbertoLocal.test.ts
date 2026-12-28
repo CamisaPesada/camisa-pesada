@@ -48,6 +48,9 @@ describe('regras do mercado aberto', () => {
     expect(trocaValida([], [], 0)).toBe(false)
     expect(trocaValida(['a'], ['a'], 0)).toBe(false)
     expect(trocaValida(['a'], [], -5 * M)).toBe(true)
+    // Auditoria E5: ate 2,5x o Preco Base dos jogadores envolvidos
+    expect(trocaValida(['a'], [], 5 * M, 2 * M)).toBe(true)
+    expect(trocaValida(['a'], [], -5_050_000, 2 * M)).toBe(false)
   })
   it('peneira: 3 jovens deterministicos na faixa do nivel', () => {
     const cartas = cartasDaPeneira(7, 1, 'dan', 'elite')

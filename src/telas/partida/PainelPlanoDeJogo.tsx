@@ -4,9 +4,11 @@
 //   Ajuste: ao vivo, o custo de trocar o plano com a bola rolando
 // Duelo tatico com neblina: o plano do rival aparece aos poucos, peca por peca.
 import { Eye, EyeOff, Hourglass } from 'lucide-react'
+import { BONUS_ARQUETIPO } from '../../lib/arquetipos'
 import { BALANCEAMENTO_MOTOR } from '../../lib/motor/partida'
-import { dominioDoPlano, encaixeDoPlano, NOME_NIVEL_ENCAIXE, PECAS_LIDAS, pontosDoTreino, type LeituraDoRival, type PecaLida, type TreinoTatico } from '../../lib/motor/planoDeJogo'
-import { lerConfronto, NOME_ESTILO, NOME_FOCO, NOME_LINHA, NOME_MARCACAO, NOME_POSTURA, type Tatica } from '../../lib/motor/tatica'
+import { dominioDoPlano, encaixeDoPlano, NOME_NIVEL_ENCAIXE, PECAS_LIDAS, pontosDoTreino, TREINO, type LeituraDoRival, type PecaLida, type TreinoTatico } from '../../lib/motor/planoDeJogo'
+import { LISTA_FORMACOES } from '../../lib/prancheta'
+import { ESTILOS, lerConfronto, NOME_ESTILO, NOME_FOCO, NOME_LINHA, NOME_MARCACAO, NOME_POSTURA, type Tatica } from '../../lib/motor/tatica'
 
 const COR_NIVEL = {
   otimo: 'border-gramado-escuro bg-gramado-vivo/20 text-gramado-escuro',
@@ -39,9 +41,18 @@ interface Props {
   aoVivo?: boolean
   /** Prancheta da Sede: o plano mostrado e o A (o que o time treina). */
   ehPlanoA?: boolean
+  /** O Estrategista treina o Plano A 2x mais rapido. */
+  estrategista?: boolean
 }
 
-export function PainelPlanoDeJogo({ tatica, treino, ajuste, aoVivo, ehPlanoA }: Props) {
+/** Regra do estilo da casa em numeros (auditoria INV-04), a mesma de treinarNaRodada. */
+function textoDoTreino(estrategista: boolean): string {
+  const ganho = TREINO.ganho * (estrategista ? BONUS_ARQUETIPO.ritmoEntrosamento : 1)
+  const no = (v: number) => sinal(((v - 50) / 10) * TREINO.pontosPorDez)
+  return `O Plano A treina a cada rodada: estilo e formação +${ganho}${estrategista ? ' (você é Estrategista)' : ''}; o resto cai ${TREINO.perda}. ${TREINO.teto} = ${no(TREINO.teto)} em tudo; ${TREINO.piso} = ${no(TREINO.piso)}.`
+}
+
+export function PainelPlanoDeJogo({ tatica, treino, ajuste, aoVivo, ehPlanoA, estrategista = false }: Props) {
   const enc = encaixeDoPlano(tatica)
   const ptsTreino = pontosDoTreino(treino, tatica)
   const total = enc.pontos + ptsTreino - (ajuste?.pontos ?? 0)
@@ -81,11 +92,22 @@ export function PainelPlanoDeJogo({ tatica, treino, ajuste, aoVivo, ehPlanoA }: 
             <Barra rotulo={NOME_ESTILO[tatica.estilo]} valor={treino.estilos[tatica.estilo]} />
             <Barra rotulo={`Formação ${tatica.formacao}`} valor={treino.formacoes[tatica.formacao]} />
             <p className="font-texto text-[12px] text-apagado">
-              Domínio {dominioDoPlano(treino, tatica)}/100. A cada rodada o time treina o estilo e a formação do Plano A (sobem) e esquece um pouco o resto (caem). Mudar o estilo da casa custa tempo.
+              Domínio {dominioDoPlano(treino, tatica)}/100. {textoDoTreino(estrategista)}
             </p>
+            <details className="font-texto text-[12px]">
+              <summary className="cursor-pointer font-extrabold">Treino de todos os estilos e formações</summary>
+              <div className="mt-1 space-y-0.5">
+                {ESTILOS.map((e) => (
+                  <Barra key={e} rotulo={NOME_ESTILO[e]} valor={treino.estilos[e]} />
+                ))}
+                {LISTA_FORMACOES.map((f) => (
+                  <Barra key={f} rotulo={`Formação ${f}`} valor={treino.formacoes[f]} />
+                ))}
+              </div>
+            </details>
           </>
         ) : (
-          <p className="font-texto text-[12px] text-apagado">Sem histórico de treino ainda: tudo em 50. A cada rodada o time treina o Plano A da Prancheta.</p>
+          <p className="font-texto text-[12px] text-apagado">Sem histórico de treino ainda: tudo em 50. {textoDoTreino(estrategista)}</p>
         )}
         {ehPlanoA === false && <p className="font-texto text-[12px] text-ouro">Só o Plano A é treinado. Os Planos B e C usam o que o time já sabe.</p>}
       </div>

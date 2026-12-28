@@ -10,6 +10,7 @@ import { useJogo } from '../../contexto/useJogo'
 import { formatarDinheiro, formatarDinheiroCompleto } from '../../lib/formatacao'
 import type { ReactNode } from 'react'
 import type { ClubeDaLiga, LigaResumo } from '../../tipos/dominio'
+import { ENTROSAMENTO } from '../../lib/temporada/entrosamento'
 
 interface Props {
   clube: ClubeDaLiga
@@ -17,6 +18,12 @@ interface Props {
   posicao: number | null
   /** Sininho dos avisos (so com o campeonato andando). */
   sininho?: ReactNode
+}
+
+function textoEntrosamento(e: number): string {
+  const pts = (e - 50) / 10
+  const E = ENTROSAMENTO
+  return `Entrosamento ${e}/${E.teto} (${pts > 0 ? '+' : pts < 0 ? '−' : ''}${String(Math.abs(pts)).replace('.', ',')} em tudo em campo). Sobe +${E.porJogo} por rodada jogada; cada reforço que chega tira ${E.porChegada} (até ${E.chegadasQueContam} por rodada).`
 }
 
 function textoMoral(moral: number): string {
@@ -66,6 +73,15 @@ export function BarraSuperior({ clube, liga, posicao, sininho }: Props) {
               <BarraPixel valor={clube.moral} largura={96} />
             </span>
           </Dica>
+          {/* Entrosamento (auditoria INV-05): vale de -3 a +4 em tudo e cai a cada reforco */}
+          {liga.status !== 'lobby' && liga.status !== 'mercado' && (
+            <Dica texto={textoEntrosamento(clube.entrosamento)}>
+              <span className="flex items-center gap-2">
+                <span className="titulo-pixel text-[20px] text-apagado">ENTROS.</span>
+                <BarraPixel valor={clube.entrosamento} largura={72} />
+              </span>
+            </Dica>
+          )}
           {sininho}
           <button type="button" className="botao-pixel azul !px-2 !py-1" onClick={abrirManual} aria-label="Manual do Cartola" title="Manual do Cartola">
             <HelpCircle size={16} strokeWidth={3} />

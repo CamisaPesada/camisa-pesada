@@ -49,6 +49,9 @@ export type MensagemDaMesa =
   | { v: 1; tipo: 'frase'; id: FraseId; clubeId: string; perfilId: string }
   /** Gol que apareceu na tela de quem esta jogando (placar mandante x visitante depois do gol). */
   | { v: 1; tipo: 'gol'; partidaId: string; placar: [number, number]; lado: 0 | 1; minuto: number; jogadorId: string | null; perfilId: string }
+  /** "Olhe o sininho" (auditoria SOC-03): o clube recebeu ou teve resposta de uma troca; quem recebe so pergunta
+   *  de novo ao banco (nada do que chega pelo canal vira aviso por si). */
+  | { v: 1; tipo: 'cutucar'; clubeId: string; perfilId: string }
 
 const texto = (v: unknown, max = 80): v is string => typeof v === 'string' && v.length > 0 && v.length <= max
 const inteiro = (v: unknown, min: number, max: number): v is number => typeof v === 'number' && Number.isInteger(v) && v >= min && v <= max
@@ -70,6 +73,7 @@ export function lerMensagemDaMesa(bruta: unknown): MensagemDaMesa | null {
     if (!inteiro(m.minuto, 0, 130) || !(m.lado === 0 || m.lado === 1) || !(m.jogadorId === null || texto(m.jogadorId))) return null
     return { v: 1, tipo: 'gol', partidaId: m.partidaId, placar: [p[0], p[1]], lado: m.lado, minuto: m.minuto, jogadorId: m.jogadorId, perfilId: m.perfilId }
   }
+  if (m.tipo === 'cutucar' && texto(m.clubeId)) return { v: 1, tipo: 'cutucar', clubeId: m.clubeId, perfilId: m.perfilId }
   return null
 }
 

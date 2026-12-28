@@ -45,7 +45,9 @@ describe('negociacao no Mercado Aberto', () => {
     const base = { precoBase: 10_000_000, situacao: 'normal' as const, momento: 101, lesaoRodadas: 0, pechincha: null, arquetipo: null }
     expect(pedidoDaIA(base)).toBe(13_500_000)
     expect(pedidoDaIA({ ...base, lesaoRodadas: 2 })).toBe(10_800_000) // -20%
-    expect(pedidoDaIA({ ...base, pechincha: 88 })).toBe(11_900_000)
+    // A pechincha de mestre (-12%) para no piso escondido: o minimo do pedido sem ela (13,5M - 7%; auditoria E1)
+    expect(pedidoDaIA({ ...base, pechincha: 88 })).toBe(12_550_000)
+    expect(pedidoDaIA({ ...base, pechincha: 95 })).toBe(12_850_000)
     expect(pedidoDaIA({ ...base, arquetipo: 'negociador' })).toBe(12_850_000)
     expect(pedidoDaIA({ ...base, precoBase: 50_000, situacao: 'sobra', momento: 90 })).toBe(50_000)
   })

@@ -54,8 +54,8 @@ export const REGRAS_PRECO = {
     [23, 70],
     [28, 100],
     [30, 110],
-    [32, 120],
-    [99, 135],
+    // 31+ 115% (auditoria E2, 2026-12-28: antes 31-32 120% e 33+ 135%, e o time de veteranos quebrava o caixa)
+    [99, 115],
   ] as ReadonlyArray<readonly [number, number]>,
   /** Salario: % pela reputacao (indice = estrelas). */
   salarioReputacao: [0, 100, 105, 125, 160, 200] as readonly number[],

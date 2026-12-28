@@ -118,6 +118,43 @@ select teste.afirmar((select public.proposta_ia_contra((select p.id from public.
 select teste.afirmar((select public.proposta_ia_contra((select p.id from public.propostas_ia p where p.jogador_id = (select id from cz where n = 2)), 2600000) = 'desiste'), 'Acima de 125% a IA desiste');
 select teste.afirmar((select clube_id = (select id from cc where sigla = 'GIL') from public.jogadores where id = (select id from cz where n = 2)), 'Desistiu: o jogador fica');
 
+-- Auditoria E1: a contraproposta nunca passa de 110% do Preco Base (aqui o Preco Base e metade da proposta)
+reset role;
+create temporary table cv as
+select j.id, j.nome, row_number() over (order by j.nome) as n from public.jogadores j
+where j.clube_id = (select id from cc where sigla = 'GIL') and j.posicao = 'GOL' order by j.nome;
+grant select on cv to authenticated;
+update public.clubes set caixa = 500000000 where id = (select id from cc where sigla = 'RBA');
+-- (34 anos: o veterano pode sair mesmo com o gol no minimo)
+update public.jogadores set preco_base = 1000000, idade = 34 where id = (select id from cv where n = 1);
+insert into public.propostas_ia (liga_id, temporada, rodada, jogador_id, jogador_nome, posicao, overall, clube_id, comprador_id, valor)
+select l.id, 1, 1, j.id, j.nome, j.posicao, j.overall, j.clube_id, (select id from cc where sigla = 'RBA'), 2000000
+from public.ligas l join public.jogadores j on j.liga_id = l.id where l.codigo = 'CONT11' and j.id = (select id from cv where n = 1);
+set role authenticated;
+select teste.como('00000000-0000-0000-0000-000000000201');
+select teste.afirmar((select public.proposta_ia_contra((select p.id from public.propostas_ia p where p.jogador_id = (select id from cv where n = 1) and p.status = 'aberta'), 2100000) = 'desiste'),
+  'Acima de 110% do Preco Base a IA desiste, mesmo dentro dos 105%');
+
+-- Auditoria E3: com o elenco no minimo da posicao, so o veterano de 33+ pode sair, e um garoto da base sobe na vaga
+reset role;
+update public.jogadores set clube_id = (select id from cc where sigla = 'RBC') where id in (select id from cv where n > 2);
+update public.jogadores set idade = 34 where id = (select id from cv where n = 1);
+update public.jogadores set idade = 25 where id = (select id from cv where n = 2);
+insert into public.propostas_ia (liga_id, temporada, rodada, jogador_id, jogador_nome, posicao, overall, clube_id, comprador_id, valor)
+select l.id, 1, 1, j.id, j.nome, j.posicao, j.overall, j.clube_id, (select id from cc where sigla = 'RBA'), 900000
+from public.ligas l join public.jogadores j on j.liga_id = l.id where l.codigo = 'CONT11' and j.id in (select id from cv where n <= 2);
+set role authenticated;
+select teste.como('00000000-0000-0000-0000-000000000201');
+select teste.esperar_erro($$select public.proposta_ia_responder((select p.id from public.propostas_ia p where p.jogador_id = (select id from cv where n = 2) and p.status = 'aberta'), true)$$, 'abaixo de 18 ou sem o mínimo');
+select public.proposta_ia_responder((select p.id from public.propostas_ia p where p.jogador_id = (select id from cv where n = 1) and p.status = 'aberta'), true);
+reset role;
+select teste.afirmar((select clube_id = (select id from cc where sigla = 'RBA') from public.jogadores where id = (select id from cv where n = 1)), 'O veterano foi vendido');
+select teste.afirmar((select count(*) = 2 and bool_or(origem = 'base' and idade between 17 and 18) from public.jogadores
+  where clube_id = (select id from cc where sigla = 'GIL') and posicao = 'GOL'), 'Um garoto da base sobe no gol');
+update public.jogadores set clube_id = (select id from cc where sigla = 'GIL') where id in (select id from cv where n > 2);
+set role authenticated;
+select teste.como('00000000-0000-0000-0000-000000000201');
+
 -- 6. Expira na rodada seguinte
 reset role;
 insert into public.propostas_ia (liga_id, temporada, rodada, jogador_id, jogador_nome, posicao, overall, clube_id, comprador_id, valor)

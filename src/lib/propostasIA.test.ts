@@ -11,7 +11,7 @@ const compradores: CompradorProposta[] = [
 ]
 
 describe('propostas da IA', () => {
-  it('chegam em cerca de 1 a cada 3 rodadas, entre 90% e 130% do Preco Base, nunca pelo lesionado', () => {
+  it('chegam em cerca de 1 a cada 3 rodadas, entre 90% e 110% do Preco Base, nunca pelo lesionado', () => {
     let propostas = 0
     const rodadas = 900
     for (let r = 1; r <= rodadas; r++) {
@@ -54,11 +54,23 @@ describe('propostas da IA', () => {
     }
   })
 
+  it('no elenco minimo so o veterano de 33+ recebe proposta (o tecnico repoe com um garoto da base)', () => {
+    const minimo: CandidatoProposta[] = (['GOL', 'GOL', 'ZAG', 'ZAG', 'ZAG', 'LAT', 'LAT', 'VOL', 'VOL', 'MEI', 'MEI', 'ATA', 'ATA', 'MEI', 'ATA', 'ZAG', 'VOL', 'LAT'] as Posicao[]).map((posicao, i) => ({ ...elenco()[i], lesionado: false, posicao, idade: i === 4 ? 34 : 25 }))
+    const alvos = new Set<string>()
+    for (let r = 1; r <= 90; r++) {
+      const p = propostaDaRodada(3, 1, r, { id: 'meu', divisao: 'C', elenco: minimo }, compradores)
+      if (p) alvos.add(p.jogadorId)
+    }
+    expect([...alvos]).toEqual([minimo[4].id])
+  })
+
   it('contraproposta: aceita ate o teto escondido (105% a 125%) e com caixa', () => {
     for (let i = 0; i < 200; i++) {
-      const teto = tetoDaContraproposta(9, `p${i}`, 10_000_000)
+      const teto = tetoDaContraproposta(9, `p${i}`, 10_000_000, 100_000_000)
       expect(teto).toBeGreaterThanOrEqual(10_500_000)
       expect(teto).toBeLessThanOrEqual(12_500_000)
+      // Nunca acima de 110% do Preco Base (auditoria E1)
+      expect(tetoDaContraproposta(9, `p${i}`, 10_000_000, 10_000_000)).toBeLessThanOrEqual(11_000_000)
     }
     expect(responderContraproposta(11_000_000, 11_500_000, 20_000_000)).toBe('aceita')
     expect(responderContraproposta(12_000_000, 11_500_000, 20_000_000)).toBe('desiste')

@@ -8,6 +8,9 @@ describe('resenha ao vivo', () => {
     expect(lerMensagemDaMesa({ ...base, tipo: 'reacao', id: 'risada' })).toEqual({ ...base, tipo: 'reacao', id: 'risada' })
     expect(lerMensagemDaMesa({ ...base, tipo: 'frase', id: 'fregues' })).toEqual({ ...base, tipo: 'frase', id: 'fregues' })
     expect(textoDaFrase('fregues')).toBe('Freguês!')
+    // Cutucar o sininho (troca): so o clube e quem mandou, nada de texto
+    expect(lerMensagemDaMesa({ ...base, tipo: 'cutucar', texto: 'oi' })).toEqual({ ...base, tipo: 'cutucar' })
+    expect(lerMensagemDaMesa({ v: 1, perfilId: 'p1', tipo: 'cutucar' })).toBeNull()
     // Frase ou reacao fora da lista, texto livre, versao errada, lixo
     expect(lerMensagemDaMesa({ ...base, tipo: 'frase', id: 'xingamento' })).toBeNull()
     expect(lerMensagemDaMesa({ ...base, tipo: 'frase', id: 'fregues', texto: 'qualquer coisa' })).toEqual({ ...base, tipo: 'frase', id: 'fregues' })

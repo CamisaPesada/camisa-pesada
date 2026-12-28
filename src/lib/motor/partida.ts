@@ -264,6 +264,8 @@ export interface Motor {
   emCampo(time: Lado): ReadonlyArray<Readonly<EmCampoPublico>>
   banco(time: Lado): readonly JogadorPartida[]
   tatica(time: Lado): Tatica
+  /** Os planos A, B e C da Prancheta com que o time entrou (para mostrar o dominio de cada um). */
+  planos(time: Lado): readonly Tatica[]
   /** O que o auxiliar deste time ja leu do plano do rival (neblina tatica). */
   leituraDoRival(time: Lado): LeituraDoRival
   /** Time se reorganizando depois de trocar o plano: pontos a menos em tudo e ate que minuto (null = nada). */
@@ -2303,6 +2305,7 @@ export function criarMotor(times: [TimePartida, TimePartida], ctx: ContextoParti
     emCampo: (l) => t[l].emCampo.filter((p) => !p.saiu).map(publico),
     banco: (l) => t[l].banco,
     tatica: (l) => t[l].tatica,
+    planos: (l) => t[l].base.planos.map((x) => lerTatica(x)),
     leituraDoRival: (l) => leituraDoRival(l),
     ajuste: (l) => {
       const a = ajusteAgora(l)

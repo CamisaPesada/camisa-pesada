@@ -3,7 +3,7 @@
 import { ehClubeDaLiga, serieDoClube, serieParaPreco } from '../lib/competicoes'
 import {
   exigenciaDaEstrela,
-  minimoAceito,
+  minimoNoMercadoAberto,
   MSG_NEGOCIACAO,
   precoNoMercadoAberto,
   REGRAS_NEGOCIACAO,
@@ -37,7 +37,8 @@ import { contarChegada } from '../lib/temporada/entrosamento'
 import { emLeilaoDivida, type LeilaoDividaLocal } from './leilaoDividaLocal'
 import { avisarClube, sincronizarContratos, type AvisoClube, type BaseContratosLocal } from './contratosLocal'
 import { contratoDepoisDaRenovacao, luvasDoContrato, respostaDaRenovacao } from '../lib/contratos'
-import { MSG_PROPOSTA_IA, responderContraproposta, tetoDaContraproposta, type PropostaIA, type RespostaDaContraproposta } from '../lib/propostasIA'
+import { MSG_PROPOSTA_IA, PROPOSTAS_IA, responderContraproposta, tetoDaContraproposta, type PropostaIA, type RespostaDaContraproposta } from '../lib/propostasIA'
+import { jovensDaBaseIA } from '../lib/temporada/virada'
 
 export interface PeneiraLocal extends PeneiraDoClube {
   ligaId: string
@@ -167,7 +168,9 @@ export function ofertarLocal(base: BaseMercadoAbertoLocal, jogadorId: string, of
   const conversa = lista.find(daRodada(liga, clube.id, j.id))
   const tentativas = conversa?.tentativas ?? 0
   const pedido = pedidoAgora(base, liga, j, clube)
-  const resposta = responderOferta({ pedido, minimo: minimoAceito(pedido, j.momento ?? 100), oferta, caixa: clube.caixa, tentativas })
+  const pechincha = conversa?.pechincha ?? null
+  const minimo = minimoNoMercadoAberto(j, base.jogadores.filter((x) => x.clubeId === j.clubeId), pechincha, clube.arquetipo)
+  const resposta = responderOferta({ pedido, minimo, oferta, caixa: clube.caixa, tentativas })
   if (resposta.resultado === 'fechada') return { ...resposta, tentativas }
   if (resposta.resultado === 'aceita') {
     fecharCompra(base, liga, j, clube, oferta, exige)
@@ -293,6 +296,8 @@ export function proporTrocaLocal(
   if (clube.id === para.id || !trocaValida(oferecidos, pedidos, dinheiro) || !oferecidos.every((id) => dele(id, clube.id)) || !pedidos.every((id) => dele(id, para.id))) {
     throw new Error(MSG.trocaInvalida)
   }
+  const valor = base.jogadores.filter((j) => oferecidos.includes(j.id) || pedidos.includes(j.id)).reduce((s, j) => s + j.precoBase, 0)
+  if (!trocaValida(oferecidos, pedidos, dinheiro, valor)) throw new Error(MSG.trocaDinheiroDemais)
   const lista = (base.propostasTroca ??= [])
   if (lista.filter((p) => p.deClubeId === clube.id && p.status === 'pendente').length >= REGRAS_MERCADO_ABERTO.maxPropostasPendentes) throw new Error(MSG.propostasDemais)
   const id = gerarId()
@@ -395,8 +400,23 @@ function propostaAberta(base: BaseMercadoAbertoLocal, propostaId: string, uid: s
   const liga = janela(base, p.ligaId, comecou)
   const j = base.jogadores.find((x) => x.id === p.jogadorId)
   if (!j || j.clubeId !== p.clubeId) throw new Error(MSG_PROPOSTA_IA.jogadorSaiu)
-  if (!elencoContinuaCompleto(posicoesDe(base, p.clubeId), [j.posicao])) throw new Error(MSG_PROPOSTA_IA.elencoIncompleto)
+  if (!elencoContinuaCompleto(posicoesDe(base, p.clubeId), [j.posicao]) && j.idade < PROPOSTAS_IA.idadeVeterano) throw new Error(MSG_PROPOSTA_IA.elencoIncompleto)
   return { p, j, liga }
+}
+
+/** Vende pela proposta; o veterano que sai do elenco minimo da a vaga a um garoto da base (auditoria E3). */
+function venderPelaProposta(base: BaseMercadoAbertoLocal, liga: Liga, p: PropostaIA, j: Jogador, compradorId: string, valor: number): void {
+  const repor = !elencoContinuaCompleto(posicoesDe(base, p.clubeId), [j.posicao])
+  transferir(base, liga, j, compradorId, valor, 'compra')
+  if (!repor) return
+  const clube = base.clubes.find((c) => c.id === p.clubeId)
+  const divisao = clube?.divisao === 'A' || clube?.divisao === 'B' ? clube.divisao : 'C'
+  const [g] = jovensDaBaseIA(liga.seed, liga.temporadaAtual * 1000 + liga.rodadaAtual, `${p.clubeId}:repor:${j.id}`, divisao, [])
+  if (!g) return
+  base.jogadores.push({
+    id: gerarId(), ligaId: liga.id, clubeId: p.clubeId, nome: g.nome, posicao: j.posicao, overall: g.overall, potencial: g.potencial, idade: g.idade, tracos: g.tracos,
+    ...contratoDaBase(g.overall, g.idade, divisao), origem: 'base', realId: null,
+  })
 }
 
 export function responderPropostaIALocal(base: BaseMercadoAbertoLocal, propostaId: string, aceitar: boolean, uid: string | null, comecou: RodadaComecou): void {
@@ -408,7 +428,7 @@ export function responderPropostaIALocal(base: BaseMercadoAbertoLocal, propostaI
   const { p: prop, j, liga } = propostaAberta(base, propostaId, uid, comecou)
   const comprador = base.clubes.find((c) => c.id === prop.compradorId)
   if (!comprador || comprador.caixa < prop.valor) throw new Error(MSG_PROPOSTA_IA.semCaixa)
-  transferir(base, liga, j, comprador.id, prop.valor, 'compra')
+  venderPelaProposta(base, liga, prop, j, comprador.id, prop.valor)
   prop.status = 'aceita'
 }
 
@@ -416,10 +436,10 @@ export function contrapropostaIALocal(base: BaseMercadoAbertoLocal, propostaId: 
   const { p, j, liga } = propostaAberta(base, propostaId, uid, comecou)
   if (!(valor > p.valor)) throw new Error(MSG_PROPOSTA_IA.contraMenor)
   const comprador = base.clubes.find((c) => c.id === p.compradorId)
-  const resposta = responderContraproposta(valor, tetoDaContraproposta(liga.seed, p.id, p.valor), comprador?.caixa ?? 0)
+  const resposta = responderContraproposta(valor, tetoDaContraproposta(liga.seed, p.id, p.valor, j.precoBase), comprador?.caixa ?? 0)
   p.contra = valor
   if (resposta === 'aceita' && comprador) {
-    transferir(base, liga, j, comprador.id, valor, 'compra')
+    venderPelaProposta(base, liga, p, j, comprador.id, valor)
     p.status = 'aceita'
   } else p.status = 'desistiu'
   return resposta

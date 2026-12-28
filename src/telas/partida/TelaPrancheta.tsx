@@ -14,14 +14,14 @@ import { usePrancheta } from '../../contexto/usePrancheta'
 import { NOME_PLANO, completarComABase, jogadorParaPartida, perfilDoElenco, pouparNaPrancheta, titularesDaPrancheta, type Prancheta } from '../../lib/motor/amistoso'
 import { ENERGIA_PARA_POUPAR } from '../../lib/motor/escalacao'
 import { NOME_FAMILIARIDADE, familiaridade } from '../../lib/motor/jogador'
-import { forcaNaVaga, realocar } from '../../lib/motor/partida'
+import { BALANCEAMENTO_MOTOR, forcaNaVaga, realocar } from '../../lib/motor/partida'
 import { lerPlano, type Tatica } from '../../lib/motor/tatica'
 import type { JogadorPartida, RegraTroca } from '../../lib/motor/tipos'
 import { FORMACOES, LISTA_FORMACOES, type Formacao } from '../../lib/prancheta'
 import { ListaDoElenco, PainelDoJogador, type LinhaElenco } from './ElencoTatico'
 import { InstrucoesTaticas } from './OpcoesTaticas'
 import { PainelPlanoDeJogo } from './PainelPlanoDeJogo'
-import { lerTreino } from '../../lib/motor/planoDeJogo'
+import { dominioDoPlano, lerTreino, pontosDoTreino, type TreinoTatico } from '../../lib/motor/planoDeJogo'
 import { navegar } from '../../lib/rota'
 import { COR_FAMILIARIDADE, nomeCurto } from '../../lib/campinho'
 import { som } from '../../lib/som'
@@ -124,7 +124,7 @@ const CONDICOES: ReadonlyArray<[RegraTroca['condicao'], string]> = [
   ['vencendo', 'vencendo'],
 ]
 
-function Auxiliar({ prancheta, aoMudar }: { prancheta: Prancheta; aoMudar: (p: Prancheta) => void }) {
+function Auxiliar({ prancheta, aoMudar, treino }: { prancheta: Prancheta; aoMudar: (p: Prancheta) => void; treino: TreinoTatico | null }) {
   const a = prancheta.auxiliar
   const mudar = (parcial: Partial<Prancheta['auxiliar']>) => aoMudar({ ...prancheta, auxiliar: { ...a, ...parcial } })
   const mudarRegra = (i: number, parcial: Partial<RegraTroca>) => mudar({ trocas: a.trocas.map((r, k) => (k === i ? { ...r, ...parcial } : r)) })
@@ -193,6 +193,14 @@ function Auxiliar({ prancheta, aoMudar }: { prancheta: Prancheta; aoMudar: (p: P
                 <button type="button" className="botao-pixel fantasma ml-auto !px-2 !py-0.5 !text-[12px]" onClick={() => mudar({ trocas: a.trocas.filter((_, k) => k !== i) })}>
                   Tirar
                 </button>
+                {/* A troca do Auxiliar custa igual a do tecnico (auditoria INV-03) */}
+                <span className="basis-full text-[12px] text-apagado">
+                  A troca deixa o time −{BALANCEAMENTO_MOTOR.trocaDePlano.pontos} em tudo por {BALANCEAMENTO_MOTOR.trocaDePlano.minutos}'
+                  {treino && prancheta.planos[r.plano] && (() => {
+                    const pts = pontosDoTreino(treino, prancheta.planos[r.plano])
+                    return `; o ${NOME_PLANO[r.plano]} joga com ${pts > 0 ? '+' : pts < 0 ? '−' : ''}${String(Math.abs(Math.round(pts * 10) / 10)).replace('.', ',')} de treino (domínio ${dominioDoPlano(treino, prancheta.planos[r.plano])}).`
+                  })()}
+                </span>
               </li>
             ))}
           </ul>
@@ -343,6 +351,7 @@ function Conteudo({ clube, elencoBase, avisos, semVirada }: { clube: Clube; elen
                 {LISTA_FORMACOES.map((f) => (
                   <option key={f} value={f}>
                     {f}
+                    {clube.treino ? ` • treino ${treino.formacoes[f]}` : ''}
                   </option>
                 ))}
               </select>
@@ -421,7 +430,7 @@ function Conteudo({ clube, elencoBase, avisos, semVirada }: { clube: Clube; elen
             <h2 className="titulo-pixel text-[24px] text-ouro">Instruções do {NOME_PLANO[plano]}</h2>
             <InstrucoesTaticas tatica={tatica} aoMudar={mudarTatica} treino={treino} />
           </section>
-          <PainelPlanoDeJogo tatica={tatica} treino={clube.treino ? treino : null} ehPlanoA={plano === 0} />
+          <PainelPlanoDeJogo tatica={tatica} treino={clube.treino ? treino : null} ehPlanoA={plano === 0} estrategista={clube.arquetipo === 'estrategista'} />
           <section className="caixa-papel p-4" aria-label="Leitura do plano">
             <h2 className="titulo-pixel !text-[24px] !text-tinta">Leitura do plano</h2>
             <p className="font-texto text-[12px]">
@@ -439,7 +448,7 @@ function Conteudo({ clube, elencoBase, avisos, semVirada }: { clube: Clube; elen
             </ul>
           </section>
           <Batedores prancheta={prancheta} jogadores={[...titulares, ...reservas]} aoMudar={salvar} />
-          <Auxiliar prancheta={prancheta} aoMudar={salvar} />
+          <Auxiliar prancheta={prancheta} aoMudar={salvar} treino={treino} />
         </div>
       </div>
     </div>
@@ -494,6 +503,11 @@ export function TelaPrancheta({ ligaId }: { ligaId: string }) {
           <MarcaJogo className="hidden md:flex" />
           <h1 className="titulo-pixel text-[34px] text-ouro">Prancheta Tática — {clube.sigla}</h1>
           <span className="font-texto text-[12px] text-apagado">Tudo salvo na hora, para qualquer aparelho.</span>
+          {liga.status !== 'lobby' && liga.status !== 'mercado' && (
+            <span className="selo-pixel" title="Entrosamento: (valor − 50) ÷ 10 em tudo em campo. Sobe a cada jogo e cai a cada reforço que chega.">
+              Entrosamento {clube.entrosamento} ({clube.entrosamento >= 50 ? '+' : '−'}{String(Math.abs(clube.entrosamento - 50) / 10).replace('.', ',')})
+            </span>
+          )}
           <button type="button" className="botao-pixel verde ml-auto" onClick={() => navegar({ tela: 'sede', ligaId, aba: 'time' })}>
             <Play size={14} strokeWidth={3} /> Testar num amistoso
           </button>

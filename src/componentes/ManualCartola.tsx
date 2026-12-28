@@ -268,7 +268,7 @@ export function ManualCartola() {
               Multa rescisória ({MULTIPLICADOR_MULTA}x o valor de mercado), trocas diretas (jogador + dinheiro) e
               Peneira da Base (1x por temporada, 3 cartas de jovens de 17 a 19 anos). Renovar o contrato protege da multa
               na temporada, mas custa luvas de 20% do valor de mercado na hora e o jogador pede de -12% a +15% no salário,
-              pela fase dele. A IA junta metade da cota de TV por rodada para comprar quem você vende (80% do Preço Base,
+              pela fase dele. A IA junta 25% da cota de TV por rodada (até 30 cotas) para comprar quem você vende (80% do Preço Base,
               menos se ele estiver no DM). Quem chegou pelo Mercado Aberto só pode ir para a IA depois de 5 rodadas.
             </Topico>
             <Topico titulo="Negociar com a IA">

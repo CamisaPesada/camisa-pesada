@@ -2478,9 +2478,12 @@ begin
     perform public.copas_financas_rodada(v_liga, p_rodada);
     return;
   end if;
-  -- Clubes da IA: metade da cota de TV fica no caixa (sobraDaIA no TS), para poderem comprar no Mercado Aberto
-  update public.clubes set caixa = caixa + case divisao when 'A' then 2000000 when 'B' then 1000000 else 500000 end
-  where liga_id = p_liga and dono_id is null and divisao <> 'X';
+  -- Clubes da IA: 25% da cota de TV fica no caixa (sobraDaIA no TS), ate 30 cotas da divisao (caixaDaIAComSobra;
+  -- auditoria E4), para poderem comprar no Mercado Aberto sem virar banco
+  update public.clubes set caixa = least(caixa + case divisao when 'A' then 1000000 when 'B' then 500000 else 250000 end,
+                                         case divisao when 'A' then 120000000 when 'B' then 60000000 else 30000000 end)
+  where liga_id = p_liga and dono_id is null and divisao in ('A', 'B', 'C')
+    and caixa < case divisao when 'A' then 120000000 when 'B' then 60000000 else 30000000 end;
   for v_clube in
     select * from public.clubes where liga_id = p_liga and dono_id is not null order by divisao, vaga for update
   loop
@@ -6773,7 +6776,7 @@ revoke all on function public.copas_avancar(uuid) from public, anon, authenticat
 
 -- Financas da rodada de copa (contasDaRodadaDeCopa em financas.ts): so quem joga; a cota da copa no
 -- lugar da cota da Serie, salarios, bilheteria em casa pela propria divisao (campo neutro nao tem) e
--- viagem/rituais. O clube da IA que joga fica com metade da cota. Sem parcela, juros nem obra.
+-- viagem/rituais. O clube da IA que joga fica com 25% da cota, ate o teto. Sem parcela, juros nem obra.
 create or replace function public.copas_financas_rodada(p_liga public.ligas, p_rodada integer)
 returns void
 language plpgsql
@@ -6788,9 +6791,11 @@ declare
   v_custo record;
   v_div text;
 begin
-  update public.clubes c set caixa = c.caixa + public.copas_dinheiro(p.divisao, 'cota') / 2
+  update public.clubes c set caixa = least(c.caixa + public.copas_dinheiro(p.divisao, 'cota') / 4,
+                                           case c.divisao when 'A' then 120000000 when 'B' then 60000000 else 30000000 end)
   from public.partidas p
-  where c.liga_id = p_liga.id and c.dono_id is null and c.divisao <> 'X'
+  where c.liga_id = p_liga.id and c.dono_id is null and c.divisao in ('A', 'B', 'C')
+    and c.caixa < case c.divisao when 'A' then 120000000 when 'B' then 60000000 else 30000000 end
     and p.liga_id = p_liga.id and p.temporada = p_liga.temporada_atual and p.rodada = p_rodada and c.id in (p.mandante_id, p.visitante_id);
   for v_clube in
     select * from public.clubes where liga_id = p_liga.id and dono_id is not null order by divisao, vaga for update
@@ -7938,6 +7943,312 @@ begin
                                         case when v_auto then 'pelo seu rival, pela Prancheta' else 'ao vivo, com o Auxiliar no seu lugar' end);
   end if;
   return v_p;
+end;
+$$;
+
+-- Comprar barato da IA e revender (auditoria E1): a pechincha boa baixa o pedido so ate o piso escondido
+-- (o minimo do pedido sem a pechincha) e a IA nunca aceita menos que ele (pisoDaIA em negociacao.ts).
+create or replace function public.negociacao_piso(p_jogador uuid, p_comprador uuid)
+returns bigint
+language plpgsql
+stable
+security definer
+set search_path = public
+as $$
+declare
+  v_jog public.jogadores;
+  v_liga public.ligas;
+  v_arquetipo text;
+  v_pechincha integer;
+begin
+  select * into v_jog from public.jogadores where id = p_jogador;
+  select * into v_liga from public.ligas where id = v_jog.liga_id;
+  select arquetipo into v_arquetipo from public.clubes where id = p_comprador;
+  select n.pechincha into v_pechincha from public.negociacoes n
+  where n.clube_id = p_comprador and n.jogador_id = p_jogador and n.temporada = v_liga.temporada_atual and n.rodada = v_liga.rodada_atual;
+  return public.negociacao_minimo(public.negociacao_negociador(public.negociacao_aplicar(v_jog.preco_base,
+    public.negociacao_fator_pedido(public.negociacao_situacao(p_jogador), v_jog.momento),
+    100 - public.negociacao_desconto_lesao(v_jog.lesao_rodadas), greatest(coalesce(v_pechincha, 100), 100)), v_arquetipo), v_jog.momento);
+end;
+$$;
+revoke all on function public.negociacao_piso(uuid, uuid) from public, anon, authenticated;
+
+create or replace function public.negociacao_pedido(p_jogador uuid, p_comprador uuid)
+returns bigint
+language plpgsql
+stable
+security definer
+set search_path = public
+as $$
+declare
+  v_jog public.jogadores;
+  v_liga public.ligas;
+  v_arquetipo text;
+  v_pechincha integer;
+begin
+  select * into v_jog from public.jogadores where id = p_jogador;
+  select * into v_liga from public.ligas where id = v_jog.liga_id;
+  select arquetipo into v_arquetipo from public.clubes where id = p_comprador;
+  if v_jog.clube_id is null then
+    return public.negociacao_negociador(public.negociacao_aplicar(v_jog.preco_base, 100 - public.negociacao_desconto_lesao(v_jog.lesao_rodadas),
+      100 - public.negociacao_desconto_encalhado(v_jog.rodadas_livre), 100), v_arquetipo);
+  end if;
+  select n.pechincha into v_pechincha from public.negociacoes n
+  where n.clube_id = p_comprador and n.jogador_id = p_jogador and n.temporada = v_liga.temporada_atual and n.rodada = v_liga.rodada_atual;
+  return greatest(public.negociacao_negociador(public.negociacao_aplicar(v_jog.preco_base,
+    public.negociacao_fator_pedido(public.negociacao_situacao(p_jogador), v_jog.momento),
+    100 - public.negociacao_desconto_lesao(v_jog.lesao_rodadas), coalesce(v_pechincha, 100)), v_arquetipo),
+    public.negociacao_piso(p_jogador, p_comprador));
+end;
+$$;
+
+create or replace function public.mercado_aberto_ofertar(p_jogador uuid, p_oferta bigint)
+returns jsonb
+language plpgsql
+security definer
+set search_path = public
+as $$
+declare
+  v_jog public.jogadores;
+  v_liga public.ligas;
+  v_clube public.clubes;
+  v_exige text;
+  v_pedido bigint;
+  v_minimo bigint;
+  v_tentativas integer;
+begin
+  select * into v_jog from public.jogadores where id = p_jogador for update;
+  if v_jog.id is null then
+    raise exception 'Este jogador não está à venda aqui.';
+  end if;
+  v_liga := public.mercado_aberto_janela(v_jog.liga_id);
+  v_clube := public.mercado_aberto_meu_clube(v_jog.liga_id);
+  if v_jog.clube_id is null then
+    raise exception 'Proposta e pechincha valem para jogadores de clubes da IA.';
+  end if;
+  if p_oferta is null or p_oferta < 50000 or p_oferta > 5000000000 then
+    raise exception 'Proposta inválida.';
+  end if;
+  v_exige := public.negociacao_conferir(p_jogador, v_clube.id);
+  select coalesce(max(n.tentativas), 0) into v_tentativas from public.negociacoes n
+  where n.clube_id = v_clube.id and n.jogador_id = p_jogador and n.temporada = v_liga.temporada_atual and n.rodada = v_liga.rodada_atual;
+  if v_tentativas >= 3 then
+    return jsonb_build_object('resultado', 'fechada', 'tentativas', v_tentativas);
+  end if;
+  v_pedido := public.negociacao_pedido(p_jogador, v_clube.id);
+  v_minimo := greatest(public.negociacao_minimo(v_pedido, v_jog.momento), public.negociacao_piso(p_jogador, v_clube.id));
+  if p_oferta >= v_minimo then
+    perform public.negociacao_fechar(p_jogador, v_clube.id, p_oferta, v_exige);
+    return jsonb_build_object('resultado', 'aceita', 'valor', p_oferta, 'tentativas', v_tentativas);
+  end if;
+  insert into public.negociacoes (clube_id, jogador_id, liga_id, temporada, rodada, tentativas)
+  values (v_clube.id, p_jogador, v_liga.id, v_liga.temporada_atual, v_liga.rodada_atual, 1)
+  on conflict (clube_id, jogador_id, temporada, rodada) do update set tentativas = public.negociacoes.tentativas + 1;
+  if p_oferta * 100 >= v_pedido * 80 and v_clube.caixa >= v_minimo then
+    return jsonb_build_object('resultado', 'contraproposta', 'tentativas', v_tentativas + 1,
+      'valor', greatest(v_minimo, (round((p_oferta + v_pedido) / 2 / 50000.0) * 50000)::bigint));
+  end if;
+  return jsonb_build_object('resultado', 'recusa', 'tentativas', v_tentativas + 1);
+end;
+$$;
+
+-- Propostas da IA (auditoria E1 e E3): de 90% a 110% do Preco Base (antes ate 130%), contraproposta nunca acima
+-- de 110% do Preco Base, e o veterano de 33+ no elenco minimo tambem recebe proposta: se o tecnico vender, sobe um
+-- garoto da base na mesma posicao (propostasIA.ts e venderPelaProposta em mercadoAbertoLocal.ts).
+create or replace function public.propostas_ia_rodada(p_liga uuid, p_rodada integer)
+returns void
+language plpgsql
+security definer
+set search_path = public
+as $$
+declare
+  v_liga public.ligas;
+  v_clube public.clubes;
+  v_sorteio bigint;
+  v_alvo record;
+  v_pct integer;
+  v_valor bigint;
+  v_comprador uuid;
+  v_ordem integer;
+begin
+  select * into v_liga from public.ligas where id = p_liga;
+  update public.propostas_ia set status = 'expirada', respondida_em = now()
+  where liga_id = p_liga and status = 'aberta' and (temporada < v_liga.temporada_atual or rodada < p_rodada);
+  for v_clube in select c.* from public.clubes c where c.liga_id = p_liga and c.dono_id is not null and c.divisao in ('A', 'B', 'C') order by c.id loop
+    continue when abs(hashtext(v_liga.seed::text || ':proposta_ia:' || v_liga.temporada_atual || ':' || p_rodada || ':' || v_clube.id::text)::bigint) % 1000 >= 333;
+    continue when exists (select 1 from public.propostas_ia where clube_id = v_clube.id and status = 'aberta');
+    v_sorteio := abs(hashtext(v_liga.seed::text || ':proposta_ia_jogador:' || v_liga.temporada_atual || ':' || p_rodada || ':' || v_clube.id::text)::bigint);
+    with x as (
+      select j.id, round((1 + greatest(0, j.overall - 55) / 5.0 + coalesce(j.reputacao, public.reputacao_pelo_ovr(j.overall))
+          + least(j.jogos_temporada, 20) / 5.0)
+        * (case when coalesce(j.reputacao, public.reputacao_pelo_ovr(j.overall))
+                 - (case v_clube.divisao when 'A' then 3 when 'B' then 2 else 1 end) >= 2 then 2 else 1 end) * 100)::bigint as peso
+      from public.jogadores j
+      where j.clube_id = v_clube.id and j.lesao_rodadas = 0 and j.trava_revenda = 0
+        and (j.idade >= 33 or public.mercado_aberto_continua_completo(v_clube.id, array[j.id], '{}'))
+    ), a as (
+      select x.id, sum(x.peso) over (order by x.id::text) as acumulado, sum(x.peso) over () as total from x
+    )
+    select j.* into v_alvo from a join public.jogadores j on j.id = a.id
+    where a.total > 0 and a.acumulado > v_sorteio % a.total order by a.acumulado limit 1;
+    continue when not found;
+    v_pct := 90 + (abs(hashtext(v_liga.seed::text || ':proposta_ia_valor:' || v_liga.temporada_atual || ':' || p_rodada || ':' || v_clube.id::text)::bigint) % 21)::integer;
+    v_valor := greatest(50000, (round(v_alvo.preco_base * v_pct / 100.0 / 50000.0) * 50000)::bigint);
+    v_ordem := case v_clube.divisao when 'A' then 0 when 'B' then 1 else 2 end;
+    select c.id into v_comprador from public.clubes c
+    where c.liga_id = p_liga and c.dono_id is null and c.divisao in ('A', 'B', 'C') and c.caixa >= v_valor
+      and (case c.divisao when 'A' then 0 when 'B' then 1 else 2 end) <= v_ordem
+    order by (case c.divisao when 'A' then 0 when 'B' then 1 else 2 end),
+             (select count(*) from public.jogadores j where j.clube_id = c.id and j.posicao = v_alvo.posicao),
+             c.id::text
+    limit 1;
+    continue when v_comprador is null;
+    insert into public.propostas_ia (liga_id, temporada, rodada, jogador_id, jogador_nome, posicao, overall, clube_id, comprador_id, valor)
+    values (p_liga, v_liga.temporada_atual, p_rodada, v_alvo.id, v_alvo.nome, v_alvo.posicao, v_alvo.overall, v_clube.id, v_comprador, v_valor);
+  end loop;
+end;
+$$;
+
+-- Vende pela proposta; o veterano que sai do elenco minimo da a vaga a um garoto da base da mesma posicao
+create or replace function public.proposta_ia_vender(p_prop public.propostas_ia, p_valor bigint)
+returns void
+language plpgsql
+security definer
+set search_path = public
+as $$
+declare
+  v_jog public.jogadores;
+  v_liga public.ligas;
+  v_div text;
+  v_repor boolean;
+  v_novo uuid;
+begin
+  select * into v_jog from public.jogadores where id = p_prop.jogador_id;
+  v_repor := not public.mercado_aberto_continua_completo(p_prop.clube_id, array[p_prop.jogador_id], '{}');
+  if v_repor and v_jog.idade < 33 then
+    raise exception 'Seu elenco ficaria abaixo de 18 ou sem o mínimo da posição.';
+  end if;
+  perform public.mercado_transferir(p_prop.jogador_id, p_prop.comprador_id, p_valor, 'compra');
+  if v_repor then
+    select * into v_liga from public.ligas where id = p_prop.liga_id;
+    select case when divisao in ('A', 'B') then divisao else 'C' end into v_div from public.clubes where id = p_prop.clube_id;
+    v_novo := public.base_ia_subir(p_prop.liga_id, p_prop.clube_id, v_div, v_liga.seed, v_liga.temporada_atual * 1000 + v_liga.rodada_atual,
+                                   abs(hashtext(p_prop.jogador_id::text))::integer % 1000);
+    update public.jogadores set posicao = v_jog.posicao where id = v_novo;
+  end if;
+end;
+$$;
+revoke all on function public.proposta_ia_vender(public.propostas_ia, bigint) from public, anon, authenticated;
+
+create or replace function public.proposta_ia_responder(p_proposta uuid, p_aceitar boolean)
+returns void
+language plpgsql
+security definer
+set search_path = public
+as $$
+declare
+  v_prop public.propostas_ia;
+begin
+  v_prop := public.proposta_ia_conferir(p_proposta);
+  if not p_aceitar then
+    update public.propostas_ia set status = 'recusada', respondida_em = now() where id = p_proposta;
+    return;
+  end if;
+  if (select caixa from public.clubes where id = v_prop.comprador_id for update) < v_prop.valor then
+    raise exception 'O clube da IA não tem mais caixa para essa compra.';
+  end if;
+  perform public.proposta_ia_vender(v_prop, v_prop.valor);
+  update public.propostas_ia set status = 'aceita', respondida_em = now() where id = p_proposta;
+end;
+$$;
+
+create or replace function public.proposta_ia_contra(p_proposta uuid, p_valor bigint)
+returns text
+language plpgsql
+security definer
+set search_path = public
+as $$
+declare
+  v_prop public.propostas_ia;
+  v_teto bigint;
+  v_caixa bigint;
+  v_seed text;
+  v_jog public.jogadores;
+begin
+  v_prop := public.proposta_ia_conferir(p_proposta);
+  if p_valor is null or p_valor <= v_prop.valor then
+    raise exception 'A contraproposta precisa ser maior que a proposta.';
+  end if;
+  select * into v_jog from public.jogadores where id = v_prop.jogador_id;
+  if v_jog.idade < 33 and not public.mercado_aberto_continua_completo(v_prop.clube_id, array[v_prop.jogador_id], '{}') then
+    raise exception 'Seu elenco ficaria abaixo de 18 ou sem o mínimo da posição.';
+  end if;
+  select seed::text into v_seed from public.ligas where id = v_prop.liga_id;
+  v_teto := least((round(v_prop.valor * (105 + abs(hashtext(v_seed || ':proposta_ia_teto:' || v_prop.id::text)::bigint) % 21) / 100.0 / 50000.0) * 50000)::bigint,
+                  (round(v_jog.preco_base * 110 / 100.0 / 50000.0) * 50000)::bigint);
+  select caixa into v_caixa from public.clubes where id = v_prop.comprador_id for update;
+  if p_valor <= v_teto and p_valor <= v_caixa then
+    perform public.proposta_ia_vender(v_prop, p_valor);
+    update public.propostas_ia set status = 'aceita', contra = p_valor, respondida_em = now() where id = p_proposta;
+    return 'aceita';
+  end if;
+  update public.propostas_ia set status = 'desistiu', contra = p_valor, respondida_em = now() where id = p_proposta;
+  return 'desiste';
+end;
+$$;
+
+-- Salario dos veteranos mais suave (auditoria E2): 31+ 115% (antes 31-32 120% e 33+ 135%; REGRAS_PRECO.salarioIdade)
+create or replace function public.salario_do_jogador(p_ovr integer, p_idade integer, p_reputacao integer)
+returns bigint
+language sql
+immutable
+set search_path = public
+as $$
+  select greatest(10000, (round(public.temporada_preco_base(p_ovr)::numeric * 15
+    * (case when p_idade <= 23 then 70 when p_idade <= 28 then 100 when p_idade <= 30 then 110 else 115 end)
+    * (array[100, 105, 125, 160, 200])[least(5, greatest(1, coalesce(p_reputacao, public.reputacao_pelo_ovr(p_ovr))))]
+    / 10000000000) * 1000)::bigint);
+$$;
+revoke all on function public.salario_do_jogador(integer, integer, integer) from public, anon, authenticated;
+
+-- Trocas entre amigos (auditoria E5): o dinheiro vai ate 2,5x o Preco Base dos jogadores envolvidos
+create or replace function public.troca_propor(p_para uuid, p_oferecidos uuid[], p_pedidos uuid[], p_dinheiro bigint)
+returns uuid
+language plpgsql
+security definer
+set search_path = public
+as $$
+declare
+  v_para public.clubes;
+  v_clube public.clubes;
+  v_id uuid;
+begin
+  select * into v_para from public.clubes where id = p_para;
+  if v_para.id is null or v_para.dono_id is null then
+    raise exception 'Trocas diretas são entre técnicos.';
+  end if;
+  perform public.mercado_aberto_janela(v_para.liga_id);
+  v_clube := public.mercado_aberto_meu_clube(v_para.liga_id);
+  p_oferecidos := coalesce(p_oferecidos, '{}');
+  p_pedidos := coalesce(p_pedidos, '{}');
+  if v_clube.id = v_para.id or p_dinheiro is null or abs(p_dinheiro) > 200000000
+     or cardinality(p_oferecidos) > 5 or cardinality(p_pedidos) > 5 or cardinality(p_oferecidos) + cardinality(p_pedidos) = 0
+     or (select count(distinct x) from unnest(p_oferecidos || p_pedidos) x) <> cardinality(p_oferecidos) + cardinality(p_pedidos)
+     or (select count(*) from public.jogadores where id = any (p_oferecidos) and clube_id = v_clube.id) <> cardinality(p_oferecidos)
+     or (select count(*) from public.jogadores where id = any (p_pedidos) and clube_id = v_para.id) <> cardinality(p_pedidos) then
+    raise exception 'Troca inválida: confira os jogadores e o dinheiro.';
+  end if;
+  -- Auditoria E5: o dinheiro vai ate 2,5x o Preco Base dos jogadores envolvidos (dinheiroMaximoNaTroca)
+  if abs(p_dinheiro) > floor((select coalesce(sum(preco_base), 0) from public.jogadores where id = any (p_oferecidos || p_pedidos)) * 2.5) then
+    raise exception 'O dinheiro da troca vai até 2,5x o valor dos jogadores envolvidos.';
+  end if;
+  if (select count(*) from public.propostas_troca where de_clube_id = v_clube.id and status = 'pendente') >= 3 then
+    raise exception 'Você já tem 3 propostas esperando resposta.';
+  end if;
+  insert into public.propostas_troca (liga_id, de_clube_id, para_clube_id, jogadores_oferecidos, jogadores_pedidos, dinheiro)
+  values (v_clube.liga_id, v_clube.id, v_para.id, p_oferecidos, p_pedidos, p_dinheiro)
+  returning id into v_id;
+  return v_id;
 end;
 $$;
 

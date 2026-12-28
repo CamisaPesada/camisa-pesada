@@ -4,9 +4,9 @@
 import type { AvisoClube } from '../dados/contratosLocal'
 import type { DeOlho } from '../dados/mercadoAbertoLocal'
 import { ehUltimoAno } from './contratos'
-import type { PropostaTroca } from './mercadoAberto'
+import { elencoContinuaCompleto, type PropostaTroca } from './mercadoAberto'
 import type { PropostaIA } from './propostasIA'
-import type { LeilaoDividaInfo, Partida } from '../tipos/dominio'
+import type { LeilaoDividaInfo, Partida, Posicao } from '../tipos/dominio'
 
 export type TipoNotificacao = 'troca' | 'proposta_ia' | 'contrato' | 'de_olho' | 'leilao' | 'jogo' | 'gazeta' | 'multa' | 'aviso'
 
@@ -31,7 +31,7 @@ export interface EntradaNotificacoes {
   copa: boolean
   clubeId: string
   nomeDoClube: (id: string) => string
-  elenco: ReadonlyArray<{ id: string; nome: string; contratoAte?: number | null }>
+  elenco: ReadonlyArray<{ id: string; nome: string; posicao?: Posicao; contratoAte?: number | null }>
   propostasTroca: readonly PropostaTroca[]
   propostasIA: readonly PropostaIA[]
   avisos: readonly AvisoClube[]
@@ -93,11 +93,17 @@ export function montarNotificacoes(e: EntradaNotificacoes): Notificacao[] {
     const acabando = e.elenco.filter((j) => ehUltimoAno(j.contratoAte, e.temporada))
     if (acabando.length > 0) {
       const nomes = acabando.slice(0, 3).map((j) => j.nome).join(', ')
+      // Auditoria E3: no elenco minimo quem acaba fica mais 1 temporada (o elenco envelhece e a folha sobe sem o
+      // tecnico perceber); o aviso diz isso e o caminho
+      const posicoes = e.elenco.flatMap((j) => (j.posicao ? [j.posicao] : []))
+      const noMinimo = posicoes.length === e.elenco.length && !elencoContinuaCompleto(posicoes, acabando.flatMap((j) => (j.posicao ? [j.posicao] : [])))
       lista.push({
         id: `contrato:${e.temporada}:${acabando.map((j) => j.id).sort().join(',')}`,
         tipo: 'contrato',
         titulo: acabando.length === 1 ? 'Contrato no último ano' : `${acabando.length} contratos no último ano`,
-        texto: `${nomes}${acabando.length > 3 ? ' e outros' : ''}: renove ou sai de graça na virada.`,
+        texto: noMinimo
+          ? `${nomes}${acabando.length > 3 ? ' e outros' : ''}: você está no mínimo de 18 ou da posição, então quem não puder sair fica mais 1 temporada (mais velho e com o mesmo salário). Renove, contrate ou aceite uma proposta da IA.`
+          : `${nomes}${acabando.length > 3 ? ' e outros' : ''}: renove ou sai de graça na virada.`,
         destino: 'mercado_elenco',
         urgente: false,
       })

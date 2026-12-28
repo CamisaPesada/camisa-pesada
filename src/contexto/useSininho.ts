@@ -6,6 +6,7 @@ import type { DeOlho } from '../dados/mercadoAbertoLocal'
 import type { PropostaTroca } from '../lib/mercadoAberto'
 import { contarNaoLidas, gravarLidas, lerLidas, montarNotificacoes, type Notificacao } from '../lib/notificacoes'
 import type { PropostaIA } from '../lib/propostasIA'
+import { lerMensagemDaMesa } from '../lib/resenha'
 import type { Clube, Jogador, LeilaoDividaInfo, LigaResumo, Partida } from '../tipos/dominio'
 import { useJogo } from './useJogo'
 
@@ -52,9 +53,19 @@ export function useSininho(liga: LigaResumo, clube: Clube, clubes: readonly Club
     const relogio = window.setInterval(() => {
       if (document.visibilityState === 'visible') void buscar()
     }, INTERVALO_MS)
+    // Troca proposta ou respondida por um amigo (auditoria SOC-03): o canal da Mesa cutuca e o sininho
+    // pergunta ao banco na hora (no maximo 1 vez a cada 3 s; o que vale e o que o banco devolve)
+    let ultimo = 0
+    const mesa = repo.ouvirMesa(liga.id, (bruta) => {
+      const m = lerMensagemDaMesa(bruta)
+      if (!m || m.tipo !== 'cutucar' || m.clubeId !== clube.id || Date.now() - ultimo < 3000) return
+      ultimo = Date.now()
+      void buscar()
+    })
     return () => {
       vivo = false
       window.clearInterval(relogio)
+      mesa.parar()
     }
   }, [repo, ativa, liga.id, liga.temporadaAtual, liga.rodadaAtual, clube.caixa, clube.id])
 

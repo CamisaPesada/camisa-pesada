@@ -110,6 +110,7 @@ export function propostasIADaRodada(base: BaseContratosLocal, liga: Liga, rodada
           jogosTemporada: j.jogosTemporada ?? 0,
           precoBase: j.precoBase,
           lesionado: (j.lesaoRodadas ?? 0) > 0 || (j.travaRevenda ?? 0) > 0,
+          idade: j.idade,
         })),
       },
       compradores,

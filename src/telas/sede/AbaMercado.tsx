@@ -14,6 +14,7 @@ import { useMercado } from '../../contexto/useMercado'
 import { usePulso } from '../../contexto/usePulso'
 import { veOcultos } from '../../lib/arquetipos'
 import { ELENCO_MINIMO } from '../../lib/economia'
+import { bilheteria, cotaTv, folhaSalarial } from '../../lib/financas'
 import { formatarDinheiro, formatarDinheiroCompleto } from '../../lib/formatacao'
 import {
   disponivelNoMercado,
@@ -198,6 +199,14 @@ export function AbaMercado({ clube, liga, clubes, jogadores, elenco, online, can
   )
   const custoMarcados = marcadosComPreco.reduce((s, m) => s + m.preco, 0)
   const sobraSeVieremTodos = clube.caixa - custoMarcados
+  // Folha de salarios por rodada do elenco atual + marcados, contra a receita de uma rodada comum (auditoria E2: o
+  // time de veteranos quebrava o caixa sem o tecnico perceber). Na Copa nao ha salarios.
+  const divisaoDaFolha = clube.divisao === 'A' || clube.divisao === 'B' ? clube.divisao : 'C'
+  const folha = folhaSalarial(
+    [...elenco.map((j) => j.salario), ...marcadosComPreco.map((m) => jogadoresPorId.get(m.id)?.salario ?? 0)],
+    clube.arquetipo,
+  )
+  const receitaMedia = cotaTv(divisaoDaFolha) + Math.round(bilheteria(divisaoDaFolha, 1, null) / 2)
   // Trava anti-falencia de toda a vitrine (cadeados e "So quem cabe no caixa"): ordena uma vez so
   const cabeMarcar = useMemo(
     () => testadorDeMarcacao(clube.caixa, posicoesElenco, marcadosComPreco, disponiveisComPreco),
@@ -389,6 +398,14 @@ export function AbaMercado({ clube, liga, clubes, jogadores, elenco, online, can
               dica={`Caixa total ${formatarDinheiroCompleto(clube.caixa)} menos a reserva obrigatória.`}
               cor={caixaLivre >= 0 ? 'text-gramado' : 'text-perigo'}
             />
+            {liga.modo !== 'copa' && (
+              <Indicador
+                titulo="Folha por rodada"
+                valor={formatarDinheiro(folha)}
+                dica={`Salários por rodada do elenco${marcados.size > 0 ? ' e dos marcados' : ''}: ${formatarDinheiroCompleto(folha)}. Uma rodada comum da Série ${divisaoDaFolha} rende ~${formatarDinheiroCompleto(receitaMedia)} (cota de TV + metade da bilheteria do estádio nível 1). Veterano é barato para comprar e caro para manter.`}
+                cor={folha > receitaMedia ? 'text-perigo' : 'text-texto'}
+              />
+            )}
             <Indicador
               titulo="Reserva (18 + mínimos)"
               valor={formatarDinheiro(reserva)}

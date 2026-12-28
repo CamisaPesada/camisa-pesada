@@ -115,7 +115,7 @@ export function useResenha(ligaId: string, clubes: readonly Clube[]): ResenhaNaT
     const cabe = criarLimite(LIMITE_RECEBIDAS.maximo, LIMITE_RECEBIDAS.janelaMs)
     const c = repo.ouvirMesa(ligaId, (bruta) => {
       const m = lerMensagemDaMesa(bruta)
-      if (!m || m.tipo === 'gol' || m.perfilId === perfilId || mudoRef.current) return
+      if (!m || (m.tipo !== 'reacao' && m.tipo !== 'frase') || m.perfilId === perfilId || mudoRef.current) return
       // So tecnico da liga, e o clube tem que ser dele mesmo
       const clube = clubesRef.current.find((x) => x.id === m.clubeId && x.donoId === m.perfilId)
       if (!clube || !cabe(m.perfilId, Date.now())) return
@@ -259,4 +259,25 @@ export function usePlantao(ligaId: string, clubes: readonly Clube[], jogadores: 
     return () => window.clearTimeout(id)
   }, [atual])
   return atual
+}
+
+/** Cutuca o sininho de outro clube (troca proposta ou respondida): ele pergunta ao banco na hora. */
+export function useCutucarSininho(ligaId: string): (clubeId: string) => void {
+  const { repo, perfil } = useJogo()
+  const perfilId = perfil?.id ?? null
+  const canal = useRef<{ enviar: (m: MensagemDaMesa) => void } | null>(null)
+  useEffect(() => {
+    const c = repo.ouvirMesa(ligaId, () => undefined)
+    canal.current = c
+    return () => {
+      canal.current = null
+      c.parar()
+    }
+  }, [repo, ligaId])
+  return useCallback(
+    (clubeId: string) => {
+      if (perfilId) canal.current?.enviar({ v: 1, tipo: 'cutucar', clubeId, perfilId })
+    },
+    [perfilId],
+  )
 }

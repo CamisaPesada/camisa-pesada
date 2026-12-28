@@ -123,10 +123,21 @@ export interface EntradaPedido {
   arquetipo: Arquetipo | null
 }
 
-/** O pedido do clube da IA (o Negociador paga 95%). */
+function pedidoBruto(e: EntradaPedido, pechincha: number): number {
+  return precoCompraDireta(aplicar(e.precoBase, fatorDoPedido(e.situacao, e.momento), 100 - descontoLesao(e.lesaoRodadas), pechincha), e.arquetipo)
+}
+
+/**
+ * O piso escondido da IA (auditoria E1): o minimo do pedido sem a pechincha boa. A pechincha baixa o pedido
+ * ate esse piso, nunca abaixo, e a IA nunca aceita menos que ele (antes pechincha e minimo somavam ate -22%).
+ */
+export function pisoDaIA(e: EntradaPedido): number {
+  return minimoAceito(pedidoBruto(e, Math.max(e.pechincha ?? 100, 100)), e.momento)
+}
+
+/** O pedido do clube da IA (o Negociador paga 95%), nunca abaixo do piso escondido. */
 export function pedidoDaIA(e: EntradaPedido): number {
-  const bruto = aplicar(e.precoBase, fatorDoPedido(e.situacao, e.momento), 100 - descontoLesao(e.lesaoRodadas), e.pechincha ?? 100)
-  return precoCompraDireta(bruto, e.arquetipo)
+  return Math.max(pedidoBruto(e, e.pechincha ?? 100), pisoDaIA(e))
 }
 
 /** O livre sai pelo Preco Base, mais barato se estiver no DM ou encalhado (o Negociador paga 95%). */
@@ -234,12 +245,15 @@ export function precoNoMercadoAberto(
   arquetipo: Arquetipo | null,
 ): number {
   if (!elencoDoVendedor) return precoDoLivre({ precoBase: j.precoBase, lesaoRodadas: j.lesaoRodadas ?? 0, rodadasLivre: j.rodadasLivre ?? 0, arquetipo })
-  return pedidoDaIA({
-    precoBase: j.precoBase,
-    situacao: situacaoNaIA(j, elencoDoVendedor),
-    momento: j.momento ?? 100,
-    lesaoRodadas: j.lesaoRodadas ?? 0,
-    pechincha,
-    arquetipo,
-  })
+  return pedidoDaIA(entradaDoPedido(j, elencoDoVendedor, pechincha, arquetipo))
+}
+
+/** A menor proposta que a IA aceita agora: o minimo do pedido, nunca abaixo do piso escondido. */
+export function minimoNoMercadoAberto(j: JogadorNoMercado, elencoDoVendedor: readonly JogadorDoElenco[], pechincha: number | null, arquetipo: Arquetipo | null): number {
+  const e = entradaDoPedido(j, elencoDoVendedor, pechincha, arquetipo)
+  return Math.max(minimoAceito(pedidoDaIA(e), e.momento), pisoDaIA(e))
+}
+
+function entradaDoPedido(j: JogadorNoMercado, elencoDoVendedor: readonly JogadorDoElenco[], pechincha: number | null, arquetipo: Arquetipo | null): EntradaPedido {
+  return { precoBase: j.precoBase, situacao: situacaoNaIA(j, elencoDoVendedor), momento: j.momento ?? 100, lesaoRodadas: j.lesaoRodadas ?? 0, pechincha, arquetipo }
 }

@@ -99,6 +99,9 @@ select teste.esperar_erro($$select public.mercado_aberto_multa((select id from m
 -- 5. Trocas diretas
 select teste.esperar_erro($$select public.troca_propor((select id from mc where sigla = 'RBU'), array[(select id from mj where nome = 'DAN ZAG 1')], '{}', 0)$$, 'entre técnicos');
 select teste.esperar_erro($$select public.troca_propor((select id from mc where sigla = 'EDU'), array[(select id from mj where nome = 'EDU ZAG 1')], '{}', 0)$$, 'Troca inválida');
+-- Auditoria E5: o dinheiro vai ate 2,5x o Preco Base dos jogadores envolvidos
+select teste.esperar_erro($$select public.troca_propor((select id from mc where sigla = 'EDU'), array[(select id from mj where nome = 'DAN ZAG 1')], '{}',
+  (select (preco_base * 5 / 2 + 50000)::bigint from public.jogadores where id = (select id from mj where nome = 'DAN ZAG 1')))$$, '2,5x o valor');
 create temporary table tp (id uuid);
 grant all on tp to authenticated;
 insert into tp select public.troca_propor((select id from mc where sigla = 'EDU'), array[(select id from mj where nome = 'DAN ZAG 1')], array[(select id from mj where nome = 'EDU ZAG 1')], 1000000);
