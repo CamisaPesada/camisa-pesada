@@ -8,7 +8,7 @@
 // So roda no banco de TESTE, pela automacao .github/workflows/carga.yml; sem as chaves, e pulado.
 // As pecas (tecnicos, cronometro, Mercado Inicial e rodada) ficam em comum.ts.
 import { describe, expect, test } from 'vitest'
-import { abrirSedes, jogarRodada, ligaComMercadoFechado, medidas, medir, publicarResumo, tabelaDeTempos, URL_BANCO, type Contexto, apagarLigaDoTeste } from './comum'
+import { abrirSedes, jogarRodada, ligaComMercadoFechado, medidas, medir, publicarResumo, tabelaDeTempos, URL_BANCO, type Contexto } from './comum'
 
 describe.skipIf(!URL_BANCO.startsWith('https://') || process.env.CARGA_TESTE === 'temporada')('carga: 6 tecnicos ao mesmo tempo', () => {
   test('liga nova do Lobby ao fim da 2a rodada', async () => {
@@ -32,7 +32,6 @@ describe.skipIf(!URL_BANCO.startsWith('https://') || process.env.CARGA_TESTE ===
         `${tabelaDeTempos('Teste de carga: 6 tecnicos ao mesmo tempo (banco de TESTE)')}\n\nJogadores na liga (linhas da vitrine): ${ctx?.totalJogadores ?? 0}\n` +
           `Eventos de tempo real recebidos por tecnico: ${ctx?.bots.map((b) => b.eventos).join(', ') ?? ''}`,
       )
-      await apagarLigaDoTeste(ctx)
     }
     expect(medidas.filter((m) => m.erro)).toEqual([])
   })

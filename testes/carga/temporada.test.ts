@@ -25,7 +25,6 @@ import {
   type Bot,
   type Contexto,
   type Sede,
-  apagarLigaDoTeste,
 } from './comum'
 
 /** Uma diferenca entre o que o caixa andou e o que o extrato lancou. */
@@ -323,7 +322,6 @@ describe.skipIf(!URL_BANCO.startsWith('https://') || process.env.CARGA_TESTE !==
           relatorioDaEconomia(ctx),
         ].join('\n'),
       )
-      await apagarLigaDoTeste(ctx)
     }
     expect(medidas.filter((m) => m.erro)).toEqual([])
     expect(diferencas).toEqual([])
