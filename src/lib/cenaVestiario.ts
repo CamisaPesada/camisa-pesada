@@ -80,10 +80,8 @@ function montarSala(): Caixa[] {
   caixa(-1.6, 0.62, 5.6, -0.4, 0.74, 6.2, 'maca')
   for (const x of [-1.55, -0.5]) for (const z of [5.65, 6.1]) caixa(x, 0, z, x + 0.06, 0.62, z + 0.06, 'metal')
   caixa(-1.55, 0.74, 5.65, -1.1, 0.8, 6.15, 'toalha')
-  // banco do meio da sala com a toalha do clube dobrada em cima
-  caixa(-0.35, 0.4, 2.1, 0.35, 0.48, 3.5, 'banco')
-  for (const z of [2.2, 3.35]) caixa(-0.3, 0, z, 0.3, 0.4, z + 0.06, 'metal')
-  caixa(-0.25, 0.48, 2.5, 0.2, 0.55, 2.85, 'toalha_clube')
+  // toalha do clube dobrada no banco da direita (o corredor do meio fica livre, como no prototipo aprovado)
+  caixa(2.66, 0.48, 3.0, 2.96, 0.55, 3.45, 'toalha_clube')
   // cesto de bolas, bolsas e garrafinhas
   caixa(1.3, 0, 5.7, 1.9, 0.42, 6.3, 'caixa_bolas')
   caixa(-2.75, 0, 2.0, -2.35, 0.22, 2.6, 'bolsa')

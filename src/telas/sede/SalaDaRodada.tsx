@@ -7,6 +7,7 @@ import { CheckCircle2, ClipboardList, Hourglass, Table2, Users } from 'lucide-re
 import { EnquantoEspera } from '../../componentes/EnquantoEspera'
 import { EscudoPixel } from '../../componentes/EscudoPixel'
 import type { SalaNaTela } from '../../contexto/useSalaDaRodada'
+import { usePulso } from '../../contexto/usePulso'
 import { ESPERA_SEM_QUEM_FALTA_MS } from '../../lib/temporada/rodada'
 import type { Clube } from '../../tipos/dominio'
 import { ContagemLargada } from './mercado/SalaMercado'
@@ -28,6 +29,8 @@ function mmss(segundos: number): string {
 }
 
 export function SalaDaRodadaPainel({ sala: s, clubes, meuClubeId, souCriador, online, liga }: Props) {
+  // "Estou pronto" pulsa so na primeira Sala da Rodada do tecnico nesta liga
+  const pulsoPronto = usePulso(liga.id, 'pronto_rodada')
   const sala = s.sala
   if (!sala) return <p className="font-texto text-[14px] text-apagado">Abrindo a Sala da Rodada...</p>
   const porId = new Map(clubes.map((c) => [c.id, c]))
@@ -80,10 +83,13 @@ export function SalaDaRodadaPainel({ sala: s, clubes, meuClubeId, souCriador, on
         {tenhoJogo && !marcada && (
           <button
             type="button"
-            className={`botao-pixel grande ${souPronto ? 'fantasma' : 'verde pulso-pixel'}`}
+            className={`botao-pixel grande ${souPronto ? 'fantasma' : `verde ${pulsoPronto.classe}`}`}
             aria-pressed={souPronto}
             disabled={s.ocupado}
-            onClick={() => void s.marcarPronto(!souPronto)}
+            onClick={() => {
+              pulsoPronto.usar()
+              void s.marcarPronto(!souPronto)
+            }}
           >
             <CheckCircle2 size={16} strokeWidth={3} /> {souPronto ? 'Pronto! (clique para desfazer)' : 'Estou pronto'}
           </button>

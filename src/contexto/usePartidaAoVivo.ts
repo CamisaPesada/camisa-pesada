@@ -5,6 +5,7 @@
 //
 // Os comandos do tecnico ficam gravados com o passo em que entraram: como o motor e deterministico
 // (Regra R2), o F5 refaz o jogo ate o mesmo ponto (Regra R3.1) sem servidor.
+import { lerTextoDaGravacao, limparGravacoesVelhas, salvarTextoDaGravacao } from '../lib/gravacaoDoJogo'
 import { useCallback, useEffect, useMemo, useRef, useState, type MutableRefObject } from 'react'
 import { criarMotor, type EmCampoPublico, type Motor } from '../lib/motor/partida'
 import { comandosDoPasso, decidirPasso, passoLiberado, refazerJogo, SINCRONIA, type ComandoNaRede, type EstadoSincronia } from '../lib/motor/sincronia'
@@ -61,9 +62,20 @@ interface Gravacao {
   passoMinutos?: 1 | 2
 }
 
+/** localStorage / sessionStorage, ou null se o navegador bloqueia (aba anonima restrita). */
+function armazem(tipo: 'local' | 'sessao'): Storage | null {
+  try {
+    return tipo === 'local' ? localStorage : sessionStorage
+  } catch {
+    return null
+  }
+}
+
 function lerGravacao(chave: string): Gravacao {
   try {
-    const g = JSON.parse(sessionStorage.getItem(chave) ?? 'null') as Gravacao | null
+    const local = armazem('local')
+    if (local) limparGravacoesVelhas(local, Date.now())
+    const g = JSON.parse(lerTextoDaGravacao(chave, local, armazem('sessao')) ?? 'null') as Gravacao | null
     if (g && Number.isInteger(g.passo) && Array.isArray(g.comandos)) return { passo: g.passo, comandos: g.comandos, passoMinutos: g.passoMinutos === 1 || g.passoMinutos === 2 ? g.passoMinutos : undefined }
   } catch {
     // gravacao corrompida: comeca do zero
@@ -145,7 +157,8 @@ export interface PartidaAoVivo {
  * `pararEm` diz quando o jogo espera o tecnico pelo estado do motor (intervalo, penalti do humano,
  * fim); `bloqueado` segura o proximo passo pelo que esta na tela (revelacao do penalti);
  * `congelado` para ate a animacao (janela de substituicao aberta: o jogo pausa).
- * `chave` identifica a gravacao no sessionStorage (mesmo jogo = mesma chave).
+ * `chave` identifica a gravacao no navegador (mesmo jogo = mesma chave; jogo oficial no localStorage,
+ * para voltar onde parou depois de fechar a aba: `lib/gravacaoDoJogo.ts`).
  * `aoPassar` e chamado logo depois de cada passo do motor (a tela mostra a revelacao do penalti).
  * `sincronia` liga o jogo ao vivo entre amigos (lib/motor/sincronia.ts): cada passo so e jogado quando
  * os dois tecnicos fecharam aquele lance no banco, com as ordens dos dois na ordem do banco.
@@ -290,9 +303,9 @@ export function usePartidaAoVivo(
   const salvar = useCallback(() => {
     if (sinc.current) return
     try {
-      sessionStorage.setItem(chave, JSON.stringify(gravacao.current))
+      salvarTextoDaGravacao(chave, gravacao.current, Date.now(), armazem('local'), armazem('sessao'))
     } catch {
-      // sem espaco: o jogo segue, so nao volta depois do F5
+      // sem espaco: o jogo segue, so nao volta depois do F5 ou de fechar a aba
     }
   }, [chave])
 
