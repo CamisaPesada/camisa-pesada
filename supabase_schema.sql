@@ -1981,7 +1981,9 @@ begin
   if v_uid is null or v_clube.id is null then
     raise exception 'Você não comanda um clube nesta liga.';
   end if;
-  perform 1 from public.ligas where id = p_liga for share;
+  -- Trava de escrita ja aqui (teste de carga de 2026-12-28): avancar_mercado trava a liga "for update";
+  -- com "for share" dois tecnicos confirmando juntos seguravam a leitura e esperavam um ao outro (deadlock)
+  perform 1 from public.ligas where id = p_liga for update;
   select * into v_rodada from public.mercado_rodadas
   where liga_id = p_liga order by temporada desc, numero desc limit 1;
   perform public.mercado_checar_selecao(v_rodada);
@@ -2100,11 +2102,13 @@ declare
   v_clube public.clubes;
   v_liga public.ligas;
 begin
+  -- A liga primeiro e depois o clube, na mesma ordem de avancar_mercado (que trava a liga e mexe nos
+  -- clubes): sem isso dois tecnicos encerrando juntos podiam travar um ao outro (teste de carga de 2026-12-28)
+  select * into v_liga from public.ligas where id = p_liga for update;
   select * into v_clube from public.clubes where liga_id = p_liga and dono_id = v_uid for update;
   if v_uid is null or v_clube.id is null then
     raise exception 'Você não comanda um clube nesta liga.';
   end if;
-  select * into v_liga from public.ligas where id = p_liga;
   if v_liga.status <> 'mercado' then
     raise exception 'Esta rodada de seleção já fechou.';
   end if;
