@@ -169,6 +169,8 @@ interface PropsMesa extends Props {
   rolarAgora?: boolean
   aoRolar?: () => void
   aoRevelar?: () => void
+  /** O que precisa sair, quando nao e uma faixa so ("uma faixa da tabela"); sem isto, "de X a Y". */
+  precisa?: string
 }
 
 /**
@@ -177,8 +179,9 @@ interface PropsMesa extends Props {
  * antes"): o numero ja veio da seed, o toque so solta a animacao e o resultado escrito aparece quando o
  * dado para.
  */
-export function RolagemNaMesa({ rolagem, rolar = false, texto, tamanho = 36, jaRolado = false, rolarAgora = false, aoRolar, aoRevelar }: PropsMesa) {
+export function RolagemNaMesa({ rolagem, rolar = false, texto, tamanho = 36, jaRolado = false, rolarAgora = false, aoRolar, aoRevelar, precisa }: PropsMesa) {
   const ok = acertou(rolagem)
+  const faixa = precisa ?? `de ${rolagem.de} a ${rolagem.ate}`
   const [momentoGuardado, setMomento] = useState<Momento>(rolar && !jaRolado ? 'esperando' : 'revelado')
   const momento: Momento = momentoGuardado === 'esperando' && rolarAgora ? 'rolando' : momentoGuardado
   const avisos = useRef({ aoRevelar })
@@ -204,7 +207,7 @@ export function RolagemNaMesa({ rolagem, rolar = false, texto, tamanho = 36, jaR
           aoRolar?.()
         }}
         className="shrink-0 cursor-pointer rounded-sm outline-offset-2 transition-transform hover:scale-110 focus-visible:outline-2 focus-visible:outline-ouro active:scale-95"
-        aria-label={`Rolar o dado d100 (precisa de ${rolagem.de} a ${rolagem.ate})`}
+        aria-label={`Rolar o dado d100 (precisa ${faixa})`}
       >
         <DadoD100 rolagem={rolagem} tamanho={tamanho} esperando />
       </button>
@@ -221,9 +224,9 @@ export function RolagemNaMesa({ rolagem, rolar = false, texto, tamanho = 36, jaR
             d100: {rolagem.valor} {ok ? '• saiu!' : '• não saiu'}
           </span>
         ) : momento === 'esperando' ? (
-          <span className="font-extrabold text-ouro">Toque no dado para rolar! Precisa de {rolagem.de} a {rolagem.ate}</span>
+          <span className="font-extrabold text-ouro">Toque no dado para rolar! Precisa {faixa}</span>
         ) : (
-          <span className="font-extrabold text-ouro">Rolando o d100... precisa de {rolagem.de} a {rolagem.ate}</span>
+          <span className="font-extrabold text-ouro">Rolando o d100... precisa {faixa}</span>
         )}{' '}
         {momento === 'revelado' && texto}
       </span>

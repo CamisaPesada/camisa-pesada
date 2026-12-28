@@ -203,6 +203,11 @@ export interface SorteioDoEvento {
   tabela: FaixaDoEvento[]
 }
 
+/** O d100 do jogo: o 1o numero do sorteio do evento (a carta de estrada le o mesmo numero). */
+export function valorDoDadoDoJogo(seed: number): number {
+  return noD100(criarRng(hashSeed(seed, 'evento_especial')).proximo())
+}
+
 /**
  * Sorteio unico ponderado: o d100 percorre a tabela dos eventos elegiveis (cada faixa do tamanho da
  * chance do evento, na ordem da lista). Caiu fora de todas, o jogo segue sem evento. Assim cada evento
@@ -236,20 +241,6 @@ export function sorteioDoEvento(seed: number, e: ElegibilidadeEvento): SorteioDo
     bencao: escolhido.id === 'caramelo' && acertou(s.bencao),
   }
   return { plano, rolagem, valor, tabela }
-}
-
-/**
- * O dado do card da rodada (pedido do dono em 2026-12-25, "esconder ate rolar"): o mesmo d100 do evento,
- * mas so com as faixas da Festa e do Churrasco que cairiam para este lado. Sai em todo jogo em que um deles
- * PODE sair para o tecnico (mesmo quando nao sai), para o card nao entregar o resultado antes do toque.
- * As duas faixas vem juntas no comeco da tabela (festa e churrasco sao os 2 primeiros), entao o dado acerta
- * exatamente quando o evento sorteado e de pre-jogo e deste lado. Apagao e caramelo ficam para a transmissao.
- * null: nenhum evento de pre-jogo pode sair para este lado.
- */
-export function dadoDoPreJogo(s: SorteioDoEvento, lado: Lado): RolagemD100 | null {
-  const minhas = s.tabela.filter((f) => f.lado === lado && ehEventoDePreJogo(f.id))
-  if (minhas.length === 0) return null
-  return { valor: s.valor, de: minhas[0].de, ate: minhas[minhas.length - 1].ate }
 }
 
 export function sortearEventoEspecial(seed: number, e: ElegibilidadeEvento): PlanoEventoEspecial | null {

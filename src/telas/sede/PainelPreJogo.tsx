@@ -28,9 +28,10 @@ import {
 } from '../../lib/temporada/preJogo'
 import type { Clube, ClubeDaLiga, Divisao, Partida, Rivalidade } from '../../tipos/dominio'
 import { contextoDoAmistoso } from '../../lib/motor/amistoso'
-import { dadoDoPreJogo, ehEventoDePreJogo, type EventoDePreJogo } from '../../lib/motor/eventosEspeciais'
+
 import { importanciaDoJogo } from '../../lib/temporada/fases'
-import { sorteioDoEventoDoJogo } from '../../lib/temporada/preJogo'
+import type { EventoDePreJogo } from '../../lib/motor/eventosEspeciais'
+import { dadoDoPreJogo, sorteioDoEventoDoJogo } from '../../lib/temporada/preJogo'
 import { MapaViagem } from './MapaViagem'
 import { divisaoDasContas } from '../../lib/competicoes'
 import { EventoPreJogo } from './EventoPreJogo'
@@ -97,12 +98,10 @@ export function PainelPreJogo({ partida, clube, rival, gratis = false, finalNeut
       campoNeutro: !!finalNeutra,
     })
   }, [atual, partida, mandante, visitante, classico, estadioDoJogo, finalNeutra])
-  const plano = sorteio?.plano ?? null
   const ladoMeu = souMandante ? 0 : 1
-  const eventoMeu: EventoDePreJogo | null = plano && plano.lado === ladoMeu && ehEventoDePreJogo(plano.id) ? plano.id : null
-  // O d100 da concentracao aparece em todo jogo em que a festa ou o churrasco pode sair para mim
-  const dadoMeu = sorteio ? dadoDoPreJogo(sorteio, ladoMeu) : null
-  const possiveis = useMemo(() => (sorteio?.tabela ?? []).filter((f) => f.lado === ladoMeu).map((f) => f.id).filter(ehEventoDePreJogo), [sorteio, ladoMeu])
+  // O d100 do jogo aparece em todo jogo em que a festa, o churrasco ou a carta de estrada pode sair para mim
+  const dadoMeu = useMemo(() => (sorteio ? dadoDoPreJogo(partida.seed, sorteio, ladoMeu, km) : null), [sorteio, partida.seed, ladoMeu, km])
+  const eventoMeu = dadoMeu?.evento ?? null
 
   const responderEvento = async (evento: EventoDePreJogo, aceito: boolean) => {
     if (!atual || travado) return
@@ -163,8 +162,6 @@ export function PainelPreJogo({ partida, clube, rival, gratis = false, finalNeut
           key={partida.id}
           partidaId={partida.id}
           dado={dadoMeu}
-          possiveis={possiveis}
-          evento={eventoMeu}
           divisao={divisaoDoCusto}
           gratis={gratis}
           resposta={eventoMeu && meu.evento?.id === eventoMeu ? meu.evento.aceito : null}
@@ -175,7 +172,7 @@ export function PainelPreJogo({ partida, clube, rival, gratis = false, finalNeut
         />
       )}
 
-      {!dadoMeu && sorteio && <p className="font-texto text-[12px] text-apagado">Sem dado do jogo nesta partida: a Festa da Torcida só pode sair com você em casa, e o Churrasco em clássico ou mata-mata.</p>}
+      {!dadoMeu && sorteio && <p className="font-texto text-[12px] text-apagado">Sem dado do jogo nesta partida: a Festa da Torcida só pode sair com você em casa, o Churrasco em clássico ou mata-mata e a carta de estrada em viagem de 100 km ou mais.</p>}
 
       {!precisaViajar(km) && (
         <p className="flex items-center gap-2 font-texto text-[12px] text-apagado">
@@ -199,7 +196,7 @@ export function PainelPreJogo({ partida, clube, rival, gratis = false, finalNeut
                 {LISTA_TRANSPORTES.map((t) => (
                   <BotaoTransporte key={t} t={t} km={km} divisao={divisaoDoCusto} gratis={gratis} escolhido={transporte === t} padrao={meu.transporte === null && t === TRANSPORTE_PADRAO} desativado={salvando || travado} aoEscolher={() => void salvar({ ...meu, transporte: t })} />
                 ))}
-                <p className="font-texto text-[12px] text-apagado sm:col-span-3">Quem não escolhe vai de voo comercial. {gratis ? 'Na copa a organização paga a viagem' : 'O custo sai do caixa quando a rodada fecha'}; 35% das viagens têm uma carta de estrada.</p>
+                <p className="font-texto text-[12px] text-apagado sm:col-span-3">Quem não escolhe vai de voo comercial. {gratis ? 'Na copa a organização paga a viagem' : 'O custo sai do caixa quando a rodada fecha'}; 35% das viagens têm uma carta de estrada, que sai no dado do jogo.</p>
               </div>
             )}
           </div>

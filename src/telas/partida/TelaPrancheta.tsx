@@ -338,7 +338,7 @@ function Conteudo({ clube, elencoBase, avisos, semVirada }: { clube: Clube; elen
         {NOME_PLANO.map((n, i) => (
           <button key={n} type="button" role="tab" aria-selected={plano === i} className="aba-pixel" onClick={() => setPlano(i)}>
             {n}
-            {i === 0 ? ' (começa)' : ''}
+            {i === 0 ? ' (começa e treina)' : ''}
           </button>
         ))}
       </nav>

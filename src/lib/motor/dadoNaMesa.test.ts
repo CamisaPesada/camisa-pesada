@@ -3,8 +3,8 @@
 // concorda com o que aconteceu, inclusive nas bordas das faixas.
 import { describe, expect, it } from 'vitest'
 import { criarRng, hashSeed } from '../prng'
-import { cartaDeEstrada, eventoDeEstrada } from '../temporada/preJogo'
-import { acertou, dadoDoPreJogo, EVENTOS_ESPECIAIS, ehEventoDePreJogo, eventosElegiveis, noD100, rolagensDosSubEventos, sorteioDoEvento, type ElegibilidadeEvento, type EventoEspecialId, type PlanoEventoEspecial } from './eventosEspeciais'
+import { cartaDeEstrada, CHANCE_CARTA_DE_ESTRADA, dadoDoPreJogo, faixasDaEstrada } from '../temporada/preJogo'
+import { acertou, EVENTOS_ESPECIAIS, ehEventoDePreJogo, eventosElegiveis, noD100, rolagensDosSubEventos, sorteioDoEvento, type ElegibilidadeEvento, type EventoEspecialId, type PlanoEventoEspecial } from './eventosEspeciais'
 import type { Lado } from './tipos'
 
 /** A conta de antes do dado (2026-12-20), congelada para comparar. */
@@ -50,6 +50,8 @@ const CENARIOS: ElegibilidadeEvento[] = [
   { humanos: [false, true], horario: 'noite', importancia: 'normal', iluminacaoMandante: 1, arquibancadaMandante: 1, oficial: false },
 ]
 
+const sorteio0TemChurrasco = (e: ElegibilidadeEvento): boolean => sorteioDoEvento(1, e).tabela.some((f) => f.id === 'churrasco')
+
 describe('dado na mesa (d100)', () => {
   it('o sorteio do evento e dos sub-eventos fica identico ao de antes', () => {
     for (const e of CENARIOS) for (let s = 1; s <= 6000; s++) expect(sorteioDoEvento(s, e).plano).toEqual(sorteioAntigo(s, e))
@@ -77,12 +79,15 @@ describe('dado na mesa (d100)', () => {
       for (let s = 1; s <= 3000; s++) {
         const sorteio = sorteioDoEvento(s, e)
         for (const lado of [0, 1] as const) {
-          const dado = dadoDoPreJogo(sorteio, lado)
+          // Jogo perto (sem viagem): so as faixas da festa e do churrasco
+          const dado = dadoDoPreJogo(s, sorteio, lado, 50)
           const podeSair = sorteio.tabela.some((f) => f.lado === lado && ehEventoDePreJogo(f.id))
           expect(dado !== null).toBe(podeSair)
           if (!dado) continue
           const meuEvento = !!sorteio.plano && sorteio.plano.lado === lado && ehEventoDePreJogo(sorteio.plano.id)
-          expect(acertou(dado)).toBe(meuEvento)
+          expect(dado.faixas.some((f) => dado.valor >= f.de && dado.valor <= f.ate)).toBe(meuEvento)
+          expect(dado.evento).toBe(meuEvento ? sorteio.plano!.id : null)
+          expect(dado.valor).toBe(sorteio.valor)
           if (meuEvento) saiu++
           else naoSaiu++
         }
@@ -117,17 +122,51 @@ describe('dado na mesa (d100)', () => {
     }
   })
 
-  it('a carta de estrada sai igual e o dado mostra 1 a 35', () => {
-    for (let s = 0; s < 4000; s++) {
-      const rng = criarRng(hashSeed(s, 'estrada', 'c2'))
-      const antiga = rng.chance(0.35) ? rng.proximo() : null
-      const carta = cartaDeEstrada(s, 'c2', 900)
-      expect(carta).not.toBeNull()
-      expect(carta!.rolagem.ate).toBe(35)
-      expect(carta!.evento !== null).toBe(antiga !== null)
-      expect(acertou(carta!.rolagem)).toBe(carta!.evento !== null)
-      expect(eventoDeEstrada(s, 'c2', 900)).toEqual(carta!.evento)
+  it('dado unico: a carta de estrada le o d100 do jogo sem mudar nenhuma chance', () => {
+    // Sem evento possivel, as cartas ficam de 1 a 35 (como o dado antigo da estrada)
+    expect(faixasDaEstrada(7, []).map((f) => [f.de, f.ate]).sort((a, b) => a[0] - b[0])).toEqual([[1, 7], [8, 14], [15, 21], [22, 28], [29, 35]])
+    expect(cartaDeEstrada(1, 50, [])).toBeNull()
+    const N = 20_000
+    for (const e of [...CENARIOS, { ...CENARIOS[0], humanos: [false, false] as const }]) {
+      let comCarta = 0
+      let comChurrasco = 0
+      let osDois = 0
+      const porCarta = new Map<string, number>()
+      for (let s = 1; s <= N; s++) {
+        const sorteio = sorteioDoEvento(s, e)
+        const carta = cartaDeEstrada(s, 900, sorteio.tabela)!
+        // 5 cartas de 7 numeros, dentro do d100, sem se encostar
+        const numeros = carta.faixas.flatMap((f) => Array.from({ length: f.ate - f.de + 1 }, (_, i) => f.de + i))
+        expect(numeros.length).toBe(Math.round(CHANCE_CARTA_DE_ESTRADA * 100))
+        expect(new Set(numeros).size).toBe(numeros.length)
+        expect(Math.min(...numeros)).toBeGreaterThanOrEqual(1)
+        expect(Math.max(...numeros)).toBeLessThanOrEqual(100)
+        // So o churrasco divide numeros com a estrada (7 deles)
+        for (const f of sorteio.tabela) {
+          const juntos = numeros.filter((n) => n >= f.de && n <= f.ate).length
+          expect(juntos).toBe(f.id === 'churrasco' ? 7 : 0)
+        }
+        // O numero e o mesmo do evento e a tela concorda com a carta
+        expect(carta.rolagem.valor).toBe(sorteio.valor)
+        expect(acertou(carta.rolagem)).toBe(carta.evento !== null)
+        if (carta.evento) {
+          comCarta++
+          porCarta.set(carta.evento.id, (porCarta.get(carta.evento.id) ?? 0) + 1)
+        }
+        if (sorteio.plano?.id === 'churrasco') {
+          comChurrasco++
+          if (carta.evento) osDois++
+        }
+      }
+      // 35% de carta, 7% cada uma; com o churrasco possivel, os dois juntos em 7% (35% x 20%)
+      expect(comCarta / N).toBeGreaterThan(0.335)
+      expect(comCarta / N).toBeLessThan(0.365)
+      expect(porCarta.size).toBe(5)
+      for (const n of porCarta.values()) expect(Math.abs(n / N - 0.07)).toBeLessThan(0.008)
+      if (sorteio0TemChurrasco(e)) {
+        expect(Math.abs(comChurrasco / N - 0.2)).toBeLessThan(0.012)
+        expect(Math.abs(osDois / N - 0.07)).toBeLessThan(0.008)
+      }
     }
-    expect(cartaDeEstrada(1, 'c2', 50)).toBeNull()
   })
 })

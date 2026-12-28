@@ -24,6 +24,10 @@ test('prancheta tática e amistoso ao vivo até o pós-jogo (com pênaltis se em
   await card.getByRole('button', { name: 'Prancheta Tática' }).click()
   await expect(page.getByRole('heading', { name: /Prancheta Tática/ })).toBeVisible()
   await expect(page.getByLabel('Campinho 4-4-2')).toBeVisible()
+  // O Plano A diz com todas as letras que e o plano treinado (pedido do dono em 2026-12-28)
+  await expect(page.getByText('Este é o plano que o time treina')).toBeVisible()
+  await expect(page.getByText(/Depois da próxima rodada: Posse de Bola 50 → 66/)).toBeVisible()
+  await captura(page, 'selo-treino')
   // Elenco vazio antes do Mercado: os Garotos da Base completam o time
   await expect(page.getByText(/Garotos da Base \(OVR 50\)/)).toBeVisible()
   await page.getByRole('group', { name: 'Postura' }).getByRole('button', { name: 'Ofensivo' }).click()
