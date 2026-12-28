@@ -369,3 +369,14 @@ export async function jogarRodada(ctx: Contexto, sedes: readonly Sede[]): Promis
   })
   return comJogo.length
 }
+
+/** Apaga a liga do teste no fim (cada liga de carga tem ~3.400 jogadores e ~1.000 jogos; deixadas no banco
+ *  de TESTE, elas o deixavam bem mais pesado que a Producao e distorciam a medicao). */
+export async function apagarLigaDoTeste(ctx: Contexto | null): Promise<void> {
+  if (!ctx) return
+  try {
+    await ctx.bots[0].repo.apagarLiga(ctx.liga.id, ctx.liga.codigo)
+  } catch (e) {
+    console.warn(`Nao consegui apagar a liga ${ctx.liga.codigo} do teste: ${e instanceof Error ? e.message : String(e)}`)
+  }
+}
