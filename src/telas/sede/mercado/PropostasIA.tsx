@@ -1,7 +1,7 @@
 // Propostas dos clubes da IA pelos jogadores do meu clube (lib/propostasIA; banco em propostas_ia_*):
 // aceitar, recusar ou 1 contraproposta (a IA aceita ate um teto escondido ou desiste). Valem ate a
 // rodada seguinte fechar.
-import { Bot, Check, Handshake, X } from 'lucide-react'
+import { Bot, Check, Handshake, Hourglass, X } from 'lucide-react'
 import { useState } from 'react'
 import { EscudoPixel } from '../../../componentes/EscudoPixel'
 import { formatarDinheiro } from '../../../lib/formatacao'
@@ -55,7 +55,12 @@ export function PropostasIA({ propostas, clubes, elenco, enviando, responder, co
                   {pct !== null && <span className="text-apagado"> • {pct}% do Preço Base</span>}
                 </span>
               </div>
-              <p className="text-[12px] text-apagado">Vale até a próxima rodada fechar. Uma contraproposta só: se passar do que eles toparem pagar, desistem.</p>
+              <p className="flex flex-wrap items-center gap-2 text-[12px] text-apagado">
+                <span className="selo-pixel ampulheta-pixel flex items-center gap-1 !bg-ouro-vivo !text-sombra">
+                  <Hourglass size={12} strokeWidth={3} aria-hidden /> Vale até a próxima rodada fechar
+                </span>
+                Uma contraproposta só: se passar do que eles toparem pagar, desistem.
+              </p>
               <div className="flex flex-wrap items-center gap-2">
                 <button type="button" className="botao-pixel verde !px-2 !py-1 !text-[13px]" disabled={enviando} onClick={() => responder(p, true)}>
                   <Check size={14} /> Vender

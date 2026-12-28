@@ -294,3 +294,127 @@ export function bonecoParaRgba(uniforme: Uniforme, aparencia: Aparencia, quadro:
   })
   return rgba
 }
+
+// ------------------------------------------------------------------ poses de frente
+// Pedido do dono em 2026-12-28: o boneco de frente no pos-jogo (comemorando na vitoria, triste na
+// derrota) e no vestiario, em vez de sempre o boneco correndo de lado. Mesma pintura por material; o
+// cabelo de frente e curto para todos os estilos (careca nao tem, raspado so a sombra).
+
+export type PoseBoneco = 'frente' | 'abraco' | 'vibra' | 'triste'
+export const LARGURA_POSE: number = dados.pose.largura
+export const ALTURA_POSE: number = dados.pose.altura
+
+interface PoseDados {
+  linhas: string[]
+  cabelo: string[]
+  tronco: number[]
+}
+const POSES = dados.poses as Record<PoseBoneco, PoseDados>
+
+/** Desenha o boneco de frente vestido; RGBA LARGURA_POSE x ALTURA_POSE para putImageData. */
+export function poseParaRgba(uniforme: Uniforme, aparencia: Aparencia, pose: PoseBoneco): Uint8ClampedArray<ArrayBuffer> {
+  const L = LARGURA_POSE
+  const A = ALTURA_POSE
+  const p = POSES[pose]
+  const pele = TONS_PELE[aparencia.pele]?.rampa ?? TONS_PELE[APARENCIA_PADRAO.pele].rampa
+  const cabelo = CORES_CABELO[aparencia.corCabelo]?.rampa ?? CORES_CABELO[APARENCIA_PADRAO.corCabelo].rampa
+  const olhos = CORES_OLHOS[aparencia.olhos]?.iris ?? CORES_OLHOS[0].iris
+  const [, , detalhe] = uniforme.cores
+  const corCalcao = uniforme.cores[indiceCalcao(uniforme)]
+  const corMeiao = uniforme.cores[indiceMeiao(uniforme)]
+  const longa = uniforme.manga === 'longa'
+  const [tx, ty, tl, ta] = p.tronco
+  const mat = (x: number, y: number) => (y >= 0 && y < A && x >= 0 && x < L ? p.linhas[y][x] : '.')
+  const corDoTecido = (x: number, y: number, manga: boolean): string => {
+    if (PADROES_REPETIDOS.has(uniforme.padrao)) return corDoPadrao(uniforme, x - tx, y - ty, tl, 2, ta, manga)
+    if (uniforme.padrao === 'faixa_diagonal') {
+      // de frente: do ombro esquerdo ao quadril direito; mangas lisas
+      const e = (x - tx + 0.5) / tl - (y - ty + 0.5) / ta
+      return !manga && Math.abs(e) <= LARGURA_FAIXA_DIAGONAL ? uniforme.cores[1] : uniforme.cores[0]
+    }
+    return corNaCamisa(
+      uniforme,
+      Math.min(TRONCO_CAMISA.largura - 1, Math.max(0, Math.floor(((x - tx + 0.5) / tl) * TRONCO_CAMISA.largura))),
+      Math.min(TRONCO_CAMISA.altura - 1, Math.max(0, Math.floor(((y - ty + 0.5) / ta) * TRONCO_CAMISA.altura))),
+      manga,
+    )
+  }
+  const cores: Array<string | null> = new Array(L * A).fill(null)
+  for (let y = 0; y < A; y++) {
+    for (let x = 0; x < L; x++) {
+      const m = p.linhas[y][x]
+      let cor: string | null = null
+      if (m === 'k') cor = CONTORNO
+      else if (ehPele(m)) cor = pele[Number(m)]
+      else if (ehBraco(m)) {
+        const t = Number(m) - 5
+        if (!longa) cor = pele[t]
+        else {
+          // punho: braco encostado na mao
+          const punho = [[1, 0], [-1, 0], [0, 1], [0, -1]].some(([dx, dy]) => ehPele(mat(x + dx, y + dy)))
+          cor = tecido(punho ? detalhe : corDoTecido(x, y, true), TOM_DA_PELE[t])
+        }
+      } else if (ehCamisa(m)) {
+        const manga = m === 'D' || m === 'E' || m === 'F'
+        // punho da manga curta: manga encostada no braco
+        const punho = manga && !longa && [[1, 0], [-1, 0], [0, 1], [0, -1]].some(([dx, dy]) => ehBraco(mat(x + dx, y + dy)))
+        cor = tecido(punho ? detalhe : corDoTecido(x, y, manga), TOM_CAMISA[m])
+      } else if (m in TOM_CALCAO) cor = tecido(corCalcao, TOM_CALCAO[m])
+      else if (m in TOM_MEIAO) cor = tecido(corMeiao, TOM_MEIAO[m])
+      else if (m === 'g' || m === 'G') cor = CHUTEIRA[m]
+      else if (m === 'j') cor = olhos[0]
+      else if (m === 'i') cor = olhos[1]
+      else if (m === 'w') cor = '#f6f0d1'
+      else if (m === 'v') cor = '#293d4b'
+      cores[y * L + x] = cor
+    }
+  }
+  // gola: camisa do tronco logo abaixo do pescoco (polo: mais uma linha)
+  for (let y = ty; y < ty + 4; y++) {
+    for (let x = tx; x < tx + tl; x++) {
+      const m = mat(x, y)
+      if ((m === 'A' || m === 'B' || m === 'C') && ehPele(mat(x, y - 1))) {
+        cores[y * L + x] = tecido(detalhe, TOM_CAMISA[m])
+        const abaixo = mat(x, y + 1)
+        if (uniforme.gola === 'polo' && (abaixo === 'A' || abaixo === 'B' || abaixo === 'C')) cores[(y + 1) * L + x] = tecido(detalhe, TOM_CAMISA[abaixo])
+      }
+    }
+  }
+  // cabelo curto por cima da cabeca
+  if (aparencia.cabelo !== 'careca') {
+    const raspado = aparencia.cabelo === 'raspado'
+    p.cabelo.forEach((linha, y) => {
+      for (let x = 0; x < L; x++) {
+        const m = linha[x]
+        if (m === '.') continue
+        const tom = m.charCodeAt(0) - 97
+        if (raspado) {
+          // so a sombra do cabelo, em xadrez, sem franja
+          if (tom > 0 && (x + y) % 2 === 0) cores[y * L + x] = cabelo[Math.min(1, tom - 1)]
+        } else cores[y * L + x] = cabelo[tom]
+      }
+    })
+  }
+  const rgba = new Uint8ClampedArray(L * A * 4)
+  cores.forEach((cor, i) => {
+    if (!cor) return
+    const [r, g, b] = hexParaRgb(cor)
+    rgba[i * 4] = r
+    rgba[i * 4 + 1] = g
+    rgba[i * 4 + 2] = b
+    rgba[i * 4 + 3] = 255
+  })
+  return rgba
+}
+
+/** Comemoracao em loop: agacha, abre os bracos, pula com os bracos para cima e cai. [pose, altura do pulo, ms]. */
+export const COMEMORACAO: ReadonlyArray<readonly [PoseBoneco, number, number]> = [
+  ['frente', 0, 320],
+  ['frente', -1, 90],
+  ['abraco', 1, 90],
+  ['vibra', 4, 90],
+  ['vibra', 7, 120],
+  ['vibra', 4, 90],
+  ['vibra', 0, 90],
+  ['vibra', 0, 500],
+]

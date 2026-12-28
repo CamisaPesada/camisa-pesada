@@ -228,6 +228,166 @@ function montarQuadro(folha: ReturnType<typeof lerPng>, indice: number): QuadroM
   return { linhas, dy, tronco: [x0, y0, x1 - x0 + 1, y1 - y0 + 1] }
 }
 
+// ------------------------------------------------------------------ poses de frente (pos-jogo e vestiario)
+// Pedido do dono em 2026-12-28 ("e preguicoso sempre o bonequinho correndo de lado"): o mesmo boneco de
+// frente parado, comemorando (bracos abertos e para cima) e triste (cabeca baixa, olhos fechados).
+// Base: modelos masculinos da base LPC de Stephen Challener (Redshrike), CC-BY-SA 3.0, recortados em
+// ferramentas/boneco/lpc-base-frente.png (quadros: 0 de frente, 1 bracos abertos, 2 bracos para cima).
+
+/** Cores da base LPC -> material ('i' iris escura, 'j' iris clara, 'v' pupila, 'w' branco do olho). */
+const MATERIAL_DA_BASE: Record<string, string> = {
+  '40,24,32': 'k', '158,62,55': '0', '210,133,96': '1', '234,163,119': '2', '253,213,183': '3', '251,236,230': '4',
+  '41,61,75': 'v', '81,135,179': 'i', '80,212,236': 'j', '242,248,249': 'w',
+}
+/** Recorte das poses no quadro 64x64 (sobra espaco para os bracos abertos). */
+const RECORTE_POSE = { x: 6, y: 12, largura: 52, altura: 52 }
+
+interface MoldePose {
+  quadro: number
+  /** Ultima linha da cabeca; linhas do pescoco (queixo: ate a linha, entre as colunas). */
+  fimCabeca: number
+  queixo: [number, number, number]
+  ombro: number
+  /** Ultima linha da manga curta e da camisa; ultima do calcao e do meiao (o resto e chuteira). */
+  fimManga: number
+  cintura: number
+  fimCalcao: number
+  fimMeiao: number
+  /** Colunas do tronco e da cabeca. */
+  tronco: [number, number]
+  cabeca: [number, number]
+  /** Topo da cabeca e linha da franja do cabelo. */
+  topo: number
+  franja: number
+  /** Onde fica a mao em cada braco (o resto do braco veste a manga longa). */
+  mao: 'baixo' | 'lado' | 'cima'
+}
+
+const MOLDES: Record<string, MoldePose> = {
+  frente: { quadro: 0, fimCabeca: 31, queixo: [35, 26, 37], ombro: 33, fimManga: 38, cintura: 46, fimCalcao: 53, fimMeiao: 58, tronco: [22, 41], cabeca: [22, 42], topo: 15, franja: 22, mao: 'baixo' },
+  abraco: { quadro: 1, fimCabeca: 31, queixo: [35, 26, 37], ombro: 32, fimManga: 36, cintura: 46, fimCalcao: 53, fimMeiao: 58, tronco: [22, 41], cabeca: [22, 42], topo: 15, franja: 22, mao: 'lado' },
+  vibra: { quadro: 2, fimCabeca: 31, queixo: [35, 26, 37], ombro: 32, fimManga: 36, cintura: 46, fimCalcao: 53, fimMeiao: 58, tronco: [22, 41], cabeca: [22, 42], topo: 15, franja: 22, mao: 'cima' },
+}
+
+function gradeDaBase(folha: ReturnType<typeof lerPng>, quadro: number): Grade {
+  const g: Grade = []
+  for (let y = 0; y < TAMANHO_QUADRO; y++) {
+    const linha: string[] = []
+    for (let x = 0; x < TAMANHO_QUADRO; x++) {
+      const p = (y * folha.largura + quadro * TAMANHO_QUADRO + x) * 4
+      if (folha.rgba[p + 3] === 0) {
+        linha.push('.')
+        continue
+      }
+      const chave = `${folha.rgba[p]},${folha.rgba[p + 1]},${folha.rgba[p + 2]}`
+      const m = MATERIAL_DA_BASE[chave]
+      if (!m) throw new Error(`Cor sem material na pose ${quadro} (${x},${y}): ${chave}`)
+      linha.push(m)
+    }
+    g.push(linha)
+  }
+  return g
+}
+
+/** Triste: a cabeca desce 2 pixels sobre o pescoco e os olhos fecham (um risco). */
+function cabisbaixo(g: Grade): Grade {
+  const t = g.map((l) => [...l])
+  for (let y = 37; y >= 15; y--) {
+    for (let x = 20; x < 44; x++) {
+      const origem = y - 2 >= 15 ? g[y - 2][x] : '.'
+      if (y <= 33 || (x >= 26 && x <= 37)) {
+        if (origem !== '.' || y <= 33) t[y][x] = origem
+      }
+    }
+  }
+  for (const y of [15, 16]) for (let x = 20; x < 44; x++) t[y][x] = '.'
+  for (let y = 30; y <= 33; y++) {
+    for (let x = 20; x < 44; x++) if ('vijw'.includes(t[y][x])) t[y][x] = y === 32 ? 'k' : '2'
+  }
+  return t
+}
+
+interface PoseMontada {
+  linhas: string[]
+  /** Cabelo curto por cima da cabeca careca ('a'..'d' do escuro ao claro). */
+  cabelo: string[]
+  tronco: [number, number, number, number]
+}
+
+function montarPose(base: Grade, o: MoldePose): PoseMontada {
+  const tomDe = (m: string) => (m === '0' || m === '1' ? 2 : m === '2' ? 1 : 0)
+  const g = base.map((l) => [...l])
+  const cabelo: Grade = base.map((l) => l.map(() => '.'))
+  for (let y = 0; y < TAMANHO_QUADRO; y++) {
+    for (let x = 0; x < TAMANHO_QUADRO; x++) {
+      const m = base[y][x]
+      if (!ehPele(m)) continue
+      const t = tomDe(m)
+      const naCabeca = x >= o.cabeca[0] && x <= o.cabeca[1]
+      if (y <= o.fimCabeca) {
+        if (!naCabeca) continue // maos levantadas
+        // cabelo curto: franja recortada e costeletas encostadas no contorno
+        const franja = o.franja + ([26, 27, 31, 35, 36].includes(x) ? 1 : 0) - ([29, 33].includes(x) ? 1 : 0)
+        const perto = (d: number) => base[y][x + d] === 'k'
+        if (y <= franja || (y <= o.franja + 1 && x % 2 === 0) || (y <= o.franja + 4 && (perto(-1) || perto(-2) || perto(1) || perto(2)))) {
+          let tom = y - o.topo < 3 && (m === '3' || m === '4') ? 3 : m === '3' || m === '4' ? 2 : m === '2' ? 1 : 0
+          if (y >= franja) tom = 0
+          cabelo[y][x] = 'abcd'[tom]
+        }
+        continue
+      }
+      if (y < o.ombro) continue // pescoco
+      if (y <= o.queixo[0] && x >= o.queixo[1] && x <= o.queixo[2]) continue
+      if (y <= o.cintura) {
+        if (x >= o.tronco[0] && x <= o.tronco[1]) g[y][x] = 'ABC'[t]
+        else if (y <= o.fimManga && x >= o.tronco[0] - 6 && x <= o.tronco[1] + 6) g[y][x] = 'DEF'[t]
+        continue
+      }
+      if (y <= o.fimCalcao) {
+        if (x >= o.tronco[0] && x <= o.tronco[1]) g[y][x] = 'lmn'[t]
+        continue
+      }
+      g[y][x] = y <= o.fimMeiao ? 'opq'[t] : t === 0 ? 'G' : 'g'
+    }
+  }
+  // bracos: a pele que sobrou fora da cabeca e do pescoco; a mao (4 pixels da ponta) continua pele
+  const ehBracoAqui = (x: number, y: number) =>
+    ehPele(g[y][x]) && !(y <= o.fimCabeca && x >= o.cabeca[0] && x <= o.cabeca[1]) && y >= (o.mao === 'cima' ? 0 : o.ombro) &&
+    !(y <= o.queixo[0] && x >= o.queixo[1] && x <= o.queixo[2]) && !(y < o.ombro && x >= o.tronco[0] && x <= o.tronco[1])
+  for (const comp of componentes(g, ehBracoAqui)) {
+    const xs = comp.map(([x]) => x)
+    const ys = comp.map(([, y]) => y)
+    const esquerdo = (Math.min(...xs) + Math.max(...xs)) / 2 < (o.tronco[0] + o.tronco[1]) / 2
+    for (const [x, y] of comp) {
+      const mao = o.mao === 'baixo' ? y > Math.max(...ys) - 4
+        : o.mao === 'cima' ? y < Math.min(...ys) + 4
+        : esquerdo ? x < Math.min(...xs) + 4 : x > Math.max(...xs) - 4
+      if (!mao) g[y][x] = String(Number(g[y][x]) + 5)
+    }
+  }
+  const recortar = (grade: Grade) => grade.slice(RECORTE_POSE.y, RECORTE_POSE.y + RECORTE_POSE.altura).map((l) => l.slice(RECORTE_POSE.x, RECORTE_POSE.x + RECORTE_POSE.largura).join(''))
+  for (let y = 0; y < TAMANHO_QUADRO; y++) {
+    for (let x = 0; x < TAMANHO_QUADRO; x++) {
+      const dentro = y >= RECORTE_POSE.y && y < RECORTE_POSE.y + RECORTE_POSE.altura && x >= RECORTE_POSE.x && x < RECORTE_POSE.x + RECORTE_POSE.largura
+      if (!dentro && g[y][x] !== '.') throw new Error(`Pose ${o.quadro}: pixel (${x},${y}) fora do recorte`)
+    }
+  }
+  return {
+    linhas: recortar(g),
+    cabelo: recortar(cabelo),
+    tronco: [o.tronco[0] - RECORTE_POSE.x, o.ombro - RECORTE_POSE.y, o.tronco[1] - o.tronco[0] + 1, o.cintura - o.ombro + 1],
+  }
+}
+
+function montarPoses(): Record<string, PoseMontada> {
+  const folha = lerPng(`${PASTA}/lpc-base-frente.png`)
+  const poses: Record<string, PoseMontada> = {}
+  for (const [nome, molde] of Object.entries(MOLDES)) poses[nome] = montarPose(gradeDaBase(folha, molde.quadro), molde)
+  const frente = MOLDES.frente
+  poses.triste = montarPose(cabisbaixo(gradeDaBase(folha, frente.quadro)), { ...frente, fimCabeca: 33, queixo: [37, 26, 37], topo: 17, franja: 24 })
+  return poses
+}
+
 function main(): void {
   const folha = lerPng(`${PASTA}/hombre-lpc2.png`)
   const quadros = QUADROS.map((i) => montarQuadro(folha, i))
@@ -236,12 +396,14 @@ function main(): void {
     cabelos[arquivo.replace('.txt', '')] = lerArte(`${PASTA}/cabelos/${arquivo}`)
   }
   const saida = {
-    fonte: 'Futebol LPC (asalinasci, opengameart.org, CC-BY-SA 3.0) sobre a base LPC (Stephen Challener/Redshrike e outros); cabeca careca e cabelos refeitos para o Camisa Pesada.',
+    fonte: 'Futebol LPC (asalinasci, opengameart.org, CC-BY-SA 3.0) sobre a base LPC (Stephen Challener/Redshrike e outros); cabeca careca e cabelos refeitos para o Camisa Pesada. Poses de frente: base LPC de Stephen Challener (Redshrike), CC-BY-SA 3.0.',
     largura: RECORTE.largura,
     altura: RECORTE.altura,
     cabeca: { x: CABECA.x - RECORTE.x, y: CABECA.y - RECORTE.y, linhas: lerArte(`${PASTA}/cabeca_careca.txt`) },
     quadros,
     cabelos,
+    pose: { largura: RECORTE_POSE.largura, altura: RECORTE_POSE.altura },
+    poses: montarPoses(),
   }
   writeFileSync(SAIDA, JSON.stringify(saida) + '\n')
   console.log(`${SAIDA}: ${quadros.length} quadros ${RECORTE.largura}x${RECORTE.altura}, ${Object.keys(cabelos).length} cabelos`)

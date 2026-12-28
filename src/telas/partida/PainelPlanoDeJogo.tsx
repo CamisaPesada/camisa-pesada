@@ -3,7 +3,8 @@
 //   Treino: o quanto o time sabe jogar o estilo e a formacao (estilo da casa)
 //   Ajuste: ao vivo, o custo de trocar o plano com a bola rolando
 // Duelo tatico com neblina: o plano do rival aparece aos poucos, peca por peca.
-import { Dumbbell, Eye, EyeOff, Hourglass } from 'lucide-react'
+import { maestriaDoTreino, type Maestria } from '../../lib/rpg'
+import { Crown, Dumbbell, Eye, EyeOff, Hourglass } from 'lucide-react'
 import { BONUS_ARQUETIPO } from '../../lib/arquetipos'
 import { BALANCEAMENTO_MOTOR } from '../../lib/motor/partida'
 import { dominioDoPlano, encaixeDoPlano, NOME_NIVEL_ENCAIXE, PECAS_LIDAS, pontosDoTreino, TREINO, type LeituraDoRival, type PecaLida, type TreinoTatico } from '../../lib/motor/planoDeJogo'
@@ -28,7 +29,30 @@ function Barra({ rotulo, valor }: { rotulo: string; valor: number }) {
         <span className={`block h-full ${cor}`} style={{ width: `${valor}%` }} />
       </span>
       <b className="w-7 text-right">{valor}</b>
+      <SeloMaestria valor={valor} />
     </div>
+  )
+}
+
+const COR_MAESTRIA: Readonly<Record<Maestria['nivel'], string>> = {
+  destreinado: 'border-perigo-escuro bg-perigo-vivo text-white',
+  aprendiz: 'border-sombra bg-painel',
+  treinado: 'border-ouro-escuro bg-ouro-vivo text-sombra',
+  mestre: 'border-gramado-escuro bg-gramado-vivo text-sombra',
+  lenda: 'border-sombra bg-celeste-vivo text-sombra',
+}
+
+/** Nivel de maestria do treino, como o rank de uma habilidade de RPG (so o nome da barra). */
+function SeloMaestria({ valor }: { valor: number }) {
+  const m = maestriaDoTreino(valor)
+  return (
+    <span
+      className={`w-[5.5rem] shrink-0 rounded border-2 px-1 text-center text-[11px] font-extrabold ${COR_MAESTRIA[m.nivel]}`}
+      title={m.proximo === null ? 'Nível máximo de treino.' : `Faltam ${m.proximo} pontos para o próximo nível.`}
+    >
+      {m.nivel === 'lenda' && <Crown size={10} strokeWidth={3} className="mr-0.5 inline" aria-hidden />}
+      {m.nome}
+    </span>
   )
 }
 

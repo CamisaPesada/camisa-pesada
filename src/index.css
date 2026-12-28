@@ -584,6 +584,94 @@ body {
   transform-origin: 50% 10%;
 }
 
+/* --- Momentos de RPG (pacote visual de 2026-12-28) --- */
+/* Cartao que entra subindo, sem atraso (resultado da rodada, subiu de nivel) */
+.entrar-devagar {
+  animation: aparecer-pixel 320ms steps(5) both;
+}
+/* Numero que sobe e assenta (+4 de moral, setas da tabela) */
+@keyframes subir-numero {
+  0% { transform: translateY(10px); opacity: 0; }
+  50% { transform: translateY(-4px); opacity: 1; }
+  100% { transform: translateY(0); opacity: 1; }
+}
+.subir-numero {
+  display: inline-flex;
+  animation: subir-numero 480ms steps(6) 400ms both;
+}
+/* Balao de fala de RPG (Eurico, capitao, dirigente): borda de pixel com o rabinho na esquerda */
+.balao-pixel {
+  position: relative;
+  border: 3px solid var(--color-sombra);
+  background: var(--color-papel);
+  color: var(--color-texto);
+  padding: 6px 10px;
+  box-shadow: 3px 3px 0 var(--color-sombra);
+}
+.balao-pixel::before {
+  content: '';
+  position: absolute;
+  left: -9px;
+  top: 12px;
+  width: 9px;
+  height: 9px;
+  background: var(--color-papel);
+  border-left: 3px solid var(--color-sombra);
+  border-bottom: 3px solid var(--color-sombra);
+  transform: skewY(-35deg);
+}
+/* Carta de estrada virando na mesa (verso -> frente), em degraus */
+@keyframes virar-carta {
+  0% { transform: perspective(600px) rotateY(180deg); }
+  100% { transform: perspective(600px) rotateY(0deg); }
+}
+.virar-carta {
+  animation: virar-carta 520ms steps(8) both;
+  backface-visibility: hidden;
+}
+/* Tela de confronto: os escudos entram de cada lado e se chocam no meio */
+@keyframes choque-esquerda {
+  0% { transform: translateX(-120px); }
+  70% { transform: translateX(10px); }
+  100% { transform: translateX(0); }
+}
+@keyframes choque-direita {
+  0% { transform: translateX(120px); }
+  70% { transform: translateX(-10px); }
+  100% { transform: translateX(0); }
+}
+@keyframes faisca-confronto {
+  0%, 60% { transform: scale(0); opacity: 0; }
+  75% { transform: scale(1.4); opacity: 1; }
+  100% { transform: scale(1); opacity: 1; }
+}
+.choque-esquerda { animation: choque-esquerda 600ms steps(8) both; }
+.choque-direita { animation: choque-direita 600ms steps(8) both; }
+.faisca-confronto { animation: faisca-confronto 700ms steps(6) both; }
+/* Ampulheta das propostas da IA: vira de tempos em tempos (o prazo esta correndo) */
+@keyframes ampulheta-virar {
+  0%, 85% { transform: rotate(0deg); }
+  100% { transform: rotate(180deg); }
+}
+.ampulheta-pixel svg { animation: ampulheta-virar 3s steps(4) infinite; }
+/* Placar do pos-jogo que carimba na tela */
+.carimbo-resultado {
+  animation: carimbar 360ms steps(4) both;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .entrar-devagar,
+  .subir-numero,
+  .virar-carta,
+  .ampulheta-pixel svg,
+  .choque-esquerda,
+  .choque-direita,
+  .faisca-confronto,
+  .carimbo-resultado {
+    animation: none;
+  }
+}
+
 @media (prefers-reduced-motion: reduce) {
   .sininho-balanca,
   .balao-resenha,

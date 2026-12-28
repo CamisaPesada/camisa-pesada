@@ -1,6 +1,6 @@
 // Aba 3 da Sede: classificacao Series A, B e C (faixas verde e vermelha) e chaveamento das fases finais.
 // A e B: Mata-Mata do G4. C: formato real (2a fase em 2 grupos de 4 e final entre os lideres).
-import { ArrowDown, Check, ChevronLeft, ChevronRight, Goal, Trophy, MousePointerClick } from 'lucide-react'
+import { ArrowDown, ArrowUp, Check, ChevronLeft, ChevronRight, Goal, Trophy, MousePointerClick } from 'lucide-react'
 import { useEffect, useMemo, useState, type ReactNode } from 'react'
 import { CanvasPixel } from '../../componentes/CanvasPixel'
 import { useJogo } from '../../contexto/useJogo'
@@ -20,6 +20,7 @@ import {
 } from '../../lib/divisoes'
 import { artilharia, type ResultadoLetra } from '../../lib/temporada/classificacao'
 import { tabelaDaDivisao } from '../../lib/temporada/rodada'
+import { movimentoNaTabela, pontosAte } from '../../lib/rpg'
 import { confrontos, rotuloDoJogo, tabelaDoGrupo, vencedorDoConfronto } from '../../lib/temporada/fases'
 import type { Clube, ClubeDaLiga, Divisao, DivisaoDoJogo, LigaResumo, Partida, Rivalidade, Trofeu } from '../../tipos/dominio'
 import { COMPETICOES, NOME_COMPETICAO, ehCompeticaoCopa, nomeDoTorneio } from '../../lib/competicoes'
@@ -527,6 +528,19 @@ export function AbaLigaMapa({ clube, liga, clubes, partidas, trofeus }: Props) {
 }
 
 /** Series A, B e C: tabela, resultados, artilharia, chaveamento, campeoes e o Mapa do Brasil. */
+/** Subiu (verde) ou caiu (vermelho) na tabela com a ultima rodada. */
+function SetaDaTabela({ mov }: { mov: number }) {
+  if (mov === 0) return <span className="text-apagado" aria-label="Manteve a posição">•</span>
+  const sobe = mov > 0
+  const Icone = sobe ? ArrowUp : ArrowDown
+  return (
+    <span className={`flex items-center text-[11px] font-extrabold ${sobe ? 'text-gramado' : 'text-perigo'}`} aria-label={sobe ? `Subiu ${mov}` : `Caiu ${-mov}`}>
+      <Icone size={11} strokeWidth={3} aria-hidden />
+      {Math.abs(mov)}
+    </span>
+  )
+}
+
 function TabelaDaLiga({ clube, liga, clubes, partidas, trofeus, divisao, seletor }: Props & { divisao: Divisao; seletor: ReactNode }) {
   const porId = new Map(clubes.map((c) => [c.id, c]))
   // Sem jogos encerrados todos tem 0 pontos: o desempate final e a ordem alfabetica
@@ -535,6 +549,17 @@ function TabelaDaLiga({ clube, liga, clubes, partidas, trofeus, divisao, seletor
     return c ? [{ c, l }] : []
   })
   const posicao = new Map(tabela.map(({ c }, i) => [c.id, i + 1]))
+  // Setas de quem subiu e caiu com a ultima rodada (so a fase de pontos corridos da serie)
+  const movimento = movimentoNaTabela(
+    tabela.map(({ c }) => c.id),
+    partidas.filter((p) => p.divisao === divisao && p.fase === 'pontos_corridos'),
+  )
+  const linhas = tabela.map(({ l }) => l)
+  const minhaPos = posicao.get(clube.id) ?? null
+  const algumJogo = linhas.some((l) => l.jogos > 0)
+  const faltaVerde = minhaPos && minhaPos > faixaVerde(divisao) ? pontosAte(linhas, clube.id, faixaVerde(divisao)) : null
+  const primeiroDaZona = tabela.length - faixaVermelha(divisao) + 1
+  const folgaZona = minhaPos && minhaPos < primeiroDaZona ? -(pontosAte(linhas, clube.id, primeiroDaZona) ?? 0) : null
 
   return (
     <div className="grid gap-6 xl:grid-cols-[1fr_380px]">
@@ -554,6 +579,21 @@ function TabelaDaLiga({ clube, liga, clubes, partidas, trofeus, divisao, seletor
             <span className="inline-block h-3 w-3 bg-perigo-vivo" /> {faixaVermelha(divisao)} últimos: {legendaFaixaVermelha(divisao)}
           </span>
         </div>
+        {minhaPos && algumJogo && (
+          <p className="mb-3 flex flex-wrap items-center gap-2 border-l-4 border-ouro-escuro bg-ouro/15 px-2 py-1 font-texto text-[14px]" data-teste="meu-lugar">
+            <b>Você é o {minhaPos}º.</b>
+            {minhaPos <= faixaVerde(divisao) ? (
+              <span className="text-gramado">Dentro dos {faixaVerde(divisao)} primeiros.</span>
+            ) : (
+              faltaVerde !== null && <span>Faltam {faltaVerde} {faltaVerde === 1 ? 'ponto' : 'pontos'} para os {faixaVerde(divisao)} primeiros.</span>
+            )}
+            {minhaPos >= primeiroDaZona ? (
+              <span className="font-bold text-perigo">Na zona de baixo!</span>
+            ) : (
+              folgaZona !== null && <span className="text-apagado">Folga de {folgaZona} {folgaZona === 1 ? 'ponto' : 'pontos'} sobre a zona.</span>
+            )}
+          </p>
+        )}
         <div className="overflow-x-auto border-4 border-sombra">
           <table className="tabela-pixel">
             <thead>
@@ -583,8 +623,13 @@ function TabelaDaLiga({ clube, liga, clubes, partidas, trofeus, divisao, seletor
                       : 'border-l-transparent'
                 const meu = c.id === clube.id
                 return (
-                  <tr key={c.id} className={meu ? 'bg-painel-2' : ''}>
-                    <td className={`border-l-8 ${faixa}`}>{pos}</td>
+                  <tr key={c.id} className={meu ? 'bg-painel-2 outline outline-2 -outline-offset-2 outline-ouro' : ''}>
+                    <td className={`border-l-8 ${faixa}`}>
+                      <span className="flex items-center gap-1">
+                        {pos}
+                        <SetaDaTabela mov={movimento.get(c.id) ?? 0} />
+                      </span>
+                    </td>
                     <td>
                       <span className="flex items-center gap-2">
                         <EscudoPixel escudo={c.escudo} escala={1} />

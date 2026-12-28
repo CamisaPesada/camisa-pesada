@@ -4,6 +4,7 @@
 // novo (mercado_aberto_ofertar e mercado_aberto_pechinchar). Mesmo visual das outras abas do Mercado.
 import { Dices, HandCoins, Send } from 'lucide-react'
 import { useState } from 'react'
+import type { HumorDirigente } from '../../../lib/retratoArquetipo'
 import { RolagemNaMesa } from '../../../componentes/DadoD100'
 import { useJogo } from '../../../contexto/useJogo'
 import { arredondarDinheiro } from '../../../lib/economia'
@@ -22,6 +23,25 @@ interface Props {
   salarioDobrado: boolean
   /** Recarrega as conversas da rodada (depois de cada proposta e da pechincha revelada). */
   recarregar: () => void
+  /** O dirigente reage (rosto e fala na Mesa de negociacao). */
+  aoReagir?: (reacao: ReacaoDoDirigente) => void
+}
+
+export type ReacaoDoDirigente = { humor: HumorDirigente; fala: string }
+
+/** Fala do dirigente para cada resposta (so texto: a regra continua em lib/negociacao). */
+function reacaoDaResposta(r: ResultadoProposta): ReacaoDoDirigente {
+  if (r.resultado === 'aceita') return { humor: 'sorriso', fala: 'Fechado! Aperta aqui. Cuida bem do rapaz.' }
+  if (r.resultado === 'contraproposta') return { humor: 'neutro', fala: `Assim não dá... mas por ${formatarDinheiro(r.valor)} a gente conversa.` }
+  if (r.resultado === 'recusa') return { humor: 'bravo', fala: 'Isso é proposta ou piada? Volta quando falar sério.' }
+  return { humor: 'bravo', fala: 'Chega por hoje. Me liga na próxima rodada.' }
+}
+
+function reacaoDaPechincha(dado: number): ReacaoDoDirigente {
+  if (dado <= 15) return { humor: 'bravo', fala: 'Pechinchar comigo?! Agora ficou mais caro.' }
+  if (dado <= 60) return { humor: 'neutro', fala: 'Choro não abaixa preço, professor.' }
+  if (dado <= 90) return { humor: 'sorriso', fala: 'Tá bom, tá bom... faço um descontinho.' }
+  return { humor: 'sorriso', fala: 'Você é bom de papo! Leva com um desconto daqueles.' }
 }
 
 /** Resposta da IA escrita para o tecnico. */
@@ -33,7 +53,7 @@ function textoDaResposta(r: ResultadoProposta, nome: string): string {
   return 'O clube cansou de negociar este jogador: tente na próxima rodada.'
 }
 
-export function Negociar({ j, pedido, caixa, conversa, salarioDobrado, recarregar }: Props) {
+export function Negociar({ j, pedido, caixa, conversa, salarioDobrado, recarregar, aoReagir }: Props) {
   const { repo, avisar } = useJogo()
   const [oferta, setOferta] = useState(() => arredondarDinheiro(pedido * 0.9))
   const [enviando, setEnviando] = useState(false)
@@ -49,6 +69,7 @@ export function Negociar({ j, pedido, caixa, conversa, salarioDobrado, recarrega
     try {
       const r = await repo.mercadoOfertar(j.id, valor)
       setResposta(r)
+      aoReagir?.(reacaoDaResposta(r))
       if (r.resultado === 'aceita') {
         som.confirmar()
         avisar(textoDaResposta(r, j.nome), 'sucesso')
@@ -155,6 +176,7 @@ export function Negociar({ j, pedido, caixa, conversa, salarioDobrado, recarrega
             texto={`${resultadoDaPechincha(pechincha.dado).texto}${revelada ? ` Pedido agora: ${formatarDinheiro(pechincha.pedido)}.` : ''}`}
             aoRevelar={() => {
               setRevelada(true)
+              aoReagir?.(reacaoDaPechincha(pechincha.dado))
               recarregar()
             }}
           />

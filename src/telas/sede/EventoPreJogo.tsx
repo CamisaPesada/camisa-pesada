@@ -5,8 +5,8 @@
 // sair, saia ou nao; so depois do dado parar acendem as faixas, a pergunta Sim/Nao ou a carta. Na primeira
 // vez abre num pop-up; a revelacao fica guardada na aba. Sem resposta vale Nao / Vetar. O numero e a
 // tabela sao os mesmos da partida (`dadoDoPreJogo` em `preJogo.ts`).
-import { Bus, Dices, Drumstick, PartyPopper } from 'lucide-react'
-import { useState } from 'react'
+import { Bus, Clock, Dices, Drumstick, Flame, MessagesSquare, PartyPopper, Soup, type LucideIcon } from 'lucide-react'
+import { useEffect, useState } from 'react'
 import { RolagemNaMesa } from '../../componentes/DadoD100'
 import { Modal } from '../../componentes/Modal'
 import { EVENTOS_ESPECIAIS, efeitoDaResposta, type EventoDePreJogo } from '../../lib/motor/eventosEspeciais'
@@ -29,6 +29,8 @@ interface Props extends Omit<PropsPergunta, 'evento'> {
   partidaId: string
   /** O d100 do jogo com a tabela deste tecnico. */
   dado: DadoDoPreJogo
+  /** Avisa quando o dado ja foi rolado (passos do pre-jogo). */
+  aoMudarRevelado?: (revelado: boolean) => void
 }
 
 function Pergunta({ evento, divisao, resposta, salvando, aoResponder, gratis = false }: PropsPergunta) {
@@ -112,17 +114,22 @@ function TabelaDoDado({ dado, revelado }: { dado: DadoDoPreJogo; revelado: boole
   )
 }
 
-/** A carta de estrada tirada, com o efeito em numeros. */
+const ICONE_DA_CARTA: Readonly<Record<string, LucideIcon>> = { foguetorio: Flame, resenha: MessagesSquare, festa_saida: PartyPopper, atraso: Clock, feijoada: Soup }
+
+/** A carta de estrada tirada: vira na mesa (verso -> frente) com a ilustracao e o efeito em numeros. */
 function CartaTirada({ carta }: { carta: EventoDeEstrada }) {
+  const Icone = ICONE_DA_CARTA[carta.id] ?? Bus
+  const boa = carta.energia >= 0 && carta.moral >= 0 && carta.entrosamento >= 0
   return (
-    <div className="flex items-start gap-3 rounded border-4 border-sombra bg-ouro/15 p-2">
-      <span className="grid h-12 w-12 shrink-0 place-items-center rounded border-4 border-sombra bg-ouro/25 text-ouro" aria-hidden>
-        <Bus size={26} strokeWidth={2.5} />
-      </span>
-      <div className="font-texto text-[13px]">
-        <p className="text-[15px] font-extrabold">Na estrada: {carta.titulo}</p>
-        <p>{carta.texto}</p>
-        <p className="font-bold">{efeitoDaCarta(carta)} no jogo.</p>
+    <div className="virar-carta mx-auto flex w-full max-w-md overflow-hidden rounded border-4 border-sombra bg-papel shadow-[4px_4px_0_var(--color-sombra)]">
+      <div className={`flex w-24 shrink-0 flex-col items-center justify-center gap-1 border-r-4 border-sombra p-2 ${boa ? 'bg-gramado-vivo' : 'bg-perigo-vivo'}`} aria-hidden>
+        <Icone size={40} strokeWidth={2.5} className={boa ? 'text-sombra' : 'text-white'} />
+        <span className={`font-titulo text-[17px] leading-none ${boa ? 'text-sombra' : 'text-white'}`}>ESTRADA</span>
+      </div>
+      <div className="space-y-1 p-2 font-texto text-[13px]">
+        <p className="text-[15px] font-extrabold">{carta.titulo}</p>
+        <p className="italic">{carta.texto}</p>
+        <p className={`font-extrabold ${boa ? 'text-gramado' : 'text-perigo'}`}>{efeitoDaCarta(carta)} no jogo.</p>
       </div>
     </div>
   )
@@ -160,13 +167,16 @@ function MesaDoDado({ dado, revelado, aoRevelar }: { dado: DadoDoPreJogo; revela
   )
 }
 
-export function EventoPreJogo({ partidaId, dado, resposta, ...pergunta }: Props) {
+export function EventoPreJogo({ partidaId, dado, resposta, aoMudarRevelado, ...pergunta }: Props) {
   const { evento, carta } = dado
   const chaveDado = `camisapesada_dado_evento_${partidaId}`
   const chavePopup = `camisapesada_evento_visto_${partidaId}`
   const [revelado, setRevelado] = useState(() => resposta !== null || jaViu(chaveDado))
   // Pop-up na primeira vez (dado ainda nao rolado); fechou, nao abre de novo nesta partida
   const [popup, setPopup] = useState(() => !revelado && !jaViu(chavePopup))
+  useEffect(() => {
+    aoMudarRevelado?.(revelado)
+  }, [revelado, aoMudarRevelado])
   const saiu = revelado && evento !== null
   const comCarta = revelado && carta !== null
   const revelar = () => {

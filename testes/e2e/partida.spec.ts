@@ -4,7 +4,7 @@ import { abrirCriarLiga, transmissaoNoAr, dispensarDicas, entrar, forjarRapido, 
 const PASTA = process.env.CAPTURAS_PARTIDA
 
 async function captura(page: Page, nome: string) {
-  if (PASTA) await page.screenshot({ path: `${PASTA}/${nome}.png`, fullPage: true })
+  if (PASTA) await page.screenshot({ path: `${PASTA}/${nome}.png`, fullPage: true, animations: 'disabled' })
 }
 
 test('prancheta tática e amistoso ao vivo até o pós-jogo (com pênaltis se empatar)', async ({ page }) => {

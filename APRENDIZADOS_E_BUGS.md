@@ -820,3 +820,18 @@
 * Sintoma: `teste_mercado_aberto.sql` passava e falhava alternado em "Pechincha: o fator do dado entra no pedido".
 * Causa Raiz: o d100 sai da seed + id do jogador (uuid novo a cada execucao); quando saia 91-100 o pedido batia no piso novo da IA (E1) e o teste so esperava a conta sem piso. Medir o piso depois tambem falhava: o elenco mudou no meio do teste.
 * Regra Preventiva: com sorteio pela seed + uuid, o teste confere a regra para qualquer resultado do dado (inclusive o piso) e mede os valores de referencia no mesmo momento da chamada.
+
+### [2026-12-28] - Titulo do Vestiario quase invisivel no Modo Dia
+* Sintoma: o letreiro "Vestiario • LEC x TEC" aparecia claro sobre claro no Modo Dia.
+* Causa Raiz: `bg-noite-2` nao e escuro sempre: no Modo Dia o token vale bege claro (#faf4e4), e o texto era `text-papel` (bege).
+* Regra Preventiva: faixa que precisa ser escura nos dois modos usa `bg-sombra` (escura nos dois) com texto `text-ouro-vivo` ou `text-papel` conferido nos dois modos; nunca contar com `noite`/`noite-2` como cor escura.
+
+### [2026-12-28] - Coluna nova na tabela quebrou o teste da classificacao
+* Sintoma: `temporada.spec.ts` esperava os pontos na 4a celula e achou outro numero.
+* Causa Raiz: as setas de quem subiu/caiu entraram como coluna propria e empurraram todas as outras celulas.
+* Regra Preventiva: enfeite de uma celula (seta, selo) vai dentro da celula que ele enfeita; coluna nova so quando e um dado novo, conferindo os testes que leem a tabela por posicao.
+
+### [2026-12-28] - Chips da barra de efeitos com buraco no meio
+* Sintoma: na foto da Sede, a barra "Efeitos ativos" mostrava espaco vazio antes do primeiro chip visivel.
+* Causa Raiz: os chips usavam `aparecer-devagar` (espera 900 ms invisivel, mas ocupa o lugar).
+* Regra Preventiva: lista que entra na tela usa `entrar-devagar` com atraso curto por item (60 ms), nunca um atraso longo igual para todos.

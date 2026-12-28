@@ -19,6 +19,15 @@
 - `src/lib/boneco.ts`: pinta cada material na hora (camisa com o padrão do uniforme, calção e
   meião numa das 3 cores, tom de pele, cabelo e olhos).
 
+## Poses de frente (`lpc-base-frente.png`)
+
+Três quadros de 64x64 recortados dos modelos masculinos da "Liberated Pixel Cup (LPC) Base
+Assets" (male_walkcycle.png e male_spellcast.png), de Stephen Challener (Redshrike), licença
+CC-BY-SA 3.0, via OpenGameArt (opengameart.org/content/liberated-pixel-cup-lpc-base-assets-sprites-map-tiles):
+0 de frente parado, 1 braços abertos, 2 braços para cima. O montador separa a pele em camisa,
+manga, braço, calção, meião e chuteira, põe um cabelo curto por cima e faz a pose triste
+(cabeça baixa, olhos fechados) a partir da pose de frente. Usadas no pós-jogo e no vestiário.
+
 Por causa do "compartilha igual" (SA), estes arquivos de arte e o JSON gerado continuam sob
 CC-BY-SA 3.0 com os créditos acima, mesmo modificados.
 
