@@ -407,11 +407,6 @@ body {
     margin-left: 0;
     border-width: 1px;
   }
-  .selo-lado-estimado {
-    border-style: dashed;
-    border-color: var(--apagado);
-    font-weight: 700;
-  }
 
   /* Tabelas: numeros alinhados (tabular-nums) para ler pontos e saldo */
   .tabela-pixel {
