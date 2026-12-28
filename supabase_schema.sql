@@ -7739,7 +7739,9 @@ create table if not exists public.rodada_conferencias (
 alter table public.rodada_conferencias enable row level security;
 revoke all on public.rodada_conferencias from public, anon, authenticated;
 
--- Placar plausivel (auditoria OT-01): no maximo 12 gols por time (antes 30; o motor nunca passa de ~9).
+-- Placar plausivel (auditoria OT-01): no maximo 30 gols por time. Um teto de 12 foi testado e caiu: num
+-- jogo muito desigual (Copa com um elenco fraco) o motor fez 0 x 13. A protecao de verdade e os dois
+-- navegadores concordarem (classico) e a conferencia dos IA x IA por outro tecnico (OT-02).
 create or replace function public.temporada_resultado_valido(p jsonb)
 returns boolean
 language sql
@@ -7749,8 +7751,8 @@ as $$
   select jsonb_typeof(p) = 'object'
     and octet_length(p::text) <= 40000
     and jsonb_typeof(p -> 'golsMandante') = 'number' and jsonb_typeof(p -> 'golsVisitante') = 'number'
-    and (p ->> 'golsMandante')::numeric between 0 and 12 and (p ->> 'golsVisitante')::numeric = trunc((p ->> 'golsVisitante')::numeric)
-    and (p ->> 'golsVisitante')::numeric between 0 and 12 and (p ->> 'golsMandante')::numeric = trunc((p ->> 'golsMandante')::numeric)
+    and (p ->> 'golsMandante')::numeric between 0 and 30 and (p ->> 'golsVisitante')::numeric = trunc((p ->> 'golsVisitante')::numeric)
+    and (p ->> 'golsVisitante')::numeric between 0 and 30 and (p ->> 'golsMandante')::numeric = trunc((p ->> 'golsMandante')::numeric)
     and jsonb_typeof(coalesce(p -> 'gols', '[]'::jsonb)) = 'array'
     and jsonb_array_length(coalesce(p -> 'gols', '[]'::jsonb)) = (p ->> 'golsMandante')::integer + (p ->> 'golsVisitante')::integer
     and jsonb_typeof(coalesce(p -> 'comandos', '[]'::jsonb)) = 'array'

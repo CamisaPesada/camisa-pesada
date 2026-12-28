@@ -148,7 +148,7 @@ set role authenticated;
 select teste.como('00000000-0000-0000-0000-000000000071');
 select teste.esperar_erro($$select public.registrar_partida((select id from jogo where rodada = 1 and 'TIA' in (casa, fora)), '{"golsMandante": 2, "golsVisitante": 0, "gols": []}'::jsonb)$$, 'Resultado inválido');
 select teste.esperar_erro($$select public.registrar_partida((select id from jogo where rodada = 1 and 'TIA' in (casa, fora)), '{"golsMandante": 31, "golsVisitante": 0}'::jsonb)$$, 'Resultado inválido');
-select teste.esperar_erro($$select public.registrar_partida((select id from jogo where rodada = 1 and 'TIA' in (casa, fora)), '{"golsMandante": 13, "golsVisitante": 0}'::jsonb)$$, 'Resultado inválido');
+select teste.esperar_erro($$select public.registrar_partida((select id from jogo where rodada = 1 and 'TIA' in (casa, fora)), '{"golsMandante": 31, "golsVisitante": 0}'::jsonb)$$, 'Resultado inválido');
 select teste.esperar_erro($$select public.registrar_partida((select id from jogo where rodada = 1 and 'TIA' in (casa, fora)), '{"golsMandante": 0, "golsVisitante": 0, "mvpNota": 11}'::jsonb)$$, 'Resultado inválido');
 select teste.como('00000000-0000-0000-0000-000000000073');
 select teste.esperar_erro($$select public.registrar_partida((select id from jogo where rodada = 1 and 'TIA' in (casa, fora)), '{"golsMandante": 0, "golsVisitante": 0}'::jsonb)$$, 'Só os técnicos');

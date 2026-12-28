@@ -319,8 +319,8 @@ export const ESPERA_SALA_MS = 4000
 /** O criador pode comecar sem quem falta depois de 1 minuto de sala aberta. */
 export const ESPERA_SEM_QUEM_FALTA_MS = 60_000
 
-/** Placar plausivel (auditoria OT-01; o motor nunca passa de ~9 gols por time). */
-export const MAX_GOLS_NO_JOGO = 12
+/** Placar plausivel (auditoria OT-01). 12 era pouco: num jogo muito desigual o motor passa disso (0 x 13). */
+export const MAX_GOLS_NO_JOGO = 30
 export const MAX_COMANDOS_NO_JOGO = 300
 export const MAX_PENALTIS = 40
 

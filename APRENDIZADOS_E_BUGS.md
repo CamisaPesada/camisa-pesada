@@ -800,3 +800,23 @@
 * Sintoma: rodar o `supabase_schema.sql` inteiro no banco TESTE (que ja tinha ligas com copas) parou na linha 462 com o erro 23514.
 * Causa Raiz: a secao 7b recria a regra antiga `divisao in ('A','B','C')`; so la embaixo (secao 11r) ela volta a aceitar 'X'. No banco vazio dos testes nao ha clube 'X' quando a linha antiga roda, entao o teste passava; no banco de verdade a regra antiga e conferida contra os clubes de fora e falha.
 * Regra Preventiva: constraint recriada mais de uma vez no arquivo leva `not valid` em todas as versoes antigas (so a ultima confere as linhas existentes). O `rodar.sh` aplica o schema de novo DEPOIS dos testes das copas, num banco com dados, para pegar isso.
+
+### [2026-12-28] - Teto de gols da auditoria menor que o que o motor faz
+* Sintoma: no teste da Copa Relampago a rodada 2 mostrou "Resultado invalido" e o Auxiliar nao gravava o jogo (na rodada 1 tinha saido 0 x 11).
+* Causa Raiz: a correcao OT-01 baixou o teto do placar de 30 para 12 gols por time supondo que o motor "nunca passa de ~9"; com um elenco muito fraco contra um forte ele passa (0 x 13). O banco recusava um placar honesto e a rodada travava.
+* Regra Preventiva: limite de validacao no banco nunca abaixo do que o proprio jogo consegue produzir no pior caso (elenco minimo e fraco contra o mais forte); medir antes de apertar. A protecao contra placar inventado e a concordancia entre navegadores, nao o teto.
+
+### [2026-12-28] - Canal do Realtime fechado por outra tela
+* Sintoma: no jogo ao vivo entre amigos, sair de uma tela derrubava o canal que outra tela ainda usava e a sincronia parava ate o F5.
+* Causa Raiz: o supabase-js devolve o MESMO canal para o mesmo nome; duas telas que abriam `partidas-<liga>` dividiam um canal so, e o `removeChannel` de uma fechava o da outra.
+* Regra Preventiva: canal de `postgres_changes` tem nome proprio por tela (`topicoProprio`); canal dividido de proposito (presenca, mesa) passa por `abrirCanalCompartilhado`/contagem de ouvintes e so fecha quando o ultimo sai.
+
+### [2026-12-28] - Duas abas do mesmo tecnico gravando ao mesmo tempo
+* Sintoma: com o jogo aberto em 2 abas, as duas tentavam fechar a rodada e gravar o jogo juntas no modo local e uma sobrescrevia a outra.
+* Causa Raiz: o BancoLocal le, muda e grava o localStorage inteiro; duas abas no meio da mesma operacao perdem a gravacao uma da outra.
+* Regra Preventiva: toda operacao do modo local que le e grava o banco passa por `comTravaEntreAbas` (navigator.locks); no Supabase a trava e o `for update` da linha da liga.
+
+### [2026-12-28] - Teste da pechincha dependente do dado
+* Sintoma: `teste_mercado_aberto.sql` passava e falhava alternado em "Pechincha: o fator do dado entra no pedido".
+* Causa Raiz: o d100 sai da seed + id do jogador (uuid novo a cada execucao); quando saia 91-100 o pedido batia no piso novo da IA (E1) e o teste so esperava a conta sem piso. Medir o piso depois tambem falhava: o elenco mudou no meio do teste.
+* Regra Preventiva: com sorteio pela seed + uuid, o teste confere a regra para qualquer resultado do dado (inclusive o piso) e mede os valores de referencia no mesmo momento da chamada.
