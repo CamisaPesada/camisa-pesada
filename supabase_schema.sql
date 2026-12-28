@@ -459,14 +459,14 @@ create table if not exists public.temporadas_historico (
 -- ---------------------------------------------------------------------
 -- 2026-12-14: Serie C (60 clubes por liga)
 alter table public.clubes drop constraint if exists clubes_divisao_valida;
-alter table public.clubes add constraint clubes_divisao_valida check (divisao in ('A', 'B', 'C'));
+alter table public.clubes add constraint clubes_divisao_valida check (divisao in ('A', 'B', 'C')) not valid;
 alter table public.partidas drop constraint if exists partidas_divisao_valida;
-alter table public.partidas add constraint partidas_divisao_valida check (divisao in ('A', 'B', 'C'));
+alter table public.partidas add constraint partidas_divisao_valida check (divisao in ('A', 'B', 'C')) not valid;
 alter table public.classificacao drop constraint if exists classificacao_divisao_valida;
 alter table public.classificacao add constraint classificacao_divisao_valida check (divisao in ('A', 'B', 'C'));
 -- 2026-12-14: Serie C no formato real de 2027 (24 clubes; A e B continuam com 20)
 alter table public.clubes drop constraint if exists clubes_vaga_valida;
-alter table public.clubes add constraint clubes_vaga_valida check (vaga between 1 and 20 or (divisao = 'C' and vaga between 1 and 24));
+alter table public.clubes add constraint clubes_vaga_valida check (vaga between 1 and 20 or (divisao = 'C' and vaga between 1 and 24)) not valid;
 -- 2026-12-15: passo 5, clubes e jogadores REAIS (Secao 9 do CLAUDE.md). A liga nasce com os 64
 -- clubes brasileiros reais (real_id = id em src/dados/baseReal.json, forca_real = media dos 11
 -- melhores OVR) e os seus elencos (jogadores.real_id = ficha de atributos congelada; clube_real =
@@ -548,7 +548,7 @@ alter table public.extrato_financeiro drop constraint if exists extrato_tipo_val
 alter table public.extrato_financeiro add constraint extrato_tipo_valido check (tipo in (
   'orcamento_inicial', 'bilheteria', 'cota_tv', 'premiacao', 'salarios', 'viagem',
   'compra', 'venda', 'leilao', 'multa_rescisoria', 'troca', 'estadio', 'ritual', 'peneira', 'outros',
-  'emprestimo', 'parcela', 'quitacao', 'juros', 'venda_forcada'));
+  'emprestimo', 'parcela', 'quitacao', 'juros', 'venda_forcada')) not valid;
 create table if not exists public.financas_rodadas (
   liga_id uuid not null references public.ligas (id) on delete cascade,
   temporada integer not null,
@@ -604,14 +604,14 @@ alter table public.clubes add constraint clubes_treino_valido
 -- (pronto_temporada) e o castigo da Serie D no extrato. Acesso e rebaixamento trocam a divisao e a
 -- vaga de 2 clubes: a vaga unica vira constraint adiavel (checada no fim da troca).
 alter table public.partidas drop constraint if exists partidas_fase_valida;
-alter table public.partidas add constraint partidas_fase_valida check (fase in ('pontos_corridos', 'segunda_fase', 'semifinal', 'final'));
+alter table public.partidas add constraint partidas_fase_valida check (fase in ('pontos_corridos', 'segunda_fase', 'semifinal', 'final')) not valid;
 alter table public.partidas add column if not exists grupo smallint;
 alter table public.partidas add column if not exists penaltis_mandante smallint;
 alter table public.partidas add column if not exists penaltis_visitante smallint;
 -- Marco 6: energia, cartoes e lesoes de quem entrou em campo (concluir_rodada passa para os jogadores)
 alter table public.partidas add column if not exists condicao jsonb;
 alter table public.partidas drop constraint if exists partidas_grupo_valido;
-alter table public.partidas add constraint partidas_grupo_valido check ((fase = 'segunda_fase') = (grupo is not null) and (grupo is null or grupo between 1 and 2));
+alter table public.partidas add constraint partidas_grupo_valido check ((fase = 'segunda_fase') = (grupo is not null) and (grupo is null or grupo between 1 and 2)) not valid;
 
 -- 2026-12-21: Copa Relampago (modo de jogo aprovado pelo dono; regras em src/lib/copa.ts). O modo fica
 -- em ligas.config ({"modo": "copa", "copa": {tamanho, vagasIA, estadioFinal}}); sem "modo" e Carreira.
@@ -639,14 +639,14 @@ alter table public.ligas add constraint ligas_config_valida check (
   and (not (config ? 'copas') or jsonb_typeof(config -> 'copas') = 'boolean'));
 alter table public.partidas drop constraint if exists partidas_fase_valida;
 alter table public.partidas add constraint partidas_fase_valida check (fase in ('pontos_corridos', 'segunda_fase', 'semifinal', 'final',
-  'grupos', 'oitavas', 'quartas', 'semifinal_unica', 'final_unica'));
+  'grupos', 'oitavas', 'quartas', 'semifinal_unica', 'final_unica')) not valid;
 alter table public.partidas drop constraint if exists partidas_grupo_valido;
 alter table public.partidas add constraint partidas_grupo_valido check (
   (fase in ('segunda_fase', 'grupos', 'oitavas', 'quartas', 'semifinal_unica', 'final_unica')) = (grupo is not null)
   and (grupo is null or grupo between 1 and 8)
-  and (fase <> 'segunda_fase' or grupo between 1 and 2));
+  and (fase <> 'segunda_fase' or grupo between 1 and 2)) not valid;
 alter table public.clubes drop constraint if exists clubes_vaga_valida;
-alter table public.clubes add constraint clubes_vaga_valida check (vaga between 1 and 20 or (divisao = 'C' and vaga between 1 and 24) or (divisao = 'A' and vaga between 1 and 32));
+alter table public.clubes add constraint clubes_vaga_valida check (vaga between 1 and 20 or (divisao = 'C' and vaga between 1 and 24) or (divisao = 'A' and vaga between 1 and 32)) not valid;
 alter table public.partidas drop constraint if exists partidas_penaltis_validos;
 alter table public.partidas add constraint partidas_penaltis_validos check (
   (penaltis_mandante is null and penaltis_visitante is null)
@@ -3192,6 +3192,8 @@ begin
     -- Marco 6: vai e vem da IA (negocios entre os clubes da IA, secao 11m); na rodada de copa, nao
     if not public.copas_eh_rodada_de_copa(v_liga, p_rodada) then
       perform public.mercado_ia_rodada(p_liga, p_rodada);
+      -- 11s: propostas da IA pelos jogadores dos tecnicos (1 chance em 3 por clube)
+      perform public.propostas_ia_rodada(p_liga, p_rodada);
     end if;
   end if;
   update public.ligas set rodada_atual = p_rodada + 1 where id = p_liga;
@@ -3916,6 +3918,9 @@ begin
     and case when exists (select 1 from public.clubes c where c.id = j.clube_id and c.dono_id is not null)
       then j.vai_aposentar and j.idade >= 34
       else j.idade >= 37 or (j.idade >= 34 and j.overall < 60) end;
+
+  -- 11s: contratos que acabam saem de graca (menos quem deixaria o elenco incompleto)
+  perform public.contratos_na_virada(p_liga);
 
   -- +1 ano e evolucao (sorteio pela seed da liga, temporada e jogador; Regra R2)
   with novo as (
@@ -5031,6 +5036,8 @@ begin
   insert into public.extrato_financeiro (liga_id, clube_id, temporada, rodada, tipo, descricao, valor) values
     (v_liga.id, v_clube.id, v_liga.temporada_atual, v_liga.rodada_atual, 'multa_rescisoria', 'Multa rescisória paga: ' || v_jog.nome, -v_multa),
     (v_liga.id, v_dono.id, v_liga.temporada_atual, v_liga.rodada_atual, 'multa_rescisoria', 'Multa rescisória recebida: ' || v_jog.nome, v_multa);
+  -- 11s: o sininho de quem perdeu o jogador
+  perform public.aviso_do_clube(v_dono.id, 'multa', v_clube.nome || ' pagou a multa rescisória e levou ' || v_jog.nome || '.');
 end;
 $$;
 
@@ -5046,6 +5053,7 @@ declare
   v_liga public.ligas;
   v_clube public.clubes;
   v_luvas bigint;
+  v_dif integer;
 begin
   select * into v_jog from public.jogadores where id = p_jogador for update;
   if v_jog.id is null then
@@ -5065,12 +5073,18 @@ begin
   if v_jog.protegido_temporada = v_liga.temporada_atual then
     raise exception 'Este contrato já foi renovado nesta temporada.';
   end if;
-  -- Luvas pagas na hora: 20% do valor de mercado, arredondadas a $ 50 mil (luvasDaRenovacao no TS)
+  -- 11s (respostaDaRenovacao em contratos.ts): o craque olha o tamanho do clube; 3+ estrelas acima da
+  -- divisao recusa, 2 pede luvas em dobro
+  v_dif := coalesce(v_jog.reputacao, public.reputacao_pelo_ovr(v_jog.overall)) - (case v_clube.divisao when 'A' then 3 when 'B' then 2 else 1 end);
+  if v_dif >= 3 then
+    raise exception '% não quer renovar: acha o clube pequeno demais para ele.', v_jog.nome;
+  end if;
+  -- Luvas pagas na hora: 20% do valor de mercado (40% com o craque exigente), arredondadas a $ 50 mil
   select * into v_clube from public.clubes where id = v_clube.id for update;
   if v_clube.caixa < 0 then
     raise exception 'Caixa no vermelho: o banco não deixa comprar.';
   end if;
-  v_luvas := round(v_jog.valor_mercado * 0.2 / 50000.0) * 50000;
+  v_luvas := round(v_jog.valor_mercado * (case when v_dif >= 2 then 0.4 else 0.2 end) / 50000.0) * 50000;
   if v_luvas > v_clube.caixa then
     raise exception 'Caixa insuficiente.';
   end if;
@@ -5079,7 +5093,9 @@ begin
     (v_liga.id, v_clube.id, v_liga.temporada_atual, v_liga.rodada_atual, 'luvas', 'Luvas da renovação: ' || v_jog.nome, -v_luvas);
   -- O jogador pede de -12% a +15% no salario, pelo momento (salarioDaRenovacao)
   update public.jogadores set salario = greatest(10000, (round(salario * (100 - 12 + round(27 * (least(112, greatest(90, momento)) - 90) / 22.0)) / 100.0 / 1000) * 1000)::bigint),
-    protegido_temporada = v_liga.temporada_atual where id = p_jogador;
+    protegido_temporada = v_liga.temporada_atual,
+    -- 11s: renovar estende o contrato 2 temporadas (contratoDepoisDaRenovacao)
+    contrato_ate = v_liga.temporada_atual + 2 where id = p_jogador;
 end;
 $$;
 
@@ -6874,6 +6890,404 @@ revoke all on function public.minhas_pranchetas(uuid) from public, anon;
 grant execute on function public.minhas_pranchetas(uuid) to authenticated;
 
 -- ---------------------------------------------------------------------
+-- 11s. CONTRATOS, PROPOSTAS DA IA, DE OLHO E AVISOS DO SININHO (decisoes do dono em 2026-12-28)
+-- ---------------------------------------------------------------------
+-- Contratos com prazo (src/lib/contratos.ts): quem chega a um clube de tecnico assina 1 a 4 temporadas
+-- (veterano 33+ ate 2), sorteado pela seed da liga; clube da IA e a Copa Relampago ficam sem prazo
+-- (null). Renovar estende 2 temporadas; o craque recusa clube pequeno demais (3+ estrelas acima da
+-- divisao) e pede luvas em dobro com 2. Na virada quem tem contrato acabando sai de graca, menos quem
+-- deixaria o elenco abaixo de 18 ou dos minimos (fica mais 1 temporada).
+alter table public.jogadores add column if not exists contrato_ate smallint;
+
+create or replace function public.contrato_duracao(p_seed text, p_jogador uuid, p_idade integer, p_temporada integer)
+returns integer
+language sql
+immutable
+set search_path = public
+as $$
+  select 1 + (abs(hashtext(p_seed || ':contrato:' || p_temporada || ':' || p_jogador::text)::bigint)
+    % (case when p_idade >= 33 then 2 else 4 end))::integer;
+$$;
+
+-- Contrato novo a cada chegada (compra, leilao, multa, troca, peneira); livre ou IA = sem prazo
+create or replace function public.jogadores_definir_contrato()
+returns trigger
+language plpgsql
+security definer
+set search_path = public
+as $$
+declare
+  v_liga public.ligas;
+begin
+  if tg_op = 'UPDATE' and new.clube_id is not distinct from old.clube_id then
+    return new;
+  end if;
+  if new.clube_id is null then
+    new.contrato_ate := null;
+    return new;
+  end if;
+  select l.* into v_liga from public.clubes c join public.ligas l on l.id = c.liga_id
+  where c.id = new.clube_id and c.dono_id is not null;
+  if v_liga.id is null or v_liga.config ->> 'modo' is not distinct from 'copa' then
+    new.contrato_ate := null;
+    return new;
+  end if;
+  new.contrato_ate := v_liga.temporada_atual + public.contrato_duracao(v_liga.seed::text, new.id, new.idade, v_liga.temporada_atual) - 1;
+  return new;
+end;
+$$;
+drop trigger if exists jogadores_contrato on public.jogadores;
+create trigger jogadores_contrato before insert or update of clube_id on public.jogadores
+  for each row execute function public.jogadores_definir_contrato();
+
+-- Avisos do sininho gravados pelo servidor (contrato que acabou, multa sofrida, troca respondida,
+-- proposta da IA que desistiu). Cada tecnico le so os do proprio clube.
+create table if not exists public.avisos_clube (
+  id uuid primary key default gen_random_uuid(),
+  liga_id uuid not null references public.ligas (id) on delete cascade,
+  clube_id uuid not null references public.clubes (id) on delete cascade,
+  temporada integer not null,
+  rodada integer,
+  tipo text not null,
+  texto text not null,
+  criado_em timestamptz not null default now(),
+  constraint avisos_clube_tipo_valido check (tipo in ('contrato_saiu', 'contrato_ficou', 'multa', 'troca', 'proposta_ia')),
+  constraint avisos_clube_texto check (char_length(texto) between 1 and 200)
+);
+create index if not exists avisos_clube_idx on public.avisos_clube (clube_id, criado_em desc);
+alter table public.avisos_clube enable row level security;
+drop policy if exists avisos_clube_leitura on public.avisos_clube;
+create policy avisos_clube_leitura on public.avisos_clube for select to authenticated
+  using (exists (select 1 from public.clubes c where c.id = clube_id and c.dono_id = auth.uid()));
+
+create or replace function public.aviso_do_clube(p_clube uuid, p_tipo text, p_texto text)
+returns void
+language plpgsql
+security definer
+set search_path = public
+as $$
+declare
+  v_liga public.ligas;
+begin
+  select l.* into v_liga from public.clubes c join public.ligas l on l.id = c.liga_id where c.id = p_clube and c.dono_id is not null;
+  if v_liga.id is null then
+    return;
+  end if;
+  insert into public.avisos_clube (liga_id, clube_id, temporada, rodada, tipo, texto)
+  values (v_liga.id, p_clube, v_liga.temporada_atual, v_liga.rodada_atual, p_tipo, left(p_texto, 200));
+end;
+$$;
+
+-- Troca respondida: quem propos recebe o aviso
+create or replace function public.propostas_troca_avisar()
+returns trigger
+language plpgsql
+security definer
+set search_path = public
+as $$
+begin
+  if new.status is distinct from old.status and new.status in ('aceita', 'recusada') then
+    perform public.aviso_do_clube(new.de_clube_id, 'troca',
+      coalesce((select nome from public.clubes where id = new.para_clube_id), 'O outro clube')
+      || case when new.status = 'aceita' then ' aceitou' else ' recusou' end || ' a sua proposta de troca.');
+  end if;
+  return new;
+end;
+$$;
+drop trigger if exists propostas_troca_aviso on public.propostas_troca;
+create trigger propostas_troca_aviso after update of status on public.propostas_troca
+  for each row execute function public.propostas_troca_avisar();
+
+-- Virada: contratos que acabam (contratosNaVirada em contratos.ts). Sai primeiro o de menor OVR.
+create or replace function public.contratos_na_virada(p_liga uuid)
+returns void
+language plpgsql
+security definer
+set search_path = public
+as $$
+declare
+  v_liga public.ligas;
+  v_clube record;
+  v_jog record;
+  v_saem uuid[];
+begin
+  select * into v_liga from public.ligas where id = p_liga;
+  if v_liga.config ->> 'modo' is not distinct from 'copa' then
+    return;
+  end if;
+  for v_clube in select c.id from public.clubes c where c.liga_id = p_liga and c.dono_id is not null order by c.id loop
+    v_saem := '{}';
+    for v_jog in
+      select j.id, j.nome from public.jogadores j
+      where j.clube_id = v_clube.id and j.contrato_ate is not null and j.contrato_ate <= v_liga.temporada_atual
+      order by j.overall, j.id::text
+    loop
+      if public.mercado_aberto_continua_completo(v_clube.id, v_saem || v_jog.id, '{}') then
+        v_saem := v_saem || v_jog.id;
+        perform public.aviso_do_clube(v_clube.id, 'contrato_saiu', v_jog.nome || ' saiu de graça: o contrato acabou.');
+      else
+        update public.jogadores set contrato_ate = v_liga.temporada_atual + 1 where id = v_jog.id;
+        perform public.aviso_do_clube(v_clube.id, 'contrato_ficou', v_jog.nome || ' ficou mais 1 temporada: sem ele o elenco ficaria incompleto.');
+      end if;
+    end loop;
+    update public.jogadores set clube_id = null where id = any (v_saem);
+  end loop;
+end;
+$$;
+
+-- Propostas da IA (src/lib/propostasIA.ts): 1 chance em 3 por rodada e por clube de tecnico, de 90% a
+-- 130% do Preco Base, valem ate a proxima rodada fechar; aceitar, recusar ou 1 contraproposta.
+create table if not exists public.propostas_ia (
+  id uuid primary key default gen_random_uuid(),
+  liga_id uuid not null references public.ligas (id) on delete cascade,
+  temporada integer not null,
+  rodada integer not null,
+  jogador_id uuid not null references public.jogadores (id) on delete cascade,
+  jogador_nome text not null,
+  posicao text not null,
+  overall integer not null,
+  clube_id uuid not null references public.clubes (id) on delete cascade,
+  comprador_id uuid not null references public.clubes (id) on delete cascade,
+  valor bigint not null,
+  status text not null default 'aberta',
+  contra bigint,
+  criada_em timestamptz not null default now(),
+  respondida_em timestamptz,
+  constraint propostas_ia_status_valido check (status in ('aberta', 'aceita', 'recusada', 'desistiu', 'expirada', 'cancelada')),
+  constraint propostas_ia_valor_valido check (valor > 0 and (contra is null or contra > 0))
+);
+create index if not exists propostas_ia_clube_idx on public.propostas_ia (clube_id, criada_em desc);
+create index if not exists propostas_ia_liga_idx on public.propostas_ia (liga_id, status);
+
+-- Jogador que trocou de clube (multa, troca, venda): a proposta aberta por ele perde o sentido
+create or replace function public.propostas_ia_jogador_saiu()
+returns trigger
+language plpgsql
+security definer
+set search_path = public
+as $$
+begin
+  update public.propostas_ia set status = 'cancelada', respondida_em = now()
+  where jogador_id = new.id and status = 'aberta' and clube_id is distinct from new.clube_id;
+  return null;
+end;
+$$;
+drop trigger if exists jogadores_propostas_ia on public.jogadores;
+create trigger jogadores_propostas_ia after update of clube_id on public.jogadores
+  for each row when (old.clube_id is distinct from new.clube_id) execute function public.propostas_ia_jogador_saiu();
+alter table public.propostas_ia enable row level security;
+drop policy if exists propostas_ia_leitura on public.propostas_ia;
+create policy propostas_ia_leitura on public.propostas_ia for select to authenticated
+  using (exists (select 1 from public.clubes c where c.id = clube_id and c.dono_id = auth.uid()));
+
+create or replace function public.propostas_ia_rodada(p_liga uuid, p_rodada integer)
+returns void
+language plpgsql
+security definer
+set search_path = public
+as $$
+declare
+  v_liga public.ligas;
+  v_clube public.clubes;
+  v_sorteio bigint;
+  v_alvo record;
+  v_pct integer;
+  v_valor bigint;
+  v_comprador uuid;
+  v_ordem integer;
+begin
+  select * into v_liga from public.ligas where id = p_liga;
+  -- A proposta da rodada anterior que ninguem respondeu expira
+  update public.propostas_ia set status = 'expirada', respondida_em = now()
+  where liga_id = p_liga and status = 'aberta' and (temporada < v_liga.temporada_atual or rodada < p_rodada);
+  for v_clube in select c.* from public.clubes c where c.liga_id = p_liga and c.dono_id is not null and c.divisao in ('A', 'B', 'C') order by c.id loop
+    continue when abs(hashtext(v_liga.seed::text || ':proposta_ia:' || v_liga.temporada_atual || ':' || p_rodada || ':' || v_clube.id::text)::bigint) % 1000 >= 333;
+    continue when exists (select 1 from public.propostas_ia where clube_id = v_clube.id and status = 'aberta');
+    -- Peso de cada jogador (pesoDaProposta): OVR, reputacao, jogos; craque em clube pequeno em dobro
+    v_sorteio := abs(hashtext(v_liga.seed::text || ':proposta_ia_jogador:' || v_liga.temporada_atual || ':' || p_rodada || ':' || v_clube.id::text)::bigint);
+    with x as (
+      select j.id, round((1 + greatest(0, j.overall - 55) / 5.0 + coalesce(j.reputacao, public.reputacao_pelo_ovr(j.overall))
+          + least(j.jogos_temporada, 20) / 5.0)
+        * (case when coalesce(j.reputacao, public.reputacao_pelo_ovr(j.overall))
+                 - (case v_clube.divisao when 'A' then 3 when 'B' then 2 else 1 end) >= 2 then 2 else 1 end) * 100)::bigint as peso
+      from public.jogadores j
+      where j.clube_id = v_clube.id and j.lesao_rodadas = 0 and j.trava_revenda = 0
+        and public.mercado_aberto_continua_completo(v_clube.id, array[j.id], '{}')
+    ), a as (
+      select x.id, sum(x.peso) over (order by x.id::text) as acumulado, sum(x.peso) over () as total from x
+    )
+    select j.* into v_alvo from a join public.jogadores j on j.id = a.id
+    where a.total > 0 and a.acumulado > v_sorteio % a.total order by a.acumulado limit 1;
+    continue when not found;
+    v_pct := 90 + (abs(hashtext(v_liga.seed::text || ':proposta_ia_valor:' || v_liga.temporada_atual || ':' || p_rodada || ':' || v_clube.id::text)::bigint) % 41)::integer;
+    v_valor := greatest(50000, (round(v_alvo.preco_base * v_pct / 100.0 / 50000.0) * 50000)::bigint);
+    v_ordem := case v_clube.divisao when 'A' then 0 when 'B' then 1 else 2 end;
+    select c.id into v_comprador from public.clubes c
+    where c.liga_id = p_liga and c.dono_id is null and c.divisao in ('A', 'B', 'C') and c.caixa >= v_valor
+      and (case c.divisao when 'A' then 0 when 'B' then 1 else 2 end) <= v_ordem
+    order by (case c.divisao when 'A' then 0 when 'B' then 1 else 2 end),
+             (select count(*) from public.jogadores j where j.clube_id = c.id and j.posicao = v_alvo.posicao),
+             c.id::text
+    limit 1;
+    continue when v_comprador is null;
+    insert into public.propostas_ia (liga_id, temporada, rodada, jogador_id, jogador_nome, posicao, overall, clube_id, comprador_id, valor)
+    values (p_liga, v_liga.temporada_atual, p_rodada, v_alvo.id, v_alvo.nome, v_alvo.posicao, v_alvo.overall, v_clube.id, v_comprador, v_valor);
+  end loop;
+end;
+$$;
+
+-- Confere a proposta aberta do meu clube e o jogador (comum a aceitar e contrapropor)
+create or replace function public.proposta_ia_conferir(p_proposta uuid)
+returns public.propostas_ia
+language plpgsql
+security definer
+set search_path = public
+as $$
+declare
+  v_prop public.propostas_ia;
+  v_jog public.jogadores;
+begin
+  select * into v_prop from public.propostas_ia where id = p_proposta for update;
+  if v_prop.id is null then
+    raise exception 'Esta proposta não existe mais.';
+  end if;
+  if not exists (select 1 from public.clubes c where c.id = v_prop.clube_id and c.dono_id = auth.uid() and auth.uid() is not null) then
+    raise exception 'Esta proposta não é para o seu clube.';
+  end if;
+  if v_prop.status <> 'aberta' then
+    raise exception 'Esta proposta já foi respondida ou expirou.';
+  end if;
+  perform public.mercado_aberto_janela(v_prop.liga_id);
+  select * into v_jog from public.jogadores where id = v_prop.jogador_id for update;
+  if v_jog.id is null or v_jog.clube_id is distinct from v_prop.clube_id then
+    raise exception 'Este jogador não está mais no seu elenco.';
+  end if;
+  return v_prop;
+end;
+$$;
+
+create or replace function public.proposta_ia_responder(p_proposta uuid, p_aceitar boolean)
+returns void
+language plpgsql
+security definer
+set search_path = public
+as $$
+declare
+  v_prop public.propostas_ia;
+begin
+  v_prop := public.proposta_ia_conferir(p_proposta);
+  if not p_aceitar then
+    update public.propostas_ia set status = 'recusada', respondida_em = now() where id = p_proposta;
+    return;
+  end if;
+  if not public.mercado_aberto_continua_completo(v_prop.clube_id, array[v_prop.jogador_id], '{}') then
+    raise exception 'Seu elenco ficaria abaixo de 18 ou sem o mínimo da posição.';
+  end if;
+  if (select caixa from public.clubes where id = v_prop.comprador_id for update) < v_prop.valor then
+    raise exception 'O clube da IA não tem mais caixa para essa compra.';
+  end if;
+  perform public.mercado_transferir(v_prop.jogador_id, v_prop.comprador_id, v_prop.valor, 'compra');
+  update public.propostas_ia set status = 'aceita', respondida_em = now() where id = p_proposta;
+end;
+$$;
+
+-- Contraproposta (responderContraproposta): a IA aceita ate um teto escondido de 105% a 125% da proposta
+create or replace function public.proposta_ia_contra(p_proposta uuid, p_valor bigint)
+returns text
+language plpgsql
+security definer
+set search_path = public
+as $$
+declare
+  v_prop public.propostas_ia;
+  v_teto bigint;
+  v_caixa bigint;
+  v_seed text;
+begin
+  v_prop := public.proposta_ia_conferir(p_proposta);
+  if p_valor is null or p_valor <= v_prop.valor then
+    raise exception 'A contraproposta precisa ser maior que a proposta.';
+  end if;
+  if not public.mercado_aberto_continua_completo(v_prop.clube_id, array[v_prop.jogador_id], '{}') then
+    raise exception 'Seu elenco ficaria abaixo de 18 ou sem o mínimo da posição.';
+  end if;
+  select seed::text into v_seed from public.ligas where id = v_prop.liga_id;
+  v_teto := (round(v_prop.valor * (105 + abs(hashtext(v_seed || ':proposta_ia_teto:' || v_prop.id::text)::bigint) % 21) / 100.0 / 50000.0) * 50000)::bigint;
+  select caixa into v_caixa from public.clubes where id = v_prop.comprador_id for update;
+  if p_valor <= v_teto and p_valor <= v_caixa then
+    perform public.mercado_transferir(v_prop.jogador_id, v_prop.comprador_id, p_valor, 'compra');
+    update public.propostas_ia set status = 'aceita', contra = p_valor, respondida_em = now() where id = p_proposta;
+    return 'aceita';
+  end if;
+  update public.propostas_ia set status = 'desistiu', contra = p_valor, respondida_em = now() where id = p_proposta;
+  return 'desiste';
+end;
+$$;
+
+-- De olho (decisao do dono: "Sim, dizendo quem"): a estrela num jogador de outro tecnico no Mercado
+-- Aberto avisa o dono dele ("Fulano esta de olho em X"), sem mostrar valor.
+create table if not exists public.observacoes (
+  clube_id uuid not null references public.clubes (id) on delete cascade,
+  jogador_id uuid not null references public.jogadores (id) on delete cascade,
+  liga_id uuid not null references public.ligas (id) on delete cascade,
+  criado_em timestamptz not null default now(),
+  primary key (clube_id, jogador_id)
+);
+alter table public.observacoes enable row level security;
+
+create or replace function public.observar_jogador(p_jogador uuid, p_observar boolean)
+returns void
+language plpgsql
+security definer
+set search_path = public
+as $$
+declare
+  v_jog public.jogadores;
+  v_clube public.clubes;
+begin
+  select * into v_jog from public.jogadores where id = p_jogador;
+  if v_jog.id is null then
+    raise exception 'Jogador não encontrado.';
+  end if;
+  v_clube := public.mercado_aberto_meu_clube(v_jog.liga_id);
+  if not p_observar then
+    delete from public.observacoes where clube_id = v_clube.id and jogador_id = p_jogador;
+    return;
+  end if;
+  if v_jog.clube_id is null or v_jog.clube_id = v_clube.id
+     or not exists (select 1 from public.clubes c where c.id = v_jog.clube_id and c.dono_id is not null) then
+    raise exception 'Só dá para ficar de olho em jogadores de outros técnicos.';
+  end if;
+  insert into public.observacoes (clube_id, jogador_id, liga_id) values (v_clube.id, p_jogador, v_jog.liga_id)
+  on conflict do nothing;
+end;
+$$;
+
+-- Quem eu observo (estrelas acesas) e quem esta de olho nos meus jogadores
+create or replace function public.de_olho(p_liga uuid)
+returns table (jogador_id uuid, jogador_nome text, clube_id uuid, clube_nome text, tecnico text, meu boolean)
+language sql
+stable
+security definer
+set search_path = public
+as $$
+  select o.jogador_id, j.nome, oc.id, oc.nome, coalesce(p.apelido, 'Um técnico'), false
+  from public.clubes meu
+  join public.jogadores j on j.clube_id = meu.id
+  join public.observacoes o on o.jogador_id = j.id
+  join public.clubes oc on oc.id = o.clube_id
+  left join public.perfis p on p.id = oc.dono_id
+  where meu.liga_id = p_liga and meu.dono_id = auth.uid() and auth.uid() is not null and oc.id <> meu.id
+  union all
+  select o.jogador_id, j.nome, j.clube_id, coalesce(c.nome, ''), '', true
+  from public.clubes meu
+  join public.observacoes o on o.clube_id = meu.id
+  join public.jogadores j on j.id = o.jogador_id
+  left join public.clubes c on c.id = j.clube_id
+  where meu.liga_id = p_liga and meu.dono_id = auth.uid() and auth.uid() is not null;
+$$;
+
+-- ---------------------------------------------------------------------
 -- 13. ROW LEVEL SECURITY (RLS)
 -- ---------------------------------------------------------------------
 alter table public.perfis enable row level security;
@@ -7152,6 +7566,21 @@ revoke all on function public.pre_jogo_custos(uuid, uuid) from public, anon, aut
 revoke all on function public.rivalidades_atualizar(uuid) from public, anon, authenticated;
 revoke all on function public.leiloes_divida_fechar(uuid, integer) from public, anon, authenticated;
 revoke all on function public.mercado_ia_rodada(uuid, integer) from public, anon, authenticated;
+-- 11s: contratos, propostas da IA, de olho e avisos
+revoke all on function public.contrato_duracao(text, uuid, integer, integer) from public, anon, authenticated;
+revoke all on function public.jogadores_definir_contrato() from public, anon, authenticated;
+revoke all on function public.propostas_ia_jogador_saiu() from public, anon, authenticated;
+revoke all on function public.aviso_do_clube(uuid, text, text) from public, anon, authenticated;
+revoke all on function public.propostas_troca_avisar() from public, anon, authenticated;
+revoke all on function public.contratos_na_virada(uuid) from public, anon, authenticated;
+revoke all on function public.propostas_ia_rodada(uuid, integer) from public, anon, authenticated;
+revoke all on function public.proposta_ia_conferir(uuid) from public, anon, authenticated;
+revoke all on function public.proposta_ia_responder(uuid, boolean) from public, anon;
+revoke all on function public.proposta_ia_contra(uuid, bigint) from public, anon;
+revoke all on function public.observar_jogador(uuid, boolean) from public, anon;
+revoke all on function public.de_olho(uuid) from public, anon;
+grant execute on function public.proposta_ia_responder(uuid, boolean), public.proposta_ia_contra(uuid, bigint),
+  public.observar_jogador(uuid, boolean), public.de_olho(uuid) to authenticated;
 revoke all on function public.sao_rivais(uuid, uuid, uuid) from public, anon, authenticated;
 revoke all on function public.preparo_salvar(uuid, text, text, text) from public, anon;
 grant execute on function public.preparo_salvar(uuid, text, text, text) to authenticated;
@@ -7212,7 +7641,7 @@ grant select on
   public.partidas, public.classificacao, public.extrato_financeiro, public.rivalidades,
   public.gazeta_manchetes, public.trofeus, public.legado_idolos, public.temporadas_historico,
   public.leiloes_divida, public.rodadas_sala, public.rodada_prontos, public.ligas_resumo,
-  public.transferencias_ia
+  public.transferencias_ia, public.propostas_ia, public.avisos_clube
 to authenticated;
 
 -- clubes: todas as colunas, MENOS a Prancheta e o treino (o plano de jogo e segredo ate o apito; o

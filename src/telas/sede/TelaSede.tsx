@@ -5,6 +5,9 @@ import { useEffect, useState } from 'react'
 import { Carregando } from '../../componentes/Carregando'
 import { PlantaoNaTela, ResenhaDaMesa } from '../../componentes/Resenha'
 import { Tutor } from '../../componentes/Tutor'
+import { Sininho } from '../../componentes/Sininho'
+import { useSininho } from '../../contexto/useSininho'
+import type { Clube, Jogador, LigaResumo, Partida } from '../../tipos/dominio'
 import type { TelaDica } from '../../contexto/dicas'
 import { useJogo } from '../../contexto/useJogo'
 import { useDadosLiga } from '../../contexto/useDadosLiga'
@@ -82,7 +85,12 @@ export function TelaSede({ ligaId, aba }: { ligaId: string; aba: AbaSede }) {
 
   return (
     <div className={`min-h-screen ${resenha.podeMandar ? 'pb-44' : 'pb-28'}`}>
-      <BarraSuperior clube={clube} liga={liga} posicao={emTemporada || fimDeTemporada ? posicaoNaTabela(clube, clubes, partidas) : null} />
+      <BarraSuperior
+        clube={clube}
+        liga={liga}
+        posicao={emTemporada || fimDeTemporada ? posicaoNaTabela(clube, clubes, partidas) : null}
+        sininho={<SininhoDaSede liga={liga} clube={clube} clubes={clubes} jogadores={jogadores} partidas={partidas} />}
+      />
       <main className="mx-auto max-w-7xl px-3 py-5 sm:px-6">
         <div className="flex flex-wrap items-end gap-1">
           <button
@@ -127,4 +135,11 @@ export function TelaSede({ ligaId, aba }: { ligaId: string; aba: AbaSede }) {
       <Tutor tela={dicaAtual} />
     </div>
   )
+}
+
+/** Sininho na barra da Sede (componente proprio: o hook so roda com o clube carregado). */
+function SininhoDaSede({ liga, clube, clubes, jogadores, partidas }: { liga: LigaResumo; clube: Clube; clubes: readonly Clube[]; jogadores: readonly Jogador[]; partidas: readonly Partida[] }) {
+  const sininho = useSininho(liga, clube, clubes, jogadores, partidas)
+  if (liga.status !== 'temporada' && liga.status !== 'entre_temporadas') return null
+  return <Sininho ligaId={liga.id} sininho={sininho} />
 }

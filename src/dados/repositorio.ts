@@ -5,6 +5,9 @@ import type { MensagemDaMesa } from '../lib/resenha'
 import type { NivelPeneira, PeneiraDoClube, PropostaTroca } from '../lib/mercadoAberto'
 import type { NegociacaoDoJogador, ResultadoPechincha, ResultadoProposta } from '../lib/negociacao'
 import type { RespostaAoVivo } from './aoVivoLocal'
+import type { AvisoClube } from './contratosLocal'
+import type { DeOlho } from './mercadoAbertoLocal'
+import type { PropostaIA, RespostaDaContraproposta } from '../lib/propostasIA'
 import type { Comando } from '../lib/motor/tipos'
 import type { PreparoDoClube, PreparosDoJogo } from '../lib/temporada/preJogo'
 import type { EventoDePreJogo } from '../lib/motor/eventosEspeciais'
@@ -148,6 +151,19 @@ export interface Repositorio {
   pagarMulta(jogadorId: string): Promise<void>
   /** Renova o contrato (luvas de 20% do valor na hora e o salario de -12% a +15% pelo momento): protegido da multa ate o fim da temporada. */
   renovarContrato(jogadorId: string): Promise<void>
+  // ---- Contratos, propostas da IA, de olho e avisos do sininho (lib/contratos, lib/propostasIA; secao 11s) ----
+  /** Propostas da IA pelos jogadores do meu clube (as 20 mais recentes, a mais nova primeiro). */
+  listarPropostasIA(ligaId: string): Promise<PropostaIA[]>
+  /** Aceita (o jogador vai para o clube da IA pelo valor) ou recusa a proposta. */
+  responderPropostaIA(propostaId: string, aceitar: boolean): Promise<void>
+  /** Uma contraproposta: a IA aceita ate um teto escondido ou desiste. */
+  contrapropostaIA(propostaId: string, valor: number): Promise<RespostaDaContraproposta>
+  /** Estrela "de olho" num jogador de outro tecnico (o dono dele fica sabendo quem). */
+  observarJogador(jogadorId: string, observar: boolean): Promise<void>
+  /** Quem eu observo e quem esta de olho nos meus jogadores. */
+  listarDeOlho(ligaId: string): Promise<DeOlho[]>
+  /** Avisos do servidor para o meu clube (contrato que acabou, multa sofrida, troca respondida). */
+  listarAvisos(ligaId: string): Promise<AvisoClube[]>
   listarPropostasTroca(ligaId: string): Promise<PropostaTroca[]>
   proporTroca(paraClubeId: string, oferecidos: readonly string[], pedidos: readonly string[], dinheiro: number): Promise<string>
   responderTroca(propostaId: string, aceitar: boolean): Promise<void>

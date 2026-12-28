@@ -8,12 +8,15 @@ import { Dica } from '../../componentes/Dica'
 import { EscudoPixel } from '../../componentes/EscudoPixel'
 import { useJogo } from '../../contexto/useJogo'
 import { formatarDinheiro, formatarDinheiroCompleto } from '../../lib/formatacao'
+import type { ReactNode } from 'react'
 import type { ClubeDaLiga, LigaResumo } from '../../tipos/dominio'
 
 interface Props {
   clube: ClubeDaLiga
   liga: LigaResumo
   posicao: number | null
+  /** Sininho dos avisos (so com o campeonato andando). */
+  sininho?: ReactNode
 }
 
 function textoMoral(moral: number): string {
@@ -23,7 +26,7 @@ function textoMoral(moral: number): string {
   return 'Crise! Desempenho em campo cai.'
 }
 
-export function BarraSuperior({ clube, liga, posicao }: Props) {
+export function BarraSuperior({ clube, liga, posicao, sininho }: Props) {
   const { mudo, alternarMudo, abrirManual } = useJogo()
   return (
     <header className="relative z-30 border-b-4 sm:sticky sm:top-0 border-sombra bg-noite-2 shadow-[0_4px_0_var(--sombra)]">
@@ -63,6 +66,7 @@ export function BarraSuperior({ clube, liga, posicao }: Props) {
               <BarraPixel valor={clube.moral} largura={96} />
             </span>
           </Dica>
+          {sininho}
           <button type="button" className="botao-pixel azul !px-2 !py-1" onClick={abrirManual} aria-label="Manual do Cartola" title="Manual do Cartola">
             <HelpCircle size={16} strokeWidth={3} />
           </button>
