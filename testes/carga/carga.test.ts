@@ -26,6 +26,7 @@ interface Medida {
 const medidas: Medida[] = []
 /** Recusas esperadas de quem disputa (outro tecnico cobriu antes, ja esta ganhando): nao sao erro do jogo. */
 const corridas: string[] = []
+let totalJogadores = 0
 
 async function medir<T>(etapa: string, fn: () => Promise<T>): Promise<T> {
   const inicio = performance.now()
@@ -79,7 +80,8 @@ function resumo(): string {
     '|---|---|---|---|---|---|---|',
     ...linhas,
     '',
-    `Recusas esperadas na disputa dos leiloes (outro tecnico cobriu antes): ${corridas.length}`,
+    `Jogadores na liga (linhas da vitrine): ${totalJogadores}`,
+    `Recusas esperadas na disputa dos leiloes (outro tecnico cobriu antes ou trava sem caixa): ${corridas.length}`,
     erros.length ? ['', '**Erros:**', ...erros.slice(0, 40)].join('\n') : '',
   ].join('\n')
 }
@@ -177,7 +179,9 @@ describe.skipIf(!URL_BANCO.startsWith('https://'))('carga: 6 tecnicos ao mesmo t
         await esperar(1_000)
       }
 
-      // 6. Selecao oculta: todos abrem a vitrine e marcam os alvos ao mesmo tempo
+      // 6. Selecao oculta: um tecnico abre a vitrine sozinho (para comparar) e depois os 6 juntos
+      const sozinho = await medir('Mercado: abrir a vitrine (um tecnico sozinho)', () => bots[0].repo.listarJogadores(liga.id))
+      totalJogadores = sozinho.length
       const listas = await cadaUm(bots, (b) => medir('Mercado: abrir a vitrine (todos os jogadores)', () => b.repo.listarJogadores(liga.id)))
       const humanos = new Set(bots.map((b) => b.clube!.id))
       const { proprios, disputados } = escolherAlvos(listas[0], humanos, bots)
@@ -214,7 +218,7 @@ describe.skipIf(!URL_BANCO.startsWith('https://'))('carga: 6 tecnicos ao mesmo t
               await medir('Leilao: dar lance', () => b.repo.darLance(ativo.id, valor))
             } catch (erro) {
               const msg = erro instanceof Error ? erro.message : String(erro)
-              if (/cobriu antes|já está ganhando|já terminou/i.test(msg)) {
+              if (/cobriu antes|já está ganhando|já terminou|Trava anti-falência/i.test(msg)) {
                 medidas.pop()
                 corridas.push(msg)
               } else throw erro
