@@ -186,8 +186,9 @@ export function vencedorDoConfronto(ida: JogoDaFase, volta: JogoDaFase): string 
 
 /** O jogo precisa de vencedor? (volta do mata-mata: penaltis se o placar somado empatar) */
 export function decisaoDoJogo(p: JogoDaFase, partidas: readonly JogoDaFase[]): ContextoPartida['decisao'] {
-  // Copa Relampago: mata-mata em jogo unico, empate vai direto para os penaltis
-  if (ehMataMataCopa(p.fase)) return { prorrogacao: false, penaltis: true, agregado: [0, 0] }
+  // Mata-mata em jogo unico (Copa Relampago e copas da Carreira): empate tem prorrogacao de 2 x 15' e depois
+  // penaltis (decisao do dono em 2026-12-28, "em todo jogo unico"); ida e volta continua direto nos penaltis
+  if (ehMataMataCopa(p.fase)) return { prorrogacao: true, penaltis: true, agregado: [0, 0] }
   const ida = jogoDeIda(p, partidas)
   if (!ida || ida.status !== 'encerrada') return null
   return { prorrogacao: false, penaltis: true, agregado: [ida.golsVisitante, ida.golsMandante] }

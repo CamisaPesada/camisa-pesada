@@ -2,7 +2,7 @@
 // so, em cartas, com todos os caminhos de compra (livres, clubes da IA, multa dos amigos e mundo), filtros
 // de origem e posicao, a comparacao com o titular e o "Meu time" ao lado. Negociar abre a Mesa de
 // negociacao numa janela. Regras de preco em lib/negociacao e lib/mercadoAberto (as mesmas do banco).
-import { BadgeDollarSign, Check, Eye, Globe2, HandCoins, Lock, MessagesSquare, Search, UserPlus } from 'lucide-react'
+import { BadgeDollarSign, Bot, Check, Eye, Globe2, HandCoins, Lock, MessagesSquare, Search, User, UserPlus } from 'lucide-react'
 import type { DeOlho } from '../../../dados/mercadoAbertoLocal'
 import { useMemo, useState, type ReactNode } from 'react'
 import { EscudoPixel } from '../../../componentes/EscudoPixel'
@@ -323,8 +323,7 @@ function CartaOferta({ o, clube, escalacao, enviando, aoNegociar, aoContratar, d
   const travado = o.bloqueio || semCaixa || (!negocia && o.preco > clube.caixa ? 'Falta caixa' : '')
   return (
     <article className={`flex h-full flex-col border-4 p-2 ${o.conversa ? 'border-ouro bg-ouro-vivo/15' : 'border-sombra bg-noite-2'}`} aria-label={`${j.nome}, ${j.posicao}, OVR ${j.overall}`}>
-      <div className="mb-1 flex items-center justify-between gap-1">
-        <SeloOrigem origem={o.origem} />
+      <div className="mb-1 flex min-h-5 items-center justify-end gap-1">
         <span className="flex items-center gap-1">
           <TracosNaLista tracos={j.tracos} visao={visao} />
           {aoObservar && (
@@ -355,7 +354,11 @@ function CartaOferta({ o, clube, escalacao, enviando, aoNegociar, aoContratar, d
       </p>
       <p className="flex min-h-8 items-center gap-1 font-texto text-[12px] text-apagado">
         {dono ? <EscudoPixel escudo={dono.escudo} escala={1} titulo={dono.nome} /> : <span className="inline-block h-8 w-8 shrink-0 border-2 border-dashed border-apagado" aria-hidden />}
-        <span className="truncate">{dono ? (o.origem === 'amigo' ? `${dono.nome} (${dono.donoApelido ?? 'amigo'})` : dono.nome) : 'Sem clube'}</span>
+        {/* Pedido do dono em 2026-12-28: robozinho = clube da IA, bonequinho = clube de um tecnico (sem o selo grande) */}
+        {dono && (o.origem === 'amigo' ? <User size={13} strokeWidth={3} className="shrink-0 text-perigo" aria-label="Clube de um técnico" /> : <Bot size={13} strokeWidth={3} className="shrink-0 text-celeste" aria-label="Clube da IA" />)}
+        <span className="truncate" title={dono ? (o.origem === 'amigo' ? `Clube de ${dono.donoApelido ?? 'um amigo'}` : 'Clube da IA') : undefined}>
+          {dono ? (o.origem === 'amigo' ? `${dono.nome} (${dono.donoApelido ?? 'amigo'})` : dono.nome) : 'Sem clube'}
+        </span>
       </p>
       <p className={`mt-1 font-texto text-[12px] font-extrabold ${ganho.bom ? 'text-gramado' : 'text-apagado'}`}>{ganho.texto}</p>
       <div className="mt-1 flex min-h-[2.4rem] flex-wrap content-start gap-1">

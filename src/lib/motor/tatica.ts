@@ -132,6 +132,8 @@ export const REGRAS_CONFRONTO: ReadonlyArray<{
   id: string
   quando: (ataque: Tatica, defesa: Tatica) => boolean
   peso: number
+  /** Peso na Forma A (o ritmo de 2 em 2 minutos, padrao desde 2026-12-26), quando difere do ritmo antigo. */
+  pesoFormaA?: number
   /** Texto para quem ataca (ganha se peso > 0, perde se < 0) e para quem defende. */
   ataque: string
   defesa: string
@@ -139,7 +141,7 @@ export const REGRAS_CONFRONTO: ReadonlyArray<{
   { id: 'costas', quando: (a, d) => (a.estilo === 'contra_ataque' || a.estilo === 'jogo_direto') && d.linha === 'alta', peso: 1, ataque: 'A Linha Alta deles deixa espaço nas costas para os seus lançamentos e velocistas.', defesa: 'O {estilo} deles mira as costas da sua Linha Alta.' },
   { id: 'semEspaco', quando: (a, d) => a.estilo === 'contra_ataque' && blocoBaixo(d), peso: -1, ataque: 'O bloco baixo deles não deixa espaço para contra-atacar.', defesa: 'Seu bloco baixo tira o espaço do Contra-ataque deles.' },
   { id: 'porCima', quando: (a, d) => a.estilo === 'jogo_direto' && d.marcacao === 'pressao_alta', peso: 1, ataque: 'Suas bolas longas passam por cima da Pressão Alta deles.', defesa: 'O Jogo Direto deles passa por cima da sua Pressão Alta.' },
-  { id: 'saidaRoubada', quando: (a, d) => a.estilo === 'posse' && d.marcacao === 'pressao_alta', peso: -1.5, ataque: 'A Pressão Alta deles rouba a sua saída curta.', defesa: 'Sua Pressão Alta rouba a saída curta da Posse deles.' },
+  { id: 'saidaRoubada', quando: (a, d) => a.estilo === 'posse' && d.marcacao === 'pressao_alta', peso: -1.5, pesoFormaA: -3, ataque: 'A Pressão Alta deles rouba a sua saída curta.', defesa: 'Sua Pressão Alta rouba a saída curta da Posse deles.' },
   { id: 'meioCompacto', quando: (a, d) => a.estilo === 'posse' && d.linha === 'alta', peso: -0.5, ataque: 'A Linha Alta deles compacta o meio contra a sua Posse.', defesa: 'Sua Linha Alta compacta o meio contra a Posse deles.' },
   { id: 'posseNaLeve', quando: (a, d) => a.estilo === 'posse' && d.marcacao === 'leve', peso: 0.5, ataque: 'Com a marcação leve deles, sua Posse troca passes à vontade.', defesa: 'Sua marcação leve deixa a Posse deles tocar à vontade.' },
   { id: 'lados', quando: (a, d) => a.estilo === 'pelas_pontas' && blocoBaixo(d), peso: 2, ataque: 'O bloco baixo deles entrega os lados: seus cruzamentos saem com tempo.', defesa: 'Seu bloco baixo entrega os lados para os cruzamentos deles.' },
@@ -157,16 +159,19 @@ export const REGRAS_CONFRONTO: ReadonlyArray<{
   { id: 'donoDaBola', quando: (a, d) => a.estilo === 'posse' && d.estilo === 'contra_ataque' && d.linha !== 'baixa', peso: 0.5, ataque: 'Eles abrem mão da bola: sua Posse dita o ritmo e chega mais.', defesa: 'Esperando o rival sem Linha Baixa, a Posse deles dita o ritmo.' },
 ]
 
+/** Peso da regra no ritmo do jogo (`antigo` = 1 lance por minuto, so nos jogos comecados antes da Forma A). */
+const pesoDaRegra = (r: (typeof REGRAS_CONFRONTO)[number], antigo: boolean) => (antigo ? r.peso : (r.pesoFormaA ?? r.peso))
+
 /** Pontos de vantagem do ataque contra a defesa (positivo ajuda quem ataca). */
-export function vantagemNoConfronto(ataque: Tatica, defesa: Tatica): number {
-  return REGRAS_CONFRONTO.reduce((s, r) => s + (r.quando(ataque, defesa) ? r.peso * PONTOS_CONFRONTO : 0), 0)
+export function vantagemNoConfronto(ataque: Tatica, defesa: Tatica, antigo = false): number {
+  return REGRAS_CONFRONTO.reduce((s, r) => s + (r.quando(ataque, defesa) ? pesoDaRegra(r, antigo) * PONTOS_CONFRONTO : 0), 0)
 }
 
 /**
  * Leitura do duelo tatico: o que o MEU plano ganha e perde contra o plano do rival (mesma tabela do
  * motor). Usado na Prancheta ao vivo, onde o tecnico ve a tatica do rival.
  */
-export function lerConfronto(meu: Tatica, rival: Tatica, ocultas: readonly PecaLida[] = []): LeituraTatica & { saldo: number } {
+export function lerConfronto(meu: Tatica, rival: Tatica, ocultas: readonly PecaLida[] = [], antigo = false): LeituraTatica & { saldo: number } {
   const fortes: string[] = []
   const riscos: string[] = []
   let saldo = 0
@@ -174,13 +179,14 @@ export function lerConfronto(meu: Tatica, rival: Tatica, ocultas: readonly PecaL
   const possiveis = completarPlano(rival, ocultas)
   const sempre = (f: (rv: Tatica) => boolean) => possiveis.every(f)
   for (const r of REGRAS_CONFRONTO) {
+    const peso = pesoDaRegra(r, antigo)
     if (sempre((rv) => r.quando(meu, rv))) {
-      ;(r.peso > 0 ? fortes : riscos).push(r.ataque)
-      saldo += r.peso * PONTOS_CONFRONTO
+      ;(peso > 0 ? fortes : riscos).push(r.ataque)
+      saldo += peso * PONTOS_CONFRONTO
     }
     if (sempre((rv) => r.quando(rv, meu))) {
-      ;(r.peso > 0 ? riscos : fortes).push(r.defesa.replace('{estilo}', ocultas.includes('estilo') ? 'jogo' : NOME_ESTILO[rival.estilo]))
-      saldo -= r.peso * PONTOS_CONFRONTO
+      ;(peso > 0 ? riscos : fortes).push(r.defesa.replace('{estilo}', ocultas.includes('estilo') ? 'jogo' : NOME_ESTILO[rival.estilo]))
+      saldo -= peso * PONTOS_CONFRONTO
     }
   }
   return { fortes, riscos, saldo }
@@ -202,8 +208,8 @@ function completarPlano(t: Tatica, ocultas: readonly PecaLida[]): Tatica[] {
  * mais melhora o saldo do duelo tatico. Nada muda se a melhora for menor que meio counter. A IA usa no
  * intervalo, como um tecnico que le o jogo (o tecnico humano ve a mesma leitura na Prancheta ao vivo).
  */
-export function melhorResposta(meu: Tatica, rival: Tatica, ocultas: readonly PecaLida[] = []): Partial<Tatica> | null {
-  const atual = lerConfronto(meu, rival, ocultas).saldo
+export function melhorResposta(meu: Tatica, rival: Tatica, ocultas: readonly PecaLida[] = [], antigo = false): Partial<Tatica> | null {
+  const atual = lerConfronto(meu, rival, ocultas, antigo).saldo
   let melhor: { mudanca: Partial<Tatica>; saldo: number } | null = null
   const opcoes: Partial<Tatica>[] = [
     ...ESTILOS.map((estilo) => ({ estilo })),
@@ -212,7 +218,7 @@ export function melhorResposta(meu: Tatica, rival: Tatica, ocultas: readonly Pec
     ...FOCOS.map((foco) => ({ foco })),
   ]
   for (const mudanca of opcoes) {
-    const saldo = lerConfronto({ ...meu, ...mudanca }, rival, ocultas).saldo
+    const saldo = lerConfronto({ ...meu, ...mudanca }, rival, ocultas, antigo).saldo
     if (saldo > (melhor?.saldo ?? atual)) melhor = { mudanca, saldo }
   }
   return melhor && melhor.saldo - atual >= PONTOS_CONFRONTO / 2 ? melhor.mudanca : null

@@ -74,12 +74,12 @@ describe('palpite pelo pe e codigo gravado', () => {
     expect(ladoEstimadoPeloPe('direito', 'MEI', 'meia-armador')).toBeNull()
   })
 
-  it('maiusculas = fonte, minusculas = estimado, e a dica diz qual e', () => {
+  it('maiusculas = fonte, minusculas = estimado; na tela o palpite aparece como certeza', () => {
     expect(lerCodigoLado(codigoDoLado('ED', true))).toEqual({ lado: 'ED', estimado: true })
     expect(lerCodigoLado(codigoDoLado('E', false))).toEqual({ lado: 'E', estimado: false })
     expect(lerCodigoLado(undefined)).toBeNull()
-    expect(descricaoLado({ lado: 'D', estimado: true })).toContain('estimado')
-    expect(descricaoLado({ lado: 'D', estimado: false })).not.toContain('estimado')
+    expect(descricaoLado({ lado: 'D', estimado: true })).toBe('Joga pela direita')
+    expect(descricaoLado({ lado: 'D', estimado: false })).toBe('Joga pela direita')
   })
 })
 

@@ -1,4 +1,4 @@
-// Retrato pixel art 48x48 de um dos 4 arquetipos do tecnico (lib/retratoArquetipo.ts).
+// Retrato pixel art 64x64 de um dos 4 arquetipos do tecnico (lib/retratoArquetipo.ts).
 import { useMemo } from 'react'
 import { INFO_ARQUETIPO } from '../lib/arquetipos'
 import { desenharRetratoArquetipo, TAMANHO_RETRATO_ARQUETIPO } from '../lib/retratoArquetipo'

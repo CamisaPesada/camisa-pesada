@@ -75,6 +75,34 @@ describe('IA x IA', () => {
     expect(r.golsMandante).toBeGreaterThanOrEqual(0)
   })
 
+  it('jogo unico empatado tem prorrogacao (gols depois dos 90) e so os que seguem empatados vao aos penaltis', () => {
+    const elencos = [elenco('CAS', 66), elenco('FOR', 66)] as const
+    const decisao = { prorrogacao: true, penaltis: true, agregado: [0, 0] as [number, number] }
+    let naProrrogacao = 0
+    let penaltis = 0
+    let empatesNoTempo = 0
+    for (let seed = 1; seed <= 400; seed++) {
+      const normal = jogarIAxIA({ seed }, casa, fora, elencos)
+      const r = jogarIAxIA({ seed }, casa, fora, elencos, decisao)
+      expect(r.gols.filter((g) => g.time === 0)).toHaveLength(r.golsMandante)
+      expect(r.gols.filter((g) => g.time === 1)).toHaveLength(r.golsVisitante)
+      if (normal.golsMandante !== normal.golsVisitante) {
+        expect(r).toEqual(normal)
+        continue
+      }
+      empatesNoTempo++
+      const extras = r.gols.filter((g) => g.minuto > 90)
+      for (const g of extras) expect(g.minuto).toBeLessThanOrEqual(120)
+      if (extras.length) naProrrogacao++
+      if (r.golsMandante === r.golsVisitante) {
+        expect(r.penaltis).not.toBeNull()
+        penaltis++
+      } else expect(r.penaltis).toBeNull()
+    }
+    expect(naProrrogacao).toBeGreaterThan(0)
+    expect(penaltis).toBeLessThan(empatesNoTempo)
+  })
+
   it('o time bem mais forte ganha a maioria', () => {
     let vitorias = 0
     for (let seed = 1; seed <= 200; seed++) {

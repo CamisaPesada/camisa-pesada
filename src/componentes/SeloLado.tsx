@@ -1,5 +1,6 @@
-// Selo do lado de campo (E, D ou E/D) ao lado da posicao. Lado dito pela fonte: selo cheio;
-// palpite pelo pe: selo tracejado com "~" e a dica "estimado". Ficticios e goleiros: nada.
+// Selo do lado de campo (E, D ou E/D) ao lado da posicao. Ficticios e goleiros: nada. O palpite pelo pe
+// (laterais e pontas sem lado na fonte) aparece igual ao lado dito pela fonte, sem "~" nem tracejado
+// (decisao do dono em 2026-12-28: "deixe como se fosse certeza"; o arquivo continua guardando a origem).
 import { useLadoReal } from '../dados/ladosReais'
 import { descricaoLado, ROTULO_LADO } from '../lib/ladoNatural'
 
@@ -9,12 +10,11 @@ export function SeloLado({ realId, className = '' }: { realId: string | null | u
   const texto = descricaoLado(lado)
   return (
     <span
-      className={`selo-lado ${lado.estimado ? 'selo-lado-estimado' : ''} ${className}`}
+      className={`selo-lado ${className}`}
       title={texto}
       aria-label={texto}
       data-lado={lado.lado}
     >
-      {lado.estimado ? '~' : ''}
       {ROTULO_LADO[lado.lado]}
     </span>
   )

@@ -74,7 +74,7 @@ export function MapaViagem({ de, para, km, veiculo, nomeTransporte, corDoClube }
   const pixels = useMemo(() => desenharMapaViagem(de, para, veiculo, andando ? t : chegada, corDoClube), [de, para, veiculo, andando, t, chegada, corDoClube])
 
   return (
-    <figure className="@container relative w-full max-w-[576px] border-4 border-sombra shadow-[4px_4px_0_var(--sombra)]">
+    <figure className="@container relative mx-auto w-full max-w-[576px] border-4 border-sombra shadow-[4px_4px_0_var(--sombra)]">
       <CanvasPixel largura={MAPA_LARGURA} altura={MAPA_ALTURA} pixels={pixels} escala={4} fluido className="block w-full" titulo={`Rota de ${de.cidade} até ${para.cidade}, ${km} km de ${nomeTransporte.toLowerCase()}`} />
       {/* Letreiro de fase, por cima do mar do alto */}
       <figcaption className="pointer-events-none absolute inset-x-[8%] top-[3%] border-4 border-ouro-vivo bg-[#0c1438] px-2 py-1 text-center shadow-[3px_3px_0_#000]">
