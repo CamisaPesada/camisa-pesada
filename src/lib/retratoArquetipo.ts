@@ -608,3 +608,112 @@ export function desenharRetratoArquetipo(arquetipo: Arquetipo): Uint8ClampedArra
   cache.set(arquetipo, dados)
   return dados
 }
+
+// ---------------------------------------------------------------------------
+// Dirigente da IA na Mesa de negociacao (pacote RPG de 2026-12-28): presidente de clube de terno nas
+// cores do clube, rosto sorteado pela semente do clube (pele, cabelo, bigode, oculos) e a cara que
+// muda com a conversa (neutro, sorriso, bravo). Mesmas ferramentas dos tecnicos; so desenho.
+// ---------------------------------------------------------------------------
+export type HumorDirigente = 'neutro' | 'sorriso' | 'bravo'
+
+function clarear(hex: string, f: number): string {
+  const [r, g, b] = hexParaRgb(hex)
+  const m = (c: number) => Math.max(0, Math.min(255, Math.round(f >= 0 ? c + (255 - c) * f : c * (1 + f))))
+  return `#${[m(r), m(g), m(b)].map((c) => c.toString(16).padStart(2, '0')).join('')}`
+}
+
+function dirigente(semente: number, corTerno: string, corGravata: string, humor: HumorDirigente): Grade {
+  const d = criarDesenho()
+  const s = Math.abs(Math.trunc(semente))
+  const peles = [PELES.clara, PELES.parda, PELES.morena, PELES.negra]
+  const p = peles[s % peles.length]
+  const terno: Tecido = { base: corTerno, luz: clarear(corTerno, 0.25), sombra: clarear(corTerno, -0.4) }
+  tronco(d, terno, 10)
+  pescoco(d, p)
+  // camisa branca e gravata na segunda cor do clube
+  for (let y = 44; y < T; y++) {
+    const meia = Math.max(0, 7 - Math.floor((y - 44) / 2.4))
+    if (meia > 0) d.ret(Math.round(CX - meia), y, Math.round(CX + meia) - 1, y, y < 47 ? BRANCO : '#dcdce8')
+  }
+  d.ret(30, 45, 33, 48, corGravata)
+  for (let y = 49; y < T; y++) {
+    const meia = Math.min(3, 1 + Math.floor((y - 49) / 4))
+    d.ret(32 - meia, y, 31 + meia, y, clarear(corGravata, -0.15))
+    d.px(32 - meia, y, clarear(corGravata, 0.2))
+  }
+  for (let y = 46; y < 60; y++) {
+    const d0 = Math.floor((y - 46) / 2)
+    d.px(22 + d0, y, terno.luz)
+    d.px(41 - d0, y, terno.sombra)
+  }
+  // broche do clube na lapela
+  d.ret(17, 51, 19, 53, corGravata)
+  d.px(18, 52, '#ffe070')
+  rosto(d, p, 13, s % 3 === 0)
+  // cabelo: 0 careca com laterais grisalhas, 1 grisalho penteado, 2 preto com entradas
+  const tipo = Math.floor(s / 4) % 3
+  const cabelo = tipo === 1 ? { base: '#b8b8c4', luz: '#e0e0ea', sombra: '#8a8a98' } : tipo === 0 ? { base: '#a8a8b4', luz: '#d0d0dc', sombra: '#7a7a88' } : { base: '#2a2228', luz: '#4a3c44', sombra: '#18121a' }
+  if (tipo === 0) {
+    d.ret(18, 20, 21, 28, cabelo.base)
+    d.ret(42, 20, 45, 28, cabelo.sombra)
+    d.ret(28, 13, 31, 13, p.luz) // brilho da careca
+  } else {
+    d.elipse(CX, 15.5, 13.8, 7.6, (_x, _y, u, v) => (v > 0.35 && Math.abs(u) < 0.75 ? null : u > 0.6 ? cabelo.sombra : cabelo.base))
+    d.ret(18, 16, 20, 26, cabelo.base)
+    d.ret(43, 16, 45, 26, cabelo.sombra)
+    for (const x0 of [22, 28, 34]) d.linha(x0, 11, x0 + 5, 10, cabelo.luz)
+    if (tipo === 2) {
+      d.ret(22, 17, 25, 19, p.base) // entradas
+      d.ret(38, 17, 41, 19, p.base)
+    }
+  }
+  const brava = humor === 'bravo'
+  sobrancelhas(d, tipo === 2 ? cabelo.base : cabelo.sombra, 23, brava ? -1 : humor === 'sorriso' ? 1 : 0, brava ? -1 : humor === 'sorriso' ? 1 : 0)
+  olhos(d, p, 27, '#4a3020')
+  if (Math.floor(s / 12) % 2 === 0) {
+    // oculos de aro dourado
+    for (const x0 of [22, 35]) {
+      d.ret(x0, 25, x0 + 6, 25, '#c89a2a')
+      d.ret(x0, 29, x0 + 6, 29, '#c89a2a')
+      d.ret(x0, 25, x0, 29, '#c89a2a')
+      d.ret(x0 + 6, 25, x0 + 6, 29, '#c89a2a')
+    }
+    d.ret(29, 26, 34, 26, '#c89a2a')
+  }
+  const bigode = Math.floor(s / 24) % 2 === 0
+  if (bigode) {
+    d.ret(27, 35, 36, 36, cabelo.sombra)
+    d.ret(28, 35, 35, 35, cabelo.base)
+  }
+  // boca pelo humor
+  if (humor === 'sorriso') {
+    d.ret(28, 38, 35, 38, p.boca)
+    d.px(27, 37, p.boca)
+    d.px(36, 37, p.boca)
+    d.ret(29, 39, 34, 39, BRANCO)
+    d.ret(29, 40, 34, 40, p.labio)
+  } else if (brava) {
+    d.ret(28, 39, 35, 39, p.boca)
+    d.px(27, 40, p.boca)
+    d.px(36, 40, p.boca)
+    d.ret(29, 38, 34, 38, p.sombra)
+    d.px(31, 21, p.funda) // ruga na testa
+    d.px(32, 21, p.funda)
+  } else {
+    d.ret(28, 38, 35, 38, p.boca)
+    d.ret(29, 39, 34, 39, p.labio)
+  }
+  return contornar(d.grade)
+}
+
+/** RGBA 64x64 do dirigente (fundo transparente). */
+export function desenharRetratoDirigente(semente: number, corTerno: string, corGravata: string, humor: HumorDirigente): Uint8ClampedArray<ArrayBuffer> {
+  const grade = dirigente(semente, corTerno, corGravata, humor)
+  const dados = new Uint8ClampedArray(new ArrayBuffer(T * T * 4))
+  grade.forEach((cor, i) => {
+    if (!cor) return
+    const [r, g, b] = hexParaRgb(cor)
+    dados.set([r, g, b, 255], i * 4)
+  })
+  return dados
+}

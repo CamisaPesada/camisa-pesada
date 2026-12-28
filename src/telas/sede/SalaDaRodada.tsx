@@ -2,10 +2,10 @@
 // com jogo na rodada, ninguem joga antes de todos clicarem em "Estou pronto" (como a Sala do Mercado).
 // Os jogos correm ao mesmo tempo, com contagem 3, 2, 1 igual para todos. Se alguem sumir, o criador
 // comeca sem quem falta depois de 1 minuto de sala aberta (quem falta joga quando voltar).
-import { CheckCircle2, Hourglass, Users } from 'lucide-react'
-import { ChamarGalera } from '../../componentes/ChamarGalera'
+import { navegar } from '../../lib/rota'
+import { CheckCircle2, ClipboardList, Hourglass, Table2, Users } from 'lucide-react'
+import { EnquantoEspera } from '../../componentes/EnquantoEspera'
 import { EscudoPixel } from '../../componentes/EscudoPixel'
-import { baseDoJogo, linkDaSede, textoDeQuemFalta } from '../../lib/convite'
 import type { SalaNaTela } from '../../contexto/useSalaDaRodada'
 import { ESPERA_SEM_QUEM_FALTA_MS } from '../../lib/temporada/rodada'
 import type { Clube } from '../../tipos/dominio'
@@ -96,12 +96,6 @@ export function SalaDaRodadaPainel({ sala: s, clubes, meuClubeId, souCriador, on
               : `Esperando ${faltam.length} técnico${faltam.length === 1 ? '' : 's'}: ${faltam.map((c) => c.sigla).join(', ')}`}
         </span>
       </div>
-      {!marcada && faltam.length > 0 && (
-        <ChamarGalera
-          rotulo="Chamar quem falta"
-          texto={textoDeQuemFalta({ tipo: 'rodada', rodada: sala.rodada }, liga.nome, faltam.map((c) => c.donoApelido ?? c.nome), linkDaSede(baseDoJogo(), liga.id))}
-        />
-      )}
       {souCriador && !marcada && faltam.length > 0 && (
         <div className="space-y-1 border-t-4 border-sombra pt-2">
           <p className="font-texto text-[13px]">
@@ -118,6 +112,22 @@ export function SalaDaRodadaPainel({ sala: s, clubes, meuClubeId, souCriador, on
           </button>
           {tenhoJogo && !souPronto && <p className="font-texto text-[12px] text-apagado">Clique em &quot;Estou pronto&quot; antes.</p>}
         </div>
+      )}
+      {!marcada && faltam.length > 0 && (
+        <EnquantoEspera
+          lugar="rodada"
+          comeco={sala.rodada}
+          atalhos={
+            <>
+              <button type="button" className="botao-pixel azul !py-1" onClick={() => navegar({ tela: 'prancheta', ligaId: liga.id })}>
+                <ClipboardList size={14} strokeWidth={3} /> Ajustar a Prancheta
+              </button>
+              <button type="button" className="botao-pixel fantasma !py-1" onClick={() => navegar({ tela: 'sede', ligaId: liga.id, aba: 'liga' })}>
+                <Table2 size={14} strokeWidth={3} /> Ver a tabela
+              </button>
+            </>
+          }
+        />
       )}
       {s.erro && <p className="font-texto text-[14px] font-bold text-perigo">{s.erro}</p>}
       <ContagemLargada comecaEm={sala.comecaEm} agora={s.agora} titulo={`A rodada ${sala.rodada} começa em`} />

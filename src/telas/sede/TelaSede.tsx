@@ -27,6 +27,7 @@ import { AbaMercado } from './AbaMercado'
 import { AbaSedeTime } from './AbaSedeTime'
 import { BarraSuperior } from './BarraSuperior'
 import { BotaoGuia } from './BotaoGuia'
+import { BarraDeEfeitos } from './MomentosDaSede'
 
 const ABAS: ReadonlyArray<[AbaSede, string, TelaDica]> = [
   ['time', '1. Sede & Time', 'sede_time'],
@@ -92,6 +93,7 @@ export function TelaSede({ ligaId, aba }: { ligaId: string; aba: AbaSede }) {
         sininho={<SininhoDaSede liga={liga} clube={clube} clubes={clubes} jogadores={jogadores} partidas={partidas} />}
       />
       <main className="mx-auto max-w-7xl px-3 py-5 sm:px-6">
+        {(emTemporada || liga.status === 'entre_temporadas') && <BarraDeEfeitos clube={clube} elenco={elenco} liga={liga} partidas={partidas} />}
         <div className="flex flex-wrap items-end gap-1">
           <button
             type="button"

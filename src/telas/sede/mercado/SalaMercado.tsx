@@ -2,11 +2,10 @@
 // Cada tecnico ve quem esta online (bolinha verde, Realtime Presence) e clica em "Estou pronto"; o
 // relogio da 1a rodada so comeca com todos prontos, com contagem 3, 2, 1 igual para todos. Se alguem
 // sumir, o criador (pronto) pode comecar sem quem falta depois de 1 minuto. E a contagem em tela cheia.
+import { EnquantoEspera } from '../../../componentes/EnquantoEspera'
 import { CheckCircle2, Hourglass, Users } from 'lucide-react'
 import { useEffect, useRef } from 'react'
-import { ChamarGalera } from '../../../componentes/ChamarGalera'
 import { EscudoPixel } from '../../../componentes/EscudoPixel'
-import { baseDoJogo, linkDaSede, textoDeQuemFalta } from '../../../lib/convite'
 import { SALA_MERCADO } from '../../../lib/mercado'
 import { som } from '../../../lib/som'
 import type { Clube } from '../../../tipos/dominio'
@@ -88,14 +87,6 @@ export function SalaMercado(p: Props) {
             : `Esperando ${faltam.length} técnico${faltam.length === 1 ? '' : 's'}: ${faltam.map((c) => c.sigla).join(', ')}`}
         </span>
       </div>
-      {faltam.length > 0 && (
-        <div className="mt-3">
-          <ChamarGalera
-            rotulo="Chamar quem falta"
-            texto={textoDeQuemFalta({ tipo: 'mercado' }, p.liga.nome, faltam.map((c) => c.donoApelido ?? c.nome), linkDaSede(baseDoJogo(), p.liga.id, 'mercado'))}
-          />
-        </div>
-      )}
 
       {p.souCriador && faltam.length > 0 && (
         <div className="caixa-rpg-escura mt-4 p-3">
@@ -112,6 +103,11 @@ export function SalaMercado(p: Props) {
             Começar sem quem falta{esperaRestante > 0 ? ` (em ${mmss(esperaRestante)})` : ''}
           </button>
           {!souPronto && <p className="mt-1 font-texto text-[13px] text-apagado">Clique em &quot;Estou pronto&quot; antes.</p>}
+        </div>
+      )}
+      {faltam.length > 0 && (
+        <div className="mt-4">
+          <EnquantoEspera lugar="mercado" comeco={p.humanos.length} />
         </div>
       )}
     </section>

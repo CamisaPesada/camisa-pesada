@@ -14,7 +14,10 @@ import { REGRAS_NEGOCIACAO, type SituacaoNaIA } from '../../../lib/negociacao'
 import { textoGanho, type Escalacao } from '../../../lib/prancheta'
 import type { ClubeDaLiga, Jogador } from '../../../tipos/dominio'
 import { SeloOrigem, type Oferta } from './BalcaoComprar'
-import { Negociar } from './Negociar'
+import { Negociar, type ReacaoDoDirigente } from './Negociar'
+import { RetratoDirigente } from '../../../componentes/RetratoArquetipo'
+import { hashSeed } from '../../../lib/prng'
+import { useState } from 'react'
 
 /** Por que o clube pede esse valor (as faixas sao as mesmas da regra). */
 function porqueDoPedido(s: SituacaoNaIA | null, posicao: string): string {
@@ -27,6 +30,14 @@ function porqueDoPedido(s: SituacaoNaIA | null, posicao: string): string {
 }
 
 const ondeJoga = (divisao: string, pais: string) => (divisao === 'X' ? `clube de fora (${pais})` : `Série ${divisao}`)
+
+/** Primeira fala do dirigente pela carencia do elenco dele (a mesma faixa do pedido). */
+function falaDeAbertura(s: SituacaoNaIA | null, nome: string): ReacaoDoDirigente {
+  if (s === 'carenciaForte') return { humor: 'bravo', fala: `O ${nome}? Sem ele eu fico sem ninguém na posição. Só por muito dinheiro.` }
+  if (s === 'carencia') return { humor: 'neutro', fala: `O ${nome} é o melhor que eu tenho ali. Vai custar caro, professor.` }
+  if (s === 'sobra') return { humor: 'sorriso', fala: `O ${nome}? Pode levar, aqui ele sobra. Faço preço camarada.` }
+  return { humor: 'neutro', fala: `O ${nome} tem mercado. Qual é a sua proposta?` }
+}
 
 const estrelas = (n: number) => '★'.repeat(Math.max(1, Math.min(5, n)))
 
@@ -90,6 +101,7 @@ export function MesaNegociacao({ oferta, clube, escalacao, elenco, enviando, rec
   const titular = titulares.length > 0 && titulares.length === escalacao.vagas.filter((v) => v.posicao === j.posicao).length ? titulares.reduce((a, b) => (b.overall < a.overall ? b : a)) : null
   const ganho = textoGanho(j, escalacao)
   const podePagar = !oferta.bloqueio && preco <= clube.caixa && clube.caixa >= 0
+  const [reacao, setReacao] = useState<ReacaoDoDirigente>(() => falaDeAbertura(oferta.situacao, j.nome))
   return (
     <Modal aberto titulo="Mesa de negociação" aoFechar={aoFechar} largura="xl">
       <div className="grid gap-4 md:grid-cols-[250px_minmax(0,1fr)]">
@@ -114,6 +126,16 @@ export function MesaNegociacao({ oferta, clube, escalacao, elenco, enviando, rec
           <Comparacao j={j} titular={titular} />
         </div>
         <div className="space-y-3">
+          {dono && (
+            <div className="flex items-end gap-3" aria-label={`Dirigente do ${dono.nome}`}>
+              <span className="shrink-0 border-4 border-sombra bg-[radial-gradient(circle,var(--color-painel-2)_0%,var(--color-noite-2)_100%)]">
+                <RetratoDirigente semente={hashSeed('dirigente', dono.id)} cores={[dono.uniformeTitular.cores[0], dono.uniformeTitular.cores[1]]} humor={reacao.humor} escala={2} titulo={`Presidente do ${dono.nome}`} />
+              </span>
+              <p key={reacao.fala} className="balao-pixel entrar-devagar mb-2 flex-1 font-texto text-[14px]" role="status">
+                <b>Presidente do {dono.sigla}:</b> “{reacao.fala}”
+              </p>
+            </div>
+          )}
           <div className="flex flex-wrap items-end gap-3 border-4 border-sombra bg-painel p-3">
             <div>
               <p className="font-texto text-[12px] font-extrabold uppercase text-apagado">Pedido do {dono?.nome ?? 'clube'}</p>
@@ -127,7 +149,7 @@ export function MesaNegociacao({ oferta, clube, escalacao, elenco, enviando, rec
           {oferta.bloqueio ? (
             <p className="border-2 border-perigo p-2 font-texto text-[14px] text-perigo">{oferta.bloqueio}: não dá para negociar este jogador agora.</p>
           ) : (
-            <Negociar j={j} pedido={preco} caixa={clube.caixa} conversa={oferta.conversa} salarioDobrado={oferta.salarioDobrado} recarregar={recarregar} />
+            <Negociar j={j} pedido={preco} caixa={clube.caixa} conversa={oferta.conversa} salarioDobrado={oferta.salarioDobrado} recarregar={recarregar} aoReagir={setReacao} />
           )}
           <div className="flex flex-wrap items-center gap-2">
             <button type="button" className="botao-pixel verde !px-4 !py-2" disabled={enviando || !podePagar} onClick={aoPagar}>

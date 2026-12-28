@@ -5,12 +5,11 @@
 // Com mais de um tecnico com jogo na rodada, a Sala da Rodada vem antes: todos clicam em "Estou
 // pronto" e os jogos comecam juntos (decisao do dono em 2026-12-19, "Hora marcada para todos").
 import { CalendarDays, FastForward, Hourglass, Play, ShieldCheck, Swords, Trophy } from 'lucide-react'
-import { ChamarGalera } from '../../componentes/ChamarGalera'
+import { EnquantoEspera } from '../../componentes/EnquantoEspera'
 import { useState } from 'react'
 import { EscudoPixel } from '../../componentes/EscudoPixel'
 import type { RodadaNaTela } from '../../contexto/useRodada'
 import { useSalaDaRodada } from '../../contexto/useSalaDaRodada'
-import { baseDoJogo, linkDaSede, textoDaConferencia } from '../../lib/convite'
 import { navegar } from '../../lib/rota'
 import { som } from '../../lib/som'
 import { jogoDeIda, rotuloDoJogo } from '../../lib/temporada/fases'
@@ -154,7 +153,7 @@ export function CardRodada({ clube, liga, clubes, partidas, rodada, souCriador, 
     corpo = (
       <div className="space-y-3">
         <Confronto partida={meuJogo} clube={clube} porId={porId} />
-        {rivalDoJogo && meuJogo.rodada === liga.rodadaAtual && <PainelPreJogo partida={meuJogo} clube={clube} rival={rivalDoJogo} gratis={liga.modo === 'copa'} finalNeutra={finalNeutraDe(meuJogo)} travado={sala.comecou} />}
+        {rivalDoJogo && meuJogo.rodada === liga.rodadaAtual && <PainelPreJogo partida={meuJogo} clube={clube} rival={rivalDoJogo} gratis={liga.modo === 'copa'} finalNeutra={finalNeutraDe(meuJogo)} travado={sala.comecou} partidas={partidas} />}
         {naSala ? (
           <>
             {!amigos && <FaseDoJogo partida={meuJogo} partidas={partidas} porId={porId} />}
@@ -241,7 +240,7 @@ export function CardRodada({ clube, liga, clubes, partidas, rodada, souCriador, 
             <p className="flex items-center gap-1 font-texto text-[12px] text-apagado">
               <Hourglass size={12} /> Esperando {outrosTecnicos.length === 1 ? outrosTecnicos[0] : 'outro técnico'} entrar. Assim ninguém inventa placar.
             </p>
-            <ChamarGalera rotulo="Chamar a galera" texto={textoDaConferencia(situacao.rodada, liga.nome, outrosTecnicos, linkDaSede(baseDoJogo(), liga.id))} />
+            <EnquantoEspera lugar="rodada" comeco={situacao.rodada + 3} />
           </div>
         )}
         {faltam.length === 0 && comTecnicos && !rodada.conferindo && (

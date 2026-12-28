@@ -806,6 +806,8 @@ export function AoVivo({ times, clubes, uniformes, ctx, chave, humano, aoSair, a
               titulo={estado.fase === 'intervalo' ? `Vestiário • ${siglas[0]} ${placar[0]} x ${placar[1]} ${siglas[1]}` : 'Pausa antes da prorrogação'}
               aoVoltar={() => jogo.avancar()}
               aoAbrirTrocas={() => setTrocasAbertas(true)}
+              uniforme={uniformes[humano]}
+              capitaoId={times[humano].batedores.capitao}
             />
           )}
 

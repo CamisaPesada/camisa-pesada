@@ -25,6 +25,8 @@ import { BONUS_IDOLO_AUXILIAR } from '../../lib/temporada/preJogo'
 import { CardFimTemporada } from './CardFimTemporada'
 import { CardRodada } from './CardRodada'
 import { CardGazeta } from './Gazeta'
+import { ConquistasDoTecnico, MomentosDaRodada } from './MomentosDaSede'
+import { posicaoNaTabela } from '../../lib/temporada/rodada'
 
 interface Props {
   clube: ClubeDaLiga
@@ -64,7 +66,7 @@ function BotaoForja({ clube, liga }: { clube: ClubeDaLiga; liga: LigaResumo }) {
   )
 }
 
-function CardIdentidade({ clube, liga }: { clube: ClubeDaLiga; liga: LigaResumo }) {
+function CardIdentidade({ clube, liga, clubes, partidas, trofeus }: { clube: ClubeDaLiga; liga: LigaResumo; clubes: readonly Clube[]; partidas: readonly Partida[]; trofeus: readonly Trofeu[] }) {
   return (
     <section className="caixa-rpg flex flex-col items-center gap-3 text-center">
       <EscudoPixel escudo={clube.escudo} escala={4} titulo={`Escudo do ${clube.nome}`} />
@@ -108,6 +110,7 @@ function CardIdentidade({ clube, liga }: { clube: ClubeDaLiga; liga: LigaResumo 
           </p>
         )}
       </div>
+      <ConquistasDoTecnico liga={liga} clube={clube} clubes={clubes} partidas={partidas} trofeus={trofeus} />
       <BotaoForja clube={clube} liga={liga} />
     </section>
   )
@@ -345,10 +348,11 @@ export function AbaSedeTime({ clube, liga, clubes, elenco, livres, partidas, rod
   return (
     <div className="grid gap-6 lg:grid-cols-[320px_1fr]">
       <div className="space-y-6">
-        <CardIdentidade clube={clube} liga={liga} />
+        <CardIdentidade clube={clube} liga={liga} clubes={clubes} partidas={partidas} trofeus={trofeus} />
         <SalaDeTrofeus clube={clube} trofeus={trofeus} />
       </div>
       <div className="space-y-6">
+        <MomentosDaRodada liga={liga} clube={clube} clubes={clubes} elenco={elenco} partidas={partidas} posicao={liga.status === 'temporada' || liga.status === 'entre_temporadas' ? posicaoNaTabela(clube, clubes, partidas) : null} />
         <AvisoVermelho caixa={clube.caixa} rodadasNoVermelho={clube.rodadasNoVermelho} />
         {liga.status !== 'lobby' && liga.status !== 'mercado' && <AvisoLeilaoDivida liga={liga} clube={clube} clubes={clubes} jogadores={[...elenco, ...livres]} />}
         {liga.status === 'entre_temporadas' ? (

@@ -221,11 +221,6 @@ test('Sala da Rodada: com dois técnicos, a rodada só começa com todos prontos
   await expect(semQuemFalta).toBeDisabled()
   await captura(page, 'sala-da-rodada')
 
-  // Chamar a galera: o recado pronto para o WhatsApp diz quem falta
-  const recado = (await sala.getByRole('link', { name: /Chamar quem falta no WhatsApp/ }).getAttribute('href')) ?? ''
-  expect(recado.startsWith('https://wa.me/?text=')).toBe(true)
-  expect(decodeURIComponent(recado.split('text=')[1])).toMatch(/^A rodada 1 da liga ".+" vai começar! Só falta .+ entrar e clicar em "Estou pronto": http.+#\/sede\//)
-
   // Resenha ao vivo: a reacao aparece na hora para quem mandou e a frase do amigo chega pelo canal da mesa
   await page.getByRole('button', { name: /Resenha: mandar/ }).click()
   const paleta = page.getByRole('dialog', { name: 'Mandar resenha' })

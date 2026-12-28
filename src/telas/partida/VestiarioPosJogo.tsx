@@ -1,5 +1,8 @@
 // Fase B (Vestiario aos 45') e Fase C (Pos-jogo com o Craque do Jogo) da Tela 6.
-import { ArrowLeft, Play, RotateCcw, Shirt, Trophy } from 'lucide-react'
+import { ArrowLeft, ChevronRight, Play, RotateCcw, Shirt, Trophy } from 'lucide-react'
+import { CanvasPixel } from '../../componentes/CanvasPixel'
+import { RetratoTutor } from '../../componentes/Tutor'
+import { ALTURA_VESTIARIO, desenharVestiario, LARGURA_VESTIARIO, linhasDaFormacao } from '../../lib/cenaVestiario'
 import { useMemo, useState, type ReactNode } from 'react'
 import { BonecoPixel } from '../../componentes/BonecoPixel'
 import { sortearAparencia } from '../../lib/boneco'
@@ -9,8 +12,12 @@ import { criarRng, hashSeed } from '../../lib/prng'
 import type { Uniforme } from '../../tipos/dominio'
 import { corNota } from './estilos'
 import { QuadroDecisivo } from './QuadroDecisivo'
+import { FogosPixel } from '../../componentes/FogosPixel'
+import { FRASES_POS_JOGO, frasePelaSeed } from '../../lib/rpg'
 
 const PRELECOES: readonly Prelecao[] = ['cobrar_raca', 'elogiar', 'corrigir']
+
+const UNIFORME_NEUTRO: Uniforme = { padrao: 'liso', cores: ['#b8302a', '#f0e8d8', '#1f1f2e'], gola: 'redonda', manga: 'curta', patrocinio: '' }
 
 interface PropsVestiario {
   motor: Motor
@@ -19,20 +26,74 @@ interface PropsVestiario {
   aoVoltar: () => void
   aoAbrirTrocas: () => void
   titulo: string
+  /** Uniforme do time no jogo (pinta os armarios). */
+  uniforme?: Uniforme
+  /** Capitao escolhido na Prancheta (sem ele, fala o de melhor nota em campo). */
+  capitaoId?: string | null
 }
 
-export function Vestiario({ motor, lado, comandar, aoVoltar, aoAbrirTrocas, titulo }: PropsVestiario) {
+/** Fala do capitao pelo placar do 1o tempo (so clima: o efeito vem da prelecao). */
+function falaDoCapitao(saldo: number): string {
+  if (saldo < 0) return 'Ninguém baixa a cabeça aqui! Tem 45 minutos e a gente vai buscar!'
+  if (saldo === 0) return 'Tá tudo aberto, rapaziada. Quem errar menos leva.'
+  return 'Ninguém relaxa! Jogo só acaba no apito, cabeça no lugar.'
+}
+
+function falaDoEurico(saldo: number): string {
+  if (saldo < 0) return 'Perdendo, chefe? O elenco espera um puxão de orelha... ou um ajuste no quadro.'
+  if (saldo === 0) return 'Empate no intervalo. Uma palavra certa aqui vale mais que um reforço.'
+  return 'Na frente! Hora de segurar o vestiário e não deixar o time se achar.'
+}
+
+export function Vestiario({ motor, lado, comandar, aoVoltar, aoAbrirTrocas, titulo, uniforme, capitaoId }: PropsVestiario) {
   const emCampo = motor.emCampo(lado).filter((p) => !p.expulso)
   const cansados = emCampo.filter((p) => p.energia < 60 && p.vaga.posicao !== 'GOL')
   const amarelados = emCampo.filter((p) => p.amarelos > 0)
   const estado = motor.estado()
   const intervaloNormal = estado.fase === 'intervalo'
   const [escolhida, setEscolhida] = useState<Prelecao | null>(null)
+  const nosso = estado.placar[lado]
+  const deles = estado.placar[lado === 0 ? 1 : 0]
+  const saldo = nosso - deles
+  const formacao = motor.tatica(lado).formacao
+  const cena = useMemo(
+    () => desenharVestiario({ cores: (uniforme ?? UNIFORME_NEUTRO).cores, linhas: linhasDaFormacao(formacao), placar: [nosso, deles] }),
+    [uniforme, formacao, nosso, deles],
+  )
+  const capitao = emCampo.find((p) => p.id === capitaoId) ?? [...emCampo].sort((a, b) => b.nota - a.nota)[0]
   return (
     <section className="caixa-rpg entrar-pixel space-y-3" aria-label="Vestiário">
-      <div className="border-4 border-sombra bg-[repeating-linear-gradient(90deg,#8a5a30_0_22px,#7a4f28_22px_24px)] p-3 text-center">
-        <p className="titulo-pixel text-[34px] text-papel">{titulo}</p>
-        <p className="font-texto text-[13px] text-papel">Cabides, cheiro de gelol e o técnico no quadro-negro. Sem preleção, o time ouve um "Corrigir posicionamento".</p>
+      <div className="overflow-hidden border-4 border-sombra bg-sombra">
+        <p className="titulo-pixel border-b-4 border-sombra bg-sombra px-2 py-1 text-center text-[28px] leading-none text-ouro-vivo sm:text-[34px]">{titulo}</p>
+        <CanvasPixel
+          largura={LARGURA_VESTIARIO}
+          altura={ALTURA_VESTIARIO}
+          pixels={cena}
+          escala={8}
+          fluido
+          titulo={`Vestiário com o quadro-negro no ${formacao}`}
+          className="mx-auto block"
+        />
+      </div>
+      <div className="grid gap-2 md:grid-cols-2">
+        {capitao && (
+          <div className="flex items-start gap-2">
+            <span className="shrink-0 border-4 border-sombra bg-painel-2">
+              <BonecoPixel uniforme={uniforme ?? UNIFORME_NEUTRO} aparencia={sortearAparencia(criarRng(hashSeed('aparencia', capitao.id)))} escala={2} titulo={capitao.nome} />
+            </span>
+            <p className="balao-pixel entrar-devagar font-texto text-[14px]">
+              <b>{capitao.nome}{capitao.id === capitaoId ? ' (capitão)' : ''}:</b> “{falaDoCapitao(saldo)}”
+            </p>
+          </div>
+        )}
+        <div className="flex items-start gap-2">
+          <span className="shrink-0 border-4 border-sombra bg-painel-2 p-1">
+            <RetratoTutor escala={1} />
+          </span>
+          <p className="balao-pixel entrar-devagar font-texto text-[14px]">
+            <b>Eurico:</b> “{falaDoEurico(saldo)}” <span className="text-apagado">Sem preleção, o time ouve um “Corrigir posicionamento”.</span>
+          </p>
+        </div>
       </div>
       {(cansados.length > 0 || amarelados.length > 0) && (
         <ul className="space-y-1 font-texto text-[14px]" aria-label="Alertas do vestiário">
@@ -53,19 +114,21 @@ export function Vestiario({ motor, lado, comandar, aoVoltar, aoAbrirTrocas, titu
       </button>
       {intervaloNormal && (
         <fieldset>
-          <legend className="font-texto text-[15px] font-extrabold">Preleção</legend>
+          <legend className="font-texto text-[15px] font-extrabold">Preleção: o que você diz ao time?</legend>
           <div className="mt-1 grid gap-2 sm:grid-cols-3">
             {PRELECOES.map((p) => (
               <button
                 key={p}
                 type="button"
-                className="flex flex-col items-start border-4 border-sombra bg-painel-2 p-2 text-left font-texto text-[13px] aria-pressed:border-ouro-vivo aria-pressed:bg-ouro-vivo aria-pressed:text-sombra"
+                className="group flex flex-col items-start border-4 border-sombra bg-papel p-2 text-left font-texto text-[13px] text-tinta shadow-[3px_3px_0_var(--color-sombra)] transition-transform hover:-translate-y-0.5 aria-pressed:border-ouro-escuro aria-pressed:bg-ouro-vivo aria-pressed:text-sombra"
                 aria-pressed={escolhida === p}
                 onClick={() => {
                   if (comandar({ tipo: 'prelecao', time: lado, prelecao: p }) === null) setEscolhida(p)
                 }}
               >
-                <span className="font-extrabold">{NOME_PRELECAO[p]}</span>
+                <span className="flex items-center gap-1 font-extrabold">
+                  <ChevronRight size={14} strokeWidth={3} className="text-ouro-escuro group-aria-pressed:text-sombra" aria-hidden /> {NOME_PRELECAO[p]}
+                </span>
                 <span>{EFEITO_PRELECAO[p]}</span>
               </button>
             ))}
@@ -133,10 +196,18 @@ export function PosJogo({ resultado, siglas, nomes, uniformes, lado, aoRevanche,
   const mvp = r.mvp
   const aparencia = useMemo(() => sortearAparencia(criarRng(hashSeed('aparencia', mvp?.id ?? 'x'))), [mvp?.id])
   const venceu = r.vencedor === lado
+  const clima: 'vitoria' | 'empate' | 'derrota' = venceu ? 'vitoria' : r.vencedor === null ? 'empate' : 'derrota'
   const golsDe = (l: Lado) => r.eventos.filter((e) => e.tipo === 'gol' && e.time === l)
+  const semente = hashSeed('pos-jogo', `${siglas.join('-')}-${r.placar.join('-')}-${mvp?.id ?? ''}`)
+  const fundo = {
+    vitoria: 'border-ouro-escuro bg-[radial-gradient(circle_at_50%_0%,var(--color-ouro-vivo)_0%,transparent_70%)]',
+    empate: 'border-sombra bg-painel-2',
+    derrota: 'border-sombra bg-sombra/15',
+  }[clima]
   return (
     <section className="caixa-rpg entrar-pixel space-y-4" aria-label="Pós-jogo">
-      <div className="text-center">
+      {clima === 'vitoria' && <FogosPixel cores={uniformes[lado].cores} semente={semente} />}
+      <div className={`relative overflow-hidden border-4 px-3 py-4 text-center ${fundo}`}>
         <p className="font-texto text-[13px] uppercase text-apagado">Fim de jogo • {rotulo}</p>
         <p className="titulo-pixel text-[44px] leading-none" aria-label="Placar final">
           {siglas[0]} {r.placar[0]} x {r.placar[1]} {siglas[1]}
@@ -146,17 +217,32 @@ export function PosJogo({ resultado, siglas, nomes, uniformes, lado, aoRevanche,
             Pênaltis: {r.penaltis[0]} x {r.penaltis[1]}
           </p>
         )}
-        <p className={`titulo-pixel text-[26px] ${venceu ? 'text-gramado' : r.vencedor === null ? 'text-ouro' : 'text-perigo'}`}>
+        <p
+          className={`carimbo-resultado mx-auto mt-2 inline-block -rotate-3 border-4 px-3 py-0.5 titulo-pixel text-[30px] leading-none shadow-[3px_3px_0_var(--color-sombra)] ${
+            clima === 'vitoria' ? 'border-gramado-escuro bg-gramado-vivo text-sombra' : clima === 'empate' ? 'border-ouro-escuro bg-ouro-vivo text-sombra' : 'border-perigo-escuro bg-perigo-vivo text-papel'
+          }`}
+        >
           {venceu ? 'Vitória!' : r.vencedor === null ? 'Empate' : 'Derrota'}
         </p>
+        <div className="mx-auto mt-3 flex max-w-xl items-start justify-center gap-2 text-left">
+          <span className="shrink-0">
+            <RetratoTutor escala={1} />
+          </span>
+          <p className="balao-pixel entrar-devagar font-texto text-[14px]">
+            <b>Eurico:</b> “{frasePelaSeed(semente, FRASES_POS_JOGO[clima])}”
+          </p>
+        </div>
       </div>
       <div className="grid gap-4 md:grid-cols-[220px_1fr]">
         {mvp && (
           <div className="caixa-papel flex flex-col items-center p-3 text-center" aria-label="Craque do Jogo">
             <p className="flex items-center gap-1 font-texto text-[13px] font-extrabold uppercase">
-              <Trophy size={14} /> Craque do Jogo
+              <Trophy size={14} className="text-ouro-escuro" /> Craque do Jogo
             </p>
-            <BonecoPixel uniforme={uniformes[mvp.time]} aparencia={aparencia} escala={4} titulo={`${mvp.nome} comemorando`} />
+            <span className="relative my-1 flex items-end justify-center">
+              <span className="absolute inset-x-2 bottom-0 top-3 rounded-full bg-[radial-gradient(circle,var(--color-ouro-vivo)_0%,transparent_70%)] opacity-70" aria-hidden />
+              <BonecoPixel uniforme={uniformes[mvp.time]} aparencia={aparencia} escala={4} titulo={`${mvp.nome} comemorando`} className="relative" />
+            </span>
             <p className="font-texto text-[16px] font-extrabold">{mvp.nome}</p>
             <p className="titulo-pixel text-[34px] leading-none">{mvp.nota.toFixed(1)}</p>
             <p className="font-texto text-[12px]">
