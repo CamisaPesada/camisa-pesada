@@ -30,6 +30,7 @@ for CONCEDER in on off; do
   rodar testes/banco/teste_mercado_ia.sql
   rodar testes/banco/teste_copa.sql
   rodar testes/banco/teste_copas.sql
+  rodar testes/banco/teste_contratos.sql
 done
 
 # Atualizacao a partir da main (Regra R3.15) e compatibilidade com o site no ar (Regra R3.17):

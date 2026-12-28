@@ -779,3 +779,14 @@
 * Sintoma: com as copas no calendario, "Resultados da rodada" da Serie A mostrava rodadas vazias (a 3, a 6, a 9... sao de copa) e "de 55", e o card da rodada dizia "Rodada 9 de 55 da Serie A" numa rodada de Copa do Brasil.
 * Causa Raiz: as telas usavam o numero da rodada do ano como se fosse a rodada da Serie (`ultimaRodada` e setas de +1/-1), um calculo que so valia enquanto cada rodada do ano tinha jogo de todas as Series.
 * Regra Preventiva: rodada do ano (calendario, com as copas) e rodada do torneio sao coisas diferentes. Para listar/navegar jogos de um torneio, use as rodadas que TEM jogo dele (`new Set(partidas.filter(divisao).map(rodada))`) e numere pelo indice; para "Rodada X de N" com as copas use `rodadasDoAno` e `copaDaRodada` de `lib/competicoes.ts`.
+
+### [2026-12-28] - Marcar "cancelada" antes do raise nao fica gravado
+* Sintoma: a proposta da IA sem caixa para pagar continuava "aberta" depois do erro, apesar do `update ... set status = 'cancelada'` logo antes do `raise exception`.
+* Causa Raiz: no Postgres o `raise exception` desfaz tudo o que a funcao gravou (a chamada RPC e uma transacao so); no modo local, `mudarMercadoAberto` tambem nao grava quando a acao lanca erro.
+* Regra Preventiva: nunca gravar um estado e depois lancar erro na mesma funcao esperando que o estado fique; ou grava e retorna sem erro, ou so lanca o erro. Para limpar coisas que perderam o sentido, usar um gatilho separado (ex.: `jogadores_propostas_ia` cancela a proposta quando o jogador troca de clube).
+
+### [2026-12-28] - Teste de banco dependente de id aleatorio
+* Sintoma: `teste_contratos.sql` passava 3 vezes e falhava na 4a ("elenco ficaria abaixo de 18", "more than one row").
+* Causa Raiz: o sorteio das propostas ordena os candidatos pelo id (uuid aleatorio a cada execucao), entao o jogador vendido mudava; o teste usava nomes fixos que as vezes eram o vendido ou tinham 2 propostas.
+* Regra Preventiva: em teste de banco com sorteio pela seed + uuid, escolher os jogadores do passo seguinte pelo que sobrou (consulta) e marcar as linhas inseridas pelo teste com um valor unico; rodar o arquivo 10 vezes seguidas antes de dar por pronto.
+

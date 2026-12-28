@@ -5,6 +5,8 @@
 import { serieDoClube } from '../lib/competicoes'
 import { MSG_ARQ_CLUBE, problemaNoArquetipo } from '../lib/arquetipos'
 import * as mercadoAberto from './mercadoAbertoLocal'
+import { sincronizarContratos, type AvisoClube, type ObservacaoLocal } from './contratosLocal'
+import type { PropostaIA } from '../lib/propostasIA'
 import type { PropostaTroca } from '../lib/mercadoAberto'
 import { edicaoLivre, escudoValido, mudouDeCidade, normalizarIdentidade, problemaNaIdentidade, situacaoEdicao } from '../lib/identidadeClube'
 import { ligaRealParaCriar } from '../lib/ligaPrecificada'
@@ -73,6 +75,10 @@ interface BancoLocal {
   transferenciasIA?: Array<TransferenciaIA & { ligaId: string }>
   /** Negociacao no Mercado Aberto (bancos antigos nao tem). */
   negociacoes?: mercadoAberto.NegociacaoLocal[]
+  /** Contratos, propostas da IA, de olho e avisos do sininho (bancos antigos nao tem). */
+  propostasIA?: PropostaIA[]
+  observacoes?: ObservacaoLocal[]
+  avisos?: AvisoClube[]
 }
 
 function lerBanco(): BancoLocal {
@@ -94,6 +100,8 @@ function lerBanco(): BancoLocal {
 }
 
 function gravarBanco(banco: BancoLocal): void {
+  // Contrato novo a cada chegada a um clube de tecnico (o gatilho jogadores_contrato do banco)
+  sincronizarContratos(banco)
   localStorage.setItem(CHAVE_BANCO, JSON.stringify(banco))
 }
 
@@ -741,6 +749,25 @@ export function criarRepoLocal(): Repositorio {
     },
     async renovarContrato(jogadorId) {
       mudarMercadoAberto((b, uid) => mercadoAberto.renovarContratoLocal(b, jogadorId, uid))
+    },
+    async listarPropostasIA(ligaId) {
+      return mercadoAberto.propostasIADoClube(lerBanco(), ligaId, sessionStorage.getItem(CHAVE_SESSAO)).map((p) => ({ ...p }))
+    },
+    async responderPropostaIA(propostaId, aceitar) {
+      mudarMercadoAberto((b, uid, comecou) => mercadoAberto.responderPropostaIALocal(b, propostaId, aceitar, uid, comecou))
+    },
+    async contrapropostaIA(propostaId, valor) {
+      return mudarMercadoAberto((b, uid, comecou) => mercadoAberto.contrapropostaIALocal(b, propostaId, valor, uid, comecou))
+    },
+    async observarJogador(jogadorId, observar) {
+      mudarMercadoAberto((b, uid) => mercadoAberto.observarLocal(b, jogadorId, observar, uid))
+    },
+    async listarDeOlho(ligaId) {
+      const banco = lerBanco()
+      return mercadoAberto.deOlhoLocal(banco, ligaId, sessionStorage.getItem(CHAVE_SESSAO), (id) => banco.perfis.find((p) => p.id === id)?.apelido ?? 'Um técnico')
+    },
+    async listarAvisos(ligaId) {
+      return mercadoAberto.avisosDoClube(lerBanco(), ligaId, sessionStorage.getItem(CHAVE_SESSAO)).map((a) => ({ ...a }))
     },
     async listarPropostasTroca(ligaId) {
       return (lerBanco().propostasTroca ?? [])

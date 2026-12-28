@@ -386,6 +386,8 @@ export interface Jogador extends NovoJogador {
   lesaoRodadas?: number
   suspensoRodadas?: number
   amarelosAcumulados?: number
+  /** Ultima temporada do contrato (lib/contratos; null = sem prazo: clube da IA, livre, Copa ou liga antiga). */
+  contratoAte?: number | null
   /** Temporada em que o contrato foi renovado (ou chegou pela multa): protegido da multa rescisoria nela. */
   protegidoTemporada?: number | null
   /** Negociacao (lib/negociacao): rodadas seguidas sem clube (o encalhado fica mais barato) e rodadas que

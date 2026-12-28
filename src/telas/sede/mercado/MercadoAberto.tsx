@@ -18,7 +18,6 @@ import {
   NIVEIS_PENEIRA,
   REGRAS_MERCADO_ABERTO,
   elencoContinuaCompleto,
-  luvasDaRenovacao,
   valorDaMulta,
   type NivelPeneira,
   type PeneiraDoClube,
@@ -29,11 +28,18 @@ import { NOME_POSICAO, POSICOES, type Clube, type ClubeDaLiga, type Jogador, typ
 import { BalcaoComprar } from './BalcaoComprar'
 import { LeilaoDivida } from './LeilaoDivida'
 import { VaiEVemIA } from './VaiEVemIA'
+import { PropostasIA } from './PropostasIA'
+import { CONTRATOS, contratoDepoisDaRenovacao, ehUltimoAno, luvasDoContrato, respostaDaRenovacao, temporadasRestantes } from '../../../lib/contratos'
+import type { PropostaIA } from '../../../lib/propostasIA'
+import { reputacaoPeloOvr } from '../../../lib/precoJogador'
+import { serieParaPreco } from '../../../lib/competicoes'
+import { ABA_DO_MERCADO, lerAbaPedida } from '../../../lib/notificacoes'
+import type { DeOlho } from '../../../dados/mercadoAbertoLocal'
 import { PosicaoComLado } from '../../../componentes/SeloLado'
 import { TracosNaLista } from '../../../componentes/SeloTracos'
 import { jogosNoClubeAtual, visaoDosTracos } from '../../../lib/tracos'
 
-type Aba = 'comprar' | 'elenco' | 'trocas' | 'base' | 'ia'
+export type Aba = 'comprar' | 'elenco' | 'trocas' | 'base' | 'ia'
 const ABAS: ReadonlyArray<{ id: Aba; nome: string; icone: typeof UserPlus }> = [
   { id: 'comprar', nome: 'Comprar', icone: UserPlus },
   { id: 'elenco', nome: 'Meu elenco', icone: FileSignature },
@@ -55,7 +61,7 @@ interface Props {
 }
 
 /** Quem ve os tracos: o Olheiro, todos; os outros, so os do proprio elenco depois de 3 jogos pelo clube. */
-function LinhaJogador({ j, extra, acao, meuClube }: { j: Jogador; extra?: string; acao: React.ReactNode; meuClube: Pick<Clube, 'id' | 'arquetipo'> }) {
+function LinhaJogador({ j, extra, acao, meuClube, selo }: { j: Jogador; extra?: string; acao: React.ReactNode; meuClube: Pick<Clube, 'id' | 'arquetipo'>; selo?: ReactNode }) {
   const visao = visaoDosTracos(meuClube.arquetipo === 'olheiro', j.clubeId === meuClube.id, jogosNoClubeAtual(j))
   return (
     <li className="flex flex-wrap items-center gap-2 border-2 border-sombra bg-painel px-2 py-1 font-texto text-[13px]">
@@ -64,6 +70,7 @@ function LinhaJogador({ j, extra, acao, meuClube }: { j: Jogador; extra?: string
         {j.nome} <span className="text-apagado">• {j.idade} anos</span>
         {extra && <span className="ml-1 text-[12px] text-apagado">• {extra}</span>}
       </span>
+      {selo}
       <TracosNaLista tracos={j.tracos} visao={visao} />
       <span className="titulo-pixel w-8 text-right text-[18px]" title="OVR">
         {j.overall}
@@ -90,7 +97,16 @@ function Indicador({ icone, titulo, valor, extra, cor = 'text-texto' }: { icone:
 
 export function MercadoAberto({ liga, clube, clubes, jogadores }: Props) {
   const { avisar, repo } = useJogo()
-  const [aba, setAba] = useState<Aba>('comprar')
+  // O sininho pode pedir uma aba (ex.: propostas da IA ficam em Meu elenco)
+  const [aba, setAba] = useState<Aba>(() => lerAbaPedida() ?? 'comprar')
+  useEffect(() => {
+    const ouvir = () => {
+      const pedida = lerAbaPedida()
+      if (pedida) setAba(pedida)
+    }
+    window.addEventListener(ABA_DO_MERCADO, ouvir)
+    return () => window.removeEventListener(ABA_DO_MERCADO, ouvir)
+  }, [])
   const [verLeilao, setVerLeilao] = useState(false)
   const copa = liga.modo === 'copa'
   const [enviando, setEnviando] = useState(false)
@@ -105,6 +121,8 @@ export function MercadoAberto({ liga, clube, clubes, jogadores }: Props) {
   // Conversas com a IA desta rodada (o pedido mostrado e o mesmo que o banco cobra) e trocas esperando resposta
   const [conversas, setConversas] = useState<readonly NegociacaoDoJogador[]>([])
   const [trocasPendentes, setTrocasPendentes] = useState(0)
+  const [propostasIA, setPropostasIA] = useState<readonly PropostaIA[]>([])
+  const [deOlho, setDeOlho] = useState<readonly DeOlho[]>([])
   const [versao, setVersao] = useState(0)
   const recarregarConversas = useCallback(() => setVersao((v) => v + 1), [])
   useEffect(() => {
@@ -114,6 +132,8 @@ export function MercadoAberto({ liga, clube, clubes, jogadores }: Props) {
       (ps) => vivo && setTrocasPendentes(ps.filter((p) => p.status === 'pendente' && p.paraClubeId === clube.id).length),
       () => vivo && setTrocasPendentes(0),
     )
+    repo.listarPropostasIA(liga.id).then((ps) => vivo && setPropostasIA(ps), () => vivo && setPropostasIA([]))
+    repo.listarDeOlho(liga.id).then((o) => vivo && setDeOlho(o), () => vivo && setDeOlho([]))
     return () => {
       vivo = false
     }
@@ -139,7 +159,32 @@ export function MercadoAberto({ liga, clube, clubes, jogadores }: Props) {
   const salarios = elenco.reduce((s, j) => s + j.salario, 0)
   const completo = elencoCompleto(posicoes)
   const entre = liga.status === 'entre_temporadas'
-  const negocios = conversas.length + trocasPendentes
+  const propostasAbertas = propostasIA.filter((p) => p.status === 'aberta').length
+  const negocios = conversas.length + trocasPendentes + propostasAbertas
+  const responderIA = (p: PropostaIA, aceitar: boolean) =>
+    aceitar
+      ? pedir(`Vender ${p.jogadorNome} para ${clubesPorId.get(p.compradorId)?.nome ?? 'o clube da IA'} por ${formatarDinheiro(p.valor)}?`, () => repo.responderPropostaIA(p.id, true), `${p.jogadorNome} vendido por ${formatarDinheiro(p.valor)}.`)
+      : void executar(() => repo.responderPropostaIA(p.id, false), 'Proposta recusada.')
+  const contraproporIA = async (p: PropostaIA, valor: number) => {
+    setEnviando(true)
+    try {
+      const r = await repo.contrapropostaIA(p.id, valor)
+      if (r === 'aceita') {
+        som.confirmar()
+        avisar(`Fechado! ${p.jogadorNome} vendido por ${formatarDinheiro(valor)}.`, 'sucesso')
+      } else {
+        som.erro()
+        avisar(`${clubesPorId.get(p.compradorId)?.nome ?? 'A IA'} achou caro demais e desistiu de ${p.jogadorNome}.`, 'info')
+      }
+    } catch (e) {
+      som.erro()
+      avisar(mensagem(e, 'Não deu certo. Tente de novo.'), 'erro')
+    } finally {
+      setEnviando(false)
+      recarregarConversas()
+    }
+  }
+  const observar = (jogadorId: string, ligar: boolean) => void executar(() => repo.observarJogador(jogadorId, ligar), ligar ? 'De olho! O dono dele fica sabendo que é você.' : 'Você tirou o olho dele.')
   const primeiro = abertos[0]
   const jogadorLeilao = primeiro ? jogadores.find((j) => j.id === primeiro.jogadorId) : undefined
   const vendedorLeilao = primeiro ? clubesPorId.get(primeiro.vendedorId) : undefined
@@ -168,7 +213,7 @@ export function MercadoAberto({ liga, clube, clubes, jogadores }: Props) {
           icone={<MessagesSquare size={22} />}
           titulo="Negócios"
           valor={String(negocios)}
-          extra={`${trocasPendentes} troca${trocasPendentes === 1 ? '' : 's'} • ${conversas.length} com a IA`}
+          extra={`${trocasPendentes} troca${trocasPendentes === 1 ? '' : 's'} • ${conversas.length} com a IA${propostasAbertas ? ` • ${propostasAbertas} proposta${propostasAbertas === 1 ? '' : 's'}` : ''}`}
         />
       </div>
 
@@ -194,6 +239,7 @@ export function MercadoAberto({ liga, clube, clubes, jogadores }: Props) {
               <Icone size={14} aria-hidden />
               {copa && id === 'elenco' ? 'Vender' : nome}
               {id === 'trocas' && trocasPendentes > 0 && <span className="ml-1 bg-perigo px-1 font-texto text-[10px] font-extrabold text-papel">{trocasPendentes}</span>}
+              {id === 'elenco' && propostasAbertas > 0 && <span className="ml-1 bg-perigo px-1 font-texto text-[10px] font-extrabold text-papel">{propostasAbertas}</span>}
             </button>
           ))}
         </nav>
@@ -207,10 +253,13 @@ export function MercadoAberto({ liga, clube, clubes, jogadores }: Props) {
               emLeilao={emLeilao}
               conversas={conversas}
               recarregarConversas={recarregarConversas}
+              deOlho={deOlho}
+              observar={observar}
               enviando={enviando}
               pedir={pedir}
             />
           )}
+          {aba === 'elenco' && !copa && <PropostasIA propostas={propostasIA} clubes={clubes} elenco={elenco} enviando={enviando} responder={responderIA} contrapropor={(p, v) => void contraproporIA(p, v)} />}
           {aba === 'elenco' && <MeuElenco liga={liga} clube={clube} clubes={clubes} elenco={elenco} posicoes={posicoes} enviando={enviando} pedir={pedir} />}
           {aba === 'trocas' && <Trocas liga={liga} clube={clube} clubes={clubes} jogadores={jogadores} enviando={enviando} executar={executar} />}
           {aba === 'base' && <Peneira liga={liga} clube={clube} enviando={enviando} executar={executar} />}
@@ -249,7 +298,7 @@ function MeuElenco({ liga, clube, clubes, elenco, posicoes, enviando, pedir }: {
       <p className="font-texto text-[13px] text-apagado">
         Vender para a IA rende {Math.round(REGRAS_MERCADO_ABERTO.fatorVendaIA * 100)}% do Preço Base (compra o clube da IA {copa ? 'da copa' : 'da sua divisão'} que mais precisa da posição).
         {' '}Quem está no DM sai mais barato e quem chegou pelo Mercado Aberto só pode ir para a IA depois de 5 rodadas.
-        {copa ? ' Na copa não há renovação: qualquer amigo pode pagar a multa rescisória.' : ` A IA junta dinheiro a cada rodada (metade da cota de TV). Renovar custa luvas de ${Math.round(REGRAS_MERCADO_ABERTO.luvasRenovacao * 100)}% do valor de mercado na hora; o jogador pede de -12% a +15% no salário, pela fase dele, e fica protegido da multa rescisória até o fim da temporada.`}
+        {copa ? ' Na copa não há renovação: qualquer amigo pode pagar a multa rescisória.' : ` A IA junta dinheiro a cada rodada (metade da cota de TV). Contratos duram de 1 a 4 temporadas: no último ano, renove ou ele sai de graça na virada (se sair deixar o elenco abaixo de 18 ou sem o mínimo da posição, ele fica mais 1 temporada). Renovar custa luvas de ${Math.round(CONTRATOS.luvas * 100)}% do valor de mercado na hora (o craque grande demais para a sua série pede o dobro, e o muito maior recusa), estende o contrato por 2 temporadas, o jogador pede de -12% a +15% no salário, pela fase dele, e fica protegido da multa rescisória até o fim da temporada.`}
       </p>
       <ul className="space-y-1">
         {elenco.map((j) => {
@@ -260,23 +309,35 @@ function MeuElenco({ liga, clube, clubes, elenco, posicoes, enviando, pedir }: {
           const novoSalario = salarioDaRenovacao(j.salario, j.momento ?? 100)
           const pede = pedidoDeRenovacao(j.momento ?? 100)
           const textoPede = pede === 0 ? 'mantém o salário' : pede > 0 ? `pede +${pede}%` : `aceita ${pede}%`
+          // Contrato com prazo (lib/contratos): o craque olha o tamanho do clube antes de renovar
+          const resposta = respostaDaRenovacao(j.reputacao ?? reputacaoPeloOvr(j.overall), serieParaPreco(clube.divisao) ?? 'C')
+          const luvas = luvasDoContrato(j.valorMercado, resposta)
+          const restam = temporadasRestantes(j.contratoAte, liga.temporadaAtual)
+          const ultimoAno = !copa && ehUltimoAno(j.contratoAte, liga.temporadaAtual)
+          const textoContrato = copa || restam === null ? null : ultimoAno ? 'contrato acaba nesta temporada' : `contrato até a temporada ${j.contratoAte} (${restam} temporadas)`
+          const tituloRenovar = protegido
+            ? 'Já renovado nesta temporada'
+            : resposta === 'recusa'
+              ? `${j.nome} acha o clube pequeno demais para a fama dele e não quer renovar (suba de divisão)`
+              : `Luvas de ${formatarDinheiro(luvas)}${resposta === 'luvasDobradas' ? ' (em dobro: ele se acha grande demais para a sua série)' : ''} na hora; ele ${textoPede}: salário de ${formatarDinheiro(j.salario)} para ${formatarDinheiro(novoSalario)} por rodada; contrato até a temporada ${contratoDepoisDaRenovacao(liga.temporadaAtual)}`
           return (
             <LinhaJogador
               key={j.id}
               j={j}
               meuClube={clube}
-              extra={protegido ? 'protegido da multa' : `multa ${formatarDinheiro(valorDaMulta(j.valorMercado))}`}
+              selo={ultimoAno ? <span className="selo-pixel !border-perigo !bg-perigo !px-1 !py-0 !text-[11px] !text-papel" title="O contrato acaba nesta temporada: renove ou ele sai de graça na virada">Último ano</span> : undefined}
+              extra={[protegido ? 'protegido da multa' : `multa ${formatarDinheiro(valorDaMulta(j.valorMercado))}`, textoContrato].filter(Boolean).join(' • ')}
               acao={
                 <span className="flex gap-1">
                   {!copa && (
                   <button
                     type="button"
                     className="botao-pixel fantasma !px-2 !py-0.5 !text-[12px]"
-                    disabled={enviando || protegido}
-                    title={protegido ? 'Já renovado nesta temporada' : `Luvas de ${formatarDinheiro(luvasDaRenovacao(j.valorMercado))} na hora; ele ${textoPede}: salário de ${formatarDinheiro(j.salario)} para ${formatarDinheiro(novoSalario)} por rodada`}
-                    onClick={() => pedir(`Renovar com ${j.nome}? Você paga ${formatarDinheiro(luvasDaRenovacao(j.valorMercado))} de luvas agora; ele ${textoPede} e o salário fica em ${formatarDinheiro(novoSalario)} por rodada. Protegido da multa nesta temporada.`, () => repo.renovarContrato(j.id), `Contrato de ${j.nome} renovado!`)}
+                    disabled={enviando || protegido || resposta === 'recusa'}
+                    title={tituloRenovar}
+                    onClick={() => pedir(`Renovar com ${j.nome}? Você paga ${formatarDinheiro(luvas)} de luvas agora${resposta === 'luvasDobradas' ? ' (em dobro: ele se acha grande demais para a sua série)' : ''}; ele ${textoPede} e o salário fica em ${formatarDinheiro(novoSalario)} por rodada. Contrato até a temporada ${contratoDepoisDaRenovacao(liga.temporadaAtual)} e protegido da multa nesta temporada.`, () => repo.renovarContrato(j.id), `Contrato de ${j.nome} renovado!`)}
                   >
-                    <FileSignature size={12} /> Renovar
+                    <FileSignature size={12} /> {resposta === 'recusa' ? 'Não renova' : resposta === 'luvasDobradas' ? 'Renovar (luvas x2)' : 'Renovar'}
                   </button>
                   )}
                   <button
