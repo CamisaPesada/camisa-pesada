@@ -150,7 +150,7 @@ test('Negociação com a IA no Mercado Aberto: proposta recusada, contraproposta
   await page.getByRole('group', { name: 'De onde' }).getByRole('button', { name: 'Clubes da IA' }).click()
   await page.getByLabel('Buscar por nome').fill('Alvo Negociado')
   const linha = page.getByRole('list', { name: 'Jogadores à venda' }).getByRole('listitem').filter({ hasText: 'Alvo Negociado' }).first()
-  await expect(linha).toContainText('CLUBE DA IA')
+  await expect(linha.getByLabel('Clube da IA')).toBeVisible()
   await linha.getByRole('button', { name: 'Negociar' }).click()
   // A Mesa de negociacao abre numa janela por cima da vitrine
   const mesa = page.getByRole('dialog', { name: 'Mesa de negociação' })
