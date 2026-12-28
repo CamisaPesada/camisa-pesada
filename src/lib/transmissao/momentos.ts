@@ -2,10 +2,10 @@
 // o tempo do jogo"; aprovado com "precisa ser bonito e agradavel pro usuario").
 //
 // O motor e o resultado nao mudam: so a TELA escolhe como mostrar cada passo do motor (2 minutos de jogo).
-// - Passo QUENTE (gol, chute no gol, trave, penalti, expulsao, show do caramelo/apagao/festa): camera de TV com os bonecos, no ritmo de
-//   gente (1x; ate 1,6x na liga de 3 min; na de 2 min mais, porque senao o jogo nao cabe).
+// - Passo QUENTE (gol, chute no gol, trave, penalti, expulsao, show do caramelo/apagao/festa): camera de TV com os bonecos, mais
+//   devagar que o resto (nunca abaixo de 1x).
 // - O RESTO (troca de passes, laterais, cruzamentos sem chute no gol): adiantado na Visao Tatica com as
-//   bolinhas, que se leem bem mesmo rapido.
+//   bolinhas, no maximo ao dobro do ritmo do quente (a troca nao fica brusca).
 // A conta divide o tempo que falta entre os dois e se corrige a cada passo, para o jogo terminar na duracao
 // da liga. Medido em 40 jogos na Forma A (coreografia.ts): 7 a 8 passos quentes por jogo (de 4 a 13), ~20 s
 // cada no ritmo 1x (~1,6 s por minuto de jogo); o resto ~6,4 s por minuto de jogo.
@@ -41,14 +41,16 @@ export const MOMENTOS = {
   restoPorMinuto: 6.4,
   /** A partir de quantos minutos jogados a media do proprio jogo substitui o valor medido. */
   minutosParaMedir: 10,
-  /** Ritmo dos lances quentes: o de gente; so passa de 1x quando o tempo nao fecha. */
-  quenteIdeal: 1,
-  /** Ate aqui o quente acelera para as bolinhas ficarem legiveis; passa disso so se a liga nao cabe (2 min). */
-  quenteMaximo: 1.6,
-  /** Ritmo do resto (nas bolinhas): nunca mais lento que isto nem mais rapido. */
-  restoMinimo: 1.5,
-  /** Acima disto as bolinhas ficam dificeis de seguir: antes de passar daqui, o quente acelera um pouco. */
-  restoConfortavel: 12,
+  /** O lance quente nunca passa mais devagar que o ritmo de gente. */
+  quenteMinimo: 1,
+  /**
+   * O resto vai no maximo a este multiplo do ritmo do lance quente (ajuste do dono em 2026-12-28, depois de
+   * testar a previa numa liga de 3 min: "o 1x e muito lento e o resto fica muito rapido"; antes era 1,2x x 12x).
+   * Numa liga de 3 min fica ~2,5x x ~5x; de 4 min ~1,9x x ~3,8x; de 5 min ~1,5x x ~3x.
+   */
+  proporcao: 2,
+  /** O resto nunca anda mais devagar que isto (liga longa com tempo sobrando). */
+  restoMinimo: 1,
   restoMaximo: 24,
   /** O replay do gol passa neste ritmo (o tempo dele entra na conta e o resto do jogo compensa). */
   ritmoDoReplay: 1.25,
@@ -74,9 +76,8 @@ export interface RitmosDosMomentos {
 const entre = (v: number, min: number, max: number) => Math.min(max, Math.max(min, v))
 
 /**
- * Ritmos para o tempo que falta: o quente no ritmo de gente e o resto pagando a conta. Se o resto precisaria
- * passar do confortavel, o quente acelera um pouco (ate 1,6x); se mesmo assim nao fecha, o resto vai ate 24x.
- * Sobrando tempo, o resto desacelera (ate 1,5x) e o quente fica em 1x.
+ * Ritmos para o tempo que falta: o resto anda `proporcao` vezes o ritmo do lance quente e os dois juntos
+ * fecham a duracao da liga. Sobrando tempo (liga longa), o quente fica no 1x e o resto desacelera (ate 1x).
  */
 export function ritmosDosMomentos(r: RelogioDosMomentos, minuto: number): RitmosDosMomentos {
   const M = MOMENTOS
@@ -89,23 +90,17 @@ export function ritmosDosMomentos(r: RelogioDosMomentos, minuto: number): Ritmos
   const s = rMin * faltam
   const tempo = r.alvo - r.decorrido
   if (tempo <= 0) return { quente: M.restoMaximo, resto: M.restoMaximo }
-  let quente: number = M.quenteIdeal
-  const sobraParaResto = tempo - q / quente
-  let resto = sobraParaResto > 0 ? s / sobraParaResto : Infinity
-  if (resto > M.restoConfortavel) {
-    // O quente acelera so o necessario para o resto ficar no confortavel
-    const paraQuente = tempo - s / M.restoConfortavel
-    quente = paraQuente > 0 ? entre(q / paraQuente, M.quenteIdeal, M.quenteMaximo) : M.quenteMaximo
-    const sobra = tempo - q / quente
-    resto = sobra > 0 ? s / sobra : Infinity
-    if (resto > M.restoMaximo) {
-      // Liga curta demais (2 min) ou muito atrasada: o resto no maximo e o quente acelera o que faltar
-      resto = M.restoMaximo
-      const paraQuenteNoLimite = tempo - s / M.restoMaximo
-      quente = paraQuenteNoLimite > 0 ? entre(q / paraQuenteNoLimite, M.quenteMaximo, M.restoMaximo) : M.restoMaximo
-    }
+  const tetoQuente = M.restoMaximo / M.proporcao
+  // q / x + s / (proporcao * x) = tempo
+  const quente = (q + s / M.proporcao) / tempo
+  if (quente >= M.quenteMinimo) {
+    const qx = Math.min(quente, tetoQuente)
+    return { quente: qx, resto: Math.min(qx * M.proporcao, M.restoMaximo) }
   }
-  return { quente, resto: entre(resto, M.restoMinimo, M.restoMaximo) }
+  // Tempo sobrando: quente no 1x e o resto so o necessario (entre 1x e a proporcao)
+  const sobra = tempo - q / M.quenteMinimo
+  const resto = sobra > 0 ? s / sobra : M.proporcao
+  return { quente: M.quenteMinimo, resto: entre(resto, M.restoMinimo, M.quenteMinimo * M.proporcao) }
 }
 
 /** Aproxima o ritmo da tela do alvo aos poucos (troca de momento sem tranco). `dt` em segundos de relogio. */

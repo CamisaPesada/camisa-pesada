@@ -29,30 +29,23 @@ describe('momentoDoRoteiro', () => {
 const relogio = (alvo: number, decorrido = 0, quente1x = 0, resto1x = 0): RelogioDosMomentos => ({ alvo, decorrido, quente1x, resto1x })
 
 describe('ritmosDosMomentos', () => {
-  it('liga de 4 a 7 min: lance quente no ritmo de gente (1x) e o resto pagando a conta', () => {
-    for (const min of [4, 5, 6, 7]) {
+  it('o resto anda no maximo ao dobro do lance quente (liga de 3 min ~2,5x e ~5x)', () => {
+    const tres = ritmosDosMomentos(relogio(180), 0)
+    expect(tres.quente).toBeGreaterThan(2.3)
+    expect(tres.quente).toBeLessThan(2.7)
+    expect(tres.resto).toBeCloseTo(tres.quente * MOMENTOS.proporcao, 9)
+    for (const min of [2, 3, 4, 5, 6, 7]) {
       const r = ritmosDosMomentos(relogio(min * 60), 0)
-      expect(r.quente).toBe(1)
+      expect(r.quente).toBeGreaterThanOrEqual(MOMENTOS.quenteMinimo)
+      expect(r.resto).toBeLessThanOrEqual(r.quente * MOMENTOS.proporcao + 1e-9)
       expect(r.resto).toBeGreaterThanOrEqual(MOMENTOS.restoMinimo)
-      expect(r.resto).toBeLessThanOrEqual(MOMENTOS.restoConfortavel)
     }
   })
 
-  it('liga de 3 min: o quente acelera so um pouco para as bolinhas ficarem legiveis', () => {
-    const r = ritmosDosMomentos(relogio(180), 0)
-    expect(r.quente).toBeGreaterThan(1)
-    expect(r.quente).toBeLessThanOrEqual(MOMENTOS.quenteMaximo)
-    expect(r.resto).toBeLessThanOrEqual(MOMENTOS.restoConfortavel + 1e-9)
-  })
-
-  it('liga de 2 min: quente em 1,6x e o resto quase no maximo; jogo cheio de lances quentes acelera o quente', () => {
-    const r = ritmosDosMomentos(relogio(120), 0)
-    expect(r.quente).toBe(MOMENTOS.quenteMaximo)
-    expect(r.resto).toBeGreaterThan(MOMENTOS.restoConfortavel)
-    expect(r.resto).toBeLessThanOrEqual(MOMENTOS.restoMaximo)
-    const cheio = ritmosDosMomentos(relogio(120, 60, 47 * 3.5, 47 * 6.4), 47)
-    expect(cheio.resto).toBe(MOMENTOS.restoMaximo)
-    expect(cheio.quente).toBeGreaterThan(MOMENTOS.quenteMaximo)
+  it('com tempo sobrando (jogo adiantado): quente no 1x e o resto desacelera', () => {
+    const r = ritmosDosMomentos(relogio(7 * 60, 100, 47 * 1.6, 47 * 6.4), 47)
+    expect(r.quente).toBe(1)
+    expect(r.resto).toBeLessThan(MOMENTOS.proporcao)
   })
 
   it('a conta fecha: com os ritmos de cada momento, o jogo termina na duracao escolhida', () => {
