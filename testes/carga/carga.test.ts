@@ -277,11 +277,14 @@ describe.skipIf(!URL_BANCO.startsWith('https://'))('carga: 6 tecnicos ao mesmo t
         })
         expect(sedes[0].l.rodadaAtual).toBe(rodada)
 
-        // Sala da Rodada: os 6 prontos e a contagem
-        await cadaUm(bots, (b) => medir('Sala da Rodada: estou pronto', () => b.repo.marcarProntoRodada(liga.id, true)))
-        let comecou = false
+        // Sala da Rodada: quem tem jogo nela (rodada de copa: so quem joga a copa) fica pronto e espera a contagem
+        const comJogo = bots.filter((b, i) =>
+          sedes[i].ps.some((p: Partida) => p.rodada === rodada && (p.mandanteId === b.clube!.id || p.visitanteId === b.clube!.id)),
+        )
+        await cadaUm(comJogo, (b) => medir('Sala da Rodada: estou pronto', () => b.repo.marcarProntoRodada(liga.id, true)))
+        let comecou = comJogo.length === 0
         for (let i = 0; i < 40 && !comecou; i++) {
-          const salas = await cadaUm(bots, (b) => medir('Sala da Rodada: consultar', () => b.repo.salaDaRodada(liga.id)))
+          const salas = await cadaUm(comJogo, (b) => medir('Sala da Rodada: consultar', () => b.repo.salaDaRodada(liga.id)))
           comecou = salas.every((s) => s?.comecou)
           if (!comecou) await esperar(1_000)
         }

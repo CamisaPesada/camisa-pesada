@@ -82,6 +82,8 @@ interface LinhaTransferenciaIA {
 
 const TAMANHO_LOTE = 500
 const TAMANHO_PAGINA = 1000
+/** Paginas da lista de jogadores pedidas juntas (3 cobrem uma liga inteira). */
+const PAGINAS_JUNTAS = 3
 
 interface LinhaLiga {
   id: string
@@ -1217,9 +1219,10 @@ export function criarRepoSupabase(): Repositorio {
     },
 
     async listarJogadores(ligaId) {
-      // Supabase devolve no maximo 1000 linhas por chamada: pagina ate acabar
-      const todos: Jogador[] = []
-      for (let inicio = 0; ; inicio += TAMANHO_PAGINA) {
+      // Supabase devolve no maximo 1000 linhas por chamada: pede as paginas em grupos de 3 ao mesmo tempo
+      // (uma liga tem ~2.000 jogadores; teste de carga de 2026-12-28) e segue enquanto a ultima vier cheia
+      const pagina = async (n: number) => {
+        const inicio = n * TAMANHO_PAGINA
         const { data, error } = await sb
           .from('jogadores')
           .select('*')
@@ -1228,9 +1231,13 @@ export function criarRepoSupabase(): Repositorio {
           .order('id')
           .range(inicio, inicio + TAMANHO_PAGINA - 1)
         if (error) throw erroAmigavel(error)
-        const lote = (data as LinhaJogador[]).map(jogadorDoBanco)
-        todos.push(...lote)
-        if (lote.length < TAMANHO_PAGINA) break
+        return (data as LinhaJogador[]).map(jogadorDoBanco)
+      }
+      const todos: Jogador[] = []
+      for (let grupo = 0; ; grupo += PAGINAS_JUNTAS) {
+        const lotes = await Promise.all(Array.from({ length: PAGINAS_JUNTAS }, (_, i) => pagina(grupo + i)))
+        for (const lote of lotes) todos.push(...lote)
+        if (lotes.some((lote) => lote.length < TAMANHO_PAGINA)) break
       }
       return todos
     },

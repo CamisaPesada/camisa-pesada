@@ -176,6 +176,8 @@ create table if not exists public.jogadores (
 create index if not exists jogadores_liga_idx on public.jogadores (liga_id);
 create index if not exists jogadores_clube_idx on public.jogadores (clube_id);
 create index if not exists jogadores_livres_idx on public.jogadores (liga_id) where clube_id is null;
+-- Lista da liga em paginas de 1.000 pela ordem da tela (OVR e id): o banco nao reordena tudo a cada pagina
+create index if not exists jogadores_liga_ovr_idx on public.jogadores (liga_id, overall desc, id);
 
 -- ---------------------------------------------------------------------
 -- 5. MERCADO INICIAL POR RODADAS + LEILAO AO VIVO (estado persistente)
@@ -7372,6 +7374,24 @@ $$;
 revoke all on function public.liga_visivel(uuid) from public, anon;
 grant execute on function public.liga_visivel(uuid) to authenticated;
 
+-- As mesmas ligas de liga_visivel, de uma vez so (teste de carga de 2026-12-28): nas regras de leitura de
+-- clubes e jogadores a conta `liga_id in (select ligas_que_vejo())` roda UMA vez por consulta, em vez de
+-- uma vez por linha (com 6 tecnicos a lista de 2.028 jogadores levava 20 s e chegava perto do corte de 8 s
+-- do banco gratuito). Quem ve o que nao muda: lobby, criador ou dono de clube.
+create or replace function public.ligas_que_vejo()
+returns setof uuid
+language sql
+stable
+security definer
+set search_path = public
+as $$
+  select l.id from public.ligas l where l.status = 'lobby' or (auth.uid() is not null and l.criador_id = auth.uid())
+  union
+  select c.liga_id from public.clubes c where auth.uid() is not null and c.dono_id = auth.uid();
+$$;
+revoke all on function public.ligas_que_vejo() from public, anon;
+grant execute on function public.ligas_que_vejo() to authenticated;
+
 -- ligas: le quem esta nela ou se ainda esta no lobby; o criador cria (sempre em lobby) e so apaga enquanto em lobby
 drop policy if exists ligas_leitura on public.ligas;
 -- Colunas da propria linha (status e criador) direto na regra: a linha que acabou de nascer no
@@ -7391,7 +7411,7 @@ create policy ligas_exclusao on public.ligas for delete to authenticated
 -- src/lib/estadio/clubesReais.ts, decisao do dono em 2026-12-15). Quem assume a vaga de um clube real
 -- volta ao nivel 1 (assumir_vaga). Assumir uma vaga e feito pela RPC assumir_vaga.
 drop policy if exists clubes_leitura on public.clubes;
-create policy clubes_leitura on public.clubes for select to authenticated using (public.liga_visivel(liga_id));
+create policy clubes_leitura on public.clubes for select to authenticated using (liga_id in (select public.ligas_que_vejo()));
 drop policy if exists clubes_criacao on public.clubes;
 create policy clubes_criacao on public.clubes for insert to authenticated
   with check (
@@ -7408,7 +7428,7 @@ drop policy if exists clubes_edicao on public.clubes;
 
 -- jogadores: o criador importa e apaga atletas LIVRES enquanto a liga esta no lobby
 drop policy if exists jogadores_leitura on public.jogadores;
-create policy jogadores_leitura on public.jogadores for select to authenticated using (public.liga_visivel(liga_id));
+create policy jogadores_leitura on public.jogadores for select to authenticated using (liga_id in (select public.ligas_que_vejo()));
 drop policy if exists jogadores_criacao on public.jogadores;
 create policy jogadores_criacao on public.jogadores for insert to authenticated
   with check (public.liga_em_lobby_do_criador(liga_id) and clube_id is null);
