@@ -1,13 +1,20 @@
 # Teste de carga com 6 tecnicos ao mesmo tempo (pedido do dono em 2026-12-28): roda testes/carga no banco de
 # TESTE (o mesmo da Previa), nunca no de Producao. O endereco e a chave publica vem da Vercel pelo segredo
-# VERCEL_TOKEN, como na automacao "Supabase acordado". Roda pelo botao "Run workflow" ou a cada envio ao ramo
-# claude/teste-carga. O resultado (tempo de cada passo) fica no resumo da execucao.
+# VERCEL_TOKEN, como na automacao "Supabase acordado". Roda pelo botao "Run workflow" (escolhendo o teste) ou a
+# cada envio aos ramos claude/teste-carga (2 rodadas) e claude/teste-temporada (a temporada inteira com a virada,
+# pedido do dono em 2026-12-28, "bem enfatico em relacao a economia"). O resultado fica no resumo da execucao.
 name: Teste de carga (6 tecnicos)
 
 on:
   workflow_dispatch:
+    inputs:
+      teste:
+        description: 'Qual teste: carga (2 rodadas) ou temporada (a temporada inteira e a virada)'
+        type: choice
+        options: [carga, temporada]
+        default: carga
   push:
-    branches: [claude/teste-carga]
+    branches: [claude/teste-carga, claude/teste-temporada]
 
 permissions:
   contents: read
@@ -16,10 +23,11 @@ jobs:
   carga:
     name: 6 tecnicos no banco de TESTE
     runs-on: ubuntu-latest
-    timeout-minutes: 50
+    timeout-minutes: 170
     env:
       VERCEL_TOKEN: ${{ secrets.VERCEL_TOKEN }}
       VERCEL_TELEMETRY_DISABLED: '1'
+      CARGA_TESTE: ${{ inputs.teste || (github.ref_name == 'claude/teste-temporada' && 'temporada') || 'carga' }}
     steps:
       - uses: actions/checkout@v7
       - uses: actions/setup-node@v7

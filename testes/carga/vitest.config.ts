@@ -7,7 +7,7 @@ export default defineConfig({
   test: {
     include: ['testes/carga/**/*.test.ts'],
     environment: 'node',
-    testTimeout: 45 * 60_000,
+    testTimeout: 160 * 60_000,
     hookTimeout: 120_000,
   },
 })
