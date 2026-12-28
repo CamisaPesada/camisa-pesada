@@ -855,3 +855,8 @@
 * Sintoma: o Botao Guia "Jogar Rodada" continuava aumentando e diminuindo em todas as rodadas, nao so na primeira (o dono: "depois da primeira vez nao precisa").
 * Causa Raiz: o pulso so era marcado como usado quando o tecnico clicava no PROPRIO Botao Guia; quem entrava no jogo pelo card da rodada ("Jogar ao vivo", "Deixar o Auxiliar jogar") nunca marcava. O "Estou pronto" da Sala da Rodada tinha `pulso-pixel` fixo, sem `usePulso`.
 * Regra Preventiva: pulso de "proximo passo" tem que parar pelo FATO (o passo ja foi feito: o clube ja tem jogo encerrado), nao so pelo clique num botao especifico; nenhum botao usa `pulso-pixel` fixo, sempre por `usePulso`.
+
+### [2026-12-28] - Jogo oficial ao vivo voltava do zero depois de fechar a aba
+* Sintoma: o tecnico fechava o jogo ao vivo e, ao entrar de novo, a partida comecava do 0' (dava para "jogar de novo" um jogo que estava perdendo).
+* Causa Raiz: a gravacao do jogo (passo + ordens) ficava no sessionStorage, que so sobrevive ao F5 da mesma aba; fechar a aba apagava. Alem disso o jogo refeito usava a Prancheta atual da Sede, entao mudar a escalacao com o jogo fechado refaria o jogo com outros jogadores.
+* Regra Preventiva: estado que decide resultado oficial fica no localStorage (ou no banco), nunca so na aba; o que monta o jogo (Prancheta) fica congelado junto com a gravacao (`lib/gravacaoDoJogo.ts`), e toda gravacao duravel tem hora e limpeza.

@@ -3,6 +3,7 @@
 // lance a lance; quem some fica com o Auxiliar Tecnico. Ao apito final o resultado vai para o banco.
 // Antes do apito inicial vale a Sala da Rodada: com mais de um tecnico na rodada, todos clicam em
 // "Estou pronto" e os jogos comecam juntos (sozinho, o clique em "Comecar o jogo" ja basta).
+import { PREFIXO_JOGO_OFICIAL, pranchetaDoJogo } from '../../lib/gravacaoDoJogo'
 import { ArrowLeft, CheckCircle2, Flame, Play, RotateCcw } from 'lucide-react'
 import { useCallback, useEffect, useState } from 'react'
 import { Carregando } from '../../componentes/Carregando'
@@ -96,7 +97,15 @@ function JogoOficialMontado({ partida, todas, clubes, meu, jogadores, fichas, ex
   }, [amigos, repo, partida.id, tentativa])
   const [montado] = useState(() => {
     const elenco = (c: Clube) => jogadores.filter((j) => j.clubeId === c.id).map((j) => jogadorParaPartida(j, fichas, 'oficial'))
-    const prancheta = (l: Lado) => (amigos ? pranchetaDoClube(clubes[l]) : l === humano ? minhaPrancheta : null)
+    // Contra a IA: a Prancheta do apito fica congelada para o jogo refeito depois de fechar a aba
+    let local: Storage | null = null
+    try {
+      local = localStorage
+    } catch {
+      local = null
+    }
+    const congelada = amigos ? null : pranchetaDoJogo(`${PREFIXO_JOGO_OFICIAL}${partida.id}`, minhaPrancheta, local, Date.now())
+    const prancheta = (l: Lado) => (amigos ? pranchetaDoClube(clubes[l]) : l === humano ? congelada : null)
     return {
       ...montarJogoOficial(partida, clubes, [elenco(clubes[0]), elenco(clubes[1])], [prancheta(0), prancheta(1)], decisaoDoJogo(partida, todas), extras, situacaoAntesDoJogo(partida, todas)),
       clubes,
@@ -192,7 +201,7 @@ function JogoOficialMontado({ partida, todas, clubes, meu, jogadores, fichas, ex
       ctx={montado.ctx}
       uniformes={montado.uniformes}
       clubes={montado.clubes}
-      chave={`camisapesada_jogo_${partida.id}`}
+      chave={`${PREFIXO_JOGO_OFICIAL}${partida.id}`}
       humano={humano}
       aoSair={sair}
       rotulo={montado.rotulo}
