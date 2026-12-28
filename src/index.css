@@ -572,7 +572,20 @@ body {
   transform-origin: bottom right;
 }
 
+/* Sininho com aviso novo: balanca de leve 2 vezes a cada 6 s (discreto, sem piscar) */
+@keyframes sininho-balanca {
+  0%, 88%, 100% { transform: rotate(0deg); }
+  91% { transform: rotate(-14deg); }
+  94% { transform: rotate(12deg); }
+  97% { transform: rotate(-6deg); }
+}
+.sininho-balanca {
+  animation: sininho-balanca 6s steps(1) infinite;
+  transform-origin: 50% 10%;
+}
+
 @media (prefers-reduced-motion: reduce) {
+  .sininho-balanca,
   .balao-resenha,
   .dado-esperando,
   .contagem-pixel,

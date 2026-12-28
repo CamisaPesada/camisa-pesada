@@ -25,7 +25,6 @@ import {
   MSG_MERCADO_ABERTO as MSG,
   NIVEIS_PENEIRA,
   REGRAS_MERCADO_ABERTO,
-  luvasDaRenovacao,
   trocaValida,
   valorDaMulta,
   type NivelPeneira,
@@ -36,6 +35,9 @@ import type { Clube, Divisao, Jogador, LancamentoExtrato, Liga, Partida } from '
 import { gerarId } from './repositorio'
 import { contarChegada } from '../lib/temporada/entrosamento'
 import { emLeilaoDivida, type LeilaoDividaLocal } from './leilaoDividaLocal'
+import { avisarClube, sincronizarContratos, type AvisoClube, type BaseContratosLocal } from './contratosLocal'
+import { contratoDepoisDaRenovacao, luvasDoContrato, respostaDaRenovacao } from '../lib/contratos'
+import { MSG_PROPOSTA_IA, responderContraproposta, tetoDaContraproposta, type PropostaIA, type RespostaDaContraproposta } from '../lib/propostasIA'
 
 export interface PeneiraLocal extends PeneiraDoClube {
   ligaId: string
@@ -60,6 +62,9 @@ export interface BaseMercadoAbertoLocal {
   peneiras?: PeneiraLocal[]
   leiloesDivida?: LeilaoDividaLocal[]
   negociacoes?: NegociacaoLocal[]
+  propostasIA?: PropostaIA[]
+  observacoes?: BaseContratosLocal['observacoes']
+  avisos?: AvisoClube[]
 }
 
 type RodadaComecou = (liga: Liga) => boolean
@@ -246,6 +251,7 @@ export function pagarMultaLocal(base: BaseMercadoAbertoLocal, jogadorId: string,
   dono.caixa += multa
   lancar(base, liga, clube.id, 'multa_rescisoria', `Multa rescisória paga: ${j.nome}`, -multa)
   lancar(base, liga, dono.id, 'multa_rescisoria', `Multa rescisória recebida: ${j.nome}`, multa)
+  avisarClube(base, dono.id, 'multa', `${clube.nome} pagou a multa rescisória e levou ${j.nome}.`)
 }
 
 export function renovarContratoLocal(base: BaseMercadoAbertoLocal, jogadorId: string, uid: string | null): void {
@@ -256,13 +262,18 @@ export function renovarContratoLocal(base: BaseMercadoAbertoLocal, jogadorId: st
   const clube = meuClube(base, j.ligaId, uid)
   if (j.clubeId !== clube.id) throw new Error(MSG.naoESeu)
   if (j.protegidoTemporada === liga.temporadaAtual) throw new Error(MSG.jaProtegido)
+  // O craque olha o tamanho do clube (lib/contratos): recusa ou pede luvas em dobro
+  const resposta = respostaDaRenovacao(j.reputacao ?? reputacaoPeloOvr(j.overall), serieParaPreco(clube.divisao) ?? 'C')
+  if (resposta === 'recusa') throw new Error(`${j.nome} não quer renovar: acha o clube pequeno demais para ele.`)
   if (clube.caixa < 0) throw new Error(MSG.noVermelho)
-  const luvas = luvasDaRenovacao(j.valorMercado)
+  const luvas = luvasDoContrato(j.valorMercado, resposta)
   if (luvas > clube.caixa) throw new Error(MSG.semCaixa)
   clube.caixa -= luvas
   lancar(base, liga, clube.id, 'luvas', `Luvas da renovação: ${j.nome}`, -luvas)
   j.salario = salarioDaRenovacao(j.salario, j.momento ?? 100)
   j.protegidoTemporada = liga.temporadaAtual
+  sincronizarContratos(base)
+  j.contratoAte = contratoDepoisDaRenovacao(liga.temporadaAtual)
 }
 
 export function proporTrocaLocal(
@@ -295,6 +306,7 @@ export function responderTrocaLocal(base: BaseMercadoAbertoLocal, propostaId: st
   if (!p || p.status !== 'pendente' || !para || !uid || para.donoId !== uid) throw new Error(MSG.propostaNaoExiste)
   if (!aceitar) {
     p.status = 'recusada'
+    avisarClube(base, p.deClubeId, 'troca', `${para.nome} recusou a sua proposta de troca.`)
     return
   }
   const liga = janela(base, p.ligaId, comecou)
@@ -317,6 +329,7 @@ export function responderTrocaLocal(base: BaseMercadoAbertoLocal, propostaId: st
     lancar(base, liga, para.id, 'troca', `Troca com ${de.nome}`, p.dinheiro)
   }
   p.status = 'aceita'
+  avisarClube(base, de.id, 'troca', `${para.nome} aceitou a sua proposta de troca.`)
   const envolvidos = new Set([...p.oferecidos, ...p.pedidos])
   for (const outra of base.propostasTroca ?? []) {
     if (outra.id !== p.id && outra.status === 'pendente' && [...outra.oferecidos, ...outra.pedidos].some((id) => envolvidos.has(id))) outra.status = 'cancelada'
@@ -369,4 +382,101 @@ export function peneiraDoClube(base: BaseMercadoAbertoLocal, ligaId: string, uid
   const clube = uid ? base.clubes.find((c) => c.ligaId === ligaId && c.donoId === uid) : undefined
   const p = clube && liga ? base.peneiras?.find((x) => x.clubeId === clube.id && x.temporada === liga.temporadaAtual) : undefined
   return p ? { temporada: p.temporada, nivel: p.nivel, investimento: p.investimento, cartas: p.cartas.map((c) => ({ ...c })), escolhida: p.escolhida } : null
+}
+
+// ---- Propostas da IA e de olho (secao 11s do banco: proposta_ia_*, observar_jogador, de_olho) ----
+
+function propostaAberta(base: BaseMercadoAbertoLocal, propostaId: string, uid: string | null, comecou: RodadaComecou): { p: PropostaIA; j: Jogador; liga: Liga } {
+  const p = base.propostasIA?.find((x) => x.id === propostaId)
+  if (!p) throw new Error(MSG_PROPOSTA_IA.naoExiste)
+  const clube = base.clubes.find((c) => c.id === p.clubeId)
+  if (!uid || clube?.donoId !== uid) throw new Error(MSG_PROPOSTA_IA.naoEhSua)
+  if (p.status !== 'aberta') throw new Error(MSG_PROPOSTA_IA.fechada)
+  const liga = janela(base, p.ligaId, comecou)
+  const j = base.jogadores.find((x) => x.id === p.jogadorId)
+  if (!j || j.clubeId !== p.clubeId) throw new Error(MSG_PROPOSTA_IA.jogadorSaiu)
+  if (!elencoContinuaCompleto(posicoesDe(base, p.clubeId), [j.posicao])) throw new Error(MSG_PROPOSTA_IA.elencoIncompleto)
+  return { p, j, liga }
+}
+
+export function responderPropostaIALocal(base: BaseMercadoAbertoLocal, propostaId: string, aceitar: boolean, uid: string | null, comecou: RodadaComecou): void {
+  const p = base.propostasIA?.find((x) => x.id === propostaId)
+  if (p && !aceitar && p.status === 'aberta' && uid && base.clubes.find((c) => c.id === p.clubeId)?.donoId === uid) {
+    p.status = 'recusada'
+    return
+  }
+  const { p: prop, j, liga } = propostaAberta(base, propostaId, uid, comecou)
+  const comprador = base.clubes.find((c) => c.id === prop.compradorId)
+  if (!comprador || comprador.caixa < prop.valor) throw new Error(MSG_PROPOSTA_IA.semCaixa)
+  transferir(base, liga, j, comprador.id, prop.valor, 'compra')
+  prop.status = 'aceita'
+}
+
+export function contrapropostaIALocal(base: BaseMercadoAbertoLocal, propostaId: string, valor: number, uid: string | null, comecou: RodadaComecou): RespostaDaContraproposta {
+  const { p, j, liga } = propostaAberta(base, propostaId, uid, comecou)
+  if (!(valor > p.valor)) throw new Error(MSG_PROPOSTA_IA.contraMenor)
+  const comprador = base.clubes.find((c) => c.id === p.compradorId)
+  const resposta = responderContraproposta(valor, tetoDaContraproposta(liga.seed, p.id, p.valor), comprador?.caixa ?? 0)
+  p.contra = valor
+  if (resposta === 'aceita' && comprador) {
+    transferir(base, liga, j, comprador.id, valor, 'compra')
+    p.status = 'aceita'
+  } else p.status = 'desistiu'
+  return resposta
+}
+
+export function propostasIADoClube(base: BaseMercadoAbertoLocal, ligaId: string, uid: string | null): PropostaIA[] {
+  const meu = uid ? base.clubes.find((c) => c.ligaId === ligaId && c.donoId === uid) : undefined
+  if (!meu) return []
+  return (base.propostasIA ?? []).filter((p) => p.clubeId === meu.id).slice(-20).reverse()
+}
+
+export function observarLocal(base: BaseMercadoAbertoLocal, jogadorId: string, observar: boolean, uid: string | null): void {
+  const j = jogador(base, jogadorId, 'Jogador não encontrado.')
+  const clube = meuClube(base, j.ligaId, uid)
+  const lista = (base.observacoes ??= [])
+  const i = lista.findIndex((o) => o.clubeId === clube.id && o.jogadorId === jogadorId)
+  if (!observar) {
+    if (i >= 0) lista.splice(i, 1)
+    return
+  }
+  const dono = j.clubeId ? base.clubes.find((c) => c.id === j.clubeId) : undefined
+  if (!dono?.donoId || dono.id === clube.id) throw new Error('Só dá para ficar de olho em jogadores de outros técnicos.')
+  if (i < 0) lista.push({ ligaId: j.ligaId, clubeId: clube.id, jogadorId })
+}
+
+export interface DeOlho {
+  jogadorId: string
+  jogadorNome: string
+  clubeId: string | null
+  clubeNome: string
+  /** Apelido do tecnico que esta de olho (vazio nas minhas observacoes). */
+  tecnico: string
+  /** true = eu observo; false = alguem esta de olho num jogador meu. */
+  meu: boolean
+}
+
+export function deOlhoLocal(base: BaseMercadoAbertoLocal, ligaId: string, uid: string | null, apelido: (donoId: string) => string): DeOlho[] {
+  const meu = uid ? base.clubes.find((c) => c.ligaId === ligaId && c.donoId === uid) : undefined
+  if (!meu) return []
+  const lista = (base.observacoes ?? []).filter((o) => o.ligaId === ligaId)
+  const saida: DeOlho[] = []
+  for (const o of lista) {
+    const j = base.jogadores.find((x) => x.id === o.jogadorId)
+    if (!j) continue
+    const quem = base.clubes.find((c) => c.id === o.clubeId)
+    if (j.clubeId === meu.id && quem && quem.id !== meu.id) {
+      saida.push({ jogadorId: j.id, jogadorNome: j.nome, clubeId: quem.id, clubeNome: quem.nome, tecnico: quem.donoId ? apelido(quem.donoId) : 'Um técnico', meu: false })
+    }
+    if (o.clubeId === meu.id) {
+      saida.push({ jogadorId: j.id, jogadorNome: j.nome, clubeId: j.clubeId, clubeNome: base.clubes.find((c) => c.id === j.clubeId)?.nome ?? '', tecnico: '', meu: true })
+    }
+  }
+  return saida
+}
+
+export function avisosDoClube(base: BaseMercadoAbertoLocal, ligaId: string, uid: string | null): AvisoClube[] {
+  const meu = uid ? base.clubes.find((c) => c.ligaId === ligaId && c.donoId === uid) : undefined
+  if (!meu) return []
+  return (base.avisos ?? []).filter((a) => a.clubeId === meu.id).slice(-30).reverse()
 }

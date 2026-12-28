@@ -9,6 +9,7 @@ import { lerTreino, treinarNaRodada } from '../lib/motor/planoDeJogo'
 import { folhaSalarial, premiacao, processarRodadaFinanceira, sobraDaIA } from '../lib/financas'
 import { completarElencosIA } from '../lib/mercado'
 import { negociosDaIA } from '../lib/mercadoIA'
+import { contratosNaViradaLocal, propostasIADaRodada, sincronizarContratos, type BaseContratosLocal } from './contratosLocal'
 import { hashSeed } from '../lib/prng'
 import { calendarioDaTemporada } from '../lib/temporada/calendario'
 import { jogosDaProximaFaseCopa, jogosDosGrupos, podioDaCopa, sortearGrupos } from '../lib/copa'
@@ -49,6 +50,10 @@ export interface BaseTemporadaLocal {
   legado?: Array<IdoloLegado & { ligaId: string }>
   /** Lances do Mercado Inicial (disputas de leilao viram rivalidade). */
   mercado?: { lances: ReadonlyArray<{ leilaoId: string; clubeId: string }> }
+  /** Propostas da IA, observacoes e avisos do sininho (contratosLocal.ts; bancos antigos nao tem). */
+  propostasIA?: BaseContratosLocal['propostasIA']
+  observacoes?: BaseContratosLocal['observacoes']
+  avisos?: BaseContratosLocal['avisos']
 }
 
 export interface PreparoLocal extends PreparoDoClube {
@@ -402,7 +407,12 @@ export function concluirRodada(
   // Copa Relampago: sem financas por rodada nem vai e vem da IA (torneio curto)
   if (liga.modo !== 'copa') {
     fecharContas(base, liga, rodada)
-    if (!deCopa) negociarIA(base, liga, rodada)
+    if (!deCopa) {
+      negociarIA(base, liga, rodada)
+      // Propostas da IA pelos jogadores dos tecnicos (propostas_ia_rodada no banco)
+      sincronizarContratos(base)
+      propostasIADaRodada(base, liga, rodada)
+    }
   }
   liga.rodadaAtual = rodada + 1
   avancarFases(base, liga)
@@ -559,6 +569,9 @@ export function virarTemporada(base: BaseTemporadaLocal, ligaId: string, uid: st
       .map((j) => j.id),
   )
   base.jogadores = base.jogadores.filter((j) => !sai.has(j.id))
+
+  // Contratos que acabam saem de graca (contratos_na_virada no banco)
+  contratosNaViradaLocal(base, liga)
 
   // +1 ano e evolucao
   for (const j of base.jogadores.filter((x) => x.ligaId === ligaId)) {

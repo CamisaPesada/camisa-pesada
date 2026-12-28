@@ -2,7 +2,8 @@
 // so, em cartas, com todos os caminhos de compra (livres, clubes da IA, multa dos amigos e mundo), filtros
 // de origem e posicao, a comparacao com o titular e o "Meu time" ao lado. Negociar abre a Mesa de
 // negociacao numa janela. Regras de preco em lib/negociacao e lib/mercadoAberto (as mesmas do banco).
-import { BadgeDollarSign, Bot, Check, Globe2, HandCoins, Lock, MessagesSquare, Search, User, UserPlus } from 'lucide-react'
+import { BadgeDollarSign, Bot, Check, Eye, Globe2, HandCoins, Lock, MessagesSquare, Search, User, UserPlus } from 'lucide-react'
+import type { DeOlho } from '../../../dados/mercadoAbertoLocal'
 import { useMemo, useState, type ReactNode } from 'react'
 import { EscudoPixel } from '../../../componentes/EscudoPixel'
 import { PosicaoComLado } from '../../../componentes/SeloLado'
@@ -85,11 +86,15 @@ interface Props {
   emLeilao: ReadonlySet<string>
   conversas: readonly NegociacaoDoJogador[]
   recarregarConversas: () => void
+  /** Quem eu observo (estrela "de olho" nos jogadores dos amigos; o dono fica sabendo quem). */
+  deOlho: readonly DeOlho[]
+  observar: (jogadorId: string, ligar: boolean) => void
   enviando: boolean
   pedir: (texto: string, acao: () => Promise<unknown>, sucesso: string) => void
 }
 
-export function BalcaoComprar({ liga, clube, jogadores, clubesPorId, emLeilao, conversas, recarregarConversas, enviando, pedir }: Props) {
+export function BalcaoComprar({ liga, clube, jogadores, clubesPorId, emLeilao, conversas, recarregarConversas, deOlho, observar, enviando, pedir }: Props) {
+  const observados = useMemo(() => new Set(deOlho.filter((o) => o.meu).map((o) => o.jogadorId)), [deOlho])
   const { repo } = useJogo()
   const copa = liga.modo === 'copa'
   const mundial = !!liga.copas && !copa
@@ -265,7 +270,7 @@ export function BalcaoComprar({ liga, clube, jogadores, clubesPorId, emLeilao, c
             <ul className="grid grid-cols-2 gap-2 md:grid-cols-3 xl:grid-cols-4" aria-label="Jogadores à venda">
               {filtradas.slice(0, mostrar).map((o) => (
                 <li key={o.j.id}>
-                  <CartaOferta o={o} clube={clube} escalacao={escalacao} enviando={enviando} aoNegociar={() => setMesa(o.j.id)} aoContratar={() => contratar(o)} />
+                  <CartaOferta o={o} clube={clube} escalacao={escalacao} enviando={enviando} aoNegociar={() => setMesa(o.j.id)} aoContratar={() => contratar(o)} deOlho={observados.has(o.j.id)} aoObservar={o.origem === 'amigo' ? () => observar(o.j.id, !observados.has(o.j.id)) : undefined} />
                 </li>
               ))}
             </ul>
@@ -309,7 +314,7 @@ export function SeloOrigem({ origem, centro = false }: { origem: OrigemOferta; c
   )
 }
 
-function CartaOferta({ o, clube, escalacao, enviando, aoNegociar, aoContratar }: { o: Oferta; clube: ClubeDaLiga; escalacao: Escalacao; enviando: boolean; aoNegociar: () => void; aoContratar: () => void }) {
+function CartaOferta({ o, clube, escalacao, enviando, aoNegociar, aoContratar, deOlho, aoObservar }: { o: Oferta; clube: ClubeDaLiga; escalacao: Escalacao; enviando: boolean; aoNegociar: () => void; aoContratar: () => void; deOlho: boolean; aoObservar?: () => void }) {
   const { j, dono } = o
   const ganho = textoGanho(j, escalacao)
   const visao = visaoDosTracos(clube.arquetipo === 'olheiro', false, jogosNoClubeAtual(j))
@@ -319,7 +324,22 @@ function CartaOferta({ o, clube, escalacao, enviando, aoNegociar, aoContratar }:
   return (
     <article className={`flex h-full flex-col border-4 p-2 ${o.conversa ? 'border-ouro bg-ouro-vivo/15' : 'border-sombra bg-noite-2'}`} aria-label={`${j.nome}, ${j.posicao}, OVR ${j.overall}`}>
       <div className="mb-1 flex min-h-5 items-center justify-end gap-1">
-        <TracosNaLista tracos={j.tracos} visao={visao} />
+        <span className="flex items-center gap-1">
+          <TracosNaLista tracos={j.tracos} visao={visao} />
+          {aoObservar && (
+            <button
+              type="button"
+              className={`border-2 px-1 py-0.5 ${deOlho ? 'border-ouro bg-ouro-vivo text-sombra' : 'border-apagado text-apagado hover:text-ouro'}`}
+              disabled={enviando}
+              onClick={aoObservar}
+              aria-pressed={deOlho}
+              aria-label={deOlho ? `Tirar o olho de ${j.nome}` : `Ficar de olho em ${j.nome}`}
+              title={deOlho ? 'Você está de olho (o dono sabe que é você). Toque para tirar.' : 'Ficar de olho: o dono dele recebe o aviso de que você está de olho (sem valor).'}
+            >
+              <Eye size={12} strokeWidth={3} />
+            </button>
+          )}
+        </span>
       </div>
       <div className="flex items-end gap-2">
         <p className="titulo-pixel text-[32px] leading-none text-ouro" title="OVR">

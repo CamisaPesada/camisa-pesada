@@ -783,3 +783,20 @@
 * Sintoma: ao recalibrar o motor para a Forma A (1 lance a cada 2 minutos), o teste "nenhum plano vence todos" passou a falhar com o toque 4-2-3-1 sem perder para ninguem, e o teste da Retranca ("sofre menos de 0,9 dos gols") falhou com 300 jogos.
 * Causa Raiz: em `confronto.test.ts` o plano A jogava sempre com o elenco AAA e o B com o BBB: a diferenca entre os dois elencos de teste entrava no saldo do plano (toque x direto deu -0,19 com o toque no AAA e +0,01 com ele no BBB). Com elencos variados, o toque ja nao perdia para nenhum dos 6 planos no ritmo antigo (pior saldo +0,06); o teste antigo passava pela sorte do par de elencos. Na Retranca o efeito verdadeiro (~0,90, medido em 16 mil jogos nos dois ritmos) ficava em cima do limite do teste. Tambem: um reforco do duelo tatico em todos os duelos (x1,8) apagou a Retranca (0,90 -> 0,97), porque o plano padrao tem vantagem tatica contra o bloco baixo.
 * Regra Preventiva: teste de tatica em campo usa elencos variados que trocam de lado (alem de casa e fora) e jogos suficientes para o erro ficar bem menor que o limite (1.000 por confronto; 2.000 para efeitos de ~10%); nunca colocar o limite em cima do efeito medido. Reforco de counter vai so no duelo que precisa (aqui: transicao, `confrontoNaTransicao`) e roda a Retranca e o todos contra todos de novo. Mudanca de numero que nao pode alterar jogos em andamento fica atras do ritmo (`pesoFormaA`, `formaA` no motor).
+
+
+### [2026-12-28] - Marcar "cancelada" antes do raise nao fica gravado
+* Sintoma: a proposta da IA sem caixa para pagar continuava "aberta" depois do erro, apesar do `update ... set status = 'cancelada'` logo antes do `raise exception`.
+* Causa Raiz: no Postgres o `raise exception` desfaz tudo o que a funcao gravou (a chamada RPC e uma transacao so); no modo local, `mudarMercadoAberto` tambem nao grava quando a acao lanca erro.
+* Regra Preventiva: nunca gravar um estado e depois lancar erro na mesma funcao esperando que o estado fique; ou grava e retorna sem erro, ou so lanca o erro. Para limpar coisas que perderam o sentido, usar um gatilho separado (ex.: `jogadores_propostas_ia` cancela a proposta quando o jogador troca de clube).
+
+### [2026-12-28] - Teste de banco dependente de id aleatorio
+* Sintoma: `teste_contratos.sql` passava 3 vezes e falhava na 4a ("elenco ficaria abaixo de 18", "more than one row").
+* Causa Raiz: o sorteio das propostas ordena os candidatos pelo id (uuid aleatorio a cada execucao), entao o jogador vendido mudava; o teste usava nomes fixos que as vezes eram o vendido ou tinham 2 propostas.
+* Regra Preventiva: em teste de banco com sorteio pela seed + uuid, escolher os jogadores do passo seguinte pelo que sobrou (consulta) e marcar as linhas inseridas pelo teste com um valor unico; rodar o arquivo 10 vezes seguidas antes de dar por pronto.
+
+
+### [2026-12-28] - Schema inteiro falha no TESTE: "clubes_divisao_valida is violated by some row"
+* Sintoma: rodar o `supabase_schema.sql` inteiro no banco TESTE (que ja tinha ligas com copas) parou na linha 462 com o erro 23514.
+* Causa Raiz: a secao 7b recria a regra antiga `divisao in ('A','B','C')`; so la embaixo (secao 11r) ela volta a aceitar 'X'. No banco vazio dos testes nao ha clube 'X' quando a linha antiga roda, entao o teste passava; no banco de verdade a regra antiga e conferida contra os clubes de fora e falha.
+* Regra Preventiva: constraint recriada mais de uma vez no arquivo leva `not valid` em todas as versoes antigas (so a ultima confere as linhas existentes). O `rodar.sh` aplica o schema de novo DEPOIS dos testes das copas, num banco com dados, para pegar isso.

@@ -30,6 +30,10 @@ for CONCEDER in on off; do
   rodar testes/banco/teste_mercado_ia.sql
   rodar testes/banco/teste_copa.sql
   rodar testes/banco/teste_copas.sql
+  rodar testes/banco/teste_contratos.sql
+  # Banco ja usado (clubes de fora 'X', jogos de copa): o dono roda o schema inteiro de novo a cada PR
+  echo "Aplicando o schema de novo num banco com dados de copa..."
+  rodar supabase_schema.sql
 done
 
 # Atualizacao a partir da main (Regra R3.15) e compatibilidade com o site no ar (Regra R3.17):
