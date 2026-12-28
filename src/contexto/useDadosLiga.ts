@@ -46,9 +46,24 @@ export function useDadosLiga(ligaId: string): DadosLiga {
   // A tela que usa este hook e recriada (key) quando a liga muda, entao "carregando" ja nasce true
   useEffect(() => {
     let ativo = true
+    // Uma busca por vez (teste de carga de 2026-12-28): com 6 tecnicos cada compra ou martelo avisa todas as
+    // telas; o aviso que chega com a busca andando so marca "busque de novo" e vale uma busca no fim dela.
+    let buscando = false
+    let deNovo = false
     const atualizar = () => {
+      if (buscando) {
+        deNovo = true
+        return
+      }
+      buscando = true
       void buscar().then((r) => {
-        if (ativo) aplicar(r)
+        buscando = false
+        if (!ativo) return
+        aplicar(r)
+        if (deNovo) {
+          deNovo = false
+          atualizar()
+        }
       })
     }
     atualizar()
