@@ -459,14 +459,14 @@ create table if not exists public.temporadas_historico (
 -- ---------------------------------------------------------------------
 -- 2026-12-14: Serie C (60 clubes por liga)
 alter table public.clubes drop constraint if exists clubes_divisao_valida;
-alter table public.clubes add constraint clubes_divisao_valida check (divisao in ('A', 'B', 'C'));
+alter table public.clubes add constraint clubes_divisao_valida check (divisao in ('A', 'B', 'C')) not valid;
 alter table public.partidas drop constraint if exists partidas_divisao_valida;
-alter table public.partidas add constraint partidas_divisao_valida check (divisao in ('A', 'B', 'C'));
+alter table public.partidas add constraint partidas_divisao_valida check (divisao in ('A', 'B', 'C')) not valid;
 alter table public.classificacao drop constraint if exists classificacao_divisao_valida;
 alter table public.classificacao add constraint classificacao_divisao_valida check (divisao in ('A', 'B', 'C'));
 -- 2026-12-14: Serie C no formato real de 2027 (24 clubes; A e B continuam com 20)
 alter table public.clubes drop constraint if exists clubes_vaga_valida;
-alter table public.clubes add constraint clubes_vaga_valida check (vaga between 1 and 20 or (divisao = 'C' and vaga between 1 and 24));
+alter table public.clubes add constraint clubes_vaga_valida check (vaga between 1 and 20 or (divisao = 'C' and vaga between 1 and 24)) not valid;
 -- 2026-12-15: passo 5, clubes e jogadores REAIS (Secao 9 do CLAUDE.md). A liga nasce com os 64
 -- clubes brasileiros reais (real_id = id em src/dados/baseReal.json, forca_real = media dos 11
 -- melhores OVR) e os seus elencos (jogadores.real_id = ficha de atributos congelada; clube_real =
@@ -548,7 +548,7 @@ alter table public.extrato_financeiro drop constraint if exists extrato_tipo_val
 alter table public.extrato_financeiro add constraint extrato_tipo_valido check (tipo in (
   'orcamento_inicial', 'bilheteria', 'cota_tv', 'premiacao', 'salarios', 'viagem',
   'compra', 'venda', 'leilao', 'multa_rescisoria', 'troca', 'estadio', 'ritual', 'peneira', 'outros',
-  'emprestimo', 'parcela', 'quitacao', 'juros', 'venda_forcada'));
+  'emprestimo', 'parcela', 'quitacao', 'juros', 'venda_forcada')) not valid;
 create table if not exists public.financas_rodadas (
   liga_id uuid not null references public.ligas (id) on delete cascade,
   temporada integer not null,
@@ -604,14 +604,14 @@ alter table public.clubes add constraint clubes_treino_valido
 -- (pronto_temporada) e o castigo da Serie D no extrato. Acesso e rebaixamento trocam a divisao e a
 -- vaga de 2 clubes: a vaga unica vira constraint adiavel (checada no fim da troca).
 alter table public.partidas drop constraint if exists partidas_fase_valida;
-alter table public.partidas add constraint partidas_fase_valida check (fase in ('pontos_corridos', 'segunda_fase', 'semifinal', 'final'));
+alter table public.partidas add constraint partidas_fase_valida check (fase in ('pontos_corridos', 'segunda_fase', 'semifinal', 'final')) not valid;
 alter table public.partidas add column if not exists grupo smallint;
 alter table public.partidas add column if not exists penaltis_mandante smallint;
 alter table public.partidas add column if not exists penaltis_visitante smallint;
 -- Marco 6: energia, cartoes e lesoes de quem entrou em campo (concluir_rodada passa para os jogadores)
 alter table public.partidas add column if not exists condicao jsonb;
 alter table public.partidas drop constraint if exists partidas_grupo_valido;
-alter table public.partidas add constraint partidas_grupo_valido check ((fase = 'segunda_fase') = (grupo is not null) and (grupo is null or grupo between 1 and 2));
+alter table public.partidas add constraint partidas_grupo_valido check ((fase = 'segunda_fase') = (grupo is not null) and (grupo is null or grupo between 1 and 2)) not valid;
 
 -- 2026-12-21: Copa Relampago (modo de jogo aprovado pelo dono; regras em src/lib/copa.ts). O modo fica
 -- em ligas.config ({"modo": "copa", "copa": {tamanho, vagasIA, estadioFinal}}); sem "modo" e Carreira.
@@ -639,14 +639,14 @@ alter table public.ligas add constraint ligas_config_valida check (
   and (not (config ? 'copas') or jsonb_typeof(config -> 'copas') = 'boolean'));
 alter table public.partidas drop constraint if exists partidas_fase_valida;
 alter table public.partidas add constraint partidas_fase_valida check (fase in ('pontos_corridos', 'segunda_fase', 'semifinal', 'final',
-  'grupos', 'oitavas', 'quartas', 'semifinal_unica', 'final_unica'));
+  'grupos', 'oitavas', 'quartas', 'semifinal_unica', 'final_unica')) not valid;
 alter table public.partidas drop constraint if exists partidas_grupo_valido;
 alter table public.partidas add constraint partidas_grupo_valido check (
   (fase in ('segunda_fase', 'grupos', 'oitavas', 'quartas', 'semifinal_unica', 'final_unica')) = (grupo is not null)
   and (grupo is null or grupo between 1 and 8)
-  and (fase <> 'segunda_fase' or grupo between 1 and 2));
+  and (fase <> 'segunda_fase' or grupo between 1 and 2)) not valid;
 alter table public.clubes drop constraint if exists clubes_vaga_valida;
-alter table public.clubes add constraint clubes_vaga_valida check (vaga between 1 and 20 or (divisao = 'C' and vaga between 1 and 24) or (divisao = 'A' and vaga between 1 and 32));
+alter table public.clubes add constraint clubes_vaga_valida check (vaga between 1 and 20 or (divisao = 'C' and vaga between 1 and 24) or (divisao = 'A' and vaga between 1 and 32)) not valid;
 alter table public.partidas drop constraint if exists partidas_penaltis_validos;
 alter table public.partidas add constraint partidas_penaltis_validos check (
   (penaltis_mandante is null and penaltis_visitante is null)

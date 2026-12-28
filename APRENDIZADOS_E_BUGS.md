@@ -790,3 +790,8 @@
 * Causa Raiz: o sorteio das propostas ordena os candidatos pelo id (uuid aleatorio a cada execucao), entao o jogador vendido mudava; o teste usava nomes fixos que as vezes eram o vendido ou tinham 2 propostas.
 * Regra Preventiva: em teste de banco com sorteio pela seed + uuid, escolher os jogadores do passo seguinte pelo que sobrou (consulta) e marcar as linhas inseridas pelo teste com um valor unico; rodar o arquivo 10 vezes seguidas antes de dar por pronto.
 
+
+### [2026-12-28] - Schema inteiro falha no TESTE: "clubes_divisao_valida is violated by some row"
+* Sintoma: rodar o `supabase_schema.sql` inteiro no banco TESTE (que ja tinha ligas com copas) parou na linha 462 com o erro 23514.
+* Causa Raiz: a secao 7b recria a regra antiga `divisao in ('A','B','C')`; so la embaixo (secao 11r) ela volta a aceitar 'X'. No banco vazio dos testes nao ha clube 'X' quando a linha antiga roda, entao o teste passava; no banco de verdade a regra antiga e conferida contra os clubes de fora e falha.
+* Regra Preventiva: constraint recriada mais de uma vez no arquivo leva `not valid` em todas as versoes antigas (so a ultima confere as linhas existentes). O `rodar.sh` aplica o schema de novo DEPOIS dos testes das copas, num banco com dados, para pegar isso.
