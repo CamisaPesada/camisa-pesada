@@ -170,6 +170,13 @@ describe('confronto de ida e volta', () => {
     expect(decisaoDoJogo(ida, [ida, volta])).toBeNull()
   })
 
+  it('mata-mata em jogo unico tem prorrogacao antes dos penaltis; ida e volta nao', () => {
+    for (const fase of ['trinta_e_dois_avos', 'oitavas', 'quartas', 'semifinal_unica', 'final_unica'] as const) {
+      expect(decisaoDoJogo({ ...ida, fase, status: 'agendada' as const }, [])).toEqual({ prorrogacao: true, penaltis: true, agregado: [0, 0] })
+    }
+    expect(decisaoDoJogo(volta, [ida, volta])?.prorrogacao).toBe(false)
+  })
+
   it('placar somado decide; empatado, os penaltis; sem penaltis, a melhor campanha (mandante da volta)', () => {
     expect(vencedorDoConfronto(ida, { ...volta, golsMandante: 2, golsVisitante: 0 })).toBe('Y')
     expect(vencedorDoConfronto(ida, { ...volta, golsMandante: 0, golsVisitante: 0 })).toBe('X')
