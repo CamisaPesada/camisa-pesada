@@ -12,7 +12,7 @@ function opacos(dados: Uint8ClampedArray): number {
 }
 
 describe('Retratos dos arquetipos', () => {
-  it.each(LISTA)('%s tem 48x48, desenho cheio e contorno escuro', (a) => {
+  it.each(LISTA)('%s tem 64x64, desenho cheio e contorno escuro', (a) => {
     const dados = desenharRetratoArquetipo(a)
     expect(dados).toHaveLength(PIXELS * 4)
     // busto ocupa boa parte do quadro, sem ser um bloco cheio
