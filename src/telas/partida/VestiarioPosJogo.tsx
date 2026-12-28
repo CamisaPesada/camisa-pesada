@@ -64,7 +64,10 @@ export function Vestiario({ motor, lado, comandar, aoVoltar, aoAbrirTrocas, titu
   return (
     <section className="caixa-rpg entrar-pixel space-y-3" aria-label="Vestiário">
       <div className="overflow-hidden border-4 border-sombra bg-sombra">
-        <p className="titulo-pixel border-b-4 border-sombra bg-sombra px-2 py-1 text-center text-[28px] leading-none text-ouro-vivo sm:text-[34px]">{titulo}</p>
+        <div className="placa-madeira border-b-4 border-sombra px-3 py-2 text-center">
+          <p className="titulo-pixel text-[28px] leading-tight sm:text-[34px]">{titulo}</p>
+          <p className="font-texto text-[13px]">Cabides, cheiro de gelol e o técnico no quadro-negro. Sem preleção, o time ouve um "Corrigir posicionamento".</p>
+        </div>
         <CanvasPixel
           largura={LARGURA_VESTIARIO}
           altura={ALTURA_VESTIARIO}

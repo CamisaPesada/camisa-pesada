@@ -74,6 +74,30 @@ export interface ConfigCena {
 }
 
 /** Altura do sprite do boneco em metros (o desenho ocupa 49 dos 52 pixels: ~1,80 m de jogador). */
+/** Estrela de grande fase sobre a cabeca (b = brilho, o = ouro, s = sombra). */
+const ESTRELA_GRANDE_FASE = [
+  '....b....',
+  '...bbo...',
+  'bbbbooooo',
+  '.bboooos.',
+  '..oooos..',
+  '..oooos..',
+  '.ooo.oss.',
+  '.os...ss.',
+]
+/** Contorno de 1 pixel em volta da estrela (calculado uma vez). */
+const CONTORNO_ESTRELA: ReadonlyArray<readonly [number, number]> = (() => {
+  const cheio = (x: number, y: number) => (ESTRELA_GRANDE_FASE[y]?.[x] ?? '.') !== '.'
+  const lista: Array<[number, number]> = []
+  for (let y = -1; y <= ESTRELA_GRANDE_FASE.length; y++) {
+    for (let x = -1; x <= 9; x++) {
+      if (cheio(x, y)) continue
+      if ([[1, 0], [-1, 0], [0, 1], [0, -1]].some(([a, b]) => cheio(x + a, y + b))) lista.push([x, y])
+    }
+  }
+  return lista
+})()
+
 const ALTURA_SPRITE = 1.92
 const LARGURA_SPRITE = (ALTURA_SPRITE * LARGURA_BONECO) / ALTURA_BONECO
 const QUADROS = TOTAL_QUADROS
@@ -1017,12 +1041,16 @@ export class CenaTransmissao {
           px(-9.5, 1, 2, 5, '#e02828')
           px(-11, 2.5, 5, 2, '#e02828')
         } else {
-          // estrela de 7 px com contorno
-          px(-12, -1, 9, 9, 'rgba(16,16,20,0.85)')
-          px(-9, 0, 3, 7, '#f8d030')
-          px(-11, 2, 7, 2, '#f8d030')
-          px(-10, 4, 5, 2, '#f8d030')
-          px(-8.5, 1, 1.5, 1, '#fff6c0')
+          // estrela de 5 pontas (9x9) com contorno escuro, brilho em cima e sombra embaixo
+          const x0 = -13
+          const y0 = -2
+          for (const [dx, dy] of CONTORNO_ESTRELA) px(x0 + dx, y0 + dy, 1, 1, '#101014')
+          ESTRELA_GRANDE_FASE.forEach((linha, dy) => {
+            for (let dx = 0; dx < linha.length; dx++) {
+              const m = linha[dx]
+              if (m !== '.') px(x0 + dx, y0 + dy, 1, 1, m === 'b' ? '#fff6c0' : m === 's' ? '#c89010' : '#f8d030')
+            }
+          })
         }
       }
       // Enjoado (churrasco): carinha verde de nausea

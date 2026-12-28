@@ -656,6 +656,15 @@ export function AoVivo({ times, clubes, uniformes, ctx, chave, humano, aoSair, a
             {!gol && !titulo && balao && (
               <p className="entrar-pixel pointer-events-none absolute left-1/2 top-3 -translate-x-1/2 border-4 border-sombra bg-papel px-2 font-texto text-[14px] font-extrabold text-tinta">{BALAO[balao.tipo]}</p>
             )}
+            {/* Intervalo (pedido do dono em 2026-12-28): o campo parado some atras de uma mascara preta */}
+            {!emLance && !emReplay && (estado.fase === 'intervalo' || estado.fase === 'fim_tempo_normal' || estado.fase === 'intervalo_prorrogacao') && (
+              <div className="pointer-events-none absolute inset-0 flex flex-col items-center justify-center gap-1 bg-black" aria-label="Intervalo">
+                <p className="titulo-pixel entrar-pixel text-[64px] leading-none text-white sm:text-[112px]">INTERVALO</p>
+                <p className="titulo-pixel text-[26px] leading-none text-ouro-vivo sm:text-[36px]">
+                  {siglas[0]} {placar[0]} x {placar[1]} {siglas[1]}
+                </p>
+              </div>
+            )}
             {motivoEspera && (
               <p role="status" className="aparecer-devagar pointer-events-none absolute left-1/2 top-1/2 max-w-[90%] -translate-x-1/2 -translate-y-1/2 border-4 border-sombra bg-papel px-3 py-2 text-center font-texto text-[15px] font-extrabold text-tinta">
                 {textoDeEspera(siglas[outroLado], motivoEspera === 'ordem' ? 'lance' : motivoEspera)}

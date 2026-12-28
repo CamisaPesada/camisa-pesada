@@ -558,7 +558,9 @@ export function usePartidaAoVivo(
       const fase = rel ? m.estado().fase : null
       const noRelogio = rel !== null && (fase === 'primeiro_tempo' || fase === 'segundo_tempo')
       // Troca de momento sem tranco: o ritmo da tela chega no novo aos poucos (~0,45 s)
-      const alvoLiga = noRelogio ? ritmos.current[momentoRef.current] : 2
+      // Show do Caramelo/apagao/festa no ritmo de gente (1x) tambem na liga (correcao do dono em 2026-12-28:
+      // "o caramelo entrou e ficou correndo rapido"); o tempo dele conta no relogio e o resto do jogo compensa.
+      const alvoLiga = noRelogio ? (showEspecial.current ? 1 : ritmos.current[momentoRef.current]) : 2
       ritmoNaTela.current = suavizarRitmo(ritmoNaTela.current, alvoLiga, real)
       const ritmoLiga = ritmoNaTela.current
       const ritmo = rel
@@ -570,7 +572,7 @@ export function usePartidaAoVivo(
       // So conta no relogio o tempo com a bola rolando na tela (ou o replay)
       if (rel && noRelogio && !parado && (repetindo || !tv.terminou())) {
         rel.decorrido += real
-        if (!repetindo) animado1x.current[momentoRef.current] += real * ritmo
+        if (!repetindo && !showEspecial.current) animado1x.current[momentoRef.current] += real * ritmo
       }
       let resta = parado ? 0 : real * ritmo
       while (resta > 1e-6) {
