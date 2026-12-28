@@ -84,29 +84,30 @@
   --tinta: #2a2016;
 }
 
-/* --- Modo Noite (botao discreto na barra/cabecalho): azul-marinho suave --- */
+/* --- Modo Noite (botao discreto na barra/cabecalho): "Azul de madrugada" (opcao C do dono em 2026-12-28:
+   o azul-anil saturado e as bordas lilas cansavam; azul acinzentado, bordas discretas e texto branco suave) --- */
 :root[data-tema="noite"] {
   color-scheme: dark;
-  --noite: #1c2140;
-  --noite-2: #232a50;
-  --painel: #2a3260;
-  --painel-2: #343e74;
-  --borda: #9aa3d4;
-  --sombra: #0f1228;
-  --texto: #eceffa;
-  --apagado: #b0b7dd;
-  --bloqueado: #3a3f5a;
-  --ouro: #f8d030;
-  --celeste: #82c4f5;
-  --gramado: #62cf72;
-  --perigo: #ff9494;
-  --rosa: #f5a0cc;
-  --campo: #141832;
-  --campo-borda: #4a55a0;
-  --linha: #313a6a;
-  --linha-destaque: #303970;
-  --xadrez: #1c2140;
-  --barra-vazia: #2a2f55;
+  --noite: #161a24;
+  --noite-2: #1b202c;
+  --painel: #212736;
+  --painel-2: #2a3142;
+  --borda: #6b7591;
+  --sombra: #0b0d13;
+  --texto: #e2e6ef;
+  --apagado: #a8b0c4;
+  --bloqueado: #323849;
+  --ouro: #e9c55e;
+  --celeste: #8cc0ea;
+  --gramado: #7ccb88;
+  --perigo: #f39a95;
+  --rosa: #e9a7c9;
+  --campo: #12151d;
+  --campo-borda: #4a5370;
+  --linha: #2c3343;
+  --linha-destaque: #30384a;
+  --xadrez: #1a1e29;
+  --barra-vazia: #323849;
   --sombra-caixa: rgba(0, 0, 0, 0.4);
 }
 
