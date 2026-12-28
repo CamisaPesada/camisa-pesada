@@ -1,13 +1,16 @@
-// Evento Aleatorio de Partida no pre-jogo (Festa da Torcida ou Churrasco na Concentracao). Dado escondido
-// (pedido do dono em 2026-12-25, "esconder ate rolar"): em todo jogo em que a festa ou o churrasco PODE sair
-// para o tecnico, o card da rodada mostra o d100 da concentracao esperando o toque, saia o evento ou nao.
-// So depois do dado parar aparece o evento e a pergunta (ou "jogo normal"). Na primeira vez abre num pop-up;
-// a revelacao fica guardada na aba. Sem resposta vale Nao / Vetar. O sorteio e o mesmo da partida.
-import { Dices, Drumstick, PartyPopper } from 'lucide-react'
+// Dado unico do pre-jogo (pedido do dono em 2026-12-28: "um dado unico no pre-jogo... sem mudar as
+// probabilidades"): o d100 do jogo com a tabela do tecnico, com a Festa da Torcida, o Churrasco na
+// Concentracao e, para o visitante que viaja, as cartas de estrada (antes rolada antes do apito). Dado
+// escondido (pedido de 2026-12-25, "esconder ate rolar"): aparece em todo jogo em que algo da tabela PODE
+// sair, saia ou nao; so depois do dado parar acendem as faixas, a pergunta Sim/Nao ou a carta. Na primeira
+// vez abre num pop-up; a revelacao fica guardada na aba. Sem resposta vale Nao / Vetar. O numero e a
+// tabela sao os mesmos da partida (`dadoDoPreJogo` em `preJogo.ts`).
+import { Bus, Dices, Drumstick, PartyPopper } from 'lucide-react'
 import { useState } from 'react'
 import { RolagemNaMesa } from '../../componentes/DadoD100'
 import { Modal } from '../../componentes/Modal'
-import { acertou, EVENTOS_ESPECIAIS, efeitoDaResposta, type EventoDePreJogo, type RolagemD100 } from '../../lib/motor/eventosEspeciais'
+import { EVENTOS_ESPECIAIS, efeitoDaResposta, type EventoDePreJogo } from '../../lib/motor/eventosEspeciais'
+import { efeitoDaCarta, type DadoDoPreJogo, type EventoDeEstrada, type FaixaDoDado } from '../../lib/temporada/preJogo'
 import type { Divisao } from '../../tipos/dominio'
 
 interface PropsPergunta {
@@ -24,12 +27,8 @@ interface PropsPergunta {
 interface Props extends Omit<PropsPergunta, 'evento'> {
   /** Partida do dado: revela e abre o pop-up uma vez por partida (lembrado na aba do navegador). */
   partidaId: string
-  /** O d100 da concentracao, so com as faixas da festa e do churrasco deste tecnico (dadoDoPreJogo). */
-  dado: RolagemD100
-  /** Eventos que podiam sair para este tecnico (a frase antes do dado). */
-  possiveis: readonly EventoDePreJogo[]
-  /** O evento que saiu para este tecnico (null: o dado nao acertou). */
-  evento: EventoDePreJogo | null
+  /** O d100 do jogo com a tabela deste tecnico. */
+  dado: DadoDoPreJogo
 }
 
 function Pergunta({ evento, divisao, resposta, salvando, aoResponder, gratis = false }: PropsPergunta) {
@@ -84,34 +83,92 @@ function marcarVisto(chave: string): void {
   }
 }
 
-/** "Festa da Torcida", "Festa da Torcida ou Churrasco na Concentracao"... */
-const nomes = (lista: readonly EventoDePreJogo[], liga: string): string => lista.map((id) => EVENTOS_ESPECIAIS[id].nome).join(liga)
+const dentro = (valor: number, f: FaixaDoDado): boolean => valor >= f.de && valor <= f.ate
 
-function MesaDoDado({ dado, possiveis, evento, revelado, aoRevelar }: { dado: RolagemD100; possiveis: readonly EventoDePreJogo[]; evento: EventoDePreJogo | null; revelado: boolean; aoRevelar: () => void }) {
-  const resultado = evento ? `${EVENTOS_ESPECIAIS[evento].nome} neste jogo!` : `jogo normal, sem ${nomes(possiveis, ' nem ')}.`
+function IconeDaFaixa({ f }: { f: FaixaDoDado }) {
+  const Icone = f.tipo === 'estrada' ? Bus : f.id === 'festa_torcida' ? PartyPopper : Drumstick
+  return <Icone size={14} strokeWidth={2.5} className="shrink-0 text-ouro" aria-hidden />
+}
+
+/** A tabela do dado: cada faixa com o que acontece; depois do dado parar, a que saiu acende. */
+function TabelaDoDado({ dado, revelado }: { dado: DadoDoPreJogo; revelado: boolean }) {
+  return (
+    <ul className="grid gap-0.5 font-texto text-[13px]" aria-label="Tabela do dado">
+      {dado.faixas.map((f) => {
+        const saiu = revelado && dentro(dado.valor, f)
+        return (
+          <li key={`${f.tipo}-${f.id}`} className={`flex items-center gap-2 border-2 px-1.5 py-0.5 ${saiu ? 'border-ouro bg-ouro/25 font-extrabold' : 'border-transparent'}`}>
+            <span className="w-16 shrink-0 font-titulo text-[17px] tabular-nums">
+              {f.de} a {f.ate}
+            </span>
+            <IconeDaFaixa f={f} />
+            <span>{f.tipo === 'estrada' ? `Carta de estrada: ${f.nome}` : f.nome}</span>
+            {saiu && <span className="ml-auto shrink-0 text-gramado">saiu!</span>}
+          </li>
+        )
+      })}
+      <li className="px-1.5 text-apagado">Outros números: nada acontece.</li>
+    </ul>
+  )
+}
+
+/** A carta de estrada tirada, com o efeito em numeros. */
+function CartaTirada({ carta }: { carta: EventoDeEstrada }) {
+  return (
+    <div className="flex items-start gap-3 rounded border-4 border-sombra bg-ouro/15 p-2">
+      <span className="grid h-12 w-12 shrink-0 place-items-center rounded border-4 border-sombra bg-ouro/25 text-ouro" aria-hidden>
+        <Bus size={26} strokeWidth={2.5} />
+      </span>
+      <div className="font-texto text-[13px]">
+        <p className="text-[15px] font-extrabold">Na estrada: {carta.titulo}</p>
+        <p>{carta.texto}</p>
+        <p className="font-bold">{efeitoDaCarta(carta)} no jogo.</p>
+      </div>
+    </div>
+  )
+}
+
+function textoDoResultado(evento: EventoDePreJogo | null, carta: EventoDeEstrada | null): string {
+  if (evento && carta) return `${EVENTOS_ESPECIAIS[evento].nome} e carta de estrada!`
+  if (evento) return `${EVENTOS_ESPECIAIS[evento].nome} neste jogo!`
+  if (carta) return `carta de estrada: ${carta.titulo}!`
+  return 'jogo normal, nada da tabela saiu.'
+}
+
+function MesaDoDado({ dado, revelado, aoRevelar }: { dado: DadoDoPreJogo; revelado: boolean; aoRevelar: () => void }) {
+  const faixa = dado.faixas.find((f) => dentro(dado.valor, f)) ?? dado.faixas[0]
   return (
     <div className="space-y-1">
       {!revelado && (
         <p className="flex items-center gap-2 font-texto text-[14px]">
           <Dices size={16} className="shrink-0 text-ouro" aria-hidden />
-          <span>
-            A mesa rola o d100 da concentração: de {dado.de} a {dado.ate} sai {nomes(possiveis, ' ou ')}.
-          </span>
+          <span>A mesa rola o d100 do jogo. O número que sair vale para toda a tabela abaixo.</span>
         </p>
       )}
       {/* key: o dado do card volta parado e revelado quando o pop-up rola primeiro */}
-      <RolagemNaMesa key={revelado ? 'revelado' : 'esperando'} rolagem={dado} rolar jaRolado={revelado} texto={resultado} aoRevelar={aoRevelar} />
+      <RolagemNaMesa
+        key={revelado ? 'revelado' : 'esperando'}
+        rolagem={{ valor: dado.valor, de: faixa.de, ate: faixa.ate }}
+        precisa={dado.faixas.length > 1 ? 'cair numa faixa da tabela' : undefined}
+        rolar
+        jaRolado={revelado}
+        texto={textoDoResultado(dado.evento, dado.carta)}
+        aoRevelar={aoRevelar}
+      />
+      <TabelaDoDado dado={dado} revelado={revelado} />
     </div>
   )
 }
 
-export function EventoPreJogo({ partidaId, dado, possiveis, evento, resposta, ...pergunta }: Props) {
+export function EventoPreJogo({ partidaId, dado, resposta, ...pergunta }: Props) {
+  const { evento, carta } = dado
   const chaveDado = `camisapesada_dado_evento_${partidaId}`
   const chavePopup = `camisapesada_evento_visto_${partidaId}`
   const [revelado, setRevelado] = useState(() => resposta !== null || jaViu(chaveDado))
   // Pop-up na primeira vez (dado ainda nao rolado); fechou, nao abre de novo nesta partida
   const [popup, setPopup] = useState(() => !revelado && !jaViu(chavePopup))
-  const saiu = revelado && evento !== null && acertou(dado)
+  const saiu = revelado && evento !== null
+  const comCarta = revelado && carta !== null
   const revelar = () => {
     marcarVisto(chaveDado)
     setRevelado(true)
@@ -124,16 +181,19 @@ export function EventoPreJogo({ partidaId, dado, possiveis, evento, resposta, ..
     fechar()
     pergunta.aoResponder(aceito)
   }
-  const titulo = saiu && evento ? `Evento: ${EVENTOS_ESPECIAIS[evento].nome}` : 'Dado do jogo'
-  const mesa = <MesaDoDado dado={dado} possiveis={possiveis} evento={evento} revelado={revelado} aoRevelar={revelar} />
+  const titulo = saiu && evento ? `Evento: ${EVENTOS_ESPECIAIS[evento].nome}` : comCarta ? 'Evento: Carta de estrada' : 'Dado do jogo'
+  const mesa = <MesaDoDado dado={dado} revelado={revelado} aoRevelar={revelar} />
+  const cartaNaMesa = comCarta && carta && <CartaTirada carta={carta} />
   return (
     <section className="space-y-2 rounded border-4 border-dashed border-ouro p-2" aria-label={titulo}>
       <h4 className="titulo-pixel text-[20px] text-ouro">{titulo}</h4>
       {mesa}
+      {cartaNaMesa}
       {saiu && evento && <Pergunta {...pergunta} evento={evento} resposta={resposta} aoResponder={responder} />}
-      <Modal aberto={popup} titulo={saiu && evento ? EVENTOS_ESPECIAIS[evento].nome : 'Dado do jogo'} aoFechar={fechar}>
+      <Modal aberto={popup} titulo={titulo.replace(/^Evento: /, '')} aoFechar={fechar}>
         <div className="space-y-3">
           {mesa}
+          {cartaNaMesa}
           {saiu && evento && <Pergunta {...pergunta} evento={evento} resposta={resposta} aoResponder={responder} />}
           {revelado && !saiu && (
             <button type="button" className="botao-pixel verde w-full" onClick={fechar}>

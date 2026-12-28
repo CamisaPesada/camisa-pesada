@@ -7,7 +7,7 @@
 import type { AtributoVisivel } from '../atributos'
 import { criarRng, hashSeed } from '../prng'
 import type { ContextoPartida, JogadorPartida, Lado, TimePartida } from '../motor/tipos'
-import { acertou, bonusDaFesta, custoFesta, EVENTOS_ESPECIAIS, eventoDoJogo, noD100, sorteioDoEvento, type EventoDePreJogo, type PlanoEventoEspecial, type RolagemD100, type SorteioDoEvento } from '../motor/eventosEspeciais'
+import { bonusDaFesta, custoFesta, ehEventoDePreJogo, EVENTOS_ESPECIAIS, eventoDoJogo, sorteioDoEvento, valorDoDadoDoJogo, type EventoDePreJogo, type FaixaDoEvento, type PlanoEventoEspecial, type RolagemD100, type SorteioDoEvento } from '../motor/eventosEspeciais'
 import { FATOR_CASA } from '../estadio/clima'
 import type { Divisao, FasePartida, Posicao } from '../../tipos/dominio'
 import { ehMataMataCopa } from '../copa'
@@ -76,25 +76,98 @@ const EVENTOS: readonly EventoDeEstrada[] = [
   { id: 'feijoada', titulo: 'Feijoada do roupeiro', texto: 'O roupeiro caprichou no almoço da concentração. Moral lá em cima!', energia: 0, moral: 2, entrosamento: 1 },
 ]
 
-/** 35% das viagens tem uma carta de estrada: o d100 da mesa de 1 a 35 tira carta (igual nos dois navegadores). */
+/** 35% das viagens tem uma carta de estrada (igual nos dois navegadores). */
 export const CHANCE_CARTA_DE_ESTRADA = 0.35
+/** Cada carta tem 7 numeros do d100 (35 / 5 cartas): as 5 com a mesma chance, como antes. */
+const NUMEROS_POR_CARTA = Math.round(CHANCE_CARTA_DE_ESTRADA * 100) / EVENTOS.length
+
+export interface FaixaDaEstrada {
+  evento: EventoDeEstrada
+  de: number
+  ate: number
+}
 
 export interface CartaDeEstrada {
-  /** null: estrada tranquila (o dado passou de 35). */
+  /** null: estrada tranquila (o dado nao caiu na faixa de nenhuma carta). */
   evento: EventoDeEstrada | null
+  /** O d100 do jogo com a faixa da carta tirada (sem carta: a faixa da 1a carta). */
   rolagem: RolagemD100
+  faixas: FaixaDaEstrada[]
 }
 
-/** null: nao precisa viajar (menos de 100 km). */
-export function cartaDeEstrada(seed: number, clubeId: string, km: number): CartaDeEstrada | null {
+/**
+ * Dado unico do pre-jogo (pedido do dono em 2026-12-28: "sem mudar as probabilidades que ja existem"): a
+ * carta de estrada le o MESMO d100 do evento do jogo, com 7 numeros por carta (35% de carta, 7% cada uma,
+ * como antes). As faixas ficam depois das do evento (festa, churrasco, apagao, caramelo: no maximo 1 a 65),
+ * menos a 1a carta, que divide os 7 ultimos numeros do Churrasco: carta + churrasco no mesmo jogo continua
+ * 35% x 20% = 7%. A ordem das cartas gira pela seed (a que divide com o churrasco varia de jogo para jogo).
+ * Carta e festa, apagao ou caramelo do mesmo jogo nao saem juntos (antes era raro: ~2 a 12 em 100).
+ */
+export function faixasDaEstrada(seed: number, tabela: readonly FaixaDoEvento[]): FaixaDaEstrada[] {
+  const giro = Math.floor(criarRng(hashSeed(seed, 'estrada')).proximo() * EVENTOS.length)
+  const churrasco = tabela.find((f) => f.id === 'churrasco' && f.ate - f.de + 1 >= NUMEROS_POR_CARTA)
+  let proxima = tabela.reduce((maior, f) => Math.max(maior, f.ate), 0) + 1
+  return EVENTOS.map((_, i) => {
+    const evento = EVENTOS[(giro + i) % EVENTOS.length]
+    if (i === 0 && churrasco) return { evento, de: churrasco.ate - NUMEROS_POR_CARTA + 1, ate: churrasco.ate }
+    const faixa = { evento, de: proxima, ate: proxima + NUMEROS_POR_CARTA - 1 }
+    proxima += NUMEROS_POR_CARTA
+    return faixa
+  })
+}
+
+/** null: nao precisa viajar (menos de 100 km). `tabela`: a do sorteio do evento do jogo (vazia sem evento). */
+export function cartaDeEstrada(seed: number, km: number, tabela: readonly FaixaDoEvento[]): CartaDeEstrada | null {
   if (!precisaViajar(km)) return null
-  const rng = criarRng(hashSeed(seed, 'estrada', clubeId))
-  const rolagem: RolagemD100 = { valor: noD100(rng.proximo()), de: 1, ate: Math.round(CHANCE_CARTA_DE_ESTRADA * 100) }
-  return { evento: acertou(rolagem) ? rng.escolher(EVENTOS) : null, rolagem }
+  const valor = valorDoDadoDoJogo(seed)
+  const faixas = faixasDaEstrada(seed, tabela)
+  const tirada = faixas.find((f) => valor >= f.de && valor <= f.ate) ?? null
+  const faixa = tirada ?? faixas[0]
+  return { evento: tirada?.evento ?? null, rolagem: { valor, de: faixa.de, ate: faixa.ate }, faixas }
 }
 
-export function eventoDeEstrada(seed: number, clubeId: string, km: number): EventoDeEstrada | null {
-  return cartaDeEstrada(seed, clubeId, km)?.evento ?? null
+/** O efeito da carta em numeros ("-3 de energia", "+3 de moral e +1 de entrosamento"). */
+export function efeitoDaCarta(c: EventoDeEstrada): string {
+  const sinal = (v: number) => (v > 0 ? `+${v}` : `${v}`)
+  const partes = [c.energia && `${sinal(c.energia)} de energia`, c.moral && `${sinal(c.moral)} de moral`, c.entrosamento && `${sinal(c.entrosamento)} de entrosamento`].filter((p): p is string => !!p)
+  return partes.join(' e ')
+}
+
+/** Uma faixa da tabela do dado unico do pre-jogo (o que o tecnico ve no card da rodada). */
+export interface FaixaDoDado {
+  de: number
+  ate: number
+  /** Festa ou churrasco (pergunta Sim/Nao) ou uma carta de estrada. */
+  tipo: 'evento' | 'estrada'
+  /** Id do evento ou da carta. */
+  id: string
+  nome: string
+}
+
+export interface DadoDoPreJogo {
+  valor: number
+  faixas: FaixaDoDado[]
+  /** Festa ou churrasco que saiu para este tecnico (null: nao saiu). */
+  evento: EventoDePreJogo | null
+  /** Carta de estrada tirada por este tecnico (null: sem carta ou sem viagem). */
+  carta: EventoDeEstrada | null
+}
+
+/**
+ * O d100 do card da rodada para um tecnico: as faixas da Festa e do Churrasco que cairiam para o lado dele
+ * e, se ele viaja (visitante a 100 km ou mais), as das cartas de estrada. null: nada pode sair para ele.
+ */
+export function dadoDoPreJogo(seed: number, sorteio: SorteioDoEvento, lado: Lado, km: number): DadoDoPreJogo | null {
+  const eventos: FaixaDoDado[] = sorteio.tabela
+    .filter((f) => f.lado === lado && ehEventoDePreJogo(f.id))
+    .map((f) => ({ de: f.de, ate: f.ate, tipo: 'evento', id: f.id, nome: EVENTOS_ESPECIAIS[f.id].nome }))
+  const estrada = lado === 1 ? cartaDeEstrada(seed, km, sorteio.tabela) : null
+  const cartas: FaixaDoDado[] = (estrada?.faixas ?? []).map((f) => ({ de: f.de, ate: f.ate, tipo: 'estrada', id: f.evento.id, nome: f.evento.titulo }))
+  const faixas = [...eventos, ...cartas].sort((a, b) => a.de - b.de)
+  if (faixas.length === 0) return null
+  const plano = sorteio.plano
+  const evento = plano && plano.lado === lado && ehEventoDePreJogo(plano.id) ? plano.id : null
+  return { valor: sorteio.valor, faixas, evento, carta: estrada?.evento ?? null }
 }
 
 // ---------------------------------------------------------------- rituais
@@ -179,7 +252,7 @@ const ATRIBUTOS_IDOLO: readonly AtributoVisivel[] = ['passeCurto', 'finalizacao'
 /** Dados rolados na mesa antes do apito (so mostram; o jogo ja esta decidido pela seed). */
 export interface RolagensDoPreJogo {
   /** Carta de estrada do visitante (null: jogo perto, sem viagem). */
-  estrada: { sigla: string; rolagem: RolagemD100; carta: string | null; /** O aviso da carta em `avisos` (a tela esconde ate o dado ser rolado). */ aviso: string | null } | null
+  estrada: { sigla: string; rolagem: RolagemD100; carta: string | null; /** O aviso da carta em `avisos`. */ aviso: string | null } | null
   /** O d100 do Evento Aleatorio de Partida (null: nenhum evento neste jogo). */
   evento: RolagemD100 | null
 }
@@ -209,13 +282,16 @@ export function aplicarPreJogo(times: readonly [TimePartida, TimePartida], ctx: 
     const bonus = Object.fromEntries(ATRIBUTOS_IDOLO.map((a) => [a, BONUS_IDOLO_AUXILIAR])) as Partial<Record<AtributoVisivel, number>>
     todos(l, (j) => (pos.has(j.posicao) ? ajustarFicha(j, bonus) : j))
   }
+  // O d100 do jogo (evento e carta de estrada leem o mesmo numero)
+  const importancia = d.classico && ctx.importancia === 'normal' ? 'classico' : ctx.importancia
+  const sorteio = d.humanos && d.estadioMandante ? sorteioDoEventoDoJogo(d.seed, { humanos: d.humanos, horario: ctx.clima.horario, importancia, estadioMandante: d.estadioMandante, soPenaltis: ctx.soPenaltis, campoNeutro: d.campoNeutro }) : null
   // Viagem do visitante
   const transporte = d.preparos[1]?.transporte ?? TRANSPORTE_PADRAO
   if (precisaViajar(d.km)) {
     const perda = energiaDaViagem(transporte, d.km)
     if (perda) todos(1, (j) => ajustarEnergia(j, -perda))
     novos[1].moral = limitar(novos[1].moral + TRANSPORTES[transporte].moral)
-    const carta = cartaDeEstrada(d.seed, novos[1].clubeId, d.km)
+    const carta = cartaDeEstrada(d.seed, d.km, sorteio?.tabela ?? [])
     const ev = carta?.evento ?? null
     const aviso = ev ? `${novos[1].sigla} na estrada — ${ev.titulo}: ${ev.texto}` : null
     if (carta) rolagens.estrada = { sigla: novos[1].sigla, rolagem: carta.rolagem, carta: ev?.titulo ?? null, aviso }
@@ -253,11 +329,9 @@ export function aplicarPreJogo(times: readonly [TimePartida, TimePartida], ctx: 
     const c = (l: Lado) => COLETIVAS[d.preparos[l]?.coletiva ?? 'respeitoso'].nome
     avisos.push(`Coletiva: ${novos[0].sigla} foi ${c(0)} e ${novos[1].sigla} foi ${c(1)}. ${novos[venceu].sigla} levou a melhor (+${MORAL_COLETIVA} de moral no jogo).`)
   }
-  const importancia = d.classico && ctx.importancia === 'normal' ? 'classico' : ctx.importancia
   if (importancia === 'classico') avisos.unshift(`CLÁSSICO! ${novos[0].sigla} x ${novos[1].sigla}: rivalidade em jogo, nervos à flor da pele.`)
   // Evento Aleatorio de Partida (no maximo 1): sorteado pela seed, com a resposta do tecnico
   let bonus = ctx.bonusMandante
-  const sorteio = d.humanos && d.estadioMandante ? sorteioDoEventoDoJogo(d.seed, { humanos: d.humanos, horario: ctx.clima.horario, importancia, estadioMandante: d.estadioMandante, soPenaltis: ctx.soPenaltis, campoNeutro: d.campoNeutro }) : null
   const plano = sorteio?.plano ?? null
   rolagens.evento = sorteio?.rolagem ?? null
   const resposta = plano ? d.preparos[plano.lado]?.evento : null

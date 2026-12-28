@@ -12,7 +12,7 @@ import {
   dadosPreJogoDe,
   distanciaKm,
   energiaDaViagem,
-  eventoDeEstrada,
+  cartaDeEstrada,
   comPlanosDoJogo,
   lerPreparosDoJogo,
   MSG_PRE_JOGO,
@@ -72,10 +72,10 @@ describe('viagem', () => {
   })
 
   it('carta de estrada: a mesma para os dois navegadores e so em viagem', () => {
-    expect(eventoDeEstrada(42, 'c2', 50)).toBeNull()
-    expect(eventoDeEstrada(42, 'c2', 900)).toEqual(eventoDeEstrada(42, 'c2', 900))
+    expect(cartaDeEstrada(42, 50, [])).toBeNull()
+    expect(cartaDeEstrada(42, 900, [])).toEqual(cartaDeEstrada(42, 900, []))
     let comCarta = 0
-    for (let s = 0; s < 400; s++) if (eventoDeEstrada(s, 'c2', 900)) comCarta++
+    for (let s = 0; s < 400; s++) if (cartaDeEstrada(s, 900, [])?.evento) comCarta++
     expect(comCarta / 400).toBeGreaterThan(0.25)
     expect(comCarta / 400).toBeLessThan(0.45)
   })

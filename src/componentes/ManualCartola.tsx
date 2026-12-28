@@ -426,14 +426,14 @@ export function ManualCartola() {
               Cada evento aparece com um título na transmissão e o efeito em números, e a narração conta o que aconteceu.
             </Topico>
             <Topico titulo="Dado na mesa (d100)">
-              Os sorteios do jogo aparecem como um dado de RPG de 1 a 100 rolando na tela, com a faixa que precisava sair. Carta
-              de estrada: sai com 1 a 35 (35% das viagens; aparece antes do apito). Evento do jogo: cada evento tem a sua faixa
-              (ex.: Festa da Torcida de 1 a 33); quando a Festa ou o Churrasco pode sair para você, o card da rodada mostra o
-              "Dado do jogo" e o evento só aparece depois de rolar (não saiu: jogo normal); os sub-eventos (sinalizadores, Bubassauro, intoxicação,
-              Romário 94, Bênção) mostram o dado deles no título da transmissão. O dado só mostra o sorteio que já existia: as
-              chances e os resultados são os mesmos de antes, e os dois técnicos veem o mesmo número. Borda dourada = saiu. Antes do
-              apito e no card da rodada, toque no dado para rolar e ver o resultado (o número já está decidido; o toque só
-              revela). Com carta de estrada, o apito inicial só libera depois de rolar o dado.
+              Os sorteios do jogo aparecem como um dado de RPG de 1 a 100 rolando na tela. Dado do jogo (card da rodada):
+              um d100 só, com a tabela do que pode sair para você: Festa da Torcida (em casa, 1 a 33), Churrasco (clássico
+              ou mata-mata) e, se você viaja 100 km ou mais, as 5 cartas de estrada (7 números cada: 35% das viagens). Toque
+              no dado: o número acende a faixa que saiu, com a pergunta Sim/Não ou a carta (não saiu: jogo normal). Carta e
+              Churrasco podem sair juntos (7 números da tabela valem os dois). As chances são as mesmas de antes e o apito fica
+              livre na hora. Os sub-eventos (sinalizadores, Bubassauro, intoxicação, Romário 94, Bênção), o Apagão e o
+              Caramelo mostram o dado deles no título da transmissão. O número já está decidido (os dois técnicos veem o
+              mesmo); o toque só revela. Borda dourada = saiu.
             </Topico>
             <Topico titulo="Pênaltis: duelo secreto">
               Batedor e goleiro escolhem ao mesmo tempo, sem ver o outro, em 10 segundos (acabou o tempo, a IA escolhe por
@@ -533,7 +533,7 @@ export function ManualCartola() {
               Fora de casa, a 100 km ou mais, o card da rodada mostra a rota no Mapa do Brasil. Ônibus: barato, -3 de
               energia (-8 acima de 800 km). Voo comercial (padrão): -2. Voo fretado: caro, sem desgaste e +5 de moral.
               O custo sai do caixa quando a rodada fecha. Em 35% das viagens sai uma carta de estrada (foguetório,
-              resenha, festa na saída, atraso, feijoada do roupeiro). Ao trocar o transporte, o ônibus (pela estrada), o
+              resenha, festa na saída, atraso, feijoada do roupeiro), no dado do jogo do card da rodada. Ao trocar o transporte, o ônibus (pela estrada), o
               avião ou o jatinho (pelo ar) fazem a viagem no mapa; "Ver a viagem" repete.
             </Topico>
             <Topico titulo="Rituais (1 vez cada por temporada)">

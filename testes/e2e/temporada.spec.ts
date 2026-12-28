@@ -92,21 +92,11 @@ test('temporada: jogo oficial ao vivo vale pontos, a rodada fecha sozinha e a ta
   await expect(page).toHaveURL(/#\/jogo\//)
   await expect(page.getByText('Série C • Rodada 1').first()).toBeVisible()
   await expect(page.getByText('Vale 3 pontos!')).toBeVisible()
-  // Carta de estrada (quando o jogo tem viagem): o apito so libera depois de rolar o d100, e o efeito so
-  // aparece depois do dado parar
+  // Dado unico (pedido do dono em 2026-12-28): a carta de estrada ja saiu no dado do pre-jogo; o apito
+  // fica livre na hora, sem outro dado antes
   const apito = page.getByRole('button', { name: /Apito inicial/ })
-  const rolarDado = page.getByRole('button', { name: 'Rolar o dado da estrada' })
-  await expect(apito.or(rolarDado)).toBeVisible()
-  if (await rolarDado.isVisible()) {
-    await expect(apito).toHaveCount(0)
-    await expect(page.getByText(/na estrada — /)).toHaveCount(0)
-    await expect(page.getByText(/^d100: \d+/)).toHaveCount(0)
-    await captura(page, 'dado-estrada-antes')
-    await rolarDado.click()
-    await expect(page.getByText(/^d100: \d+/)).toBeVisible()
-    await expect(apito).toBeVisible()
-    await captura(page, 'dado-estrada-depois')
-  }
+  await expect(apito).toBeVisible()
+  await expect(page.getByRole('button', { name: /Rolar o dado/ })).toHaveCount(0)
   await apito.click()
   await transmissaoNoAr(page, null)
   // Jogo oficial contra a IA: so a pausa e o ritmo da liga (sem 1x, 2x, 4x e Turbo)
@@ -167,7 +157,9 @@ test('temporada: jogo oficial ao vivo vale pontos, a rodada fecha sozinha e a ta
   // Rodada 2 pelo Auxiliar (sem abrir a partida)
   await card.getByRole('button', { name: /Deixar o Auxiliar jogar/ }).click()
   await card.getByRole('button', { name: 'Pode jogar' }).click()
-  await expect(card).toContainText('Rodada 3', { timeout: 20_000 })
+  // A rodada 3 e de copa (Recopa) e, sem jogo de tecnico, fecha sozinha logo depois: o card pode pular
+  // direto para a 4 (esperar so a 3 dependia do tempo e falhava as vezes)
+  await expect(card).toContainText(/Rodada [34]\s*de \d+ do calendário/, { timeout: 40_000 })
   await expect(card.getByRole('button', { name: /Treino Secreto/ })).toContainText('Já usado nesta temporada')
   await captura(page, 'sede-rodada-3')
 
