@@ -334,7 +334,7 @@ begin
     from public.partidas p join public.ligas l on l.id = p.liga_id
     where p.liga_id = v_liga and p.temporada = l.temporada_atual and p.rodada = v_r
       and not exists (select 1 from public.clubes c where c.id in (p.mandante_id, p.visitante_id) and c.dono_id is not null);
-    perform public.concluir_rodada(v_liga, v_r, v_ia);
+    perform teste.fechar_rodada(v_liga, v_r, v_ia);
     v_volta := v_volta + 1;
   end loop;
 end;

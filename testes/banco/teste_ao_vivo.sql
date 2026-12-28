@@ -171,7 +171,7 @@ select teste.esperar_erro($$select public.ao_vivo_sincronizar((select id from jv
 select teste.esperar_erro($$select public.ao_vivo_entrar((select id from jv where seed = 7), 'v1')$$, 'já terminou');
 
 -- Fecha a rodada: a condicao passa para a rodada seguinte (condicaoDepoisDaRodada em condicao.ts)
-select public.concluir_rodada(teste.liga('VIVO23'), 1, '[]'::jsonb);
+select teste.fechar_rodada(teste.liga('VIVO23'), 1, '[]'::jsonb);
 select teste.afirmar((select energia = 90 and suspenso_rodadas = 1 and cartoes_amarelos = 0 from public.jogadores where id = (select id from jj where nome = 'Ana Pendurado')), '3o amarelo: suspenso 1 jogo, energia 55 + 35 do CT 1');
 select teste.afirmar((select lesao_rodadas = 3 and energia = 100 from public.jogadores where id = (select id from jj where nome = 'Ana Machuca')), 'Lesao de 3 rodadas no CT 1');
 select teste.afirmar((select suspenso_rodadas = 1 and cartoes_amarelos = 1 and energia = 100 from public.jogadores where id = (select id from jj where nome = 'Bia Expulsa')), 'Vermelho: 1 jogo, amarelos antigos ficam');

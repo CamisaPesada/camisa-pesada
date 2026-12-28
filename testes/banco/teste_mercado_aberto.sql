@@ -143,6 +143,9 @@ create temporary table neg (n integer, r jsonb);
 grant all on neg to authenticated;
 -- Pechincha: d100 do servidor, 1 vez por jogador e por rodada; o veterano que sobra (5 meias com o craque) pede 80% no momento 90
 insert into neg select 8, public.mercado_aberto_pechinchar((select id from mj where nome = 'RBD MEI Velho'));
+reset role;
+create temporary table piso8 as select public.negociacao_piso((select id from mj where nome = 'RBD MEI Velho'), (select id from mc where sigla = 'DAN')) as v;
+set role authenticated;
 select teste.esperar_erro($$select public.mercado_aberto_pechinchar((select id from mj where nome = 'RBD MEI Velho'))$$, 'já pechinchou');
 select teste.afirmar((select n.pechincha = (select (r ->> 'fator')::int from neg where n = 8) from public.mercado_aberto_minhas_negociacoes(teste.liga('MERC24')) n
   where n.jogador_id = (select id from mj where nome = 'RBD MEI Velho')), 'A tela le a pechincha da rodada');
@@ -167,8 +170,10 @@ select teste.esperar_erro($$select public.mercado_aberto_ofertar((select id from
 reset role;
 select teste.afirmar((select (r ->> 'dado')::int between 1 and 100
   and (r ->> 'fator')::int = case when (r ->> 'dado')::int <= 15 then 110 when (r ->> 'dado')::int <= 60 then 100 when (r ->> 'dado')::int <= 90 then 95 else 88 end
-  and (r ->> 'pedido')::bigint = public.negociacao_negociador(public.negociacao_aplicar(1000000, 80, 100, (r ->> 'fator')::int), 'negociador')
-  from neg where n = 8), 'Pechincha: o fator do dado entra no pedido do veterano que sobra');
+  -- E1 da auditoria: o dado nunca leva o pedido abaixo do piso escondido da IA
+  and (r ->> 'pedido')::bigint = greatest(public.negociacao_negociador(public.negociacao_aplicar(1000000, 80, 100, (r ->> 'fator')::int), 'negociador'),
+    (select v from piso8))
+  from neg where n = 8), 'Pechincha: o fator do dado entra no pedido do veterano que sobra (ate o piso)');
 select teste.afirmar((select count(*) = 0 from public.negociacoes where jogador_id = (select id from mj where nome = 'RBD MEI Craque')), 'Negocio fechado apaga as conversas do jogador');
 set role authenticated;
 select teste.como('00000000-0000-0000-0000-000000000101');

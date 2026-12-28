@@ -3113,6 +3113,7 @@ declare
   v_m public.clubes;
   v_v public.clubes;
   v_pen smallint[];
+  v_conta jsonb;
 begin
   if auth.uid() is null or not public.eh_membro_liga(p_liga) then
     raise exception 'Só quem joga nesta liga fecha a rodada.';
@@ -3129,6 +3130,30 @@ begin
   end if;
   if jsonb_typeof(coalesce(p_resultados, '[]'::jsonb)) <> 'array' or jsonb_array_length(coalesce(p_resultados, '[]'::jsonb)) > 40 then
     raise exception 'Resultados inválidos.';
+  end if;
+  -- Navegadores concordam (auditoria OT-02, decisao do dono em 2026-12-28): com 2 ou mais tecnicos na liga,
+  -- a rodada com jogo de tecnico (todos ja terminados) so fecha quando o navegador de OUTRO tecnico mandou
+  -- os mesmos IA x IA (a formula rapida e deterministica: os dois calculam igual). Ate la a conta de quem
+  -- chamou fica guardada e a rodada continua aberta (devolve a rodada atual).
+  if (select count(distinct c.dono_id) from public.clubes c where c.liga_id = p_liga and c.dono_id is not null) >= 2
+     and exists (select 1 from public.partidas p join public.clubes c on c.id in (p.mandante_id, p.visitante_id)
+                 where p.liga_id = p_liga and p.temporada = v_liga.temporada_atual and p.rodada = p_rodada and c.dono_id is not null)
+     and not exists (select 1 from public.partidas p join public.clubes c on c.id in (p.mandante_id, p.visitante_id)
+                     where p.liga_id = p_liga and p.temporada = v_liga.temporada_atual and p.rodada = p_rodada
+                       and c.dono_id is not null and p.status <> 'encerrada') then
+    if not exists (select 1 from public.clubes where liga_id = p_liga and dono_id = auth.uid()) then
+      raise exception 'Só quem dirige um clube nesta liga confere a rodada.';
+    end if;
+    v_conta := (select coalesce(jsonb_agg(e order by e ->> 'partidaId'), '[]'::jsonb) from jsonb_array_elements(coalesce(p_resultados, '[]'::jsonb)) e);
+    insert into public.rodada_conferencias (liga_id, temporada, rodada, perfil_id, resultados)
+    values (p_liga, v_liga.temporada_atual, p_rodada, auth.uid(), v_conta)
+    on conflict (liga_id, temporada, rodada, perfil_id) do update set resultados = excluded.resultados, em = now();
+    if not exists (select 1 from public.rodada_conferencias r
+                   where r.liga_id = p_liga and r.temporada = v_liga.temporada_atual and r.rodada = p_rodada
+                     and r.perfil_id <> auth.uid() and r.resultados = v_conta) then
+      return v_liga.rodada_atual;
+    end if;
+    delete from public.rodada_conferencias where liga_id = p_liga;
   end if;
   for v_item in select * from jsonb_array_elements(coalesce(p_resultados, '[]'::jsonb)) loop
     select * into v_p from public.partidas where id = (v_item ->> 'partidaId')::uuid for update;
@@ -7699,6 +7724,20 @@ $$;
 -- =====================================================================================
 -- 11t. CORRECOES DA AUDITORIA FINAL (2026-12-28; Fases 1 e 2 aprovadas pelo dono)
 -- =====================================================================================
+
+-- Navegadores concordam (auditoria OT-02): a conta dos IA x IA de cada tecnico, ate um segundo concordar
+-- (concluir_rodada). Ninguem le direto: so o banco compara.
+create table if not exists public.rodada_conferencias (
+  liga_id uuid not null references public.ligas (id) on delete cascade,
+  temporada integer not null,
+  rodada integer not null,
+  perfil_id uuid not null,
+  resultados jsonb not null,
+  em timestamptz not null default now(),
+  primary key (liga_id, temporada, rodada, perfil_id)
+);
+alter table public.rodada_conferencias enable row level security;
+revoke all on public.rodada_conferencias from public, anon, authenticated;
 
 -- Placar plausivel (auditoria OT-01): no maximo 12 gols por time (antes 30; o motor nunca passa de ~9).
 create or replace function public.temporada_resultado_valido(p jsonb)

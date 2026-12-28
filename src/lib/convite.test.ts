@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { linkDaSede, linkDoConvite, linkWhatsApp, textoDeQuemFalta, textoDoConvite } from './convite'
+import { linkDaSede, linkDoConvite, linkWhatsApp, textoDaConferencia, textoDeQuemFalta, textoDoConvite } from './convite'
 import { lerRota } from './rota'
 
 describe('chamar a galera', () => {
@@ -21,5 +21,9 @@ describe('chamar a galera', () => {
     const wa = linkWhatsApp('Bora & já?')
     expect(wa.startsWith('https://wa.me/?text=')).toBe(true)
     expect(decodeURIComponent(wa.split('text=')[1])).toBe('Bora & já?')
+  })
+  it('recado da rodada esperando a conferencia de outro tecnico', () => {
+    expect(textoDaConferencia(7, 'Liga do Bar', ['Zé', 'Tião', 'Bia'], 'L')).toBe('A rodada 7 da liga "Liga do Bar" terminou! Só falta Zé, Tião ou Bia abrir o jogo para conferir os placares e fechar a rodada: L')
+    expect(textoDaConferencia(2, 'X', [], 'L')).toContain('Só falta outro técnico abrir')
   })
 })

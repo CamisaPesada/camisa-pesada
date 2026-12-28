@@ -18,6 +18,12 @@ export function textoDoConvite(liga: { nome: string; codigo: string }, link: str
 }
 
 /** Recado da Sala do Mercado ou da Sala da Rodada com quem ainda nao clicou em "Estou pronto". */
+/** Recado da rodada que espera a conferencia de outro tecnico (navegadores concordam, auditoria OT-02). */
+export function textoDaConferencia(rodada: number, ligaNome: string, outros: readonly string[], link: string): string {
+  const quem = outros.length === 0 ? 'outro técnico' : outros.length === 1 ? outros[0] : `${outros.slice(0, -1).join(', ')} ou ${outros[outros.length - 1]}`
+  return `A rodada ${rodada} da liga "${ligaNome}" terminou! Só falta ${quem} abrir o jogo para conferir os placares e fechar a rodada: ${link}`
+}
+
 export function textoDeQuemFalta(onde: { tipo: 'mercado' } | { tipo: 'rodada'; rodada: number }, ligaNome: string, faltam: readonly string[], link: string): string {
   const quem = faltam.length === 0 ? 'todo mundo' : listaDeNomes(faltam)
   const sala = onde.tipo === 'mercado' ? `O Mercado da liga "${ligaNome}" vai abrir!` : `A rodada ${onde.rodada} da liga "${ligaNome}" vai começar!`

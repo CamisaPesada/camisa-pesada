@@ -11,6 +11,26 @@ grant usage on schema teste to anon, authenticated;
 create or replace function teste.como(usuario text) returns void
 language sql as $$ select set_config('request.jwt.claim.sub', coalesce(usuario, ''), false) $$;
 
+-- Fecha a rodada como cada tecnico da liga (navegadores concordam, auditoria OT-02) e volta para quem chamou.
+create or replace function teste.fechar_rodada(p_liga uuid, p_rodada integer, p_resultados jsonb) returns integer
+language plpgsql as $$
+declare
+  v_antes text := current_setting('request.jwt.claim.sub', true);
+  v_dono uuid;
+  v_r integer;
+begin
+  for v_dono in select distinct dono_id from public.clubes where liga_id = p_liga and dono_id is not null order by 1 loop
+    perform set_config('request.jwt.claim.sub', v_dono::text, false);
+    v_r := public.concluir_rodada(p_liga, p_rodada, p_resultados);
+  end loop;
+  if v_dono is null then
+    v_r := public.concluir_rodada(p_liga, p_rodada, p_resultados);
+  end if;
+  perform set_config('request.jwt.claim.sub', coalesce(v_antes, ''), false);
+  return v_r;
+end;
+$$;
+
 create or replace function teste.afirmar(condicao boolean, mensagem text) returns void
 language plpgsql as $$
 begin

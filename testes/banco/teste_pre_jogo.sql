@@ -128,7 +128,7 @@ create temporary table cx0 as select id, sigla, caixa from public.clubes where l
 set role authenticated;
 select teste.como('00000000-0000-0000-0000-000000000111');
 select public.registrar_partida((select id from pj where seed = 11), '{"golsMandante": 1, "golsVisitante": 0, "gols": [{"minuto": 50, "time": 0, "jogadorId": "a", "nome": "A"}], "automatico": true}'::jsonb);
-select public.concluir_rodada(teste.liga('PRE245'), 1,
+select teste.fechar_rodada(teste.liga('PRE245'), 1,
   jsonb_build_array(jsonb_build_object('partidaId', (select id from pj where seed = 12), 'resultado', '{"golsMandante": 0, "golsVisitante": 0, "gols": []}'::jsonb)));
 reset role;
 create temporary table ex as
@@ -158,7 +158,7 @@ select id, 1, 2, clock_timestamp() - interval '1 second' from public.ligas where
 set role authenticated;
 select teste.como('00000000-0000-0000-0000-000000000112');
 select public.registrar_partida((select id from pj where seed = 13), '{"golsMandante": 0, "golsVisitante": 0, "gols": [], "automatico": true}'::jsonb);
-select public.concluir_rodada(teste.liga('PRE245'), 2, '[]'::jsonb);
+select teste.fechar_rodada(teste.liga('PRE245'), 2, '[]'::jsonb);
 reset role;
 select teste.afirmar((select e.valor = 2 * public.financas_bilheteria('C', c.estadio_arquibancada, false) and e.descricao = 'Bilheteria (clássico)'
   from public.extrato_financeiro e join public.clubes c on c.id = e.clube_id
