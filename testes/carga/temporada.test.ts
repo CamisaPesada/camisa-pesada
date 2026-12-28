@@ -95,9 +95,10 @@ async function mexerNoMercado(ctx: Contexto, sedes: readonly Sede[], quando: str
     const meu = cs.find((c) => c.id === b.clube!.id)!
     const elenco = js.filter((j) => j.clubeId === meu.id)
     // Comprar: o livre mais barato que cabe com folga
-    const livre = js.filter((j) => !j.clubeId && j.precoBase <= meu.caixa * 0.25).sort((x, y) => x.precoBase - y.precoBase)[0]
+    // cada tecnico mira um livre diferente (o n-esimo mais barato): todos compram ao mesmo tempo
+    const livre = js.filter((j) => !j.clubeId && j.precoBase <= meu.caixa * 0.25).sort((x, y) => x.precoBase - y.precoBase || x.id.localeCompare(y.id))[b.n]
     if (livre) {
-      const ok = await medirOuRecusa('Mercado Aberto: comprar livre', /caixa|vermelho|Leilão da Dívida|já tem clube|fecha/i, () => b.repo.mercadoComprar(livre.id))
+      const ok = await medirOuRecusa('Mercado Aberto: comprar livre', /caixa|vermelho|Leilão da Dívida|já tem clube|fecha|não está à venda/i, () => b.repo.mercadoComprar(livre.id))
       if (ok !== null) await conferirCaixa(b, await clubeAtual(b, ctx.liga.id), temporadasAte(t), `${quando}: comprar livre`)
     }
     // Vender para a IA: o pior de uma posicao que sobra, sem trava de revenda
