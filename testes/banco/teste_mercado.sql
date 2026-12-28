@@ -280,3 +280,15 @@ select teste.afirmar(not public.mercado_completo(teste.clube('MCC')), '18 atacan
 -- de $ 2,5M (so sobraram 2 zagueiros baratos; a reserva e por posicao, nao o mais barato de todos)
 select teste.afirmar(public.mercado_reserva_clube(teste.clube('MCC'), '{}') = 10 * 900000 + 2500000,
   'Reserva cobre os minimos que faltam mesmo passando de 18');
+
+-- Curva do Preco Base em tabela (teste de carga de 2026-12-28): o MESMO valor da conta exponencial por trechos
+reset role;
+select teste.afirmar(not exists (
+  select 1 from generate_series(-5, 120) o
+  where public.temporada_preco_base(o) <> (
+    select (round((exp(ln(a.p1) + (least(95, greatest(50, o)) - a.o1)::double precision / (a.o2 - a.o1) * (ln(a.p2) - ln(a.p1))) / 50000)::numeric) * 50000)::bigint
+    from (values (50, 900000::double precision, 55, 1500000::double precision), (55, 1500000, 70, 6000000), (70, 6000000, 80, 18000000),
+                 (80, 18000000, 88, 40000000), (88, 40000000, 92, 55000000), (92, 55000000, 95, 70000000)) as a(o1, p1, o2, p2)
+    where least(95, greatest(50, o)) between a.o1 and a.o2 order by a.o1 limit 1)),
+  'Curva do Preco Base em tabela igual a conta exponencial (OVR -5 a 120)');
+select teste.afirmar(public.temporada_preco_base(null) = 900000, 'Curva do Preco Base: OVR desconhecido vale o piso');

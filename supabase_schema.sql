@@ -2798,6 +2798,7 @@ declare
   v_m uuid;
   v_v uuid;
   v_criados integer := 0;
+  v_mapa integer[];
 begin
   select * into v_liga from public.ligas where id = p_liga for update;
   if v_liga.id is null then
@@ -2811,6 +2812,10 @@ begin
     update public.ligas set rodada_atual = greatest(rodada_atual, 1) where id = p_liga;
     return v_criados;
   end if;
+  -- Com as copas, a k-esima rodada das Series cai na rodada copas_rodada_da_liga do calendario: a conta sai uma
+  -- vez so por rodada (antes saia em cada jogo; teste de carga de 2026-12-28)
+  v_mapa := array(select case when public.copas_ativas(v_liga) then public.copas_rodada_da_liga(k, v_liga.formato) else k end
+                  from generate_series(1, 80) k order by k);
   foreach v_div in array array['A', 'B', 'C'] loop
     select array_agg(c.id order by public.temporada_chave_sorteio(c.vaga, v_liga.seed), c.vaga) into v_ids
     from public.clubes c where c.liga_id = p_liga and c.divisao = v_div;
@@ -2833,13 +2838,13 @@ begin
         -- Com as copas, a k-esima rodada das Series cai na rodada copas_rodada_da_liga do calendario
         insert into public.partidas (liga_id, temporada, rodada, divisao, mandante_id, visitante_id, seed)
         values (p_liga, v_liga.temporada_atual,
-                case when public.copas_ativas(v_liga) then public.copas_rodada_da_liga(v_r + 1, v_liga.formato) else v_r + 1 end, v_div, v_m, v_v,
+                v_mapa[v_r + 1], v_div, v_m, v_v,
                 abs(hashtext(v_liga.seed::text || ':' || v_liga.temporada_atual || ':' || v_div || ':' || (v_r + 1) || ':' || v_m::text)::bigint));
         v_criados := v_criados + 1;
         if v_returno then
           insert into public.partidas (liga_id, temporada, rodada, divisao, mandante_id, visitante_id, seed)
           values (p_liga, v_liga.temporada_atual,
-                  case when public.copas_ativas(v_liga) then public.copas_rodada_da_liga(v_r + 1 + v_turno, v_liga.formato) else v_r + 1 + v_turno end, v_div, v_v, v_m,
+                  v_mapa[v_r + 1 + v_turno], v_div, v_v, v_m,
                   abs(hashtext(v_liga.seed::text || ':' || v_liga.temporada_atual || ':' || v_div || ':' || (v_r + 1 + v_turno) || ':' || v_v::text)::bigint));
           v_criados := v_criados + 1;
         end if;
@@ -3710,12 +3715,13 @@ language sql
 immutable
 set search_path = public
 as $$
-  select (round((exp(ln(a.p1) + (least(95, greatest(50, p_ovr)) - a.o1)::double precision / (a.o2 - a.o1) * (ln(a.p2) - ln(a.p1))) / 50000)::numeric) * 50000)::bigint
-  from (values (50, 900000::double precision, 55, 1500000::double precision), (55, 1500000, 70, 6000000), (70, 6000000, 80, 18000000),
-               (80, 18000000, 88, 40000000), (88, 40000000, 92, 55000000), (92, 55000000, 95, 70000000)) as a(o1, p1, o2, p2)
-  where least(95, greatest(50, p_ovr)) between a.o1 and a.o2
-  order by a.o1
-  limit 1;
+  -- Curva exponencial por trechos (OVR 50 = 0,9M; 55 = 1,5M; 70 = 6M; 80 = 18M; 88 = 40M; 92 = 55M; 95 = 70M),
+  -- arredondada a $ 50 mil, ja calculada para cada OVR de 50 a 95 (teste de carga de 2026-12-28: a conta com
+  -- exp/ln rodava milhares de vezes ao fechar o Mercado; a tabela da o MESMO valor, conferido em teste_mercado.sql)
+  select (array[900000, 1000000, 1100000, 1200000, 1350000, 1500000, 1650000, 1800000, 2000000, 2150000, 2400000, 2600000,
+    2850000, 3150000, 3450000, 3800000, 4150000, 4550000, 5000000, 5450000, 6000000, 6700000, 7450000, 8350000, 9300000,
+    10400000, 11600000, 12950000, 14450000, 16150000, 18000000, 19900000, 22000000, 24300000, 26850000, 29650000, 32750000,
+    36200000, 40000000, 43300000, 46900000, 50800000, 55000000, 59600000, 64600000, 70000000]::bigint[])[least(95, greatest(50, p_ovr)) - 49];
 $$;
 
 -- Preco v2 dos jogadores (2026-12-27; precoJogador.ts faz a MESMA conta, toda em inteiros):
