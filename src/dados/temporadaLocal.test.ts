@@ -73,7 +73,8 @@ function jogarTemporada(b: BaseTemporadaLocal): void {
     if (pendentes.includes('FAB')) marcarProntoRodada(b, 'L', true, 'fabi')
     if (pendentes.includes('LAN')) marcarProntoRodada(b, 'L', true, 'lu')
     const sala = b.salasRodada?.find((x) => x.temporada === liga.temporadaAtual && x.rodada === rodada)
-    if (sala?.comecaEm) sala.comecaEm = Date.now() - 1
+    // 16 min depois do comeco: o criador grava pela Prancheta o jogo de quem esta pronto e nao jogou (folga de 15 min)
+    if (sala?.comecaEm) sala.comecaEm = Date.now() - 16 * 60_000
     for (const p of daRodada.filter(tecnico)) registrarPartida(b, p.id, resultado(p, todas()), 'fabi')
     concluirRodada(b, 'L', rodada, daRodada.filter((p) => !tecnico(p)).map((p) => ({ partidaId: p.id, resultado: resultado(p, todas()) })), 'fabi')
   }
@@ -185,7 +186,12 @@ describe('Sala da Rodada no modo local (Hora marcada para todos)', () => {
 
     // Rodada seguinte: a Lu some; depois de 1 minuto a Fabi (pronta) comeca sem ela
     const todas = b.partidas!.filter((p) => p.rodada === 1)
-    for (const p of todas.filter((x) => x.status !== 'encerrada' && [x.mandanteId, x.visitanteId].includes('LAN'))) registrarPartida(b, p.id, resultado(p, b.partidas!), 'fabi')
+    // A Lu esta na sala: so ela joga o proprio jogo; 15 min depois do comeco o criador grava por ela (auditoria OT-03)
+    const daLu = todas.filter((x) => x.status !== 'encerrada' && [x.mandanteId, x.visitanteId].includes('LAN'))
+    expect(() => registrarPartida(b, daLu[0].id, resultado(daLu[0], b.partidas!), 'fabi')).toThrow('Sala da Rodada')
+    vi.advanceTimersByTime(16 * 60_000)
+    for (const p of daLu) registrarPartida(b, p.id, resultado(p, b.partidas!), 'fabi')
+    expect((b.avisos ?? []).some((a) => a.clubeId === 'LAN' && a.tipo === 'jogo_por_voce')).toBe(true)
     const tecnico = (p: Partida) => ['FAB', 'LAN'].includes(p.mandanteId) || ['FAB', 'LAN'].includes(p.visitanteId)
     concluirRodada(b, 'L', 1, todas.filter((p) => !tecnico(p)).map((p) => ({ partidaId: p.id, resultado: resultado(p, b.partidas!) })), 'fabi')
     expect(sala().rodada).toBe(2)

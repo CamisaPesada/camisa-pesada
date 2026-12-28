@@ -19,9 +19,14 @@ function ler(clube: Clube): Prancheta {
   }
 }
 
-export function usePrancheta(clube: Clube): [Prancheta, (nova: Prancheta) => void] {
+/** O banco recusa mudar a prancheta com o classico da rodada ja rolando (auditoria OT-05). */
+const TRAVADA = /prancheta fica travada/i
+
+export function usePrancheta(clube: Clube): [Prancheta, (nova: Prancheta) => void, string | null] {
   const { repo } = useJogo()
   const [prancheta, setPrancheta] = useState<Prancheta>(() => ler(clube))
+  const [aviso, setAviso] = useState<string | null>(null)
+  const doBanco = clube.prancheta
   const pendenteRef = useRef<Prancheta | null>(null)
   const timerRef = useRef<number | null>(null)
   const clubeId = clube.id
@@ -31,8 +36,18 @@ export function usePrancheta(clube: Clube): [Prancheta, (nova: Prancheta) => voi
     pendenteRef.current = null
     timerRef.current = null
     // Sem conexao a prancheta continua no navegador; a proxima mudanca tenta de novo
-    if (nova) void repo.salvarPrancheta(clubeId, nova).catch(() => undefined)
-  }, [repo, clubeId])
+    if (nova)
+      void repo.salvarPrancheta(clubeId, nova).then(
+        () => setAviso(null),
+        (e: unknown) => {
+          const msg = e instanceof Error ? e.message : ''
+          if (!TRAVADA.test(msg)) return
+          // Volta para a que vale no jogo (a do banco), para a tela nao mentir
+          setAviso(msg)
+          setPrancheta(lerPrancheta(doBanco ?? null))
+        },
+      )
+  }, [repo, clubeId, doBanco])
 
   // Saindo da tela com mudanca pendente: manda na hora
   useEffect(
@@ -57,5 +72,5 @@ export function usePrancheta(clube: Clube): [Prancheta, (nova: Prancheta) => voi
     },
     [clubeId, enviar],
   )
-  return [prancheta, salvar]
+  return [prancheta, salvar, aviso]
 }

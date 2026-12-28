@@ -283,6 +283,10 @@ export const MSG_TEMPORADA = {
   foraDaRodada: 'Este jogo não é da rodada atual.',
   resultadoInvalido: 'Resultado inválido.',
   rodadaNaoComecou: 'A rodada ainda não começou: todos clicam em "Estou pronto" na Sala da Rodada.',
+  tecnicoNaSala: 'O técnico deste jogo está na Sala da Rodada: só ele joga o próprio jogo.',
+  rivalNaSala: 'Seu rival está na Sala da Rodada: joguem o clássico ao vivo.',
+  placaresNaoBateram: 'Os placares dos dois navegadores não bateram: o criador da liga grava este jogo pela Prancheta.',
+  pranchetaTravada: 'A rodada já começou: a prancheta fica travada até o clássico acabar. No jogo, mude o time pela Prancheta ao vivo.',
   soQuemJoga: 'Só quem joga nesta liga fecha a rodada.',
   semTemporada: 'A temporada não está em andamento.',
   rodadaFutura: 'Esta rodada ainda não começou.',
@@ -315,7 +319,8 @@ export const ESPERA_SALA_MS = 4000
 /** O criador pode comecar sem quem falta depois de 1 minuto de sala aberta. */
 export const ESPERA_SEM_QUEM_FALTA_MS = 60_000
 
-export const MAX_GOLS_NO_JOGO = 30
+/** Placar plausivel (auditoria OT-01; o motor nunca passa de ~9 gols por time). */
+export const MAX_GOLS_NO_JOGO = 12
 export const MAX_COMANDOS_NO_JOGO = 300
 export const MAX_PENALTIS = 40
 

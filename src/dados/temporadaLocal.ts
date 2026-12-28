@@ -9,7 +9,7 @@ import { lerTreino, treinarNaRodada } from '../lib/motor/planoDeJogo'
 import { folhaSalarial, premiacao, processarRodadaFinanceira, sobraDaIA } from '../lib/financas'
 import { completarElencosIA } from '../lib/mercado'
 import { negociosDaIA } from '../lib/mercadoIA'
-import { contratosNaViradaLocal, propostasIADaRodada, sincronizarContratos, type BaseContratosLocal } from './contratosLocal'
+import { avisarClube, contratosNaViradaLocal, propostasIADaRodada, sincronizarContratos, type BaseContratosLocal } from './contratosLocal'
 import { hashSeed } from '../lib/prng'
 import { calendarioDaTemporada } from '../lib/temporada/calendario'
 import { jogosDaProximaFaseCopa, jogosDosGrupos, podioDaCopa, sortearGrupos } from '../lib/copa'
@@ -150,18 +150,63 @@ export function registrarPartida(base: BaseTemporadaLocal, partidaId: string, r:
   const donoM = mandante?.donoId ?? null
   const donoV = visitante?.donoId ?? null
   if (!donoM && !donoV) throw new Error(MSG_TEMPORADA.jogoDaIA)
-  if (uid !== donoM && uid !== donoV && !(liga?.criadorId === uid && r.automatico)) throw new Error(MSG_TEMPORADA.soTecnicos)
+  const lado: 0 | 1 | null = uid === donoM ? 0 : uid === donoV ? 1 : null
+  if (lado === null && !(liga?.criadorId === uid && r.automatico)) throw new Error(MSG_TEMPORADA.soTecnicos)
   if (donoM && donoV && !r.automatico && !jogoFoiAoVivo(base, partidaId)) throw new Error(MSG_TEMPORADA.amigosPelaPrancheta)
   if (donoM && donoV && r.automatico && jogoAoVivoRolando(base, partidaId)) throw new Error(MSG_TEMPORADA.classicoRolando)
   if (p.status === 'encerrada') throw new Error(MSG_TEMPORADA.jaTerminou)
   if (!liga || liga.status !== 'temporada' || p.temporada !== liga.temporadaAtual || p.rodada !== liga.rodadaAtual) throw new Error(MSG_TEMPORADA.foraDaRodada)
-  if (!rodadaComecou(base, liga, Date.now())) throw new Error(MSG_TEMPORADA.rodadaNaoComecou)
+  const agora = Date.now()
+  if (!rodadaComecou(base, liga, agora)) throw new Error(MSG_TEMPORADA.rodadaNaoComecou)
   if (!resultadoValido(r) || (r.condicao !== undefined && !condicaoValida(r.condicao))) throw new Error(MSG_TEMPORADA.resultadoInvalido)
+  // Quem esta pronto na sala joga o proprio jogo (registrar_partida, auditoria OT-03/04)
+  const sala = salaDe(base, liga)
+  const pronto = (clubeId: string) => !!sala?.prontos.includes(clubeId)
+  const folga = !!sala && sala.comecaEm !== null && sala.comecaEm < agora - FOLGA_DO_PRONTO_MS
+  const vivo = base.aoVivo?.find((x) => x.partidaId === partidaId)
+  const conflito = vivo?.proposto?.lado === -1
+  if (lado === null && !conflito && !folga && ((donoM && pronto(p.mandanteId)) || (donoV && pronto(p.visitanteId)))) throw new Error(MSG_TEMPORADA.tecnicoNaSala)
+  if (lado !== null && r.automatico && donoM && donoV && !conflito && !folga && pronto(lado === 0 ? p.visitanteId : p.mandanteId)) throw new Error(MSG_TEMPORADA.rivalNaSala)
+  // Classico ao vivo: vale quando os dois navegadores mandam o mesmo placar
+  let ausenteOutro = false
+  if (donoM && donoV && !r.automatico && vivo && lado !== null) {
+    if (conflito) throw new Error(MSG_TEMPORADA.placaresNaoBateram)
+    const outro = lado === 0 ? 1 : 0
+    const chave = JSON.stringify([r.golsMandante, r.golsVisitante, r.penaltis ?? null])
+    ausenteOutro = vivo.ausentes[outro]
+    const prop = vivo.proposto
+    if (ausenteOutro) {
+      // o Auxiliar jogou pelo outro: vale sozinho
+    } else if (prop && prop.lado !== lado) {
+      if (prop.chave !== chave) {
+        vivo.proposto = { ...prop, lado: -1 }
+        return { ...p }
+      }
+    } else if (!(prop && prop.lado === lado && prop.em < agora - ESPERA_DO_PLACAR_MS && (vivo.sinal[outro] ?? 0) < agora - SEM_SINAL_DEPOIS_DO_FIM_MS)) {
+      vivo.proposto = { chave, lado, em: prop?.lado === lado ? prop.em : agora }
+      return { ...p }
+    }
+  }
   const pen = penaltisDoRegistro(p, daTemporada(base, liga), [r.golsMandante, r.golsVisitante], r.penaltis)
   if (!pen.ok) throw new Error(MSG_TEMPORADA.faltamPenaltis)
   gravarResultado(p, r, mandante, pen.penaltis)
+  // Quem nao estava ve no sininho
+  const avisar = (clubeId: string, como: string) =>
+    avisarClube(base, clubeId, 'jogo_por_voce', `Seu jogo da rodada ${p.rodada} foi gravado ${como}: ${mandante?.sigla ?? ''} ${p.golsMandante} x ${p.golsVisitante} ${visitante?.sigla ?? ''}.`)
+  if (lado === null) {
+    if (donoM) avisar(p.mandanteId, 'pelo criador da liga, pela Prancheta')
+    if (donoV) avisar(p.visitanteId, 'pelo criador da liga, pela Prancheta')
+  } else if (donoM && donoV && (r.automatico || ausenteOutro)) {
+    avisar(lado === 0 ? p.visitanteId : p.mandanteId, r.automatico ? 'pelo seu rival, pela Prancheta' : 'ao vivo, com o Auxiliar no seu lugar')
+  }
   return { ...p }
 }
+
+/** 15 min depois do comeco da rodada, o pronto que nao jogou conta como ausente (o criador joga por ele). */
+const FOLGA_DO_PRONTO_MS = 15 * 60_000
+/** Classico ao vivo: o placar sozinho vale se o outro sumiu (60 s esperando e 45 s sem sinal). */
+const ESPERA_DO_PLACAR_MS = 60_000
+const SEM_SINAL_DEPOIS_DO_FIM_MS = 45_000
 
 // ---------------------------------------------------------------- Sala da Rodada
 // (rodada_sala_abrir, marcar_pronto_rodada, comecar_rodada_sem_quem_falta e sala_da_rodada no banco)
@@ -188,6 +233,19 @@ function pendentesDaRodada(base: BaseTemporadaLocal, liga: Liga): string[] {
 }
 
 /** Sala sem registro (rodada aberta antes desta regra) conta como comecada. */
+/** salvar_prancheta: com a rodada comecada, o classico ainda aberto trava a Prancheta (auditoria OT-05). */
+export function pranchetaTravada(base: BaseTemporadaLocal, clubeId: string): boolean {
+  const clube = base.clubes.find((c) => c.id === clubeId)
+  const liga = clube ? base.ligas.find((l) => l.id === clube.ligaId) : undefined
+  if (!liga || liga.status !== 'temporada') return false
+  const dono = (id: string) => !!base.clubes.find((c) => c.id === id)?.donoId
+  const classico = (base.partidas ?? []).some(
+    (p) => p.ligaId === liga.id && p.temporada === liga.temporadaAtual && p.rodada === liga.rodadaAtual && p.status !== 'encerrada'
+      && (p.mandanteId === clubeId || p.visitanteId === clubeId) && dono(p.mandanteId) && dono(p.visitanteId),
+  )
+  return classico && rodadaComecou(base, liga, Date.now())
+}
+
 /** A rodada atual ja comecou (ao vivo entre amigos so entra depois disso). */
 export function rodadaJaComecou(base: BaseTemporadaLocal, liga: Liga): boolean {
   return rodadaComecou(base, liga, Date.now())

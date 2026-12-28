@@ -283,10 +283,12 @@ $$;
 grant usage on schema teste to authenticated;
 grant execute on function teste.placar_fim(public.partidas) to authenticated;
 -- O teste nao espera a contagem 3, 2, 1 da Sala da Rodada: adianta o relogio da sala atual.
+-- Adianta o relogio da sala 16 min: o criador grava pela Prancheta os jogos de quem esta pronto
+-- mas nao jogou (a folga de 15 min do registrar_partida), como no navegador quando alguem some
 create or replace function teste.liberar_rodada(p_liga uuid) returns void language sql security definer as $$
-  update public.rodadas_sala s set comeca_em = clock_timestamp() - interval '1 second'
+  update public.rodadas_sala s set comeca_em = clock_timestamp() - interval '16 minutes'
   from public.ligas l where l.id = p_liga and s.liga_id = l.id and s.temporada = l.temporada_atual
-    and s.rodada = l.rodada_atual and s.comeca_em > clock_timestamp() - interval '1 second';
+    and s.rodada = l.rodada_atual and s.comeca_em > clock_timestamp() - interval '16 minutes';
 $$;
 grant execute on function teste.liberar_rodada(uuid) to authenticated;
 

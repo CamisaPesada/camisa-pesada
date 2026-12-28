@@ -375,7 +375,8 @@ export function usePartidaAoVivo(
       let primeira = true
       while (sinc.current) {
         try {
-          r = await naFila(() => s.repo.aoVivoSincronizar(s.partidaId, [], primeira ? passo : null, passo))
+          // Sela em toda consulta (o banco ignora o repetido): se uma gravacao se perder, a proxima fecha a fronteira
+          r = await naFila(() => s.repo.aoVivoSincronizar(s.partidaId, [], passo, passo))
           if (primeira) {
             selado.current = Math.max(selado.current, passo)
             avisoRede.current?.avisar()

@@ -148,6 +148,7 @@ set role authenticated;
 select teste.como('00000000-0000-0000-0000-000000000071');
 select teste.esperar_erro($$select public.registrar_partida((select id from jogo where rodada = 1 and 'TIA' in (casa, fora)), '{"golsMandante": 2, "golsVisitante": 0, "gols": []}'::jsonb)$$, 'Resultado inválido');
 select teste.esperar_erro($$select public.registrar_partida((select id from jogo where rodada = 1 and 'TIA' in (casa, fora)), '{"golsMandante": 31, "golsVisitante": 0}'::jsonb)$$, 'Resultado inválido');
+select teste.esperar_erro($$select public.registrar_partida((select id from jogo where rodada = 1 and 'TIA' in (casa, fora)), '{"golsMandante": 13, "golsVisitante": 0}'::jsonb)$$, 'Resultado inválido');
 select teste.esperar_erro($$select public.registrar_partida((select id from jogo where rodada = 1 and 'TIA' in (casa, fora)), '{"golsMandante": 0, "golsVisitante": 0, "mvpNota": 11}'::jsonb)$$, 'Resultado inválido');
 select teste.como('00000000-0000-0000-0000-000000000073');
 select teste.esperar_erro($$select public.registrar_partida((select id from jogo where rodada = 1 and 'TIA' in (casa, fora)), '{"golsMandante": 0, "golsVisitante": 0}'::jsonb)$$, 'Só os técnicos');
@@ -185,11 +186,22 @@ select teste.esperar_erro($$select public.concluir_rodada(teste.liga('TMP234'), 
 select teste.esperar_erro($$select public.concluir_rodada(teste.liga('TMP234'), 1,
   jsonb_build_array(jsonb_build_object('partidaId', (select id from jogo where rodada = 1 and 'TEO' in (casa, fora)), 'resultado', '{"golsMandante": 0, "golsVisitante": 0}'::jsonb)))$$, 'Jogo de técnico');
 select teste.esperar_erro($$select public.concluir_rodada(teste.liga('TMP234'), 3, '[]'::jsonb)$$, 'ainda não começou');
--- O criador (Tia) joga pelo Teo, que nao apareceu: so pela Prancheta (automatico)
+-- O criador (Tia) joga pelo Teo so se ele nao esta na sala (auditoria OT-03): o Teo clicou em pronto
 select teste.como('00000000-0000-0000-0000-000000000071');
 select teste.esperar_erro($$select public.registrar_partida((select id from jogo where rodada = 1 and 'TEO' in (casa, fora)), '{"golsMandante": 0, "golsVisitante": 0}'::jsonb)$$, 'Só os técnicos');
+select teste.esperar_erro($$select public.registrar_partida((select id from jogo where rodada = 1 and 'TEO' in (casa, fora)), '{"golsMandante": 0, "golsVisitante": 0, "automatico": true}'::jsonb)$$, 'está na Sala da Rodada');
+-- 15 min depois do comeco o pronto que nao jogou conta como ausente: so pela Prancheta (automatico), com aviso no sininho dele
+reset role;
+update public.rodadas_sala set comeca_em = clock_timestamp() - interval '16 minutes' where liga_id = teste.liga('TMP234') and rodada = 1;
+set role authenticated;
+select teste.como('00000000-0000-0000-0000-000000000071');
 select public.registrar_partida((select id from jogo where rodada = 1 and 'TEO' in (casa, fora)), '{"golsMandante": 0, "golsVisitante": 0, "automatico": true}'::jsonb);
-select teste.afirmar((select automatico from public.partidas where id = (select id from jogo where rodada = 1 and 'TEO' in (casa, fora))), 'Jogo do Teo pela Prancheta');
+select teste.afirmar((select automatico and gravado_por = '00000000-0000-0000-0000-000000000071' from public.partidas where id = (select id from jogo where rodada = 1 and 'TEO' in (casa, fora))), 'Jogo do Teo pela Prancheta, gravado pela Tia');
+reset role;
+select teste.afirmar((select count(*) = 1 from public.avisos_clube where clube_id = teste.clube('TEO') and tipo = 'jogo_por_voce' and texto like '%pelo criador da liga%'), 'Teo ve no sininho que jogaram por ele');
+select teste.afirmar(not exists (select 1 from public.avisos_clube where clube_id = teste.clube('TIA') and tipo = 'jogo_por_voce'), 'A Tia jogou o proprio jogo: sem aviso');
+set role authenticated;
+select teste.como('00000000-0000-0000-0000-000000000071');
 -- Entrosamento: um jogador chega ao clube da Tia com a temporada andando (o gatilho conta)
 reset role;
 insert into public.jogadores (liga_id, nome, posicao, overall, potencial, idade, preco_base, salario, valor_mercado)

@@ -70,7 +70,8 @@ function jogarTemporada(b: BaseTemporadaLocal): number[] {
     const pendentes = salaDaRodada(b, 'L', 'duda')!.pendentes
     for (const c of b.clubes.filter((x) => x.donoId && pendentes.includes(x.id))) marcarProntoRodada(b, 'L', true, c.donoId)
     const sala = b.salasRodada?.find((x) => x.temporada === liga.temporadaAtual && x.rodada === rodada)
-    if (sala?.comecaEm) sala.comecaEm = Date.now() - 1
+    // 16 min depois do comeco: o criador grava pela Prancheta o jogo de quem esta pronto e nao jogou (folga de 15 min)
+    if (sala?.comecaEm) sala.comecaEm = Date.now() - 16 * 60_000
     for (const p of daRodada.filter(tecnico)) registrarPartida(b, p.id, resultado(p, todas()), 'duda')
     concluirRodada(b, 'L', rodada, daRodada.filter((p) => !tecnico(p)).map((p) => ({ partidaId: p.id, resultado: resultado(p, todas()) })), 'duda')
   }

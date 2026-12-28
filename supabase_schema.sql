@@ -7691,6 +7691,256 @@ begin
 end;
 $$;
 
+-- =====================================================================================
+-- 11t. CORRECOES DA AUDITORIA FINAL (2026-12-28; Fases 1 e 2 aprovadas pelo dono)
+-- =====================================================================================
+
+-- Placar plausivel (auditoria OT-01): no maximo 12 gols por time (antes 30; o motor nunca passa de ~9).
+create or replace function public.temporada_resultado_valido(p jsonb)
+returns boolean
+language sql
+immutable
+set search_path = public
+as $$
+  select jsonb_typeof(p) = 'object'
+    and octet_length(p::text) <= 40000
+    and jsonb_typeof(p -> 'golsMandante') = 'number' and jsonb_typeof(p -> 'golsVisitante') = 'number'
+    and (p ->> 'golsMandante')::numeric between 0 and 12 and (p ->> 'golsVisitante')::numeric = trunc((p ->> 'golsVisitante')::numeric)
+    and (p ->> 'golsVisitante')::numeric between 0 and 12 and (p ->> 'golsMandante')::numeric = trunc((p ->> 'golsMandante')::numeric)
+    and jsonb_typeof(coalesce(p -> 'gols', '[]'::jsonb)) = 'array'
+    and jsonb_array_length(coalesce(p -> 'gols', '[]'::jsonb)) = (p ->> 'golsMandante')::integer + (p ->> 'golsVisitante')::integer
+    and jsonb_typeof(coalesce(p -> 'comandos', '[]'::jsonb)) = 'array'
+    and jsonb_array_length(coalesce(p -> 'comandos', '[]'::jsonb)) <= 300
+    and public.condicao_valida(p -> 'condicao')
+    and (p -> 'mvpNota' is null or jsonb_typeof(p -> 'mvpNota') = 'null'
+         or (jsonb_typeof(p -> 'mvpNota') = 'number' and (p ->> 'mvpNota')::numeric between 0 and 10))
+    and (p -> 'penaltis' is null or jsonb_typeof(p -> 'penaltis') = 'null'
+         or (jsonb_typeof(p -> 'penaltis') = 'array' and jsonb_array_length(p -> 'penaltis') = 2
+             and jsonb_typeof(p -> 'penaltis' -> 0) = 'number' and jsonb_typeof(p -> 'penaltis' -> 1) = 'number'
+             and (p -> 'penaltis' ->> 0)::numeric between 0 and 40 and (p -> 'penaltis' ->> 0)::numeric = trunc((p -> 'penaltis' ->> 0)::numeric)
+             and (p -> 'penaltis' ->> 1)::numeric between 0 and 40 and (p -> 'penaltis' ->> 1)::numeric = trunc((p -> 'penaltis' ->> 1)::numeric)
+             and (p -> 'penaltis' ->> 0)::numeric <> (p -> 'penaltis' ->> 1)::numeric));
+$$;
+
+-- Quem gravou cada placar (auditoria OT-01) e o placar que o 1o navegador mandou no jogo ao vivo
+-- entre amigos, esperando o "de acordo" do outro (OT-04). proposto_lado = -1: os placares nao bateram.
+alter table public.partidas add column if not exists gravado_por uuid;
+alter table public.partidas_ao_vivo add column if not exists proposto jsonb;
+alter table public.partidas_ao_vivo add column if not exists proposto_lado smallint;
+alter table public.partidas_ao_vivo add column if not exists proposto_em timestamptz;
+
+-- Aviso no sininho quando alguem grava o jogo do tecnico sem ele (OT-03)
+alter table public.avisos_clube drop constraint if exists avisos_clube_tipo_valido;
+alter table public.avisos_clube add constraint avisos_clube_tipo_valido
+  check (tipo in ('contrato_saiu', 'contrato_ficou', 'multa', 'troca', 'proposta_ia', 'jogo_por_voce'));
+
+create or replace function public.clube_pronto_na_rodada(p_liga uuid, p_temporada integer, p_rodada integer, p_clube uuid)
+returns boolean
+language sql
+stable
+security definer
+set search_path = public
+as $$
+  select exists (select 1 from public.rodada_prontos r
+                 where r.liga_id = p_liga and r.temporada = p_temporada and r.rodada = p_rodada and r.clube_id = p_clube);
+$$;
+revoke all on function public.clube_pronto_na_rodada(uuid, integer, integer, uuid) from public, anon, authenticated;
+
+-- Prancheta travada no apito do classico (auditoria OT-05): com a rodada comecada, o rival ja le a
+-- Prancheta (preparos_do_jogo); mudar depois seria responder ao plano dele antes da bola rolar.
+-- Contra a IA continua livre. No jogo, as mudancas vao pela Prancheta ao vivo.
+create or replace function public.salvar_prancheta(p_clube uuid, p_prancheta jsonb)
+returns void
+language plpgsql
+security definer
+set search_path = public
+as $$
+begin
+  if auth.uid() is null then
+    raise exception 'Entre com seu apelido antes de mexer na prancheta.';
+  end if;
+  if p_prancheta is null or jsonb_typeof(p_prancheta) <> 'object' or octet_length(p_prancheta::text) > 8000 then
+    raise exception 'Prancheta inválida.';
+  end if;
+  if exists (
+    select 1 from public.partidas p
+    join public.ligas l on l.id = p.liga_id
+    join public.clubes m on m.id = p.mandante_id
+    join public.clubes v on v.id = p.visitante_id
+    where (p.mandante_id = p_clube or p.visitante_id = p_clube) and p.status <> 'encerrada'
+      and l.status = 'temporada' and p.temporada = l.temporada_atual and p.rodada = l.rodada_atual
+      and m.dono_id is not null and v.dono_id is not null
+      and public.rodada_comecou(p.liga_id, p.temporada, p.rodada)
+  ) then
+    raise exception 'A rodada já começou: a prancheta fica travada até o clássico acabar. No jogo, mude o time pela Prancheta ao vivo.';
+  end if;
+  update public.clubes set prancheta = p_prancheta where id = p_clube and dono_id = auth.uid();
+  if not found then
+    raise exception 'Só o técnico do clube mexe na prancheta.';
+  end if;
+end;
+$$;
+
+-- Avisa o tecnico que o jogo dele foi gravado sem ele (pelo criador, pelo rival ou com o Auxiliar)
+create or replace function public.avisar_jogo_por_voce(p_p public.partidas, p_clube uuid, p_como text)
+returns void
+language plpgsql
+security definer
+set search_path = public
+as $$
+declare
+  v_m text;
+  v_v text;
+begin
+  select sigla into v_m from public.clubes where id = p_p.mandante_id;
+  select sigla into v_v from public.clubes where id = p_p.visitante_id;
+  insert into public.avisos_clube (liga_id, clube_id, temporada, rodada, tipo, texto)
+  values (p_p.liga_id, p_clube, p_p.temporada, p_p.rodada, 'jogo_por_voce',
+          left(format('Seu jogo da rodada %s foi gravado %s: %s %s x %s %s.', p_p.rodada, p_como, v_m, p_p.gols_mandante, p_p.gols_visitante, v_v), 200));
+end;
+$$;
+revoke all on function public.avisar_jogo_por_voce(public.partidas, uuid, text) from public, anon, authenticated;
+
+-- Fim do jogo de um tecnico (revisao da auditoria, OT-01/03/04):
+-- * cada tecnico grava o proprio jogo; o criador grava pela Prancheta so o jogo de quem NAO clicou em
+--   "Estou pronto" na Sala da Rodada (ou 15 min depois do comeco, se o pronto sumiu), e o dono ve no sininho;
+-- * classico pela Prancheta: so com o rival fora da sala (os dois presentes jogam ao vivo), mesma folga;
+-- * classico ao vivo: vale quando os DOIS navegadores mandam o mesmo placar (o jogo e igual nos dois).
+--   O 1o espera; vale sozinho se o Auxiliar assumiu o outro ou se o outro sumiu (60 s esperando e 45 s
+--   sem sinal). Se os placares nao baterem, o criador da liga grava pela Prancheta.
+create or replace function public.registrar_partida(p_partida uuid, p_resultado jsonb)
+returns public.partidas
+language plpgsql
+security definer
+set search_path = public
+as $$
+declare
+  v_p public.partidas;
+  v_liga public.ligas;
+  v_dono_m uuid;
+  v_dono_v uuid;
+  v_ilum integer;
+  v_auto boolean;
+  v_pen smallint[];
+  v_lado smallint;
+  v_av public.partidas_ao_vivo;
+  v_conflito boolean;
+  v_folga boolean;
+  v_chave jsonb;
+  v_ausente_outro boolean := false;
+  v_sinal_outro timestamptz;
+begin
+  if auth.uid() is null then
+    raise exception 'Entre com seu apelido antes de jogar.';
+  end if;
+  select * into v_p from public.partidas where id = p_partida for update;
+  if v_p.id is null then
+    raise exception 'Jogo não encontrado.';
+  end if;
+  select * into v_liga from public.ligas where id = v_p.liga_id;
+  select dono_id, estadio_iluminacao into v_dono_m, v_ilum from public.clubes where id = v_p.mandante_id;
+  select dono_id into v_dono_v from public.clubes where id = v_p.visitante_id;
+  if v_dono_m is null and v_dono_v is null then
+    raise exception 'Jogo da IA: o placar sai quando a rodada fecha.';
+  end if;
+  v_auto := coalesce((p_resultado ->> 'automatico')::boolean, false);
+  v_lado := case when auth.uid() = v_dono_m then 0 when auth.uid() = v_dono_v then 1 end;
+  if v_lado is null and not (public.eh_criador_liga(v_p.liga_id) and v_auto) then
+    raise exception 'Só os técnicos do jogo registram o resultado.';
+  end if;
+  if v_dono_m is not null and v_dono_v is not null and not v_auto
+     and not exists (select 1 from public.partidas_ao_vivo where partida_id = p_partida) then
+    raise exception 'Jogo entre amigos é ao vivo (os dois entram em campo) ou pela Prancheta.';
+  end if;
+  -- "So ver o resultado" nao atropela o classico que esta rolando ao vivo (sinal nos ultimos 45 s)
+  if v_dono_m is not null and v_dono_v is not null and v_auto
+     and exists (select 1 from public.partidas_ao_vivo a where a.partida_id = p_partida
+                 and greatest(coalesce(a.sinal_mandante, '-infinity'), coalesce(a.sinal_visitante, '-infinity')) > clock_timestamp() - interval '45 seconds') then
+    raise exception 'O clássico está rolando ao vivo agora: espere os técnicos terminarem.';
+  end if;
+  if v_p.status = 'encerrada' then
+    raise exception 'Este jogo já terminou.';
+  end if;
+  if v_liga.status <> 'temporada' or v_p.temporada <> v_liga.temporada_atual or v_p.rodada <> v_liga.rodada_atual then
+    raise exception 'Este jogo não é da rodada atual.';
+  end if;
+  if not public.rodada_comecou(v_p.liga_id, v_p.temporada, v_p.rodada) then
+    raise exception 'A rodada ainda não começou: todos clicam em "Estou pronto" na Sala da Rodada.';
+  end if;
+  if not public.temporada_resultado_valido(p_resultado) then
+    raise exception 'Resultado inválido.';
+  end if;
+  select * into v_av from public.partidas_ao_vivo where partida_id = p_partida for update;
+  v_conflito := v_av.partida_id is not null and v_av.proposto_lado = -1;
+  -- Folga: 15 min depois do comeco da rodada quem esta pronto e nao jogou conta como ausente
+  v_folga := exists (select 1 from public.rodadas_sala s where s.liga_id = v_p.liga_id and s.temporada = v_p.temporada and s.rodada = v_p.rodada
+                     and s.comeca_em is not null and s.comeca_em < clock_timestamp() - interval '15 minutes');
+  if v_lado is null and not v_conflito and not v_folga
+     and ((v_dono_m is not null and public.clube_pronto_na_rodada(v_p.liga_id, v_p.temporada, v_p.rodada, v_p.mandante_id))
+          or (v_dono_v is not null and public.clube_pronto_na_rodada(v_p.liga_id, v_p.temporada, v_p.rodada, v_p.visitante_id))) then
+    raise exception 'O técnico deste jogo está na Sala da Rodada: só ele joga o próprio jogo.';
+  end if;
+  if v_lado is not null and v_auto and v_dono_m is not null and v_dono_v is not null and not v_conflito and not v_folga
+     and public.clube_pronto_na_rodada(v_p.liga_id, v_p.temporada, v_p.rodada, case when v_lado = 0 then v_p.visitante_id else v_p.mandante_id end) then
+    raise exception 'Seu rival está na Sala da Rodada: joguem o clássico ao vivo.';
+  end if;
+  -- Classico ao vivo: os dois navegadores precisam concordar no placar
+  if v_dono_m is not null and v_dono_v is not null and not v_auto then
+    if v_conflito then
+      raise exception 'Os placares dos dois navegadores não bateram: o criador da liga grava este jogo pela Prancheta.';
+    end if;
+    v_chave := jsonb_build_object('m', (p_resultado ->> 'golsMandante')::integer, 'v', (p_resultado ->> 'golsVisitante')::integer,
+                                  'pen', coalesce(p_resultado -> 'penaltis', 'null'::jsonb));
+    v_ausente_outro := case when v_lado = 0 then v_av.ausente_visitante else v_av.ausente_mandante end;
+    v_sinal_outro := case when v_lado = 0 then v_av.sinal_visitante else v_av.sinal_mandante end;
+    if v_ausente_outro then
+      null;
+    elsif v_av.proposto is not null and v_av.proposto_lado <> v_lado then
+      if v_av.proposto <> v_chave then
+        update public.partidas_ao_vivo set proposto_lado = -1 where partida_id = p_partida;
+        return v_p;
+      end if;
+    elsif not (v_av.proposto is not null and v_av.proposto_lado = v_lado
+               and v_av.proposto_em < clock_timestamp() - interval '60 seconds'
+               and coalesce(v_sinal_outro, '-infinity') < clock_timestamp() - interval '45 seconds') then
+      update public.partidas_ao_vivo set
+        proposto = v_chave,
+        proposto_em = case when proposto_lado = v_lado then proposto_em else clock_timestamp() end,
+        proposto_lado = v_lado
+      where partida_id = p_partida;
+      return v_p;
+    end if;
+  end if;
+  v_pen := public.temporada_penaltis(v_p, p_resultado);
+  update public.partidas set
+    status = 'encerrada',
+    gols_mandante = (p_resultado ->> 'golsMandante')::smallint,
+    gols_visitante = (p_resultado ->> 'golsVisitante')::smallint,
+    penaltis_mandante = v_pen[1],
+    penaltis_visitante = v_pen[2],
+    eventos = coalesce(p_resultado -> 'gols', '[]'::jsonb),
+    comandos = coalesce(p_resultado -> 'comandos', '[]'::jsonb),
+    condicao = case when jsonb_typeof(p_resultado -> 'condicao') = 'array' then p_resultado -> 'condicao' end,
+    automatico = v_auto,
+    noturno = coalesce((p_resultado ->> 'noturno')::boolean, false) and v_ilum >= 2,
+    mvp_nome = left(p_resultado ->> 'mvpNome', 60),
+    mvp_nota = (p_resultado ->> 'mvpNota')::numeric(3, 1),
+    gravado_por = auth.uid(),
+    jogada_em = now()
+  where id = p_partida
+  returning * into v_p;
+  -- Quem nao estava ve no sininho
+  if v_lado is null then
+    if v_dono_m is not null then perform public.avisar_jogo_por_voce(v_p, v_p.mandante_id, 'pelo criador da liga, pela Prancheta'); end if;
+    if v_dono_v is not null then perform public.avisar_jogo_por_voce(v_p, v_p.visitante_id, 'pelo criador da liga, pela Prancheta'); end if;
+  elsif v_dono_m is not null and v_dono_v is not null and (v_auto or v_ausente_outro) then
+    perform public.avisar_jogo_por_voce(v_p, case when v_lado = 0 then v_p.visitante_id else v_p.mandante_id end,
+                                        case when v_auto then 'pelo seu rival, pela Prancheta' else 'ao vivo, com o Auxiliar no seu lugar' end);
+  end if;
+  return v_p;
+end;
+$$;
+
 -- O Supabase (PostgREST) guarda a lista de tabelas e funcoes em memoria: avisa para ler de novo,
 -- senao a funcao nova fica "nao encontrada" pelo site ate a proxima recarga (bug de 2026-12-23)
 notify pgrst, 'reload schema';

@@ -221,7 +221,7 @@ interface AvisoCondicao {
 }
 
 function Conteudo({ clube, elencoBase, avisos, semVirada }: { clube: Clube; elencoBase: readonly JogadorPartida[]; avisos: readonly AvisoCondicao[]; semVirada: boolean }) {
-  const [prancheta, salvar] = usePrancheta(clube)
+  const [prancheta, salvar, travada] = usePrancheta(clube)
   const [plano, setPlano] = useState(0)
   const [selecionado, setSelecionado] = useState<string | null>(null)
   const [troca, setTroca] = useState<{ sai: string; entra: string } | null>(null)
@@ -304,6 +304,11 @@ function Conteudo({ clube, elencoBase, avisos, semVirada }: { clube: Clube; elen
 
   return (
     <div className="space-y-4">
+      {travada && (
+        <p role="alert" className="border-4 border-sombra bg-papel px-3 py-2 font-texto text-[14px] font-bold text-perigo-escuro">
+          {travada}
+        </p>
+      )}
       {troca && jogadorSai && jogadorEntra && vagaDaTroca && idsComTroca && (
         <CompararTroca
           sai={jogadorSai}
@@ -488,7 +493,7 @@ export function TelaPrancheta({ ligaId }: { ligaId: string }) {
           </button>
           <MarcaJogo className="hidden md:flex" />
           <h1 className="titulo-pixel text-[34px] text-ouro">Prancheta Tática — {clube.sigla}</h1>
-          <span className="font-texto text-[12px] text-apagado">Tudo salvo na hora neste navegador.</span>
+          <span className="font-texto text-[12px] text-apagado">Tudo salvo na hora, para qualquer aparelho.</span>
           <button type="button" className="botao-pixel verde ml-auto" onClick={() => navegar({ tela: 'sede', ligaId, aba: 'time' })}>
             <Play size={14} strokeWidth={3} /> Testar num amistoso
           </button>

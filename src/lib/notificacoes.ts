@@ -47,6 +47,7 @@ const TIPO_DO_AVISO: Readonly<Record<AvisoClube['tipo'], TipoNotificacao>> = {
   multa: 'multa',
   troca: 'troca',
   proposta_ia: 'proposta_ia',
+  jogo_por_voce: 'jogo',
 }
 
 const TITULO_DO_AVISO: Readonly<Record<AvisoClube['tipo'], string>> = {
@@ -55,6 +56,7 @@ const TITULO_DO_AVISO: Readonly<Record<AvisoClube['tipo'], string>> = {
   multa: 'Multa rescisória',
   troca: 'Troca respondida',
   proposta_ia: 'Proposta da IA',
+  jogo_por_voce: 'Jogo gravado sem você',
 }
 
 export function montarNotificacoes(e: EntradaNotificacoes): Notificacao[] {
