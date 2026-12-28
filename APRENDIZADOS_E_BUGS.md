@@ -835,3 +835,8 @@
 * Sintoma: na foto da Sede, a barra "Efeitos ativos" mostrava espaco vazio antes do primeiro chip visivel.
 * Causa Raiz: os chips usavam `aparecer-devagar` (espera 900 ms invisivel, mas ocupa o lugar).
 * Regra Preventiva: lista que entra na tela usa `entrar-devagar` com atraso curto por item (60 ms), nunca um atraso longo igual para todos.
+
+### [2026-12-28] - Caramelo correndo rapido no jogo da liga
+* Sintoma: no jogo oficial (duracao da liga) o show do Cachorro Caramelo passava acelerado, no ritmo do lance quente (~2,5x numa liga de 3 min), e o dono nao conseguia ver a animacao.
+* Causa Raiz: o show especial so forcava o 1x no amistoso; na liga ele entrava como passo "quente" e seguia o ritmo calculado para fechar a duracao.
+* Regra Preventiva: momento que o dono pediu para ver "no ritmo de gente" (show do Caramelo, apagao, festa) passa a 1x em TODOS os modos; o tempo dele conta no relogio da liga e o resto compensa, mas fica fora da media do lance quente (como o replay).

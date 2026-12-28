@@ -599,6 +599,11 @@ body {
   display: inline-flex;
   animation: subir-numero 480ms steps(6) 400ms both;
 }
+/* Placa de madeira (titulo do vestiario): tabuas na vertical com frestas escuras, igual nos dois modos */
+.placa-madeira {
+  background: repeating-linear-gradient(90deg, #8a5a30 0 22px, #7a4f28 22px 24px);
+  color: var(--color-papel);
+}
 /* Balao de fala de RPG (Eurico, capitao, dirigente): borda de pixel com o rabinho na esquerda */
 .balao-pixel {
   position: relative;

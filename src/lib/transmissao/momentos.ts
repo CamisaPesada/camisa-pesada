@@ -16,8 +16,9 @@ export type Momento = 'quente' | 'resto'
 
 /**
  * Show de evento especial no passo (cachorro caramelo, apagao, festa): pedido do dono em 2026-12-28, "ele e
- * um dos destaques... que a gente veja a animacao, que seja um momento ali no jogo". Passa no 1x sempre,
- * tambem no amistoso nas velocidades 2x e 4x (o Turbo continua Turbo).
+ * um dos destaques... que a gente veja a animacao, que seja um momento ali no jogo". Passa no 1x sempre:
+ * na liga (o tempo do show conta no relogio e o resto do jogo compensa; correcao de 2026-12-28) e no amistoso
+ * nas velocidades 2x e 4x (o Turbo continua Turbo).
  */
 export const temShowEspecial = (roteiro: readonly Acao[]): boolean => roteiro.some((a) => a.a === 'pausa')
 
