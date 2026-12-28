@@ -1,0 +1,44 @@
+# Teste de carga com 6 tecnicos ao mesmo tempo (pedido do dono em 2026-12-28): roda testes/carga no banco de
+# TESTE (o mesmo da Previa), nunca no de Producao. O endereco e a chave publica vem da Vercel pelo segredo
+# VERCEL_TOKEN, como na automacao "Supabase acordado". Roda pelo botao "Run workflow" ou a cada envio ao ramo
+# claude/teste-carga. O resultado (tempo de cada passo) fica no resumo da execucao.
+name: Teste de carga (6 tecnicos)
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [claude/teste-carga]
+
+permissions:
+  contents: read
+
+jobs:
+  carga:
+    name: 6 tecnicos no banco de TESTE
+    runs-on: ubuntu-latest
+    timeout-minutes: 50
+    env:
+      VERCEL_TOKEN: ${{ secrets.VERCEL_TOKEN }}
+      VERCEL_TELEMETRY_DISABLED: '1'
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version-file: .nvmrc
+          cache: npm
+      - run: npm ci
+      - run: npm install --global vercel@69.1.0
+      - name: Baixar o endereco e a chave publica do banco de TESTE
+        run: |
+          vercel link --yes --project camisa-pesada --token "$VERCEL_TOKEN" > /dev/null
+          vercel env pull .env.carga --yes --environment=preview --token "$VERCEL_TOKEN" > /dev/null
+      - name: 6 tecnicos jogando juntos
+        run: |
+          set -a; . ./.env.carga; set +a
+          if [ -z "${VITE_SUPABASE_URL:-}" ] || [ -z "${VITE_SUPABASE_ANON_KEY:-}" ]; then
+            echo "::error::A Previa (banco de TESTE) esta sem as chaves do Supabase na Vercel."
+            exit 1
+          fi
+          echo "::add-mask::$VITE_SUPABASE_URL"
+          echo "::add-mask::$VITE_SUPABASE_ANON_KEY"
+          npx vitest run -c testes/carga/vitest.config.ts
