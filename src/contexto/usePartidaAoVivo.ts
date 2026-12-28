@@ -13,7 +13,8 @@ import type { Repositorio } from '../dados/repositorio'
 import type { Acao, Comando, ContextoPartida, Evento, Lado, TimePartida } from '../lib/motor/tipos'
 import { Transmissao, type EstadoDosTimes, type Fotografia, type InfoJogador, type QuadroTransmissao } from '../lib/transmissao/coreografia'
 import { MediaDePosicoes } from '../lib/transmissao/radar'
-import { minutosPorPassoDoJogo, RITMO_DA_LIGA, ritmoDaLiga, type RelogioDaLiga } from '../lib/duracaoPartida'
+import { minutosPorPassoDoJogo, type RelogioDaLiga } from '../lib/duracaoPartida'
+import { MOMENTOS, momentoDoRoteiro, ritmosDosMomentos, suavizarRitmo, temShowEspecial, type Momento, type RitmosDosMomentos } from '../lib/transmissao/momentos'
 import { gritoDoComando } from '../lib/transmissao/grito'
 
 /** Multiplicador do tempo da transmissao (0 = pausado). Turbo (16x) e para quem so quer o resultado. */
@@ -136,6 +137,8 @@ export interface PartidaAoVivo {
   sincronia: EstadoDaSincronia | null
   /** Jogo oficial com a duracao da liga: o ritmo e calculado (so Pausar muda alguma coisa). */
   ritmoDaLiga: boolean
+  /** Na duracao da liga: o passo na tela e um lance quente (camera de TV) ou o resto (bolinhas). */
+  momento: Momento | null
 }
 
 /**
@@ -219,13 +222,21 @@ export function usePartidaAoVivo(
   const [relogioInicial] = useState(() => {
     if (duracaoSeg === null) return null
     const e = inicial.motor.estado()
-    const jogados = Math.min(RITMO_DA_LIGA.minutosDoJogo, e.minuto + e.acrescimo)
-    const r: RelogioDaLiga = { alvo: duracaoSeg, decorrido: (duracaoSeg * jogados) / RITMO_DA_LIGA.minutosDoJogo, animacao1x: jogados * RITMO_DA_LIGA.segundos1xPorMinuto }
-    return { relogio: r, jogados, ritmo: ritmoDaLiga(r, jogados) }
+    const jogados = Math.min(MOMENTOS.minutosDoJogo, e.minuto + e.acrescimo)
+    const r: RelogioDaLiga = { alvo: duracaoSeg, decorrido: (duracaoSeg * jogados) / MOMENTOS.minutosDoJogo }
+    const quente1x = jogados * MOMENTOS.quentePorMinuto
+    const resto1x = jogados * MOMENTOS.restoPorMinuto
+    return { relogio: r, jogados, quente1x, resto1x, ritmos: ritmosDosMomentos({ alvo: r.alvo, decorrido: r.decorrido, quente1x, resto1x }, jogados) }
   })
   const relogio = useRef<RelogioDaLiga | null>(relogioInicial?.relogio ?? null)
   const minutosJogados = useRef(relogioInicial?.jogados ?? 0)
-  const ritmoAtual = useRef(relogioInicial?.ritmo ?? 1)
+  // Transmissao por momentos (momentos.ts): lance quente no ritmo de gente, o resto adiantado nas bolinhas
+  const animado1x = useRef({ quente: relogioInicial?.quente1x ?? 0, resto: relogioInicial?.resto1x ?? 0 })
+  const ritmos = useRef<RitmosDosMomentos>(relogioInicial?.ritmos ?? { quente: 1, resto: 1 })
+  const momentoRef = useRef<Momento>('resto')
+  const [momento, setMomento] = useState<Momento>('resto')
+  const ritmoNaTela = useRef(0)
+  const showEspecial = useRef(false)
   // Numeros de antes do lance: enquanto a animacao nao chega no fim, o painel e o Stats nao contam o futuro
   const [antes, setAntes] = useState<NumerosDoJogo | null>(null)
   const desenhoRef = useRef<((q: QuadroTransmissao, dt: number) => void) | null>(null)
@@ -299,10 +310,17 @@ export function usePartidaAoVivo(
       const depois = m.estado()
       const andou = Math.max(1, depois.minuto + depois.acrescimo - (antesDoPasso.minuto + antesDoPasso.acrescimo))
       if (faseAntes === 'primeiro_tempo' || faseAntes === 'segundo_tempo') minutosJogados.current += andou
-      ritmoAtual.current = ritmoDaLiga(relogio.current, minutosJogados.current)
     }
     const estado = estadoDosTimes(m)
     const roteiro = m.roteiro()
+    showEspecial.current = temShowEspecial(roteiro)
+    if (relogio.current) {
+      const r = relogio.current
+      ritmos.current = ritmosDosMomentos({ alvo: r.alvo, decorrido: r.decorrido, quente1x: animado1x.current.quente, resto1x: animado1x.current.resto }, minutosJogados.current)
+      const agora = momentoDoRoteiro(roteiro)
+      momentoRef.current = agora
+      setMomento(agora)
+    }
     tv.carregar(roteiro, estado)
     const notaveis = novos.filter((e) => e.tipo === 'gol' || e.tipo === 'trave' || e.tipo === 'defesa')
     if (notaveis.length > 0) {
@@ -538,17 +556,20 @@ export function usePartidaAoVivo(
       const rel = relogio.current
       const fase = rel ? m.estado().fase : null
       const noRelogio = rel !== null && (fase === 'primeiro_tempo' || fase === 'segundo_tempo')
-      const ritmoLiga = noRelogio ? ritmoAtual.current : 2
+      // Troca de momento sem tranco: o ritmo da tela chega no novo aos poucos (~0,45 s)
+      const alvoLiga = noRelogio ? ritmos.current[momentoRef.current] : 2
+      ritmoNaTela.current = suavizarRitmo(ritmoNaTela.current, alvoLiga, real)
+      const ritmoLiga = ritmoNaTela.current
       const ritmo = rel
         ? repetindo
-          ? RITMO_DA_LIGA.ritmoDoReplay
+          ? MOMENTOS.ritmoDoReplay
           : v.velocidade === 0 ? 0 : ritmoLiga
-        : repetindo ? Math.max(1, v.velocidade) : v.velocidade
+        : repetindo ? Math.max(1, v.velocidade) : showEspecial.current && v.velocidade > 1 && v.velocidade < 16 ? 1 : v.velocidade
       const parado = ritmo === 0 || v.congelado
       // So conta no relogio o tempo com a bola rolando na tela (ou o replay)
       if (rel && noRelogio && !parado && (repetindo || !tv.terminou())) {
         rel.decorrido += real
-        if (!repetindo) rel.animacao1x += real * ritmo
+        if (!repetindo) animado1x.current[momentoRef.current] += real * ritmo
       }
       let resta = parado ? 0 : real * ritmo
       while (resta > 1e-6) {
@@ -619,7 +640,7 @@ export function usePartidaAoVivo(
     [aoVivo],
   )
   const estadoDaSincronia: EstadoDaSincronia | null = sincronia ? { ...estadoSinc, voltarAoComando } : null
-  return { numeros, motor, versao, velocidade, mudarVelocidade: setVelocidade, comandar, avancar, ultimos, revelados, emLance, emReplay, replay, temReplay, tv, desenhoRef, posicoes, comandos, sincronia: estadoDaSincronia, ritmoDaLiga: duracaoSeg !== null }
+  return { numeros, motor, versao, velocidade, mudarVelocidade: setVelocidade, comandar, avancar, ultimos, revelados, emLance, emReplay, replay, temReplay, tv, desenhoRef, posicoes, comandos, sincronia: estadoDaSincronia, ritmoDaLiga: duracaoSeg !== null, momento: duracaoSeg !== null ? momento : null }
 }
 
 /** Versao do jogo deste navegador (os dois tecnicos precisam da mesma para o jogo ser igual). */

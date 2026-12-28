@@ -95,17 +95,25 @@ test('prancheta tática e amistoso ao vivo até o pós-jogo (com pênaltis se em
   await transmissaoNoAr(page)
   await expect(page.getByRole('region', { name: 'Narração' })).toContainText(/Rola a bola|começa o jogo/)
   await captura(page, 'ao-vivo')
-  // Radar no canto da transmissao (liga e desliga) e posicao media no Stats ao Vivo
+  // Radar no canto da transmissao (liga e desliga) e posicao media na aba Stats & Zonas
   const radar = page.locator('[data-radar]')
   await expect(radar).toBeVisible()
   await page.getByRole('group', { name: 'Câmera' }).getByRole('button', { name: 'Radar' }).click()
   await expect(radar).toHaveCount(0)
   await page.getByRole('group', { name: 'Câmera' }).getByRole('button', { name: 'Radar' }).click()
   await expect(radar).toBeVisible()
+  // Painel ao lado do campo em abas: o botao Stats ao Vivo abre a aba Stats & Zonas (numeros e Raio-X)
+  const painel = page.getByRole('tablist', { name: 'Painel do jogo' })
   await page.getByRole('button', { name: /Stats ao Vivo/ }).click()
+  await expect(painel.getByRole('tab', { name: 'Stats & Zonas' })).toHaveAttribute('aria-selected', 'true')
   await expect(page.getByRole('img', { name: /Radar de posicionamento/ })).toBeVisible()
-  await page.keyboard.press('Escape')
+  const statsVivo = page.getByRole('region', { name: 'Stats ao Vivo' })
+  for (const bloco of ['Ataque por corredor', 'Funil da construção', 'Duelos', 'Perigo e goleiro']) await expect(statsVivo.getByRole('region', { name: bloco })).toBeVisible()
+  await expect(statsVivo).toContainText('Grandes chances')
+  await captura(page, 'ao-vivo-stats-zonas')
+  await painel.getByRole('tab', { name: 'Narração' }).click()
   await expect(page.getByRole('img', { name: /Radar de posicionamento/ })).toHaveCount(0)
+  await expect(page.getByRole('region', { name: 'Narração' })).toBeVisible()
   // Laboratorio (so na Previa/Modo Local): forca o visual de cada Evento Especial por cima da transmissao
   await page.getByRole('group', { name: 'Velocidade' }).getByRole('button', { name: '1x' }).click()
   await page.getByText('Laboratório da Transmissão (teste)').click()
@@ -126,7 +134,8 @@ test('prancheta tática e amistoso ao vivo até o pós-jogo (com pênaltis se em
   await page.getByText('Laboratório da Transmissão (teste)').click()
   await page.getByRole('group', { name: 'Velocidade' }).getByRole('button', { name: 'Turbo' }).click()
 
-  // Prancheta ao vivo (so para este jogo): troca de posicao entre dois titulares
+  // Prancheta ao vivo (so para este jogo): troca de posicao entre dois titulares (aba Em campo do painel)
+  await painel.getByRole('tab', { name: 'Em campo' }).click()
   await page.getByRole('button', { name: /Prancheta ao vivo/ }).click()
   const prancheta = page.getByRole('dialog', { name: 'Prancheta ao vivo' })
   // Campinho: arrasta um reserva ate uma vaga, a mudanca fica preparada e so vale ao confirmar
@@ -160,8 +169,10 @@ test('prancheta tática e amistoso ao vivo até o pós-jogo (com pênaltis se em
   await expect(prancheta.getByRole('region', { name: 'Capitão e batedores ao vivo' })).toBeVisible()
   await prancheta.getByRole('button', { name: /Voltar ao jogo/ }).click()
   await expect(prancheta).toHaveCount(0)
+  await painel.getByRole('tab', { name: 'Narração' }).click()
   await expect(page.getByRole('region', { name: 'Narração' })).toContainText(/vai para/, { timeout: 15_000 })
   await expect(page.getByRole('region', { name: 'Narração' })).toContainText(/de perto, chegando junto/)
+  await painel.getByRole('tab', { name: 'Em campo' }).click()
 
   // Carta de grito e postura ao vivo
   await page.getByRole('group', { name: 'Postura ao vivo' }).getByRole('button', { name: 'Defensivo' }).click()
@@ -340,6 +351,8 @@ test('Laboratório: Forma A (o padrão), ritmo antigo para comparar e a duraçã
   await page.getByRole('button', { name: /Apito inicial/ }).click()
   await transmissaoNoAr(page)
   await expect(page.getByText(/Liga • 3 min/).first()).toBeVisible()
+  // Transmissao por momentos: na duracao da liga a camera comeca na Automatica (TV no lance quente, bolinhas no resto)
+  await expect(page.getByRole('group', { name: 'Câmera' }).getByRole('button', { name: 'Automática' })).toHaveAttribute('aria-pressed', 'true')
   // O jogo anda: em ~40 s de uma liga de 3 min passam uns 20 minutos de jogo
   await expect(page.getByText(/^(1[5-9]|[2-4]\d)'/).first()).toBeVisible({ timeout: 90_000 })
   expect(erros).toEqual([])

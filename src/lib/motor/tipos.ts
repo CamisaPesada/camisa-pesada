@@ -302,6 +302,36 @@ export interface Estatisticas {
   desarmes: number
   /** Passes certos na construcao (aproximado por jogada). */
   passes: number
+  // Raio-X (pedido do dono em 2026-12-28, aba Stats & Zonas): so contagem, nada aqui muda o resultado.
+  /** Chutes com xG de 0,30 ou mais (e penaltis). */
+  grandesChances: number
+  /** Defesas do goleiro deste time. */
+  defesas: number
+  /** Ataque por corredor (esquerda, centro, direita do time): jogadas que chegaram ao ultimo terco / tentadas, e o xG. */
+  corredores: [Corredor, Corredor, Corredor]
+  /** Funil da construcao: quantas jogadas passaram de cada fase (os duelos do motor). */
+  funil: { saida: Tentativas; meio: Tentativas; criacao: Tentativas; contra: Tentativas }
+  dribles: Tentativas
+  enfiadas: Tentativas
+  /** Cruzamentos tentados / que viraram cabeceio. */
+  cruzamentos: Tentativas
+  /** Bolas perdidas na saida de bola, perto do proprio gol. */
+  perdasPerigosas: number
+  /** Bolas nas costas da defesa: enfiada, contra-ataque ou lancamento que passou. */
+  infiltracoes: number
+  /** De onde saiu o xG. */
+  xgOrigem: { posicional: number; transicao: number; bolaParada: number }
+  /** Chance de gol dos chutes no alvo que este time sofreu (o "PSxG"): menos os gols sofridos = gols evitados pelo goleiro. */
+  psxgSofrido: number
+}
+
+export interface Tentativas {
+  tentativas: number
+  acertos: number
+}
+
+export interface Corredor extends Tentativas {
+  xg: number
 }
 
 export interface DesempenhoJogador {

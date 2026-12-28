@@ -214,6 +214,12 @@ export class CenaTransmissao {
   private redeBalanca = 0
   private ultimaBolaNaRede = false
   private escalaBoneco = 1
+  /**
+   * Visao Tatica em bolinhas (pedido do dono em 2026-12-28): 0 = bonecos, 1 = bolinhas nas cores do time.
+   * Anda aos poucos (~0,4 s de relogio) para a troca de camera nao dar tranco.
+   */
+  private bolinhas = 0
+  private relogioDaTroca = 0
   private relogioTorcida = 0
   private quadroTorcida = 0
   private tempo = 0
@@ -640,7 +646,8 @@ export class CenaTransmissao {
   private criarBoneco(u: Uniforme, ap: Aparencia, goleiro: boolean): Boneco {
     const tex = criarTexturaPixel(atlasDoBoneco(u, ap))
     tex.repeat.set(1 / (QUADROS * 2), 1)
-    const mat = new SpriteMaterial({ map: tex, alphaTest: 0.5, color: this.luz.boneco.clone() })
+    // transparent: a Visao Tatica apaga o boneco aos poucos enquanto a bolinha aparece
+    const mat = new SpriteMaterial({ map: tex, alphaTest: 0.5, transparent: true, color: this.luz.boneco.clone() })
     const sprite = new Sprite(mat)
     sprite.center.set(0.5, 1.5 / ALTURA_BONECO)
     sprite.scale.set(LARGURA_SPRITE, ALTURA_SPRITE, 1)
@@ -697,7 +704,14 @@ export class CenaTransmissao {
   desenhar(quadro: QuadroTransmissao, modo: ModoCamera, dt: number) {
     this.tempo += dt
     this.ultimoQuadro = quadro
-    this.escalaBoneco = modo === 'tatica' ? 1.9 : 1
+    // Relogio proprio: a troca anda tambem com o jogo pausado
+    const agora = performance.now() / 1000
+    const real = this.relogioDaTroca > 0 ? Math.min(0.1, agora - this.relogioDaTroca) : 1
+    this.relogioDaTroca = agora
+    const alvoBolinhas = modo === 'tatica' && !quadro.penalti ? 1 : 0
+    this.bolinhas += (alvoBolinhas - this.bolinhas) * (1 - Math.exp(-real / 0.13))
+    if (Math.abs(alvoBolinhas - this.bolinhas) < 0.01) this.bolinhas = alvoBolinhas
+    this.escalaBoneco = 1 + 0.9 * this.bolinhas
     this.camada.atualizar(dt)
     // Caramelo em campo: os jogadores correm em circulo atras dele (so na tela)
     const q = this.camada.ajustarQuadro(quadro)
@@ -739,11 +753,14 @@ export class CenaTransmissao {
     const s = this.escalaBoneco
     b.sprite.scale.set(LARGURA_SPRITE * s, ALTURA_SPRITE * s, 1)
     b.sprite.position.set(x, y, z)
+    b.sprite.visible = this.bolinhas < 1
+    b.sprite.material.opacity = 1 - this.bolinhas
     b.sprite.material.rotation = rot
     // Cansado: o boneco escurece um pouco (alem da barra de folego)
     const k = energia < 35 ? 0.86 : 1
     b.sprite.material.color.copy(this.luz.boneco).multiplyScalar(k)
     this.colocarSombras(b.sombras, x, z, s, y)
+    if (this.bolinhas > 0.5) for (const m of b.sombras) m.visible = false
   }
 
   private colocarSombras(sombras: Mesh[], x: number, z: number, s: number, y: number) {
@@ -796,13 +813,15 @@ export class CenaTransmissao {
       const s = this.escalaBoneco
       as.sprite.scale.set(LARGURA_SPRITE * s, ALTURA_SPRITE * s, 1)
       as.sprite.position.set(as.x, 0, z)
+      as.sprite.visible = this.bolinhas < 1
+      as.sprite.material.opacity = 1 - this.bolinhas
       as.sombra.position.set(as.x, 0.03, z)
       as.sombra.scale.set(0.95 * s, 0.42 * s, 1)
     }
   }
 
   private atualizarBola(q: QuadroTransmissao) {
-    const s = this.escalaBoneco === 1 ? 1 : 1.6
+    const s = 1 + 0.6 * this.bolinhas
     this.bola.position.set(q.bola.x, Math.max(TAMANHO_BOLA / 2, q.bola.y) + 0.02, q.bola.z)
     this.bola.scale.set(TAMANHO_BOLA * s, TAMANHO_BOLA * s, 1)
     // gira trocando o quadro quando anda
@@ -898,6 +917,66 @@ export class CenaTransmissao {
     return { x: ((v.x + 1) / 2) * this.sobre.width, y: ((1 - v.y) / 2) * this.sobre.height, visivel: v.z < 1 && v.z > -1 }
   }
 
+  /**
+   * Visao Tatica em bolinhas: cada jogador e uma bolinha na cor principal do uniforme do jogo, com a borda na
+   * segunda cor e o numero (ordem em campo, goleiro = 1); goleiros em amarelo e ciano. Anel branco no portador.
+   */
+  private desenharBolinhas(c: CanvasRenderingContext2D, q: QuadroTransmissao, k: number, fonte: (px: number, peso?: number) => string) {
+    c.save()
+    c.globalAlpha = this.bolinhas
+    const conta = [0, 0]
+    const r = Math.round(9 * k)
+    c.textAlign = 'center'
+    c.textBaseline = 'middle'
+    for (const j of q.jogadores) {
+      const num = ++conta[j.time]
+      const pe = this.naTela(j.x, 0, j.z)
+      if (!pe.visivel) continue
+      const u = this.cfg.uniformes[j.time]
+      c.beginPath()
+      c.arc(pe.x + 2 * k, pe.y + 2 * k, r, 0, Math.PI * 2)
+      c.fillStyle = 'rgba(0,0,0,0.35)'
+      c.fill()
+      c.beginPath()
+      c.arc(pe.x, pe.y, r, 0, Math.PI * 2)
+      c.fillStyle = j.goleiro ? (j.time === 0 ? '#f2d43a' : '#3ad1f2') : u.cores[0]
+      c.fill()
+      c.lineWidth = Math.max(2, Math.round(2.5 * k))
+      c.strokeStyle = j.goleiro ? '#101014' : u.cores[1]
+      c.stroke()
+      c.font = fonte(10, 900)
+      c.lineWidth = Math.round(2.5 * k)
+      c.strokeStyle = '#101014'
+      c.strokeText(String(num), pe.x, pe.y + k * 0.5)
+      c.fillStyle = '#ffffff'
+      c.fillText(String(num), pe.x, pe.y + k * 0.5)
+      if (j.amarelos > 0) {
+        c.fillStyle = '#101014'
+        c.fillRect(Math.round(pe.x + r - 2 * k), Math.round(pe.y - r - 2 * k), Math.round(6 * k), Math.round(8 * k))
+        c.fillStyle = '#f8d030'
+        c.fillRect(Math.round(pe.x + r - k), Math.round(pe.y - r - k), Math.round(4 * k), Math.round(6 * k))
+      }
+      if (q.portador === j.id) {
+        c.beginPath()
+        c.arc(pe.x, pe.y, r + 4 * k, 0, Math.PI * 2)
+        c.lineWidth = Math.round(2 * k)
+        c.strokeStyle = '#ffffff'
+        c.stroke()
+      }
+    }
+    const b = this.naTela(q.bola.x, q.bola.y, q.bola.z)
+    if (b.visivel) {
+      c.beginPath()
+      c.arc(b.x, b.y, Math.round(3.5 * k), 0, Math.PI * 2)
+      c.fillStyle = '#ffffff'
+      c.fill()
+      c.lineWidth = Math.round(1.5 * k)
+      c.strokeStyle = '#101014'
+      c.stroke()
+    }
+    c.restore()
+  }
+
   private desenharSobreposicao(q: QuadroTransmissao, modo: ModoCamera) {
     const c = this.ctx2d
     if (!c) return
@@ -910,8 +989,9 @@ export class CenaTransmissao {
     const s = this.escalaBoneco
     const fonte = (px: number, peso = 800) => `${peso} ${Math.round(px * k)}px Nunito, sans-serif`
     if (modo === 'tatica') this.desenharBloco(c, q)
-    // Folego (barra sob os pes) e cartao amarelo de quem esta pendurado
-    for (const j of q.jogadores) {
+    if (this.bolinhas > 0) this.desenharBolinhas(c, q, k, fonte)
+    // Folego (barra sob os pes) e cartao amarelo de quem esta pendurado (na Visao Tatica as bolinhas mandam)
+    if (this.bolinhas <= 0.5) for (const j of q.jogadores) {
       const pe = this.naTela(j.x, 0, j.z)
       if (!pe.visivel) continue
       if (j.energia < 40 && j.anim !== 'caido') {

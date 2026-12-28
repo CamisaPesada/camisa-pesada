@@ -2,8 +2,8 @@
 // o tempo do jogo"; aprovado com "precisa ser bonito e agradavel pro usuario").
 //
 // O motor e o resultado nao mudam: so a TELA escolhe como mostrar cada passo do motor (2 minutos de jogo).
-// - Passo QUENTE (gol, chute no gol, trave, penalti, expulsao): camera de TV com os bonecos, no ritmo de
-//   gente (1x; no maximo 1,6x quando a liga e curta e o jogo teve muitos lances quentes).
+// - Passo QUENTE (gol, chute no gol, trave, penalti, expulsao, show do caramelo/apagao/festa): camera de TV com os bonecos, no ritmo de
+//   gente (1x; ate 1,6x na liga de 3 min; na de 2 min mais, porque senao o jogo nao cabe).
 // - O RESTO (troca de passes, laterais, cruzamentos sem chute no gol): adiantado na Visao Tatica com as
 //   bolinhas, que se leem bem mesmo rapido.
 // A conta divide o tempo que falta entre os dois e se corrige a cada passo, para o jogo terminar na duracao
@@ -14,8 +14,16 @@ import type { Acao } from '../motor/tipos'
 
 export type Momento = 'quente' | 'resto'
 
+/**
+ * Show de evento especial no passo (cachorro caramelo, apagao, festa): pedido do dono em 2026-12-28, "ele e
+ * um dos destaques... que a gente veja a animacao, que seja um momento ali no jogo". Passa no 1x sempre,
+ * tambem no amistoso nas velocidades 2x e 4x (o Turbo continua Turbo).
+ */
+export const temShowEspecial = (roteiro: readonly Acao[]): boolean => roteiro.some((a) => a.a === 'pausa')
+
 /** O passo merece a camera de TV no ritmo de gente? */
 export function momentoDoRoteiro(roteiro: readonly Acao[]): Momento {
+  if (temShowEspecial(roteiro)) return 'quente'
   for (const a of roteiro) {
     if (a.a === 'gol') return 'quente'
     if (a.a === 'chute' && a.resultado !== 'bloqueio' && a.resultado !== 'fora') return 'quente'
@@ -35,6 +43,7 @@ export const MOMENTOS = {
   minutosParaMedir: 10,
   /** Ritmo dos lances quentes: o de gente; so passa de 1x quando o tempo nao fecha. */
   quenteIdeal: 1,
+  /** Ate aqui o quente acelera para as bolinhas ficarem legiveis; passa disso so se a liga nao cabe (2 min). */
   quenteMaximo: 1.6,
   /** Ritmo do resto (nas bolinhas): nunca mais lento que isto nem mais rapido. */
   restoMinimo: 1.5,
@@ -79,7 +88,7 @@ export function ritmosDosMomentos(r: RelogioDosMomentos, minuto: number): Ritmos
   const q = qMin * faltam
   const s = rMin * faltam
   const tempo = r.alvo - r.decorrido
-  if (tempo <= 0) return { quente: M.quenteMaximo, resto: M.restoMaximo }
+  if (tempo <= 0) return { quente: M.restoMaximo, resto: M.restoMaximo }
   let quente: number = M.quenteIdeal
   const sobraParaResto = tempo - q / quente
   let resto = sobraParaResto > 0 ? s / sobraParaResto : Infinity
@@ -88,7 +97,13 @@ export function ritmosDosMomentos(r: RelogioDosMomentos, minuto: number): Ritmos
     const paraQuente = tempo - s / M.restoConfortavel
     quente = paraQuente > 0 ? entre(q / paraQuente, M.quenteIdeal, M.quenteMaximo) : M.quenteMaximo
     const sobra = tempo - q / quente
-    resto = sobra > 0 ? s / sobra : M.restoMaximo
+    resto = sobra > 0 ? s / sobra : Infinity
+    if (resto > M.restoMaximo) {
+      // Liga curta demais (2 min) ou muito atrasada: o resto no maximo e o quente acelera o que faltar
+      resto = M.restoMaximo
+      const paraQuenteNoLimite = tempo - s / M.restoMaximo
+      quente = paraQuenteNoLimite > 0 ? entre(q / paraQuenteNoLimite, M.quenteMaximo, M.restoMaximo) : M.restoMaximo
+    }
   }
   return { quente, resto: entre(resto, M.restoMinimo, M.restoMaximo) }
 }

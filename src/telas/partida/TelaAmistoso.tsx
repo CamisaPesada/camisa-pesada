@@ -6,7 +6,6 @@ import { formatarDinheiro } from '../../lib/formatacao'
 import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
 import { Carregando } from '../../componentes/Carregando'
 import { EscudoPixel } from '../../componentes/EscudoPixel'
-import { Modal } from '../../componentes/Modal'
 import { Tutor } from '../../componentes/Tutor'
 import { useDadosLiga } from '../../contexto/useDadosLiga'
 import { useFichasReais } from '../../contexto/useFichasReais'
@@ -42,7 +41,8 @@ import { guardarRitmoDoLaboratorio, lerRitmoDoLaboratorio, type RitmoLaboratorio
 import { TransmissaoAoVivo } from './TransmissaoAoVivo'
 import { RadarPosicionamento } from './RadarPosicionamento'
 import { ferramentasDeTeste } from '../../dados/ambiente'
-import { PosJogo, TabelaStats, Vestiario } from './VestiarioPosJogo'
+import { PosJogo, Vestiario } from './VestiarioPosJogo'
+import { StatsZonas } from './StatsZonas'
 import { NOME_CAMERA, type ModoCamera } from '../../lib/transmissao/cameras'
 import type { ConfigCena } from '../../lib/transmissao/cena'
 import { radarLigado, salvarRadar, type CoresRadar } from '../../lib/transmissao/radar'
@@ -302,9 +302,13 @@ export function AoVivo({ times, clubes, uniformes, ctx, chave, humano, aoSair, a
   const [trocasAbertas, setTrocasAbertas] = useState(false)
   const [revelando, setRevelando] = useState<Evento | null>(null)
   const [ordemEntregue, setOrdemEntregue] = useState(false)
-  const [statsAberto, setStatsAberto] = useState(false)
+  // Painel ao lado do campo em abas (desenho aprovado pelo dono em 2026-12-28)
+  const [abaLado, setAbaLado] = useState<'narracao' | 'stats' | 'campo'>('narracao')
+  const painelRef = useRef<HTMLDivElement>(null)
   const [aviso, setAviso] = useState<string | null>(null)
   const [camera, setCamera] = useState<ModoCamera>('tv')
+  // Na duracao da liga a camera automatica segue os momentos (momentos.ts): lance quente na TV, o resto nas bolinhas
+  const [cameraAuto, setCameraAuto] = useState(true)
   const [comRadar, setComRadar] = useState(radarLigado)
   // Jogador que o tecnico tocou no painel: fica destacado em campo por alguns segundos
   const [destaque, setDestaque] = useState<{ id: string; vez: number } | null>(null)
@@ -459,6 +463,10 @@ export function AoVivo({ times, clubes, uniformes, ctx, chave, humano, aoSair, a
   const legenda = emReplay ? null : ([...revelados].reverse().find((e) => LEGENDA.has(e.tipo)) ?? null)
   const narracao = eventos.filter((e) => !ocultos.has(e)).reverse().slice(0, 60)
   const siglas: [string, string] = [times[0].sigla, times[1].sigla]
+  // Camera automatica: so com a bola rolando no tempo normal (penaltis e prorrogacao na TV)
+  const automatica = jogo.momento !== null && cameraAuto
+  const tempoNormal = estado.fase === 'primeiro_tempo' || estado.fase === 'segundo_tempo'
+  const cameraNaTela: ModoCamera = automatica ? (tempoNormal && jogo.momento === 'resto' ? 'tatica' : 'tv') : camera
   // Placar da tela: o do motor menos os gols que a animacao ainda nao mostrou
   const placar: [number, number] = [0, 1].map((l) => estado.placar[l] - ultimos.filter((e) => e.tipo === 'gol' && e.time === l && ocultos.has(e)).length) as [number, number]
   // Plantao da rodada: cada gol vai para os amigos quando aparece na tela (o primeiro placar lido, como
@@ -571,14 +579,31 @@ export function AoVivo({ times, clubes, uniformes, ctx, chave, humano, aoSair, a
               </button>
             ))
           )}
-          <button type="button" className="botao-pixel fantasma !px-2 !py-1 !text-[12px]" onClick={() => setStatsAberto(true)}>
+          <button type="button" className="botao-pixel fantasma !px-2 !py-1 !text-[12px]" onClick={() => {
+              setAbaLado('stats')
+              painelRef.current?.scrollIntoView({ block: 'nearest', behavior: 'smooth' })
+            }}>
             <BarChart3 size={12} /> Stats ao Vivo
           </button>
         </div>
         <div className="flex w-full flex-wrap items-center gap-1" role="group" aria-label="Câmera">
           <Video size={14} aria-hidden />
+          {jogo.momento !== null && (
+            <button type="button" className="aba-pixel !px-2 !text-[12px]" aria-pressed={automatica} title="Lances de perigo na Transmissão TV, no ritmo de gente; o resto adiantado na Visão Tática" onClick={() => setCameraAuto(true)}>
+              Automática
+            </button>
+          )}
           {(Object.keys(NOME_CAMERA) as ModoCamera[]).map((c) => (
-            <button key={c} type="button" className="aba-pixel !px-2 !text-[12px]" aria-pressed={camera === c} onClick={() => setCamera(c)}>
+            <button
+              key={c}
+              type="button"
+              className="aba-pixel !px-2 !text-[12px]"
+              aria-pressed={!automatica && camera === c}
+              onClick={() => {
+                setCameraAuto(false)
+                setCamera(c)
+              }}
+            >
               {NOME_CAMERA[c]}
             </button>
           ))}
@@ -611,7 +636,7 @@ export function AoVivo({ times, clubes, uniformes, ctx, chave, humano, aoSair, a
       <div className="grid gap-3 lg:grid-cols-[1fr_330px]">
         <div className="space-y-3">
           {/* 2. Campo (transmissao 2.5D) */}
-          <TransmissaoAoVivo config={configCena} cenario2D={cenario} camera={emReplay ? 'bola' : camera} desenhoRef={jogo.desenhoRef} radar={radarNaTela ? coresRadar : null} destaque={destaque?.id ?? null} especial={emReplay ? null : efeitoNaTela} rotulo={`Campo: ${siglas[0]} ${placar[0]} x ${placar[1]} ${siglas[1]}`}>
+          <TransmissaoAoVivo config={configCena} cenario2D={cenario} camera={emReplay ? 'bola' : cameraNaTela} desenhoRef={jogo.desenhoRef} radar={radarNaTela ? coresRadar : null} destaque={destaque?.id ?? null} especial={emReplay ? null : efeitoNaTela} rotulo={`Campo: ${siglas[0]} ${placar[0]} x ${placar[1]} ${siglas[1]}`}>
             {emReplay && <span className="titulo-pixel pointer-events-none absolute right-2 top-2 bg-perigo-vivo px-2 text-[22px] text-white drop-shadow-[2px_2px_0_#000]">REPLAY</span>}
             {gol && !emReplay && (
               <div className="pointer-events-none absolute inset-0 flex flex-col items-center justify-center bg-black/25">
@@ -795,10 +820,19 @@ export function AoVivo({ times, clubes, uniformes, ctx, chave, humano, aoSair, a
             />
           )}
 
-          {/* 3. Narracao */}
-          <section className="caixa-rpg !p-2" aria-label="Narração">
-            <h2 className="titulo-pixel mb-1 text-[20px] text-ouro">Narração</h2>
-            <ol className="max-h-64 space-y-0.5 overflow-y-auto pr-1" aria-live="polite">
+        </div>
+
+        {/* 3. Painel ao lado do campo: Narracao, Stats & Zonas e Em campo (as tres ficam montadas; so a aba escolhida aparece) */}
+        <div ref={painelRef} className="min-w-0 scroll-mt-2">
+          <div className="abas-coladas flex" role="tablist" aria-label="Painel do jogo">
+            {([['narracao', 'Narração'], ['stats', 'Stats & Zonas'], ['campo', 'Em campo']] as const).map(([aba, nome]) => (
+              <button key={aba} type="button" role="tab" className="aba-pixel flex-1 !px-1 !text-[13px]" aria-selected={abaLado === aba} aria-pressed={abaLado === aba} onClick={() => setAbaLado(aba)}>
+                {nome}
+              </button>
+            ))}
+          </div>
+          <section className="caixa-rpg !p-2" aria-label="Narração" hidden={abaLado !== 'narracao'}>
+            <ol className="max-h-[520px] space-y-0.5 overflow-y-auto pr-1" aria-live="polite">
               {narracao.map((e) => (
                 <li key={eventos.indexOf(e)} className={`px-1 font-texto text-[13px] ${COR_EVENTO[e.tipo] ?? ''}`}>
                   <span className="mr-1 font-extrabold">{relogio(e.minuto, e.acrescimo)}</span>
@@ -807,28 +841,32 @@ export function AoVivo({ times, clubes, uniformes, ctx, chave, humano, aoSair, a
               ))}
             </ol>
           </section>
+          <section className="caixa-rpg max-h-[620px] overflow-y-auto !p-2" aria-label="Stats ao Vivo" hidden={abaLado !== 'stats'}>
+            {fumacaNaTela ? (
+              <p className="border-4 border-dashed border-borda p-4 text-center font-texto text-[15px] font-bold">Visibilidade prejudicada pela fumaça. Os números voltam quando a fumaça baixar (18' do 1º tempo).</p>
+            ) : (
+              abaLado === 'stats' && (
+                <>
+                  <StatsZonas stats={jogo.numeros.stats} siglas={siglas} cores={[uniformes[0].cores[0], uniformes[1].cores[0]]} placar={placar} />
+                  <div className="mt-3 border-t-2 border-dashed border-borda pt-2">
+                    <RadarPosicionamento medias={jogo.posicoes.medias()} cores={[uniformes[0].cores[0], uniformes[1].cores[0]]} siglas={siglas} nomes={nomes} humano={humano} />
+                  </div>
+                </>
+              )
+            )}
+          </section>
+          <div hidden={abaLado !== 'campo'}>
+            {disputaVisivel && estado.fase === 'penaltis' ? (
+              <PlacarDisputa disputa={disputaVisivel} siglas={siglas} cores={[uniformes[0].cores[0], uniformes[1].cores[0]]} nomes={nomes} humano={humano} />
+            ) : (
+              <PainelTime motor={motor} lado={humano} comandar={jogo.comandar} aoAbrirTrocas={setTrocasAbertas} avisar={avisar} emCampoVisivel={jogo.numeros.emCampo[humano]} aoDestacar={(id) => setDestaque((d) => ({ id, vez: (d?.vez ?? 0) + 1 }))} somenteLeitura={soAssistir} fichas={fichas} olheiro={times[humano].arquetipo === 'olheiro'} semVirada={semVirada} />
+            )}
+          </div>
         </div>
-
-        {/* 4. Painel lateral */}
-        {disputaVisivel && estado.fase === 'penaltis' ? (
-          <PlacarDisputa disputa={disputaVisivel} siglas={siglas} cores={[uniformes[0].cores[0], uniformes[1].cores[0]]} nomes={nomes} humano={humano} />
-        ) : (
-          <PainelTime motor={motor} lado={humano} comandar={jogo.comandar} aoAbrirTrocas={setTrocasAbertas} avisar={avisar} emCampoVisivel={jogo.numeros.emCampo[humano]} aoDestacar={(id) => setDestaque((d) => ({ id, vez: (d?.vez ?? 0) + 1 }))} somenteLeitura={soAssistir} fichas={fichas} olheiro={times[humano].arquetipo === 'olheiro'} semVirada={semVirada} />
-        )}
       </div>
       {pendencia?.tipo === 'vestiario' && (
         <JanelaTrocas motor={motor} lado={humano} comandar={jogo.comandar} aberta={trocasAbertas} aoFechar={() => setTrocasAbertas(false)} avisar={avisar} />
       )}
-      <Modal aberto={statsAberto} titulo="Stats ao Vivo" aoFechar={() => setStatsAberto(false)}>
-        {fumacaNaTela ? (
-          <p className="border-4 border-dashed border-borda p-4 text-center font-texto text-[16px] font-bold">Visibilidade prejudicada pela fumaça. Os números voltam quando a fumaça baixar (18' do 1º tempo).</p>
-        ) : (
-          <TabelaStats stats={jogo.numeros.stats} siglas={siglas} />
-        )}
-        {statsAberto && !fumacaNaTela && (
-          <RadarPosicionamento medias={jogo.posicoes.medias()} cores={[uniformes[0].cores[0], uniformes[1].cores[0]]} siglas={siglas} nomes={nomes} humano={humano} />
-        )}
-      </Modal>
     </div>
   )
 }

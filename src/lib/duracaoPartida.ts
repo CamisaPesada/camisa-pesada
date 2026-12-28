@@ -36,45 +36,15 @@ export const duracaoDaLiga = (liga: Pick<Liga, 'duracao'> | null | undefined): D
 /** Config gravado na liga nova (o banco confere os limites em ligas_config_valida). */
 export const duracaoNoConfig = (d: DuracaoPartida): DuracaoPartida => lerDuracao({ duracao: d })
 
-export const RITMO_DA_LIGA = {
-  /** Minutos de jogo que a conta espera (90 + acrescimos medios). */
-  minutosDoJogo: 94,
-  /**
-   * Segundos de tela por minuto de jogo no ritmo 1x antes de medir o proprio jogo. No ritmo antigo (1 lance
-   * por minuto) o medido era 11 a 13 s; na Forma A (1 lance a cada 2 minutos) e ~7,7 s (coreografia.test.ts).
-   */
-  segundos1xPorMinuto: 8,
-  /** A partir de quantos minutos jogados a media do proprio jogo substitui o valor medido. */
-  minutosParaMedir: 5,
-  /** Nunca mais lento que isto nem mais rapido (atrasado demais, o jogo acaba um pouco depois do alvo). */
-  ritmoMinimo: 0.5,
-  ritmoMaximo: 24,
-  /** O replay do gol passa neste ritmo (o tempo dele entra na conta e o resto do jogo compensa). */
-  ritmoDoReplay: 2,
-} as const
-
+/**
+ * Relogio da duracao da liga. O ritmo de cada passo na tela sai de `ritmosDosMomentos`
+ * (src/lib/transmissao/momentos.ts): lance quente no ritmo de gente, o resto adiantado nas bolinhas.
+ */
 export interface RelogioDaLiga {
   /** Duracao escolhida, em segundos de relogio. */
   alvo: number
   /** Segundos de relogio ja gastos com a bola rolando na tela (vestiario, penaltis e pausas nao contam). */
   decorrido: number
-  /** Segundos de animacao no ritmo 1x ja passados no jogo de verdade (sem o replay). */
-  animacao1x: number
-}
-
-/**
- * Ritmo da transmissao para o jogo terminar na duracao escolhida: o tempo que falta e dividido pelos minutos
- * que faltam, usando quanto um minuto deste jogo costuma durar no ritmo 1x. Recalculado a cada minuto, se
- * corrige sozinho quando algo atrasa (replay, uma janela aberta).
- */
-export function ritmoDaLiga(relogio: RelogioDaLiga, minuto: number): number {
-  const R = RITMO_DA_LIGA
-  const jogados = Math.max(0, Math.min(minuto, R.minutosDoJogo))
-  const porMinuto = jogados >= R.minutosParaMedir && relogio.animacao1x > 0 ? relogio.animacao1x / jogados : R.segundos1xPorMinuto
-  const faltamMinutos = Math.max(1, R.minutosDoJogo - jogados)
-  const faltamSegundos = relogio.alvo - relogio.decorrido
-  const ritmo = faltamSegundos > 0 ? (porMinuto * faltamMinutos) / faltamSegundos : R.ritmoMaximo
-  return Math.min(R.ritmoMaximo, Math.max(R.ritmoMinimo, ritmo))
 }
 
 /** Texto curto para a tela ("3 min"). */
