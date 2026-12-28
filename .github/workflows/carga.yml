@@ -7,7 +7,7 @@ name: Teste de carga (6 tecnicos)
 on:
   workflow_dispatch:
   push:
-    branches: [claude/teste-carga, claude/velocidade-lista]
+    branches: [claude/teste-carga]
 
 permissions:
   contents: read
