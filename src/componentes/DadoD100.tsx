@@ -32,6 +32,8 @@ interface Props {
 interface PropsDado extends Props {
   /** Parado na mesa esperando o toque: mostra "?" e balanca de leve. */
   esperando?: boolean
+  /** Sem a faixa no texto para leitor de tela (dado do mestre). */
+  semFaixa?: boolean
 }
 
 /** As faces do d20 visto de frente (o triangulo do meio e onde fica o numero). */
@@ -55,7 +57,7 @@ function Faces() {
   )
 }
 
-export function DadoD100({ rolagem, rolar = false, tamanho = 44, esperando = false }: PropsDado) {
+export function DadoD100({ rolagem, rolar = false, tamanho = 44, esperando = false, semFaixa = false }: PropsDado) {
   const ok = acertou(rolagem)
   // Decidido uma vez, ao aparecer: o efeito nao pode depender do quadro que o proprio intervalo muda (R5.9)
   const [vaiRolar] = useState(() => rolar && !esperando && !semMovimento())
@@ -88,7 +90,7 @@ export function DadoD100({ rolagem, rolar = false, tamanho = 44, esperando = fal
       className="relative inline-block shrink-0 align-middle"
       style={{ width: tamanho, height: altura + tamanho * 0.16 }}
       role="img"
-      aria-label={esperando ? `Dado d100 esperando: precisa de ${rolagem.de} a ${rolagem.ate}` : `Dado d100: ${rolagem.valor} (faixa de ${rolagem.de} a ${rolagem.ate}${ok ? ', saiu' : ', não saiu'})`}
+      aria-label={semFaixa ? (esperando ? 'Dado d100 esperando' : `Dado d100: ${rolagem.valor}`) : esperando ? `Dado d100 esperando: precisa de ${rolagem.de} a ${rolagem.ate}` : `Dado d100: ${rolagem.valor} (faixa de ${rolagem.de} a ${rolagem.ate}${ok ? ', saiu' : ', não saiu'})`}
     >
       {/* Sombra na mesa: encolhe quando o dado sobe */}
       <span
@@ -171,6 +173,9 @@ interface PropsMesa extends Props {
   aoRevelar?: () => void
   /** O que precisa sair, quando nao e uma faixa so ("uma faixa da tabela"); sem isto, "de X a Y". */
   precisa?: string
+  /** Dado do mestre (pedido do dono em 2026-12-28: "a tabela nao precisa aparecer"): so o numero que saiu
+   * e o efeito, sem dizer o que precisava sair nem "saiu/nao saiu". */
+  semFaixa?: boolean
 }
 
 /**
@@ -179,9 +184,10 @@ interface PropsMesa extends Props {
  * antes"): o numero ja veio da seed, o toque so solta a animacao e o resultado escrito aparece quando o
  * dado para.
  */
-export function RolagemNaMesa({ rolagem, rolar = false, texto, tamanho = 36, jaRolado = false, rolarAgora = false, aoRolar, aoRevelar, precisa }: PropsMesa) {
+export function RolagemNaMesa({ rolagem, rolar = false, texto, tamanho = 36, jaRolado = false, rolarAgora = false, aoRolar, aoRevelar, precisa, semFaixa = false }: PropsMesa) {
   const ok = acertou(rolagem)
   const faixa = precisa ?? `de ${rolagem.de} a ${rolagem.ate}`
+  const pede = semFaixa ? '' : ` Precisa ${faixa}`
   const [momentoGuardado, setMomento] = useState<Momento>(rolar && !jaRolado ? 'esperando' : 'revelado')
   const momento: Momento = momentoGuardado === 'esperando' && rolarAgora ? 'rolando' : momentoGuardado
   const avisos = useRef({ aoRevelar })
@@ -207,12 +213,12 @@ export function RolagemNaMesa({ rolagem, rolar = false, texto, tamanho = 36, jaR
           aoRolar?.()
         }}
         className="shrink-0 cursor-pointer rounded-sm outline-offset-2 transition-transform hover:scale-110 focus-visible:outline-2 focus-visible:outline-ouro active:scale-95"
-        aria-label={`Rolar o dado d100 (precisa ${faixa})`}
+        aria-label={semFaixa ? 'Rolar o dado d100' : `Rolar o dado d100 (precisa ${faixa})`}
       >
-        <DadoD100 rolagem={rolagem} tamanho={tamanho} esperando />
+        <DadoD100 rolagem={rolagem} tamanho={tamanho} esperando semFaixa={semFaixa} />
       </button>
     ) : (
-      <DadoD100 rolagem={rolagem} rolar={momento === 'rolando'} tamanho={tamanho} />
+      <DadoD100 rolagem={rolagem} rolar={momento === 'rolando'} tamanho={tamanho} semFaixa={semFaixa} />
     )
 
   return (
@@ -221,12 +227,13 @@ export function RolagemNaMesa({ rolagem, rolar = false, texto, tamanho = 36, jaR
       <span aria-live="polite">
         {momento === 'revelado' ? (
           <span className={`font-extrabold ${ok ? 'text-gramado' : 'text-apagado'}`}>
-            d100: {rolagem.valor} {ok ? '• saiu!' : '• não saiu'}
+            d100: {rolagem.valor}
+            {!semFaixa && (ok ? ' • saiu!' : ' • não saiu')}
           </span>
         ) : momento === 'esperando' ? (
-          <span className="font-extrabold text-ouro">Toque no dado para rolar! Precisa {faixa}</span>
+          <span className="font-extrabold text-ouro">Toque no dado para rolar!{pede}</span>
         ) : (
-          <span className="font-extrabold text-ouro">Rolando o d100... precisa {faixa}</span>
+          <span className="font-extrabold text-ouro">Rolando o d100...{semFaixa ? '' : ` precisa ${faixa}`}</span>
         )}{' '}
         {momento === 'revelado' && texto}
       </span>

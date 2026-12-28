@@ -2,10 +2,11 @@
 // probabilidades"): o d100 do jogo com a tabela do tecnico, com a Festa da Torcida, o Churrasco na
 // Concentracao e, para o visitante que viaja, as cartas de estrada (antes rolada antes do apito). Dado
 // escondido (pedido de 2026-12-25, "esconder ate rolar"): aparece em todo jogo em que algo da tabela PODE
-// sair, saia ou nao; so depois do dado parar acendem as faixas, a pergunta Sim/Nao ou a carta. Na primeira
+// sair, saia ou nao; so depois do dado parar aparecem o numero e o efeito (a pergunta Sim/Nao ou a carta);
+// a tabela fica com o mestre (pedido do dono em 2026-12-28). Na primeira
 // vez abre num pop-up; a revelacao fica guardada na aba. Sem resposta vale Nao / Vetar. O numero e a
 // tabela sao os mesmos da partida (`dadoDoPreJogo` em `preJogo.ts`).
-import { Bus, Clock, Dices, Drumstick, Flame, MessagesSquare, PartyPopper, Soup, type LucideIcon } from 'lucide-react'
+import { Bus, Clock, Drumstick, Flame, MessagesSquare, PartyPopper, Soup, type LucideIcon } from 'lucide-react'
 import { useEffect, useState } from 'react'
 import { RolagemNaMesa } from '../../componentes/DadoD100'
 import { Modal } from '../../componentes/Modal'
@@ -87,33 +88,6 @@ function marcarVisto(chave: string): void {
 
 const dentro = (valor: number, f: FaixaDoDado): boolean => valor >= f.de && valor <= f.ate
 
-function IconeDaFaixa({ f }: { f: FaixaDoDado }) {
-  const Icone = f.tipo === 'estrada' ? Bus : f.id === 'festa_torcida' ? PartyPopper : Drumstick
-  return <Icone size={14} strokeWidth={2.5} className="shrink-0 text-ouro" aria-hidden />
-}
-
-/** A tabela do dado: cada faixa com o que acontece; depois do dado parar, a que saiu acende. */
-function TabelaDoDado({ dado, revelado }: { dado: DadoDoPreJogo; revelado: boolean }) {
-  return (
-    <ul className="grid gap-0.5 font-texto text-[13px]" aria-label="Tabela do dado">
-      {dado.faixas.map((f) => {
-        const saiu = revelado && dentro(dado.valor, f)
-        return (
-          <li key={`${f.tipo}-${f.id}`} className={`flex items-center gap-2 border-2 px-1.5 py-0.5 ${saiu ? 'border-ouro bg-ouro/25 font-extrabold' : 'border-transparent'}`}>
-            <span className="w-16 shrink-0 font-titulo text-[17px] tabular-nums">
-              {f.de} a {f.ate}
-            </span>
-            <IconeDaFaixa f={f} />
-            <span>{f.tipo === 'estrada' ? `Carta de estrada: ${f.nome}` : f.nome}</span>
-            {saiu && <span className="ml-auto shrink-0 text-gramado">saiu!</span>}
-          </li>
-        )
-      })}
-      <li className="px-1.5 text-apagado">Outros números: nada acontece.</li>
-    </ul>
-  )
-}
-
 const ICONE_DA_CARTA: Readonly<Record<string, LucideIcon>> = { foguetorio: Flame, resenha: MessagesSquare, festa_saida: PartyPopper, atraso: Clock, feijoada: Soup }
 
 /** A carta de estrada tirada: vira na mesa (verso -> frente) com a ilustracao e o efeito em numeros. */
@@ -139,30 +113,25 @@ function textoDoResultado(evento: EventoDePreJogo | null, carta: EventoDeEstrada
   if (evento && carta) return `${EVENTOS_ESPECIAIS[evento].nome} e carta de estrada!`
   if (evento) return `${EVENTOS_ESPECIAIS[evento].nome} neste jogo!`
   if (carta) return `carta de estrada: ${carta.titulo}!`
-  return 'jogo normal, nada da tabela saiu.'
+  return 'jogo normal, nada acontece.'
 }
 
+/** O dado do mestre (pedido do dono em 2026-12-28: "a tabela nao precisa aparecer"): so o d100, o
+ * numero que saiu e o efeito dele; o que cada outro numero daria fica escondido. */
 function MesaDoDado({ dado, revelado, aoRevelar }: { dado: DadoDoPreJogo; revelado: boolean; aoRevelar: () => void }) {
   const faixa = dado.faixas.find((f) => dentro(dado.valor, f)) ?? dado.faixas[0]
   return (
     <div className="space-y-1">
-      {!revelado && (
-        <p className="flex items-center gap-2 font-texto text-[14px]">
-          <Dices size={16} className="shrink-0 text-ouro" aria-hidden />
-          <span>A mesa rola o d100 do jogo. O número que sair vale para toda a tabela abaixo.</span>
-        </p>
-      )}
       {/* key: o dado do card volta parado e revelado quando o pop-up rola primeiro */}
       <RolagemNaMesa
         key={revelado ? 'revelado' : 'esperando'}
         rolagem={{ valor: dado.valor, de: faixa.de, ate: faixa.ate }}
-        precisa={dado.faixas.length > 1 ? 'cair numa faixa da tabela' : undefined}
+        semFaixa
         rolar
         jaRolado={revelado}
         texto={textoDoResultado(dado.evento, dado.carta)}
         aoRevelar={aoRevelar}
       />
-      <TabelaDoDado dado={dado} revelado={revelado} />
     </div>
   )
 }

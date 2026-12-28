@@ -84,29 +84,30 @@
   --tinta: #2a2016;
 }
 
-/* --- Modo Noite (botao discreto na barra/cabecalho): azul-marinho suave --- */
+/* --- Modo Noite (botao discreto na barra/cabecalho): "Azul de madrugada" (opcao C do dono em 2026-12-28:
+   o azul-anil saturado e as bordas lilas cansavam; azul acinzentado, bordas discretas e texto branco suave) --- */
 :root[data-tema="noite"] {
   color-scheme: dark;
-  --noite: #1c2140;
-  --noite-2: #232a50;
-  --painel: #2a3260;
-  --painel-2: #343e74;
-  --borda: #9aa3d4;
-  --sombra: #0f1228;
-  --texto: #eceffa;
-  --apagado: #b0b7dd;
-  --bloqueado: #3a3f5a;
-  --ouro: #f8d030;
-  --celeste: #82c4f5;
-  --gramado: #62cf72;
-  --perigo: #ff9494;
-  --rosa: #f5a0cc;
-  --campo: #141832;
-  --campo-borda: #4a55a0;
-  --linha: #313a6a;
-  --linha-destaque: #303970;
-  --xadrez: #1c2140;
-  --barra-vazia: #2a2f55;
+  --noite: #161a24;
+  --noite-2: #1b202c;
+  --painel: #212736;
+  --painel-2: #2a3142;
+  --borda: #6b7591;
+  --sombra: #0b0d13;
+  --texto: #e2e6ef;
+  --apagado: #a8b0c4;
+  --bloqueado: #323849;
+  --ouro: #e9c55e;
+  --celeste: #8cc0ea;
+  --gramado: #7ccb88;
+  --perigo: #f39a95;
+  --rosa: #e9a7c9;
+  --campo: #12151d;
+  --campo-borda: #4a5370;
+  --linha: #2c3343;
+  --linha-destaque: #30384a;
+  --xadrez: #1a1e29;
+  --barra-vazia: #323849;
   --sombra-caixa: rgba(0, 0, 0, 0.4);
 }
 
@@ -736,4 +737,169 @@ body {
   background-image: radial-gradient(rgba(28, 24, 16, 0.22) 1.2px, transparent 1.4px);
   background-size: 4px 4px;
   border: 3px solid #1c1810;
+}
+
+/* --- Barra de comando embaixo do campo: Planos A/B/C e cartas de grito em taro pixel art (prototipo
+   aprovado pelo dono em 2026-12-28; desenho das cartas em src/lib/cartasTarot.ts) --- */
+@layer components {
+  .fio-ouro {
+    background: repeating-linear-gradient(90deg, var(--ouro-escuro) 0 8px, transparent 8px 12px);
+  }
+  .plano-comando {
+    position: relative;
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    min-height: 60px;
+    padding: 4px 8px;
+    border: 4px solid var(--sombra);
+    background: var(--painel);
+    color: var(--texto);
+    font-family: var(--font-texto);
+    box-shadow: inset -3px -3px 0 var(--painel-2), 0 4px 0 var(--sombra);
+    cursor: pointer;
+  }
+  .plano-comando:hover:not(.ativo) {
+    background: var(--painel-2);
+  }
+  .plano-comando:active:not(.ativo) {
+    transform: translateY(2px);
+    box-shadow: 0 2px 0 var(--sombra);
+  }
+  .plano-comando-estilo {
+    color: var(--apagado);
+  }
+  .plano-comando-pontos {
+    padding: 0 5px;
+    background: var(--sombra);
+    color: #fff;
+    font-size: 12px;
+    font-weight: 800;
+  }
+  .plano-comando.ativo {
+    background: var(--gramado-vivo);
+    color: var(--tinta);
+    box-shadow: inset -4px -4px 0 var(--gramado-escuro), inset 4px 4px 0 #a8e070, 0 4px 0 var(--sombra);
+    cursor: default;
+  }
+  .plano-comando.ativo .plano-comando-estilo {
+    color: #143018;
+  }
+  .plano-comando.ativo .plano-comando-pontos {
+    background: #fff;
+    color: var(--gramado-escuro);
+  }
+  .plano-comando-selo {
+    position: absolute;
+    top: -13px;
+    left: 6px;
+    padding: 0 6px;
+    border: 2px solid var(--sombra);
+    background: var(--ouro-vivo);
+    color: var(--tinta);
+    font-family: var(--font-titulo);
+    font-size: 16px;
+    line-height: 16px;
+  }
+  .carga-losango {
+    display: inline-block;
+    width: 11px;
+    height: 11px;
+    margin: 0 2px;
+    transform: rotate(45deg);
+    border: 2px solid #3a2408;
+    background: #e9c55e;
+  }
+  .carga-losango.gasta {
+    border-color: #8a7a5a;
+    background: #cdbf9f;
+  }
+  .carta-taro {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 6px;
+    width: 100%;
+    max-width: 144px;
+    margin: 0 auto;
+    color: var(--texto);
+    font-family: var(--font-texto);
+    cursor: pointer;
+    transition: transform 0.12s steps(2);
+  }
+  .carta-taro-arte {
+    position: relative;
+    display: block;
+    width: 100%;
+    container-type: inline-size;
+    filter: drop-shadow(4px 4px 0 rgba(43, 29, 18, 0.4));
+  }
+  .carta-taro:hover:not(:disabled) {
+    transform: translateY(-4px);
+  }
+  .carta-taro:focus-visible {
+    outline: 3px dashed var(--ouro-vivo);
+    outline-offset: 3px;
+  }
+  .carta-taro-nome {
+    position: absolute;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    color: #2b1d12;
+    font-family: var(--font-titulo);
+    font-size: 13.9cqw;
+    line-height: 1;
+    letter-spacing: 0.3px;
+    white-space: nowrap;
+  }
+  .carta-taro-nome.longo {
+    font-size: 11.6cqw;
+  }
+  .carta-taro-efeito {
+    font-size: 12px;
+    font-weight: 800;
+    line-height: 1.2;
+    text-align: center;
+  }
+  .carta-taro-efeito small {
+    color: var(--apagado);
+    font-size: 11px;
+    font-weight: 600;
+  }
+  .carta-taro.ativa {
+    transform: translateY(-8px);
+    cursor: default;
+  }
+  .carta-taro.ativa .carta-taro-arte {
+    filter: drop-shadow(0 0 3px #fff1b0) drop-shadow(0 0 7px #ffd84a) drop-shadow(4px 4px 0 rgba(43, 29, 18, 0.4));
+  }
+  .carta-taro-valendo {
+    position: absolute;
+    top: -10px;
+    right: -6px;
+    padding: 0 5px;
+    border: 3px solid #2b1d12;
+    background: var(--ouro-vivo);
+    color: #2b1d12;
+    font-family: var(--font-titulo);
+    font-size: 17px;
+    line-height: 17px;
+    white-space: nowrap;
+  }
+  .carta-taro.apagada {
+    cursor: not-allowed;
+  }
+  .carta-taro.apagada .carta-taro-arte {
+    filter: grayscale(0.7) brightness(0.85) drop-shadow(4px 4px 0 rgba(43, 29, 18, 0.25));
+  }
+  .carta-taro.apagada .carta-taro-efeito {
+    opacity: 0.6;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .carta-taro,
+  .carta-taro:hover:not(:disabled) {
+    transition: none;
+  }
 }
