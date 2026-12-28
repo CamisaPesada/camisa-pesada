@@ -687,11 +687,17 @@ export function criarRepoSupabase(): Repositorio {
       }))
       const { error: erroClubes } = await sb.from('clubes').insert(clubes)
       if (erroClubes) throw await desfazer(erroClubes)
-      for (let i = 0; i < real.jogadores.length; i += TAMANHO_LOTE) {
-        const lote = real.jogadores.slice(i, i + TAMANHO_LOTE).map((j) => ({ ...linhaNovoJogador(ligaCriada.id, j), real_id: j.realId, clube_real: j.clubeReal }))
-        const { error } = await sb.from('jogadores').insert(lote)
-        if (error) throw await desfazer(error)
-      }
+      // Os lotes vao juntos (teste de carga de 2026-12-28); espera todos antes de desfazer, para nenhum
+      // lote ainda andando chegar depois da liga apagada
+      const lotes: (typeof real.jogadores)[] = []
+      for (let i = 0; i < real.jogadores.length; i += TAMANHO_LOTE) lotes.push(real.jogadores.slice(i, i + TAMANHO_LOTE))
+      const gravados = await Promise.all(
+        lotes.map((lote) =>
+          sb.from('jogadores').insert(lote.map((j) => ({ ...linhaNovoJogador(ligaCriada.id, j), real_id: j.realId, clube_real: j.clubeReal }))),
+        ),
+      )
+      const erroLote = gravados.find((g) => g.error)?.error
+      if (erroLote) throw await desfazer(erroLote)
       // O navegador so grava jogadores livres: a funcao do banco entrega cada elenco ao seu clube real
       const { error: erroElencos } = await sb.rpc('distribuir_elencos_reais', { p_liga: ligaCriada.id })
       if (erroElencos) throw await desfazer(erroElencos)
