@@ -850,3 +850,8 @@
 * Sintoma: no teste de carga com 6 tecnicos, "Confirmar alvos" respondeu "deadlock detected" para um deles quando varios confirmaram no mesmo instante.
 * Causa Raiz: `confirmar_alvos` travava a liga com `for share` e depois chamava `avancar_mercado`, que trava a mesma liga com `for update`; dois tecnicos com a trava de leitura esperavam um ao outro para subir para a de escrita.
 * Regra Preventiva: funcao que vai chamar outra que trava a linha `for update` ja trava `for update` no comeco; `for share` so quando a funcao nunca escreve nem chama quem escreve na mesma linha. Rodar `testes/carga` depois de mexer em travas.
+
+### [2026-12-28] - Botao "Jogar Rodada" pulsando para sempre
+* Sintoma: o Botao Guia "Jogar Rodada" continuava aumentando e diminuindo em todas as rodadas, nao so na primeira (o dono: "depois da primeira vez nao precisa").
+* Causa Raiz: o pulso so era marcado como usado quando o tecnico clicava no PROPRIO Botao Guia; quem entrava no jogo pelo card da rodada ("Jogar ao vivo", "Deixar o Auxiliar jogar") nunca marcava. O "Estou pronto" da Sala da Rodada tinha `pulso-pixel` fixo, sem `usePulso`.
+* Regra Preventiva: pulso de "proximo passo" tem que parar pelo FATO (o passo ja foi feito: o clube ja tem jogo encerrado), nao so pelo clique num botao especifico; nenhum botao usa `pulso-pixel` fixo, sempre por `usePulso`.

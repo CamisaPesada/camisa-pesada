@@ -225,7 +225,7 @@ function AvisosDoPreJogo({ avisos, estrada }: PropsAvisos) {
     <ul className="caixa-rpg aparecer-devagar space-y-1 !py-2 font-texto text-[14px]">
       {estrada && (
         <li>
-          <RolagemNaMesa rolagem={estrada.rolagem} texto={estrada.carta ? `na estrada do ${estrada.sigla}: carta tirada no dado do jogo.` : `na estrada do ${estrada.sigla}: viagem tranquila.`} />
+          <RolagemNaMesa rolagem={estrada.rolagem} semFaixa texto={estrada.carta ? `na estrada do ${estrada.sigla}: carta tirada no dado do jogo.` : `na estrada do ${estrada.sigla}: viagem tranquila.`} />
         </li>
       )}
       {avisos.map((a) => (

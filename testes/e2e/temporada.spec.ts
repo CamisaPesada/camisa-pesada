@@ -70,6 +70,8 @@ test('temporada: jogo oficial ao vivo vale pontos, a rodada fecha sozinha e a ta
     await captura(page, 'dado-do-jogo-antes')
     await dadoDoJogo.getByRole('button', { name: /Rolar o dado d100/ }).click()
     await expect(dadoDoJogo.getByText(/^d100: \d+/)).toBeVisible()
+    // Dado do mestre: sem a tabela das faixas e sem "precisa" (pedido do dono em 2026-12-28)
+    await expect(dadoDoJogo.getByText(/Outros números|Carta de estrada:|Precisa/)).toHaveCount(0)
     await captura(page, 'dado-do-jogo')
   }
 

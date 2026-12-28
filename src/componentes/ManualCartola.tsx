@@ -427,11 +427,10 @@ export function ManualCartola() {
             </Topico>
             <Topico titulo="Dado na mesa (d100)">
               Os sorteios do jogo aparecem como um dado de RPG de 1 a 100 rolando na tela. Dado do jogo (card da rodada):
-              um d100 só, com a tabela do que pode sair para você: Festa da Torcida (em casa, 1 a 33), Churrasco (clássico
-              ou mata-mata) e, se você viaja 100 km ou mais, as 5 cartas de estrada (7 números cada: 35% das viagens). Toque
-              no dado: o número acende a faixa que saiu, com a pergunta Sim/Não ou a carta (não saiu: jogo normal). Carta e
-              Churrasco podem sair juntos (7 números da tabela valem os dois). As chances são as mesmas de antes e o apito fica
-              livre na hora. Os sub-eventos (sinalizadores, Bubassauro, intoxicação, Romário 94, Bênção), o Apagão e o
+              um d100 só, rolado pelo mestre: a tabela fica escondida, como numa mesa de RPG. Pode sair Festa da Torcida
+              (em casa), Churrasco (clássico ou mata-mata) e, se você viaja 100 km ou mais, uma carta de estrada. Toque no
+              dado: aparece o número e o que ele trouxe, com a pergunta Sim/Não ou a carta (ou jogo normal). As chances são
+              as mesmas de antes e o apito fica livre na hora. Os sub-eventos (sinalizadores, Bubassauro, intoxicação, Romário 94, Bênção), o Apagão e o
               Caramelo mostram o dado deles no título da transmissão. O número já está decidido (os dois técnicos veem o
               mesmo); o toque só revela. Borda dourada = saiu.
             </Topico>

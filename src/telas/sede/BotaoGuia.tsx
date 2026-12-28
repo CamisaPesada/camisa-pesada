@@ -68,12 +68,16 @@ export function BotaoGuia(props: Props) {
   const acao = proximaAcao(props)
   // Pulsa so na primeira vez de cada proximo passo nesta liga (menos cansaco visual)
   const pulso = usePulso(props.liga.id, `guia:${acao.texto}`)
+  // "Jogar Rodada" para de pulsar depois do 1o jogo do clube, entre pelo botao ou pelo card da rodada
+  // (pedido do dono em 2026-12-28: "na primeira vez tudo bem, mas depois da primeira vez nao precisa")
+  const jaJogou = props.partidas.some((p) => p.status === 'encerrada' && (p.mandanteId === props.clube.id || p.visitanteId === props.clube.id))
+  const classePulso = acao.texto === 'Jogar Rodada' && jaJogou ? '' : pulso.classe
   // No Mercado o botao fica menor para nao cobrir a vitrine e a Prancheta
   const tamanho = props.abaAtual === 'mercado' ? '!px-3 !py-2 !text-[14px]' : 'grande !text-[15px] sm:!text-[19px]'
   return (
     <button
       type="button"
-      className={`botao-pixel ${tamanho} ${pulso.classe}`}
+      className={`botao-pixel ${tamanho} ${classePulso}`}
       onClick={() => {
         som.confirmar()
         pulso.usar()
