@@ -184,7 +184,9 @@ export async function ligaComMercadoFechado(estrategias: readonly Estrategia[]):
   const identidades = bots.map((b) => {
     const vaga = vagasC[b.n * 4]
     const r = rascunhoInicial({ clube: vaga, seedLiga: liga.seed, perfilId: b.perfil.id, apelido: b.apelido, siglasUsadas: siglas, anoAtual: new Date().getFullYear() })
-    const sigla = `C${String.fromCharCode(65 + b.n)}${String.fromCharCode(65 + ((Number(sufixo) + b.n) % 26))}`
+    // Sigla de 3 letras que ainda nao existe na liga (as dos clubes reais, como CAP, tambem contam)
+    let sigla = ''
+    for (let k = 0; !sigla || siglas.has(sigla); k++) sigla = `${String.fromCharCode(65 + ((Number(sufixo) + k) % 26))}${String.fromCharCode(65 + b.n)}${String.fromCharCode(65 + ((Number(sufixo) * 7 + k * 3 + b.n) % 26))}`
     siglas.add(sigla)
     return { vaga, dados: normalizarIdentidade(identidadeDoRascunho({ ...r, nome: `Carga ${b.n + 1} FC`, sigla, nomeEstadio: `Arena Carga ${b.n + 1}` })) }
   })
