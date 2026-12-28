@@ -1,9 +1,11 @@
 // Propostas da IA pelos jogadores dos tecnicos (decisao do dono em 2026-12-28, "1 a cada 3 rodadas"):
 // quando a rodada fecha, cada clube de tecnico tem 1 chance em 3 de receber uma proposta de um clube da
-// IA, de 90% a 130% do Preco Base. Quem joga bem (jogos na temporada, OVR, reputacao) chama mais atencao
+// IA, de 90% a 110% do Preco Base (teto de 110% na auditoria E1, antes 130%). Quem joga bem (jogos na temporada, OVR, reputacao) chama mais atencao
 // e o craque em clube pequeno (reputacao 2+ estrelas acima da divisao) atrai em dobro. A proposta vale ate
 // a proxima rodada fechar (o sininho avisa): aceitar, recusar ou fazer 1 contraproposta. A IA aceita a
-// contraproposta ate um teto escondido (105% a 125% da proposta) e se tiver caixa; acima disso desiste.
+// contraproposta ate um teto escondido (105% a 125% da proposta, nunca acima de 110% do Preco Base) e se
+// tiver caixa; acima disso desiste. Veterano de 33+ no elenco minimo tambem recebe proposta (auditoria E3): se
+// o tecnico vender, sobe um garoto da base na mesma posicao (o elenco nao fica incompleto).
 // O banco faz as mesmas regras (supabase_schema.sql, secao 11s), com o sorteio pelo hashtext do Postgres.
 import { elencoContinuaCompleto } from './mercadoAberto'
 import { reputacaoDoClube } from './negociacao'
@@ -14,7 +16,11 @@ export const PROPOSTAS_IA = {
   /** Chance por rodada e por clube de tecnico, em milesimos (1 a cada 3 rodadas). */
   chance: 333,
   minimoPct: 90,
-  maximoPct: 130,
+  maximoPct: 110,
+  /** A contraproposta nunca passa disso do Preco Base (auditoria E1). */
+  tetoDoPrecoPct: 110,
+  /** Veterano que pode sair mesmo no elenco minimo (repoe com um garoto da base). */
+  idadeVeterano: 33,
   /** Teto escondido da contraproposta, em % da proposta. */
   tetoMinimoPct: 105,
   tetoMaximoPct: 125,
@@ -30,6 +36,7 @@ export interface CandidatoProposta {
   jogosTemporada: number
   precoBase: number
   lesionado: boolean
+  idade?: number
 }
 
 export interface CompradorProposta {
@@ -68,7 +75,7 @@ export function propostaDaRodada(
   const posicoes = clube.elenco.map((j) => j.posicao)
   // So quem pode sair sem deixar o elenco abaixo de 18 ou dos minimos (e sem estar no DM)
   const candidatos = [...clube.elenco]
-    .filter((j) => !j.lesionado && elencoContinuaCompleto(posicoes, [j.posicao]))
+    .filter((j) => !j.lesionado && (elencoContinuaCompleto(posicoes, [j.posicao]) || (j.idade ?? 0) >= PROPOSTAS_IA.idadeVeterano))
     .sort((a, b) => (a.id < b.id ? -1 : 1))
   if (candidatos.length === 0) return null
   const pesos = candidatos.map((j) => pesoDaProposta(j, clube.divisao))
@@ -98,10 +105,10 @@ export function propostaDaRodada(
   return comprador ? { jogadorId: escolhido.id, compradorId: comprador.id, valor } : null
 }
 
-/** Teto escondido da contraproposta (em dinheiro). */
-export function tetoDaContraproposta(seed: number, propostaId: string, valor: number): number {
+/** Teto escondido da contraproposta (em dinheiro), nunca acima de 110% do Preco Base atual do jogador. */
+export function tetoDaContraproposta(seed: number, propostaId: string, valor: number, precoBase: number): number {
   const pct = PROPOSTAS_IA.tetoMinimoPct + (hashSeed(seed, 'proposta_ia_teto', propostaId) % (PROPOSTAS_IA.tetoMaximoPct - PROPOSTAS_IA.tetoMinimoPct + 1))
-  return arredondar((valor * pct) / 100)
+  return Math.min(arredondar((valor * pct) / 100), arredondar((precoBase * PROPOSTAS_IA.tetoDoPrecoPct) / 100))
 }
 
 export type RespostaDaContraproposta = 'aceita' | 'desiste'

@@ -4,11 +4,13 @@
 // resultado pela Prancheta.
 // Com mais de um tecnico com jogo na rodada, a Sala da Rodada vem antes: todos clicam em "Estou
 // pronto" e os jogos comecam juntos (decisao do dono em 2026-12-19, "Hora marcada para todos").
-import { CalendarDays, FastForward, Hourglass, Play, Swords, Trophy } from 'lucide-react'
+import { CalendarDays, FastForward, Hourglass, Play, ShieldCheck, Swords, Trophy } from 'lucide-react'
+import { ChamarGalera } from '../../componentes/ChamarGalera'
 import { useState } from 'react'
 import { EscudoPixel } from '../../componentes/EscudoPixel'
 import type { RodadaNaTela } from '../../contexto/useRodada'
 import { useSalaDaRodada } from '../../contexto/useSalaDaRodada'
+import { baseDoJogo, linkDaSede, textoDaConferencia } from '../../lib/convite'
 import { navegar } from '../../lib/rota'
 import { som } from '../../lib/som'
 import { jogoDeIda, rotuloDoJogo } from '../../lib/temporada/fases'
@@ -118,6 +120,7 @@ export function CardRodada({ clube, liga, clubes, partidas, rodada, souCriador, 
   const largar = async (): Promise<boolean> => sala.comecou || sala.marcarPronto(true)
   const porId = new Map(clubes.map((c) => [c.id, c]))
   const humanos = new Set(clubes.filter((c) => c.donoId).map((c) => c.id))
+  const outrosTecnicos = clubes.filter((c) => c.donoId && c.donoId !== clube.donoId).map((c) => c.donoApelido ?? c.nome)
   const { situacao, comTecnicos, ocupado, erro } = rodada
   const meuJogo = situacao?.jogos.find((p) => p.mandanteId === clube.id || p.visitanteId === clube.id) ?? null
   const proximo = proximoJogo(partidas, clube.id)
@@ -226,8 +229,23 @@ export function CardRodada({ clube, liga, clubes, partidas, rodada, souCriador, 
             )}
           </div>
         )}
-        {faltam.length === 0 && comTecnicos && (
-          <p className="font-texto text-[14px] text-apagado">{ocupado ? 'Fechando a rodada: placares da IA, moral e caixa...' : 'Todos jogaram. A rodada fecha em instantes.'}</p>
+        {faltam.length === 0 && comTecnicos && rodada.conferindo && (
+          <div className="caixa-pixel space-y-2 !p-3" data-teste="rodada-conferindo">
+            <p className="flex items-center gap-1.5 font-titulo text-xl leading-none">
+              <ShieldCheck size={18} strokeWidth={2.5} className="text-gramado" /> Placares conferidos por você
+            </p>
+            <p className="font-texto text-[14px]">
+              Todos jogaram. Para a rodada {situacao.rodada} valer, o jogo de outro técnico confere os placares da IA. Fecha sozinha assim que um
+              amigo abrir a Sede, sem ele precisar clicar em nada.
+            </p>
+            <p className="flex items-center gap-1 font-texto text-[12px] text-apagado">
+              <Hourglass size={12} /> Esperando {outrosTecnicos.length === 1 ? outrosTecnicos[0] : 'outro técnico'} entrar. Assim ninguém inventa placar.
+            </p>
+            <ChamarGalera rotulo="Chamar a galera" texto={textoDaConferencia(situacao.rodada, liga.nome, outrosTecnicos, linkDaSede(baseDoJogo(), liga.id))} />
+          </div>
+        )}
+        {faltam.length === 0 && comTecnicos && !rodada.conferindo && (
+          <p className="font-texto text-[14px] text-apagado">{ocupado ? 'Conferindo os placares da IA e fechando a rodada...' : 'Todos jogaram. A rodada fecha em instantes.'}</p>
         )}
         {(!comTecnicos || (faltam.length === 0 && erro)) && (
           <div className="flex flex-wrap items-center gap-2">

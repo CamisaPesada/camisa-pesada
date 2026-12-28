@@ -16,12 +16,24 @@ const M = 1_000_000
 export const COTA_TV_RODADA: Readonly<Record<Divisao, number>> = { C: 1 * M, B: 2 * M, A: 4 * M }
 
 /**
- * Sobra do clube da IA por rodada: metade da cota de TV da divisao (a outra metade paga os salarios dele).
+ * Sobra do clube da IA por rodada: 25% da cota de TV da divisao (o resto paga os salarios dele).
  * Revisao de 2026-12-25: antes a IA so tinha o dinheiro que ganhava vendendo aos tecnicos e quase nunca
  * podia comprar quem o tecnico queria vender. O banco repete em processar_financas_rodada.
  */
 export function sobraDaIA(divisao: Divisao): number {
-  return COTA_TV_RODADA[divisao] / 2
+  return COTA_TV_RODADA[divisao] / 4
+}
+
+/**
+ * Auditoria E4 (2026-12-28): a IA guardava metade da cota e chegava a $ 705M na Serie A; agora guarda 25% e
+ * para de juntar ao chegar a 30 cotas da divisao (~3 temporadas do que guarda: A $ 120M, B $ 60M, C $ 30M).
+ * Quem ja passou do teto (vendas aos tecnicos) nao perde nada. O banco repete em processar_financas_rodada.
+ */
+export const TETO_DA_IA_EM_COTAS = 30
+
+export function caixaDaIAComSobra(caixa: number, sobra: number, divisao: Divisao): number {
+  const teto = COTA_TV_RODADA[divisao] * TETO_DA_IA_EM_COTAS
+  return caixa >= teto ? caixa : Math.min(caixa + sobra, teto)
 }
 
 /** Bilheteria (so nos jogos em casa) = publico maximo x ocupacao x ingresso. */

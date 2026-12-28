@@ -31,6 +31,9 @@ export const REGRAS_MERCADO_ABERTO = {
   elencoMinimo: 18,
   maxJogadoresNaTroca: 5,
   maxDinheiroNaTroca: 200_000_000,
+  /** O dinheiro da troca vai ate 2,5x o Preco Base dos jogadores envolvidos (auditoria E5: antes $ 200M por qualquer
+   *  jogador abria espaco para um amigo passar dinheiro ao outro). */
+  dinheiroPorValorNaTroca: 2.5,
   maxPropostasPendentes: 3,
 } as const
 
@@ -61,6 +64,7 @@ export const MSG_MERCADO_ABERTO = {
   jaProtegido: 'Este contrato já foi renovado nesta temporada.',
   multaSoDeAmigo: 'A multa rescisória vale para jogadores de outros técnicos.',
   trocaInvalida: 'Troca inválida: confira os jogadores e o dinheiro.',
+  trocaDinheiroDemais: 'O dinheiro da troca vai até 2,5x o valor dos jogadores envolvidos.',
   trocaSoEntreAmigos: 'Trocas diretas são entre técnicos.',
   propostasDemais: 'Você já tem 3 propostas esperando resposta.',
   propostaNaoExiste: 'Esta proposta não está mais esperando resposta.',
@@ -156,11 +160,16 @@ export interface PropostaTroca {
 }
 
 /** Forma valida de uma proposta (o banco confere igual em `troca_propor`). */
-export function trocaValida(oferecidos: readonly string[], pedidos: readonly string[], dinheiro: number): boolean {
+/** Teto do dinheiro numa troca: 2,5x o Preco Base dos jogadores envolvidos (nunca acima de $ 200M). */
+export function dinheiroMaximoNaTroca(valorDosJogadores: number): number {
+  return Math.min(REGRAS_MERCADO_ABERTO.maxDinheiroNaTroca, Math.floor(valorDosJogadores * REGRAS_MERCADO_ABERTO.dinheiroPorValorNaTroca))
+}
+
+export function trocaValida(oferecidos: readonly string[], pedidos: readonly string[], dinheiro: number, valorDosJogadores = Infinity): boolean {
   const max = REGRAS_MERCADO_ABERTO.maxJogadoresNaTroca
   if (oferecidos.length > max || pedidos.length > max) return false
   if (new Set([...oferecidos, ...pedidos]).size !== oferecidos.length + pedidos.length) return false
-  if (!Number.isInteger(dinheiro) || Math.abs(dinheiro) > REGRAS_MERCADO_ABERTO.maxDinheiroNaTroca) return false
+  if (!Number.isInteger(dinheiro) || Math.abs(dinheiro) > dinheiroMaximoNaTroca(valorDosJogadores)) return false
   // Precisa de pelo menos um jogador (troca so de dinheiro nao existe)
   return oferecidos.length + pedidos.length > 0
 }

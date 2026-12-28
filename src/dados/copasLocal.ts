@@ -24,7 +24,7 @@ import {
 } from '../lib/competicoes'
 import { perdedorJogoUnico, vencedorJogoUnico } from '../lib/copa'
 import { contasDaRodadaDeCopa, daCompeticao, premioDaCopa, sobraDaIANaCopa } from '../lib/financasCopa'
-import { folhaSalarial } from '../lib/financas'
+import { caixaDaIAComSobra, folhaSalarial } from '../lib/financas'
 import { fatorVitrine, momentoDoJogador, precificar } from '../lib/precoJogador'
 import { tabelaPontosCorridos, type JogoDeFase } from '../lib/temporada/fases'
 import { custosDoPreJogo, distanciaKm, saoRivais } from '../lib/temporada/preJogo'
@@ -307,8 +307,8 @@ export function fecharContasDaCopa(base: BaseTemporadaLocal, liga: Liga, rodada:
     if (!jogo || !ehCompeticaoCopa(jogo.divisao)) continue
     const copa = jogo.divisao
     if (!clube.donoId) {
-      // O clube da IA (brasileiro) que joga guarda metade da cota para o Mercado Aberto
-      if (clube.divisao !== 'X') clube.caixa += sobraDaIANaCopa(copa)
+      // O clube da IA (brasileiro) que joga guarda 25% da cota para o Mercado Aberto, ate o teto
+      if (clube.divisao === 'A' || clube.divisao === 'B' || clube.divisao === 'C') clube.caixa = caixaDaIAComSobra(clube.caixa, sobraDaIANaCopa(copa), clube.divisao)
       continue
     }
     const rival = base.clubes.find((c) => c.id === (jogo.mandanteId === clube.id ? jogo.visitanteId : jogo.mandanteId))

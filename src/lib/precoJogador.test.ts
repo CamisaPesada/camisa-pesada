@@ -50,7 +50,7 @@ describe('fatores do preco', () => {
   it('salario pelo OVR, pela idade e pela reputacao: garoto ganha menos, veterano e craque famoso mais', () => {
     expect(salarioDoJogador(70, 26, 1)).toBe(salarioPorRodada(precoBasePorOvr(70)))
     expect(salarioDoJogador(70, 20, 1)).toBe(63_000)
-    expect(salarioDoJogador(70, 34, 1)).toBe(122_000)
+    expect(salarioDoJogador(70, 34, 1)).toBe(104_000) // 31+ 115% (auditoria E2; era 135%)
     expect(salarioDoJogador(70, 26, 5)).toBe(180_000)
     expect(salarioDoJogador(45, 20, 1)).toBe(REGRAS_PRECO.salarioMinimo)
   })

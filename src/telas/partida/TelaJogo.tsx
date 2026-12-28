@@ -38,7 +38,10 @@ import { tracosReveladosNoJogo } from '../../lib/tracos'
 import { contasDoJogo, ehClassico, publicoDoJogo } from '../../lib/temporada/contasDoJogo'
 import { ContasDoJogo } from './ContasDoJogo'
 
-type Gravacao = { tipo: 'gravando' } | { tipo: 'gravado' } | { tipo: 'erro'; msg: string }
+type Gravacao = { tipo: 'gravando' } | { tipo: 'esperando' } | { tipo: 'gravado' } | { tipo: 'erro'; msg: string }
+
+/** Classico ao vivo: o banco espera o placar do outro navegador (os dois precisam bater). */
+const MS_TENTAR_DE_NOVO = 4000
 
 interface PropsMontado {
   partida: Partida
@@ -125,15 +128,26 @@ function JogoOficialMontado({ partida, todas, clubes, meu, jogadores, fichas, ex
       setUltimo(resultado)
       setUltimosComandos(comandos)
       setGravacao({ tipo: 'gravando' })
-      repo.registrarPartida(partida.id, registroDoMotor(resultado, montado.ctx.clima.horario === 'noite', false, comandos)).then(
-        () => setGravacao({ tipo: 'gravado' }),
-        (e: unknown) => {
-          const msg = e instanceof Error ? e.message : 'Não deu para gravar o resultado.'
-          // O amigo gravou primeiro (o mesmo jogo, lance a lance): o placar e o mesmo
-          if (amigos && /encerrad|terminou/i.test(msg)) setGravacao({ tipo: 'gravado' })
-          else setGravacao({ tipo: 'erro', msg })
-        },
-      )
+      const registro = registroDoMotor(resultado, montado.ctx.clima.horario === 'noite', false, comandos)
+      const tentar = (): void => {
+        repo.registrarPartida(partida.id, registro).then(
+          (p) => {
+            if (p.status === 'encerrada') {
+              setGravacao({ tipo: 'gravado' })
+              return
+            }
+            setGravacao({ tipo: 'esperando' })
+            window.setTimeout(tentar, MS_TENTAR_DE_NOVO)
+          },
+          (e: unknown) => {
+            const msg = e instanceof Error ? e.message : 'Não deu para gravar o resultado.'
+            // O amigo fechou o jogo com o mesmo placar (o banco confere que os dois bateram)
+            if (amigos && /encerrad|terminou/i.test(msg)) setGravacao({ tipo: 'gravado' })
+            else setGravacao({ tipo: 'erro', msg })
+          },
+        )
+      }
+      tentar()
     },
     [repo, partida.id, montado.ctx, amigos],
   )
@@ -147,6 +161,7 @@ function JogoOficialMontado({ partida, todas, clubes, meu, jogadores, fichas, ex
       <TracosRevelados revelados={revelados} />
       <ContasDoJogo ligaId={partida.ligaId} contas={contas} />
       {gravacao?.tipo === 'gravando' && <p className="text-apagado">Mandando a súmula para a federação...</p>}
+      {gravacao?.tipo === 'esperando' && <p className="text-apagado">Esperando a súmula do seu rival: o placar vale quando os dois navegadores concordam.</p>}
       {gravacao?.tipo === 'gravado' && (
         <p className="flex items-center gap-2 font-bold text-gramado">
           <CheckCircle2 size={16} strokeWidth={3} /> Resultado gravado: a tabela, a moral e o caixa andam quando a rodada fechar.

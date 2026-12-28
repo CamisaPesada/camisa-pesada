@@ -529,6 +529,35 @@ export function criarRepoSupabase(): Repositorio {
   const sb = obterSupabase()
   // Canais da mesa (Resenha ao vivo e Plantao), um por liga, abertos ate a pagina fechar
   const mesas = new Map<string, { canal: ReturnType<typeof sb.channel>; ouvintes: Set<(m: unknown) => void> }>()
+  type Canal = ReturnType<typeof sb.channel>
+  // Canais de postgres_changes: o topico so existe neste navegador, entao cada tela abre o seu (com
+  // numero proprio). Assim uma tela que sai nao derruba a que entra com o mesmo topico (APRENDIZADOS).
+  let numeroDoCanal = 0
+  const topicoProprio = (base: string) => `${base}#${++numeroDoCanal}`
+  /** Canal de broadcast/presence: o topico e igual nos navegadores. Se a tela anterior ainda fecha um
+   *  canal com o mesmo topico, espera ele sair antes de abrir (o realtime-js devolveria o canal velho). */
+  const abrirCanalCompartilhado = (topico: string, config: Parameters<typeof sb.channel>[1], montar: (c: Canal) => void, aoFechar?: (c: Canal) => void) => {
+    let canal: Canal | null = null
+    let parado = false
+    const abrir = () => {
+      if (parado) return
+      canal = sb.channel(topico, config)
+      montar(canal)
+    }
+    const velho = sb.getChannels().find((c) => c.topic === `realtime:${topico}`)
+    if (velho) void sb.removeChannel(velho).then(abrir, abrir)
+    else abrir()
+    return {
+      atual: () => canal,
+      fechar: () => {
+        parado = true
+        if (canal) {
+          aoFechar?.(canal)
+          void sb.removeChannel(canal)
+        }
+      },
+    }
+  }
 
   async function uidAtual(): Promise<string | null> {
     const { data } = await sb.auth.getSession()
@@ -802,7 +831,7 @@ export function criarRepoSupabase(): Repositorio {
     ouvirPartidas(ligaId, aoMudar) {
       const aviso = comDebounce(aoMudar, 400)
       const canal = sb
-        .channel(`partidas-${ligaId}`)
+        .channel(topicoProprio(`partidas-${ligaId}`))
         .on('postgres_changes', { event: '*', schema: 'public', table: 'partidas', filter: `liga_id=eq.${ligaId}` }, aviso.disparar)
         .on('postgres_changes', { event: '*', schema: 'public', table: 'ligas', filter: `id=eq.${ligaId}` }, aviso.disparar)
         .subscribe()
@@ -831,7 +860,7 @@ export function criarRepoSupabase(): Repositorio {
     ouvirSalaDaRodada(ligaId, aoMudar) {
       const aviso = comDebounce(aoMudar, 250)
       const canal = sb
-        .channel(`sala-rodada-${ligaId}`)
+        .channel(topicoProprio(`sala-rodada-${ligaId}`))
         .on('postgres_changes', { event: '*', schema: 'public', table: 'rodada_prontos', filter: `liga_id=eq.${ligaId}` }, aviso.disparar)
         .on('postgres_changes', { event: '*', schema: 'public', table: 'rodadas_sala', filter: `liga_id=eq.${ligaId}` }, aviso.disparar)
         .on('postgres_changes', { event: '*', schema: 'public', table: 'partidas', filter: `liga_id=eq.${ligaId}` }, aviso.disparar)
@@ -1105,15 +1134,14 @@ export function criarRepoSupabase(): Repositorio {
 
     ouvirAoVivo(partidaId, aoMudar) {
       // Broadcast do Realtime (gratuito, sem tabela): so acorda a consulta do outro navegador
-      const canal = sb.channel(`ao-vivo-${partidaId}`, { config: { broadcast: { self: false } } })
-      canal.on('broadcast', { event: 'mudou' }, () => aoMudar()).subscribe()
+      const c = abrirCanalCompartilhado(`ao-vivo-${partidaId}`, { config: { broadcast: { self: false } } }, (canal) => {
+        canal.on('broadcast', { event: 'mudou' }, () => aoMudar()).subscribe()
+      })
       return {
         avisar: () => {
-          void canal.send({ type: 'broadcast', event: 'mudou', payload: {} })
+          void c.atual()?.send({ type: 'broadcast', event: 'mudou', payload: {} })
         },
-        parar: () => {
-          void sb.removeChannel(canal)
-        },
+        parar: c.fechar,
       }
     },
 
@@ -1322,17 +1350,19 @@ export function criarRepoSupabase(): Repositorio {
 
     ouvirPresenca(ligaId, perfilId, aoMudar) {
       // Supabase Realtime Presence (gratuito): cada tela aberta "marca presenca" com o id do perfil
-      const canal = sb.channel(`presenca-${ligaId}`, { config: { presence: { key: perfilId } } })
-      const avisar = () => aoMudar(Object.keys(canal.presenceState()))
-      canal
-        .on('presence', { event: 'sync' }, avisar)
-        .subscribe((status) => {
-          if (status === 'SUBSCRIBED') void canal.track({ desde: new Date().toISOString() })
-        })
-      return () => {
-        void canal.untrack()
-        void sb.removeChannel(canal)
-      }
+      const c = abrirCanalCompartilhado(
+        `presenca-${ligaId}`,
+        { config: { presence: { key: perfilId } } },
+        (canal) => {
+          canal
+            .on('presence', { event: 'sync' }, () => aoMudar(Object.keys(canal.presenceState())))
+            .subscribe((status) => {
+              if (status === 'SUBSCRIBED') void canal.track({ desde: new Date().toISOString() })
+            })
+        },
+        (canal) => void canal.untrack(),
+      )
+      return c.fechar
     },
 
     ouvirMercado(ligaId, aoMudar) {
@@ -1340,7 +1370,7 @@ export function criarRepoSupabase(): Repositorio {
       const aviso = comDebounce(aoMudar, 80)
       const filtro = `liga_id=eq.${ligaId}`
       const canal = sb
-        .channel(`mercado-${ligaId}`)
+        .channel(topicoProprio(`mercado-${ligaId}`))
         .on('postgres_changes', { event: '*', schema: 'public', table: 'mercado_rodadas', filter: filtro }, aviso.disparar)
         .on('postgres_changes', { event: '*', schema: 'public', table: 'mercado_confirmacoes', filter: filtro }, aviso.disparar)
         .on('postgres_changes', { event: '*', schema: 'public', table: 'leiloes', filter: filtro }, aviso.disparar)
@@ -1355,7 +1385,7 @@ export function criarRepoSupabase(): Repositorio {
     ouvirLiga(ligaId, aoMudar) {
       const aviso = comDebounce(aoMudar, 400)
       const canal = sb
-        .channel(`liga-${ligaId}`)
+        .channel(topicoProprio(`liga-${ligaId}`))
         .on('postgres_changes', { event: '*', schema: 'public', table: 'ligas', filter: `id=eq.${ligaId}` }, aviso.disparar)
         .on('postgres_changes', { event: '*', schema: 'public', table: 'clubes', filter: `liga_id=eq.${ligaId}` }, aviso.disparar)
         .on('postgres_changes', { event: '*', schema: 'public', table: 'jogadores', filter: `liga_id=eq.${ligaId}` }, aviso.disparar)

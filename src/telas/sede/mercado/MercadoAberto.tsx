@@ -3,6 +3,7 @@
 // (Comprar, Meu elenco, Trocas, Base, Vai e vem) e uma vitrine so de compra (livres, clubes da IA, multa
 // dos amigos e mundo) em BalcaoComprar. Regras em lib/mercadoAberto.ts e lib/negociacao.ts; o banco confere
 // tudo de novo (mercado_aberto_*, negociacao_*, troca_* e peneira_*).
+import { useCutucarSininho } from '../../../contexto/useMesa'
 import { ArrowLeftRight, DoorOpen, FileSignature, Gavel, MessagesSquare, Repeat, Sparkles, Sprout, UserPlus, Users, Wallet } from 'lucide-react'
 import { useCallback, useEffect, useMemo, useState, type ReactNode } from 'react'
 import { EscudoPixel } from '../../../componentes/EscudoPixel'
@@ -16,6 +17,7 @@ import { pedidoDeRenovacao, salarioDaRenovacao, vendaParaIA, type NegociacaoDoJo
 import {
   LISTA_NIVEIS_PENEIRA,
   NIVEIS_PENEIRA,
+  dinheiroMaximoNaTroca,
   REGRAS_MERCADO_ABERTO,
   elencoContinuaCompleto,
   valorDaMulta,
@@ -298,7 +300,7 @@ function MeuElenco({ liga, clube, clubes, elenco, posicoes, enviando, pedir }: {
       <p className="font-texto text-[13px] text-apagado">
         Vender para a IA rende {Math.round(REGRAS_MERCADO_ABERTO.fatorVendaIA * 100)}% do Preço Base (compra o clube da IA {copa ? 'da copa' : 'da sua divisão'} que mais precisa da posição).
         {' '}Quem está no DM sai mais barato e quem chegou pelo Mercado Aberto só pode ir para a IA depois de 5 rodadas.
-        {copa ? ' Na copa não há renovação: qualquer amigo pode pagar a multa rescisória.' : ` A IA junta dinheiro a cada rodada (metade da cota de TV). Contratos duram de 1 a 4 temporadas: no último ano, renove ou ele sai de graça na virada (se sair deixar o elenco abaixo de 18 ou sem o mínimo da posição, ele fica mais 1 temporada). Renovar custa luvas de ${Math.round(CONTRATOS.luvas * 100)}% do valor de mercado na hora (o craque grande demais para a sua série pede o dobro, e o muito maior recusa), estende o contrato por 2 temporadas, o jogador pede de -12% a +15% no salário, pela fase dele, e fica protegido da multa rescisória até o fim da temporada.`}
+        {copa ? ' Na copa não há renovação: qualquer amigo pode pagar a multa rescisória.' : ` A IA junta dinheiro a cada rodada (25% da cota de TV, até 30 cotas). Contratos duram de 1 a 4 temporadas: no último ano, renove ou ele sai de graça na virada (se sair deixar o elenco abaixo de 18 ou sem o mínimo da posição, ele fica mais 1 temporada). Renovar custa luvas de ${Math.round(CONTRATOS.luvas * 100)}% do valor de mercado na hora (o craque grande demais para a sua série pede o dobro, e o muito maior recusa), estende o contrato por 2 temporadas, o jogador pede de -12% a +15% no salário, pela fase dele, e fica protegido da multa rescisória até o fim da temporada.`}
       </p>
       <ul className="space-y-1">
         {elenco.map((j) => {
@@ -367,6 +369,7 @@ function Trocas({ liga, clube, clubes, jogadores, enviando, executar }: { liga: 
   const [oferecidos, setOferecidos] = useState<string[]>([])
   const [pedidos, setPedidos] = useState<string[]>([])
   const [dinheiro, setDinheiro] = useState(0)
+  const cutucar = useCutucarSininho(liga.id)
   const porId = useMemo(() => new Map(jogadores.map((j) => [j.id, j])), [jogadores])
   const nomeClube = (id: string) => clubes.find((c) => c.id === id)?.nome ?? '?'
 
@@ -396,10 +399,13 @@ function Trocas({ liga, clube, clubes, jogadores, enviando, executar }: { liga: 
   const dele = jogadores.filter((j) => j.clubeId === para).sort((a, b) => b.overall - a.overall)
   const pendentes = propostas.filter((p) => p.status === 'pendente' && (p.deClubeId === clube.id || p.paraClubeId === clube.id))
   const historico = propostas.filter((p) => p.status !== 'pendente' && (p.deClubeId === clube.id || p.paraClubeId === clube.id)).slice(0, 6)
+  // Auditoria E5: o dinheiro da troca vai ate 2,5x o Preco Base dos jogadores envolvidos
+  const tetoDinheiro = dinheiroMaximoNaTroca([...oferecidos, ...pedidos].reduce((s, id) => s + (porId.get(id)?.precoBase ?? 0), 0))
   const resumo = (ids: readonly string[]) => (ids.length ? ids.map((id) => porId.get(id)?.nome ?? 'jogador que saiu').join(', ') : 'ninguém')
   const enviar = () =>
     void executar(async () => {
       await repo.proporTroca(para, oferecidos, pedidos, dinheiro)
+      cutucar(para)
       setOferecidos([])
       setPedidos([])
       setDinheiro(0)
@@ -423,15 +429,15 @@ function Trocas({ liga, clube, clubes, jogadores, enviando, executar }: { liga: 
                 </span>
                 {recebida ? (
                   <>
-                    <button type="button" className="botao-pixel verde !py-0.5" disabled={enviando} onClick={() => void executar(async () => { await repo.responderTroca(p.id, true); await carregar() }, 'Troca fechada!')}>
+                    <button type="button" className="botao-pixel verde !py-0.5" disabled={enviando} onClick={() => void executar(async () => { await repo.responderTroca(p.id, true); cutucar(p.deClubeId); await carregar() }, 'Troca fechada!')}>
                       Aceitar
                     </button>
-                    <button type="button" className="botao-pixel fantasma !py-0.5" disabled={enviando} onClick={() => void executar(async () => { await repo.responderTroca(p.id, false); await carregar() }, 'Proposta recusada.')}>
+                    <button type="button" className="botao-pixel fantasma !py-0.5" disabled={enviando} onClick={() => void executar(async () => { await repo.responderTroca(p.id, false); cutucar(p.deClubeId); await carregar() }, 'Proposta recusada.')}>
                       Recusar
                     </button>
                   </>
                 ) : (
-                  <button type="button" className="botao-pixel fantasma !py-0.5" disabled={enviando} onClick={() => void executar(async () => { await repo.cancelarTroca(p.id); await carregar() }, 'Proposta cancelada.')}>
+                  <button type="button" className="botao-pixel fantasma !py-0.5" disabled={enviando} onClick={() => void executar(async () => { await repo.cancelarTroca(p.id); cutucar(p.paraClubeId); await carregar() }, 'Proposta cancelada.')}>
                     Cancelar
                   </button>
                 )}
@@ -477,13 +483,14 @@ function Trocas({ liga, clube, clubes, jogadores, enviando, executar }: { liga: 
           Dinheiro na troca
           <select className="campo-pixel !w-auto !py-1" value={dinheiro} onChange={(e) => setDinheiro(Number(e.target.value))} aria-label="Dinheiro na troca">
             {[-20, -10, -5, -2, -1, 0, 1, 2, 5, 10, 20].map((m) => (
-              <option key={m} value={m * 1_000_000}>
+              <option key={m} value={m * 1_000_000} disabled={Math.abs(m * 1_000_000) > tetoDinheiro}>
                 {m === 0 ? 'Sem dinheiro' : m > 0 ? `Você paga ${formatarDinheiro(m * 1_000_000)}` : `Você recebe ${formatarDinheiro(-m * 1_000_000)}`}
               </option>
             ))}
           </select>
+          <span className="text-[12px] text-apagado">até {formatarDinheiro(tetoDinheiro)} (2,5x o valor dos jogadores)</span>
         </label>
-        <button type="button" className="botao-pixel verde" disabled={enviando || oferecidos.length + pedidos.length === 0 || !para} onClick={enviar}>
+        <button type="button" className="botao-pixel verde" disabled={enviando || oferecidos.length + pedidos.length === 0 || !para || Math.abs(dinheiro) > tetoDinheiro} onClick={enviar}>
           <ArrowLeftRight size={14} /> Enviar proposta
         </button>
       </div>

@@ -16,6 +16,8 @@ export interface JogoAoVivoLocal {
   criadoEm: number
   comandos: ComandoNaRede[]
   proximoId: number
+  /** Placar que o 1o navegador mandou esperando o outro (registrar_partida); lado -1 = nao bateram. */
+  proposto?: { chave: string; lado: 0 | 1 | -1; em: number }
 }
 
 export interface BaseAoVivoLocal {

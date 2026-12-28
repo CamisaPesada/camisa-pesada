@@ -1,7 +1,10 @@
 // A rodada do campeonato na tela: o que falta, quem pode fechar e o fechamento em si.
 // Quando os jogos dos tecnicos terminam, o primeiro navegador aberto na liga calcula os IA x IA
 // (formula rapida, deterministica) e fecha a rodada no banco (concluir_rodada e idempotente: se
-// dois amigos fecharem juntos, vale o primeiro). Rodada so com a IA (a Serie C ja acabou a 1a fase
+// dois amigos fecharem juntos, vale o primeiro). Com 2 ou mais tecnicos na liga (auditoria OT-02, decisao
+// do dono em 2026-12-28 "Navegadores concordam"), a rodada com jogo de tecnico so fecha quando o navegador de
+// OUTRO tecnico manda a mesma conta: ate la `conferindo` fica ligado e este navegador tenta de novo a cada
+// 30 s (o de quem abrir a Sede depois tenta sozinho ao chegar). Rodada so com a IA (a Serie C ja acabou a 1a fase
 // e a A e a B seguem) nao fecha sozinha: alguem aperta o botao, ou "Simular rodadas seguidas", que
 // fecha uma atras da outra ate aparecer jogo de tecnico ou a temporada acabar. Rodada de copa sem
 // jogo de tecnico (decisao do dono em 2026-12-27, "Rodadas de copa") fecha sozinha: quem nao joga descansa.
@@ -21,6 +24,8 @@ export interface RodadaNaTela {
   /** A rodada tem jogo de tecnico (fecha sozinha quando eles terminam). */
   comTecnicos: boolean
   ocupado: boolean
+  /** Este navegador ja conferiu os IA x IA e a rodada espera outro tecnico conferir (auditoria OT-02). */
+  conferindo: boolean
   /** As fichas dos jogadores chegaram (sem elas nao da para simular). */
   prontoParaSimular: boolean
   erro: string | null
@@ -31,6 +36,9 @@ export interface RodadaNaTela {
   /** Fecha as rodadas so da IA em sequencia; para no primeiro jogo de tecnico ou no fim da temporada. */
   simularSeguidas: () => Promise<void>
 }
+
+/** De quanto em quanto tempo quem espera a conferencia tenta fechar de novo (aba visivel). */
+const NOVA_CONFERENCIA_MS = 30_000
 
 /** Limite de rodadas por clique em "Simular rodadas seguidas" (com as copas, o ano tem ate 62). */
 const MAX_RODADAS_SEGUIDAS = 70
@@ -45,6 +53,8 @@ export function useRodada(
   const { repo } = useJogo()
   const [ocupado, setOcupado] = useState(false)
   const [erro, setErro] = useState<string | null>(null)
+  const [esperando, setEsperando] = useState<string | null>(null)
+  const variosTecnicos = useMemo(() => new Set(clubes.filter((c) => c.donoId).map((c) => c.donoId)).size >= 2, [clubes])
   const humanos = useMemo(() => new Set(clubes.filter((c) => c.donoId).map((c) => c.id)), [clubes])
   const emTemporada = liga?.status === 'temporada'
   const situacao = useMemo(
@@ -64,13 +74,15 @@ export function useRodada(
     setOcupado(true)
     setErro(null)
     try {
-      await repo.concluirRodada(liga.id, situacao.rodada, resultadosDaIA(situacao.faltamIA, (id) => porId.get(id), elenco, partidas))
+      const aberta = await repo.concluirRodada(liga.id, situacao.rodada, resultadosDaIA(situacao.faltamIA, (id) => porId.get(id), elenco, partidas))
+      // O banco devolveu a mesma rodada: falta outro tecnico conferir
+      setEsperando(aberta === situacao.rodada && variosTecnicos ? `${liga.temporadaAtual}:${situacao.rodada}` : null)
     } catch (e) {
       setErro(e instanceof Error ? e.message : 'Não deu para fechar a rodada.')
     } finally {
       setOcupado(false)
     }
-  }, [repo, liga, situacao, fichas, porId, elenco, partidas])
+  }, [repo, liga, situacao, fichas, porId, elenco, partidas, variosTecnicos])
 
   const simularSeguidas = useCallback(async () => {
     if (!liga || !situacao || !fichas) return
@@ -138,5 +150,16 @@ export function useRodada(
     void fechar()
   }, [pronta, rodada, fechar])
 
-  return { situacao, comTecnicos, ocupado, prontoParaSimular: !!fichas, erro, fechar, jogarPelaPrancheta, simularSeguidas }
+  // Esperando a conferencia: tenta de novo de tempos em tempos (se a conta deste navegador estava velha, a nova
+  // bate com a do amigo); para sozinho quando a rodada muda
+  const conferindo = !!liga && rodada !== null && esperando === `${liga.temporadaAtual}:${rodada}`
+  useEffect(() => {
+    if (!conferindo) return
+    const id = window.setInterval(() => {
+      if (document.visibilityState === 'visible') void fechar()
+    }, NOVA_CONFERENCIA_MS)
+    return () => window.clearInterval(id)
+  }, [conferindo, fechar])
+
+  return { situacao, comTecnicos, ocupado, conferindo, prontoParaSimular: !!fichas, erro, fechar, jogarPelaPrancheta, simularSeguidas }
 }

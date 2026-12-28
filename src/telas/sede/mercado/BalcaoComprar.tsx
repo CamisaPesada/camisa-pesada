@@ -27,6 +27,7 @@ import { jogosNoClubeAtual, visaoDosTracos } from '../../../lib/tracos'
 import { POSICOES, type Clube, type ClubeDaLiga, type Jogador, type LigaResumo, type Posicao } from '../../../tipos/dominio'
 import { MercadoMundial } from './MercadoMundial'
 import { MesaNegociacao } from './MesaNegociacao'
+import { ENTROSAMENTO } from '../../../lib/temporada/entrosamento'
 
 export type OrigemOferta = 'livre' | 'ia' | 'amigo' | 'mundo'
 type FiltroOrigem = 'todos' | OrigemOferta
@@ -436,6 +437,10 @@ function MeuTime({ clube, escalacao, elenco, conversas, jogadores, aoProcurar }:
         </button>
       )}
       {negociando.length > 0 && <p className="font-texto text-[12px] text-apagado">Negociando nesta rodada: {negociando.join(', ')}</p>}
+      {/* Reforco custa entrosamento (auditoria INV-05) */}
+      <p className="font-texto text-[12px] text-apagado">
+        Entrosamento <b className="text-tinta">{clube.entrosamento}</b>: cada reforço que chega tira {ENTROSAMENTO.porChegada} na próxima rodada (até {ENTROSAMENTO.chegadasQueContam} contam), e cada jogo devolve +{ENTROSAMENTO.porJogo}.
+      </p>
     </aside>
   )
 }

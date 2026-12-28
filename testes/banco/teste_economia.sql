@@ -93,15 +93,18 @@ select teste.afirmar(
   'Extrato da rodada do Edu');
 -- Eva (fora): 0 + 1M - 800 mil (salarios) = 200 mil; sem bilheteria
 select teste.afirmar((select caixa from public.clubes where sigla = 'EVA') = 200000, 'Rodada da Eva fora de casa');
--- Clube da IA (ECI) guarda metade da cota de TV da Serie C por rodada
-select teste.afirmar((select caixa from public.clubes where sigla = 'ECI') = 500000, 'IA guarda metade da cota de TV');
+-- Clube da IA (ECI) guarda 25% da cota de TV da Serie C por rodada (auditoria E4; antes metade)
+select teste.afirmar((select caixa from public.clubes where sigla = 'ECI') = 250000, 'IA guarda 25% da cota de TV');
 -- Rodar de novo a mesma rodada nao cobra duas vezes
 select public.processar_financas_rodada(teste.liga('ECO234'), 1);
 select teste.afirmar((select caixa from public.clubes where sigla = 'EDU') = 8472000, 'Mesma rodada nao e cobrada duas vezes');
-select teste.afirmar((select caixa from public.clubes where sigla = 'ECI') = 500000, 'Mesma rodada nao paga a IA duas vezes');
+select teste.afirmar((select caixa from public.clubes where sigla = 'ECI') = 250000, 'Mesma rodada nao paga a IA duas vezes');
+-- Teto da IA: 30 cotas da divisao (Serie C $ 30M); quem ja passou nao perde, e quem esta perto para no teto
+update public.clubes set caixa = 29900000 where sigla = 'ECI';
 
 -- 5. A obra acaba na 2a rodada e o setor sobe
 select public.processar_financas_rodada(teste.liga('ECO234'), 2);
+select teste.afirmar((select caixa from public.clubes where sigla = 'ECI') = 30000000, 'IA para de guardar no teto de 30 cotas');
 select teste.afirmar((select obra_setor is null and obra_rodadas_restantes = 0 and estadio_gramado = 2 from public.clubes where sigla = 'EDU'), 'Gramado no nivel 2');
 
 -- 6. Quitar antes paga so o saldo

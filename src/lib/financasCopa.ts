@@ -3,7 +3,7 @@
 //  * So quem joga recebe e paga: a cota da copa no lugar da cota da Serie, os salarios, a bilheteria em
 //    casa pela divisao do proprio clube (classico em dobro; campo neutro nao tem) e a viagem e os rituais.
 //  * Sem parcela do emprestimo, juros do vermelho nem obra andando (isso e das rodadas das Series).
-//  * O clube da IA que joga fica com metade da cota (para comprar no Mercado Aberto, como sobraDaIA).
+//  * O clube da IA que joga fica com 25% da cota, ate o mesmo teto (para comprar no Mercado Aberto, como sobraDaIA).
 import { campoNeutro, DINHEIRO_DAS_COPAS, NOME_COMPETICAO } from './competicoes'
 import { FATOR_BILHETERIA_CLASSICO, bilheteria, type Lancamento } from './financas'
 import type { ObraEmAndamento } from './estadio/obras'
@@ -13,7 +13,7 @@ import type { CompeticaoCopa, Divisao, FasePartida, NivelEstadio } from '../tipo
 export const descricaoDaCotaDaCopa = (copa: CompeticaoCopa): string => `Cota ${copa === 'MUN' ? 'do' : 'da'} ${NOME_COMPETICAO[copa]}`
 
 /** Cota da copa que fica no caixa do clube da IA que jogou. */
-export const sobraDaIANaCopa = (copa: CompeticaoCopa): number => DINHEIRO_DAS_COPAS[copa].cota / 2
+export const sobraDaIANaCopa = (copa: CompeticaoCopa): number => DINHEIRO_DAS_COPAS[copa].cota / 4
 
 export interface JogoDeCopaDoClube {
   copa: CompeticaoCopa

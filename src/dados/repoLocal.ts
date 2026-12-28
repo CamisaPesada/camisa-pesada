@@ -32,6 +32,7 @@ import { carregarMundoLocal } from './mundoLocal'
 import { trazerClubeDoMundo } from './copasLocal'
 import * as mercadoLocal from './mercadoLocal'
 import * as temporadaLocal from './temporadaLocal'
+import { MSG_TEMPORADA } from '../lib/temporada/rodada'
 import * as preJogoLocal from './preJogoLocal'
 import { assumirAusenteAoVivo, entrarAoVivo, sincronizarAoVivo } from './aoVivoLocal'
 import type { MercadoLocal } from './mercadoLocal'
@@ -223,7 +224,29 @@ function comApelidos(banco: BancoLocal, clube: Clube): Clube {
   return { ...clube, donoApelido: banco.perfis.find((p) => p.id === clube.donoId)?.apelido ?? null, prancheta: clube.prancheta ?? null }
 }
 
+/**
+ * Trava entre abas (Web Locks): no Modo Local cada acao le o banco inteiro, muda e grava de volta. Duas
+ * abas clicando ao mesmo tempo perdiam um dos cliques (auditoria SOC-01). Cada metodo do repositorio
+ * roda sozinho; dentro dele, chamadas a outros metodos (this.x) usam o objeto original, sem nova trava.
+ */
+function comTravaEntreAbas(repo: Repositorio): Repositorio {
+  const travas = typeof navigator !== 'undefined' ? navigator.locks : undefined
+  if (!travas) return repo
+  const alvo = repo as unknown as Record<string, unknown>
+  const travado: Record<string, unknown> = { ...alvo }
+  for (const [nome, valor] of Object.entries(alvo)) {
+    if (typeof valor !== 'function' || nome.startsWith('ouvir')) continue
+    const fn = valor as (...a: unknown[]) => unknown
+    travado[nome] = (...args: unknown[]) => travas.request('camisapesada-banco-local', () => fn.apply(alvo, args))
+  }
+  return travado as unknown as Repositorio
+}
+
 export function criarRepoLocal(): Repositorio {
+  return comTravaEntreAbas(criarRepoLocalSemTrava())
+}
+
+function criarRepoLocalSemTrava(): Repositorio {
   const perfilDaSessao = (): string | null => sessionStorage.getItem(CHAVE_SESSAO)
 
   return {
@@ -689,6 +712,7 @@ export function criarRepoLocal(): Repositorio {
       const clube = banco.clubes.find((c) => c.id === clubeId)
       if (!uid || !clube || clube.donoId !== uid) throw new Error('Só o técnico do clube mexe na prancheta.')
       if (typeof prancheta !== 'object' || prancheta === null || Array.isArray(prancheta) || JSON.stringify(prancheta).length > 8000) throw new Error('Prancheta inválida.')
+      if (temporadaLocal.pranchetaTravada(banco, clubeId)) throw new Error(MSG_TEMPORADA.pranchetaTravada)
       clube.prancheta = prancheta
       gravarBanco(banco)
       avisarMudanca(clube.ligaId)

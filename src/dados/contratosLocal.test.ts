@@ -102,6 +102,19 @@ describe('contratos, propostas da IA e de olho no modo local', () => {
     expect(deOlhoLocal(b, 'L', 'u1', apelido)).toEqual([])
   })
 
+  it('sininho: no elenco minimo o aviso do contrato diz que quem nao pode sair fica mais 1 temporada', () => {
+    const b = base()
+    for (const j of b.jogadores.filter((x) => x.clubeId === 'hugo')) j.contratoAte = j.posicao === 'GOL' ? 1 : 3
+    const aviso = (elenco: typeof b.jogadores) =>
+      montarNotificacoes({
+        temporada: 1, rodada: 3, emTemporada: true, copa: false, clubeId: 'hugo', nomeDoClube: () => '?', elenco,
+        propostasTroca: [], propostasIA: [], avisos: [], deOlho: [], leiloes: [], nomeDoJogador: () => '?', partidas: [],
+      }).find((n) => n.tipo === 'contrato')
+    expect(aviso(b.jogadores.filter((j) => j.clubeId === 'hugo'))?.texto).toContain('fica mais 1 temporada')
+    const goleiro = b.jogadores.find((j) => j.clubeId === 'hugo' && j.posicao === 'GOL')!
+    expect(aviso([{ ...goleiro }, ...b.jogadores.filter((j) => j.clubeId === 'hugo' && j.posicao !== 'GOL'), ...b.jogadores.filter((j) => j.clubeId === 'hugo' && j.posicao === 'GOL').slice(1).map((j) => ({ ...j, contratoAte: 3 })), { ...goleiro, id: 'extra', contratoAte: 3 }])?.texto).toContain('sai de graça')
+  })
+
   it('na virada sai de graca quem tem contrato acabando, com aviso; quem completa o elenco fica mais 1', () => {
     const b = base()
     for (const j of b.jogadores.filter((x) => x.clubeId === 'hugo')) j.contratoAte = j.posicao === 'GOL' ? 1 : 3

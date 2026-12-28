@@ -122,9 +122,13 @@ select teste.afirmar((select (r ->> 'aberto')::boolean and r -> 'visitante' ->> 
 select teste.afirmar((select r -> 'pranchetas' -> 'visitante' -> 'prancheta' ->> 'dono' = 'SAO' and (r -> 'pranchetas' -> 'visitante' -> 'treino' -> 'estilos' ->> 'posse')::int = 60
   from (select public.preparos_do_jogo((select id from pj where seed = 11)) as r) x), 'Com a bola rolando a Prancheta e o treino do rival chegam (o jogo nasce igual)');
 
--- 4. Fechamento: viagem e ritual no extrato; a final antiga vira classico
+-- 4. Fechamento: viagem e ritual no extrato E no caixa; a final antiga vira classico
+reset role;
+create temporary table cx0 as select id, sigla, caixa from public.clubes where liga_id = teste.liga('PRE245') and sigla in ('REC', 'SAO');
+set role authenticated;
+select teste.como('00000000-0000-0000-0000-000000000111');
 select public.registrar_partida((select id from pj where seed = 11), '{"golsMandante": 1, "golsVisitante": 0, "gols": [{"minuto": 50, "time": 0, "jogadorId": "a", "nome": "A"}], "automatico": true}'::jsonb);
-select public.concluir_rodada(teste.liga('PRE245'), 1,
+select teste.fechar_rodada(teste.liga('PRE245'), 1,
   jsonb_build_array(jsonb_build_object('partidaId', (select id from pj where seed = 12), 'resultado', '{"golsMandante": 0, "golsVisitante": 0, "gols": []}'::jsonb)));
 reset role;
 create temporary table ex as
@@ -137,6 +141,11 @@ select teste.afirmar((select count(*) = 1 from ex where sigla = 'REC' and tipo =
 select teste.afirmar(not exists (select 1 from ex where sigla = 'REC' and tipo = 'viagem'), 'Mandante nao viaja');
 select teste.afirmar((select count(*) = 1 from ex where sigla = 'REC' and tipo = 'ritual' and descricao = 'Festa da Torcida' and valor = -100000), 'Mandante paga a festa da torcida');
 select teste.afirmar(not exists (select 1 from ex where sigla = 'SAO' and descricao = 'Festa da Torcida'), 'Visitante nao paga festa');
+-- O saldo muda exatamente pela soma da rodada no extrato (cota, bilheteria, salarios, viagem, ritual e festa)
+select teste.afirmar((select bool_and(c.caixa - x.caixa = (select sum(e.valor) from public.extrato_financeiro e where e.clube_id = c.id and e.rodada = 1))
+  from cx0 x join public.clubes c on c.id = x.id), 'Viagem, Bicho Dobrado e festa saem do caixa de verdade');
+select teste.afirmar((select c.caixa < x.caixa + (select coalesce(sum(e.valor), 0) from public.extrato_financeiro e where e.clube_id = c.id and e.rodada = 1 and e.tipo not in ('viagem', 'ritual'))
+  from cx0 x join public.clubes c on c.id = x.id where x.sigla = 'REC'), 'Sem o ritual e a festa o mandante teria mais caixa');
 select teste.afirmar(public.sao_rivais(teste.liga('PRE245'),
   (select id from public.clubes where sigla = 'REC' and liga_id = teste.liga('PRE245')),
   (select id from public.clubes where sigla = 'SAO' and liga_id = teste.liga('PRE245'))), 'Final de mata-mata virou classico');
@@ -149,7 +158,7 @@ select id, 1, 2, clock_timestamp() - interval '1 second' from public.ligas where
 set role authenticated;
 select teste.como('00000000-0000-0000-0000-000000000112');
 select public.registrar_partida((select id from pj where seed = 13), '{"golsMandante": 0, "golsVisitante": 0, "gols": [], "automatico": true}'::jsonb);
-select public.concluir_rodada(teste.liga('PRE245'), 2, '[]'::jsonb);
+select teste.fechar_rodada(teste.liga('PRE245'), 2, '[]'::jsonb);
 reset role;
 select teste.afirmar((select e.valor = 2 * public.financas_bilheteria('C', c.estadio_arquibancada, false) and e.descricao = 'Bilheteria (clássico)'
   from public.extrato_financeiro e join public.clubes c on c.id = e.clube_id

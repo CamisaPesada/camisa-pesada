@@ -7,7 +7,7 @@ import { reputacaoPeloOvr } from '../lib/precoJogador'
 import type { Clube, Divisao, Jogador, Liga } from '../tipos/dominio'
 import { gerarId } from './repositorio'
 
-export type TipoAviso = 'contrato_saiu' | 'contrato_ficou' | 'multa' | 'troca' | 'proposta_ia'
+export type TipoAviso = 'contrato_saiu' | 'contrato_ficou' | 'multa' | 'troca' | 'proposta_ia' | 'jogo_por_voce'
 
 export interface AvisoClube {
   id: string
@@ -110,6 +110,7 @@ export function propostasIADaRodada(base: BaseContratosLocal, liga: Liga, rodada
           jogosTemporada: j.jogosTemporada ?? 0,
           precoBase: j.precoBase,
           lesionado: (j.lesaoRodadas ?? 0) > 0 || (j.travaRevenda ?? 0) > 0,
+          idade: j.idade,
         })),
       },
       compradores,
