@@ -126,7 +126,6 @@ const NOME_LADO: Readonly<Record<LadoNatural, string>> = {
 
 /** Texto da dica do selo. */
 export function descricaoLado(l: LadoDoJogador): string {
-  return l.estimado
-    ? `Joga ${NOME_LADO[l.lado]} (estimado pelo pé; nenhuma fonte diz o lado)`
-    : `Joga ${NOME_LADO[l.lado]}`
+  // O palpite pelo pe aparece como certeza (decisao do dono em 2026-12-28)
+  return `Joga ${NOME_LADO[l.lado]}`
 }

@@ -151,7 +151,7 @@ export function CardRodada({ clube, liga, clubes, partidas, rodada, souCriador, 
     corpo = (
       <div className="space-y-3">
         <Confronto partida={meuJogo} clube={clube} porId={porId} />
-        {rivalDoJogo && !sala.comecou && meuJogo.rodada === liga.rodadaAtual && <PainelPreJogo partida={meuJogo} clube={clube} rival={rivalDoJogo} gratis={liga.modo === 'copa'} finalNeutra={finalNeutraDe(meuJogo)} />}
+        {rivalDoJogo && meuJogo.rodada === liga.rodadaAtual && <PainelPreJogo partida={meuJogo} clube={clube} rival={rivalDoJogo} gratis={liga.modo === 'copa'} finalNeutra={finalNeutraDe(meuJogo)} travado={sala.comecou} />}
         {naSala ? (
           <>
             {!amigos && <FaseDoJogo partida={meuJogo} partidas={partidas} porId={porId} />}

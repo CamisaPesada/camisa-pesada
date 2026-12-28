@@ -43,11 +43,16 @@ interface Props {
   gratis?: boolean
   /** Final da Copa em campo neutro: o mandante ja com o estadio da final (mandanteNaFinal). */
   finalNeutra?: Clube | null
+  /**
+   * A Sala da Rodada ja comecou (correcao pedida pelo dono em 2026-12-28): o painel continua na tela, so que
+   * travado, mostrando o que vale no jogo (antes sumia e o tecnico nao entendia por que).
+   */
+  travado?: boolean
 }
 
 type Lido = { partidaId: string; preparos: PreparosDoJogo; rivalidades: Rivalidade[] }
 
-export function PainelPreJogo({ partida, clube, rival, gratis = false, finalNeutra = null }: Props) {
+export function PainelPreJogo({ partida, clube, rival, gratis = false, finalNeutra = null, travado = false }: Props) {
   const { repo } = useJogo()
   const divisaoDoCusto = divisaoDasContas(partida.divisao, clube.divisao)
   const [lido, setLido] = useState<Lido | null>(null)
@@ -100,7 +105,7 @@ export function PainelPreJogo({ partida, clube, rival, gratis = false, finalNeut
   const possiveis = useMemo(() => (sorteio?.tabela ?? []).filter((f) => f.lado === ladoMeu).map((f) => f.id).filter(ehEventoDePreJogo), [sorteio, ladoMeu])
 
   const responderEvento = async (evento: EventoDePreJogo, aceito: boolean) => {
-    if (!atual) return
+    if (!atual || travado) return
     setSalvando(true)
     setErro(null)
     try {
@@ -115,7 +120,7 @@ export function PainelPreJogo({ partida, clube, rival, gratis = false, finalNeut
   }
 
   const salvar = async (novo: PreparoDoClube) => {
-    if (!atual) return
+    if (!atual || travado) return
     const problema = problemaNoPreparo(novo, {
       souMandante,
       km,
@@ -145,6 +150,7 @@ export function PainelPreJogo({ partida, clube, rival, gratis = false, finalNeut
 
   return (
     <div className="space-y-3 rounded border-2 border-borda p-3" aria-label="Pré-jogo">
+      {travado && <p className="border-2 border-dashed border-ouro px-2 py-1 font-texto text-[13px] font-bold">Pré-jogo fechado: a rodada já começou. Valem as escolhas marcadas abaixo.</p>}
       {classico && (
         <p className="aparecer-devagar flex items-center justify-center gap-2 rounded border-2 border-sombra bg-perigo-escuro px-2 py-1 text-center font-titulo text-[22px] tracking-wider text-white">
           <Flame size={16} strokeWidth={3} /> CLÁSSICO • {clube.sigla} x {rival.sigla} <Flame size={16} strokeWidth={3} />
@@ -162,11 +168,19 @@ export function PainelPreJogo({ partida, clube, rival, gratis = false, finalNeut
           divisao={divisaoDoCusto}
           gratis={gratis}
           resposta={eventoMeu && meu.evento?.id === eventoMeu ? meu.evento.aceito : null}
-          salvando={salvando}
+          salvando={salvando || travado}
           aoResponder={(aceito) => {
             if (eventoMeu) void responderEvento(eventoMeu, aceito)
           }}
         />
+      )}
+
+      {!dadoMeu && sorteio && <p className="font-texto text-[12px] text-apagado">Sem dado do jogo nesta partida: a Festa da Torcida só pode sair com você em casa, e o Churrasco em clássico ou mata-mata.</p>}
+
+      {!precisaViajar(km) && (
+        <p className="flex items-center gap-2 font-texto text-[12px] text-apagado">
+          <Plane size={12} /> {finalNeutra ? 'Final em campo neutro: a organização leva os dois times, ninguém escolhe viagem.' : `Jogo perto (${km} km): ninguém viaja, sem custo de estrada.`}
+        </p>
       )}
 
       {precisaViajar(km) && (
@@ -183,7 +197,7 @@ export function PainelPreJogo({ partida, clube, rival, gratis = false, finalNeut
             ) : (
               <div className="grid gap-2 sm:grid-cols-3">
                 {LISTA_TRANSPORTES.map((t) => (
-                  <BotaoTransporte key={t} t={t} km={km} divisao={divisaoDoCusto} gratis={gratis} escolhido={transporte === t} padrao={meu.transporte === null && t === TRANSPORTE_PADRAO} desativado={salvando} aoEscolher={() => void salvar({ ...meu, transporte: t })} />
+                  <BotaoTransporte key={t} t={t} km={km} divisao={divisaoDoCusto} gratis={gratis} escolhido={transporte === t} padrao={meu.transporte === null && t === TRANSPORTE_PADRAO} desativado={salvando || travado} aoEscolher={() => void salvar({ ...meu, transporte: t })} />
                 ))}
                 <p className="font-texto text-[12px] text-apagado sm:col-span-3">Quem não escolhe vai de voo comercial. {gratis ? 'Na copa a organização paga a viagem' : 'O custo sai do caixa quando a rodada fecha'}; 35% das viagens têm uma carta de estrada.</p>
               </div>
@@ -206,7 +220,7 @@ export function PainelPreJogo({ partida, clube, rival, gratis = false, finalNeut
                 key={r}
                 type="button"
                 className={`rounded border-2 p-2 text-left font-texto text-[13px] transition ${escolhido ? 'border-ouro bg-ouro/15' : 'border-borda'} ${usado || proibido ? 'opacity-50' : 'hover:border-ouro'}`}
-                disabled={salvando || usado || proibido}
+                disabled={salvando || travado || usado || proibido}
                 aria-pressed={escolhido}
                 onClick={() => void salvar({ ...meu, ritual: escolhido ? null : r })}
               >
@@ -235,7 +249,7 @@ export function PainelPreJogo({ partida, clube, rival, gratis = false, finalNeut
                   key={c}
                   type="button"
                   className={`rounded border-2 p-2 text-left font-texto text-[13px] ${escolhido ? 'border-celeste bg-celeste/15' : 'border-borda hover:border-celeste'}`}
-                  disabled={salvando}
+                  disabled={salvando || travado}
                   aria-pressed={escolhido}
                   onClick={() => void salvar({ ...meu, coletiva: escolhido ? null : c })}
                 >

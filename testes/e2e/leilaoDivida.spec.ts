@@ -82,7 +82,7 @@ test('Leilão da Dívida: aviso na Sede, lance no Mercado e Vai e vem da IA', as
   expect(erros).toEqual([])
 })
 
-test('Lado de campo real na Prancheta: selo cheio (fonte) e tracejado (estimado)', async ({ page }) => {
+test('Lado de campo real na Prancheta: o palpite pelo pe aparece igual ao lado da fonte', async ({ page }) => {
   test.setTimeout(90_000)
   const erros: string[] = []
   page.on('pageerror', (e) => erros.push(e.message))
@@ -113,7 +113,9 @@ test('Lado de campo real na Prancheta: selo cheio (fonte) e tracejado (estimado)
   const varela = page.getByRole('button', { name: /^Varela,/ }).first()
   await expect(varela.locator('.selo-lado')).toHaveText('D')
   await expect(varela.locator('.selo-lado')).toHaveAttribute('title', 'Joga pela direita')
-  await expect(page.locator('.selo-lado-estimado').first()).toHaveAttribute('title', /estimado/)
+  // Palpite pelo pe (pontas sem lado na fonte): selo cheio, sem "~" nem tracejado
+  await expect(page.locator('.selo-lado-estimado')).toHaveCount(0)
+  await expect(page.locator('.selo-lado').filter({ hasText: '~' })).toHaveCount(0)
   if (process.env.CAPTURAS_TEMPORADA) await page.screenshot({ path: `${process.env.CAPTURAS_TEMPORADA}/prancheta-lados.png`, fullPage: true })
   expect(erros).toEqual([])
 })

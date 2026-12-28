@@ -339,7 +339,7 @@ function completarComPatch(r: Rascunho, p: JogadorPatch): Rascunho {
     candidato,
     nascimento: r.nascimento ?? (p.idade ? nascimentoPelaIdadeDoPatch(p.idade) : null),
     nacionalidade: r.nacionalidade ?? nacionalidadeDoTexto(p.nacionalidade),
-    pe: r.pe ?? peDoTexto(p.pe),
+    pe: peDoTexto(p.pe) ?? r.pe, // o pe do patch manda (decisao do dono em 2026-12-28)
     caracteristicas,
     estrela: p.estrela,
     // Titular de verdade nas sumulas da CBF vale mais que a escalacao do patch
