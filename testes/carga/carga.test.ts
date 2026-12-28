@@ -307,7 +307,14 @@ describe.skipIf(!URL_BANCO.startsWith('https://'))('carga: 6 tecnicos ao mesmo t
           const doJogo = (id: string) => (planos ? planos.find((c) => c.id === id) : undefined) ?? porId.get(id)
           const r = jogoPelaPranchetaDe(jogo, doJogo, elenco, ps, { preparos, rivalidades, legado })
           expect(r).not.toBeNull()
-          await medir('Jogo: gravar o placar', () => b.repo.registrarPartida(jogo.id, r!))
+          const classico = [m, v].every((c) => bots.some((o) => o.clube!.id === c?.id))
+          if (!classico) {
+            await medir('Jogo: gravar o placar', () => b.repo.registrarPartida(jogo.id, r!))
+            return
+          }
+          // Classico entre dois tecnicos: entram no jogo ao vivo e os dois mandam o mesmo placar (vale quando concordam)
+          await medir('Classico: entrar no jogo ao vivo', () => b.repo.aoVivoEntrar(jogo.id, 'teste-carga'))
+          await medir('Classico: mandar o placar (os dois concordam)', () => b.repo.registrarPartida(jogo.id, { ...r!, automatico: false }))
         })
 
         // Fechar a rodada: os 6 calculam os IA x IA e conferem juntos (vale quando 2 tecnicos concordam)

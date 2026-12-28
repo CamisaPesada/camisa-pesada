@@ -1981,7 +1981,9 @@ begin
   if v_uid is null or v_clube.id is null then
     raise exception 'Você não comanda um clube nesta liga.';
   end if;
-  perform 1 from public.ligas where id = p_liga for share;
+  -- Trava de escrita ja aqui (teste de carga de 2026-12-28): avancar_mercado trava a liga "for update";
+  -- com "for share" dois tecnicos confirmando juntos seguravam a leitura e esperavam um ao outro (deadlock)
+  perform 1 from public.ligas where id = p_liga for update;
   select * into v_rodada from public.mercado_rodadas
   where liga_id = p_liga order by temporada desc, numero desc limit 1;
   perform public.mercado_checar_selecao(v_rodada);
@@ -2100,11 +2102,13 @@ declare
   v_clube public.clubes;
   v_liga public.ligas;
 begin
+  -- A liga primeiro e depois o clube, na mesma ordem de avancar_mercado (que trava a liga e mexe nos
+  -- clubes): sem isso dois tecnicos encerrando juntos podiam travar um ao outro (teste de carga de 2026-12-28)
+  select * into v_liga from public.ligas where id = p_liga for update;
   select * into v_clube from public.clubes where liga_id = p_liga and dono_id = v_uid for update;
   if v_uid is null or v_clube.id is null then
     raise exception 'Você não comanda um clube nesta liga.';
   end if;
-  select * into v_liga from public.ligas where id = p_liga;
   if v_liga.status <> 'mercado' then
     raise exception 'Esta rodada de seleção já fechou.';
   end if;
@@ -7392,6 +7396,23 @@ $$;
 revoke all on function public.ligas_que_vejo() from public, anon;
 grant execute on function public.ligas_que_vejo() to authenticated;
 
+-- As mesmas ligas de eh_membro_liga, de uma vez so (mesmo motivo de ligas_que_vejo): nas regras de leitura
+-- das tabelas so de quem joga (partidas, mercado, extrato...) a conta roda UMA vez por consulta. Com 6
+-- tecnicos o calendario (1.036 jogos) levava ate 3,7 s. Quem ve o que nao muda: criador ou dono de clube.
+create or replace function public.ligas_em_que_jogo()
+returns setof uuid
+language sql
+stable
+security definer
+set search_path = public
+as $$
+  select l.id from public.ligas l where auth.uid() is not null and l.criador_id = auth.uid()
+  union
+  select c.liga_id from public.clubes c where auth.uid() is not null and c.dono_id = auth.uid();
+$$;
+revoke all on function public.ligas_em_que_jogo() from public, anon;
+grant execute on function public.ligas_em_que_jogo() to authenticated;
+
 -- ligas: le quem esta nela ou se ainda esta no lobby; o criador cria (sempre em lobby) e so apaga enquanto em lobby
 drop policy if exists ligas_leitura on public.ligas;
 -- Colunas da propria linha (status e criador) direto na regra: a linha que acabou de nascer no
@@ -7458,7 +7479,7 @@ begin
     'rodadas_sala', 'rodada_prontos', 'transferencias_ia'
   ] loop
     execute format('drop policy if exists %I on public.%I', t || '_leitura', t);
-    execute format('create policy %I on public.%I for select to authenticated using (public.eh_membro_liga(liga_id))', t || '_leitura', t);
+    execute format('create policy %I on public.%I for select to authenticated using (liga_id in (select public.ligas_em_que_jogo()))', t || '_leitura', t);
     execute format('drop policy if exists %I on public.%I', t || '_escrita', t);
   end loop;
 end;
