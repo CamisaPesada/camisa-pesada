@@ -23,6 +23,9 @@ import { SETORES_ESTADIO } from '../lib/estadio/comum'
 import { DURACAO_OBRA_RODADAS, NOME_SETOR } from '../lib/estadio/obras'
 import {
   COTA_TV_RODADA,
+  COTA_TV_RODADA_V2,
+  INGRESSO,
+  MORAL_FASE_RUIM,
   CUSTO_OBRA,
   FATOR_VENDA_FORCADA,
   JUROS_ATRASO,
@@ -31,6 +34,7 @@ import {
   PLANOS_EMPRESTIMO,
   PRECO_INGRESSO,
   PREMIACAO,
+  PREMIACAO_V2,
   RODADAS_ATE_VENDA_FORCADA,
   custoAteOMaximo,
   limiteEmprestimo,
@@ -184,10 +188,10 @@ export function ManualCartola() {
                   {(['C', 'B', 'A'] as const).map((d) => (
                     <tr key={d}>
                       <td>{d}</td>
-                      <td>{formatarDinheiro(COTA_TV_RODADA[d])}</td>
+                      <td>{formatarDinheiro(COTA_TV_RODADA_V2[d])}</td>
                       <td>$ {PRECO_INGRESSO[d]}</td>
                       <td>{Math.round(OCUPACAO_ESTADIO[d] * 100)}%</td>
-                      <td>{PREMIACAO[d].map(formatarDinheiro).join(' / ')}</td>
+                      <td>{PREMIACAO_V2[d].map(formatarDinheiro).join(' / ')}</td>
                     </tr>
                   ))}
                 </tbody>
@@ -196,12 +200,29 @@ export function ManualCartola() {
                 Tudo é por rodada: a cota entra em todo jogo e a bilheteria só nos jogos em casa (capacidade × ocupação × ingresso). Em
                 turno único a temporada tem menos rodadas, então o estádio máximo leva mais temporadas.
               </p>
+              <p className="mt-2">
+                Preço do ingresso (aba Estádio & Caixa): Popular ({INGRESSO.popular.precoPct}% do preço, {INGRESSO.popular.ocupacaoPct}% do público,
+                +{INGRESSO.popular.moralEmCasa} de moral a cada jogo em casa), Normal ou Caro ({INGRESSO.caro.precoPct}% do preço,{' '}
+                {INGRESSO.caro.ocupacaoPct}% do público; com a moral abaixo de {MORAL_FASE_RUIM}, só {INGRESSO.caro.ocupacaoNaFaseRuimPct}%). O público
+                nunca passa da capacidade.
+              </p>
+              <p className="mt-2">
+                Copas (ligas novas): prêmio por chegar a uma fase (Copa do Brasil: 2ª fase {formatarDinheiro(500_000)}, oitavas{' '}
+                {formatarDinheiro(1_000_000)}, quartas {formatarDinheiro(2_000_000)}; Libertadores: oitavas {formatarDinheiro(2_000_000)}, quartas{' '}
+                {formatarDinheiro(4_000_000)}; Sul-Americana: oitavas {formatarDinheiro(1_000_000)}, quartas {formatarDinheiro(2_000_000)}). Na Copa do
+                Brasil a renda do jogo é dividida (70% para o mandante, 30% para o visitante) e a organização paga o voo comercial do visitante.
+              </p>
+              <p className="mt-2 text-apagado">
+                Ligas criadas antes de 29/12/2026 continuam com os valores antigos: cota {(['C', 'B', 'A'] as const).map((d) => formatarDinheiro(COTA_TV_RODADA[d])).join(' / ')}{' '}
+                e premiação {(['C', 'B', 'A'] as const).map((d) => `${d} ${PREMIACAO[d].map(formatarDinheiro).join('/')}`).join('; ')}, sem prêmio por fase nem socorro.
+              </p>
             </Topico>
             <Topico titulo="Banco">
-              Com a temporada em andamento (nunca antes nem durante o Mercado Inicial), um empréstimo por vez de até 10 rodadas de
-              cota ({(['C', 'B', 'A'] as const).map((d) => `Série ${d}: ${formatarDinheiro(limiteEmprestimo(d))}`).join(', ')}). Planos:{' '}
+              Com a temporada em andamento (nunca antes nem durante o Mercado Inicial), um empréstimo por vez de até 20 rodadas de
+              cota ({(['C', 'B', 'A'] as const).map((d) => `Série ${d}: ${formatarDinheiro(limiteEmprestimo(d, 2))}`).join(', ')}; nas ligas antigas, 10). Planos:{' '}
               {PLANOS_EMPRESTIMO.map((p) => `${PLANO[p].nome} (${PLANO[p].parcelas} rodadas, +${Math.round(PLANO[p].juros * 100)}%)`).join(', ')}.
-              As parcelas saem a cada rodada; quitar antes paga só o que falta.
+              As parcelas saem a cada rodada; quitar antes paga só o que falta. No vermelho o Banco só oferece o Socorro ({PLANO.socorro.parcelas}{' '}
+              rodadas, +{Math.round(PLANO.socorro.juros * 100)}%), até o que falta para sair do vermelho + {formatarDinheiro(2_000_000)} (ligas novas).
             </Topico>
             <Topico titulo="Caixa no vermelho">
               Sem compras, obras ou empréstimo; juros de atraso de {Math.round(JUROS_ATRASO * 100)}% por rodada sobre o valor negativo.

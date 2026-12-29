@@ -10,6 +10,8 @@ import {
   PLANO,
   PLANOS_EMPRESTIMO,
   limiteEmprestimo,
+  limiteSocorro,
+  noVermelho,
   problemaNoEmprestimo,
   simularEmprestimo,
   valoresEmprestimo,
@@ -21,16 +23,29 @@ import type { ClubeDaLiga, LigaResumo } from '../../tipos/dominio'
 
 const mensagem = (e: unknown, padrao: string) => (e instanceof Error ? e.message : padrao)
 
+/** Valores de $ 1M ate o limite do socorro, de $ 0,5M em $ 0,5M. */
+function valoresAte(limite: number): number[] {
+  const v: number[] = []
+  for (let x = 1_000_000; x <= limite; x += 500_000) v.push(x)
+  return v
+}
+
 export function PainelBanco({ clube, liga }: { clube: ClubeDaLiga; liga: LigaResumo }) {
   const { repo, avisar } = useJogo()
-  const limite = limiteEmprestimo(clube.divisao)
-  const [valor, setValor] = useState(() => Math.min(limite, 5_000_000))
-  const [plano, setPlano] = useState<PlanoEmprestimo>('medio')
+  const economia = liga.economia ?? 1
+  // Socorro (economia 2): no vermelho o Banco so oferece o socorro, ate o que falta + $ 2M
+  const socorro = economia === 2 && noVermelho(clube.caixa)
+  const limite = socorro ? limiteSocorro(clube.caixa) : limiteEmprestimo(clube.divisao, economia)
+  const [valorEscolhido, setValor] = useState(() => Math.min(limite, 5_000_000))
+  const [planoEscolhido, setPlano] = useState<PlanoEmprestimo>('medio')
+  const plano: PlanoEmprestimo = socorro ? 'socorro' : planoEscolhido === 'socorro' ? 'medio' : planoEscolhido
+  const valores = socorro ? valoresAte(limite) : valoresEmprestimo(clube.divisao, economia)
+  const valor = valores.includes(valorEscolhido) ? valorEscolhido : (valores.at(-1) ?? 0)
   const [confirmando, setConfirmando] = useState(false)
   const [enviando, setEnviando] = useState(false)
   const emAndamento = campeonatoEmAndamento(liga.status)
   const proposta = simularEmprestimo(valor, plano)
-  const problema = problemaNoEmprestimo({ temporadaEmAndamento: emAndamento, caixa: clube.caixa, divisao: clube.divisao, emprestimo: clube.emprestimo, valor })
+  const problema = problemaNoEmprestimo({ temporadaEmAndamento: emAndamento, caixa: clube.caixa, divisao: clube.divisao, emprestimo: clube.emprestimo, valor, plano, economia })
 
   const executar = async (acao: () => Promise<unknown>, sucesso: string, falha: string) => {
     setEnviando(true)
@@ -55,8 +70,8 @@ export function PainelBanco({ clube, liga }: { clube: ClubeDaLiga; liga: LigaRes
       </h3>
       {!emAndamento ? (
         <p className="font-texto text-[14px] text-apagado">
-          O Banco abre quando a temporada começar, depois do Mercado Inicial. Limite na Série {clube.divisao}: {formatarDinheiro(limite)} (10
-          rodadas de cota de TV), um empréstimo por vez.
+          O Banco abre quando a temporada começar, depois do Mercado Inicial. Limite na Série {clube.divisao}: {formatarDinheiro(limite)} (
+          {economia === 2 ? 20 : 10} rodadas de cota de TV), um empréstimo por vez.
         </p>
       ) : e ? (
         <div className="font-texto text-[14px]">
@@ -97,10 +112,17 @@ export function PainelBanco({ clube, liga }: { clube: ClubeDaLiga; liga: LigaRes
         </div>
       ) : (
         <div className="font-texto text-[14px]">
-          <p className="mb-3 text-apagado">
-            Para apertos e obras: até {formatarDinheiro(limite)} na Série {clube.divisao}, um por vez. As parcelas saem do caixa a cada rodada; quitar
-            antes paga só o que falta.
-          </p>
+          {socorro ? (
+            <p className="mb-3 border-2 border-perigo p-2 text-[13px]">
+              <strong className="text-perigo">Empréstimo de socorro.</strong> No vermelho o Banco só oferece o socorro: até {formatarDinheiro(limite)} (o que
+              falta para sair do vermelho + {formatarDinheiro(2_000_000)}), em {PLANO.socorro.parcelas} parcelas, +{Math.round(PLANO.socorro.juros * 100)}%.
+            </p>
+          ) : (
+            <p className="mb-3 text-apagado">
+              Para apertos e obras: até {formatarDinheiro(limite)} na Série {clube.divisao}, um por vez. As parcelas saem do caixa a cada rodada; quitar
+              antes paga só o que falta.
+            </p>
+          )}
           <label className="rotulo-pixel" htmlFor="banco-valor">
             Valor
           </label>
@@ -113,13 +135,13 @@ export function PainelBanco({ clube, liga }: { clube: ClubeDaLiga; liga: LigaRes
               setConfirmando(false)
             }}
           >
-            {valoresEmprestimo(clube.divisao).map((v) => (
+            {valores.map((v) => (
               <option key={v} value={v}>
                 {formatarDinheiro(v)}
               </option>
             ))}
           </select>
-          <div className="mb-3 grid grid-cols-3 gap-2" role="group" aria-label="Plano do empréstimo">
+          {!socorro && <div className="mb-3 grid grid-cols-3 gap-2" role="group" aria-label="Plano do empréstimo">
             {PLANOS_EMPRESTIMO.map((p) => {
               const s = simularEmprestimo(valor, p)
               return (
@@ -141,7 +163,7 @@ export function PainelBanco({ clube, liga }: { clube: ClubeDaLiga; liga: LigaRes
                 </button>
               )
             })}
-          </div>
+          </div>}
           <p className="mb-3">
             Entra <strong className="text-gramado">{formatarDinheiro(proposta.valor)}</strong> agora e você devolve{' '}
             <strong>{formatarDinheiro(proposta.total)}</strong> em {PLANO[plano].parcelas} parcelas de {formatarDinheiro(proposta.parcela)}.

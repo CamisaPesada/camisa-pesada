@@ -357,7 +357,7 @@ export function AbaSedeTime({ clube, liga, clubes, elenco, livres, jogadores, fi
       </div>
       <div className="space-y-6">
         <MomentosDaRodada liga={liga} clube={clube} clubes={clubes} elenco={elenco} partidas={partidas} posicao={liga.status === 'temporada' || liga.status === 'entre_temporadas' ? posicaoNaTabela(clube, clubes, partidas) : null} />
-        <AvisoVermelho caixa={clube.caixa} rodadasNoVermelho={clube.rodadasNoVermelho} />
+        <AvisoVermelho clube={clube} liga={liga} elenco={elenco} />
         {liga.status !== 'lobby' && liga.status !== 'mercado' && <AvisoLeilaoDivida liga={liga} clube={clube} clubes={clubes} jogadores={[...elenco, ...livres]} />}
         {liga.status === 'entre_temporadas' ? (
           <CardFimTemporada clube={clube} liga={liga} clubes={clubes} elenco={elenco} partidas={partidas} trofeus={trofeus} souCriador={souCriador} />

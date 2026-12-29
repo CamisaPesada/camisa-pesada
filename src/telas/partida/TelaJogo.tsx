@@ -32,7 +32,7 @@ import { comPlanosDoJogo, type ExtrasDoPreJogo, type RolagensDoPreJogo } from '.
 import { montarJogoOficial, pranchetaDoClube, registroDoMotor } from '../../lib/temporada/rodada'
 import { mandanteNaFinal } from '../../lib/copa'
 import { campoNeutro, sedeNeutraDoJogo } from '../../lib/competicoes'
-import type { Clube, Jogador, Partida } from '../../tipos/dominio'
+import type { Clube, Jogador, Partida, VersaoEconomia } from '../../tipos/dominio'
 import { SalaDaRodadaPainel } from '../sede/SalaDaRodada'
 import { AoVivo } from './TelaAmistoso'
 import { TracosRevelados } from './TracosRevelados'
@@ -59,6 +59,8 @@ interface PropsMontado {
   semFinancas: boolean
   /** Minutos de relogio escolhidos na criacao da liga (contra a IA e entre amigos). */
   duracao: DuracaoPartida
+  /** Economia da liga (Liga.economia): cota, Copa do Brasil 70/30 e viagem paga nas ligas novas. */
+  economia?: VersaoEconomia
 }
 
 /** Rotulo do placar de TV; na volta do mata-mata lembra o placar da ida (o que vale e o somado). */
@@ -72,7 +74,7 @@ function rotuloComIda(partida: Partida, todas: readonly Partida[], clubes: reado
 }
 
 /** Monta o jogo uma vez: atualizacoes da liga durante a partida nao mexem nos times. */
-function JogoOficialMontado({ partida, todas, clubes, meu, jogadores, fichas, extras, semFinancas, duracao }: PropsMontado) {
+function JogoOficialMontado({ partida, todas, clubes, meu, jogadores, fichas, extras, semFinancas, duracao, economia }: PropsMontado) {
   const { repo } = useJogo()
   const [minhaPrancheta] = usePrancheta(meu)
   const humano: Lado = clubes[0].id === meu.id ? 0 : 1
@@ -117,7 +119,7 @@ function JogoOficialMontado({ partida, todas, clubes, meu, jogadores, fichas, ex
   const [contas] = useState(() => {
     if (semFinancas) return null
     const salarios = jogadores.filter((j) => j.clubeId === meu.id).map((j) => j.salario)
-    return contasDoJogo({ clubes, lado: humano, salarios, noturno: montado.ctx.clima.horario === 'noite', extras, jogo: partida })
+    return contasDoJogo({ clubes, lado: humano, salarios, noturno: montado.ctx.clima.horario === 'noite', extras, jogo: partida, economia })
   })
   const publico = semFinancas || campoNeutro(partida) ? undefined : publicoDoJogo(clubes[0], ehClassico(clubes, extras))
   const avisarGol = useAvisarGol(partida.ligaId, partida.id, true)
@@ -305,7 +307,7 @@ export function TelaJogo({ ligaId, partidaId }: { ligaId: string; partidaId: str
           <button type="button" className="botao-pixel fantasma !px-2 !py-1" onClick={() => navegar({ tela: 'sede', ligaId, aba: 'time' })}>
             <ArrowLeft size={12} strokeWidth={3} /> Voltar para a Sede
           </button>
-          <JogoOficialMontado partida={emCampo.partida} todas={emCampo.todas} clubes={emCampo.clubes} meu={meu} jogadores={jogadores} fichas={fichas} extras={emCampo.extras} semFinancas={liga.modo === 'copa'} duracao={duracaoDaLiga(liga)} />
+          <JogoOficialMontado partida={emCampo.partida} todas={emCampo.todas} clubes={emCampo.clubes} meu={meu} jogadores={jogadores} fichas={fichas} extras={emCampo.extras} semFinancas={liga.modo === 'copa'} duracao={duracaoDaLiga(liga)} economia={liga.economia} />
         </main>
         {mesa}
         <Tutor tela="partida" />

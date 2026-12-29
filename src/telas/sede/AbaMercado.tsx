@@ -206,7 +206,7 @@ export function AbaMercado({ clube, liga, clubes, jogadores, elenco, online, can
     [...elenco.map((j) => j.salario), ...marcadosComPreco.map((m) => jogadoresPorId.get(m.id)?.salario ?? 0)],
     clube.arquetipo,
   )
-  const receitaMedia = cotaTv(divisaoDaFolha) + Math.round(bilheteria(divisaoDaFolha, 1, null) / 2)
+  const receitaMedia = cotaTv(divisaoDaFolha, false, 1, liga.economia) + Math.round(bilheteria(divisaoDaFolha, 1, null) / 2)
   // Trava anti-falencia de toda a vitrine (cadeados e "So quem cabe no caixa"): ordena uma vez so
   const cabeMarcar = useMemo(
     () => testadorDeMarcacao(clube.caixa, posicoesElenco, marcadosComPreco, disponiveisComPreco),
