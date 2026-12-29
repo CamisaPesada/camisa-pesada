@@ -3,6 +3,7 @@
 // (Comprar, Meu elenco, Trocas, Base, Vai e vem) e uma vitrine so de compra (livres, clubes da IA, multa
 // dos amigos e mundo) em BalcaoComprar. Regras em lib/mercadoAberto.ts e lib/negociacao.ts; o banco confere
 // tudo de novo (mercado_aberto_*, negociacao_*, troca_* e peneira_*).
+import { useFocoPedido } from '../../../contexto/useFocoPedido'
 import { useCutucarSininho } from '../../../contexto/useMesa'
 import { ArrowLeftRight, DoorOpen, FileSignature, Gavel, MessagesSquare, Repeat, Sparkles, Sprout, UserPlus, Users, Wallet } from 'lucide-react'
 import { useCallback, useEffect, useMemo, useState, type ReactNode } from 'react'
@@ -28,6 +29,7 @@ import {
 import { som } from '../../../lib/som'
 import { NOME_POSICAO, POSICOES, type Clube, type ClubeDaLiga, type Jogador, type LigaResumo, type Posicao } from '../../../tipos/dominio'
 import { BalcaoComprar } from './BalcaoComprar'
+import { FAIXAS_LIVRES, type FaixasDoComprar } from './faixasDoComprar'
 import { LeilaoDivida } from './LeilaoDivida'
 import { VaiEVemIA } from './VaiEVemIA'
 import { PropostasIA } from './PropostasIA'
@@ -65,8 +67,10 @@ interface Props {
 /** Quem ve os tracos: o Olheiro, todos; os outros, so os do proprio elenco depois de 3 jogos pelo clube. */
 function LinhaJogador({ j, extra, acao, meuClube, selo }: { j: Jogador; extra?: string; acao: React.ReactNode; meuClube: Pick<Clube, 'id' | 'arquetipo'>; selo?: ReactNode }) {
   const visao = visaoDosTracos(meuClube.arquetipo === 'olheiro', j.clubeId === meuClube.id, jogosNoClubeAtual(j))
+  // Contrato no ultimo ano e "de olho" no sininho: a linha do jogador brilha
+  const foco = useFocoPedido<HTMLLIElement>(`jogador:${j.id}`)
   return (
-    <li className="flex flex-wrap items-center gap-2 border-2 border-sombra bg-painel px-2 py-1 font-texto text-[13px]">
+    <li ref={foco} className="flex flex-wrap items-center gap-2 border-2 border-sombra bg-painel px-2 py-1 font-texto text-[13px]">
       <span className="w-[4.75rem] shrink-0 font-extrabold"><PosicaoComLado posicao={j.posicao} realId={j.realId} /></span>
       <span className="min-w-0 flex-1 truncate">
         {j.nome} <span className="text-apagado">• {j.idade} anos</span>
@@ -101,6 +105,8 @@ export function MercadoAberto({ liga, clube, clubes, jogadores }: Props) {
   const { avisar, repo } = useJogo()
   // O sininho pode pedir uma aba (ex.: propostas da IA ficam em Meu elenco)
   const [aba, setAba] = useState<Aba>(() => lerAbaPedida() ?? 'comprar')
+  // Faixas das reguas do Comprar (item 31): ficam ao trocar de aba dentro do Mercado e somem ao sair dele
+  const [faixas, setFaixas] = useState<FaixasDoComprar>(FAIXAS_LIVRES)
   useEffect(() => {
     const ouvir = () => {
       const pedida = lerAbaPedida()
@@ -188,6 +194,8 @@ export function MercadoAberto({ liga, clube, clubes, jogadores }: Props) {
   }
   const observar = (jogadorId: string, ligar: boolean) => void executar(() => repo.observarJogador(jogadorId, ligar), ligar ? 'De olho! O dono dele fica sabendo que é você.' : 'Você tirou o olho dele.')
   const primeiro = abertos[0]
+  // O aviso do Leilao da Divida no sininho abre a janela de lances direto
+  const focoLeilao = useFocoPedido<HTMLDivElement>('leilao', () => setVerLeilao(true), !!primeiro)
   const jogadorLeilao = primeiro ? jogadores.find((j) => j.id === primeiro.jogadorId) : undefined
   const vendedorLeilao = primeiro ? clubesPorId.get(primeiro.vendedorId) : undefined
   const liderLeilao = primeiro?.liderClubeId ? clubesPorId.get(primeiro.liderClubeId) : undefined
@@ -220,7 +228,7 @@ export function MercadoAberto({ liga, clube, clubes, jogadores }: Props) {
       </div>
 
       {primeiro && (
-        <div className="flex flex-wrap items-center gap-3 border-4 border-ouro bg-ouro-vivo/20 px-3 py-2" role="region" aria-label="Leilão da Dívida no Mercado">
+        <div ref={focoLeilao} className="flex flex-wrap items-center gap-3 border-4 border-ouro bg-ouro-vivo/20 px-3 py-2" role="region" aria-label="Leilão da Dívida no Mercado">
           <Gavel size={22} className="text-ouro" aria-hidden />
           {vendedorLeilao && <EscudoPixel escudo={vendedorLeilao.escudo} escala={1} titulo={vendedorLeilao.nome} />}
           <p className="min-w-[14rem] flex-1 font-texto text-[14px]">
@@ -248,6 +256,8 @@ export function MercadoAberto({ liga, clube, clubes, jogadores }: Props) {
         <div className="caixa-rpg">
           {aba === 'comprar' && (
             <BalcaoComprar
+              faixas={faixas}
+              setFaixas={setFaixas}
               liga={liga}
               clube={clube}
               jogadores={jogadores}
@@ -361,6 +371,36 @@ function MeuElenco({ liga, clube, clubes, elenco, posicoes, enviando, pedir }: {
   )
 }
 
+/** Cartinhas dos jogadores de um lado da troca: posicao com o lado, OVR, idade, salario e valor. */
+function LadoDaTroca({ titulo, ids, porId }: { titulo: string; ids: readonly string[]; porId: ReadonlyMap<string, Jogador> }) {
+  return (
+    <div className="space-y-1">
+      <p className="text-[12px] font-extrabold uppercase text-apagado">{titulo}</p>
+      {ids.length === 0 ? (
+        <p className="text-[12px] text-apagado">Ninguém (só dinheiro)</p>
+      ) : (
+        <ul className="space-y-1">
+          {ids.map((id) => {
+            const j = porId.get(id)
+            if (!j) return <li key={id} className="border-2 border-sombra bg-painel px-2 py-1 text-[12px] text-apagado">Jogador que já saiu do clube</li>
+            return (
+              <li key={id} className="flex items-center gap-2 border-2 border-sombra bg-painel px-2 py-1">
+                <span className="titulo-pixel w-9 shrink-0 border-2 border-sombra bg-ouro-vivo/30 text-center text-[18px] leading-6" title="OVR">{j.overall}</span>
+                <span className="min-w-0 flex-1">
+                  <span className="block truncate font-extrabold">{j.nome}</span>
+                  <span className="block text-[11px] text-apagado">
+                    <PosicaoComLado posicao={j.posicao} realId={j.realId} /> • {j.idade} anos • salário {formatarDinheiro(j.salario)} • vale {formatarDinheiro(j.valorMercado)}
+                  </span>
+                </span>
+              </li>
+            )
+          })}
+        </ul>
+      )}
+    </div>
+  )
+}
+
 function Trocas({ liga, clube, clubes, jogadores, enviando, executar }: { liga: LigaResumo; clube: ClubeDaLiga; clubes: readonly Clube[]; jogadores: readonly Jogador[]; enviando: boolean; executar: (a: () => Promise<unknown>, s: string) => Promise<void> }) {
   const { repo } = useJogo()
   const amigos = clubes.filter((c) => c.donoId && c.id !== clube.id)
@@ -399,6 +439,7 @@ function Trocas({ liga, clube, clubes, jogadores, enviando, executar }: { liga: 
   const dele = jogadores.filter((j) => j.clubeId === para).sort((a, b) => b.overall - a.overall)
   const pendentes = propostas.filter((p) => p.status === 'pendente' && (p.deClubeId === clube.id || p.paraClubeId === clube.id))
   const historico = propostas.filter((p) => p.status !== 'pendente' && (p.deClubeId === clube.id || p.paraClubeId === clube.id)).slice(0, 6)
+  const focoTrocas = useFocoPedido<HTMLDivElement>('trocas_pendentes', undefined, pendentes.length > 0)
   // Auditoria E5: o dinheiro da troca vai ate 2,5x o Preco Base dos jogadores envolvidos
   const tetoDinheiro = dinheiroMaximoNaTroca([...oferecidos, ...pedidos].reduce((s, id) => s + (porId.get(id)?.precoBase ?? 0), 0))
   const resumo = (ids: readonly string[]) => (ids.length ? ids.map((id) => porId.get(id)?.nome ?? 'jogador que saiu').join(', ') : 'ninguém')
@@ -416,17 +457,25 @@ function Trocas({ liga, clube, clubes, jogadores, enviando, executar }: { liga: 
   return (
     <div className="space-y-3">
       {pendentes.length > 0 && (
-        <div className="caixa-papel space-y-2 p-3">
+        <div ref={focoTrocas} className="caixa-papel space-y-2 p-3">
           <h4 className="titulo-pixel !text-[22px] !text-tinta">Propostas esperando resposta</h4>
           {pendentes.map((p) => {
             const recebida = p.paraClubeId === clube.id
             const dinheiroTexto = p.dinheiro === 0 ? '' : p.dinheiro > 0 ? ` + ${formatarDinheiro(p.dinheiro)} do ${nomeClube(p.deClubeId)}` : ` + ${formatarDinheiro(-p.dinheiro)} do ${nomeClube(p.paraClubeId)}`
             return (
               <div key={p.id} className="flex flex-wrap items-center gap-2 border-2 border-tinta/30 p-2 font-texto text-[13px]">
-                <span className="flex-1">
-                  <strong>{nomeClube(p.deClubeId)}</strong> oferece {resumo(p.oferecidos)} por {resumo(p.pedidos)} do <strong>{nomeClube(p.paraClubeId)}</strong>
-                  {dinheiroTexto}.
-                </span>
+                <div className="min-w-[16rem] flex-1 space-y-1.5">
+                  <p>
+                    <strong>{nomeClube(p.deClubeId)}</strong> oferece {resumo(p.oferecidos)} por {resumo(p.pedidos)} do <strong>{nomeClube(p.paraClubeId)}</strong>
+                    {dinheiroTexto}.
+                  </p>
+                  {/* Teste dos amigos em 2026-12-29: a proposta nao mostrava quem eram os jogadores */}
+                  <div className="grid gap-2 sm:grid-cols-[1fr_auto_1fr] sm:items-start">
+                    <LadoDaTroca titulo={`Sai do ${nomeClube(p.deClubeId)}`} ids={p.oferecidos} porId={porId} />
+                    <ArrowLeftRight size={18} className="mx-auto mt-5 hidden text-apagado sm:block" aria-hidden />
+                    <LadoDaTroca titulo={`Sai do ${nomeClube(p.paraClubeId)}`} ids={p.pedidos} porId={porId} />
+                  </div>
+                </div>
                 {recebida ? (
                   <>
                     <button type="button" className="botao-pixel verde !py-0.5" disabled={enviando} onClick={() => void executar(async () => { await repo.responderTroca(p.id, true); cutucar(p.deClubeId); await carregar() }, 'Troca fechada!')}>

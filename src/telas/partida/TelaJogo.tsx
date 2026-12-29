@@ -5,7 +5,7 @@
 // "Estou pronto" e os jogos comecam juntos (sozinho, o clique em "Comecar o jogo" ja basta).
 import { PREFIXO_JOGO_OFICIAL, pranchetaDoJogo } from '../../lib/gravacaoDoJogo'
 import { ArrowLeft, CheckCircle2, Flame, Play, RotateCcw } from 'lucide-react'
-import { useCallback, useEffect, useState } from 'react'
+import { useCallback, useEffect, useState, type ReactNode } from 'react'
 import { Carregando } from '../../componentes/Carregando'
 import { RolagemNaMesa } from '../../componentes/DadoD100'
 import { EscudoPixel } from '../../componentes/EscudoPixel'
@@ -17,24 +17,26 @@ import { duracaoDaLiga, type DuracaoPartida } from '../../lib/duracaoPartida'
 import { usePartidas } from '../../contexto/usePartidas'
 import { usePrancheta } from '../../contexto/usePrancheta'
 import { useExtrasDoPreJogo } from '../../contexto/usePreJogo'
-import { VERSAO_DO_JOGO } from '../../contexto/usePartidaAoVivo'
+import { versaoComImpressao } from '../../contexto/usePartidaAoVivo'
 import type { RespostaAoVivo } from '../../dados/aoVivoLocal'
 import { useSalaDaRodada } from '../../contexto/useSalaDaRodada'
-import { useAvisarGol, usePlantao, useResenha } from '../../contexto/useMesa'
+import { useAvisarGol, usePlacaresAoVivo, usePlantao, useResenha } from '../../contexto/useMesa'
 import { PlantaoNaTela, ResenhaDaMesa } from '../../componentes/Resenha'
 import type { FichaAtributos } from '../../lib/atributos'
 import { jogadorParaPartida } from '../../lib/motor/amistoso'
 import type { Comando, Lado, ResultadoPartida } from '../../lib/motor/tipos'
 import { navegar } from '../../lib/rota'
 import { decisaoDoJogo, jogoDeIda, rotuloDoJogo, situacaoAntesDoJogo } from '../../lib/temporada/fases'
+import { formatoDoJogo } from '../../lib/seloCompeticao'
 import { comPlanosDoJogo, type ExtrasDoPreJogo, type RolagensDoPreJogo } from '../../lib/temporada/preJogo'
 import { montarJogoOficial, pranchetaDoClube, registroDoMotor } from '../../lib/temporada/rodada'
 import { mandanteNaFinal } from '../../lib/copa'
 import { campoNeutro, sedeNeutraDoJogo } from '../../lib/competicoes'
-import type { Clube, Jogador, Partida } from '../../tipos/dominio'
+import type { Clube, Jogador, Partida, VersaoEconomia } from '../../tipos/dominio'
 import { SalaDaRodadaPainel } from '../sede/SalaDaRodada'
 import { AoVivo } from './TelaAmistoso'
 import { TracosRevelados } from './TracosRevelados'
+import { QuadroEAgora } from './QuadroEAgora'
 import { tracosReveladosNoJogo } from '../../lib/tracos'
 import { contasDoJogo, ehClassico, publicoDoJogo } from '../../lib/temporada/contasDoJogo'
 import { ContasDoJogo } from './ContasDoJogo'
@@ -58,11 +60,16 @@ interface PropsMontado {
   semFinancas: boolean
   /** Minutos de relogio escolhidos na criacao da liga (contra a IA e entre amigos). */
   duracao: DuracaoPartida
+  /** Economia da liga (Liga.economia): cota, Copa do Brasil 70/30 e viagem paga nas ligas novas. */
+  economia?: VersaoEconomia
+  /** Quadro "E agora?" logo abaixo do placar do pos-jogo (montado com os jogos ao vivo da rodada). */
+  eAgora: (resultado: ResultadoPartida) => ReactNode
 }
 
 /** Rotulo do placar de TV; na volta do mata-mata lembra o placar da ida (o que vale e o somado). */
 function rotuloComIda(partida: Partida, todas: readonly Partida[], clubes: readonly [Clube, Clube]): string {
-  const rotulo = rotuloDoJogo(partida, todas)
+  const formato = formatoDoJogo(partida)
+  const rotulo = `${rotuloDoJogo(partida, todas)}${formato ? ` • ${formato}` : ''}`
   const ida = jogoDeIda(partida, todas)
   if (!ida || ida.status !== 'encerrada') return rotulo
   // Na ida o mando era o contrario
@@ -70,7 +77,7 @@ function rotuloComIda(partida: Partida, todas: readonly Partida[], clubes: reado
 }
 
 /** Monta o jogo uma vez: atualizacoes da liga durante a partida nao mexem nos times. */
-function JogoOficialMontado({ partida, todas, clubes, meu, jogadores, fichas, extras, semFinancas, duracao }: PropsMontado) {
+function JogoOficialMontado({ partida, todas, clubes, meu, jogadores, fichas, extras, semFinancas, duracao, economia, eAgora }: PropsMontado) {
   const { repo } = useJogo()
   const [minhaPrancheta] = usePrancheta(meu)
   const humano: Lado = clubes[0].id === meu.id ? 0 : 1
@@ -80,23 +87,8 @@ function JogoOficialMontado({ partida, todas, clubes, meu, jogadores, fichas, ex
   const amigos = !!rival.donoId
   const [entrada, setEntrada] = useState<{ ok: RespostaAoVivo } | { erro: string } | null>(null)
   const [tentativa, setTentativa] = useState(0)
-  useEffect(() => {
-    if (!amigos) return
-    let ativo = true
-    repo.aoVivoEntrar(partida.id, VERSAO_DO_JOGO).then(
-      (r) => {
-        if (ativo) setEntrada({ ok: r })
-      },
-      (e: unknown) => {
-        if (ativo) setEntrada({ erro: e instanceof Error ? e.message : 'Não deu para entrar em campo.' })
-      },
-    )
-    return () => {
-      ativo = false
-    }
-  }, [amigos, repo, partida.id, tentativa])
   const [montado] = useState(() => {
-    const elenco = (c: Clube) => jogadores.filter((j) => j.clubeId === c.id).map((j) => jogadorParaPartida(j, fichas, 'oficial'))
+    const elenco = (c: Clube) => jogadores.filter((j) => j.clubeId === c.id).map((j) => jogadorParaPartida(j, fichas, 'oficial', partida.divisao))
     // Contra a IA: a Prancheta do apito fica congelada para o jogo refeito depois de fechar a aba
     let local: Storage | null = null
     try {
@@ -112,10 +104,25 @@ function JogoOficialMontado({ partida, todas, clubes, meu, jogadores, fichas, ex
       rotulo: rotuloComIda(partida, todas, clubes),
     }
   })
+  useEffect(() => {
+    if (!amigos) return
+    let ativo = true
+    repo.aoVivoEntrar(partida.id, versaoComImpressao(montado.times, montado.ctx)).then(
+      (r) => {
+        if (ativo) setEntrada({ ok: r })
+      },
+      (e: unknown) => {
+        if (ativo) setEntrada({ erro: e instanceof Error ? e.message : 'Não deu para entrar em campo.' })
+      },
+    )
+    return () => {
+      ativo = false
+    }
+  }, [amigos, repo, partida.id, tentativa, montado])
   const [contas] = useState(() => {
     if (semFinancas) return null
     const salarios = jogadores.filter((j) => j.clubeId === meu.id).map((j) => j.salario)
-    return contasDoJogo({ clubes, lado: humano, salarios, noturno: montado.ctx.clima.horario === 'noite', extras, jogo: partida })
+    return contasDoJogo({ clubes, lado: humano, salarios, noturno: montado.ctx.clima.horario === 'noite', extras, jogo: partida, economia })
   })
   const publico = semFinancas || campoNeutro(partida) ? undefined : publicoDoJogo(clubes[0], ehClassico(clubes, extras))
   const avisarGol = useAvisarGol(partida.ligaId, partida.id, true)
@@ -159,7 +166,7 @@ function JogoOficialMontado({ partida, todas, clubes, meu, jogadores, fichas, ex
   const rodape = (
     <div className="space-y-2 font-texto text-[14px]">
       <TracosRevelados revelados={revelados} />
-      <ContasDoJogo ligaId={partida.ligaId} contas={contas} />
+      <ContasDoJogo contas={contas} />
       {gravacao?.tipo === 'gravando' && <p className="text-apagado">Mandando a súmula para a federação...</p>}
       {gravacao?.tipo === 'esperando' && <p className="text-apagado">Esperando a súmula do seu rival: o placar vale quando os dois navegadores concordam.</p>}
       {gravacao?.tipo === 'gravado' && (
@@ -206,10 +213,11 @@ function JogoOficialMontado({ partida, todas, clubes, meu, jogadores, fichas, ex
       aoSair={sair}
       rotulo={montado.rotulo}
       ritmoFixo={amigos}
-      duracaoMin={amigos ? duracao.amigos : duracao.bot}
+      duracaoMin={amigos ? duracao.amigos : duracao.livreIA ? undefined : duracao.bot}
       sincronia={sincronia}
       aoTerminar={gravar}
       rodapePosJogo={rodape}
+      destaquePosJogo={eAgora}
       publico={publico}
       semVirada={semFinancas}
       rolagemDoEvento={montado.rolagens.evento}
@@ -283,6 +291,7 @@ export function TelaJogo({ ligaId, partidaId }: { ligaId: string; partidaId: str
   // Mesa dos amigos: Resenha ao vivo e o Plantao dos outros jogos da rodada (tambem na Sala da Rodada)
   const resenha = useResenha(ligaId, clubes)
   const plantao = usePlantao(ligaId, clubes, jogadores, partidas, liga?.status === 'temporada' ? liga.rodadaAtual : null)
+  const placaresAoVivo = usePlacaresAoVivo(ligaId, clubes, partidas, emCampo ? emCampo.partida.rodada : null)
   const mesa = (
     <>
       <ResenhaDaMesa resenha={resenha} className="bottom-4 right-4" compacto />
@@ -303,7 +312,12 @@ export function TelaJogo({ ligaId, partidaId }: { ligaId: string; partidaId: str
           <button type="button" className="botao-pixel fantasma !px-2 !py-1" onClick={() => navegar({ tela: 'sede', ligaId, aba: 'time' })}>
             <ArrowLeft size={12} strokeWidth={3} /> Voltar para a Sede
           </button>
-          <JogoOficialMontado partida={emCampo.partida} todas={emCampo.todas} clubes={emCampo.clubes} meu={meu} jogadores={jogadores} fichas={fichas} extras={emCampo.extras} semFinancas={liga.modo === 'copa'} duracao={duracaoDaLiga(liga)} />
+          <JogoOficialMontado partida={emCampo.partida} todas={emCampo.todas} clubes={emCampo.clubes} meu={meu} jogadores={jogadores} fichas={fichas} extras={emCampo.extras}
+            semFinancas={liga.modo === 'copa'}
+            duracao={duracaoDaLiga(liga)}
+            economia={liga.economia}
+            eAgora={(r) => <QuadroEAgora ligaId={ligaId} partida={emCampo.partida} partidas={partidas} clubes={clubes} meuClubeId={meu.id} aoVivo={placaresAoVivo} placar={r.placar} />}
+          />
         </main>
         {mesa}
         <Tutor tela="partida" />

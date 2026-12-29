@@ -1,7 +1,7 @@
 import { contasDaRodadaDeCopa } from './financasCopa'
 import { describe, expect, it } from 'vitest'
 import { ORCAMENTO_PADRAO, precoBasePorOvr, salarioPorRodada } from './economia'
-import { custosDoPreJogo } from './temporada/preJogo'
+import { custosDoPreJogo, custoViagem, type PreparoDoClube } from './temporada/preJogo'
 import { avancarObra, DURACAO_OBRA_RODADAS, type ObraEmAndamento } from './estadio/obras'
 import { SETORES_ESTADIO } from './estadio/comum'
 import {
@@ -12,6 +12,9 @@ import {
   resumoDoExtrato,
   COTA_TV_RODADA,
   cotaTv,
+  economiaDaLiga,
+  limiteSocorro,
+  precoDoIngresso,
   CUSTO_OBRA,
   custoAteOMaximo,
   custoProximaObra,
@@ -36,7 +39,7 @@ import {
   type JogadorDoElenco,
   type SituacaoFinanceira,
 } from './financas'
-import type { Divisao, NivelEstadio, Posicao } from '../tipos/dominio'
+import type { Divisao, FasePartida, NivelEstadio, Posicao, VersaoEconomia } from '../tipos/dominio'
 
 const M = 1_000_000
 const NIVEL_1: NivelEstadio = { arquibancada: 1, gramado: 1, ct: 1, iluminacao: 1 }
@@ -208,12 +211,19 @@ describe('simulacao C -> B -> A (meta: estadio maximo depois de 2 a 3 temporadas
   // Copas da Carreira (Fases 3-5): o clube medio cai na 2a fase da Copa do Brasil (1 jogo em casa e 1
   // fora) e, na Serie A, meio da tabela nao vai para a Libertadores; `copasA` liga uma campanha extra
   // por temporada de Serie A (6 jogos de grupo, 3 em casa, e as oitavas fora)
-  type JogoDeCopaSim = { copa: 'CB' | 'LIB'; emCasa: boolean }
-  const CB_MEDIA: JogoDeCopaSim[] = [{ copa: 'CB', emCasa: true }, { copa: 'CB', emCasa: false }]
+  type JogoDeCopaSim = { copa: 'CB' | 'LIB'; emCasa: boolean; fase?: FasePartida }
+  // O clube medio passa da 1a fase e cai na 2a (premio de $ 0,5M da 2a fase na economia 2)
+  const CB_MEDIA: JogoDeCopaSim[] = [{ copa: 'CB', emCasa: true, fase: 'trinta_e_dois_avos' }, { copa: 'CB', emCasa: false, fase: 'dezesseis_avos' }]
   const LIB_GRUPOS: JogoDeCopaSim[] = [true, false, true, false, true, false, false].map((emCasa) => ({ copa: 'LIB', emCasa }))
-  function carreira(rodadasPorTemporada: number, copas: { cb: boolean; copasA: JogoDeCopaSim[] } = { cb: false, copasA: [] }) {
-    let valor = valorDoElenco(67)
-    let caixa = ORCAMENTO_PADRAO - valor
+  // Economia 1 (ligas antigas): $ 63M e o elenco de OVR 67. Economia 2 (ligas novas, 2026-12-29): $ 54M e o
+  // melhor elenco que cabe guardando $ 6M (OVR ~63), com a cota, a premiacao e o premio por fase novos.
+  function carreira(rodadasPorTemporada: number, copas: { cb: boolean; copasA: JogoDeCopaSim[] } = { cb: false, copasA: [] }, economia: VersaoEconomia = 1) {
+    const orcamento = economia === 2 ? ORCAMENTO_PADRAO : 63 * M
+    let ovrInicial = 67
+    while (economia === 2 && valorDoElenco(ovrInicial) > orcamento - 6 * M) ovrInicial--
+    let valor = valorDoElenco(ovrInicial)
+    let caixa = orcamento - valor
+    let minimoNaC = caixa
     let niveis: NivelEstadio = { ...NIVEL_1 }
     let obra: ObraEmAndamento | null = null
     const temporadas: Array<{ divisao: Divisao; rodadas: number; colocacao: number; ovrAlvo: number }> = [
@@ -236,11 +246,12 @@ describe('simulacao C -> B -> A (meta: estadio maximo depois de 2 a 3 temporadas
         const res = processarRodadaFinanceira(
           { caixa, moral: 70, emprestimo: null, rodadasNoVermelho: 0 },
           {
-            divisao: temp.divisao, emCasa: !fora, noturno: false, niveis, obra, folhaSalarial: salario, elenco: [],
+            divisao: temp.divisao, emCasa: !fora, noturno: false, niveis, obra, folhaSalarial: salario, elenco: [], economia,
             custosPreJogo: custosDoPreJogo({ visitante: fora, km: 900, divisao: temp.divisao, preparo: null }),
           },
         )
         caixa = res.situacao.caixa
+        if (temp.divisao === 'C') minimoNaC = Math.min(minimoNaC, caixa)
         ;({ niveis, obra } = avancarObra(niveis, obra))
         if (!obra && valor >= alvo) {
           for (const setor of SETORES_ESTADIO) {
@@ -256,17 +267,17 @@ describe('simulacao C -> B -> A (meta: estadio maximo depois de 2 a 3 temporadas
       const jogosDeCopa = [...(copas.cb ? CB_MEDIA : []), ...(temp.divisao === 'A' ? copas.copasA : [])]
       for (const j of jogosDeCopa) {
         for (const l of contasDaRodadaDeCopa({
-          copa: j.copa, fase: 'grupos', emCasa: j.emCasa, divisao: temp.divisao, niveis, obra, folhaSalarial: salario, classico: false,
+          copa: j.copa, fase: j.fase ?? 'grupos', emCasa: j.emCasa, divisao: temp.divisao, niveis, obra, folhaSalarial: salario, classico: false, economia,
           custosPreJogo: custosDoPreJogo({ visitante: !j.emCasa, km: j.copa === 'LIB' ? 2500 : 900, divisao: temp.divisao, preparo: null }),
         }))
           caixa += l.valor
       }
-      caixa += premiacao(temp.divisao, temp.colocacao)
+      caixa += premiacao(temp.divisao, temp.colocacao, economia)
       maximoNaTemporada.push(custoAteOMaximo(niveis) === 0 && !obra ? 1 : 0)
     }
     // Temporada (contando so a Serie A) em que o estadio ficou completo
     const indice = maximoNaTemporada.indexOf(1)
-    return { temporadaNaA: indice < 0 ? Infinity : indice - 2, elencoNoNivelNaA: elencoNoNivel.slice(4), caixaFinal: caixa }
+    return { temporadaNaA: indice < 0 ? Infinity : indice - 2, elencoNoNivelNaA: elencoNoNivel.slice(4), caixaFinal: caixa, ovrInicial, minimoNaC }
   }
   it('copas: a Copa do Brasil do clube medio quase nao mexe na meta; a Libertadores adianta, sem atropelar', () => {
     const sem = carreira(38)
@@ -291,6 +302,85 @@ describe('simulacao C -> B -> A (meta: estadio maximo depois de 2 a 3 temporadas
     const t = carreira(19).temporadaNaA
     expect(t).toBeGreaterThan(3)
     expect(t).toBeLessThanOrEqual(8)
+  })
+  it('economia 2 ($ 54M, ganha mais jogando): meta do estadio mantida, turno unico mais rapido e a Serie C sem vermelho', () => {
+    // Medido em 2026-12-29: elenco inicial OVR 63; turno e returno na 2a temporada da A (como a economia 1); turno unico
+    // na 4a (era 6a); o caixa da Serie C nunca fica negativo (minimo ~$ 7M); caixa final ~$ 1,0 bilhao (era ~$ 775M)
+    const tr = carreira(38, { cb: true, copasA: [] }, 2)
+    const tu = carreira(19, { cb: true, copasA: [] }, 2)
+    const antiga = carreira(38, { cb: true, copasA: [] }, 1)
+    expect(tr.ovrInicial).toBeGreaterThanOrEqual(62)
+    expect(tr.ovrInicial).toBeLessThan(67)
+    expect(tr.temporadaNaA).toBeGreaterThanOrEqual(2)
+    expect(tr.temporadaNaA).toBeLessThanOrEqual(3)
+    expect(tr.elencoNoNivelNaA.every(Boolean)).toBe(true)
+    expect(tu.temporadaNaA).toBeLessThan(carreira(19, { cb: true, copasA: [] }, 1).temporadaNaA)
+    expect(tr.minimoNaC).toBeGreaterThan(0)
+    // Ganha mais jogando, sem inflar demais o topo (no maximo 1,5x o caixa final da economia 1)
+    expect(tr.caixaFinal).toBeGreaterThan(antiga.caixaFinal)
+    expect(tr.caixaFinal).toBeLessThan(antiga.caixaFinal * 1.5)
+  })
+})
+
+describe('economia 2 (ligas novas): mesmos numeros de testes/banco/teste_economia2.sql', () => {
+  it('cota e premiacao maiores so na economia 2', () => {
+    expect(cotaTv('C', false, 1, 2)).toBe(1_300_000)
+    expect(cotaTv('B', false, 1, 2)).toBe(2_500_000)
+    expect(cotaTv('A', true, 5, 2)).toBe(5_400_000)
+    expect(cotaTv('A', true, 5)).toBe(4_800_000)
+    expect(premiacao('C', 1, 2)).toBe(7_500_000)
+    expect(premiacao('C', 4, 2)).toBe(2_500_000)
+    expect(premiacao('C', 1)).toBe(6 * M)
+    expect(economiaDaLiga({ modo: 'carreira', economia: 2 })).toBe(2)
+    expect(economiaDaLiga({ modo: 'carreira' })).toBe(1)
+    expect(economiaDaLiga(null)).toBe(1)
+  })
+  it('ingresso: popular enche, caro esvazia na fase ruim; contas inteiras iguais ao banco', () => {
+    expect(bilheteria('C', 1, null)).toBe(72_000)
+    expect(bilheteria('C', 1, null, { ingresso: 'popular', moral: 70 })).toBe(63_000)
+    expect(bilheteria('C', 1, null, { ingresso: 'caro', moral: 70 })).toBe(76_000)
+    expect(bilheteria('C', 1, null, { ingresso: 'caro', moral: 40 })).toBe(50_000)
+    expect(bilheteria('A', 5, null, { ingresso: 'popular', moral: 70 })).toBe(2_800_000)
+    expect(bilheteria('B', 2, { setor: 'arquibancada', rodadasRestantes: 1 }, { ingresso: 'popular', moral: 70 })).toBe(207_000)
+    expect(precoDoIngresso('A', 'caro')).toBe(112)
+  })
+  it('ingresso popular: +2 de moral a cada jogo em casa', () => {
+    const r = processarRodadaFinanceira(situacao({ caixa: 2 * M, moral: 70 }), rodada({ emCasa: true, ingresso: 'popular', economia: 2 }))
+    expect(r.situacao.moral).toBe(72)
+    expect(r.lancamentos.find((l) => l.tipo === 'cota_tv')?.valor).toBe(1_300_000)
+    expect(r.lancamentos.find((l) => l.tipo === 'bilheteria')?.valor).toBe(63_000)
+    const fora = processarRodadaFinanceira(situacao({ caixa: 2 * M, moral: 70 }), rodada({ emCasa: false, ingresso: 'popular', economia: 2 }))
+    expect(fora.situacao.moral).toBe(70)
+  })
+  it('Banco: limite de 20 cotas e socorro so no vermelho (o que falta + $ 2M)', () => {
+    const base = { temporadaEmAndamento: true, divisao: 'C' as const, emprestimo: null, economia: 2 as const }
+    expect(limiteEmprestimo('C', 2)).toBe(26 * M)
+    expect(problemaNoEmprestimo({ ...base, caixa: 1 * M, valor: 26 * M })).toBeNull()
+    expect(problemaNoEmprestimo({ ...base, caixa: 1 * M, valor: 26.5 * M })).toBe(MSG_FINANCAS.acimaDoLimite)
+    expect(problemaNoEmprestimo({ ...base, caixa: -3 * M, valor: 1 * M })).toBe(MSG_FINANCAS.vermelho)
+    expect(limiteSocorro(-3 * M)).toBe(5 * M)
+    expect(limiteSocorro(-3_200_000)).toBe(5.5 * M)
+    expect(problemaNoEmprestimo({ ...base, caixa: -3 * M, valor: 5 * M, plano: 'socorro' })).toBeNull()
+    expect(problemaNoEmprestimo({ ...base, caixa: -3 * M, valor: 5.5 * M, plano: 'socorro' })).toBe(MSG_FINANCAS.acimaDoSocorro)
+    expect(problemaNoEmprestimo({ ...base, caixa: 1 * M, valor: 1 * M, plano: 'socorro' })).toBe(MSG_FINANCAS.socorroSoNoVermelho)
+    expect(problemaNoEmprestimo({ ...base, economia: 1, caixa: -1 * M, valor: 1 * M, plano: 'socorro' })).toBe(MSG_FINANCAS.socorroNaoExiste)
+    const e = simularEmprestimo(5 * M, 'socorro')
+    expect([e.total, e.parcela, e.parcelasRestantes]).toEqual([6 * M, 600_000, 10])
+  })
+  it('Copa do Brasil: premio por fase e bilheteria 70/30; a organizacao paga o voo comercial', () => {
+    const jogo = { copa: 'CB' as const, fase: 'oitavas' as const, divisao: 'C' as const, niveis: NIVEL_1, obra: null, folhaSalarial: 500_000, classico: false, custosPreJogo: [], economia: 2 as const }
+    const mandante = { divisao: 'C' as const, niveis: NIVEL_1, obra: null, ingresso: { ingresso: 'popular' as const, moral: 72 } }
+    const casa = contasDaRodadaDeCopa({ ...jogo, emCasa: true, ingresso: mandante.ingresso, estadioDoMandante: mandante })
+    const fora = contasDaRodadaDeCopa({ ...jogo, emCasa: false, estadioDoMandante: mandante })
+    expect(casa.reduce((a, l) => a + l.valor, 0)).toBe(2_044_000)
+    expect(fora.reduce((a, l) => a + l.valor, 0)).toBe(2_019_000)
+    expect(casa.find((l) => l.tipo === 'premiacao')?.descricao).toBe('Premiação: chegou às oitavas da Copa do Brasil')
+    expect(fora.find((l) => l.tipo === 'bilheteria')?.descricao).toBe('Bilheteria do mandante (30%)')
+    // Economia 1: sem premio de fase e o visitante sem bilheteria
+    expect(contasDaRodadaDeCopa({ ...jogo, economia: 1, emCasa: false }).some((l) => l.tipo === 'premiacao' || l.tipo === 'bilheteria')).toBe(false)
+    const fretado = custosDoPreJogo({ visitante: true, km: 2000, divisao: 'C', preparo: { transporte: 'fretado' } as PreparoDoClube, viagemPaga: true })
+    expect(fretado[0].valor).toBe(custoViagem('fretado', 2000, 'C') - custoViagem('comercial', 2000, 'C'))
+    expect(custosDoPreJogo({ visitante: true, km: 2000, divisao: 'C', preparo: null, viagemPaga: true })).toEqual([])
   })
 })
 

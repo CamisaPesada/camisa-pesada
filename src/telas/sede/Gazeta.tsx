@@ -1,5 +1,6 @@
 // A Gazeta da Rodada na Sede: o card com a manchete e o jornal inteiro no modal, com cara de
 // jornal de verdade (cabecalho, edicao, fios, colunas, foto em retícula e classificados).
+import { useFocoPedido } from '../../contexto/useFocoPedido'
 import { Newspaper } from 'lucide-react'
 import { useState } from 'react'
 import { EscudoPixel } from '../../componentes/EscudoPixel'
@@ -108,10 +109,12 @@ function Jornal({ e, liga, porId }: { e: EdicaoGazeta; liga: LigaResumo; porId: 
 
 export function CardGazeta({ clube, liga, clubes, partidas, livres, elenco = [] }: Props) {
   const [aberta, setAberta] = useState(false)
+  // O aviso "A Gazeta saiu" do sininho abre a edicao direto
+  const focoGazeta = useFocoPedido<HTMLElement>('gazeta', () => setAberta(true))
   const edicao = edicaoDaGazeta(clube, liga, clubes, partidas, livres, elenco)
   const porId = new Map(clubes.map((c) => [c.id, c]))
   return (
-    <section className="jornal p-4" aria-label="A Gazeta da Rodada">
+    <section ref={focoGazeta} className="jornal p-4" aria-label="A Gazeta da Rodada">
       <div className="flex items-end justify-between border-b-4 border-[#1c1810] pb-1">
         <h3 className="jornal-cabeca text-[34px] sm:text-[42px]">A GAZETA</h3>
         <Newspaper size={20} aria-hidden />

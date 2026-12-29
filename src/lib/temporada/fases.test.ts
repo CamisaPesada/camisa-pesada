@@ -63,14 +63,14 @@ function jogar(p: Partida, todas: readonly Partida[]): void {
 }
 
 /** Temporada inteira: joga rodada a rodada e abre as fases como o banco faz ao fechar cada rodada. */
-function temporadaInteira(formato: FormatoLiga): Partida[] {
+function temporadaInteira(formato: FormatoLiga, mataMata = true): Partida[] {
   let n = 0
   const partidas = calendarioDaTemporada(clubes, 77, formato).map((j) => partida({ ...j, fase: 'pontos_corridos', grupo: null }, n++))
   for (let rodada = 1; rodada < 200; rodada++) {
     const daRodada = partidas.filter((p) => p.rodada === rodada)
     if (daRodada.length === 0) break
     for (const p of daRodada) jogar(p, partidas)
-    for (const d of ['A', 'B', 'C'] as const) for (const j of jogosDaProximaFase(d, ids(d), partidas, nome)) partidas.push(partida(j, n++))
+    for (const d of ['A', 'B', 'C'] as const) for (const j of jogosDaProximaFase(d, ids(d), partidas, nome, undefined, mataMata)) partidas.push(partida(j, n++))
   }
   return partidas
 }
@@ -143,6 +143,26 @@ describe('temporada inteira com as fases finais', () => {
     expect(trocas).toHaveLength(8)
     expect(trocas.filter((t) => t.de === 'A').map((t) => t.desce)).toEqual(a.caem)
     expect(trocas.filter((t) => t.de === 'B').map((t) => t.sobe)).toEqual(c.sobem)
+  })
+
+  it('Series A e B em pontos corridos puros (item 43): sem semifinal, podio pela tabela; a Serie C nao muda', () => {
+    const partidas = temporadaInteira('turno_unico', false)
+    expect(partidas.some((p) => (p.divisao === 'A' || p.divisao === 'B') && p.fase !== 'pontos_corridos')).toBe(false)
+    expect(partidas.some((p) => p.divisao === 'C' && p.fase === 'final')).toBe(true)
+    for (const d of ['A', 'B'] as const) {
+      expect(divisaoConcluida(d, partidas, false)).toBe(true)
+      expect(divisaoConcluida(d, partidas)).toBe(false)
+      const tabela = tabelaPontosCorridos(ids(d), partidas, nome).map((l) => l.clubeId)
+      const r = resultadoDaDivisao(d, ids(d), partidas, nome, false)
+      expect(r.podio).toEqual(tabela.slice(0, 4))
+      expect(r.caem).toEqual(tabela.slice(-4))
+      expect(r.sobem).toEqual(d === 'B' ? tabela.slice(0, 4) : [])
+    }
+    expect(resultadoDaDivisao('C', ids('C'), partidas, nome, false)).toEqual(resultadoDaDivisao('C', ids('C'), partidas, nome))
+    expect(resultadoDaDivisao('C', ids('C'), partidas, nome).podio).toHaveLength(4)
+    // Com jogo aberto a divisao ainda nao terminou
+    const aberta = partidas.map((p) => (p.divisao === 'A' && p.rodada === 3 ? { ...p, status: 'agendada' as const } : p))
+    expect(divisaoConcluida('A', aberta, false)).toBe(false)
   })
 
   it('divisao sem jogos (liga de teste incompleta) conta como concluida e nao gera nada', () => {

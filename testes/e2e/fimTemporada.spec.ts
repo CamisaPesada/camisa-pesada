@@ -1,5 +1,5 @@
 import { expect, test, type Page } from '@playwright/test'
-import { abrirCriarLiga, dispensarDicas, entrar, forjarRapido, vigiarErros } from './ajudantes'
+import { abrirCriarLiga, dispensarDicas, entrar, forjarRapido, irAoPronto, vigiarErros } from './ajudantes'
 
 const PASTA = process.env.CAPTURAS_TEMPORADA
 
@@ -76,6 +76,7 @@ test('fim de temporada: fases finais, card do fim, aposentadoria e a temporada 2
 
   // Ultima rodada da 1a fase da Serie C pelo Auxiliar
   await expect(card).toContainText('Rodada 23')
+  await irAoPronto(card)
   await card.getByRole('button', { name: /Deixar o Auxiliar jogar/ }).click()
   await card.getByRole('button', { name: 'Pode jogar' }).click()
   // A Serie C vai para a 2a fase sem o clube; a A segue: so jogos da IA

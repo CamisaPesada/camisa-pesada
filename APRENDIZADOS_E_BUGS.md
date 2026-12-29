@@ -870,3 +870,29 @@
 * Sintoma: no teste da temporada inteira no banco de TESTE, o fechamento da 1a rodada passou de 8 s ("canceling statement due to statement timeout") e a lista de jogadores da Sede chegou a 12 s, mas no banco de copia o fechamento inteiro leva 0,2 s.
 * Causa Raiz: a tela da liga ouvia pelo Realtime cada mudanca na tabela `jogadores`. O fechamento da rodada (energia, livres, trava de revenda) e o fim do Mercado mexem em ~1.600 a 2.000 jogadores, e o Supabase confere a permissao de leitura de CADA linha mudada para CADA tela aberta (6 telas = ~10 mil conferencias) dentro do banco gratuito, que ficava sem folego bem na hora em que todos fecham a rodada e recarregam a Sede.
 * Regra Preventiva: nao ouvir pelo Realtime tabela que muda em massa (jogadores); ouvir a linha que resume a mudanca (liga, clube) e recarregar. Toda acao que muda jogador de outro tecnico tambem muda o clube (caixa, chegadas) ou a liga. Medir com `testes/carga` antes de ligar um ouvinte novo.
+
+### [2026-12-29] - Jogo ao vivo entre amigos travava toda hora em "Sincronizando com o tecnico do ..."
+* Sintoma: no jogo amigo x amigo na Producao (dono jogando com 3 amigos), a tela parava varias vezes por jogo com "Sincronizando com o tecnico do TRO...", mesmo com os dois no jogo.
+* Causa Raiz: cada navegador so fechava o lance seguinte no banco quando a animacao do lance atual acabava, e so entao perguntava se o outro tambem tinha fechado (2 conversas com o banco + o aviso rapido, a cada um dos ~45 lances). Qualquer atraso de um dos dois (rede do celular, banco gratuito lento, aparelho mais fraco) aparecia como espera na tela do outro. De quebra: com o Auxiliar no comando ("Voltar ao comando" pendente), o laco da animacao chamava o banco de novo a cada lance recusado, sem parar.
+* Regra Preventiva: conversa com o banco que da para adiantar acontece durante a animacao, nunca depois dela (`selarEEsperar` "um lance a frente" em `usePartidaAoVivo.ts`; a regra das fronteiras continua a mesma e o teste `sincronia.test.ts` roda os dois jeitos e um de cada); decisao do tecnico (vestiario, penalti, apagao) continua fechando so depois da escolha. Estado de "fora do comando" fica numa ref que corta qualquer nova conversa ate o tecnico voltar. Teste com as duas telas jogando o classico inteiro em `testes/e2e/classico-ao-vivo.spec.ts`.
+
+### [2026-12-29] - e2e quebrava so quando o Caramelo entrava (getByLabel achava dois "Relogio")
+* Sintoma: `temporada.spec.ts` falhava as vezes com "strict mode violation: getByLabel('Relógio') resolved to 2 elements"; noutra rodada do mesmo teste passava.
+* Causa Raiz: `getByLabel` do Playwright casa por pedaco do texto e sem diferenciar maiusculas; o letreiro do Cachorro Caramelo tem aria-label "... 5 min sem a bola rolar (o relógio segue)". A seed da liga muda a cada teste, entao so quando o evento saia havia dois elementos.
+* Regra Preventiva: em teste, rotulo curto e generico (Relogio, Placar, Fechar) se busca com `{ exact: true }`. Ao escrever aria-label de letreiros e avisos, lembrar que ele tambem entra nas buscas dos testes.
+
+### [2026-12-29] - Tres e2e quebrados ao trocar o botao Lobby da Sede pelo Menu do clube
+* Sintoma: fluxo-completo, mercado e sair-da-liga ficavam 60 s esperando o botao "Menu do clube" logo depois de "Assinar e continuar" na Forja; e o copa.spec nao achava "Vale 3 pontos no grupo" no card da rodada.
+* Causa Raiz: no item 42 o Lobby da Sede foi para o Menu do clube e os testes que clicavam em "Lobby" foram trocados pelo nome, sem olhar a tela: esses tres cliques eram no botao "Lobby" da propria Forja, que nao mudou. No copa.spec, o texto do jogo passou para o ultimo passo do passo a passo (item 34) e o teste nao foi atualizado porque a bateria inteira de e2e so rodou no fechamento.
+* Regra Preventiva: ao trocar um botao por outro, procurar os testes pelo nome E conferir em que tela cada clique acontece (a linha de cima do teste diz). Mudou um card que outros testes leem: rodar todos os e2e que tocam nele antes de seguir, nao so no fim do pacote.
+
+
+### [2026-12-29] - Desenho de proposta mudou o dado que o dono so pediu para trocar de lugar
+* Sintoma: na proposta "Depois do apito final" (versao desktop), o dado do pre-jogo apareceu como um quadrado vermelho com numero. O dono reclamou: "quem pediu pra mudar o design do dado? pedi pra trocar de lugar".
+* Causa Raiz: o desenho da proposta foi feito a mao em HTML, imitando o componente de longe, em vez de copiar o desenho real (os poligonos do d20 rubi de `DadoD100.tsx`). O que nao fazia parte do pedido mudou sem ninguem pedir.
+* Regra Preventiva: em desenho de proposta, o que ja existe e nao esta no pedido aparece EXATAMENTE como no jogo (copiar o SVG ou as cores do componente real, ou tirar foto da tela). So muda o que o dono pediu e o desenho diz o que mudou.
+
+### [2026-12-29] - Teste do Plantao falhava as vezes depois do F5
+* Sintoma: "Sala da Rodada" no temporada.spec as vezes nao via o "Plantao • 23'" quando o amigo jogava contra o proprio tecnico.
+* Causa Raiz: nesse caso o teste recarrega a pagina e manda o gol pelo BroadcastChannel logo depois do `reload`; a Sede so comeca a ouvir a mesa no `useEffect`, depois de carregar os dados, e a mensagem chegava antes de alguem ouvir.
+* Regra Preventiva: mensagem de canal (Realtime ou BroadcastChannel) mandada pelo teste depois de um F5 vai dentro de `expect(...).toPass()`, reenviando ate a tela mostrar (o aviso repetido nao vira outra noticia).

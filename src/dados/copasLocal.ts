@@ -23,7 +23,7 @@ import {
   type ClubeDeFora,
 } from '../lib/competicoes'
 import { perdedorJogoUnico, vencedorJogoUnico } from '../lib/copa'
-import { contasDaRodadaDeCopa, daCompeticao, premioDaCopa, sobraDaIANaCopa } from '../lib/financasCopa'
+import { contasDaRodadaDeCopa, daCompeticao, organizacaoPagaAViagem, premioDaCopa, sobraDaIANaCopa } from '../lib/financasCopa'
 import { caixaDaIAComSobra, folhaSalarial } from '../lib/financas'
 import { fatorVitrine, momentoDoJogador, precificar } from '../lib/precoJogador'
 import { tabelaPontosCorridos, type JogoDeFase } from '../lib/temporada/fases'
@@ -328,8 +328,14 @@ export function fecharContasDaCopa(base: BaseTemporadaLocal, liga: Liga, rodada:
         clube.arquetipo,
       ),
       classico: saoRivais(rivalidades, jogo.mandanteId, jogo.visitanteId),
+      economia: liga.economia,
+      ingresso: { ingresso: clube.ingresso, moral: clube.moral },
+      estadioDoMandante: mandante
+        ? { divisao: serieDoClube(mandante.divisao), niveis: mandante.estadio, obra: mandante.obra ?? null, ingresso: { ingresso: mandante.ingresso, moral: mandante.moral } }
+        : undefined,
       custosPreJogo: custosDoPreJogo({
         visitante: jogo.visitanteId === clube.id,
+        viagemPaga: organizacaoPagaAViagem(copa, liga.economia),
         // Campo neutro (finais e Mundial): a organizacao leva os dois, ninguem paga viagem
         km: mandante && visitante && !campoNeutro(jogo) ? distanciaKm(mandante, visitante) : 0,
         divisao,

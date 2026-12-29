@@ -382,11 +382,21 @@ export interface CustoPreJogo {
 }
 
 /** O que o clube paga pela partida (pre_jogo_custos no banco, mesmos textos e valores). */
-export function custosDoPreJogo(o: { visitante: boolean; km: number; divisao: Divisao; preparo: PreparoDoClube | null }): CustoPreJogo[] {
+/**
+ * Copa do Brasil na economia 2 (item 24 do teste dos amigos): a organizacao paga o voo comercial do visitante;
+ * o visitante so paga a diferenca se escolher o fretado (o onibus sai de graca). O desgaste nao muda.
+ */
+export function custoViagemComAjuda(t: Transporte, km: number, divisao: Divisao): number {
+  return Math.max(0, custoViagem(t, km, divisao) - custoViagem('comercial', km, divisao))
+}
+
+export function custosDoPreJogo(o: { visitante: boolean; km: number; divisao: Divisao; preparo: PreparoDoClube | null; viagemPaga?: boolean }): CustoPreJogo[] {
   const custos: CustoPreJogo[] = []
   if (o.visitante && precisaViajar(o.km)) {
     const t = o.preparo?.transporte ?? TRANSPORTE_PADRAO
-    custos.push({ tipo: 'viagem', descricao: `Viagem: ${TRANSPORTES[t].nome} (${o.km} km)`, valor: custoViagem(t, o.km, o.divisao) })
+    const valor = o.viagemPaga ? custoViagemComAjuda(t, o.km, o.divisao) : custoViagem(t, o.km, o.divisao)
+    const descricao = o.viagemPaga ? `Viagem: ${TRANSPORTES[t].nome} (${o.km} km; a organização paga o voo comercial)` : `Viagem: ${TRANSPORTES[t].nome} (${o.km} km)`
+    if (valor > 0) custos.push({ tipo: 'viagem', descricao, valor })
   }
   if (o.preparo?.ritual === 'bicho_dobrado') custos.push({ tipo: 'ritual', descricao: 'Ritual: Bicho Dobrado', valor: custoBicho(o.divisao) })
   if (!o.visitante && o.preparo?.evento?.id === 'festa_torcida' && o.preparo.evento.aceito) custos.push({ tipo: 'ritual', descricao: 'Festa da Torcida', valor: custoFesta(o.divisao) })

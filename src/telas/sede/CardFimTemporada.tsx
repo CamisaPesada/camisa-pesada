@@ -74,6 +74,7 @@ export function CardFimTemporada({ clube, liga, clubes, elenco, partidas, trofeu
       clubes.filter((c) => c.divisao === d).map((c) => c.id),
       partidas,
       nome,
+      liga.mataMataAB !== false,
     ),
   )
   const meuResultado = resultados.find((r) => r.divisao === clube.divisao)
@@ -136,7 +137,7 @@ export function CardFimTemporada({ clube, liga, clubes, elenco, partidas, trofeu
           <p className="flex flex-wrap items-center gap-2 font-texto text-[15px]">
             {colocacao === 0 ? <Crown size={16} className="text-ouro" /> : <Medal size={16} className="text-ouro" />}
             <strong>{COLOCACAO[colocacao]} da Série {clube.divisao}!</strong>
-            <span className="text-apagado">Premiação de {formatarDinheiro(premiacao(clube.divisao, colocacao + 1))} já está no caixa.</span>
+            <span className="text-apagado">Premiação de {formatarDinheiro(premiacao(clube.divisao, colocacao + 1, liga.economia))} já está no caixa.</span>
           </p>
         ) : null}
         <TextoDestino destino={destino} divisao={clube.divisao} />

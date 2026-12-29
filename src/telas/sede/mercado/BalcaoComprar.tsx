@@ -2,6 +2,7 @@
 // so, em cartas, com todos os caminhos de compra (livres, clubes da IA, multa dos amigos e mundo), filtros
 // de origem e posicao, a comparacao com o titular e o "Meu time" ao lado. Negociar abre a Mesa de
 // negociacao numa janela. Regras de preco em lib/negociacao e lib/mercadoAberto (as mesmas do banco).
+import { FichaDoMercado } from './FichaDoMercado'
 import { BadgeDollarSign, Bot, Check, Eye, Globe2, HandCoins, Lock, MessagesSquare, Search, User, UserPlus } from 'lucide-react'
 import type { DeOlho } from '../../../dados/mercadoAbertoLocal'
 import { useMemo, useState, type ReactNode } from 'react'
@@ -26,6 +27,8 @@ import { reputacaoPeloOvr } from '../../../lib/precoJogador'
 import { jogosNoClubeAtual, visaoDosTracos } from '../../../lib/tracos'
 import { POSICOES, type Clube, type ClubeDaLiga, type Jogador, type LigaResumo, type Posicao } from '../../../tipos/dominio'
 import { MercadoMundial } from './MercadoMundial'
+import { ReguaDupla } from '../../../componentes/ReguaDupla'
+import { FAIXAS_LIVRES, type FaixasDoComprar } from './faixasDoComprar'
 import { MesaNegociacao } from './MesaNegociacao'
 import { ENTROSAMENTO } from '../../../lib/temporada/entrosamento'
 
@@ -92,9 +95,23 @@ interface Props {
   observar: (jogadorId: string, ligar: boolean) => void
   enviando: boolean
   pedir: (texto: string, acao: () => Promise<unknown>, sucesso: string) => void
+  /** Faixas das reguas (item 31): guardadas no Mercado Aberto, ficam ate sair do Mercado. */
+  faixas: FaixasDoComprar
+  setFaixas: (f: FaixasDoComprar) => void
 }
 
-export function BalcaoComprar({ liga, clube, jogadores, clubesPorId, emLeilao, conversas, recarregarConversas, deOlho, observar, enviando, pedir }: Props) {
+type ChaveFaixa = keyof FaixasDoComprar
+const PASSO_FAIXA: Record<ChaveFaixa, number> = { ovr: 1, idade: 1, preco: 50_000, salario: 1_000 }
+
+/** Limites da regua pelos jogadores na vitrine (preco e salario arredondados ao passo). */
+function limitesDe(valores: number[], passo: number): [number, number] {
+  if (valores.length === 0) return [0, passo]
+  const min = Math.floor(Math.min(...valores) / passo) * passo
+  const max = Math.ceil(Math.max(...valores) / passo) * passo
+  return [min, Math.max(max, min + passo)]
+}
+
+export function BalcaoComprar({ liga, clube, jogadores, clubesPorId, emLeilao, conversas, recarregarConversas, deOlho, observar, enviando, pedir, faixas, setFaixas }: Props) {
   const observados = useMemo(() => new Set(deOlho.filter((o) => o.meu).map((o) => o.jogadorId)), [deOlho])
   const { repo } = useJogo()
   const copa = liga.modo === 'copa'
@@ -107,6 +124,7 @@ export function BalcaoComprar({ liga, clube, jogadores, clubesPorId, emLeilao, c
   const [doClube, setDoClube] = useState<string | null>(null)
   const [mostrar, setMostrar] = useState(POR_PAGINA)
   const [mesa, setMesa] = useState<string | null>(null)
+  const [ficha, setFicha] = useState<Jogador | null>(null)
 
   const elenco = useMemo(() => jogadores.filter((j) => j.clubeId === clube.id), [jogadores, clube.id])
   const escalacao = useMemo(() => escalar(elenco, lerFormacao(lerGuardado(chaveFormacao(clube.id)))), [elenco, clube.id])
@@ -188,11 +206,35 @@ export function BalcaoComprar({ liga, clube, jogadores, clubesPorId, emLeilao, c
     return c.tipo === 'vaga' ? 100 : c.tipo === 'fora' ? -100 : c.diferenca
   }
   const termo = busca.trim().toLowerCase()
+  const salarioDe = (o: Oferta) => (o.salarioDobrado ? o.j.salario * 2 : o.j.salario)
+  const valorDe: Record<ChaveFaixa, (o: Oferta) => number> = { ovr: (o) => o.j.overall, idade: (o) => o.j.idade, preco: (o) => o.preco, salario: salarioDe }
+  const limites = {} as Record<ChaveFaixa, [number, number]>
+  for (const k of Object.keys(PASSO_FAIXA) as ChaveFaixa[]) limites[k] = limitesDe(ofertas.map(valorDe[k]), PASSO_FAIXA[k])
+  /** A faixa vale dentro dos limites de agora (a vitrine muda de uma rodada para outra). */
+  const faixaDe = (k: ChaveFaixa): [number, number] => {
+    const [a, b] = limites[k]
+    const f = faixas[k]
+    if (!f) return [a, b]
+    const de = Math.min(Math.max(f[0], a), b)
+    return [de, Math.max(de, Math.min(f[1], b))]
+  }
+  const reguasMexidas = (Object.keys(PASSO_FAIXA) as ChaveFaixa[]).filter((k) => faixas[k] !== null)
+  const dentroDasFaixas = (o: Oferta) =>
+    reguasMexidas.every((k) => {
+      const [de, ate] = faixaDe(k)
+      const v = valorDe[k](o)
+      return v >= de && v <= ate
+    })
+  const mudarFaixa = (k: ChaveFaixa, v: [number, number]) => {
+    const [a, b] = limites[k]
+    trocarFiltro(() => setFaixas({ ...faixas, [k]: v[0] <= a && v[1] >= b ? null : v }))
+  }
   const filtradas = ofertas
     .filter((o) => origem === 'todos' || o.origem === origem)
     .filter((o) => !doClube || o.dono?.id === doClube)
     .filter((o) => (posicao === 'TODOS' || o.j.posicao === posicao) && (!termo || o.j.nome.toLowerCase().includes(termo)))
     .filter((o) => !soCabe || o.preco <= clube.caixa)
+    .filter(dentroDasFaixas)
     .sort((a, b) =>
       ordem === 'barato' ? a.preco - b.preco || b.j.overall - a.j.overall : ordem === 'caro' ? b.preco - a.preco : ordem === 'ovr' ? b.j.overall - a.j.overall || a.preco - b.preco : ganho(b) - ganho(a) || b.j.overall - a.j.overall || a.preco - b.preco,
     )
@@ -250,6 +292,17 @@ export function BalcaoComprar({ liga, clube, jogadores, clubesPorId, emLeilao, c
             Só quem cabe no caixa
           </button>
         </div>
+        <div className="grid grid-cols-2 gap-x-4 gap-y-1 border-2 border-sombra bg-painel px-3 pb-2 pt-1 sm:grid-cols-4" role="group" aria-label="Faixas">
+          <ReguaDupla titulo="OVR" min={limites.ovr[0]} max={limites.ovr[1]} valor={faixaDe('ovr')} aoMudar={(v) => mudarFaixa('ovr', v)} />
+          <ReguaDupla titulo="Idade" min={limites.idade[0]} max={limites.idade[1]} valor={faixaDe('idade')} aoMudar={(v) => mudarFaixa('idade', v)} />
+          <ReguaDupla titulo="Preço" min={limites.preco[0]} max={limites.preco[1]} passo={PASSO_FAIXA.preco} valor={faixaDe('preco')} aoMudar={(v) => mudarFaixa('preco', v)} formatar={formatarDinheiro} />
+          <ReguaDupla titulo="Salário" min={limites.salario[0]} max={limites.salario[1]} passo={PASSO_FAIXA.salario} valor={faixaDe('salario')} aoMudar={(v) => mudarFaixa('salario', v)} formatar={formatarDinheiro} />
+          {reguasMexidas.length > 0 && (
+            <button type="button" className="col-span-2 justify-self-start font-texto text-[12px] font-extrabold text-celeste underline sm:col-span-4" onClick={() => trocarFiltro(() => setFaixas(FAIXAS_LIVRES))}>
+              Limpar as faixas
+            </button>
+          )}
+        </div>
         {origem === 'mundo' && !doClube && (
           <details className="border-2 border-sombra bg-painel p-2" open={filtradas.length === 0}>
             <summary className="cursor-pointer font-texto text-[14px] font-extrabold">
@@ -271,7 +324,7 @@ export function BalcaoComprar({ liga, clube, jogadores, clubesPorId, emLeilao, c
             <ul className="grid grid-cols-2 gap-2 md:grid-cols-3 xl:grid-cols-4" aria-label="Jogadores à venda">
               {filtradas.slice(0, mostrar).map((o) => (
                 <li key={o.j.id}>
-                  <CartaOferta o={o} clube={clube} escalacao={escalacao} enviando={enviando} aoNegociar={() => setMesa(o.j.id)} aoContratar={() => contratar(o)} deOlho={observados.has(o.j.id)} aoObservar={o.origem === 'amigo' ? () => observar(o.j.id, !observados.has(o.j.id)) : undefined} />
+                  <CartaOferta o={o} clube={clube} escalacao={escalacao} enviando={enviando} aoNegociar={() => setMesa(o.j.id)} aoContratar={() => contratar(o)} aoVerFicha={() => setFicha(o.j)} deOlho={observados.has(o.j.id)} aoObservar={o.origem === 'amigo' ? () => observar(o.j.id, !observados.has(o.j.id)) : undefined} />
                 </li>
               ))}
             </ul>
@@ -302,6 +355,7 @@ export function BalcaoComprar({ liga, clube, jogadores, clubesPorId, emLeilao, c
           }}
         />
       )}
+      <FichaDoMercado jogador={ficha} olheiro={clube.arquetipo === 'olheiro'} temporada={liga.temporadaAtual} aoFechar={() => setFicha(null)} />
     </div>
   )
 }
@@ -315,7 +369,7 @@ export function SeloOrigem({ origem, centro = false }: { origem: OrigemOferta; c
   )
 }
 
-function CartaOferta({ o, clube, escalacao, enviando, aoNegociar, aoContratar, deOlho, aoObservar }: { o: Oferta; clube: ClubeDaLiga; escalacao: Escalacao; enviando: boolean; aoNegociar: () => void; aoContratar: () => void; deOlho: boolean; aoObservar?: () => void }) {
+function CartaOferta({ o, clube, escalacao, enviando, aoNegociar, aoContratar, aoVerFicha, deOlho, aoObservar }: { o: Oferta; clube: ClubeDaLiga; escalacao: Escalacao; enviando: boolean; aoNegociar: () => void; aoContratar: () => void; aoVerFicha: () => void; deOlho: boolean; aoObservar?: () => void }) {
   const { j, dono } = o
   const ganho = textoGanho(j, escalacao)
   const visao = visaoDosTracos(clube.arquetipo === 'olheiro', false, jogosNoClubeAtual(j))
@@ -350,9 +404,9 @@ function CartaOferta({ o, clube, escalacao, enviando, aoNegociar, aoContratar, d
           <PosicaoComLado posicao={j.posicao} realId={j.realId} /> • {j.idade} anos
         </p>
       </div>
-      <p className="truncate font-texto text-[15px] font-extrabold" title={j.nome}>
+      <button type="button" className="truncate text-left font-texto text-[15px] font-extrabold underline decoration-dotted underline-offset-2 hover:text-ouro" title={`Ver a ficha de ${j.nome}`} aria-label={`Ver a ficha de ${j.nome}`} onClick={aoVerFicha}>
         {j.nome}
-      </p>
+      </button>
       <p className="flex min-h-8 items-center gap-1 font-texto text-[12px] text-apagado">
         {dono ? <EscudoPixel escudo={dono.escudo} escala={1} titulo={dono.nome} /> : <span className="inline-block h-8 w-8 shrink-0 border-2 border-dashed border-apagado" aria-hidden />}
         {/* Pedido do dono em 2026-12-28: robozinho = clube da IA, bonequinho = clube de um tecnico (sem o selo grande) */}

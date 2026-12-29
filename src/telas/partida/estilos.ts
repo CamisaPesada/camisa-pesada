@@ -6,7 +6,7 @@ export function corEnergia(e: number): string {
 }
 
 export function corNota(n: number): string {
-  if (n >= 7.5) return 'text-gramado font-extrabold'
-  if (n < 5.5) return 'text-perigo font-extrabold'
+  if (n >= 8) return 'text-gramado font-extrabold'
+  if (n < 6) return 'text-perigo font-extrabold'
   return 'font-bold'
 }

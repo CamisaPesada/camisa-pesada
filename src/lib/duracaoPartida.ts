@@ -3,7 +3,9 @@
 // (4 a 7). So a transmissao anda mais rapido ou mais devagar: o motor, o resultado e tudo o mais nao mudam.
 // No jogo oficial contra a IA ficam so a pausa e o ritmo da liga (decisao do dono: sem 1x, 2x, 4x e Turbo);
 // entre amigos o ritmo e igual para os dois; o amistoso continua com as velocidades de sempre.
-// Fica em ligas.config.duracao ({"bot": 2..5, "amigos": 4..7}); o banco confere em ligas_config_valida.
+// Fica em ligas.config.duracao ({"bot": 2..5, "amigos": 4..7, "livreIA": true opcional}); o banco confere em ligas_config_valida.
+// Ritmo livre contra a IA (item 19 do teste dos amigos, 2026-12-29): opcao da criacao; o jogo contra a IA volta a ter
+// 1x, 2x, 4x, 6x e Turbo (quem acelera termina antes; a rodada so fecha quando todos terminam). Amigo x amigo nao muda.
 
 import type { DuracaoPartida, Liga } from '../tipos/dominio'
 
@@ -27,6 +29,8 @@ export function lerDuracao(config: unknown): DuracaoPartida {
   return {
     bot: inteiroEntre(d.bot, LIMITES_DURACAO.bot.min, LIMITES_DURACAO.bot.max, DURACAO_PADRAO.bot),
     amigos: inteiroEntre(d.amigos, LIMITES_DURACAO.amigos.min, LIMITES_DURACAO.amigos.max, DURACAO_PADRAO.amigos),
+    // Ritmo livre contra a IA (item 19): so grava quando ligado, para as ligas de antes continuarem iguais
+    ...(d.livreIA === true ? { livreIA: true } : {}),
   }
 }
 

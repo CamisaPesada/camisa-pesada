@@ -173,11 +173,12 @@ export interface BlocoDoTime {
   comprimento: number
 }
 
-/** Linha defensiva e tamanho do bloco de um time agora (Visao Tatica). O mandante defende o gol da esquerda. */
+/** Linha defensiva e tamanho do bloco de um time agora (Visao Tatica). O mandante defende o gol da esquerda (no 2o tempo, o da direita). */
 export function blocoDoTime(q: QuadroTransmissao, time: Lado): BlocoDoTime | null {
   const xs = q.jogadores.filter((j) => j.time === time && !j.goleiro && j.x >= 0 && j.x <= COMPRIMENTO).map((j) => j.x)
   if (xs.length < 3) return null
-  const xDefesa = time === 0 ? Math.min(...xs) : Math.max(...xs)
-  const xAtaque = time === 0 ? Math.max(...xs) : Math.min(...xs)
-  return { xDefesa, xAtaque, linhaDoGol: time === 0 ? xDefesa : COMPRIMENTO - xDefesa, comprimento: Math.abs(xAtaque - xDefesa) }
+  const defendeEsquerda = (time === 0) !== (q.trocado === true)
+  const xDefesa = defendeEsquerda ? Math.min(...xs) : Math.max(...xs)
+  const xAtaque = defendeEsquerda ? Math.max(...xs) : Math.min(...xs)
+  return { xDefesa, xAtaque, linhaDoGol: defendeEsquerda ? xDefesa : COMPRIMENTO - xDefesa, comprimento: Math.abs(xAtaque - xDefesa) }
 }

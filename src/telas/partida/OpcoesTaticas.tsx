@@ -19,8 +19,41 @@ import {
   NOME_MARCACAO,
   NOME_POSTURA,
   POSTURAS,
+  instrucoesDe,
+  OPCOES_INSTRUCAO,
+  TEXTO_INSTRUCAO,
+  type SetorDaInstrucao,
   type Tatica,
 } from '../../lib/motor/tatica'
+
+const BOTAO_INSTRUCAO: Record<SetorDaInstrucao, Record<string, string>> = {
+  laterais: { apoiam: 'Apoiam', normal: 'Normal', fixos: 'Fixos' },
+  volantes: { saem: 'Saem para o jogo', normal: 'Normal', protegem: 'Protegem a zaga' },
+  atacantes: { recuam: 'Recuam para buscar', normal: 'Normal', area: 'Ficam na área' },
+}
+const TITULO_SETOR: Record<SetorDaInstrucao, string> = { laterais: 'Laterais', volantes: 'Volantes', atacantes: 'Atacantes' }
+
+/** Instrucao por setor (item 14a): laterais, volantes e atacantes, com o efeito em numeros. Troca de graca. */
+export function InstrucoesPorSetor({ tatica, aoMudar }: { tatica: Tatica; aoMudar: (parcial: Partial<Tatica>) => void }) {
+  const atual = instrucoesDe(tatica)
+  return (
+    <section className="space-y-1 rounded border-2 border-dashed border-borda/50 p-2" aria-label="Instruções por setor">
+      <h4 className="font-titulo text-[18px] leading-none">Instruções por setor</h4>
+      <p className="font-texto text-[12px] text-apagado">Valem para quem está na vaga do setor. Trocar é de graça.</p>
+      {(Object.keys(OPCOES_INSTRUCAO) as SetorDaInstrucao[]).map((setor) => (
+        <Opcoes
+          key={setor}
+          titulo={TITULO_SETOR[setor]}
+          lista={OPCOES_INSTRUCAO[setor] as readonly string[]}
+          nomes={BOTAO_INSTRUCAO[setor]}
+          efeitos={TEXTO_INSTRUCAO[setor]}
+          valor={atual[setor]}
+          aoMudar={(v) => aoMudar({ instrucoes: { ...atual, [setor]: v } })}
+        />
+      ))}
+    </section>
+  )
+}
 
 export function Opcoes<T extends string>(p: {
   titulo: string
@@ -94,6 +127,7 @@ export function InstrucoesTaticas({ tatica, aoMudar, treino }: { tatica: Tatica;
       <Opcoes titulo="Intensidade de marcação" lista={MARCACOES} nomes={NOME_MARCACAO} efeitos={EFEITO_MARCACAO} valor={tatica.marcacao} aoMudar={(v) => aoMudar({ marcacao: v })} selo={selo('marcacao')} dica={dica('marcacao')} />
       <Opcoes titulo="Linha defensiva" lista={LINHAS} nomes={NOME_LINHA} efeitos={EFEITO_LINHA} valor={tatica.linha} aoMudar={(v) => aoMudar({ linha: v })} selo={selo('linha')} dica={dica('linha')} />
       <Opcoes titulo="Foco de ataque" lista={FOCOS} nomes={NOME_FOCO} efeitos={EFEITO_FOCO} valor={tatica.foco} aoMudar={(v) => aoMudar({ foco: v })} selo={selo('foco')} dica={dica('foco')} />
+      <InstrucoesPorSetor tatica={tatica} aoMudar={aoMudar} />
     </>
   )
 }

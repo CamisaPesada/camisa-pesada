@@ -64,10 +64,12 @@ export function efeitosAtivos(clube: Clube, elenco: readonly Jogador[], liga: Pi
     const maior = Math.max(...dm.map((j) => j.lesaoRodadas ?? 0))
     lista.push({ id: 'dm', nome: 'Departamento médico', efeito: `${plural(dm.length, 'lesionado', 'lesionados')} fora do jogo oficial`, duracao: `O mais longo volta em ${plural(maior, 'rodada', 'rodadas')}`, tom: 'ruim', icone: 'dm' })
   }
-  const suspensos = elenco.filter((j) => (j.suspensoRodadas ?? 0) > 0)
-  if (suspensos.length) lista.push({ id: 'suspenso', nome: 'Suspensos', efeito: `${plural(suspensos.length, 'jogador', 'jogadores')} fora do próximo jogo`, duracao: 'Cumpre no próximo jogo do clube', tom: 'ruim', icone: 'suspenso' })
-  const pendurados = elenco.filter((j) => (j.amarelosAcumulados ?? 0) === 2 && (j.suspensoRodadas ?? 0) === 0)
-  if (pendurados.length) lista.push({ id: 'pendurado', nome: 'Pendurados', efeito: `${plural(pendurados.length, 'jogador', 'jogadores')} com 2 amarelos`, duracao: 'O 3º amarelo suspende 1 jogo', tom: 'neutro', icone: 'pendurado' })
+  // Cartoes por competicao (item 41): Series nos contadores de sempre, cada copa nos dela
+  const daCopa = (j: (typeof elenco)[number]) => Object.values(j.cartoesCopas ?? {})
+  const suspensos = elenco.filter((j) => (j.suspensoRodadas ?? 0) > 0 || daCopa(j).some((k) => (k?.suspenso ?? 0) > 0))
+  if (suspensos.length) lista.push({ id: 'suspenso', nome: 'Suspensos', efeito: `${plural(suspensos.length, 'jogador', 'jogadores')} com suspensão a cumprir`, duracao: 'Cumpre no próximo jogo da competição em que levou o cartão', tom: 'ruim', icone: 'suspenso' })
+  const pendurados = elenco.filter((j) => ((j.amarelosAcumulados ?? 0) === 2 && (j.suspensoRodadas ?? 0) === 0) || daCopa(j).some((k) => k?.amarelos === 2 && k.suspenso === 0))
+  if (pendurados.length) lista.push({ id: 'pendurado', nome: 'Pendurados', efeito: `${plural(pendurados.length, 'jogador', 'jogadores')} com 2 amarelos numa competição`, duracao: 'O 3º amarelo suspende 1 jogo dela', tom: 'neutro', icone: 'pendurado' })
   const cansados = elenco.filter((j) => (j.energia ?? 100) < 70)
   if (cansados.length) lista.push({ id: 'cansado', nome: 'Cansaço', efeito: `${plural(cansados.length, 'jogador', 'jogadores')} abaixo de 70 de energia`, duracao: 'Recupera pelo CT & DM a cada rodada', tom: 'ruim', icone: 'cansado' })
   if (clube.caixa < 0) {

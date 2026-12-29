@@ -37,6 +37,8 @@ export interface DuracaoPartida {
   bot: number
   /** Jogo entre dois tecnicos: 4 a 7. */
   amigos: number
+  /** Contra a IA em ritmo livre (item 19 do teste dos amigos, 2026-12-29): 1x, 2x, 4x, 6x e Turbo em vez da duracao da liga. */
+  livreIA?: boolean
 }
 
 export interface ConfigCopa {
@@ -128,6 +130,12 @@ export interface Liga {
   duracao?: DuracaoPartida
   /** Copas da Carreira ligadas (ligas.config.copas; ligas antigas e a Copa Relampago nao tem: ligaTemCopas). */
   copas?: boolean
+  /** Economia da liga (ligas.config.economia; economiaDaLiga em lib/financas.ts): 2 nas ligas novas, 1 (ou ausente) nas antigas. */
+  economia?: VersaoEconomia
+  /** Ritmo do Mercado (ligas.config.mercado; item 29): sem o campo = Normal. */
+  ritmoMercado?: RitmoMercado
+  /** Series A e B com o mata-mata do G4 (padrao true; item 43, `ligas.config.mataMata`). */
+  mataMataAB?: boolean
   status: StatusLiga
   temporadaAtual: number
   rodadaAtual: number
@@ -154,7 +162,8 @@ export interface ObraClube {
   rodadasRestantes: number
 }
 
-export type PlanoEmprestimo = 'curto' | 'medio' | 'longo'
+/** 'socorro': so na economia 2 e so no vermelho (item 27 do teste dos amigos, 2026-12-29). */
+export type PlanoEmprestimo = 'curto' | 'medio' | 'longo' | 'socorro'
 
 /** Emprestimo do Banco em aberto (um por vez; regras em lib/financas). */
 export interface EmprestimoClube {
@@ -180,6 +189,14 @@ export interface LancamentoExtrato {
   valor: number
   criadoEm: string
 }
+
+/** Versao das contas da liga: 1 = ligas criadas ate 2026-12-29; 2 = ligas novas (Grupo 3 do teste dos amigos). */
+export type VersaoEconomia = 1 | 2
+/** Ritmo do Mercado (item 29; tempos em RITMOS_MERCADO de lib/mercado.ts). */
+export type RitmoMercado = 'rapido' | 'normal' | 'calmo'
+
+/** Preco do ingresso escolhido na aba Estadio (item 26 do teste dos amigos; coluna clubes.ingresso). */
+export type PrecoIngresso = 'popular' | 'normal' | 'caro'
 
 export interface Clube {
   id: string
@@ -220,6 +237,8 @@ export interface Clube {
   emprestimo: EmprestimoClube | null
   /** Rodadas seguidas com o caixa negativo (a cada 3, venda forcada). */
   rodadasNoVermelho: number
+  /** Preco do ingresso nos jogos em casa (ausente = normal). */
+  ingresso?: PrecoIngresso
   moral: number
   entrosamento: number
   /** So no modo local: jogadores que chegaram desde a ultima rodada fechada (no banco: coluna chegadas_janela, que o site nao le). */
@@ -355,6 +374,9 @@ export interface JogadorImportado {
   overall: number
 }
 
+/** Amarelos acumulados e jogos de suspensao por copa da Carreira (chave = CB, LIB, SUL, REC ou MUN). */
+export type CartoesCopas = Partial<Record<string, { amarelos: number; suspenso: number }>>
+
 /** Jogador pronto para gravar no banco (tracos/idade/precos ja sorteados). */
 export interface NovoJogador extends JogadorImportado {
   potencial: number
@@ -386,6 +408,8 @@ export interface Jogador extends NovoJogador {
   lesaoRodadas?: number
   suspensoRodadas?: number
   amarelosAcumulados?: number
+  /** Cartoes de cada copa da Carreira (item 41; os de cima sao os das Series). Ausente = nenhum. */
+  cartoesCopas?: CartoesCopas
   /** Ultima temporada do contrato (lib/contratos; null = sem prazo: clube da IA, livre, Copa ou liga antiga). */
   contratoAte?: number | null
   /** Temporada em que o contrato foi renovado (ou chegou pela multa): protegido da multa rescisoria nela. */
@@ -449,6 +473,9 @@ export interface LeilaoDividaInfo {
 }
 
 /** Vai e vem da IA: negocio entre dois clubes da IA depois de uma rodada (lib/mercadoIA.ts). */
+/** Tipo do negocio no Vai e vem da liga (item 33): 'ia' = entre clubes da IA; os outros envolvem um tecnico. */
+export type TipoNegocio = 'ia' | 'livre' | 'compra' | 'venda' | 'multa' | 'troca' | 'divida'
+
 export interface TransferenciaIA {
   id: string
   temporada: number
@@ -457,9 +484,12 @@ export interface TransferenciaIA {
   jogadorNome: string
   posicao: Posicao
   overall: number
-  deId: string
+  /** null = jogador livre (sem clube). */
+  deId: string | null
   paraId: string
   valor: number
+  /** Sem o campo (gravado antes do item 33) = negocio da IA. */
+  tipo?: TipoNegocio
 }
 
 
@@ -488,6 +518,8 @@ export interface NovaLiga {
   modo: ModoLiga
   copa: ConfigCopa | null
   duracao: DuracaoPartida
+  ritmoMercado?: RitmoMercado
+  mataMataAB?: boolean
 }
 
 /** Dados que o tecnico informa ao assumir uma vaga no lobby. */

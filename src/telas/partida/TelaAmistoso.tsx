@@ -1,6 +1,7 @@
 // Tela 6: Partida ao vivo (amistoso contra um clube da liga). Placar de TV, campo animado, narracao,
 // painel dos 11, cartas, Vestiario no intervalo, duelo de penaltis e Pos-jogo. Roda no navegador
 // (o motor e deterministico pela seed da URL); amistoso nao grava nada no banco.
+import { SeloCompeticao } from '../../componentes/SeloCompeticao'
 import { ArrowLeft, BarChart3, Cloud, CloudFog, CloudRain, CloudSun, CloudLightning, Moon, Pause, Play, Radar, RotateCcw, Sun, Users, Video } from 'lucide-react'
 import { formatarDinheiro } from '../../lib/formatacao'
 import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
@@ -47,6 +48,8 @@ import { StatsZonas } from './StatsZonas'
 import { NOME_CAMERA, type ModoCamera } from '../../lib/transmissao/cameras'
 import type { ConfigCena } from '../../lib/transmissao/cena'
 import { radarLigado, salvarRadar, type CoresRadar } from '../../lib/transmissao/radar'
+import { replayLigado, salvarReplay } from '../../lib/transmissao/replayLigado'
+import { sentidoNaTela } from '../../lib/transmissao/ladoDoCampo'
 
 const NOME_FASE: Record<string, string> = {
   pre_jogo: 'PRÉ-JOGO',
@@ -206,6 +209,8 @@ interface PropsAoVivo {
   aoTerminar?: (resultado: ResultadoPartida, comandos: ReadonlyArray<{ passo: number; comando: Comando }>) => void
   /** Rodape do Pos-jogo (o campeonato mostra se o resultado foi gravado). */
   rodapePosJogo?: ReactNode
+  /** Logo abaixo do placar do Pos-jogo (o campeonato mostra o quadro "E agora?"). */
+  destaquePosJogo?: (resultado: ResultadoPartida) => ReactNode
   /** Jogo ao vivo entre amigos (os dois comandam; lib/motor/sincronia.ts). */
   sincronia?: OpcoesSincronia
   /** Jogo oficial com bilheteria: publico pagante e renda do mandante no placar de TV. */
@@ -297,7 +302,7 @@ function PlacarDisputa({ disputa, siglas, cores, nomes, humano }: { disputa: Dis
   )
 }
 
-export function AoVivo({ times, clubes, uniformes, ctx, chave, humano, aoSair, aoRevanche, aoNovoJogo, rotulo = 'Amistoso', soAssistir = false, ritmoFixo = false, duracaoMin, aoTerminar, rodapePosJogo, sincronia, publico, semVirada = false, rolagemDoEvento = null, aoGolNaTela, ritmoDoLaboratorio }: PropsAoVivo) {
+export function AoVivo({ times, clubes, uniformes, ctx, chave, humano, aoSair, aoRevanche, aoNovoJogo, rotulo = 'Amistoso', soAssistir = false, ritmoFixo = false, duracaoMin, aoTerminar, rodapePosJogo, destaquePosJogo, sincronia, publico, semVirada = false, rolagemDoEvento = null, aoGolNaTela, ritmoDoLaboratorio }: PropsAoVivo) {
   const [trocasAbertas, setTrocasAbertas] = useState(false)
   const [revelando, setRevelando] = useState<Evento | null>(null)
   const [ordemEntregue, setOrdemEntregue] = useState(false)
@@ -309,6 +314,7 @@ export function AoVivo({ times, clubes, uniformes, ctx, chave, humano, aoSair, a
   // Na duracao da liga a camera automatica segue os momentos (momentos.ts): lance quente na TV, o resto nas bolinhas
   const [cameraAuto, setCameraAuto] = useState(true)
   const [comRadar, setComRadar] = useState(radarLigado)
+  const [comReplay, setComReplay] = useState(replayLigado)
   // Jogador que o tecnico tocou no painel: fica destacado em campo por alguns segundos
   const [destaque, setDestaque] = useState<{ id: string; vez: number } | null>(null)
   useEffect(() => {
@@ -496,6 +502,7 @@ export function AoVivo({ times, clubes, uniformes, ctx, chave, humano, aoSair, a
         aoVoltar={aoSair}
         rotulo={rotulo}
         rodape={rodapePosJogo}
+        destaque={destaquePosJogo}
       />
     )
   }
@@ -505,10 +512,16 @@ export function AoVivo({ times, clubes, uniformes, ctx, chave, humano, aoSair, a
     [1, '1x'],
     [2, '2x'],
     [4, '4x'],
+    [6, '6x'],
     [16, 'Turbo'],
   ]
 
   const penalti = pendencia?.tipo === 'penalti' && !revelando ? pendencia : null
+  // Troca de lado (item 12): letreiro nos primeiros minutos do 2o tempo (e do 2o tempo da prorrogacao)
+  const letreiroDoLado =
+    (estado.fase === 'segundo_tempo' && estado.minuto <= 49) || (estado.fase === 'prorrogacao_2' && estado.minuto <= 109)
+      ? { rotulo: estado.fase === 'segundo_tempo' ? '2º TEMPO' : '2º TEMPO DA PRORROGAÇÃO', sentido: sentidoNaTela(humano, true) }
+      : null
   // O radar some no penalti e quando a visibilidade cai (fumaca, apagao)
   const radarNaTela = coresRadar !== null && !(penalti || revelacaoVisivel || fumacaNaTela || efeitoNaTela?.escuro)
   // A ordem dos batedores e pedida antes da 1a cobranca (cada cobranca ja espera o tecnico)
@@ -542,7 +555,7 @@ export function AoVivo({ times, clubes, uniformes, ctx, chave, humano, aoSair, a
             </span>
           )}
         </div>
-        <span className="selo-pixel !text-[11px]">{rotulo}</span>
+        <SeloCompeticao rotulo={rotulo} pequeno />
         <span className="flex items-center gap-1 font-texto text-[12px]" title={efeitoDoClima(ctx.clima)}>
           <IconeClima tempo={ctx.clima.tempo} horario={ctx.clima.horario} /> {NOME_TEMPO[ctx.clima.tempo]} • {NOME_HORARIO[ctx.clima.horario]}
         </span>
@@ -618,6 +631,18 @@ export function AoVivo({ times, clubes, uniformes, ctx, chave, humano, aoSair, a
           >
             <Radar size={12} aria-hidden /> Radar
           </button>
+          <button
+            type="button"
+            className="aba-pixel !px-2 !text-[12px]"
+            aria-pressed={comReplay}
+            title="Repetir o gol sozinho (nas velocidades 1x e 2x). Desligado, o botão Ver o lance de novo continua valendo"
+            onClick={() => {
+              salvarReplay(!comReplay)
+              setComReplay(!comReplay)
+            }}
+          >
+            <RotateCcw size={12} aria-hidden /> Replays
+          </button>
           {jogo.temReplay && !ritmoFixo && (
             <button
               type="button"
@@ -641,6 +666,15 @@ export function AoVivo({ times, clubes, uniformes, ctx, chave, humano, aoSair, a
               <div className="pointer-events-none absolute inset-0 flex flex-col items-center justify-center bg-black/25">
                 <p className="titulo-pixel entrar-pixel text-[64px] leading-none text-ouro-vivo drop-shadow-[4px_4px_0_#000] sm:text-[96px]">GOOOOL!</p>
                 <p className="bg-sombra px-2 font-texto text-[16px] font-extrabold text-white">{gol.texto}</p>
+              </div>
+            )}
+            {letreiroDoLado && !gol && !penalti && !emReplay && (
+              <div className="pointer-events-none absolute inset-x-0 top-[18%] flex justify-center" role="status">
+                <p className="entrar-pixel flex items-center gap-2 border-4 border-sombra bg-sombra/85 px-3 py-1 font-texto text-[15px] font-extrabold text-white shadow-[4px_4px_0_#000] sm:text-[18px]">
+                  <span className="titulo-pixel text-[22px] leading-none text-ouro-vivo sm:text-[28px]">{letreiroDoLado.rotulo}</span>
+                  o seu time ataca para a <span className="text-ouro-vivo">{letreiroDoLado.sentido}</span>
+                  <span aria-hidden className="titulo-pixel text-[24px] leading-none text-ouro-vivo">{letreiroDoLado.sentido === 'ESQUERDA' ? '◀' : '▶'}</span>
+                </p>
               </div>
             )}
             {titulo && !gol && !penalti && <TituloEventoNaTela key={`${eventoDoTitulo?.minuto}-${titulo.titulo}`} titulo={titulo} aoLadoDoRadar={radarNaTela} />}
@@ -771,15 +805,27 @@ export function AoVivo({ times, clubes, uniformes, ctx, chave, humano, aoSair, a
               }
             />
           )}
-          {sinc && (sinc.foraDoComando || sinc.outroAusente || sinc.versaoDiferente || sinc.erro || sinc.adiadas > 0) && (
+          {sinc && (sinc.retomou || sinc.foraDoComando || sinc.outroAusente || sinc.versaoDiferente || sinc.montagemDiferente || sinc.erro || sinc.adiadas > 0) && (
             <div className="caixa-rpg space-y-2 !p-2" aria-label="Jogo ao vivo entre técnicos">
               {sinc.foraDoComando && (
                 <div className="flex flex-wrap items-center gap-2">
-                  <p className="flex-1 font-texto text-[14px] font-bold text-perigo">Você demorou e o Auxiliar Técnico assumiu o seu time.</p>
+                  <p className="flex-1 font-texto text-[14px] font-bold text-perigo">A conexão caiu e o Auxiliar Técnico assumiu o seu time. Voltando ao comando...</p>
                   <button type="button" className="botao-pixel verde" onClick={sinc.voltarAoComando}>
                     Voltar ao comando
                   </button>
                 </div>
+              )}
+              {sinc.retomou && !sinc.foraDoComando && (
+                <p className="font-texto text-[14px] font-bold text-ouro" role="status">
+                  A conexão caiu e o Auxiliar segurou o seu time por um instante: você voltou ao comando e o jogo alcançou o placar certo.
+                </p>
+              )}
+              {sinc.perdidos.length > 0 && !sinc.foraDoComando && (
+                <ul className="list-disc pl-5 font-texto text-[13px]" aria-label="Enquanto a conexão caiu">
+                  {sinc.perdidos.map((t) => (
+                    <li key={t}>{t}</li>
+                  ))}
+                </ul>
               )}
               {sinc.outroAusente && (
                 <p className="font-texto text-[14px]">
@@ -788,6 +834,11 @@ export function AoVivo({ times, clubes, uniformes, ctx, chave, humano, aoSair, a
               )}
               {sinc.versaoDiferente && (
                 <p className="font-texto text-[14px] font-bold text-perigo">Vocês estão com versões diferentes do jogo: os dois precisam recarregar a página (F5) para o jogo ficar igual.</p>
+              )}
+              {sinc.montagemDiferente && (
+                <p className="font-texto text-[14px] font-bold text-perigo">
+                  As duas telas montaram este jogo diferente (escalação ou pré-jogo desatualizado numa delas): os dois recarregam a página (F5) para o jogo ficar igual.
+                </p>
               )}
               {sinc.adiadas > 0 && <p className="font-texto text-[13px] text-apagado">Sua ordem vale no próximo lance.</p>}
               {sinc.erro && !sinc.foraDoComando && <p className="font-texto text-[13px] text-perigo">{sinc.erro} Tentando de novo...</p>}
@@ -861,7 +912,7 @@ export function AoVivo({ times, clubes, uniformes, ctx, chave, humano, aoSair, a
             {disputaVisivel && estado.fase === 'penaltis' ? (
               <PlacarDisputa disputa={disputaVisivel} siglas={siglas} cores={[uniformes[0].cores[0], uniformes[1].cores[0]]} nomes={nomes} humano={humano} />
             ) : (
-              <PainelTime motor={motor} lado={humano} comandar={jogo.comandar} aoAbrirTrocas={setTrocasAbertas} avisar={avisar} emCampoVisivel={jogo.numeros.emCampo[humano]} aoDestacar={(id) => setDestaque((d) => ({ id, vez: (d?.vez ?? 0) + 1 }))} somenteLeitura={soAssistir} fichas={fichas} olheiro={times[humano].arquetipo === 'olheiro'} semVirada={semVirada} />
+              <PainelTime motor={motor} lado={humano} comandar={jogo.comandar} aoAbrirTrocas={setTrocasAbertas} avisar={avisar} emCampoVisivel={jogo.numeros.emCampo[humano]} rivalVisivel={jogo.numeros.emCampo[outroLado]} siglaRival={siglas[outroLado]} aoDestacar={(id) => setDestaque((d) => ({ id, vez: (d?.vez ?? 0) + 1 }))} somenteLeitura={soAssistir} fichas={fichas} olheiro={times[humano].arquetipo === 'olheiro'} semVirada={semVirada} />
             )}
           </div>
         </div>

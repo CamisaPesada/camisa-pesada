@@ -200,6 +200,29 @@ describe('calibracao (300 jogos por cenario)', { timeout: 60_000 }, () => {
     expect(energiaA).toBeLessThan(energiaB)
   })
 
+  it('gasto de energia por tatica aparece no fim do jogo (item 15): Retranca poupa, Tudo ou Nada com Pressao Alta esgota', () => {
+    // Energia media dos titulares de linha no apito, contra o mesmo rival equilibrado, nos mesmos jogos
+    const media = (tatica: Partial<Tatica>) => {
+      const a = time('AAA', 65, { tatica })
+      let soma = 0
+      let n = 0
+      for (let i = 0; i < 120; i++) {
+        const r = simularPartida([a, time('BBB', 65)], contextoDeTeste(4100 + i))
+        for (const j of a.titulares) if (j.posicao !== 'GOL' && r.energias[j.id] !== undefined) {
+          soma += r.energias[j.id]
+          n++
+        }
+      }
+      return soma / n
+    }
+    const normal = media({})
+    const retranca = media({ postura: 'retranca' })
+    const tudo = media({ postura: 'tudo_ou_nada', marcacao: 'pressao_alta' })
+    const resumo = `retranca ${retranca.toFixed(1)} • normal ${normal.toFixed(1)} • tudo ou nada + pressao ${tudo.toFixed(1)}`
+    expect(retranca - normal, resumo).toBeGreaterThan(3)
+    expect(normal - tudo, resumo).toBeGreaterThan(12)
+  })
+
   it('moral alta rende mais que moral baixa', () => {
     const m = serie(time('AAA', 65, { moral: 90 }), time('BBB', 65, { moral: 50 }), N, { bonusMandante: 0 })
     expect(m.vitoriasA).toBeGreaterThan(m.vitoriasB)
@@ -278,6 +301,24 @@ describe('comandos do tecnico', () => {
       }
     }
     throw new Error('nenhuma seed com o humano perdendo aos 60')
+  })
+
+  it('"O que o Auxiliar fez": anota a troca de plano e as substituicoes automaticas do tecnico, sem mexer no jogo', () => {
+    const h = humano()
+    h.planos = [h.planos[0], { ...h.planos[0], postura: 'tudo_ou_nada' }]
+    h.auxiliar = { ...h.auxiliar, substituirCansados: true, limiteEnergia: 80, trocas: [{ minuto: 60, condicao: 'perdendo', plano: 1 }] }
+    for (let s = 0; s < 60; s++) {
+      const r = simularPartida([h, time('IAA', 72)], contextoDeTeste(s))
+      const acoes = r.auxiliar?.[0] ?? []
+      expect(r.auxiliar?.[1]).toEqual([])
+      if (!acoes.some((a) => a.tipo === 'plano')) continue
+      expect(acoes.find((a) => a.tipo === 'plano')?.texto).toBe('passou para o Plano B porque perdíamos')
+      expect(acoes.some((a) => a.tipo === 'cansado' && /^tirou .+ cansado \(\d+%\); entrou .+/.test(a.texto))).toBe(true)
+      // So anotacao: o mesmo jogo sem o quadro daria o mesmo placar (o motor nao sorteia nada a mais)
+      expect(simularPartida([h, time('IAA', 72)], contextoDeTeste(s)).placar).toEqual(r.placar)
+      return
+    }
+    throw new Error('nenhuma seed com a regra do Auxiliar disparando')
   })
 
   it('o limite do Auxiliar nao trava as trocas manuais', () => {

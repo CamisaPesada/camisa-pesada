@@ -261,6 +261,47 @@ export function usePlantao(ligaId: string, clubes: readonly Clube[], jogadores: 
   return atual
 }
 
+export interface PlacarAoVivo {
+  placar: [number, number]
+  /** Minuto do ultimo gol avisado (o jogo nao avisa o relogio, so os gols). */
+  minuto: number
+}
+
+/**
+ * Placar ao vivo dos jogos dos amigos na rodada (caminho depois do apito, 2026-12-29): os mesmos avisos de
+ * gol do Plantao, guardados por jogo. So vale o aviso de quem e dono de um dos clubes do jogo; 0 x 0 nao
+ * chega (nao ha gol para avisar). Muda so a tela.
+ */
+export function usePlacaresAoVivo(ligaId: string, clubes: readonly Clube[], partidas: readonly Partida[], rodada: number | null): ReadonlyMap<string, PlacarAoVivo> {
+  const { repo, perfil } = useJogo()
+  const perfilId = perfil?.id ?? null
+  const [placares, setPlacares] = useState<ReadonlyMap<string, PlacarAoVivo>>(() => new Map())
+  const dados = useRef({ clubes, partidas })
+  useEffect(() => {
+    dados.current = { clubes, partidas }
+  }, [clubes, partidas])
+  useEffect(() => {
+    if (!perfilId || rodada === null) return
+    const c = repo.ouvirMesa(ligaId, (bruta) => {
+      const m = lerMensagemDaMesa(bruta)
+      if (!m || m.tipo !== 'gol' || m.perfilId === perfilId) return
+      const p = dados.current.partidas.find((j) => j.id === m.partidaId && j.rodada === rodada)
+      if (!p) return
+      const dono = (id: string) => dados.current.clubes.find((x) => x.id === id)?.donoId ?? null
+      if (m.perfilId !== dono(p.mandanteId) && m.perfilId !== dono(p.visitanteId)) return
+      setPlacares((antes) => {
+        const atual = antes.get(p.id)
+        if (atual && !golNovo(atual.placar[0] + atual.placar[1], m.placar)) return antes
+        const novo = new Map(antes)
+        novo.set(p.id, { placar: m.placar, minuto: m.minuto })
+        return novo
+      })
+    })
+    return () => c.parar()
+  }, [repo, ligaId, perfilId, rodada])
+  return placares
+}
+
 /** Cutuca o sininho de outro clube (troca proposta ou respondida): ele pergunta ao banco na hora. */
 export function useCutucarSininho(ligaId: string): (clubeId: string) => void {
   const { repo, perfil } = useJogo()

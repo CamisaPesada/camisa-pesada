@@ -610,9 +610,14 @@ body {
   position: relative;
   border: 3px solid var(--color-sombra);
   background: var(--color-papel);
-  color: var(--color-texto);
+  /* Papel e objeto fisico: tinta escura nos dois modos (teste dos amigos em 2026-12-29: no Modo Noite a
+     dica do Eurico saia com letra clara no papel claro) */
+  color: var(--color-tinta);
   padding: 6px 10px;
   box-shadow: 3px 3px 0 var(--color-sombra);
+}
+.balao-pixel .text-apagado {
+  color: #5b4f3c;
 }
 .balao-pixel::before {
   content: '';
@@ -660,6 +665,27 @@ body {
   100% { transform: rotate(180deg); }
 }
 .ampulheta-pixel svg { animation: ampulheta-virar 3s steps(4) infinite; }
+/* Foco pedido pelo sininho: moldura dourada que pisca em degraus em volta do que o aviso mostrou */
+@keyframes foco-pedido {
+  0%, 100% { outline-color: var(--color-ouro-vivo); }
+  50% { outline-color: transparent; }
+}
+.foco-pedido {
+  outline: 4px solid var(--color-ouro-vivo);
+  outline-offset: 3px;
+  animation: foco-pedido 650ms steps(1) 4;
+}
+/* Passo a passo do pre-jogo: o passo novo entra deslizando do lado para onde o tecnico foi */
+@keyframes vem-da-direita {
+  from { transform: translateX(48px); opacity: 0; }
+  to { transform: translateX(0); opacity: 1; }
+}
+@keyframes vem-da-esquerda {
+  from { transform: translateX(-48px); opacity: 0; }
+  to { transform: translateX(0); opacity: 1; }
+}
+.passo-desliza.vem-da-direita { animation: vem-da-direita 260ms steps(6) backwards; }
+.passo-desliza.vem-da-esquerda { animation: vem-da-esquerda 260ms steps(6) backwards; }
 /* Placar do pos-jogo que carimba na tela */
 .carimbo-resultado {
   animation: carimbar 360ms steps(4) both;
@@ -673,6 +699,8 @@ body {
   .choque-esquerda,
   .choque-direita,
   .faisca-confronto,
+  .foco-pedido,
+  .passo-desliza,
   .carimbo-resultado {
     animation: none;
   }
@@ -902,4 +930,65 @@ body {
   .carta-taro:hover:not(:disabled) {
     transition: none;
   }
+}
+
+/* Regua de duas pontas (item 31, ReguaDupla.tsx): trilho pixelado e alcas quadradas que se cruzam */
+.regua-dupla {
+  position: relative;
+  min-width: 150px;
+  padding-bottom: 2px;
+}
+.regua-dupla .regua-trilho {
+  position: relative;
+  height: 8px;
+  margin: 8px 8px 0;
+  background: var(--painel-2);
+  border: 2px solid var(--sombra);
+}
+.regua-dupla .regua-faixa {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  background: var(--gramado);
+}
+.regua-dupla input[type='range'] {
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: -2px;
+  width: 100%;
+  height: 22px;
+  margin: 0;
+  background: transparent;
+  pointer-events: none;
+  appearance: none;
+  -webkit-appearance: none;
+}
+.regua-dupla input[type='range']::-webkit-slider-thumb {
+  pointer-events: auto;
+  -webkit-appearance: none;
+  width: 16px;
+  height: 18px;
+  background: var(--ouro-vivo);
+  border: 2px solid var(--sombra);
+  box-shadow: inset -2px -2px 0 var(--ouro-escuro);
+  cursor: grab;
+}
+.regua-dupla input[type='range']::-moz-range-thumb {
+  pointer-events: auto;
+  width: 12px;
+  height: 14px;
+  border-radius: 0;
+  background: var(--ouro-vivo);
+  border: 2px solid var(--sombra);
+  box-shadow: inset -2px -2px 0 var(--ouro-escuro);
+  cursor: grab;
+}
+.regua-dupla input[type='range']::-webkit-slider-runnable-track,
+.regua-dupla input[type='range']::-moz-range-track {
+  background: transparent;
+}
+.regua-dupla input[type='range']:focus-visible::-webkit-slider-thumb {
+  outline: 2px solid var(--celeste-vivo);
+  outline-offset: 1px;
 }

@@ -7,6 +7,11 @@
 //  * antes de jogar o passo k, cada navegador fecha a fronteira em k e espera a do outro chegar em k;
 //  * com as duas fronteiras em k, todas as ordens do passo k ja estao no banco: os dois aplicam a
 //    lista do banco (em ordem de chegada) e jogam o passo.
+//  * um lance a frente (2026-12-29, travadas no jogo dos amigos): logo depois de jogar o passo k, se
+//    o jogo nao espera uma decisao do tecnico (vestiario, penalti, apagao), o navegador ja fecha o
+//    k+1 enquanto a animacao do k passa; a troca com o banco acontece durante a animacao e, quando
+//    ela acaba, o passo seguinte normalmente ja esta liberado. Ordem dada no meio do lance vale um
+//    lance depois (o banco ja carimba k+2). A regra das fronteiras nao muda.
 // Quem some (aba fechada, sem sinal) vira "ausente": o Auxiliar Tecnico assume e o outro segue sem
 // esperar; quem volta retoma o comando dali em diante. As escolhas do duelo de penalti sao secretas:
 // o banco so mostra a do outro quando os dois fecharam aquele passo.
@@ -45,6 +50,13 @@ export const SINCRONIA = {
   segundosParado: 90,
   /** Intervalo entre as perguntas ao banco enquanto espera o outro. */
   msConsulta: 700,
+  /**
+   * Um lance a frente (2026-12-29): com o lance seguinte ja fechado e a animacao do atual ainda na
+   * tela, a pergunta ao banco e mais espacada (o aviso rapido do outro acorda antes).
+   */
+  msAdiantado: 2500,
+  /** O Auxiliar assumiu o meu time com a aba aberta: volto ao comando sozinho depois disto. */
+  msVoltarSozinho: 1500,
   /** Sinal de vida enquanto nao espera ninguem (o outro sabe que voce esta ali). */
   msSinal: 10_000,
   /** Limite de ordens de um lado no mesmo passo (protege o banco). */

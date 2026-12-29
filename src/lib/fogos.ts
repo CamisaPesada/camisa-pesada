@@ -20,7 +20,24 @@ export interface Faisca {
   alvoY: number
   /** Cores das faiscas quando o foguete estourar. */
   cores: readonly string[]
+  /** Formato do estouro deste foguete. */
+  tipo?: TipoEstouro
+  /** Purpurina: pisca a vida toda (crisantemo). */
+  cintila?: boolean
+  /** Freio no ar e gravidade proprios (o salgueiro cai devagar, como chuva de ouro). */
+  arrasto?: number
+  gravidade?: number
 }
+
+/**
+ * Formatos do estouro (redesenho de 2026-12-29, teste dos amigos: "fogos de artificio zoado na vitoria"; antes
+ * so havia a peonia): peonia (dois aneis cheios), salgueiro (chuva de ouro que cai devagar), crisantemo (anel
+ * com purpurina que pisca) e anel (um circulo fino e nitido).
+ */
+export type TipoEstouro = 'peonia' | 'salgueiro' | 'crisantemo' | 'anel'
+const ORDEM_DOS_TIPOS: readonly TipoEstouro[] = ['peonia', 'crisantemo', 'anel', 'salgueiro', 'peonia', 'anel', 'crisantemo', 'salgueiro', 'peonia']
+const OURO = '#f8d030'
+const PURPURINA = ['#fff8d0', '#ffffff', '#f8d030'] as const
 
 export interface Lancamento {
   /** Segundo em que o foguete sai. */
@@ -28,6 +45,7 @@ export interface Lancamento {
   x: number
   alvoY: number
   cores: readonly string[]
+  tipo?: TipoEstouro
 }
 
 export interface EstadoFogos {
@@ -54,17 +72,22 @@ export function planejarFogos(semente: number, largura: number, altura: number, 
   const rng = criarRng(semente)
   const paleta = cores.length ? cores : ['#f8d030']
   const lancamentos: Lancamento[] = []
+  // Os 3 ultimos saem quase juntos: o gran finale
+  const finale = Math.min(3, Math.max(0, quantidade - 3))
   for (let i = 0; i < quantidade; i++) {
     // faixas da largura embaralhadas: os estouros nao se amontoam num lado so
     const faixa = (i * 5) % quantidade
     const x = Math.round(((faixa + 0.2 + rng.proximo() * 0.6) / quantidade) * largura)
     const a = paleta[i % paleta.length]
     const b = paleta[(i + 1) % paleta.length]
+    const noFinale = i >= quantidade - finale
+    const t = noFinale ? 0.15 + (quantidade - finale) * 0.55 + 0.35 + (i - (quantidade - finale)) * 0.12 : 0.15 + i * 0.55 + rng.proximo() * 0.25
     lancamentos.push({
-      t: 0.15 + i * 0.55 + rng.proximo() * 0.25,
+      t,
       x,
       alvoY: Math.round(altura * (0.12 + rng.proximo() * 0.25)),
       cores: a === b ? [a] : [a, b],
+      tipo: noFinale ? 'peonia' : ORDEM_DOS_TIPOS[i % ORDEM_DOS_TIPOS.length],
     })
   }
   return lancamentos
@@ -74,35 +97,39 @@ export function iniciarFogos(semente: number, largura: number, altura: number, c
   return { tempo: 0, largura, altura, pendentes: planejarFogos(semente, largura, altura, cores), faiscas: [], semente }
 }
 
+function faisca(f: Faisca, angulo: number, velocidade: number, vida: number, cor: string, extra: Partial<Faisca> = {}): Faisca {
+  return { x: f.x, y: f.y, vx: Math.cos(angulo) * velocidade, vy: Math.sin(angulo) * velocidade, vida, vidaTotal: vida, cor, foguete: false, clarao: false, alvoY: f.alvoY, cores: f.cores, ...extra }
+}
+
 function estourar(f: Faisca, rng: ReturnType<typeof criarRng>): Faisca[] {
-  // Estouro "peonia": clarao no centro + anel de fora (1a cor) + anel de dentro (2a cor)
   const novas: Faisca[] = [
     { ...f, vx: 0, vy: 0, vida: DURACAO_CLARAO, vidaTotal: DURACAO_CLARAO, cor: '#fff8d0', foguete: false, clarao: true },
   ]
-  const aneis = [
-    { n: FAISCAS_POR_ESTOURO, velocidade: 40, cor: f.cores[0] },
-    { n: Math.round(FAISCAS_POR_ESTOURO / 2), velocidade: 21, cor: f.cores[f.cores.length - 1] },
-  ]
   const giro = rng.proximo() * Math.PI
-  for (const anel of aneis) {
-    for (let i = 0; i < anel.n; i++) {
-      const angulo = giro + (i / anel.n) * Math.PI * 2
-      const velocidade = anel.velocidade * (0.94 + rng.proximo() * 0.12)
-      const vida = 1.2 + rng.proximo() * 0.5
-      novas.push({
-        x: f.x,
-        y: f.y,
-        vx: Math.cos(angulo) * velocidade,
-        vy: Math.sin(angulo) * velocidade,
-        vida,
-        vidaTotal: vida,
-        cor: anel.cor,
-        foguete: false,
-        clarao: false,
-        alvoY: f.alvoY,
-        cores: f.cores,
-      })
-    }
+  const a = f.cores[0]
+  const b = f.cores[f.cores.length - 1]
+  const anel = (n: number, velocidade: number, cor: (i: number) => string, vida: () => number, extra: Partial<Faisca> = {}) => {
+    for (let i = 0; i < n; i++) novas.push(faisca(f, giro + (i / n) * Math.PI * 2, velocidade * (0.94 + rng.proximo() * 0.12), vida(), cor(i), extra))
+  }
+  switch (f.tipo ?? 'peonia') {
+    case 'salgueiro':
+      // Chuva de ouro: sai devagar, quase sem freio, e cai pendurada (rastro comprido)
+      anel(FAISCAS_POR_ESTOURO + 8, 30, (i) => (i % 5 === 0 ? a : OURO), () => 1.5 + rng.proximo() * 0.4, { arrasto: 0.9, gravidade: GRAVIDADE * 0.75 })
+      break
+    case 'crisantemo':
+      // Anel da cor do clube com purpurina que pisca por dentro
+      anel(FAISCAS_POR_ESTOURO, 38, () => a, () => 1.2 + rng.proximo() * 0.4)
+      anel(Math.round(FAISCAS_POR_ESTOURO * 0.6), 24, (i) => PURPURINA[i % PURPURINA.length], () => 1 + rng.proximo() * 0.6, { cintila: true })
+      break
+    case 'anel':
+      // Circulo fino e nitido, as duas cores alternadas, e um miolo pequeno
+      anel(FAISCAS_POR_ESTOURO - 4, 42, (i) => (i % 2 ? a : b), () => 1.1 + rng.proximo() * 0.3, { arrasto: 2.2 })
+      anel(8, 9, () => '#fff8d0', () => 0.6 + rng.proximo() * 0.2)
+      break
+    default:
+      // Peonia: anel de fora (1a cor) + anel de dentro (2a cor)
+      anel(FAISCAS_POR_ESTOURO, 40, () => a, () => 1.2 + rng.proximo() * 0.5)
+      anel(Math.round(FAISCAS_POR_ESTOURO / 2), 21, () => b, () => 1.2 + rng.proximo() * 0.5)
   }
   return novas
 }
@@ -134,6 +161,7 @@ export function avancarFogos(estado: EstadoFogos, dt: number): { lancados: numbe
       clarao: false,
       alvoY: l.alvoY,
       cores: l.cores,
+      tipo: l.tipo,
     })
   }
 
@@ -145,12 +173,16 @@ export function avancarFogos(estado: EstadoFogos, dt: number): { lancados: numbe
       if (f.y <= f.alvoY) {
         estouros++
         vivas.push(...estourar(f, rng))
-      } else vivas.push(f)
+      } else {
+        vivas.push(f)
+        // Rastro de faiscas douradas na subida
+        if (rng.proximo() < passo * 40) vivas.push({ ...f, vx: (rng.proximo() - 0.5) * 8, vy: 12 + rng.proximo() * 10, vida: 0.3, vidaTotal: 0.3, cor: '#f8a830', foguete: false })
+      }
       continue
     }
-    const freio = Math.exp(-ARRASTO * passo)
+    const freio = Math.exp(-(f.arrasto ?? ARRASTO) * passo)
     f.vx *= freio
-    f.vy = f.vy * freio + GRAVIDADE * passo
+    f.vy = f.vy * freio + (f.gravidade ?? GRAVIDADE) * passo
     f.x += f.vx * passo
     f.y += f.vy * passo
     f.vida -= passo
@@ -171,6 +203,8 @@ export function fogosAcabaram(estado: EstadoFogos): boolean {
  */
 export function faiscaAcesa(f: Faisca, tempo: number): boolean {
   if (f.foguete || f.clarao) return true
+  // Purpurina pisca a vida toda, cada uma no seu ritmo
+  if (f.cintila) return Math.floor(tempo * 14 + f.vx * 3) % 3 !== 0
   const resto = f.vida / f.vidaTotal
   if (resto > 0.35) return true
   return Math.floor(tempo * 18 + f.x) % 2 === 0

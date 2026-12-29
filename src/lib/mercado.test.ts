@@ -404,3 +404,17 @@ describe('vitrine do Mercado', () => {
     expect(aparenciaDoJogador('j1')).toEqual(aparenciaDoJogador('j1'))
   })
 })
+
+describe('ritmo do Mercado (item 29)', () => {
+  it('Normal e igual ao de antes; Rapido e Calmo mudam os tempos', async () => {
+    const { temposDoMercado, ritmoMercadoDaLiga, duracaoSelecao, TEMPO_MERCADO } = await import('./mercado')
+    expect(temposDoMercado()).toMatchObject({ selecaoPrimeira: TEMPO_MERCADO.selecaoPrimeira, selecao: TEMPO_MERCADO.selecao, leilaoAbertura: TEMPO_MERCADO.leilaoAbertura, leilaoReset: TEMPO_MERCADO.leilaoReset })
+    expect(temposDoMercado('rapido')).toMatchObject({ selecaoPrimeira: 480, selecao: 180, leilaoAbertura: 10, leilaoReset: 6 })
+    expect(temposDoMercado('calmo')).toMatchObject({ selecaoPrimeira: 1200, selecao: 480, leilaoAbertura: 20, leilaoReset: 12 })
+    expect(duracaoSelecao(1, 'calmo')).toBe(1200)
+    expect(duracaoSelecao(2, 'rapido')).toBe(180)
+    expect(ritmoMercadoDaLiga({ mercado: 'rapido' })).toBe('rapido')
+    expect(ritmoMercadoDaLiga({ mercado: 'turbo' })).toBe('normal')
+    expect(ritmoMercadoDaLiga(null)).toBe('normal')
+  })
+})

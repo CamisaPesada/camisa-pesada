@@ -1,7 +1,7 @@
 // Aba 3 da Sede: classificacao Series A, B e C (faixas verde e vermelha) e chaveamento das fases finais.
 // A e B: Mata-Mata do G4. C: formato real (2a fase em 2 grupos de 4 e final entre os lideres).
 import { ArrowDown, ArrowUp, Check, ChevronLeft, ChevronRight, Goal, Trophy, MousePointerClick } from 'lucide-react'
-import { useEffect, useMemo, useState, type ReactNode } from 'react'
+import { useCallback, useEffect, useMemo, useState, type ReactNode } from 'react'
 import { CanvasPixel } from '../../componentes/CanvasPixel'
 import { useJogo } from '../../contexto/useJogo'
 import { COR_MARCADOR, MAPA_ALTURA, MAPA_LARGURA, desenharMapaDaLiga, pixelDoMapa } from '../../lib/mapaBrasil'
@@ -19,12 +19,15 @@ import {
   rodadasPrimeiraFase,
 } from '../../lib/divisoes'
 import { artilharia, type ResultadoLetra } from '../../lib/temporada/classificacao'
+import { assistencias } from '../../lib/numerosDoJogador'
 import { tabelaDaDivisao } from '../../lib/temporada/rodada'
 import { movimentoNaTabela, pontosAte } from '../../lib/rpg'
 import { confrontos, rotuloDoJogo, tabelaDoGrupo, vencedorDoConfronto } from '../../lib/temporada/fases'
-import type { Clube, ClubeDaLiga, Divisao, DivisaoDoJogo, LigaResumo, Partida, Rivalidade, Trofeu } from '../../tipos/dominio'
+import type { Clube, ClubeDaLiga, Divisao, DivisaoDoJogo, Jogador, LigaResumo, Partida, Rivalidade, Trofeu } from '../../tipos/dominio'
 import { COMPETICOES, NOME_COMPETICAO, ehCompeticaoCopa, nomeDoTorneio } from '../../lib/competicoes'
 import { AbaCompeticao } from './AbaCompeticao'
+import { BotaoFicha, FichaDoClube } from './FichaDoClube'
+import { ContextoAbrirFicha } from './abrirFicha'
 
 interface Props {
   clube: ClubeDaLiga
@@ -32,6 +35,8 @@ interface Props {
   clubes: Clube[]
   partidas: readonly Partida[]
   trofeus: readonly Trofeu[]
+  /** Elencos para a Ficha do clube (item 38). */
+  jogadores?: readonly Jogador[]
 }
 
 const COR_FORMA: Record<ResultadoLetra, string> = {
@@ -82,7 +87,9 @@ export function ResultadosDaRodada({ divisao, partidas, porId, rodadaAtual, meuI
           return (
             <li key={p.id} className="grid grid-cols-[1fr_auto_1fr] items-center gap-2 border-b-2 border-sombra/20 py-1 font-texto text-[14px]">
               <span className="flex items-center justify-end gap-2">
-                <span className={cor(p.mandanteId)}>{sigla(p.mandanteId)}</span>
+                <BotaoFicha clubeId={p.mandanteId} className={cor(p.mandanteId)}>
+                  {sigla(p.mandanteId)}
+                </BotaoFicha>
                 {m && <EscudoPixel escudo={m.escudo} escala={1} />}
               </span>
               <span className="titulo-pixel min-w-[56px] text-center text-[20px]">
@@ -91,7 +98,9 @@ export function ResultadosDaRodada({ divisao, partidas, porId, rodadaAtual, meuI
               </span>
               <span className="flex items-center gap-2">
                 {v && <EscudoPixel escudo={v.escudo} escala={1} />}
-                <span className={cor(p.visitanteId)}>{sigla(p.visitanteId)}</span>
+                <BotaoFicha clubeId={p.visitanteId} className={cor(p.visitanteId)}>
+                  {sigla(p.visitanteId)}
+                </BotaoFicha>
               </span>
             </li>
           )
@@ -101,30 +110,90 @@ export function ResultadosDaRodada({ divisao, partidas, porId, rodadaAtual, meuI
   )
 }
 
-export function Artilharia({ divisao, partidas, porId, titulo }: { divisao: DivisaoDoJogo; partidas: readonly Partida[]; porId: ReadonlyMap<string, Clube>; titulo?: string }) {
-  const lista = artilharia(partidas.filter((p) => p.divisao === divisao && p.status === 'encerrada'), 10)
+type VistaNumeros = 'gols' | 'assistencias' | 'cartoes'
+
+/**
+ * Artilharia do torneio. Com os elencos (aba Liga & Mapa), tambem as assistencias e os cartoes que valem
+ * agora naquela competicao (item 41: cada competicao conta os seus).
+ */
+export function Artilharia({ divisao, partidas, porId, titulo, jogadores }: { divisao: DivisaoDoJogo; partidas: readonly Partida[]; porId: ReadonlyMap<string, Clube>; titulo?: string; jogadores?: readonly Jogador[] }) {
+  const [vista, setVista] = useState<VistaNumeros>('gols')
+  const doTorneio = partidas.filter((p) => p.divisao === divisao && p.status === 'encerrada')
+  const nomes = useMemo(() => new Map((jogadores ?? []).map((j) => [j.id, j.nome])), [jogadores])
+  const sigla = (id: string) => porId.get(id)?.sigla ?? '???'
+  const linhas: Array<{ jogadorId: string; nome: string; clubeId: string; valor: ReactNode; numero: number }> =
+    vista === 'gols'
+      ? artilharia(doTorneio, 10).map((a) => ({ jogadorId: a.jogadorId, nome: a.nome, clubeId: a.clubeId, valor: a.gols, numero: a.gols }))
+      : vista === 'assistencias'
+        ? assistencias(doTorneio, (id) => nomes.get(id), 10).map((a) => ({ jogadorId: a.jogadorId, nome: a.nome, clubeId: a.clubeId, valor: a.assistencias, numero: a.assistencias }))
+        : cartoesDaCompeticao(divisao, jogadores ?? [], porId)
+  const vazio = vista === 'gols' ? 'Nenhum gol ainda. A bola vai rolar!' : vista === 'assistencias' ? 'Nenhuma assistência ainda.' : 'Ninguém pendurado nem suspenso nesta competição.'
   return (
     <section className="caixa-rpg">
       <h3 className="titulo-pixel mb-2 flex items-center gap-2 text-[20px] text-ouro">
-        <Goal size={14} /> {titulo ?? `Artilharia — ${nomeDoTorneio(divisao)}`}
+        <Goal size={14} /> {titulo ?? `${vista === 'gols' ? 'Artilharia' : vista === 'assistencias' ? 'Assistências' : 'Cartões'} — ${nomeDoTorneio(divisao)}`}
       </h3>
-      {lista.length === 0 ? (
-        <p className="font-texto text-[14px] text-apagado">Nenhum gol ainda. A bola vai rolar!</p>
+      {jogadores && (
+        <div className="mb-2 flex flex-wrap gap-1" role="group" aria-label="Números da competição">
+          {(
+            [
+              ['gols', 'Gols'],
+              ['assistencias', 'Assistências'],
+              ['cartoes', 'Cartões'],
+            ] as const
+          ).map(([v, rotulo]) => (
+            <button key={v} type="button" className="aba-pixel !px-2 !py-0.5 !text-[12px]" aria-pressed={vista === v} onClick={() => setVista(v)}>
+              {rotulo}
+            </button>
+          ))}
+        </div>
+      )}
+      {linhas.length === 0 ? (
+        <p className="font-texto text-[14px] text-apagado">{vazio}</p>
       ) : (
         <ol className="space-y-1">
-          {lista.map((a, i) => (
+          {linhas.map((a, i) => (
             <li key={a.jogadorId} className="flex items-center gap-2 font-texto text-[14px]">
               <span className="w-5 text-right text-apagado">{i + 1}</span>
               <span className="flex-1 truncate">
-                {a.nome} <span className="text-apagado">({porId.get(a.clubeId)?.sigla ?? '???'})</span>
+                <BotaoFicha clubeId={a.clubeId} jogadorId={a.jogadorId}>
+                  {a.nome}
+                </BotaoFicha>{' '}
+                <span className="text-apagado">({sigla(a.clubeId)})</span>
               </span>
-              <span className="titulo-pixel text-[20px] text-ouro">{a.gols}</span>
+              <span className={vista === 'cartoes' ? '' : 'titulo-pixel text-[20px] text-ouro'}>{a.valor}</span>
             </li>
           ))}
         </ol>
       )}
+      {vista === 'cartoes' && <p className="mt-2 font-texto text-[11px] text-apagado">3 amarelos ou 1 vermelho suspendem 1 jogo desta competição. Cartões de outra competição não contam aqui.</p>}
     </section>
   )
+}
+
+/** Pendurados e suspensos da competicao agora (Series: contadores de sempre; copas: os da copa). */
+function cartoesDaCompeticao(divisao: DivisaoDoJogo, jogadores: readonly Jogador[], porId: ReadonlyMap<string, Clube>) {
+  const copa = ehCompeticaoCopa(divisao)
+  return jogadores
+    .flatMap((j) => {
+      if (!j.clubeId) return []
+      const clube = porId.get(j.clubeId)
+      if (!clube || (!copa && clube.divisao !== divisao)) return []
+      const k = copa ? j.cartoesCopas?.[divisao] : { amarelos: j.amarelosAcumulados ?? 0, suspenso: j.suspensoRodadas ?? 0 }
+      if (!k || (k.amarelos === 0 && k.suspenso === 0)) return []
+      const numero = k.suspenso > 0 ? 100 + k.suspenso : k.amarelos
+      const valor =
+        k.suspenso > 0 ? (
+          <span className="selo-pixel !bg-perigo-vivo !px-1 !py-0 !text-[11px] !text-white">Suspenso</span>
+        ) : (
+          <span className={`selo-pixel !px-1 !py-0 !text-[11px] ${k.amarelos >= 2 ? '!bg-ouro-vivo !text-sombra' : ''}`}>
+            {k.amarelos} {k.amarelos === 1 ? 'amarelo' : 'amarelos'}
+          </span>
+        )
+      return [{ jogadorId: j.id, nome: j.nome, clubeId: j.clubeId, valor, numero }]
+    })
+    .sort((a, b) => b.numero - a.numero || a.nome.localeCompare(b.nome))
+    .slice(0, 12)
 }
 
 const caixa = (texto: string) => (
@@ -438,7 +507,9 @@ function MapaDaLiga({ clube, liga, clubes, divisao }: { clube: ClubeDaLiga; liga
             <div className="flex items-center gap-3 border-4 border-[#ff3a3a] bg-papel p-2 text-tinta" role="status">
               <EscudoPixel escudo={info.escudo} escala={2} />
               <div className="min-w-0 flex-1">
-                <p className="truncate font-extrabold">{info.nome}</p>
+                <p className="truncate font-extrabold">
+                  <BotaoFicha clubeId={info.id}>{info.nome}</BotaoFicha>
+                </p>
                 <p className="text-[13px]">
                   {info.cidade} ({info.estado}) • {liga.copa ? 'Copa' : `Série ${info.divisao}`}
                 </p>
@@ -498,7 +569,18 @@ function MapaDaLiga({ clube, liga, clubes, divisao }: { clube: ClubeDaLiga; liga
   )
 }
 
-export function AbaLigaMapa({ clube, liga, clubes, partidas, trofeus }: Props) {
+export function AbaLigaMapa(props: Props) {
+  const [ficha, setFicha] = useState<{ clubeId: string; jogadorId?: string } | null>(null)
+  const abrir = useCallback((clubeId: string, jogadorId?: string) => setFicha({ clubeId, jogadorId }), [])
+  return (
+    <ContextoAbrirFicha.Provider value={abrir}>
+      <ConteudoLigaMapa {...props} />
+      <FichaDoClube clubeId={ficha?.clubeId ?? null} jogadorId={ficha?.jogadorId} temporada={props.liga.temporadaAtual} meuClube={props.clube} clubes={props.clubes} jogadores={props.jogadores ?? []} partidas={props.partidas} trofeus={props.trofeus} aoFechar={() => setFicha(null)} />
+    </ContextoAbrirFicha.Provider>
+  )
+}
+
+function ConteudoLigaMapa({ clube, liga, clubes, partidas, trofeus, jogadores }: Props) {
   const [torneio, setTorneio] = useState<DivisaoDoJogo>(clube.divisao)
   // Copas da Carreira (liga com config.copas): Copa do Brasil, Libertadores, Sul-Americana, Recopa e Mundial
   const copas = liga.copas ? COMPETICOES : []
@@ -520,11 +602,11 @@ export function AbaLigaMapa({ clube, liga, clubes, partidas, trofeus }: Props) {
     return (
       <div className="space-y-4">
         <section className="caixa-rpg">{seletor}</section>
-        <AbaCompeticao copa={torneio} clube={clube} liga={liga} clubes={clubes} partidas={partidas} trofeus={trofeus} />
+        <AbaCompeticao copa={torneio} clube={clube} liga={liga} clubes={clubes} partidas={partidas} trofeus={trofeus} jogadores={jogadores} />
       </div>
     )
   }
-  return <TabelaDaLiga clube={clube} liga={liga} clubes={clubes} partidas={partidas} trofeus={trofeus} divisao={torneio} seletor={seletor} />
+  return <TabelaDaLiga clube={clube} liga={liga} clubes={clubes} partidas={partidas} trofeus={trofeus} jogadores={jogadores} divisao={torneio} seletor={seletor} />
 }
 
 /** Series A, B e C: tabela, resultados, artilharia, chaveamento, campeoes e o Mapa do Brasil. */
@@ -541,7 +623,7 @@ function SetaDaTabela({ mov }: { mov: number }) {
   )
 }
 
-function TabelaDaLiga({ clube, liga, clubes, partidas, trofeus, divisao, seletor }: Props & { divisao: Divisao; seletor: ReactNode }) {
+function TabelaDaLiga({ clube, liga, clubes, partidas, trofeus, jogadores, divisao, seletor }: Props & { divisao: Divisao; seletor: ReactNode }) {
   const porId = new Map(clubes.map((c) => [c.id, c]))
   // Sem jogos encerrados todos tem 0 pontos: o desempate final e a ordem alfabetica
   const tabela = tabelaDaDivisao(clubes, partidas, divisao).flatMap((l) => {
@@ -573,7 +655,7 @@ function TabelaDaLiga({ clube, liga, clubes, partidas, trofeus, divisao, seletor
         </div>
         <div className="mb-3 flex flex-wrap gap-3 font-texto text-[13px]">
           <span className="flex items-center gap-1">
-            <span className="inline-block h-3 w-3 bg-gramado-vivo" /> {faixaVerde(divisao)} primeiros: {legendaFaixaVerde(divisao)}
+            <span className="inline-block h-3 w-3 bg-gramado-vivo" /> {faixaVerde(divisao)} primeiros: {legendaFaixaVerde(divisao, liga.mataMataAB !== false)}
           </span>
           <span className="flex items-center gap-1">
             <span className="inline-block h-3 w-3 bg-perigo-vivo" /> {faixaVermelha(divisao)} últimos: {legendaFaixaVermelha(divisao)}
@@ -633,7 +715,9 @@ function TabelaDaLiga({ clube, liga, clubes, partidas, trofeus, divisao, seletor
                     <td>
                       <span className="flex items-center gap-2">
                         <EscudoPixel escudo={c.escudo} escala={1} />
-                        <span className={meu ? 'text-ouro' : c.donoId ? 'text-celeste' : ''}>{c.nome}</span>
+                        <BotaoFicha clubeId={c.id} className={meu ? 'text-ouro' : c.donoId ? 'text-celeste' : ''}>
+                          {c.nome}
+                        </BotaoFicha>
                       </span>
                     </td>
                     <td className="font-bold text-ouro">{l.pontos}</td>
@@ -668,10 +752,17 @@ function TabelaDaLiga({ clube, liga, clubes, partidas, trofeus, divisao, seletor
         {(liga.status === 'temporada' || liga.status === 'entre_temporadas') && (
           <>
             <ResultadosDaRodada key={divisao} divisao={divisao} partidas={partidas} porId={porId} rodadaAtual={liga.rodadaAtual} meuId={clube.id} />
-            <Artilharia divisao={divisao} partidas={partidas} porId={porId} />
+            <Artilharia divisao={divisao} partidas={partidas} porId={porId} jogadores={jogadores} />
           </>
         )}
-        <Chaveamento divisao={divisao} partidas={partidas} porId={porId} posicao={posicao} meuId={clube.id} />
+        {liga.mataMataAB !== false || formatoDivisao(divisao) === 'serie_c_real' ? (
+          <Chaveamento divisao={divisao} partidas={partidas} porId={porId} posicao={posicao} meuId={clube.id} />
+        ) : (
+          <section className="caixa-rpg">
+            <h3 className="titulo-pixel mb-2 text-[20px] text-ouro">Pontos corridos — Série {divisao}</h3>
+            <p className="font-texto text-[15px]">Nesta liga as Séries A e B não têm mata-mata: quem termina em 1º é campeão e os 4 primeiros fazem o pódio (premiação do 1º ao 4º).</p>
+          </section>
+        )}
         <section className="caixa-rpg">
           <h3 className="titulo-pixel mb-2 text-[20px] text-ouro">Acesso e Rebaixamento</h3>
           <p className="font-texto text-[15px]">{regraAcessoRebaixamento()}</p>

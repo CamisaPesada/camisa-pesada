@@ -29,6 +29,7 @@ import type {
   Partida,
   Perfil,
   PlanoEmprestimo,
+  PrecoIngresso,
   ResultadoParaGravar,
   Rivalidade,
   SalaDaRodada,
@@ -104,6 +105,8 @@ export interface Repositorio {
   iniciarObra(clubeId: string, setor: keyof NivelEstadio): Promise<Clube>
   /** Banco: um emprestimo por vez, so com a temporada em andamento e fora do vermelho. */
   pegarEmprestimo(clubeId: string, plano: PlanoEmprestimo, valor: number): Promise<Clube>
+  /** Preco do ingresso nos jogos em casa (item 26 do teste dos amigos; vale a partir da proxima rodada fechada). */
+  definirIngresso(clubeId: string, ingresso: PrecoIngresso): Promise<Clube>
   /** Quita o emprestimo antes do prazo pagando so o saldo. */
   quitarEmprestimo(clubeId: string): Promise<Clube>
   /** Extrato do clube na temporada (mais antigo primeiro). */

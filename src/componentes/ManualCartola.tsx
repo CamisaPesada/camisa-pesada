@@ -23,6 +23,9 @@ import { SETORES_ESTADIO } from '../lib/estadio/comum'
 import { DURACAO_OBRA_RODADAS, NOME_SETOR } from '../lib/estadio/obras'
 import {
   COTA_TV_RODADA,
+  COTA_TV_RODADA_V2,
+  INGRESSO,
+  MORAL_FASE_RUIM,
   CUSTO_OBRA,
   FATOR_VENDA_FORCADA,
   JUROS_ATRASO,
@@ -31,6 +34,7 @@ import {
   PLANOS_EMPRESTIMO,
   PRECO_INGRESSO,
   PREMIACAO,
+  PREMIACAO_V2,
   RODADAS_ATE_VENDA_FORCADA,
   custoAteOMaximo,
   limiteEmprestimo,
@@ -184,10 +188,10 @@ export function ManualCartola() {
                   {(['C', 'B', 'A'] as const).map((d) => (
                     <tr key={d}>
                       <td>{d}</td>
-                      <td>{formatarDinheiro(COTA_TV_RODADA[d])}</td>
+                      <td>{formatarDinheiro(COTA_TV_RODADA_V2[d])}</td>
                       <td>$ {PRECO_INGRESSO[d]}</td>
                       <td>{Math.round(OCUPACAO_ESTADIO[d] * 100)}%</td>
-                      <td>{PREMIACAO[d].map(formatarDinheiro).join(' / ')}</td>
+                      <td>{PREMIACAO_V2[d].map(formatarDinheiro).join(' / ')}</td>
                     </tr>
                   ))}
                 </tbody>
@@ -196,12 +200,29 @@ export function ManualCartola() {
                 Tudo é por rodada: a cota entra em todo jogo e a bilheteria só nos jogos em casa (capacidade × ocupação × ingresso). Em
                 turno único a temporada tem menos rodadas, então o estádio máximo leva mais temporadas.
               </p>
+              <p className="mt-2">
+                Preço do ingresso (aba Estádio & Caixa): Popular ({INGRESSO.popular.precoPct}% do preço, {INGRESSO.popular.ocupacaoPct}% do público,
+                +{INGRESSO.popular.moralEmCasa} de moral a cada jogo em casa), Normal ou Caro ({INGRESSO.caro.precoPct}% do preço,{' '}
+                {INGRESSO.caro.ocupacaoPct}% do público; com a moral abaixo de {MORAL_FASE_RUIM}, só {INGRESSO.caro.ocupacaoNaFaseRuimPct}%). O público
+                nunca passa da capacidade.
+              </p>
+              <p className="mt-2">
+                Copas (ligas novas): prêmio por chegar a uma fase (Copa do Brasil: 2ª fase {formatarDinheiro(500_000)}, oitavas{' '}
+                {formatarDinheiro(1_000_000)}, quartas {formatarDinheiro(2_000_000)}; Libertadores: oitavas {formatarDinheiro(2_000_000)}, quartas{' '}
+                {formatarDinheiro(4_000_000)}; Sul-Americana: oitavas {formatarDinheiro(1_000_000)}, quartas {formatarDinheiro(2_000_000)}). Na Copa do
+                Brasil a renda do jogo é dividida (70% para o mandante, 30% para o visitante) e a organização paga o voo comercial do visitante.
+              </p>
+              <p className="mt-2 text-apagado">
+                Ligas criadas antes de 29/12/2026 continuam com os valores antigos: cota {(['C', 'B', 'A'] as const).map((d) => formatarDinheiro(COTA_TV_RODADA[d])).join(' / ')}{' '}
+                e premiação {(['C', 'B', 'A'] as const).map((d) => `${d} ${PREMIACAO[d].map(formatarDinheiro).join('/')}`).join('; ')}, sem prêmio por fase nem socorro.
+              </p>
             </Topico>
             <Topico titulo="Banco">
-              Com a temporada em andamento (nunca antes nem durante o Mercado Inicial), um empréstimo por vez de até 10 rodadas de
-              cota ({(['C', 'B', 'A'] as const).map((d) => `Série ${d}: ${formatarDinheiro(limiteEmprestimo(d))}`).join(', ')}). Planos:{' '}
+              Com a temporada em andamento (nunca antes nem durante o Mercado Inicial), um empréstimo por vez de até 20 rodadas de
+              cota ({(['C', 'B', 'A'] as const).map((d) => `Série ${d}: ${formatarDinheiro(limiteEmprestimo(d, 2))}`).join(', ')}; nas ligas antigas, 10). Planos:{' '}
               {PLANOS_EMPRESTIMO.map((p) => `${PLANO[p].nome} (${PLANO[p].parcelas} rodadas, +${Math.round(PLANO[p].juros * 100)}%)`).join(', ')}.
-              As parcelas saem a cada rodada; quitar antes paga só o que falta.
+              As parcelas saem a cada rodada; quitar antes paga só o que falta. No vermelho o Banco só oferece o Socorro ({PLANO.socorro.parcelas}{' '}
+              rodadas, +{Math.round(PLANO.socorro.juros * 100)}%), até o que falta para sair do vermelho + {formatarDinheiro(2_000_000)} (ligas novas).
             </Topico>
             <Topico titulo="Caixa no vermelho">
               Sem compras, obras ou empréstimo; juros de atraso de {Math.round(JUROS_ATRASO * 100)}% por rodada sobre o valor negativo.
@@ -247,7 +268,8 @@ export function ManualCartola() {
               {TEMPO_MERCADO.leilaoAbertura}s, volta para {TEMPO_MERCADO.leilaoReset}s a cada lance, mínimo +
               {formatarDinheiro(INCREMENTO_LANCE)}; sem lance, o jogador volta na rodada seguinte) → repete até todos
               terem {ELENCO_MINIMO} com os mínimos. Da {RODADA_PARA_COMPLETAR}ª rodada em diante, o criador pode completar
-              e encerrar.
+              e encerrar. Esses são os tempos do ritmo Normal: na criação da liga dá para escolher o Rápido (8 e 3 minutos, leilão de 10 s
+              que volta a 6 s) ou o Calmo (20 e 8 minutos, leilão de 20 s que volta a 12 s).
             </Topico>
             <Topico titulo="Filtros da vitrine">
               Junte várias posições (ex.: ZAG + LAT), escolha a faixa de OVR e a faixa de preço, filtre pela origem ou pelo
@@ -332,6 +354,14 @@ export function ManualCartola() {
                 <ListaEfeitos itens={LINHAS} nome={NOME_LINHA} efeito={EFEITO_LINHA} />
               </div>
             </Topico>
+            <Topico titulo="Instruções por setor">
+              <p>
+                Na Prancheta, embaixo do Foco de ataque: laterais (apoiam, normal, fixos), volantes (saem para o jogo, normal,
+                protegem a zaga) e atacantes (recuam para buscar, normal, ficam na área). Cada botão mostra o efeito em números e o
+                quanto cansa. Valem para quem está na vaga do setor e trocar é de graça, até com a bola rolando. Nenhuma é a certa
+                sempre: o lateral que apoia cruza mais, mas abre espaço para o contra-ataque do rival.
+              </p>
+            </Topico>
             <Topico titulo="Duelo tático (quem vence quem)">
               Ninguém é forte contra tudo: cada escolha tem um counter, e acertar o counter vale tanto quanto um bom reforço.
               Contra-ataque e Jogo Direto castigam a Linha Alta; Linha Baixa e Retranca anulam o Contra-ataque e fecham o
@@ -393,12 +423,14 @@ export function ManualCartola() {
               chuta são os jogadores de verdade do lance, e a bola termina onde o motor decidiu (no gol, na trave, nas mãos
               do goleiro ou na arquibancada). O placar e a narração só mudam quando o lance chega na tela. Câmeras:
               Transmissão TV, Visão Tática (o campo inteiro, para ver a linha e a pressão da sua tática) e Foco na Bola.
-              No amistoso há as velocidades 1x, 2x, 4x e Turbo (para quem só quer o resultado); o gol ganha replay. No jogo
+              No amistoso há as velocidades 1x, 2x, 4x, 6x e Turbo (para quem só quer o resultado); o gol ganha replay (o botão
+              Replays liga e desliga). Na liga com ritmo livre contra a IA, o jogo contra a IA também tem essas velocidades. No jogo
               oficial vale a duração escolhida na criação da liga (contra a IA de 2 a 5 minutos, amigo contra amigo de 4 a 7):
               o relógio da TV mostra os dois tempos de 45' com acréscimos, como no futebol de verdade, e a transmissão anda no
               ritmo certo para o jogo durar isso. Contra a IA só dá para pausar; entre técnicos ninguém pausa e o jogo corre
               no mesmo ritmo para os dois. O vestiário, os pênaltis e as pausas não contam no tempo. O estádio, o gramado,
-              a luz e o clima são os do mandante. Abrir Substituir/Formação pausa o jogo.
+              a luz e o clima são os do mandante. No 2º tempo os times trocam de lado, como no futebol de verdade, e um letreiro
+              avisa para que lado o seu time ataca. Abrir Substituir/Formação pausa o jogo.
             </Topico>
             <Topico titulo="Suas ordens em campo">
               Mudou a postura, a formação ou usou uma carta? O seu técnico grita a ordem na beira do campo e o time já
@@ -407,7 +439,7 @@ export function ManualCartola() {
               canto da transmissão, e o Stats ao Vivo traz a posição média de cada jogador desde o apito: dá para ver se a
               linha alta ou as pontas abertas estão aparecendo de verdade. Na Visão Tática, a faixa na cor do seu time mostra
               a linha defensiva (a quantos metros do seu gol) e o tamanho do bloco. Estrela dourada sobre a cabeça = jogador em
-              grande fase (nota 7,5 ou mais); cruz vermelha = machucado. Tocou no nome de um jogador no painel Em campo?
+              grande fase (nota 8 ou mais); cruz vermelha = machucado. Tocou no nome de um jogador no painel Em campo?
               Ele ganha um anel e uma seta na transmissão (e no radar) por alguns segundos. Cartões, notas e estatísticas só mudam quando o
               lance chega na tela.
             </Topico>
@@ -608,7 +640,8 @@ export function ManualCartola() {
               (ida e volta) e os líderes dos grupos fazem a final.
             </Topico>
             <Topico titulo="Mata-mata do G4 (Séries A e B)">
-              Os 4 primeiros jogam semifinais (1º x 4º e 2º x 3º) e a Final, com premiação para campeão, vice, 3º e 4º.
+              Os 4 primeiros jogam semifinais (1º x 4º e 2º x 3º) e a Final, com premiação para campeão, vice, 3º e 4º. Ao criar a
+              liga dá para escolher pontos corridos puros: aí o 1º da tabela é campeão e os 4 primeiros fazem o pódio.
             </Topico>
             <Topico titulo="Acesso e rebaixamento">
               {regraAcessoRebaixamento()}
