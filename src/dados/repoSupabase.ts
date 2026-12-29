@@ -1421,8 +1421,11 @@ export function criarRepoSupabase(): Repositorio {
       const canal = sb
         .channel(topicoProprio(`liga-${ligaId}`))
         .on('postgres_changes', { event: '*', schema: 'public', table: 'ligas', filter: `id=eq.${ligaId}` }, aviso.disparar)
+        // Sem ouvir a tabela jogadores (teste de carga de 2026-12-28): o fechamento da rodada mexe em ~1.600
+        // jogadores e o Supabase confere a permissao de leitura de CADA linha para CADA tela aberta, o que
+        // travava o banco gratuito. Toda mudanca de jogador que outra tela precisa ver (compra, venda, multa,
+        // troca, Leilao da Divida, rodada, virada) tambem muda o clube (caixa, chegadas) ou a liga, que avisam.
         .on('postgres_changes', { event: '*', schema: 'public', table: 'clubes', filter: `liga_id=eq.${ligaId}` }, aviso.disparar)
-        .on('postgres_changes', { event: '*', schema: 'public', table: 'jogadores', filter: `liga_id=eq.${ligaId}` }, aviso.disparar)
         .on('postgres_changes', { event: '*', schema: 'public', table: 'leiloes_divida', filter: `liga_id=eq.${ligaId}` }, aviso.disparar)
         .subscribe()
       return () => {

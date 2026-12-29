@@ -866,6 +866,11 @@
 * Causa Raiz: ao passar o prototipo (script de desenho) para o jogo, entrou um "banco do meio com a toalha do clube" para mostrar a cor do time, sem mostrar a imagem de novo ao dono.
 * Regra Preventiva: o que vai para o jogo e o prototipo aprovado; qualquer objeto novo num desenho aprovado e mudanca visual e precisa de imagem de antes/depois para o dono aprovar antes do envio.
 
+### [2026-12-28] - Fechar a rodada estourava o limite do banco com 6 tecnicos (teste de carga da temporada)
+* Sintoma: no teste da temporada inteira no banco de TESTE, o fechamento da 1a rodada passou de 8 s ("canceling statement due to statement timeout") e a lista de jogadores da Sede chegou a 12 s, mas no banco de copia o fechamento inteiro leva 0,2 s.
+* Causa Raiz: a tela da liga ouvia pelo Realtime cada mudanca na tabela `jogadores`. O fechamento da rodada (energia, livres, trava de revenda) e o fim do Mercado mexem em ~1.600 a 2.000 jogadores, e o Supabase confere a permissao de leitura de CADA linha mudada para CADA tela aberta (6 telas = ~10 mil conferencias) dentro do banco gratuito, que ficava sem folego bem na hora em que todos fecham a rodada e recarregam a Sede.
+* Regra Preventiva: nao ouvir pelo Realtime tabela que muda em massa (jogadores); ouvir a linha que resume a mudanca (liga, clube) e recarregar. Toda acao que muda jogador de outro tecnico tambem muda o clube (caixa, chegadas) ou a liga. Medir com `testes/carga` antes de ligar um ouvinte novo.
+
 ### [2026-12-29] - Jogo ao vivo entre amigos travava toda hora em "Sincronizando com o tecnico do ..."
 * Sintoma: no jogo amigo x amigo na Producao (dono jogando com 3 amigos), a tela parava varias vezes por jogo com "Sincronizando com o tecnico do TRO...", mesmo com os dois no jogo.
 * Causa Raiz: cada navegador so fechava o lance seguinte no banco quando a animacao do lance atual acabava, e so entao perguntava se o outro tambem tinha fechado (2 conversas com o banco + o aviso rapido, a cada um dos ~45 lances). Qualquer atraso de um dos dois (rede do celular, banco gratuito lento, aparelho mais fraco) aparecia como espera na tela do outro. De quebra: com o Auxiliar no comando ("Voltar ao comando" pendente), o laco da animacao chamava o banco de novo a cada lance recusado, sem parar.
