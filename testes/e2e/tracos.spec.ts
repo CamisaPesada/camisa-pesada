@@ -30,7 +30,7 @@ test('Traços na Prancheta: revelados em 3 jogos, "?" com bolinhas antes disso',
     localStorage.setItem(chave, JSON.stringify(banco))
   })
   await page.reload()
-  await page.getByRole('region', { name: 'Prancheta e amistoso' }).getByRole('button', { name: 'Prancheta Tática' }).click()
+  await page.locator('header').getByRole('button', { name: 'Prancheta Tática' }).click()
   await expect(page.getByRole('heading', { name: /Prancheta Tática/ })).toBeVisible()
   const revelado = page.getByRole('button', { name: /^Copeiro Revelado,/ }).first()
   await expect(revelado.getByLabel('Copeiro / Decisivo')).toBeVisible()

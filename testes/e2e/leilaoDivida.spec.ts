@@ -108,7 +108,17 @@ test('Lado de campo real na Prancheta: o palpite pelo pe aparece igual ao lado d
     localStorage.setItem(chave, JSON.stringify(banco))
   })
   await page.reload()
-  await page.getByRole('region', { name: 'Prancheta e amistoso' }).getByRole('button', { name: 'Prancheta Tática' }).click()
+  // Resumo do Elenco clicavel (pedido do dono em 2026-12-29): abre o elenco completo
+  await page.getByRole('button', { name: 'Ver o elenco completo' }).click()
+  const elencoTodo = page.getByRole('dialog', { name: /Elenco do / })
+  await expect(elencoTodo.getByText('Varela')).toBeVisible()
+  if (process.env.CAPTURAS_SEDE) {
+    await elencoTodo.screenshot({ path: `${process.env.CAPTURAS_SEDE}/elenco-completo.png` })
+    await page.keyboard.press('Escape')
+    await page.addStyleTag({ content: 'header{position:static!important}' })
+    await page.screenshot({ path: `${process.env.CAPTURAS_SEDE}/sede.png`, fullPage: true })
+  } else await page.keyboard.press('Escape')
+  await page.locator('header').getByRole('button', { name: 'Prancheta Tática' }).click()
   await expect(page.getByRole('heading', { name: /Prancheta Tática/ })).toBeVisible()
   const varela = page.getByRole('button', { name: /^Varela,/ }).first()
   await expect(varela.locator('.selo-lado')).toHaveText('D')

@@ -5,7 +5,7 @@ import { BALANCEAMENTO_MOTOR } from './motor/partida'
 import { NOME_SETOR } from './estadio/obras'
 import { RODADAS_ATE_VENDA_FORCADA } from './financas'
 import { formatarDinheiro } from './formatacao'
-import { misticaDoClube } from './temporada/fases'
+import { misticaDoClube, rotuloDoJogo } from './temporada/fases'
 import { classificar } from './temporada/classificacao'
 import type { Clube, Jogador, LigaResumo, Partida, Posicao, Trofeu } from '../tipos/dominio'
 
@@ -149,6 +149,8 @@ export interface JogoDoResumo {
   golsContra: number
   resultado: Resultado
   emCasa: boolean
+  /** Nome do jogo no torneio dele ("Série C • Rodada 2", "Copa do Brasil • 2ª fase"), sem o calendario. */
+  rotulo: string
 }
 
 /** O "resultado da batalha": o que mudou no clube desde a foto, quando uma rodada fechou. */
@@ -178,7 +180,7 @@ export function resumoDaRodada(antes: FotoDoClube | null, agora: FotoDoClube, cl
       // Mata-mata decidido nos penaltis: conta quem passou
       const pen = p.penaltis ? (emCasa ? p.penaltis[0] - p.penaltis[1] : p.penaltis[1] - p.penaltis[0]) : 0
       const saldo = golsPro - golsContra || pen
-      return { partida: p, rivalId: emCasa ? p.visitanteId : p.mandanteId, golsPro, golsContra, emCasa, resultado: saldo > 0 ? 'vitoria' : saldo < 0 ? 'derrota' : 'empate' }
+      return { partida: p, rotulo: rotuloDoJogo(p, partidas), rivalId: emCasa ? p.visitanteId : p.mandanteId, golsPro, golsContra, emCasa, resultado: saldo > 0 ? 'vitoria' : saldo < 0 ? 'derrota' : 'empate' }
     })
   return {
     de: antes.rodada,

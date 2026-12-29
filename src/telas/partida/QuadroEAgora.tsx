@@ -2,6 +2,7 @@
 // 2026-12-29): quantos jogos de tecnico faltam, quem esta jogando (com o placar ao vivo dos gols avisados)
 // e que a rodada fecha sozinha. Os jogos chegam do banco em tempo real, entao a lista anda enquanto o
 // tecnico olha o pos-jogo.
+import { rotuloDoJogo } from '../../lib/temporada/fases'
 import { ArrowRight, Newspaper, Table2 } from 'lucide-react'
 import { JogosDosTecnicos, TrilhaDaRodada } from '../../componentes/RodadaEmAndamento'
 import type { PlacarAoVivo } from '../../contexto/useMesa'
@@ -32,8 +33,8 @@ export function QuadroEAgora({ ligaId, partida, partidas, clubes, meuClubeId, ao
   const texto = sozinho
     ? 'Você era o único técnico com jogo nesta rodada. Volte à Sede: ela calcula os jogos da IA, fecha a rodada e abre o seu próximo jogo.'
     : r.faltam > 0
-      ? `Rodada ${partida.rodada}: ${textoDosQueFaltam(r.faltam)} terminar. Quando ${r.faltam === 1 ? 'ele acabar' : 'eles acabarem'}, a rodada fecha sozinha e o seu próximo jogo abre. Você não precisa clicar em nada.`
-      : `Todos os técnicos jogaram a rodada ${partida.rodada}. Ela fecha assim que a Sede conferir os placares da IA, e o seu próximo jogo abre.`
+      ? `${rotuloDoJogo(partida, partidas)}: ${textoDosQueFaltam(r.faltam)} terminar. Quando ${r.faltam === 1 ? 'ele acabar' : 'eles acabarem'}, a rodada fecha sozinha e o seu próximo jogo abre. Você não precisa clicar em nada.`
+      : `Todos os técnicos jogaram (${rotuloDoJogo(partida, partidas)}). A rodada fecha assim que a Sede conferir os placares da IA, e o seu próximo jogo abre.`
   const sede = () => navegar({ tela: 'sede', ligaId, aba: 'time' })
   return (
     <section className="caixa-papel space-y-3 border-4 !border-ouro-escuro p-3 shadow-[0_0_0_3px_var(--color-ouro-vivo)]" aria-label="E agora?">

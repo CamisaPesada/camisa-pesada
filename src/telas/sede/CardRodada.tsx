@@ -4,6 +4,7 @@
 // resultado pela Prancheta.
 // Com mais de um tecnico com jogo na rodada, a Sala da Rodada vem antes: todos clicam em "Estou
 // pronto" e os jogos comecam juntos (decisao do dono em 2026-12-19, "Hora marcada para todos").
+import { FaixaDoCard } from '../../componentes/FaixaDoCard'
 import { useFocoPedido } from '../../contexto/useFocoPedido'
 import { CalendarDays, ClipboardList, FastForward, Hourglass, Lock, Newspaper, Play, ShieldCheck, Swords, Table2, Trophy } from 'lucide-react'
 import { EnquantoEspera } from '../../componentes/EnquantoEspera'
@@ -15,8 +16,8 @@ import { navegar } from '../../lib/rota'
 import { som } from '../../lib/som'
 import { jogoDeIda, rotuloDoJogo } from '../../lib/temporada/fases'
 import { ehFaseDaCopa, mandanteNaFinal } from '../../lib/copa'
-import { copaDaRodada, rodadasDoAno, sedeNeutraDoJogo } from '../../lib/competicoes'
-import { proximoJogo, tipoDeJogo, ultimaRodada } from '../../lib/temporada/rodada'
+import { sedeNeutraDoJogo } from '../../lib/competicoes'
+import { proximoJogo, tipoDeJogo } from '../../lib/temporada/rodada'
 import type { Clube, ClubeDaLiga, Jogador, LigaResumo, Partida } from '../../tipos/dominio'
 import type { FichaAtributos } from '../../lib/atributos'
 import { PainelPreJogo } from './PainelPreJogo'
@@ -143,9 +144,15 @@ export function CardRodada({ clube, liga, clubes, partidas, rodada, souCriador, 
   const ultimoMeu = partidas
     .filter((p) => p.status === 'encerrada' && (p.mandanteId === clube.id || p.visitanteId === clube.id))
     .sort((a, b) => b.rodada - a.rodada)[0]
-  // Com as copas, as rodadas sao as do calendario do ano (as das Series e as de copa)
-  const total = liga.copas ? rodadasDoAno(liga.formato, true) : ultimaRodada(partidas, clube.divisao)
-  const rodadaDeCopa = liga.copas ? copaDaRodada(liga.rodadaAtual, liga.formato, true) : null
+  // Nome da semana do calendario pelo torneio (pedido do dono em 2026-12-29: "Serie C • Rodada 3",
+  // "Copa do Brasil • 2a fase"; o numero do calendario nao aparece mais na tela)
+  const nomeDaSemana = (n: number): string => {
+    const daSemana = partidas.filter((p) => p.rodada === n)
+    const meu = daSemana.find((p) => p.mandanteId === clube.id || p.visitanteId === clube.id)
+    if (meu) return rotuloDoJogo(meu, partidas)
+    const outro = daSemana.find((p) => p.divisao === clube.divisao) ?? daSemana[0]
+    return outro ? `Seu clube folga • ${rotuloDoJogo(outro, partidas)}` : 'Semana sem jogos'
+  }
   const abrirJogo = async (p: Partida) => {
     som.confirmar()
     if (await largar()) navegar({ tela: 'jogo', ligaId: liga.id, partidaId: p.id })
@@ -252,7 +259,7 @@ export function CardRodada({ clube, liga, clubes, partidas, rodada, souCriador, 
       <div className="space-y-3">
         {comTecnicos ? (
           <div className="space-y-3 border-4 border-ouro-escuro p-3 shadow-[0_0_0_3px_var(--color-ouro-vivo)]" data-teste="rodada-em-andamento">
-            <h4 className="titulo-pixel text-[22px] leading-none text-ouro">Rodada {situacao.rodada} em andamento</h4>
+            <h4 className="titulo-pixel text-[22px] leading-none text-ouro">{nomeDaSemana(situacao.rodada)} em andamento</h4>
             <TrilhaDaRodada etapa={etapa} meuPlacar={meuPlacar} semMeuJogo={!meuJogo} />
             <p className="font-texto text-[15px]">
               {faltam.length > 0
@@ -322,10 +329,10 @@ export function CardRodada({ clube, liga, clubes, partidas, rodada, souCriador, 
         {comTecnicos && proximoTrancado && (
           <div className="space-y-1 border-4 border-dashed border-borda p-3 opacity-80" aria-label="Próximo jogo (trancado)">
             <p className="flex flex-wrap items-center gap-2 font-titulo text-[20px] leading-none text-ouro">
-              Rodada {proximoTrancado.rodada} <Placar partida={proximoTrancado} porId={porId} destaque={clube.id} />
+              {rotuloDoJogo(proximoTrancado, partidas)} <Placar partida={proximoTrancado} porId={porId} destaque={clube.id} />
             </p>
             <p className="flex items-center gap-1.5 font-texto text-[14px]">
-              <Lock size={14} strokeWidth={3} /> Abre quando a rodada {situacao.rodada} fechar. A escalação, o plano, o dado e a viagem ficam aqui.
+              <Lock size={14} strokeWidth={3} /> Abre quando {nomeDaSemana(situacao.rodada).replace('Seu clube folga • ', '')} fechar. A escalação, o plano, o dado e a viagem ficam aqui.
             </p>
           </div>
         )}
@@ -335,7 +342,7 @@ export function CardRodada({ clube, liga, clubes, partidas, rodada, souCriador, 
     corpo = (
       <div className="space-y-2">
         <p className="flex items-center gap-2 font-texto text-[15px]">
-          <Trophy size={16} className="text-ouro" /> Rodada {liga.rodadaAtual} sem jogos marcados.
+          <Trophy size={16} className="text-ouro" /> Nesta semana não há jogos marcados.
         </p>
         <p className="font-texto text-[14px] text-apagado">A próxima fase nasce quando a anterior termina. O chaveamento está na aba Liga & Mapa.</p>
       </div>
@@ -344,23 +351,20 @@ export function CardRodada({ clube, liga, clubes, partidas, rodada, souCriador, 
 
   return (
     <section ref={focoJogo} className="caixa-rpg space-y-3" aria-label="Próximo jogo">
-      <h3 className="titulo-pixel flex flex-wrap items-center gap-2 text-[20px] text-ouro">
-        <CalendarDays size={14} /> Rodada {Math.min(liga.rodadaAtual, Math.max(total, 1))}
-        {total > 0 && (
-          <span className="font-texto text-[13px] text-apagado">
-            {liga.copa ? 'da copa' : liga.copas ? `de ${total} do calendário${rodadaDeCopa ? ' • rodada de copa' : ''}` : `de ${total} da Série ${clube.divisao}`}
-          </span>
-        )}
-      </h3>
+      <FaixaDoCard
+        icone={CalendarDays}
+        cor="verde"
+        titulo={nomeDaSemana(liga.rodadaAtual)}
+      />
       {corpo}
       {proximo && proximo.id !== meuJogo?.id && !esperandoAmigos && (
         <p className="flex flex-wrap items-center gap-2 font-texto text-[13px] text-apagado">
-          Próximo: rodada {proximo.rodada} <Placar partida={proximo} porId={porId} destaque={clube.id} />
+          Próximo: {rotuloDoJogo(proximo, partidas)} <Placar partida={proximo} porId={porId} destaque={clube.id} />
         </p>
       )}
       {ultimoMeu && (
         <p className="flex flex-wrap items-center gap-2 font-texto text-[13px] text-apagado">
-          Último jogo (rodada {ultimoMeu.rodada}): <Placar partida={ultimoMeu} porId={porId} destaque={clube.id} />
+          Último jogo ({rotuloDoJogo(ultimoMeu, partidas)}): <Placar partida={ultimoMeu} porId={porId} destaque={clube.id} />
         </p>
       )}
       {erro && <p className="font-texto text-[14px] font-bold text-perigo">{erro}</p>}

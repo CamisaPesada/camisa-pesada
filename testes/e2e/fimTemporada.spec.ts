@@ -80,7 +80,7 @@ test('fim de temporada: fases finais, card do fim, aposentadoria e a temporada 2
   await card.getByRole('button', { name: /Deixar o Auxiliar jogar/ }).click()
   await card.getByRole('button', { name: 'Pode jogar' }).click()
   // A Serie C vai para a 2a fase sem o clube; a A segue: so jogos da IA
-  await expect(card).toContainText('Rodada 24', { timeout: 20_000 })
+  await expect(card).toContainText('Seu clube folga', { timeout: 20_000 })
   await expect(card).toContainText('só tem jogos da IA')
   await captura(page, 'sede-so-ia')
   await card.getByRole('button', { name: /Simular rodadas seguidas/ }).click()
@@ -121,7 +121,7 @@ test('fim de temporada: fases finais, card do fim, aposentadoria e a temporada 2
   await fim.getByRole('button', { name: /Começar a temporada 2/ }).click()
   await fim.getByRole('button', { name: 'Começar', exact: true }).click()
   await expect(card).toContainText('Rodada 1', { timeout: 20_000 })
-  await expect(card).toContainText('de 23 da Série C')
+  await expect(card).toContainText('Série C • Rodada 1')
   await expect(page.getByText(veterano)).toHaveCount(0)
   await captura(page, 'temporada-2')
   expect(erros).toEqual([])
