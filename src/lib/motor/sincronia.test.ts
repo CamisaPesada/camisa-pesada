@@ -5,7 +5,7 @@ import { criarRng } from '../prng'
 import { criarMotor, simularPartida, type Motor } from './partida'
 import { contextoDeTeste, timeDeTeste } from './paraTestes'
 import { comandosDoPasso, comandosVisiveis, decidirPasso, juntarComandos, passoLiberado, refazerJogo, SINCRONIA, type ComandoNaRede } from './sincronia'
-import type { Comando, Lado, TimePartida } from './tipos'
+import type { Comando, Evento, Lado, TimePartida } from './tipos'
 import type { EventoEspecialDoJogo } from './eventosEspeciais'
 import { treinarNaRodada, treinoInicial } from './planoDeJogo'
 
@@ -96,6 +96,8 @@ class ClienteDeTeste {
     this.registro = r.comandos
     this.motor = criarMotor(times, ctx)
   }
+  /** Eventos do ultimo passo jogado (a tela anima a cobranca do penalti por eles). */
+  ultimos: readonly Evento[] = []
   /** Ordem do tecnico agora (fora do lance fechado: aplica na hora). */
   ordem(c: Comando): void {
     if (this.fora) return
@@ -129,7 +131,7 @@ class ClienteDeTeste {
     } else if (d === 'aplicar') {
       for (const c of doPasso) this.motor.aplicar(c.comando)
     }
-    this.motor.avancar()
+    this.ultimos = this.motor.avancar()
     this.passo++
     const pend = this.adiadas
     this.adiadas = []
@@ -374,6 +376,49 @@ describe('Dois tecnicos no mesmo jogo pelo banco', () => {
     expect(a.motor.resultado().placar).toEqual(b.motor.resultado().placar)
     expect(a.motor.eventos().map((e) => e.texto)).toEqual(b.motor.eventos().map((e) => e.texto))
   })
+
+  it('penalti entre amigos: os dois navegadores recebem a mesma cobranca com as escolhas (teste dos amigos em 2026-12-29)', () => {
+    // A tela so anima a cobranca quando o passo traz as escolhas dos dois (escolhasPenalti); com as duas
+    // escolhas no mesmo passo, os dois refazem o jogo pela lista do banco: o evento tem de sobreviver a isso
+    const zonas = ['esq_alta', 'esq_baixa', 'centro', 'dir_baixa', 'dir_alta'] as const
+    let cobrancas = 0
+    for (let seed = 1; seed <= 40 && cobrancas < 6; seed++) {
+      const { times, ctx } = montar(seed)
+      const base = baseDeTeste()
+      const a = new ClienteDeTeste(base, 'ana', 0, times, ctx)
+      const b = new ClienteDeTeste(base, 'bia', 1, times, ctx)
+      const rng = criarRng(seed * 7)
+      let guarda = 0
+      while ((!a.motor.terminou() || !b.motor.terminou()) && guarda++ < 3000) {
+        const pend = a.motor.estado().penaltiPendente
+        if (pend && a.passo === b.passo && b.motor.estado().penaltiPendente) {
+          // Cada um escolhe em segredo; quem escolhe primeiro e sorteado
+          const passo = a.passo
+          for (const c of rng.chance(0.5) ? [a, b] : [b, a]) {
+            const zona = zonas[rng.inteiro(0, 4)]
+            c.ordem(c.lado === pend.time ? { tipo: 'penalti_batedor', time: c.lado, escolha: { zona, execucao: 'colocada' } } : { tipo: 'penalti_goleiro', time: c.lado, escolha: { zona, postura: 'esperar' } })
+            c.tentar()
+          }
+          // Quem escolheu primeiro joga o passo agora que o outro tambem fechou
+          for (const c of [a, b]) if (c.passo === passo) c.tentar()
+          expect([a.passo, b.passo]).toEqual([passo + 1, passo + 1])
+          const daCobranca = (c: ClienteDeTeste) => c.ultimos.find((e) => e.escolhasPenalti && e.resultadoCobranca)
+          const ea = daCobranca(a)
+          const eb = daCobranca(b)
+          expect(ea, `seed ${seed}: a cobranca sumiu na tela da Ana`).toBeDefined()
+          expect(eb, `seed ${seed}: a cobranca sumiu na tela da Bia`).toBeDefined()
+          expect(ea!.escolhasPenalti).toEqual(eb!.escolhasPenalti)
+          expect(ea!.resultadoCobranca).toEqual(eb!.resultadoCobranca)
+          cobrancas++
+          continue
+        }
+        a.tentar()
+        b.tentar()
+      }
+      expect(a.motor.eventos().map((e) => e.texto)).toEqual(b.motor.eventos().map((e) => e.texto))
+    }
+    expect(cobrancas).toBeGreaterThan(0)
+  }, 60_000)
 
   it('o banco recusa ordem do outro lado, lance pulado e quem nao e tecnico do jogo', () => {
     const base = baseDeTeste()
