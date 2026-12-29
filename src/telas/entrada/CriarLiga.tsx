@@ -202,7 +202,12 @@ function EscolhaDoModo({ modo, setModo, continuar }: { modo: ModoLiga; setModo: 
 
 // ------------------------------------------------------------------ passo 2: regras
 
-function Opcao({ ativo, onClick, children }: { ativo: boolean; onClick: () => void; children: ReactNode }) {
+/** Selo das escolhas recomendadas (item 44): ja vem marcado ao abrir o passo 2. */
+function SeloRecomendado() {
+  return <span className="mt-0.5 block whitespace-nowrap font-texto text-[10px] font-extrabold text-gramado">★ recomendado</span>
+}
+
+function Opcao({ ativo, onClick, children, recomendado = false }: { ativo: boolean; onClick: () => void; children: ReactNode; recomendado?: boolean }) {
   return (
     <button
       type="button"
@@ -211,6 +216,7 @@ function Opcao({ ativo, onClick, children }: { ativo: boolean; onClick: () => vo
       className={`border-4 p-2 text-center font-texto text-[14px] ${ativo ? 'border-ouro bg-painel-2 text-ouro' : 'border-sombra bg-noite-2'}`}
     >
       {children}
+      {recomendado && <SeloRecomendado />}
     </button>
   )
 }
@@ -235,13 +241,14 @@ function RegrasCarreira({ formato, setFormato, orcamento, setOrcamento, mataMata
           >
             <span className="titulo-pixel block text-[20px]">{titulo}</span>
             <span className="font-texto text-[14px] text-apagado">{rodadasPrimeiraFase('A', valor)} rodadas{mataMata ? ' + Mata-Mata G4' : ''}</span>
+            {valor === 'turno_returno' && <SeloRecomendado />}
           </button>
         ))}
       </div>
       {/* Item 43 (2026-12-29): o padrao continua com o mata-mata do G4 */}
       <span className="rotulo-pixel">Final das Séries A e B</span>
       <div className="mb-5 grid grid-cols-2 gap-2" role="group" aria-label="Final das Séries A e B">
-        <Opcao ativo={mataMata} onClick={() => setMataMata(true)}>
+        <Opcao ativo={mataMata} onClick={() => setMataMata(true)} recomendado>
           Mata-mata do G4
         </Opcao>
         <Opcao ativo={!mataMata} onClick={() => setMataMata(false)}>
@@ -260,7 +267,7 @@ function RegrasCarreira({ formato, setFormato, orcamento, setOrcamento, mataMata
       <span className="rotulo-pixel">Orçamento inicial (igual para todos)</span>
       <div className="mb-6 grid grid-cols-4 gap-2">
         {[45_000_000, ORCAMENTO_PADRAO, 70_000_000, 100_000_000].map((valor) => (
-          <Opcao key={valor} ativo={orcamento === valor} onClick={() => setOrcamento(valor)}>
+          <Opcao key={valor} ativo={orcamento === valor} onClick={() => setOrcamento(valor)} recomendado={valor === ORCAMENTO_PADRAO}>
             {formatarDinheiro(valor)}
           </Opcao>
         ))}
@@ -282,7 +289,7 @@ function RitmoDoMercado({ ritmo, setRitmo }: { ritmo: RitmoMercado; setRitmo: (r
       <span className="rotulo-pixel">Ritmo do Mercado</span>
       <div className="grid grid-cols-3 gap-2">
         {lista.map((r) => (
-          <Opcao key={r} ativo={ritmo === r} onClick={() => setRitmo(r)}>
+          <Opcao key={r} ativo={ritmo === r} onClick={() => setRitmo(r)} recomendado={r === 'normal'}>
             {NOME_RITMO_MERCADO[r]}
           </Opcao>
         ))}
@@ -303,7 +310,7 @@ function DuracaoDosJogos({ duracao, setDuracao }: { duracao: DuracaoPartida; set
       <span className="mb-1 block font-texto text-[12px] text-apagado">{dica}</span>
       <div className="grid grid-cols-4 gap-2">
         {faixa(LIMITES_DURACAO[chave].min, LIMITES_DURACAO[chave].max).map((m) => (
-          <Opcao key={m} ativo={duracao[chave] === m} onClick={() => setDuracao({ ...duracao, [chave]: m })}>
+          <Opcao key={m} ativo={duracao[chave] === m} onClick={() => setDuracao({ ...duracao, [chave]: m })} recomendado={DURACAO_PADRAO[chave] === m}>
             {m} min
           </Opcao>
         ))}
@@ -317,7 +324,7 @@ function DuracaoDosJogos({ duracao, setDuracao }: { duracao: DuracaoPartida; set
         <span className="block font-texto text-[14px] font-extrabold">Ritmo contra a IA</span>
         <span className="mb-1 block font-texto text-[12px] text-apagado">Ritmo livre: cada um acelera o próprio jogo (1x a Turbo); a rodada fecha quando todos terminam.</span>
         <div className="grid grid-cols-2 gap-2">
-          <Opcao ativo={!duracao.livreIA} onClick={() => setDuracao({ bot: duracao.bot, amigos: duracao.amigos })}>
+          <Opcao ativo={!duracao.livreIA} onClick={() => setDuracao({ bot: duracao.bot, amigos: duracao.amigos })} recomendado>
             Duração da liga
           </Opcao>
           <Opcao ativo={duracao.livreIA === true} onClick={() => setDuracao({ ...duracao, livreIA: true })}>
@@ -370,7 +377,7 @@ function RegrasCopa({ copa, setCopa, orcamento, setOrcamento }: { copa: ConfigCo
       <span className="rotulo-pixel">Tamanho</span>
       <div className="mb-2 grid grid-cols-3 gap-2">
         {TAMANHOS_COPA.map((t) => (
-          <Opcao key={t} ativo={copa.tamanho === t} onClick={() => setCopa({ ...copa, tamanho: t })}>
+          <Opcao key={t} ativo={copa.tamanho === t} onClick={() => setCopa({ ...copa, tamanho: t })} recomendado={t === CONFIG_COPA_PADRAO.tamanho}>
             <span className="titulo-pixel block text-[24px] leading-none">{t}</span>
             <small className="text-apagado">
               {gruposDaCopa(t)} grupos • {jogosAteAFinal(t)} jogos
@@ -394,7 +401,7 @@ function RegrasCopa({ copa, setCopa, orcamento, setOrcamento }: { copa: ConfigCo
       <span className="rotulo-pixel">Quem completa as vagas (clubes da IA)</span>
       <div className="mb-1 grid grid-cols-3 gap-2">
         {VAGAS_IA_COPA.map((v) => (
-          <Opcao key={v} ativo={copa.vagasIA === v} onClick={() => setCopa({ ...copa, vagasIA: v })}>
+          <Opcao key={v} ativo={copa.vagasIA === v} onClick={() => setCopa({ ...copa, vagasIA: v })} recomendado={v === CONFIG_COPA_PADRAO.vagasIA}>
             {NOME_VAGAS_IA[v]}
           </Opcao>
         ))}
@@ -436,7 +443,7 @@ function RegrasCopa({ copa, setCopa, orcamento, setOrcamento }: { copa: ConfigCo
         ))}
       </select>
       <p className="mb-5 font-texto text-[13px] text-apagado">
-        Na copa não tem salário, bilheteria nem obra: o dinheiro é só do leilão. Empate no mata-mata vai direto para os pênaltis.
+        Na copa não tem salário, bilheteria nem obra: o dinheiro é só do leilão. Empate no mata-mata tem prorrogação e, se continuar, pênaltis.
       </p>
     </>
   )
@@ -486,6 +493,29 @@ export function ModalCriarLiga({ aberto, aoFechar }: { aberto: boolean; aoFechar
     }
   }
 
+  const resumo =
+    modo === 'copa'
+      ? [`${copa.tamanho} clubes`, NOME_VAGAS_IA[copa.vagasIA], orcamentoCopa !== null ? formatarDinheiro(orcamentoCopa) : 'orçamento...']
+      : [formato === 'turno_returno' ? 'Turno e Returno' : 'Turno Único', mataMata ? 'Mata-mata do G4' : 'Pontos corridos', formatarDinheiro(orcamento)]
+  resumo.push(duracao.livreIA ? 'IA: ritmo livre' : `IA ${duracao.bot} min`, `amigos ${duracao.amigos} min`, `Mercado ${NOME_RITMO_MERCADO[ritmoMercado]}`)
+  const duracaoPadrao = !duracao.livreIA && duracao.bot === DURACAO_PADRAO.bot && duracao.amigos === DURACAO_PADRAO.amigos
+  const recomendadas =
+    duracaoPadrao &&
+    ritmoMercado === 'normal' &&
+    (modo === 'copa'
+      ? copa.tamanho === CONFIG_COPA_PADRAO.tamanho && copa.vagasIA === CONFIG_COPA_PADRAO.vagasIA
+      : formato === 'turno_returno' && mataMata && orcamento === ORCAMENTO_PADRAO)
+  const usarRecomendadas = () => {
+    setDuracao(DURACAO_PADRAO)
+    setRitmoMercado('normal')
+    if (modo === 'copa') setCopa((c) => ({ ...CONFIG_COPA_PADRAO, estadioFinal: c.estadioFinal }))
+    else {
+      setFormato('turno_returno')
+      setMataMata(true)
+      setOrcamento(ORCAMENTO_PADRAO)
+    }
+  }
+
   const titulo = passo === 1 ? 'Criar Nova Liga' : modo === 'copa' ? 'Copa Relâmpago' : 'Carreira do Herói'
   return (
     <Modal aberto={aberto} titulo={titulo} aoFechar={aoFechar} largura={passo === 1 ? 'lg' : 'md'}>
@@ -504,13 +534,29 @@ export function ModalCriarLiga({ aberto, aoFechar }: { aberto: boolean; aoFechar
             {modo === 'copa' ? 'Nome da copa' : 'Nome da liga'}
           </label>
           <input id="nome-liga" className="campo-pixel mb-5" maxLength={40} value={nome} onChange={(e) => setNome(e.target.value)} />
-          {modo === 'copa' ? (
-            <RegrasCopa copa={copa} setCopa={setCopa} orcamento={orcamentoCopa} setOrcamento={setOrcamentoCopa} />
-          ) : (
-            <RegrasCarreira formato={formato} setFormato={setFormato} orcamento={orcamento} setOrcamento={setOrcamento} mataMata={mataMata} setMataMata={setMataMata} />
-          )}
-          <DuracaoDosJogos duracao={duracao} setDuracao={setDuracao} />
-          <RitmoDoMercado ritmo={ritmoMercado} setRitmo={setRitmoMercado} />
+          {/* Item 44 (2026-12-29): todas as regras numa caixa so, com o resumo e as recomendadas ja marcadas */}
+          <fieldset className="mb-5 border-4 border-borda p-3">
+            <legend className="titulo-pixel px-1 text-[22px] text-ouro">Regras da {modo === 'copa' ? 'copa' : 'liga'}</legend>
+            <div className="mb-4 flex flex-wrap items-center gap-1.5 font-texto text-[12px] font-extrabold" aria-label="Resumo das regras">
+              {resumo.map((r) => (
+                <span key={r} className="border-2 border-borda bg-noite-2 px-1.5">
+                  {r}
+                </span>
+              ))}
+              {!recomendadas && (
+                <button type="button" className="botao-pixel fantasma ml-auto !px-2 !py-0.5 text-[12px]" onClick={usarRecomendadas}>
+                  Usar as recomendadas
+                </button>
+              )}
+            </div>
+            {modo === 'copa' ? (
+              <RegrasCopa copa={copa} setCopa={setCopa} orcamento={orcamentoCopa} setOrcamento={setOrcamentoCopa} />
+            ) : (
+              <RegrasCarreira formato={formato} setFormato={setFormato} orcamento={orcamento} setOrcamento={setOrcamento} mataMata={mataMata} setMataMata={setMataMata} />
+            )}
+            <DuracaoDosJogos duracao={duracao} setDuracao={setDuracao} />
+            <RitmoDoMercado ritmo={ritmoMercado} setRitmo={setRitmoMercado} />
+          </fieldset>
           <div className="flex gap-3">
             <button type="button" className="botao-pixel fantasma" onClick={() => setPasso(1)}>
               <ArrowLeft size={16} strokeWidth={3} /> Voltar
