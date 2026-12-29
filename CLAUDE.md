@@ -193,7 +193,7 @@
 
 ### 7.3. Tela 3: Sede Principal do Clube (HUD Global)
 
-* Barra Superior Fixa: Escudo do clube, Nome, Divisao (Serie A/B/C), Posicao na tabela, Saldo em Caixa (\$), Moral do Elenco (barra colorida), icone ? (Manual do Cartola) e icone de som (Mute/Unmute). Menu do clube (item 42, 2026-12-29; `MenuDoClube.tsx`): botao de tres tracos no fim da barra com Lobby da liga, Manual do Cartola e Minhas ligas (antes o Lobby ficava ao lado das abas).
+* Barra Superior Fixa: Escudo do clube, Nome, Divisao (Serie A/B/C), Posicao na tabela, Saldo em Caixa (\$), Moral do Elenco (barra colorida), icone ? (Manual do Cartola) e icone de som (Mute/Unmute). Menu do clube (item 42, 2026-12-29; `MenuDoClube.tsx`): botao de tres tracos no fim da barra com Lobby da liga, Manual do Cartola e Minhas ligas (antes o Lobby ficava ao lado das abas). Barra numa linha so no computador (pedido do dono em 2026-12-29): o botao "?" saiu e o Manual do Cartola fica so no menu de tres tracos; MORAL e ENTROS. menores e o selo CAMISA PESADA so a partir de telas largas.
 * Menu de 4 Abas Limpas: \[1. Sede & Time\], \[2. Mercado\], \[3. Liga & Mapa\], \[4. Estadio & Caixa\].
 * Conteudo da Aba 1 (Sede & Time): Card do proximo adversario, acesso rapido a A Gazeta da Rodada (jornal pixel art), botao da Sala de Trofeus (estante visual em pixel art com tacas e camisas aposentadas) e resumo do elenco.
 * Botao Guia Pulsante (Canto Inferior Direito): Um unico botao grande que muda dinamicamente indicando a proxima acao obrigatoria ("Ir para o Mercado", "Escalar Time", "Escolher Viagem", "Jogar Rodada").

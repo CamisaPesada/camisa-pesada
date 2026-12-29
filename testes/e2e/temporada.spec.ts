@@ -224,6 +224,12 @@ test('temporada: jogo oficial ao vivo vale pontos, a rodada fecha sozinha e a ta
   await expect(linhas.first().locator('td').nth(3)).toHaveText('2')
   await expect(page.getByText('Nenhum gol ainda. A bola vai rolar!')).toHaveCount(0)
   await captura(page, 'tabela')
+  // Barra da Sede numa linha so no computador (pedido do dono em 2026-12-29: sem o "?" do Manual)
+  const barra = page.locator('header').first()
+  const topoDivisao = (await barra.getByText('Série C', { exact: true }).boundingBox())!.y
+  const topoMenu = (await barra.getByRole('button', { name: 'Menu do clube' }).boundingBox())!.y
+  expect(Math.abs(topoDivisao - topoMenu)).toBeLessThan(12)
+  if (PASTA) await barra.screenshot({ path: `${PASTA}/barra.png` })
   // Ficha do clube (item 38): tocar no nome de um clube da IA na tabela abre a ficha com o elenco
   await linhas.locator('td:nth-child(2) button:not(.text-ouro):not(.text-celeste)').first().click()
   const ficha = page.getByRole('dialog', { name: /Ficha do clube/ })

@@ -1,7 +1,7 @@
 // Barra Superior Fixa da Sede: escudo, nome, divisao, posicao, caixa, moral, ?, som e Modo Noite.
 import { MarcaJogo } from '../../componentes/Marca'
 import { COR_SELO_DIVISAO, dicaDaDivisao } from '../../lib/divisoes'
-import { ClipboardList, HelpCircle, Volume2, VolumeX } from 'lucide-react'
+import { ClipboardList, Volume2, VolumeX } from 'lucide-react'
 import { navegar } from '../../lib/rota'
 import { BarraPixel } from '../../componentes/BarraPixel'
 import { BotaoTema } from '../../componentes/BotaoTema'
@@ -36,12 +36,12 @@ function textoMoral(moral: number): string {
 }
 
 export function BarraSuperior({ clube, liga, posicao, sininho }: Props) {
-  const { mudo, alternarMudo, abrirManual } = useJogo()
+  const { mudo, alternarMudo } = useJogo()
   return (
     <header className="relative z-30 border-b-4 sm:sticky sm:top-0 border-sombra bg-noite-2 shadow-[0_4px_0_var(--sombra)]">
-      <div className="mx-auto flex max-w-7xl flex-wrap items-center gap-x-5 gap-y-2 px-3 py-2 sm:px-6">
+      <div className="mx-auto flex max-w-7xl flex-wrap items-center gap-x-4 gap-y-2 px-3 py-2 sm:px-6">
         <div className="flex min-w-0 items-center gap-3">
-          <MarcaJogo className="hidden border-r-4 border-sombra/40 pr-3 lg:flex" />
+          <MarcaJogo className="hidden border-r-4 border-sombra/40 pr-3 xl:flex" />
           <EscudoPixel escudo={clube.escudo} escala={2} titulo={`Escudo do ${clube.nome}`} />
           <div className="min-w-0">
             <p className="titulo-pixel truncate text-[20px] text-ouro sm:text-[30px]">{clube.nome}</p>
@@ -51,7 +51,8 @@ export function BarraSuperior({ clube, liga, posicao, sininho }: Props) {
           </div>
         </div>
 
-        <div className="flex flex-wrap items-center gap-3 sm:ml-auto">
+        {/* Uma linha so no computador (pedido do dono em 2026-12-29): o Manual do Cartola fica so no menu de tres tracos */}
+        <div className="flex flex-wrap items-center gap-2 sm:ml-auto lg:flex-nowrap">
           {liga.copa ? (
             <Dica texto={`Copa Relâmpago: ${liga.copa.tamanho} clubes, grupos e mata-mata em jogo único.`}>
               <span className="selo-pixel !border-sombra !bg-ouro-vivo !text-sombra">Copa</span>
@@ -71,16 +72,16 @@ export function BarraSuperior({ clube, liga, posicao, sininho }: Props) {
           </Dica>
           <Dica texto={`Moral ${clube.moral}/100. ${textoMoral(clube.moral)}`}>
             <span className="flex items-center gap-2">
-              <span className="titulo-pixel text-[20px] text-apagado">MORAL</span>
-              <BarraPixel valor={clube.moral} largura={96} />
+              <span className="titulo-pixel text-[17px] text-apagado">MORAL</span>
+              <BarraPixel valor={clube.moral} largura={72} />
             </span>
           </Dica>
           {/* Entrosamento (auditoria INV-05): vale de -3 a +4 em tudo e cai a cada reforco */}
           {liga.status !== 'lobby' && liga.status !== 'mercado' && (
             <Dica texto={textoEntrosamento(clube.entrosamento)}>
               <span className="flex items-center gap-2">
-                <span className="titulo-pixel text-[20px] text-apagado">ENTROS.</span>
-                <BarraPixel valor={clube.entrosamento} largura={72} />
+                <span className="titulo-pixel text-[17px] text-apagado">ENTROS.</span>
+                <BarraPixel valor={clube.entrosamento} largura={60} />
               </span>
             </Dica>
           )}
@@ -92,9 +93,6 @@ export function BarraSuperior({ clube, liga, posicao, sininho }: Props) {
             </button>
           )}
           {sininho}
-          <button type="button" className="botao-pixel azul !px-2 !py-1" onClick={abrirManual} aria-label="Manual do Cartola" title="Manual do Cartola">
-            <HelpCircle size={16} strokeWidth={3} />
-          </button>
           <button
             type="button"
             className="botao-pixel fantasma !px-2 !py-1"
