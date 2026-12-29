@@ -306,7 +306,8 @@ test('criar liga, importar jogadores, assumir vagas e navegar pela sede', async 
   await canvasDesenhado(page, 'Ilustração do estádio: vista A, Panorama')
 
   // --- Manual do Cartola ---
-  await page.getByRole('button', { name: 'Manual do Cartola' }).click()
+  await page.getByRole('button', { name: 'Menu do clube' }).click()
+  await page.getByRole('menuitem', { name: 'Manual do Cartola' }).click()
   await page.getByRole('tab', { name: 'Economia' }).click()
   await expect(page.getByText(/3,15M/).first()).toBeVisible()
   await page.keyboard.press('Escape')
