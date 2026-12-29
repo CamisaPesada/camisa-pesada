@@ -11,6 +11,7 @@ import { criarMotor, type EmCampoPublico, type Motor } from '../lib/motor/partid
 import { comandosDoPasso, decidirPasso, passoLiberado, refazerJogo, SINCRONIA, type ComandoNaRede, type EstadoSincronia } from '../lib/motor/sincronia'
 import type { RespostaAoVivo } from '../dados/aoVivoLocal'
 import type { Repositorio } from '../dados/repositorio'
+import { hashSeed } from '../lib/prng'
 import type { Acao, Comando, ContextoPartida, Evento, Lado, TimePartida } from '../lib/motor/tipos'
 import { Transmissao, type EstadoDosTimes, type Fotografia, type InfoJogador, type QuadroTransmissao } from '../lib/transmissao/coreografia'
 import { MediaDePosicoes } from '../lib/transmissao/radar'
@@ -106,10 +107,14 @@ export interface EstadoDaSincronia {
   foraDoComando: boolean
   /** Os dois navegadores estao com versoes diferentes do jogo (precisa recarregar). */
   versaoDiferente: boolean
+  /** Mesma versao, mas as duas telas montaram o jogo diferente (os dois recarregam). */
+  montagemDiferente: boolean
   /** Ultimo erro de rede (o jogo tenta de novo sozinho). */
   erro: string | null
   /** Ordens dadas enquanto o lance fechava: valem no lance seguinte. */
   adiadas: number
+  /** A conexao caiu, o Auxiliar segurou o time e a tela voltou ao comando sozinha (aviso de alguns segundos). */
+  retomou: boolean
   voltarAoComando: () => void
 }
 
@@ -285,8 +290,10 @@ export function usePartidaAoVivo(
     outroAusente: sincronia ? sincronia.inicial.ausentes[sincronia.inicial.lado === 0 ? 1 : 0] : false,
     foraDoComando: false,
     versaoDiferente: sincronia ? versoesDiferentes(sincronia.inicial) : false,
+    montagemDiferente: sincronia ? montagensDiferentes(sincronia.inicial) : false,
     erro: null as string | null,
     adiadas: 0,
+    retomou: false,
   }))
   const avisoRede = useRef<{ avisar: () => void; parar: () => void } | null>(null)
   const acordar = useRef<(() => void) | null>(null)
@@ -304,7 +311,10 @@ export function usePartidaAoVivo(
     const outro: Lado = meuLado === 0 ? 1 : 0
     setEstadoSinc((e) => {
       const versaoDiferente = versoesDiferentes(r)
-      return e.outroAusente === r.ausentes[outro] && e.versaoDiferente === versaoDiferente && e.erro === null ? e : { ...e, outroAusente: r.ausentes[outro], versaoDiferente, erro: null }
+      const montagemDiferente = montagensDiferentes(r)
+      return e.outroAusente === r.ausentes[outro] && e.versaoDiferente === versaoDiferente && e.montagemDiferente === montagemDiferente && e.erro === null
+        ? e
+        : { ...e, outroAusente: r.ausentes[outro], versaoDiferente, montagemDiferente, erro: null }
     })
   }, [meuLado])
 
@@ -551,7 +561,7 @@ export function usePartidaAoVivo(
   const voltarAoComando = useCallback(() => {
     const s = sinc.current
     if (!s) return
-    void naFila(() => s.repo.aoVivoEntrar(s.partidaId, VERSAO_DO_JOGO)).then(
+    void naFila(() => s.repo.aoVivoEntrar(s.partidaId, versaoComImpressao(times, ctx))).then(
       (r) => {
         const ate = Math.max(0, r.fronteiras[r.lado])
         registro.current = [...r.comandos]
@@ -574,6 +584,34 @@ export function usePartidaAoVivo(
       (e: unknown) => setEstadoSinc((x) => ({ ...x, erro: e instanceof Error ? e.message : 'Não deu para voltar ao jogo.' })),
     )
   }, [ctx, times, tv, naFila, trocarMotor])
+
+  // Teste dos amigos (2026-12-29): com a conexao ruim o banco passava o time para o Auxiliar e a tela
+  // congelava no placar daquela hora (um via 1x0, o outro o jogo andando ate 2x0). Com a aba aberta, o
+  // tecnico esta ali: volta ao comando sozinho e a tela alcanca o jogo. Aba escondida volta ao reaparecer.
+  const foraDoComando = estadoSinc.foraDoComando
+  useEffect(() => {
+    if (!foraDoComando || !sinc.current) return
+    const voltar = () => {
+      if (document.visibilityState !== 'visible') return
+      voltarAoComando()
+      setEstadoSinc((e) => ({ ...e, retomou: true }))
+    }
+    // Sem rede a volta falha: tenta de novo a cada 5 s enquanto o Auxiliar estiver com o time
+    const primeira = window.setTimeout(voltar, SINCRONIA.msVoltarSozinho)
+    const depois = window.setInterval(voltar, 5000)
+    document.addEventListener('visibilitychange', voltar)
+    return () => {
+      window.clearTimeout(primeira)
+      window.clearInterval(depois)
+      document.removeEventListener('visibilitychange', voltar)
+    }
+  }, [foraDoComando, voltarAoComando])
+  const retomou = estadoSinc.retomou
+  useEffect(() => {
+    if (!retomou || foraDoComando) return
+    const id = window.setTimeout(() => setEstadoSinc((e) => ({ ...e, retomou: false })), 8000)
+    return () => window.clearTimeout(id)
+  }, [retomou, foraDoComando])
 
   // Aviso rapido entre os navegadores e o sinal de vida enquanto ninguem espera ninguem
   useEffect(() => {
@@ -734,6 +772,29 @@ interface EsperaDoLance {
 declare const __VERSAO_JOGO__: string | undefined
 export const VERSAO_DO_JOGO: string = typeof __VERSAO_JOGO__ === 'string' ? __VERSAO_JOGO__ : 'local'
 
+/**
+ * Impressao digital do jogo montado (escalacoes, planos, moral, energia, pre-jogo e contexto): vai
+ * junto com a versao ao entrar em campo, e as duas telas conferem se nasceram com o mesmo jogo (teste
+ * dos amigos em 2026-12-29: um via 1x0 e o outro 2x0).
+ */
+export function versaoComImpressao(times: readonly [TimePartida, TimePartida], ctx: ContextoPartida): string {
+  return `${VERSAO_DO_JOGO.slice(0, 48)}#${hashSeed(JSON.stringify([times, ctx])).toString(36)}`
+}
+
+const partesDaVersao = (v: string) => {
+  const i = v.lastIndexOf('#')
+  return i < 0 ? { versao: v, impressao: null } : { versao: v.slice(0, i), impressao: v.slice(i + 1) }
+}
+
 function versoesDiferentes(r: Pick<EstadoSincronia, 'versoes'>): boolean {
-  return r.versoes[0] !== null && r.versoes[1] !== null && r.versoes[0] !== r.versoes[1]
+  if (r.versoes[0] === null || r.versoes[1] === null) return false
+  return partesDaVersao(r.versoes[0]).versao !== partesDaVersao(r.versoes[1]).versao
+}
+
+/** Mesma versao do site, mas o jogo nasceu diferente nas duas telas (dado velho numa delas). */
+function montagensDiferentes(r: Pick<EstadoSincronia, 'versoes'>): boolean {
+  if (r.versoes[0] === null || r.versoes[1] === null || versoesDiferentes(r)) return false
+  const a = partesDaVersao(r.versoes[0]).impressao
+  const b = partesDaVersao(r.versoes[1]).impressao
+  return a !== null && b !== null && a !== b
 }

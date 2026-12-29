@@ -660,6 +660,16 @@ body {
   100% { transform: rotate(180deg); }
 }
 .ampulheta-pixel svg { animation: ampulheta-virar 3s steps(4) infinite; }
+/* Foco pedido pelo sininho: moldura dourada que pisca em degraus em volta do que o aviso mostrou */
+@keyframes foco-pedido {
+  0%, 100% { outline-color: var(--color-ouro-vivo); }
+  50% { outline-color: transparent; }
+}
+.foco-pedido {
+  outline: 4px solid var(--color-ouro-vivo);
+  outline-offset: 3px;
+  animation: foco-pedido 650ms steps(1) 4;
+}
 /* Placar do pos-jogo que carimba na tela */
 .carimbo-resultado {
   animation: carimbar 360ms steps(4) both;
@@ -673,6 +683,7 @@ body {
   .choque-esquerda,
   .choque-direita,
   .faisca-confronto,
+  .foco-pedido,
   .carimbo-resultado {
     animation: none;
   }

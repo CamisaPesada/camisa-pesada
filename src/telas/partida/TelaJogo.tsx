@@ -17,7 +17,7 @@ import { duracaoDaLiga, type DuracaoPartida } from '../../lib/duracaoPartida'
 import { usePartidas } from '../../contexto/usePartidas'
 import { usePrancheta } from '../../contexto/usePrancheta'
 import { useExtrasDoPreJogo } from '../../contexto/usePreJogo'
-import { VERSAO_DO_JOGO } from '../../contexto/usePartidaAoVivo'
+import { versaoComImpressao } from '../../contexto/usePartidaAoVivo'
 import type { RespostaAoVivo } from '../../dados/aoVivoLocal'
 import { useSalaDaRodada } from '../../contexto/useSalaDaRodada'
 import { useAvisarGol, usePlantao, useResenha } from '../../contexto/useMesa'
@@ -80,21 +80,6 @@ function JogoOficialMontado({ partida, todas, clubes, meu, jogadores, fichas, ex
   const amigos = !!rival.donoId
   const [entrada, setEntrada] = useState<{ ok: RespostaAoVivo } | { erro: string } | null>(null)
   const [tentativa, setTentativa] = useState(0)
-  useEffect(() => {
-    if (!amigos) return
-    let ativo = true
-    repo.aoVivoEntrar(partida.id, VERSAO_DO_JOGO).then(
-      (r) => {
-        if (ativo) setEntrada({ ok: r })
-      },
-      (e: unknown) => {
-        if (ativo) setEntrada({ erro: e instanceof Error ? e.message : 'Não deu para entrar em campo.' })
-      },
-    )
-    return () => {
-      ativo = false
-    }
-  }, [amigos, repo, partida.id, tentativa])
   const [montado] = useState(() => {
     const elenco = (c: Clube) => jogadores.filter((j) => j.clubeId === c.id).map((j) => jogadorParaPartida(j, fichas, 'oficial'))
     // Contra a IA: a Prancheta do apito fica congelada para o jogo refeito depois de fechar a aba
@@ -112,6 +97,21 @@ function JogoOficialMontado({ partida, todas, clubes, meu, jogadores, fichas, ex
       rotulo: rotuloComIda(partida, todas, clubes),
     }
   })
+  useEffect(() => {
+    if (!amigos) return
+    let ativo = true
+    repo.aoVivoEntrar(partida.id, versaoComImpressao(montado.times, montado.ctx)).then(
+      (r) => {
+        if (ativo) setEntrada({ ok: r })
+      },
+      (e: unknown) => {
+        if (ativo) setEntrada({ erro: e instanceof Error ? e.message : 'Não deu para entrar em campo.' })
+      },
+    )
+    return () => {
+      ativo = false
+    }
+  }, [amigos, repo, partida.id, tentativa, montado])
   const [contas] = useState(() => {
     if (semFinancas) return null
     const salarios = jogadores.filter((j) => j.clubeId === meu.id).map((j) => j.salario)

@@ -92,7 +92,7 @@ export const BALANCEAMENTO_MOTOR = {
    * pode sair uma falta no meio-campo (`faltaSemLance`: chance de haver a dividida; a falta em si segue as
    * regras de sempre) e o duelo tatico pesa `confronto` vezes mais na transicao (contra-ataque e bola longa).
    */
-  formaA: { xg: 2.05, faltaSemLance: 0.6, confronto: 1.8 },
+  formaA: { xg: 2.0, faltaSemLance: 0.6, confronto: 1.8 },
   /** areaCheiaNasPontas: no estilo Pelas Pontas chega mais gente na area para o cruzamento (pontos no cabeceio). */
   criacao: { cruzamento: 0.6, enfiada: 0.38, drible: 0.45, longe: 0.8, areaCheiaNasPontas: 11, cruzamentoNaCabeca: 0.2, chuteDeLongeNaEscolha: 0, chuteDeLongeNoXg: 3, especialista: 70 },
   aereo: { base: 0.55 },
@@ -102,7 +102,7 @@ export const BALANCEAMENTO_MOTOR = {
   escalaFinalizacao: 28,
   bloqueio: { area: 0.17, longe: 0.26 },
   noAlvoBase: 0.46,
-  falta: { base: 0.45, cartao: 0.16, vermelhoDireto: 0.003, penaltiDrible: 0.1, penaltiOutro: 0.02, perigosaChute: 0.35 },
+  falta: { base: 0.45, cartao: 0.16, vermelhoDireto: 0.003, penaltiDrible: 0.17, penaltiOutro: 0.06, perigosaChute: 0.35 },
   escanteio: { aposDefesa: 0.4, aposBloqueio: 0.55, aposCruzamento: 0.32 },
   impedimento: { base: 0.3 },
   /** visitanteClimaForte: em chuva pesada ou neblina o visitante (fora do seu clima) cansa 10% mais (Secao 3, Fator Casa). */

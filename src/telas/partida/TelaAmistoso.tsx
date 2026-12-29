@@ -771,15 +771,20 @@ export function AoVivo({ times, clubes, uniformes, ctx, chave, humano, aoSair, a
               }
             />
           )}
-          {sinc && (sinc.foraDoComando || sinc.outroAusente || sinc.versaoDiferente || sinc.erro || sinc.adiadas > 0) && (
+          {sinc && (sinc.retomou || sinc.foraDoComando || sinc.outroAusente || sinc.versaoDiferente || sinc.montagemDiferente || sinc.erro || sinc.adiadas > 0) && (
             <div className="caixa-rpg space-y-2 !p-2" aria-label="Jogo ao vivo entre técnicos">
               {sinc.foraDoComando && (
                 <div className="flex flex-wrap items-center gap-2">
-                  <p className="flex-1 font-texto text-[14px] font-bold text-perigo">Você demorou e o Auxiliar Técnico assumiu o seu time.</p>
+                  <p className="flex-1 font-texto text-[14px] font-bold text-perigo">A conexão caiu e o Auxiliar Técnico assumiu o seu time. Voltando ao comando...</p>
                   <button type="button" className="botao-pixel verde" onClick={sinc.voltarAoComando}>
                     Voltar ao comando
                   </button>
                 </div>
+              )}
+              {sinc.retomou && !sinc.foraDoComando && (
+                <p className="font-texto text-[14px] font-bold text-ouro" role="status">
+                  A conexão caiu e o Auxiliar segurou o seu time por um instante: você voltou ao comando e o jogo alcançou o placar certo.
+                </p>
               )}
               {sinc.outroAusente && (
                 <p className="font-texto text-[14px]">
@@ -788,6 +793,11 @@ export function AoVivo({ times, clubes, uniformes, ctx, chave, humano, aoSair, a
               )}
               {sinc.versaoDiferente && (
                 <p className="font-texto text-[14px] font-bold text-perigo">Vocês estão com versões diferentes do jogo: os dois precisam recarregar a página (F5) para o jogo ficar igual.</p>
+              )}
+              {sinc.montagemDiferente && (
+                <p className="font-texto text-[14px] font-bold text-perigo">
+                  As duas telas montaram este jogo diferente (escalação ou pré-jogo desatualizado numa delas): os dois recarregam a página (F5) para o jogo ficar igual.
+                </p>
               )}
               {sinc.adiadas > 0 && <p className="font-texto text-[13px] text-apagado">Sua ordem vale no próximo lance.</p>}
               {sinc.erro && !sinc.foraDoComando && <p className="font-texto text-[13px] text-perigo">{sinc.erro} Tentando de novo...</p>}

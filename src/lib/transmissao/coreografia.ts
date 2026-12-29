@@ -1198,13 +1198,18 @@ export class Transmissao {
   private apito(motivo: 'falta' | 'impedimento' | 'penalti', id: string | null, vitimaId: string | null): Execucao {
     const j = this.ator(id)
     const v = this.ator(vitimaId)
-    const onde = v?.pos ?? j?.pos ?? this.bola.pos
+    // Falta que nao virou penalti acontece FORA da area (teste dos amigos em 2026-12-29: a tela desenhava
+    // a falta dentro da area e a cobranca saia de fora, parecia penalti nao marcado): a vitima e levada
+    // ate a entrada da area antes do contato (correndo, sem pular)
+    const local = motivo === 'falta' && v ? foraDaArea(v.pos) : null
+    const onde = local ?? v?.pos ?? j?.pos ?? this.bola.pos
     const texto = motivo === 'falta' ? 'Falta!' : motivo === 'penalti' ? 'Pênalti!' : 'Impedido!'
     let caiu = false
     let tCaiu = 0
     const falta = motivo !== 'impedimento' && j && v
     // A falta so acontece no contato: o infrator corre ate a vitima (o lance espera a chegada)
-    const chegada = falta ? limitar(distancia(j.pos, v.pos) / (this.vmax(j) * BOTE.mult), 0, BOTE.maximoDesarme) : 0
+    const levar = local && v ? distancia(v.pos, local) / this.vmax(v) : 0
+    const chegada = falta ? limitar(Math.max(distancia(j.pos, local ?? v.pos) / (this.vmax(j) * BOTE.mult), levar), 0, BOTE.maximoDesarme + levar) : 0
     if (!falta) this.mostrar(texto, onde, RITMO.apito)
     return {
       dur: RITMO.apito + chegada,
@@ -1212,9 +1217,10 @@ export class Transmissao {
         if (falta) {
           if (!caiu) {
             this.ordenar(id, { alvo: v.pos, sprint: true, mult: BOTE.mult })
-            this.ordenar(vitimaId, { alvo: v.pos })
+            this.ordenar(vitimaId, { alvo: local ?? v.pos, sprint: local !== null })
           }
-          if (!caiu && (distancia(j.pos, v.pos) < 1.3 || t >= chegada + 0.4)) {
+          const noLugar = !local || distancia(v.pos, local) < 1.2
+          if (!caiu && ((noLugar && distancia(j.pos, v.pos) < 1.3) || t >= chegada + 0.4)) {
             if (distancia(j.pos, v.pos) > 1.3) j.pos = somar(v.pos, unitario(v.pos, j.pos), 1.1)
             caiu = true
             tCaiu = t
@@ -1404,4 +1410,14 @@ interface PlacaTroca {
 /** Onde cada time troca jogadores: na linha lateral de la, entre o meio-campo e o seu banco. */
 function pontoDoBanco(time: Lado): Vec {
   return vec(MEIO_X + (time === 0 ? -3 : 3), -1.5)
+}
+
+/** Area grande: 16,5 m do gol e 40,3 m de largura. Ponto dentro dela vai para logo fora (a 1 m da linha). */
+const AREA_FUNDO = 16.5
+const AREA_MEIA_LARGURA = 20.15
+export function foraDaArea(p: Vec): Vec {
+  if (Math.abs(p.z - MEIO_Z) > AREA_MEIA_LARGURA) return p
+  if (p.x < AREA_FUNDO) return vec(AREA_FUNDO + 1, p.z)
+  if (p.x > COMPRIMENTO - AREA_FUNDO) return vec(COMPRIMENTO - AREA_FUNDO - 1, p.z)
+  return p
 }

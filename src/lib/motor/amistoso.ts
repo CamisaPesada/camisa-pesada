@@ -1,6 +1,7 @@
 // Amistoso (jogo-treino) e Prancheta: liga os dados da liga (clubes, jogadores, fichas) ao motor.
 // Regras puras e deterministicas; a tela so carrega as fichas e guarda a prancheta no navegador.
-import type { Clube, Jogador, Posicao, Uniforme } from '../../tipos/dominio'
+import { POSICOES, type Clube, type Jogador, type Posicao, type Uniforme } from '../../tipos/dominio'
+import { MINIMO_POSICAO } from '../mercado'
 import type { FichaAtributos } from '../atributos'
 import { regiaoDaUf } from '../cidades'
 import { lerRegiao } from '../estadio/cenario'
@@ -92,24 +93,42 @@ export function jogadorParaPartida(j: Jogador, fichasReais: ReadonlyMap<string, 
 }
 
 /** O minimo para montar 11 e um banco em qualquer formacao (5-4-1 pede 3 ZAG e 2 LAT, 3-5-2 pede 3 MEI). */
-const MINIMO_JOGO: Readonly<Record<Posicao, number>> = { GOL: 2, ZAG: 4, LAT: 3, VOL: 3, MEI: 3, ATA: 3 }
 export const OVR_GAROTO_DA_BASE = 50
+/** Gente disponivel para um jogo: os 11 e 5 no banco. */
+export const DISPONIVEIS_PARA_JOGAR = 16
 
 /**
- * Elenco curto (antes do Mercado, ou com lesoes) completa com Garotos da Base: assim o amistoso
- * sempre acontece, e o tecnico ve na hora o buraco que precisa tapar no Mercado.
+ * Elenco curto (antes do Mercado, ou com muitos lesionados e suspensos) completa com Garotos da Base:
+ * assim o amistoso sempre acontece, e o tecnico ve na hora o buraco que precisa tapar no Mercado.
+ * So entra garoto quando falta gente de verdade (sem goleiro, ou menos de 16 disponiveis), na posicao
+ * mais abaixo do minimo do Mercado (teste dos amigos em 2026-12-29: antes exigia 4 zagueiros, 3
+ * laterais... e o garoto aparecia num elenco completo).
  */
 export function completarComABase(clubeId: string, elenco: readonly JogadorDisponivel[]): JogadorDisponivel[] {
   const lista = [...elenco]
   let n = 1
-  for (const [posicao, minimo] of Object.entries(MINIMO_JOGO) as [Posicao, number][]) {
-    for (let falta = minimo - lista.filter((j) => j.posicao === posicao && !j.indisponivel).length; falta > 0; falta--) {
-      const id = `base-${clubeId}-${posicao}-${n}`
-      lista.push({ id, nome: `Garoto da Base ${n}`, posicao, ficha: fichaSintetica(id, posicao, OVR_GAROTO_DA_BASE), tracos: [], energia: 100 })
-      n++
+  const disponiveis = (posicao?: Posicao) => lista.filter((j) => !j.indisponivel && (!posicao || j.posicao === posicao)).length
+  const subir = (posicao: Posicao) => {
+    const id = `base-${clubeId}-${posicao}-${n}`
+    lista.push({ id, nome: `Garoto da Base ${n}`, posicao, ficha: fichaSintetica(id, posicao, OVR_GAROTO_DA_BASE), tracos: [], energia: 100 })
+    n++
+  }
+  if (disponiveis('GOL') === 0) subir('GOL')
+  while (disponiveis() < DISPONIVEIS_PARA_JOGAR) {
+    let posicao: Posicao = POSICOES[0]
+    let falta = -Infinity
+    for (const p of POSICOES) {
+      const f = MINIMO_POSICAO[p] - disponiveis(p)
+      if (f > falta) [posicao, falta] = [p, f]
     }
+    subir(posicao)
   }
   return lista
+}
+
+/** Garotos da Base que o jogo poe para completar o elenco (para a Prancheta avisar). */
+export function garotosDaBase(elenco: readonly { id: string }[]): number {
+  return elenco.filter((j) => j.id.startsWith('base-')).length
 }
 
 /** Medias do elenco que a leitura do plano usa (passe, velocidade, jogo aereo e resistencia). */

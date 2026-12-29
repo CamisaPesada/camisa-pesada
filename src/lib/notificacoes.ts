@@ -8,6 +8,9 @@ import { elencoContinuaCompleto, type PropostaTroca } from './mercadoAberto'
 import type { PropostaIA } from './propostasIA'
 import type { LeilaoDividaInfo, Partida, Posicao } from '../tipos/dominio'
 
+/** Parte da tela que o toque no aviso mostra (rola ate ela e brilha; `useFocoPedido`). */
+export type FocoPedido = 'proximo_jogo' | 'gazeta' | 'propostas_ia' | 'leilao' | 'trocas_pendentes' | `jogador:${string}`
+
 export type TipoNotificacao = 'troca' | 'proposta_ia' | 'contrato' | 'de_olho' | 'leilao' | 'jogo' | 'gazeta' | 'multa' | 'aviso'
 
 /** Para onde o toque no aviso leva. */
@@ -19,6 +22,8 @@ export interface Notificacao {
   titulo: string
   texto: string
   destino: DestinoNotificacao
+  /** O que brilha na tela depois do toque (o card do jogo, a Gazeta, a proposta, o jogador). */
+  foco?: FocoPedido
   /** Fica no alto da lista (pede resposta). */
   urgente: boolean
 }
@@ -64,16 +69,16 @@ export function montarNotificacoes(e: EntradaNotificacoes): Notificacao[] {
   const meuJogo = e.emTemporada ? e.partidas.find((p) => p.temporada === e.temporada && p.rodada === e.rodada && (p.mandanteId === e.clubeId || p.visitanteId === e.clubeId) && p.status !== 'encerrada') : undefined
   if (meuJogo) {
     const rival = meuJogo.mandanteId === e.clubeId ? meuJogo.visitanteId : meuJogo.mandanteId
-    lista.push({ id: `jogo:${e.temporada}:${e.rodada}`, tipo: 'jogo', titulo: 'Seu jogo está esperando', texto: `Rodada ${e.rodada}: ${meuJogo.mandanteId === e.clubeId ? 'em casa contra' : 'fora contra'} ${e.nomeDoClube(rival)}.`, destino: 'sede_time', urgente: true })
+    lista.push({ id: `jogo:${e.temporada}:${e.rodada}`, tipo: 'jogo', titulo: 'Seu jogo está esperando', texto: `Rodada ${e.rodada}: ${meuJogo.mandanteId === e.clubeId ? 'em casa contra' : 'fora contra'} ${e.nomeDoClube(rival)}.`, destino: 'sede_time', foco: 'proximo_jogo', urgente: true })
   }
   for (const p of e.propostasTroca) {
     if (p.status === 'pendente' && p.paraClubeId === e.clubeId) {
-      lista.push({ id: `troca:${p.id}`, tipo: 'troca', titulo: 'Proposta de troca', texto: `${e.nomeDoClube(p.deClubeId)} quer trocar com você. Responda na aba Trocas.`, destino: 'mercado_trocas', urgente: true })
+      lista.push({ id: `troca:${p.id}`, tipo: 'troca', titulo: 'Proposta de troca', texto: `${e.nomeDoClube(p.deClubeId)} quer trocar com você. Responda na aba Trocas.`, destino: 'mercado_trocas', foco: 'trocas_pendentes', urgente: true })
     }
   }
   for (const p of e.propostasIA) {
     if (p.status === 'aberta' && p.clubeId === e.clubeId) {
-      lista.push({ id: `ia:${p.id}`, tipo: 'proposta_ia', titulo: 'Proposta da IA', texto: `${e.nomeDoClube(p.compradorId)} quer ${p.jogadorNome}. Vale até a próxima rodada fechar.`, destino: 'mercado_elenco', urgente: true })
+      lista.push({ id: `ia:${p.id}`, tipo: 'proposta_ia', titulo: 'Proposta da IA', texto: `${e.nomeDoClube(p.compradorId)} quer ${p.jogadorNome}. Vale até a próxima rodada fechar.`, destino: 'mercado_elenco', foco: 'propostas_ia', urgente: true })
     }
   }
   for (const l of e.leiloes) {
@@ -85,6 +90,7 @@ export function montarNotificacoes(e: EntradaNotificacoes): Notificacao[] {
         titulo: 'Leilão da Dívida',
         texto: meu ? `O banco pôs ${e.nomeDoJogador(l.jogadorId)} do seu clube em leilão (caixa no vermelho).` : `${e.nomeDoJogador(l.jogadorId)}, do ${e.nomeDoClube(l.vendedorId)}, está em leilão entre os amigos.`,
         destino: 'mercado_comprar',
+        foco: 'leilao',
         urgente: !meu && l.liderClubeId !== e.clubeId,
       })
     }
@@ -105,19 +111,20 @@ export function montarNotificacoes(e: EntradaNotificacoes): Notificacao[] {
           ? `${nomes}${acabando.length > 3 ? ' e outros' : ''}: você está no mínimo de 18 ou da posição, então quem não puder sair fica mais 1 temporada (mais velho e com o mesmo salário). Renove, contrate ou aceite uma proposta da IA.`
           : `${nomes}${acabando.length > 3 ? ' e outros' : ''}: renove ou sai de graça na virada.`,
         destino: 'mercado_elenco',
+        foco: `jogador:${acabando[0].id}`,
         urgente: false,
       })
     }
   }
   for (const o of e.deOlho) {
-    if (!o.meu) lista.push({ id: `olho:${o.jogadorId}:${o.tecnico}`, tipo: 'de_olho', titulo: 'De olho no seu jogador', texto: `${o.tecnico} (${o.clubeNome}) está de olho em ${o.jogadorNome}.`, destino: 'mercado_elenco', urgente: false })
+    if (!o.meu) lista.push({ id: `olho:${o.jogadorId}:${o.tecnico}`, tipo: 'de_olho', titulo: 'De olho no seu jogador', texto: `${o.tecnico} (${o.clubeNome}) está de olho em ${o.jogadorNome}.`, destino: 'mercado_elenco', foco: `jogador:${o.jogadorId}`, urgente: false })
   }
   for (const a of e.avisos) {
     if (a.clubeId === e.clubeId) lista.push({ id: `aviso:${a.id}`, tipo: TIPO_DO_AVISO[a.tipo] ?? 'aviso', titulo: TITULO_DO_AVISO[a.tipo] ?? 'Aviso', texto: a.texto, destino: a.tipo === 'troca' ? 'mercado_trocas' : 'mercado_elenco', urgente: false })
   }
   // A Gazeta sai depois de cada rodada fechada (a edicao da rodada anterior)
   if (e.emTemporada && e.rodada > 1) {
-    lista.push({ id: `gazeta:${e.temporada}:${e.rodada - 1}`, tipo: 'gazeta', titulo: 'A Gazeta saiu', texto: `Edição da rodada ${e.rodada - 1}: manchetes, zebras e a tabela.`, destino: 'sede_time', urgente: false })
+    lista.push({ id: `gazeta:${e.temporada}:${e.rodada - 1}`, tipo: 'gazeta', titulo: 'A Gazeta saiu', texto: `Edição da rodada ${e.rodada - 1}: manchetes, zebras e a tabela.`, destino: 'sede_time', foco: 'gazeta', urgente: false })
   }
   return [...lista.filter((n) => n.urgente), ...lista.filter((n) => !n.urgente)]
 }

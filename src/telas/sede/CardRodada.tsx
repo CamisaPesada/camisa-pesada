@@ -4,6 +4,7 @@
 // resultado pela Prancheta.
 // Com mais de um tecnico com jogo na rodada, a Sala da Rodada vem antes: todos clicam em "Estou
 // pronto" e os jogos comecam juntos (decisao do dono em 2026-12-19, "Hora marcada para todos").
+import { useFocoPedido } from '../../contexto/useFocoPedido'
 import { CalendarDays, FastForward, Hourglass, Play, ShieldCheck, Swords, Trophy } from 'lucide-react'
 import { EnquantoEspera } from '../../componentes/EnquantoEspera'
 import { useState } from 'react'
@@ -111,6 +112,7 @@ function Confronto({ partida, clube, porId }: { partida: Partida; clube: ClubeDa
 }
 
 export function CardRodada({ clube, liga, clubes, partidas, rodada, souCriador, online }: Props) {
+  const focoJogo = useFocoPedido<HTMLElement>('proximo_jogo')
   const [confirmarAuxiliar, setConfirmarAuxiliar] = useState(false)
   const sala = useSalaDaRodada(liga.id, liga.status === 'temporada' && rodada.comTecnicos, `${liga.temporadaAtual}:${liga.rodadaAtual}`)
   // Mais de um tecnico com jogo e a rodada ainda nao comecou: a Sala vem antes dos botoes
@@ -277,7 +279,7 @@ export function CardRodada({ clube, liga, clubes, partidas, rodada, souCriador, 
   }
 
   return (
-    <section className="caixa-rpg space-y-3" aria-label="Próximo jogo">
+    <section ref={focoJogo} className="caixa-rpg space-y-3" aria-label="Próximo jogo">
       <h3 className="titulo-pixel flex flex-wrap items-center gap-2 text-[20px] text-ouro">
         <CalendarDays size={14} /> Rodada {Math.min(liga.rodadaAtual, Math.max(total, 1))}
         {total > 0 && (

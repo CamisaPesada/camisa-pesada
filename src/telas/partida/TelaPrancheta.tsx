@@ -11,7 +11,7 @@ import { useDadosLiga } from '../../contexto/useDadosLiga'
 import { useFichasReais } from '../../contexto/useFichasReais'
 import { useJogo } from '../../contexto/useJogo'
 import { usePrancheta } from '../../contexto/usePrancheta'
-import { NOME_PLANO, completarComABase, jogadorParaPartida, perfilDoElenco, pouparNaPrancheta, titularesDaPrancheta, type Prancheta } from '../../lib/motor/amistoso'
+import { NOME_PLANO, DISPONIVEIS_PARA_JOGAR, completarComABase, jogadorParaPartida, perfilDoElenco, pouparNaPrancheta, titularesDaPrancheta, type Prancheta } from '../../lib/motor/amistoso'
 import { ENERGIA_PARA_POUPAR } from '../../lib/motor/escalacao'
 import { NOME_FAMILIARIDADE, familiaridade } from '../../lib/motor/jogador'
 import { BALANCEAMENTO_MOTOR, forcaNaVaga, realocar } from '../../lib/motor/partida'
@@ -378,7 +378,7 @@ function Conteudo({ clube, elencoBase, avisos, semVirada }: { clube: Clube; elen
               <PainelDoJogador linha={escolhido} olheiro={clube.arquetipo === 'olheiro'} semVirada={semVirada} aoFechar={() => setSelecionado(null)} dica="Clique em outro jogador (no campinho ou na lista), ou arraste, para trocar os dois de lugar." />
             </div>
           )}
-          {cansados.length > 0 && (
+          {cansados.length > 0 ? (
             <div className="mt-2 flex flex-wrap items-center gap-2 border-2 border-ouro bg-ouro/10 px-2 py-1.5 font-texto text-[13px]" role="status">
               <BatteryLow size={16} strokeWidth={2.5} className="shrink-0 text-ouro" aria-hidden />
               <span className="min-w-0 flex-1">
@@ -396,6 +396,14 @@ function Conteudo({ clube, elencoBase, avisos, semVirada }: { clube: Clube; elen
                 </button>
               )}
             </div>
+          ) : (
+            <p className="mt-2 flex items-center gap-2 border-2 border-sombra/40 px-2 py-1 font-texto text-[12px] text-apagado" role="status">
+              <BatteryLow size={14} className="shrink-0" aria-hidden />
+              <span className="flex-1">Ninguém cansado agora (o botão Poupar cansados aparece quando um titular fica abaixo de {ENERGIA_PARA_POUPAR} de energia).</span>
+              <button type="button" className="botao-pixel fantasma !px-2 !py-1 !text-[12px]" disabled>
+                Poupar cansados
+              </button>
+            </p>
           )}
           <ListaDoElenco titulo="Titulares" linhas={linhasTitulares.map((l) => ({ ...l, energia: l.jogador.energia }))} selecionado={selecionado} aoClicar={clicar} peca={pecaDaLista} arrastando={arrasto?.id ?? null} comEnergia olheiro={clube.arquetipo === 'olheiro'} />
           <ListaDoElenco titulo="Banco" linhas={reservas.map((j) => ({ jogador: j, vaga: null, energia: j.energia }))} selecionado={selecionado} aoClicar={clicar} peca={pecaDaLista} arrastando={arrasto?.id ?? null} comEnergia olheiro={clube.arquetipo === 'olheiro'} />
@@ -420,7 +428,7 @@ function Conteudo({ clube, elencoBase, avisos, semVirada }: { clube: Clube; elen
           )}
           {daBase > 0 && (
             <p className="mt-2 flex items-start gap-1 font-texto text-[12px] text-ouro">
-              <ShieldAlert size={14} className="shrink-0" /> {daBase} Garoto{daBase === 1 ? '' : 's'} da Base (OVR 50) completa{daBase === 1 ? '' : 'm'} o elenco até o Mercado.
+              <ShieldAlert size={14} className="shrink-0" /> {daBase} Garoto{daBase === 1 ? '' : 's'} da Base (OVR 50) completa{daBase === 1 ? '' : 'm'} o elenco: {elencoBase.length < DISPONIVEIS_PARA_JOGAR ? 'faltam jogadores para os 11 e o banco' : 'falta gente disponível (lesões e suspensões)'}. Contrate no Mercado para tapar o buraco.
             </p>
           )}
         </section>

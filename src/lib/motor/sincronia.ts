@@ -55,6 +55,8 @@ export const SINCRONIA = {
    * tela, a pergunta ao banco e mais espacada (o aviso rapido do outro acorda antes).
    */
   msAdiantado: 2500,
+  /** O Auxiliar assumiu o meu time com a aba aberta: volto ao comando sozinho depois disto. */
+  msVoltarSozinho: 1500,
   /** Sinal de vida enquanto nao espera ninguem (o outro sabe que voce esta ali). */
   msSinal: 10_000,
   /** Limite de ordens de um lado no mesmo passo (protege o banco). */
