@@ -214,8 +214,7 @@ test('criar liga, importar jogadores, assumir vagas e navegar pela sede', async 
   await amiga.locator('#forja-estadio').fill('Alçapão da Bia')
   await amiga.getByRole('button', { name: /Assinar e continuar/ }).click()
   await expect(amiga.getByRole('heading', { name: '2. Forma' })).toBeVisible()
-  await amiga.getByRole('button', { name: 'Menu do clube' }).click()
-  await amiga.getByRole('menuitem', { name: 'Lobby da liga' }).click()
+  await amiga.getByRole('button', { name: 'Lobby' }).click()
   await expect(amiga.getByText('Você', { exact: true })).toBeVisible()
   await expect(amiga.getByRole('button', { name: /Continuar a Forja/ })).toBeVisible()
 

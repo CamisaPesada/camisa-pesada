@@ -876,3 +876,8 @@
 * Causa Raiz: `getByLabel` do Playwright casa por pedaco do texto e sem diferenciar maiusculas; o letreiro do Cachorro Caramelo tem aria-label "... 5 min sem a bola rolar (o relógio segue)". A seed da liga muda a cada teste, entao so quando o evento saia havia dois elementos.
 * Regra Preventiva: em teste, rotulo curto e generico (Relogio, Placar, Fechar) se busca com `{ exact: true }`. Ao escrever aria-label de letreiros e avisos, lembrar que ele tambem entra nas buscas dos testes.
 
+### [2026-12-29] - Tres e2e quebrados ao trocar o botao Lobby da Sede pelo Menu do clube
+* Sintoma: fluxo-completo, mercado e sair-da-liga ficavam 60 s esperando o botao "Menu do clube" logo depois de "Assinar e continuar" na Forja; e o copa.spec nao achava "Vale 3 pontos no grupo" no card da rodada.
+* Causa Raiz: no item 42 o Lobby da Sede foi para o Menu do clube e os testes que clicavam em "Lobby" foram trocados pelo nome, sem olhar a tela: esses tres cliques eram no botao "Lobby" da propria Forja, que nao mudou. No copa.spec, o texto do jogo passou para o ultimo passo do passo a passo (item 34) e o teste nao foi atualizado porque a bateria inteira de e2e so rodou no fechamento.
+* Regra Preventiva: ao trocar um botao por outro, procurar os testes pelo nome E conferir em que tela cada clique acontece (a linha de cima do teste diz). Mudou um card que outros testes leem: rodar todos os e2e que tocam nele antes de seguir, nao so no fim do pacote.
+

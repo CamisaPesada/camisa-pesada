@@ -175,7 +175,7 @@ function CardResultadoDaRodada({ resumo, clube, clubes, aoSeguir }: { resumo: Re
         <div className="flex flex-col gap-1 border-2 border-borda p-2">
           <span className="font-texto text-[12px] font-extrabold text-apagado">Na tabela</span>
           <span className="flex items-center gap-1 font-titulo text-[20px] leading-none">
-            {posAgora ? `${posAgora}º` : '—'}
+            {posAgora ? <>{posAgora}<span className="font-texto text-[13px] font-extrabold">º lugar</span></> : '—'}
             {subiu > 0 && (
               <span className="subir-numero flex items-center font-texto text-[13px] font-extrabold text-gramado">
                 <ArrowUp size={14} strokeWidth={3} /> {subiu}

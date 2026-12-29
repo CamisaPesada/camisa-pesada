@@ -1,5 +1,5 @@
 import { expect, test, type Page } from '@playwright/test'
-import { dispensarDicas, entrar, forjarRapido, passoDoJogo, vigiarErros } from './ajudantes'
+import { dispensarDicas, entrar, forjarRapido, irAoPronto, passoDoJogo, vigiarErros } from './ajudantes'
 
 const PASTA = process.env.CAPTURAS_COPA
 
@@ -56,6 +56,7 @@ test('copa relâmpago: 3 modos, copa de 8, grupos, mata-mata e campeão', async 
   await expect(page.getByRole('tab', { name: '3. Copa' })).toBeVisible()
   await expect(page.getByRole('tab', { name: /Estádio & Caixa/ })).toHaveCount(0)
   const card = page.getByRole('region', { name: 'Próximo jogo' })
+  await irAoPronto(card)
   await expect(card).toContainText('Vale 3 pontos no grupo')
   await page.getByRole('tab', { name: '3. Copa' }).click()
   await expect(page.getByText('Grupo A', { exact: true })).toBeVisible()
