@@ -15,7 +15,7 @@ import { calendarioDaTemporada } from '../lib/temporada/calendario'
 import { jogosDaProximaFaseCopa, jogosDosGrupos, podioDaCopa, sortearGrupos } from '../lib/copa'
 import { divisaoConcluida, jogosDaProximaFase, penaltisDoRegistro, resultadoDaDivisao, trocasDaVirada, type JogoDeFase, type ResultadoDaDivisao } from '../lib/temporada/fases'
 import { ESPERA_SALA_MS, ESPERA_SEM_QUEM_FALTA_MS, MORAL_NORMAL, MSG_SALA, MSG_TEMPORADA, moralDepoisDoJogo, resultadoValido } from '../lib/temporada/rodada'
-import { aplicarCondicaoDaRodada, CONDICAO_INICIAL, condicaoValida } from '../lib/temporada/condicao'
+import { aplicarCondicaoDaRodada, CONDICAO_DA_VIRADA, condicaoValida } from '../lib/temporada/condicao'
 import { negociacaoDepoisDaRodada } from './mercadoAbertoLocal'
 import { castigoSerieD, iaAposenta, jogadorDepoisDaVirada, jovensDaBaseIA, podeAposentar, REGRAS_VIRADA } from '../lib/temporada/virada'
 import { contratoDaBase } from '../lib/mercadoAberto'
@@ -643,7 +643,7 @@ export function virarTemporada(base: BaseTemporadaLocal, ligaId: string, uid: st
     const jogos = j.clubeId && porId.get(j.clubeId)?.donoId ? (j.jogosTemporada ?? 0) : null
     const jogosNaTemporada = j.jogosTemporada ?? 0
     const reputacaoAntes = j.reputacao ?? reputacaoPeloOvr(j.overall)
-    Object.assign(j, jogadorDepoisDaVirada(j, sorteioDaEvolucao(liga.seed, liga.temporadaAtual, j.id), jogos), CONDICAO_INICIAL)
+    Object.assign(j, jogadorDepoisDaVirada(j, sorteioDaEvolucao(liga.seed, liga.temporadaAtual, j.id), jogos), CONDICAO_DA_VIRADA)
     // Reputacao anda com o desempenho (lib/precoJogador; o banco faz o mesmo em virar_temporada)
     j.reputacao = reputacaoNaVirada({ reputacao: reputacaoAntes, overall: j.overall, idade: j.idade, jogos: jogosNaTemporada })
     j.jogosTemporada = 0

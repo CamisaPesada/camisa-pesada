@@ -374,6 +374,9 @@ export interface JogadorImportado {
   overall: number
 }
 
+/** Amarelos acumulados e jogos de suspensao por copa da Carreira (chave = CB, LIB, SUL, REC ou MUN). */
+export type CartoesCopas = Partial<Record<string, { amarelos: number; suspenso: number }>>
+
 /** Jogador pronto para gravar no banco (tracos/idade/precos ja sorteados). */
 export interface NovoJogador extends JogadorImportado {
   potencial: number
@@ -405,6 +408,8 @@ export interface Jogador extends NovoJogador {
   lesaoRodadas?: number
   suspensoRodadas?: number
   amarelosAcumulados?: number
+  /** Cartoes de cada copa da Carreira (item 41; os de cima sao os das Series). Ausente = nenhum. */
+  cartoesCopas?: CartoesCopas
   /** Ultima temporada do contrato (lib/contratos; null = sem prazo: clube da IA, livre, Copa ou liga antiga). */
   contratoAte?: number | null
   /** Temporada em que o contrato foi renovado (ou chegou pela multa): protegido da multa rescisoria nela. */

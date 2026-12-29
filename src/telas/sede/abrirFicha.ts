@@ -2,8 +2,11 @@
 // e os nomes dos clubes aparecem sem botao.
 import { createContext, useContext } from 'react'
 
-export const ContextoAbrirFicha = createContext<((clubeId: string) => void) | null>(null)
+/** Abre a ficha do clube; com `jogadorId`, ja na ficha daquele jogador. */
+export type AbrirFicha = (clubeId: string, jogadorId?: string) => void
 
-export function useAbrirFicha(): ((clubeId: string) => void) | null {
+export const ContextoAbrirFicha = createContext<AbrirFicha | null>(null)
+
+export function useAbrirFicha(): AbrirFicha | null {
   return useContext(ContextoAbrirFicha)
 }

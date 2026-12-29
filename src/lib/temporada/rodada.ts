@@ -15,7 +15,7 @@ import { jogoRapido } from '../motor/rapido'
 import type { Comando, ContextoPartida, JogadorPartida, Lado, ResultadoPartida, TimePartida } from '../motor/tipos'
 import { criarRng, hashSeed } from '../prng'
 import { JOGOS_MANTO_SAGRADO, JOGOS_PRESSAO_ARQUIBANCADA, MORAL_MANTO_SAGRADO, MORAL_PRESSAO_ARQUIBANCADA, SEM_SITUACAO, decisaoDoJogo, importanciaDoJogo, situacaoAntesDoJogo, tabelaPontosCorridos, type SituacaoAntesDoJogo } from './fases'
-import type { Arquetipo, Clube, Divisao, GolDaPartida, Partida, ResultadoParaGravar } from '../../tipos/dominio'
+import type { Arquetipo, Clube, Divisao, DivisaoDoJogo, GolDaPartida, Partida, ResultadoParaGravar } from '../../tipos/dominio'
 import { campoNeutro } from '../competicoes'
 import type { LinhaClassificacao } from './classificacao'
 import { condicaoDoMotor, condicaoDoRapido } from './condicao'
@@ -353,14 +353,14 @@ export function pranchetaDoClube(c: Clube): Prancheta | null {
 export function resultadosDaIA(
   jogos: readonly Partida[],
   clube: (id: string) => Clube | undefined,
-  elenco: (clubeId: string) => readonly JogadorPartida[],
+  elenco: (clubeId: string, competicao?: DivisaoDoJogo) => readonly JogadorPartida[],
   todas: readonly Partida[] = jogos,
 ): Array<{ partidaId: string; resultado: ResultadoParaGravar }> {
   return jogos.flatMap((p) => {
     const m = clube(p.mandanteId)
     const v = clube(p.visitanteId)
     if (!m || !v) return []
-    return [{ partidaId: p.id, resultado: jogarIAxIA(p, m, v, [elenco(m.id), elenco(v.id)], decisaoDoJogo(p, todas)) }]
+    return [{ partidaId: p.id, resultado: jogarIAxIA(p, m, v, [elenco(m.id, p.divisao), elenco(v.id, p.divisao)], decisaoDoJogo(p, todas)) }]
   })
 }
 
@@ -368,14 +368,14 @@ export function resultadosDaIA(
 export function jogoPelaPranchetaDe(
   p: Partida,
   clube: (id: string) => Clube | undefined,
-  elenco: (clubeId: string) => readonly JogadorPartida[],
+  elenco: (clubeId: string, competicao?: DivisaoDoJogo) => readonly JogadorPartida[],
   todas: readonly Partida[] = [p],
   preJogo: ExtrasDoPreJogo | null = null,
 ): ResultadoParaGravar | null {
   const m = clube(p.mandanteId)
   const v = clube(p.visitanteId)
   if (!m || !v) return null
-  return jogarPelaPrancheta(p, [m, v], [elenco(m.id), elenco(v.id)], [pranchetaDoClube(m), pranchetaDoClube(v)], decisaoDoJogo(p, todas), preJogo, situacaoAntesDoJogo(p, todas))
+  return jogarPelaPrancheta(p, [m, v], [elenco(m.id, p.divisao), elenco(v.id, p.divisao)], [pranchetaDoClube(m), pranchetaDoClube(v)], decisaoDoJogo(p, todas), preJogo, situacaoAntesDoJogo(p, todas))
 }
 
 // ---------------------------------------------------------------- tabela

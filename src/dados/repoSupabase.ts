@@ -17,6 +17,7 @@ import { novaSeedAleatoria } from '../lib/prng'
 import type {
   TipoNegocio,
   Arquetipo,
+  CartoesCopas,
   Clube,
   DadosIdentidade,
   DadosVaga,
@@ -184,6 +185,7 @@ interface LinhaJogador {
   vai_aposentar?: boolean | null
   energia?: number | null
   lesao_rodadas?: number | null
+  cartoes_copas?: CartoesCopas | null
   suspenso_rodadas?: number | null
   cartoes_amarelos?: number | null
   protegido_temporada?: number | null
@@ -418,6 +420,7 @@ function jogadorDoBanco(j: LinhaJogador): Jogador {
     lesaoRodadas: j.lesao_rodadas ?? 0,
     suspensoRodadas: j.suspenso_rodadas ?? 0,
     amarelosAcumulados: j.cartoes_amarelos ?? 0,
+    cartoesCopas: j.cartoes_copas ?? {},
     protegidoTemporada: j.protegido_temporada ?? null,
     contratoAte: j.contrato_ate ?? null,
     rodadasLivre: j.rodadas_livre ?? 0,

@@ -9,12 +9,17 @@
 //    rodada antes. Cada rodada que passa tira 1.
 //  * Suspensao: 3 amarelos acumulados = 1 jogo fora; vermelho = 1 jogo fora (os amarelos do jogo
 //    do vermelho nao contam). A suspensao so diminui nas rodadas em que o clube joga.
+//  * Cartoes por competicao (item 41 do teste dos amigos, 2026-12-29): os contadores de sempre
+//    (`suspensoRodadas`, `amarelosAcumulados`) sao os das Series; cada copa da Carreira (CB, LIB, SUL,
+//    REC, MUN) tem os proprios em `cartoesCopas`. O amarelo da Copa do Brasil nao suspende na Serie e
+//    a suspensao de uma competicao so e cumprida nos jogos dela. Liga sem copas: igual a antes.
 //  * Virada de temporada: energia cheia, lesoes curadas, cartoes e suspensoes zerados.
 // O banco repete a MESMA conta em `condicao_depois_da_rodada` (supabase_schema.sql, secao 11k).
 import { jogosNoClubeAtual } from '../tracos'
 import type { ResultadoRapido } from '../motor/rapido'
 import type { JogadorPartida, ResultadoPartida } from '../motor/tipos'
-import type { Arquetipo, Clube, Jogador, Partida } from '../../tipos/dominio'
+import { ehCompeticaoCopa } from '../competicoes'
+import type { Arquetipo, CartoesCopas, Clube, DivisaoDoJogo, Jogador, Partida } from '../../tipos/dominio'
 
 export const REGRAS_CONDICAO = {
   /** Energia recuperada entre as rodadas por nivel do CT & DM (indice = nivel). */
@@ -47,6 +52,8 @@ export interface CondicaoJogador {
 }
 
 export const CONDICAO_INICIAL: CondicaoJogador = { energia: 100, lesaoRodadas: 0, suspensoRodadas: 0, amarelosAcumulados: 0 }
+/** O que a virada de temporada poe em todo jogador (os cartoes das copas tambem zeram). */
+export const CONDICAO_DA_VIRADA = { ...CONDICAO_INICIAL, cartoesCopas: {} as CartoesCopas }
 
 export function condicaoDe(j: Partial<Pick<Jogador, 'energia' | 'lesaoRodadas' | 'suspensoRodadas' | 'amarelosAcumulados'>>): CondicaoJogador {
   return {
@@ -55,6 +62,20 @@ export function condicaoDe(j: Partial<Pick<Jogador, 'energia' | 'lesaoRodadas' |
     suspensoRodadas: j.suspensoRodadas ?? 0,
     amarelosAcumulados: j.amarelosAcumulados ?? 0,
   }
+}
+
+/**
+ * A condicao do jogador para um jogo da competicao: nas copas, os cartoes e a suspensao daquela copa;
+ * nas Series (ou sem competicao), os de sempre. Energia e lesao valem em todas.
+ */
+export function condicaoNaCompeticao(
+  j: Partial<Pick<Jogador, 'energia' | 'lesaoRodadas' | 'suspensoRodadas' | 'amarelosAcumulados' | 'cartoesCopas'>>,
+  competicao: DivisaoDoJogo | null | undefined,
+): CondicaoJogador {
+  const c = condicaoDe(j)
+  if (!ehCompeticaoCopa(competicao)) return c
+  const daCopa = j.cartoesCopas?.[competicao]
+  return { ...c, suspensoRodadas: daCopa?.suspenso ?? 0, amarelosAcumulados: daCopa?.amarelos ?? 0 }
 }
 
 export function disponivelParaJogo(c: CondicaoJogador): boolean {
@@ -127,17 +148,30 @@ export function condicaoDepoisDaRodada(atual: CondicaoJogador, noJogo: CondicaoN
   const base = noJogo ? noJogo.energia : atual.energia
   const energia = limitar(base + (REGRAS_CONDICAO.recuperacaoPorCT[ct] ?? REGRAS_CONDICAO.recuperacaoPorCT[1]), 0, 100)
   const lesaoRodadas = noJogo && noJogo.lesao > 0 ? rodadasDeLesao(noJogo.lesao, ct, arquetipo) : Math.max(0, atual.lesaoRodadas - 1)
-  let suspensoRodadas = clubeJogou && !noJogo ? Math.max(0, atual.suspensoRodadas - 1) : atual.suspensoRodadas
-  let amarelosAcumulados = atual.amarelosAcumulados
-  if (noJogo?.vermelho) suspensoRodadas += REGRAS_CONDICAO.jogosPorVermelho
+  const cartoes = cartoesDepoisDoJogo({ suspenso: atual.suspensoRodadas, amarelos: atual.amarelosAcumulados }, noJogo, clubeJogou)
+  return { energia, lesaoRodadas, suspensoRodadas: cartoes.suspenso, amarelosAcumulados: cartoes.amarelos }
+}
+
+/**
+ * Os cartoes de UMA competicao depois da rodada: a suspensao diminui quando o clube jogou por ela e o
+ * jogador ficou fora; 3 amarelos ou 1 vermelho no jogo dela somam 1 jogo de suspensao.
+ */
+export function cartoesDepoisDoJogo(
+  atual: { suspenso: number; amarelos: number },
+  noJogo: Pick<CondicaoNoJogo, 'amarelos' | 'vermelho'> | null,
+  clubeJogou: boolean,
+): { suspenso: number; amarelos: number } {
+  let suspenso = clubeJogou && !noJogo ? Math.max(0, atual.suspenso - 1) : atual.suspenso
+  let amarelos = atual.amarelos
+  if (noJogo?.vermelho) suspenso += REGRAS_CONDICAO.jogosPorVermelho
   else if (noJogo && noJogo.amarelos > 0) {
-    amarelosAcumulados += noJogo.amarelos
-    if (amarelosAcumulados >= REGRAS_CONDICAO.amarelosParaSuspensao) {
-      suspensoRodadas += 1
-      amarelosAcumulados -= REGRAS_CONDICAO.amarelosParaSuspensao
+    amarelos += noJogo.amarelos
+    if (amarelos >= REGRAS_CONDICAO.amarelosParaSuspensao) {
+      suspenso += 1
+      amarelos -= REGRAS_CONDICAO.amarelosParaSuspensao
     }
   }
-  return { energia, lesaoRodadas, suspensoRodadas, amarelosAcumulados }
+  return { suspenso, amarelos }
 }
 
 /** Por que o jogador esta fora (para a Prancheta e a Sede), ou null se pode jogar. */
@@ -151,9 +185,12 @@ export function motivoFora(c: CondicaoJogador): string | null {
 export function aplicarCondicaoDaRodada(
   jogadores: Jogador[],
   clubes: ReadonlyArray<Pick<Clube, 'id' | 'estadio' | 'arquetipo'>>,
-  partidasDaRodada: ReadonlyArray<Pick<Partida, 'mandanteId' | 'visitanteId'> & { condicao?: CondicaoNoJogo[] }>,
+  partidasDaRodada: ReadonlyArray<Pick<Partida, 'mandanteId' | 'visitanteId'> & { divisao?: DivisaoDoJogo; condicao?: CondicaoNoJogo[] }>,
 ): void {
-  const jogaram = new Set(partidasDaRodada.flatMap((p) => [p.mandanteId, p.visitanteId]))
+  // Competicao em que cada clube jogou na rodada (um jogo por clube): Serie ou a copa
+  const competicaoDe = new Map<string, DivisaoDoJogo | undefined>()
+  for (const p of partidasDaRodada) for (const id of [p.mandanteId, p.visitanteId]) competicaoDe.set(id, p.divisao)
+  const jogaram = new Set(competicaoDe.keys())
   const noJogo = new Map<string, CondicaoNoJogo>()
   const jogadorPorId = new Map(jogadores.map((x) => [x.id, x]))
   for (const p of partidasDaRodada) {
@@ -169,7 +206,16 @@ export function aplicarCondicaoDaRodada(
     const clube = j.clubeId ? porId.get(j.clubeId) : undefined
     if (!clube) continue
     const doJogo = noJogo.get(j.id) ?? null
-    Object.assign(j, condicaoDepoisDaRodada(condicaoDe(j), doJogo, jogaram.has(clube.id), clube.estadio.ct, clube.arquetipo))
+    const copa = jogaram.has(clube.id) ? competicaoDe.get(clube.id) : undefined
+    if (ehCompeticaoCopa(copa)) {
+      // Jogo de copa: energia e lesao como sempre; os cartoes vao so para a conta daquela copa
+      const semCartoes = doJogo ? { ...doJogo, amarelos: 0, vermelho: false } : null
+      Object.assign(j, condicaoDepoisDaRodada(condicaoDe(j), semCartoes, false, clube.estadio.ct, clube.arquetipo))
+      const antes = j.cartoesCopas?.[copa] ?? { suspenso: 0, amarelos: 0 }
+      j.cartoesCopas = { ...j.cartoesCopas, [copa]: cartoesDepoisDoJogo(antes, doJogo, true) }
+    } else {
+      Object.assign(j, condicaoDepoisDaRodada(condicaoDe(j), doJogo, jogaram.has(clube.id), clube.estadio.ct, clube.arquetipo))
+    }
     // Entrou em campo: +1 jogo pelo clube (com 3 o tecnico descobre os tracos; a contagem e do clube atual)
     if (doJogo) {
       j.jogosNoClube = jogosNoClubeAtual(j) + 1

@@ -135,7 +135,7 @@ export function PainelPreJogo({ partida, clube, rival, gratis = false, finalNeut
   // Filtrado uma vez por lista (o card redesenha a cada segundo com o relogio da Sala da Rodada)
   const elenco = useMemo(() => jogadores.filter((j) => j.clubeId === clube.id), [jogadores, clube.id])
   const elencoRival = useMemo(() => jogadores.filter((j) => j.clubeId === rival.id), [jogadores, rival.id])
-  const escalacao = useEscalacaoDoJogo(clube, elenco, elencoRival, rival.id, fichas)
+  const escalacao = useEscalacaoDoJogo(clube, elenco, elencoRival, rival.id, fichas, partida.divisao)
   // Passos "so de olhar" (Escalacao e Plano) ganham o check quando o tecnico passa por eles (fica na aba)
   const chaveVistos = `camisa:passos-vistos:${partida.id}`
   const [vistos, setVistos] = useState<ReadonlySet<string>>(() => {

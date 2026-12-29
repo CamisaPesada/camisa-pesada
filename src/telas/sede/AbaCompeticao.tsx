@@ -20,7 +20,7 @@ import {
 } from '../../lib/competicoes'
 import { NOME_ESTADIO_ESPECIAL } from '../../lib/estadio/clubesReais'
 import { formatarDinheiro } from '../../lib/formatacao'
-import type { Clube, CompeticaoCopa, FasePartida, LigaResumo, Partida, Trofeu } from '../../tipos/dominio'
+import type { Clube, CompeticaoCopa, FasePartida, Jogador, LigaResumo, Partida, Trofeu } from '../../tipos/dominio'
 import { CaixaJogoUnico, TabelaGrupoCopa } from './AbaCopa'
 import { Artilharia, ResultadosDaRodada } from './AbaLigaMapa'
 
@@ -55,6 +55,8 @@ interface Props {
   clubes: readonly Clube[]
   partidas: readonly Partida[]
   trofeus: readonly Trofeu[]
+  /** Elencos para as assistencias e os cartoes da copa (item 41). */
+  jogadores?: readonly Jogador[]
 }
 
 const corDoClube = (c: Clube, meuId: string) => (c.id === meuId ? 'font-bold text-ouro' : c.donoId ? 'text-celeste' : '')
@@ -103,7 +105,7 @@ function FaseEmLista({ fase, jogos, porId, meuId }: { fase: FasePartida; jogos: 
   )
 }
 
-export function AbaCompeticao({ copa, clube, liga, clubes, partidas, trofeus }: Props) {
+export function AbaCompeticao({ copa, clube, liga, clubes, partidas, trofeus, jogadores }: Props) {
   const porId: PorId = new Map(clubes.map((c) => [c.id, c]))
   const jogos = partidas.filter((p) => p.divisao === copa)
   const dinheiro = DINHEIRO_DAS_COPAS[copa]
@@ -188,7 +190,7 @@ export function AbaCompeticao({ copa, clube, liga, clubes, partidas, trofeus }: 
           </section>
           <div className="grid gap-5 lg:grid-cols-2">
             <ResultadosDaRodada key={copa} divisao={copa} partidas={partidas} porId={porId} rodadaAtual={liga.rodadaAtual} meuId={clube.id} />
-            <Artilharia divisao={copa} partidas={partidas} porId={porId} />
+            <Artilharia divisao={copa} partidas={partidas} porId={porId} jogadores={jogadores} />
           </div>
         </>
       )}

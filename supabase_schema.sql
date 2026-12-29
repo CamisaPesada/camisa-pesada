@@ -495,6 +495,9 @@ alter table public.jogadores drop column if exists noticia;
 alter table public.jogadores add column if not exists reputacao smallint;
 alter table public.jogadores add column if not exists vitrine smallint;
 alter table public.jogadores add column if not exists momento smallint not null default 100;
+-- Cartoes por competicao (item 41 do teste dos amigos, 2026-12-29): cartoes_amarelos e suspenso_rodadas
+-- sao os das Series; cada copa da Carreira guarda os seus aqui ({"CB":{"amarelos":2,"suspenso":0},...}).
+alter table public.jogadores add column if not exists cartoes_copas jsonb not null default '{}'::jsonb;
 -- Vitrine da 1a versao (92, 97) vira preco antigo ate a proxima virada (so existia no banco de TESTE)
 update public.jogadores set vitrine = null where vitrine is not null and vitrine not in (90, 95, 100, 110);
 alter table public.jogadores add constraint jogadores_fatores_preco_validos check (
@@ -3199,8 +3202,11 @@ begin
       as c(id text, energia integer, amarelos integer, vermelho boolean, lesao integer)
     join public.jogadores j on j.id::text = c.id and j.liga_id = p_liga and j.clube_id in (p.mandante_id, p.visitante_id)
   ),
+  -- Competicao em que cada clube jogou na rodada (um jogo por clube): Serie ou a copa (item 41)
   jogaram as (
-    select mandante_id as clube_id from jogos union select visitante_id from jogos
+    select distinct on (clube_id) clube_id, divisao from (
+      select mandante_id as clube_id, divisao from jogos union all select visitante_id, divisao from jogos
+    ) x order by clube_id, divisao
   ),
   conta as (
     select j.id,
@@ -3211,20 +3217,40 @@ begin
             - case when cl.arquetipo = 'paizao' and greatest(1, n.lesao - (array[0, 0, 1, 1, 2])[least(5, greatest(1, cl.estadio_ct))]) <= 2 then 1 else 0 end)
         else greatest(0, j.lesao_rodadas - 1)
       end as lesao,
-      (case when n.jogador_id is null and exists (select 1 from jogaram g where g.clube_id = j.clube_id)
-            then greatest(0, j.suspenso_rodadas - 1) else j.suspenso_rodadas end)
-        + case when coalesce(n.vermelho, false) then 1
-               when coalesce(n.amarelos, 0) > 0 and j.cartoes_amarelos + n.amarelos >= 3 then 1 else 0 end as suspenso,
-      case when coalesce(n.vermelho, false) or coalesce(n.amarelos, 0) = 0 then j.cartoes_amarelos
+      -- Series: os contadores de sempre (jogo de copa nao mexe neles)
+      case when k.de_copa then j.suspenso_rodadas else
+        (case when n.jogador_id is null and g.clube_id is not null
+              then greatest(0, j.suspenso_rodadas - 1) else j.suspenso_rodadas end)
+          + case when coalesce(n.vermelho, false) then 1
+                 when coalesce(n.amarelos, 0) > 0 and j.cartoes_amarelos + n.amarelos >= 3 then 1 else 0 end
+      end as suspenso,
+      case when k.de_copa then j.cartoes_amarelos
+           when coalesce(n.vermelho, false) or coalesce(n.amarelos, 0) = 0 then j.cartoes_amarelos
            when j.cartoes_amarelos + n.amarelos >= 3 then j.cartoes_amarelos + n.amarelos - 3
            else j.cartoes_amarelos + n.amarelos end as amarelos,
+      -- Copa: a mesma conta, so na chave daquela copa
+      case when not k.de_copa then j.cartoes_copas else
+        jsonb_set(coalesce(j.cartoes_copas, '{}'::jsonb), array[g.divisao], jsonb_build_object(
+          'amarelos', case when coalesce(n.vermelho, false) or coalesce(n.amarelos, 0) = 0 then k.ca
+                           when k.ca + n.amarelos >= 3 then k.ca + n.amarelos - 3
+                           else k.ca + n.amarelos end,
+          'suspenso', (case when n.jogador_id is null then greatest(0, k.cs - 1) else k.cs end)
+            + case when coalesce(n.vermelho, false) then 1
+                   when coalesce(n.amarelos, 0) > 0 and k.ca + n.amarelos >= 3 then 1 else 0 end))
+      end as copas,
       n.jogador_id is not null as entrou
     from public.jogadores j
     join public.clubes cl on cl.id = j.clube_id
     left join no_jogo n on n.jogador_id = j.id
+    left join jogaram g on g.clube_id = j.clube_id
+    cross join lateral (select
+      coalesce(g.divisao in ('CB', 'LIB', 'SUL', 'REC', 'MUN'), false) as de_copa,
+      coalesce((j.cartoes_copas -> g.divisao ->> 'amarelos')::integer, 0) as ca,
+      coalesce((j.cartoes_copas -> g.divisao ->> 'suspenso')::integer, 0) as cs) k
     where j.liga_id = p_liga
   )
   update public.jogadores j set energia = c.energia, lesao_rodadas = c.lesao, suspenso_rodadas = c.suspenso, cartoes_amarelos = c.amarelos,
+    cartoes_copas = c.copas,
     jogos_no_clube = j.jogos_no_clube + case when c.entrou then 1 else 0 end,
     jogos_temporada = j.jogos_temporada + case when c.entrou then 1 else 0 end
   from conta c where c.id = j.id;
@@ -4131,7 +4157,8 @@ begin
     energia = 100,
     lesao_rodadas = 0,
     suspenso_rodadas = 0,
-    cartoes_amarelos = 0
+    cartoes_amarelos = 0,
+    cartoes_copas = '{}'::jsonb
   from novo n where n.id = j.id;
 
   -- Acesso e rebaixamento: quem cai troca de divisao e de vaga com quem sobe

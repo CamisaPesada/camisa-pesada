@@ -30,7 +30,7 @@ import { dominioDoPlano, lerTreino, pontosDoTreino, type TreinoTatico } from '..
 import { navegar } from '../../lib/rota'
 import { COR_FAMILIARIDADE, nomeCurto } from '../../lib/campinho'
 import { som } from '../../lib/som'
-import { condicaoDe, motivoFora, REGRAS_CONDICAO } from '../../lib/temporada/condicao'
+import { condicaoNaCompeticao, motivoFora, REGRAS_CONDICAO } from '../../lib/temporada/condicao'
 import { NOME_POSICAO, type Clube } from '../../tipos/dominio'
 import { PosicaoComLado, SeloLado } from '../../componentes/SeloLado'
 import { useArrastar, type PropsPeca } from '../../contexto/useArrastar'
@@ -534,6 +534,8 @@ export function TelaPrancheta({ ligaId }: { ligaId: string }) {
   const clube = clubes.find((c) => perfil && c.donoId === perfil.id) ?? null
   const emTemporada = liga?.status === 'temporada'
   const { partidas } = usePartidas(ligaId, emTemporada && liga ? liga.temporadaAtual : null)
+  // Competicao do proximo jogo: a suspensao e os pendurados sao os dela (item 41)
+  const competicao = useMemo(() => (clube && emTemporada ? proximoJogo(partidas, clube.id)?.divisao : undefined), [clube, emTemporada, partidas])
   const rival = useMemo<RivalDaPrancheta | null>(() => {
     if (!clube || !fichas || !emTemporada) return null
     const jogo = proximoJogo(partidas, clube.id)
@@ -542,11 +544,11 @@ export function TelaPrancheta({ ligaId }: { ligaId: string }) {
     const doRival = jogadores.filter((j) => j.clubeId === rivalId)
     const sigla = clubes.find((c) => c.id === rivalId)?.sigla
     if (!sigla || doRival.length === 0) return null
-    return { partidaId: jogo.id, sigla, forca: forcaEstimadaDoRival(rivalId, doRival.map((j) => jogadorParaPartida(j, fichas, 'oficial'))) }
+    return { partidaId: jogo.id, sigla, forca: forcaEstimadaDoRival(rivalId, doRival.map((j) => jogadorParaPartida(j, fichas, 'oficial', jogo.divisao))) }
   }, [clube, fichas, emTemporada, partidas, jogadores, clubes])
   const elenco = useMemo(
-    () => (clube && fichas ? jogadores.filter((j) => j.clubeId === clube.id).map((j) => jogadorParaPartida(j, fichas, 'oficial')) : []),
-    [clube, fichas, jogadores],
+    () => (clube && fichas ? jogadores.filter((j) => j.clubeId === clube.id).map((j) => jogadorParaPartida(j, fichas, 'oficial', competicao)) : []),
+    [clube, fichas, jogadores, competicao],
   )
   const avisos = useMemo<AvisoCondicao[]>(
     () =>
@@ -554,7 +556,7 @@ export function TelaPrancheta({ ligaId }: { ligaId: string }) {
         ? jogadores
             .filter((j) => j.clubeId === clube.id)
             .flatMap((j) => {
-              const c = condicaoDe(j)
+              const c = condicaoNaCompeticao(j, competicao)
               const motivo = motivoFora(c)
               if (motivo) return [{ id: j.id, nome: j.nome, posicao: j.posicao, realId: j.realId, texto: motivo, fora: true }]
               if (c.amarelosAcumulados === REGRAS_CONDICAO.amarelosParaSuspensao - 1) return [{ id: j.id, nome: j.nome, posicao: j.posicao, realId: j.realId, texto: 'Pendurado: o próximo amarelo suspende', fora: false }]
@@ -562,7 +564,7 @@ export function TelaPrancheta({ ligaId }: { ligaId: string }) {
             })
             .sort((a, b) => Number(b.fora) - Number(a.fora))
         : [],
-    [clube, jogadores],
+    [clube, jogadores, competicao],
   )
   if (carregando || (!fichas && !erroFichas)) return <Carregando texto="Abrindo a prancheta" />
   if (erro || erroFichas || !liga || !clube) {

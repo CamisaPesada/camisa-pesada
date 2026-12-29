@@ -1,6 +1,6 @@
 // Amistoso (jogo-treino) e Prancheta: liga os dados da liga (clubes, jogadores, fichas) ao motor.
 // Regras puras e deterministicas; a tela so carrega as fichas e guarda a prancheta no navegador.
-import { POSICOES, type Clube, type Jogador, type Posicao, type Uniforme } from '../../tipos/dominio'
+import { POSICOES, type Clube, type DivisaoDoJogo, type Jogador, type Posicao, type Uniforme } from '../../tipos/dominio'
 import { MINIMO_POSICAO } from '../mercado'
 import type { FichaAtributos } from '../atributos'
 import { regiaoDaUf } from '../cidades'
@@ -12,7 +12,7 @@ import { fichaEvoluida, fichaSintetica } from './jogador'
 import { TATICA_PADRAO, lerTatica, type Tatica } from './tatica'
 import { lerTreino } from './planoDeJogo'
 import { uniformesParecidos } from '../uniforme'
-import { condicaoDe, disponivelParaJogo } from '../temporada/condicao'
+import { condicaoDe, condicaoNaCompeticao, disponivelParaJogo } from '../temporada/condicao'
 import { jogosNoClubeAtual } from '../tracos'
 import { entrosamentoEmCampo } from '../temporada/entrosamento'
 import { AUXILIAR_PADRAO, type Auxiliar, type Batedores, type ContextoPartida, type JogadorPartida, type RegraTroca, type TimePartida } from './tipos'
@@ -81,13 +81,14 @@ export function lerPrancheta(valor: unknown): Prancheta {
 /**
  * Jogador pronto para o motor. Jogo oficial: com a energia de agora e fora se lesionado ou suspenso.
  * Amistoso: energia cheia e so os lesionados ficam fora (suspensao nao vale em amistoso).
+ * `competicao`: a suspensao que vale e a daquela competicao (Series ou a copa; item 41).
  */
-export function jogadorParaPartida(j: Jogador, fichasReais: ReadonlyMap<string, FichaAtributos>, jogo: 'oficial' | 'amistoso' = 'amistoso'): JogadorDisponivel {
+export function jogadorParaPartida(j: Jogador, fichasReais: ReadonlyMap<string, FichaAtributos>, jogo: 'oficial' | 'amistoso' = 'amistoso', competicao?: DivisaoDoJogo): JogadorDisponivel {
   const real = j.realId ? fichasReais.get(j.realId) : undefined
   // Real: a ficha congelada, andando o que o OVR mudou nas viradas de temporada
   const ficha = real ? fichaEvoluida(real, j.posicao, j.overall) : fichaSintetica(j.id, j.posicao, j.overall)
-  const c = condicaoDe(j)
   const oficial = jogo === 'oficial'
+  const c = oficial ? condicaoNaCompeticao(j, competicao) : condicaoDe(j)
   const indisponivel = oficial ? !disponivelParaJogo(c) : c.lesaoRodadas > 0
   return { id: j.id, nome: j.nome, posicao: j.posicao, ficha, tracos: j.tracos, energia: oficial ? c.energia : 100, realId: j.realId, jogosNoClube: jogosNoClubeAtual(j), idade: j.idade, jogosTemporada: j.jogosTemporada ?? 0, ...(indisponivel ? { indisponivel } : {}) }
 }

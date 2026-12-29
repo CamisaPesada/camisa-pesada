@@ -85,7 +85,7 @@ function JogoOficialMontado({ partida, todas, clubes, meu, jogadores, fichas, ex
   const [entrada, setEntrada] = useState<{ ok: RespostaAoVivo } | { erro: string } | null>(null)
   const [tentativa, setTentativa] = useState(0)
   const [montado] = useState(() => {
-    const elenco = (c: Clube) => jogadores.filter((j) => j.clubeId === c.id).map((j) => jogadorParaPartida(j, fichas, 'oficial'))
+    const elenco = (c: Clube) => jogadores.filter((j) => j.clubeId === c.id).map((j) => jogadorParaPartida(j, fichas, 'oficial', partida.divisao))
     // Contra a IA: a Prancheta do apito fica congelada para o jogo refeito depois de fechar a aba
     let local: Storage | null = null
     try {
