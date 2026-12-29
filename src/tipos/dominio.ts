@@ -132,6 +132,8 @@ export interface Liga {
   copas?: boolean
   /** Economia da liga (ligas.config.economia; economiaDaLiga em lib/financas.ts): 2 nas ligas novas, 1 (ou ausente) nas antigas. */
   economia?: VersaoEconomia
+  /** Ritmo do Mercado (ligas.config.mercado; item 29): sem o campo = Normal. */
+  ritmoMercado?: RitmoMercado
   status: StatusLiga
   temporadaAtual: number
   rodadaAtual: number
@@ -188,6 +190,8 @@ export interface LancamentoExtrato {
 
 /** Versao das contas da liga: 1 = ligas criadas ate 2026-12-29; 2 = ligas novas (Grupo 3 do teste dos amigos). */
 export type VersaoEconomia = 1 | 2
+/** Ritmo do Mercado (item 29; tempos em RITMOS_MERCADO de lib/mercado.ts). */
+export type RitmoMercado = 'rapido' | 'normal' | 'calmo'
 
 /** Preco do ingresso escolhido na aba Estadio (item 26 do teste dos amigos; coluna clubes.ingresso). */
 export type PrecoIngresso = 'popular' | 'normal' | 'caro'
@@ -501,6 +505,7 @@ export interface NovaLiga {
   modo: ModoLiga
   copa: ConfigCopa | null
   duracao: DuracaoPartida
+  ritmoMercado?: RitmoMercado
 }
 
 /** Dados que o tecnico informa ao assumir uma vaga no lobby. */

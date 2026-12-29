@@ -10,6 +10,7 @@ import { ligaRealParaCriar } from '../lib/ligaPrecificada'
 import { lerModoDaLiga } from '../lib/copa'
 import { ligaTemCopas } from '../lib/competicoes'
 import { duracaoNoConfig, lerDuracao } from '../lib/duracaoPartida'
+import { ritmoMercadoDaLiga } from '../lib/mercado'
 import { lerGols } from '../lib/temporada/classificacao'
 import { novaSeedAleatoria } from '../lib/prng'
 import type {
@@ -204,6 +205,7 @@ function ligaDoBanco(l: LinhaLiga): LigaResumo {
     duracao: lerDuracao(l.config),
     copas: ligaTemCopas(l.config),
     economia: economiaDaLiga(l.config),
+    ritmoMercado: ritmoMercadoDaLiga(l.config),
     status: l.status,
     temporadaAtual: l.temporada_atual,
     rodadaAtual: l.rodada_atual,
@@ -653,7 +655,7 @@ export function criarRepoSupabase(): Repositorio {
             formato: dados.formato,
             orcamento_inicial: dados.orcamentoInicial,
             seed,
-            config: { ...(dados.modo === 'copa' && dados.copa ? { modo: 'copa', copa: dados.copa } : { modo: 'carreira', copas: true, economia: ECONOMIA_DAS_LIGAS_NOVAS }), duracao: duracaoNoConfig(dados.duracao) },
+            config: { ...(dados.modo === 'copa' && dados.copa ? { modo: 'copa', copa: dados.copa } : { modo: 'carreira', copas: true, economia: ECONOMIA_DAS_LIGAS_NOVAS }), duracao: duracaoNoConfig(dados.duracao), ...(dados.ritmoMercado && dados.ritmoMercado !== 'normal' ? { mercado: dados.ritmoMercado } : {}) },
           })
           .select('*')
           .single()

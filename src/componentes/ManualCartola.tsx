@@ -268,7 +268,8 @@ export function ManualCartola() {
               {TEMPO_MERCADO.leilaoAbertura}s, volta para {TEMPO_MERCADO.leilaoReset}s a cada lance, mínimo +
               {formatarDinheiro(INCREMENTO_LANCE)}; sem lance, o jogador volta na rodada seguinte) → repete até todos
               terem {ELENCO_MINIMO} com os mínimos. Da {RODADA_PARA_COMPLETAR}ª rodada em diante, o criador pode completar
-              e encerrar.
+              e encerrar. Esses são os tempos do ritmo Normal: na criação da liga dá para escolher o Rápido (8 e 3 minutos, leilão de 10 s
+              que volta a 6 s) ou o Calmo (20 e 8 minutos, leilão de 20 s que volta a 12 s).
             </Topico>
             <Topico titulo="Filtros da vitrine">
               Junte várias posições (ex.: ZAG + LAT), escolha a faixa de OVR e a faixa de preço, filtre pela origem ou pelo

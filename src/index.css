@@ -931,3 +931,64 @@ body {
     transition: none;
   }
 }
+
+/* Regua de duas pontas (item 31, ReguaDupla.tsx): trilho pixelado e alcas quadradas que se cruzam */
+.regua-dupla {
+  position: relative;
+  min-width: 150px;
+  padding-bottom: 2px;
+}
+.regua-dupla .regua-trilho {
+  position: relative;
+  height: 8px;
+  margin: 8px 8px 0;
+  background: var(--painel-2);
+  border: 2px solid var(--sombra);
+}
+.regua-dupla .regua-faixa {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  background: var(--gramado);
+}
+.regua-dupla input[type='range'] {
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: -2px;
+  width: 100%;
+  height: 22px;
+  margin: 0;
+  background: transparent;
+  pointer-events: none;
+  appearance: none;
+  -webkit-appearance: none;
+}
+.regua-dupla input[type='range']::-webkit-slider-thumb {
+  pointer-events: auto;
+  -webkit-appearance: none;
+  width: 16px;
+  height: 18px;
+  background: var(--ouro-vivo);
+  border: 2px solid var(--sombra);
+  box-shadow: inset -2px -2px 0 var(--ouro-escuro);
+  cursor: grab;
+}
+.regua-dupla input[type='range']::-moz-range-thumb {
+  pointer-events: auto;
+  width: 12px;
+  height: 14px;
+  border-radius: 0;
+  background: var(--ouro-vivo);
+  border: 2px solid var(--sombra);
+  box-shadow: inset -2px -2px 0 var(--ouro-escuro);
+  cursor: grab;
+}
+.regua-dupla input[type='range']::-webkit-slider-runnable-track,
+.regua-dupla input[type='range']::-moz-range-track {
+  background: transparent;
+}
+.regua-dupla input[type='range']:focus-visible::-webkit-slider-thumb {
+  outline: 2px solid var(--celeste-vivo);
+  outline-offset: 1px;
+}

@@ -645,6 +645,8 @@ alter table public.ligas add constraint ligas_config_valida check (
     and config -> 'duracao' ->> 'amigos' in ('4', '5', '6', '7')
     -- Ritmo livre contra a IA (item 19, 2026-12-29): opcional
     and (not (config -> 'duracao' ? 'livreIA') or jsonb_typeof(config -> 'duracao' -> 'livreIA') = 'boolean')))
+  -- Ritmo do Mercado (item 29, 2026-12-29, ritmoMercadoDaLiga): opcional; sem o campo = Normal
+  and (not (config ? 'mercado') or config ->> 'mercado' in ('rapido', 'normal', 'calmo'))
   -- Copas da Carreira (2026-12-27, ligaTemCopas): as ligas novas da Carreira nascem com "copas": true
   and (not (config ? 'copas') or jsonb_typeof(config -> 'copas') = 'boolean')
   -- Economia 2 (2026-12-29, economiaDaLiga): as ligas novas da Carreira nascem com "economia": 2
@@ -1497,6 +1499,22 @@ end;
 $$;
 
 -- Abre a rodada de selecao seguinte (5 minutos, comecando agora; a 1a rodada nasce na Sala do Mercado).
+-- Ritmo do Mercado da liga (item 29, 2026-12-29; RITMOS_MERCADO em lib/mercado.ts): segundos da 1a rodada
+-- de selecao, das seguintes, do relogio inicial do leilao e do minimo depois de cada lance.
+create or replace function public.mercado_tempos(p_liga uuid, out primeira integer, out selecao integer, out abertura integer, out reset integer)
+language sql
+stable
+security definer
+set search_path = public
+as $$
+  select case r when 'rapido' then 480 when 'calmo' then 1200 else 900 end,
+         case r when 'rapido' then 180 when 'calmo' then 480 else 300 end,
+         case r when 'rapido' then 10 when 'calmo' then 20 else 15 end,
+         case r when 'rapido' then 6 when 'calmo' then 12 else 8 end
+  from (select coalesce((select config ->> 'mercado' from public.ligas where id = p_liga), 'normal') as r) x;
+$$;
+revoke all on function public.mercado_tempos(uuid) from public, anon;
+
 create or replace function public.mercado_nova_rodada(p_liga uuid)
 returns void
 language plpgsql
@@ -1511,7 +1529,8 @@ begin
   select coalesce(max(numero), 0) + 1 into v_numero
   from public.mercado_rodadas where liga_id = p_liga and temporada = v_liga.temporada_atual;
   insert into public.mercado_rodadas (liga_id, temporada, numero, status, comeca_em, termina_em)
-  values (p_liga, v_liga.temporada_atual, v_numero, 'selecao', clock_timestamp(), clock_timestamp() + interval '300 seconds');
+  values (p_liga, v_liga.temporada_atual, v_numero, 'selecao', clock_timestamp(),
+    clock_timestamp() + make_interval(secs => (select selecao from public.mercado_tempos(p_liga))));
 end;
 $$;
 
@@ -1528,7 +1547,7 @@ begin
   delete from public.mercado_confirmacoes where rodada_id = p_rodada;
   update public.mercado_rodadas set status = 'selecao',
     comeca_em = clock_timestamp() + interval '3 seconds',
-    termina_em = clock_timestamp() + interval '903 seconds'
+    termina_em = clock_timestamp() + make_interval(secs => 3 + (select t.primeira from public.mercado_rodadas r, public.mercado_tempos(r.liga_id) t where r.id = p_rodada))
   where id = p_rodada;
 end;
 $$;
@@ -1830,7 +1849,7 @@ begin
       update public.leiloes set
         lance_atual = v_auto.valor,
         lider_clube_id = v_auto.clube_id,
-        termina_em = greatest(termina_em, clock_timestamp() + interval '8 seconds')
+        termina_em = greatest(termina_em, clock_timestamp() + make_interval(secs => (select reset from public.mercado_tempos(v_leilao.liga_id))))
       where id = p_leilao;
       insert into public.leilao_lances (liga_id, leilao_id, clube_id, valor, automatico, criado_em)
       values (v_leilao.liga_id, p_leilao, v_auto.clube_id, v_auto.valor, true, clock_timestamp());
@@ -1950,7 +1969,7 @@ begin
       if v_leilao.id is not null then
         update public.leiloes set status = 'ativo', lider_clube_id = null,
           lance_atual = (select preco_base from public.jogadores where id = v_leilao.jogador_id),
-          termina_em = clock_timestamp() + interval '15 seconds'
+          termina_em = clock_timestamp() + make_interval(secs => (select abertura from public.mercado_tempos(v_leilao.liga_id)))
         where id = v_leilao.id;
         -- quem deixou lance automatico ja cobre (abre pelo Preco Base)
         perform public.mercado_resolver_automaticos(v_leilao.id);
@@ -2046,7 +2065,7 @@ begin
   update public.leiloes set
     lance_atual = p_valor,
     lider_clube_id = v_clube.id,
-    termina_em = greatest(termina_em, clock_timestamp() + interval '8 seconds')
+    termina_em = greatest(termina_em, clock_timestamp() + make_interval(secs => (select reset from public.mercado_tempos(v_leilao.liga_id))))
   where id = p_leilao;
   insert into public.leilao_lances (liga_id, leilao_id, clube_id, valor, criado_em)
   values (v_leilao.liga_id, p_leilao, v_clube.id, p_valor, clock_timestamp());

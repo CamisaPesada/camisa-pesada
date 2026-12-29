@@ -134,4 +134,20 @@ select teste.afirmar(
    where p.divisao = 'CB' and p.rodada = 2 and p.mandante_id = teste.clube('FBQ') and c.tipo = 'viagem') = 0,
   'Voo comercial na Copa do Brasil: de graca');
 
+-- 8. Ritmo do Mercado (item 29): sem o campo e Normal; Rapido e Calmo mudam os tempos; valor estranho e recusado
+select teste.esperar_erro(
+  $$insert into public.ligas (codigo, nome, criador_id, seed, config) values ('ECY234', 'Errada', '00000000-0000-0000-0000-0000000000d7', 5, '{"modo": "carreira", "mercado": "turbo"}')$$,
+  'ligas_config_valida');
+select teste.afirmar((select (t.primeira, t.selecao, t.abertura, t.reset) = (900, 300, 15, 8) from public.ligas l, public.mercado_tempos(l.id) t where l.codigo = 'ECN234'), 'Ritmo do Mercado: Normal sem o campo');
+update public.ligas set config = config || '{"mercado": "rapido"}' where codigo = 'ECN234';
+select teste.afirmar((select (t.primeira, t.selecao, t.abertura, t.reset) = (480, 180, 10, 6) from public.ligas l, public.mercado_tempos(l.id) t where l.codigo = 'ECN234'), 'Ritmo do Mercado: Rapido');
+update public.ligas set config = config || '{"mercado": "calmo"}' where codigo = 'ECN234';
+select teste.afirmar((select (t.primeira, t.selecao, t.abertura, t.reset) = (1200, 480, 20, 12) from public.ligas l, public.mercado_tempos(l.id) t where l.codigo = 'ECN234'), 'Ritmo do Mercado: Calmo');
+select public.mercado_nova_rodada((select id from public.ligas where codigo = 'ECN234'));
+select teste.afirmar(
+  (select extract(epoch from (r.termina_em - r.comeca_em))::int = 480 from public.mercado_rodadas r join public.ligas l on l.id = r.liga_id where l.codigo = 'ECN234' order by r.numero desc limit 1),
+  'Rodada de selecao no ritmo Calmo dura 8 minutos');
+delete from public.mercado_rodadas where liga_id = (select id from public.ligas where codigo = 'ECN234');
+update public.ligas set config = config - 'mercado' where codigo = 'ECN234';
+
 select 'Economia 2: tudo certo' as ok;

@@ -1,6 +1,8 @@
 // Criar Nova Liga em passos (decisao do dono em 2026-12-21, esboco "Modos de jogo" aprovado):
 // 1. Modo de jogo (Carreira do Heroi, Clube Real "em breve", Copa Relampago) -> 2. Regras do modo
 // -> Criar. Deixa claro que existem 3 modos e que cada um e uma liga separada.
+import { NOME_RITMO_MERCADO, RITMOS_MERCADO } from '../../lib/mercado'
+import type { RitmoMercado } from '../../tipos/dominio'
 import { ArrowLeft, ArrowRight, Trophy } from 'lucide-react'
 import { useEffect, useMemo, useState, type ReactNode } from 'react'
 import { Modal } from '../../componentes/Modal'
@@ -257,6 +259,27 @@ function RegrasCarreira({ formato, setFormato, orcamento, setOrcamento }: { form
 }
 
 /** Duracao real dos jogos oficiais (pedido do dono em 2026-12-25): contra a IA de 2 a 5 min, entre amigos de 4 a 7. */
+/** Ritmo do Mercado (item 29): tempo de cada rodada de selecao e do relogio do leilao. */
+function RitmoDoMercado({ ritmo, setRitmo }: { ritmo: RitmoMercado; setRitmo: (r: RitmoMercado) => void }) {
+  const lista: RitmoMercado[] = ['rapido', 'normal', 'calmo']
+  const t = RITMOS_MERCADO[ritmo]
+  return (
+    <div className="mb-5" role="group" aria-label="Ritmo do Mercado">
+      <span className="rotulo-pixel">Ritmo do Mercado</span>
+      <div className="grid grid-cols-3 gap-2">
+        {lista.map((r) => (
+          <Opcao key={r} ativo={ritmo === r} onClick={() => setRitmo(r)}>
+            {NOME_RITMO_MERCADO[r]}
+          </Opcao>
+        ))}
+      </div>
+      <span className="mt-1 block font-texto text-[12px] text-apagado">
+        1ª rodada de seleção {t.selecaoPrimeira / 60} min, as outras {t.selecao / 60} min; leilão {t.leilaoAbertura} s, volta a {t.leilaoReset} s a cada lance.
+      </span>
+    </div>
+  )
+}
+
 function DuracaoDosJogos({ duracao, setDuracao }: { duracao: DuracaoPartida; setDuracao: (d: DuracaoPartida) => void }) {
   const faixa = (min: number, max: number) => Array.from({ length: max - min + 1 }, (_, i) => min + i)
   const linha = (chave: 'bot' | 'amigos', titulo: string, dica: string) => (
@@ -416,6 +439,7 @@ export function ModalCriarLiga({ aberto, aoFechar }: { aberto: boolean; aoFechar
   const [orcamentoCopa, setOrcamentoCopa] = useState<number | null>(null)
   const [copa, setCopa] = useState<ConfigCopa>(CONFIG_COPA_PADRAO)
   const [duracao, setDuracao] = useState<DuracaoPartida>(DURACAO_PADRAO)
+  const [ritmoMercado, setRitmoMercado] = useState<RitmoMercado>('normal')
   const [criando, setCriando] = useState(false)
 
   const escolherModo = (m: ModoLiga) => {
@@ -430,8 +454,8 @@ export function ModalCriarLiga({ aberto, aoFechar }: { aberto: boolean; aoFechar
     if (modo === 'copa' && orcamentoCopa === null) return avisar('Espere o orçamento ser calculado.', 'erro')
     const dados: NovaLiga =
       modo === 'copa'
-        ? { nome: nome.trim(), formato: 'turno_unico', orcamentoInicial: orcamentoCopa ?? ORCAMENTO_PADRAO, modo: 'copa', copa, duracao }
-        : { nome: nome.trim(), formato, orcamentoInicial: orcamento, modo: 'carreira', copa: null, duracao }
+        ? { nome: nome.trim(), formato: 'turno_unico', orcamentoInicial: orcamentoCopa ?? ORCAMENTO_PADRAO, modo: 'copa', copa, duracao, ritmoMercado }
+        : { nome: nome.trim(), formato, orcamentoInicial: orcamento, modo: 'carreira', copa: null, duracao, ritmoMercado }
     setCriando(true)
     try {
       const liga = await repo.criarLiga(perfil, dados)
@@ -470,6 +494,7 @@ export function ModalCriarLiga({ aberto, aoFechar }: { aberto: boolean; aoFechar
             <RegrasCarreira formato={formato} setFormato={setFormato} orcamento={orcamento} setOrcamento={setOrcamento} />
           )}
           <DuracaoDosJogos duracao={duracao} setDuracao={setDuracao} />
+          <RitmoDoMercado ritmo={ritmoMercado} setRitmo={setRitmoMercado} />
           <div className="flex gap-3">
             <button type="button" className="botao-pixel fantasma" onClick={() => setPasso(1)}>
               <ArrowLeft size={16} strokeWidth={3} /> Voltar

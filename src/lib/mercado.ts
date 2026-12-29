@@ -2,7 +2,8 @@
 // Regras PURAS e testadas. O modo local (repoLocal) usa estas funcoes direto; as funcoes RPC do
 // supabase_schema.sql (marcar_interesse, avancar_mercado, dar_lance...) repetem as MESMAS regras
 // em SQL. Mudou uma regra aqui? Mude la tambem (os testes de banco conferem os numeros redondos).
-import { POSICOES, type Arquetipo, type Divisao, type Posicao, type Uniforme } from '../tipos/dominio'
+import { POSICOES, type Arquetipo, type Divisao, type Posicao, type RitmoMercado, type Uniforme } from '../tipos/dominio'
+export type { RitmoMercado }
 import { BONUS_ARQUETIPO } from './arquetipos'
 import { sortearAparencia, type Aparencia } from './boneco'
 import { semAcentos } from './formatacao'
@@ -24,9 +25,32 @@ export const TEMPO_MERCADO = {
   martelo: 3,
 } as const
 
-/** Duracao (segundos) da Selecao Oculta da rodada N: 15 minutos na 1a, 5 nas demais. */
-export function duracaoSelecao(numeroRodada: number): number {
-  return numeroRodada <= 1 ? TEMPO_MERCADO.selecaoPrimeira : TEMPO_MERCADO.selecao
+/**
+ * Ritmo do Mercado escolhido na criacao da liga (item 29 do teste dos amigos, 2026-12-29;
+ * `ligas.config.mercado`; sem o campo = Normal, os tempos de sempre). O banco repete em `mercado_tempos`.
+ */
+export const RITMOS_MERCADO: Readonly<Record<RitmoMercado, { selecaoPrimeira: number; selecao: number; leilaoAbertura: number; leilaoReset: number }>> = {
+  rapido: { selecaoPrimeira: 480, selecao: 180, leilaoAbertura: 10, leilaoReset: 6 },
+  normal: { selecaoPrimeira: TEMPO_MERCADO.selecaoPrimeira, selecao: TEMPO_MERCADO.selecao, leilaoAbertura: TEMPO_MERCADO.leilaoAbertura, leilaoReset: TEMPO_MERCADO.leilaoReset },
+  calmo: { selecaoPrimeira: 1200, selecao: 480, leilaoAbertura: 20, leilaoReset: 12 },
+}
+export const NOME_RITMO_MERCADO: Readonly<Record<RitmoMercado, string>> = { rapido: 'Rápido', normal: 'Normal', calmo: 'Calmo' }
+
+/** Tempos do Mercado da liga (o martelo e sempre nos ultimos 3 segundos). */
+export function temposDoMercado(ritmo?: RitmoMercado | null) {
+  return { ...RITMOS_MERCADO[ritmo ?? 'normal'], martelo: TEMPO_MERCADO.martelo }
+}
+
+/** Le o ritmo do config da liga (valor estranho = Normal). */
+export function ritmoMercadoDaLiga(config: unknown): RitmoMercado {
+  const v = typeof config === 'object' && config !== null ? (config as Record<string, unknown>).mercado : undefined
+  return v === 'rapido' || v === 'calmo' ? v : 'normal'
+}
+
+/** Duracao (segundos) da Selecao Oculta da rodada N: 15 minutos na 1a, 5 nas demais (no ritmo Normal). */
+export function duracaoSelecao(numeroRodada: number, ritmo?: RitmoMercado | null): number {
+  const t = temposDoMercado(ritmo)
+  return numeroRodada <= 1 ? t.selecaoPrimeira : t.selecao
 }
 
 /** A partir desta rodada o criador pode "Completar e encerrar o Mercado". */
@@ -247,9 +271,9 @@ export function apurarInteresses(interesses: readonly Interesse[], precoBase: (j
   return { diretas, disputas }
 }
 
-/** Novo prazo do leilao depois de um lance: nunca menos de 8 segundos a partir de agora. */
-export function prazoAposLance(terminaEmMs: number, agoraMs: number): number {
-  return Math.max(terminaEmMs, agoraMs + TEMPO_MERCADO.leilaoReset * 1000)
+/** Novo prazo do leilao depois de um lance: nunca menos de 8 segundos a partir de agora (no ritmo Normal). */
+export function prazoAposLance(terminaEmMs: number, agoraMs: number, ritmo?: RitmoMercado | null): number {
+  return Math.max(terminaEmMs, agoraMs + temposDoMercado(ritmo).leilaoReset * 1000)
 }
 
 export interface SituacaoHumano {

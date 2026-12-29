@@ -132,19 +132,19 @@ export const EFEITOS_INSTRUCAO: Record<SetorDaInstrucao, Record<string, EfeitoDa
 /** O que a tela mostra embaixo de cada botao. */
 export const TEXTO_INSTRUCAO: Record<SetorDaInstrucao, Record<string, string>> = {
   laterais: {
-    apoiam: '+3 no ataque pelos lados e +2,5 nos cruzamentos; o rival ganha +2,5 no contra-ataque e os laterais cansam 15% mais.',
+    apoiam: '+4 no ataque pelos lados e +4 nos cruzamentos; o rival ganha +1,5 no contra-ataque e os laterais cansam 15% mais.',
     normal: 'Sem efeito: os laterais seguem o plano.',
-    fixos: 'O rival perde 2 no contra-ataque; -2 no ataque pelos lados e -1,5 nos cruzamentos.',
+    fixos: 'O rival perde 2 no contra-ataque e os laterais cansam 5% menos; -2 no ataque pelos lados e -1,5 nos cruzamentos.',
   },
   volantes: {
-    saem: '+2 na progressão pelo meio; -2,5 para segurar o meio do rival e cansam 10% mais.',
+    saem: '+3 na progressão pelo meio; -2 para segurar o meio do rival e cansam 10% mais.',
     normal: 'Sem efeito: os volantes seguem o plano.',
     protegem: '+2,5 para segurar o meio do rival e -1 no contra-ataque dele; -1,5 na progressão.',
   },
   atacantes: {
-    recuam: '+2,5 na saída de bola contra a pressão; -2,5 na área e cansam 10% mais.',
+    recuam: '+3,5 na saída de bola contra a pressão; -2 na área e cansam 10% mais.',
     normal: 'Sem efeito: os atacantes seguem o plano.',
-    area: '+3 nos cruzamentos e cabeceios na área; -2 na saída de bola.',
+    area: '+4,5 nos cruzamentos e cabeceios na área e cansam 5% menos; -2 na saída de bola.',
   },
 }
 

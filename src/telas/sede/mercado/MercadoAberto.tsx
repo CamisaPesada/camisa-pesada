@@ -29,6 +29,7 @@ import {
 import { som } from '../../../lib/som'
 import { NOME_POSICAO, POSICOES, type Clube, type ClubeDaLiga, type Jogador, type LigaResumo, type Posicao } from '../../../tipos/dominio'
 import { BalcaoComprar } from './BalcaoComprar'
+import { FAIXAS_LIVRES, type FaixasDoComprar } from './faixasDoComprar'
 import { LeilaoDivida } from './LeilaoDivida'
 import { VaiEVemIA } from './VaiEVemIA'
 import { PropostasIA } from './PropostasIA'
@@ -104,6 +105,8 @@ export function MercadoAberto({ liga, clube, clubes, jogadores }: Props) {
   const { avisar, repo } = useJogo()
   // O sininho pode pedir uma aba (ex.: propostas da IA ficam em Meu elenco)
   const [aba, setAba] = useState<Aba>(() => lerAbaPedida() ?? 'comprar')
+  // Faixas das reguas do Comprar (item 31): ficam ao trocar de aba dentro do Mercado e somem ao sair dele
+  const [faixas, setFaixas] = useState<FaixasDoComprar>(FAIXAS_LIVRES)
   useEffect(() => {
     const ouvir = () => {
       const pedida = lerAbaPedida()
@@ -253,6 +256,8 @@ export function MercadoAberto({ liga, clube, clubes, jogadores }: Props) {
         <div className="caixa-rpg">
           {aba === 'comprar' && (
             <BalcaoComprar
+              faixas={faixas}
+              setFaixas={setFaixas}
               liga={liga}
               clube={clube}
               jogadores={jogadores}

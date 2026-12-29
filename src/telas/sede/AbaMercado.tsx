@@ -29,6 +29,7 @@ import {
   RODADA_PARA_COMPLETAR,
   segundosRestantes,
   TEMPO_MERCADO,
+  temposDoMercado,
   duracaoSelecao,
   type ComPreco,
   type FiltroVitrine,
@@ -132,7 +133,7 @@ export function AbaMercado({ clube, liga, clubes, jogadores, elenco, online, can
   const reserva = reservaDoElenco(posicoesElenco, [], disponiveisComPreco)
   const caixaLivre = clube.caixa - reserva
 
-  useSonsDoMercado(estado, agora, jogadoresPorId, clubesPorId, clube.id)
+  useSonsDoMercado(estado, agora, jogadoresPorId, clubesPorId, clube.id, liga.ritmoMercado)
   useAvisoDeFechamento(liga.status)
   useAvisoDeQueda(liga.status === 'mercado' ? humanos : [], online, clube.id, souCriador)
 
@@ -373,7 +374,7 @@ export function AbaMercado({ clube, liga, clubes, jogadores, elenco, online, can
               <Indicador
                 titulo={pausado ? 'Pausado' : 'Tempo'}
                 valor={mmss(segundosSelecao)}
-                dica={`A 1ª rodada de seleção dura ${TEMPO_MERCADO.selecaoPrimeira / 60} minutos e as outras ${TEMPO_MERCADO.selecao / 60}; acaba antes quando todos confirmam os alvos.`}
+                dica={`A 1ª rodada de seleção dura ${temposDoMercado(liga.ritmoMercado).selecaoPrimeira / 60} minutos e as outras ${temposDoMercado(liga.ritmoMercado).selecao / 60}; acaba antes quando todos confirmam os alvos.`}
                 cor={pausado ? 'text-celeste' : segundosSelecao <= 30 ? 'text-perigo' : 'text-texto'}
                 icone={pausado ? <Pause size={12} /> : <Clock size={12} />}
               />
@@ -569,6 +570,7 @@ export function AbaMercado({ clube, liga, clubes, jogadores, elenco, online, can
         {rodada?.status === 'leilao' &&
           (ativo ? (
             <PalcoLeilao
+              abertura={temposDoMercado(liga.ritmoMercado).leilaoAbertura}
               leilao={ativo}
               jogador={jogadorAtivo}
               numero={leiloesDaRodada.indexOf(ativo) + 1}
@@ -711,6 +713,7 @@ function useSonsDoMercado(
   jogadores: ReadonlyMap<string, Jogador>,
   clubes: ReadonlyMap<string, Clube>,
   meuClubeId: string,
+  ritmo: LigaResumo['ritmoMercado'],
 ) {
   const { avisar } = useJogo()
   const visto = useRef<{ lance: string | null; leiloes: Map<string, string>; rodada: string | null } | null>(null)
@@ -739,9 +742,9 @@ function useSonsDoMercado(
     }
     if (estado.rodada && estado.rodada.id !== antes.rodada && estado.rodada.status === 'selecao') {
       som.dica()
-      avisar(`Rodada de Mercado #${estado.rodada.numero} aberta: ${duracaoSelecao(estado.rodada.numero) / 60} minutos para marcar os alvos.`)
+      avisar(`Rodada de Mercado #${estado.rodada.numero} aberta: ${duracaoSelecao(estado.rodada.numero, ritmo) / 60} minutos para marcar os alvos.`)
     }
-  }, [estado, jogadores, clubes, meuClubeId, avisar])
+  }, [estado, jogadores, clubes, meuClubeId, avisar, ritmo])
 
   // Tique do relogio do leilao nos ultimos segundos (uma vez por segundo)
   const ativo = estado?.rodada?.status === 'leilao' ? estado.leiloes.find((l) => l.status === 'ativo') : undefined
