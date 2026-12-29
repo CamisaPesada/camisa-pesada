@@ -2,11 +2,22 @@
 // some sozinho quando o show acaba e nao aparece para quem prefere menos movimento no sistema.
 import { useEffect, useRef, useState } from 'react'
 import { avancarFogos, faiscaAcesa, fogosAcabaram, iniciarFogos } from '../lib/fogos'
-import { ajustarCor } from '../lib/paleta'
+import { ajustarCor, luminancia } from '../lib/paleta'
 import { som } from '../lib/som'
 
 /** Tamanho, em pixels da tela, de cada pixel dos fogos. */
-const ESCALA = 4
+const ESCALA = 3
+
+/**
+ * Cor de fogos de verdade (redesenho de 2026-12-29): camisa escura (preto, azul-marinho, grena) virava faisca
+ * apagada; aqui toda cor do clube fica viva e clara, sem perder o tom.
+ */
+function corDeFogo(cor: string): string {
+  const l = luminancia(cor)
+  if (l >= 0.45) return cor
+  // preto e cinza escuro viram prata
+  return ajustarCor(cor, l < 0.08 ? 0.75 : 0.55)
+}
 
 const prefereMenosMovimento = () =>
   typeof window !== 'undefined' && typeof window.matchMedia === 'function' && window.matchMedia('(prefers-reduced-motion: reduce)').matches
@@ -35,8 +46,17 @@ export function FogosPixel({ cores, semente }: { cores: readonly string[]; semen
       }
       return s
     }
-    const rastroDe = (cor: string) => tom(cor, -0.35)
-    const clarear = (cor: string) => tom(cor, 0.35)
+    const viva = new Map<string, string>()
+    const corViva = (cor: string) => {
+      let c = viva.get(cor)
+      if (!c) {
+        c = corDeFogo(cor)
+        viva.set(cor, c)
+      }
+      return c
+    }
+    const rastroDe = (cor: string) => tom(corViva(cor), -0.3)
+    const clarear = (cor: string) => tom(corViva(cor), 0.45)
 
     let quadro = 0
     let anterior = performance.now()
@@ -51,20 +71,37 @@ export function FogosPixel({ cores, semente }: { cores: readonly string[]; semen
         const x = Math.round(f.x)
         const y = Math.round(f.y)
         if (f.clarao) {
-          // bola de luz 3x3 sem os cantos
+          // bola de luz em losango 5x5 com o miolo branco, que encolhe no fim
+          const r = f.vida / f.vidaTotal > 0.5 ? 2 : 1
+          ctx.fillStyle = '#f8d030'
+          ctx.fillRect(x - r, y, r * 2 + 1, 1)
+          ctx.fillRect(x, y - r, 1, r * 2 + 1)
           ctx.fillStyle = f.cor
-          ctx.fillRect(x - 1, y, 3, 1)
-          ctx.fillRect(x, y - 1, 1, 3)
+          ctx.fillRect(x - 1, y - 1, 3, 3)
           continue
         }
-        // rastro: 2 pixels atras (1 no comeco do estouro), cor normal e depois escurecida
-        ctx.fillStyle = rastroDe(f.cor)
-        ctx.fillRect(Math.round(f.x - f.vx * 0.12), Math.round(f.y - f.vy * 0.12), 1, 1)
-        ctx.fillStyle = f.cor
-        ctx.fillRect(Math.round(f.x - f.vx * 0.06), Math.round(f.y - f.vy * 0.06), 1, 1)
-        // cabeca da faisca: mais clara enquanto ela e nova
-        ctx.fillStyle = f.foguete || f.vida / f.vidaTotal > 0.6 ? clarear(f.cor) : f.cor
-        ctx.fillRect(x, y, 1, 1)
+        const resto = f.vida / f.vidaTotal
+        if (f.foguete) {
+          // foguete: cabeca branca 1x2 e brasa atras
+          ctx.fillStyle = '#ffffff'
+          ctx.fillRect(x, y, 1, 2)
+          ctx.fillStyle = '#f8a830'
+          ctx.fillRect(x, y + 2, 1, 1)
+          continue
+        }
+        const cor = f.cintila ? f.cor : corViva(f.cor)
+        // rastro: 3 pixels atras, do mais forte ao mais fraco (some no fim da vida)
+        if (resto > 0.25) {
+          ctx.fillStyle = rastroDe(f.cor)
+          ctx.fillRect(Math.round(f.x - f.vx * 0.16), Math.round(f.y - f.vy * 0.16), 1, 1)
+        }
+        ctx.fillStyle = cor
+        ctx.fillRect(Math.round(f.x - f.vx * 0.1), Math.round(f.y - f.vy * 0.1), 1, 1)
+        ctx.fillRect(Math.round(f.x - f.vx * 0.05), Math.round(f.y - f.vy * 0.05), 1, 1)
+        // cabeca da faisca: 2x2 e mais clara enquanto ela e nova, 1x1 no fim
+        ctx.fillStyle = resto > 0.55 ? clarear(f.cor) : cor
+        if (resto > 0.55 && !f.cintila) ctx.fillRect(x, y, 2, 2)
+        else ctx.fillRect(x, y, 1, 1)
       }
       if (fogosAcabaram(estado)) {
         setAtivo(false)

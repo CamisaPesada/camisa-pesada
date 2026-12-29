@@ -610,9 +610,14 @@ body {
   position: relative;
   border: 3px solid var(--color-sombra);
   background: var(--color-papel);
-  color: var(--color-texto);
+  /* Papel e objeto fisico: tinta escura nos dois modos (teste dos amigos em 2026-12-29: no Modo Noite a
+     dica do Eurico saia com letra clara no papel claro) */
+  color: var(--color-tinta);
   padding: 6px 10px;
   box-shadow: 3px 3px 0 var(--color-sombra);
+}
+.balao-pixel .text-apagado {
+  color: #5b4f3c;
 }
 .balao-pixel::before {
   content: '';

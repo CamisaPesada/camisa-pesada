@@ -232,6 +232,8 @@ export class CenaTransmissao {
   private dpr = 1
   private alvo = new Vector3(MEIO_X, 0, MEIO_Z)
   private posicao = new Vector3(MEIO_X, 40, 140)
+  /** Neblina das cameras de perto (inicio e fim); null = sem neblina. */
+  private neblinaPerto: [number, number] | null = null
   private iniciouCamera = false
   private tremor = 0
   private ultimoBalao = ''
@@ -272,8 +274,9 @@ export class CenaTransmissao {
     const ceu = CENARIOS[cfg.regiao].ceu
     const fundo = cfg.clima.horario === 'noite' ? '#0b1028' : cfg.clima.horario === 'entardecer' ? '#6a4a8a' : ceu[0]
     this.scene.background = new Color(fundo).multiply(cfg.clima.tempo === 'sol' ? new Color(1, 1, 1) : this.luz.estrutura)
-    if (cfg.clima.tempo === 'neblina') this.scene.fog = new Fog(cfg.clima.horario === 'noite' ? 0x30364a : 0xd8dce4, 30, 150)
-    else if (cfg.clima.tempo === 'chuvaPesada') this.scene.fog = new Fog(0x4a5262, 80, 260)
+    if (cfg.clima.tempo === 'neblina') this.neblinaPerto = [30, 150]
+    else if (cfg.clima.tempo === 'chuvaPesada') this.neblinaPerto = [80, 260]
+    if (this.neblinaPerto) this.scene.fog = new Fog(cfg.clima.tempo === 'neblina' ? (cfg.clima.horario === 'noite' ? 0x30364a : 0xd8dce4) : 0x4a5262, this.neblinaPerto[0], this.neblinaPerto[1])
 
     this.montarChaoECeu()
     this.montarArquibancadas()
@@ -920,6 +923,23 @@ export class CenaTransmissao {
     const e = (elevacao * Math.PI) / 180
     const pos = new Vector3(alvo.x, alvo.y + Math.sin(e) * distancia, alvo.z + Math.cos(e) * distancia)
     this.moverCamera(alvo, pos, fov, dt, modo === 'bola' ? 5 : 2.6)
+    this.ajustarNeblina(modo === 'tatica' ? distancia : null, dt)
+  }
+
+  /**
+   * Neblina na Visao Tatica (teste dos amigos em 2026-12-29: a neblina tampava o campo e a camera Automatica
+   * passa o resto do jogo nela): de longe a neblina comeca depois do campo e so apaga o estadio e o entorno;
+   * nas cameras de perto continua a de sempre. A troca acompanha o movimento da camera.
+   */
+  private ajustarNeblina(distanciaTatica: number | null, dt: number) {
+    const fog = this.scene.fog
+    if (!(fog instanceof Fog) || !this.neblinaPerto) return
+    const [pertoA, pertoB] = this.neblinaPerto
+    const alvoNear = distanciaTatica === null ? pertoA : distanciaTatica + 38
+    const alvoFar = distanciaTatica === null ? pertoB : distanciaTatica + 175
+    const suave = 1 - Math.exp(-dt * 2.6)
+    fog.near += (alvoNear - fog.near) * suave
+    fog.far += (alvoFar - fog.far) * suave
   }
 
   private moverCamera(alvo: Vector3, pos: Vector3, fov: number, dt: number, rapidez: number) {

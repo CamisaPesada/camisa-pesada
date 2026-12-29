@@ -786,6 +786,13 @@ export function AoVivo({ times, clubes, uniformes, ctx, chave, humano, aoSair, a
                   A conexão caiu e o Auxiliar segurou o seu time por um instante: você voltou ao comando e o jogo alcançou o placar certo.
                 </p>
               )}
+              {sinc.perdidos.length > 0 && !sinc.foraDoComando && (
+                <ul className="list-disc pl-5 font-texto text-[13px]" aria-label="Enquanto a conexão caiu">
+                  {sinc.perdidos.map((t) => (
+                    <li key={t}>{t}</li>
+                  ))}
+                </ul>
+              )}
               {sinc.outroAusente && (
                 <p className="font-texto text-[14px]">
                   O técnico do <strong>{siglas[outroLado]}</strong> sumiu: o Auxiliar Técnico dele está no comando. Se ele voltar, retoma dali.

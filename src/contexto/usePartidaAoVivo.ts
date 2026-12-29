@@ -109,6 +109,8 @@ export interface EstadoDaSincronia {
   versaoDiferente: boolean
   /** Mesma versao, mas as duas telas montaram o jogo diferente (os dois recarregam). */
   montagemDiferente: boolean
+  /** O que aconteceu enquanto a tela estava fora do comando (gols, penaltis, expulsoes), para contar ao voltar. */
+  perdidos: readonly string[]
   /** Ultimo erro de rede (o jogo tenta de novo sozinho). */
   erro: string | null
   /** Ordens dadas enquanto o lance fechava: valem no lance seguinte. */
@@ -291,6 +293,7 @@ export function usePartidaAoVivo(
     foraDoComando: false,
     versaoDiferente: sincronia ? versoesDiferentes(sincronia.inicial) : false,
     montagemDiferente: sincronia ? montagensDiferentes(sincronia.inicial) : false,
+    perdidos: [] as readonly string[],
     erro: null as string | null,
     adiadas: 0,
     retomou: false,
@@ -565,7 +568,11 @@ export function usePartidaAoVivo(
       (r) => {
         const ate = Math.max(0, r.fronteiras[r.lado])
         registro.current = [...r.comandos]
+        const vistos = motorRef.current.eventos().length
         trocarMotor(refazerJogo(times, ctx, r.comandos.filter((c) => c.passo < ate), ate))
+        // O que passou enquanto o Auxiliar segurava o time (teste dos amigos: "a animacao do penalti pulou"):
+        // a tela alcanca o jogo e diz o que aconteceu, em vez de pular calada
+        const perdidos = motorRef.current.eventos().slice(vistos).filter((e) => TIPOS_QUE_IMPORTAM.has(e.tipo)).map((e) => `${e.minuto}'${e.acrescimo ? `+${e.acrescimo}` : ''} ${e.texto}`)
         gravacao.current = { passo: ate, comandos: [] }
         selado.current = r.fronteiras[r.lado]
         meusAplicados.current.clear()
@@ -578,7 +585,7 @@ export function usePartidaAoVivo(
         pendente.current = null
         setUltimos([])
         setAntes(null)
-        setEstadoSinc((e) => ({ ...e, foraDoComando: false, esperando: false, erro: null, outroAusente: r.ausentes[r.lado === 0 ? 1 : 0] }))
+        setEstadoSinc((e) => ({ ...e, foraDoComando: false, esperando: false, erro: null, outroAusente: r.ausentes[r.lado === 0 ? 1 : 0], perdidos: perdidos.slice(-4) }))
         setVersao((v) => v + 1)
       },
       (e: unknown) => setEstadoSinc((x) => ({ ...x, erro: e instanceof Error ? e.message : 'Não deu para voltar ao jogo.' })),
@@ -609,7 +616,7 @@ export function usePartidaAoVivo(
   const retomou = estadoSinc.retomou
   useEffect(() => {
     if (!retomou || foraDoComando) return
-    const id = window.setTimeout(() => setEstadoSinc((e) => ({ ...e, retomou: false })), 8000)
+    const id = window.setTimeout(() => setEstadoSinc((e) => ({ ...e, retomou: false, perdidos: [] })), 12000)
     return () => window.clearTimeout(id)
   }, [retomou, foraDoComando])
 
@@ -771,6 +778,9 @@ interface EsperaDoLance {
 /** Versao do jogo deste navegador (os dois tecnicos precisam da mesma para o jogo ser igual). */
 declare const __VERSAO_JOGO__: string | undefined
 export const VERSAO_DO_JOGO: string = typeof __VERSAO_JOGO__ === 'string' ? __VERSAO_JOGO__ : 'local'
+
+/** Lances que a tela conta quando volta ao comando depois de ficar fora (gol, penalti, cartao vermelho). */
+const TIPOS_QUE_IMPORTAM: ReadonlySet<Evento['tipo']> = new Set<Evento['tipo']>(['gol', 'penalti', 'penalti_perdido', 'vermelho'])
 
 /**
  * Impressao digital do jogo montado (escalacoes, planos, moral, energia, pre-jogo e contexto): vai

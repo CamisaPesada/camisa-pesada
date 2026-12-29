@@ -375,6 +375,7 @@ export class Transmissao {
       this.tAcao += passo
       this.exec.tick(Math.min(this.tAcao, this.exec.dur), passo)
       this.encostarParaOProximoLance()
+      this.chegarParaACabecada()
       if (this.tAcao >= this.exec.dur) {
         this.exec.fim()
         this.exec = null
@@ -544,6 +545,28 @@ export class Transmissao {
       // Chega por tras/lado, a um passo do adversario, entre ele e o proprio gol
       const encosto = somar(v.pos, unitario(v.pos, vec(xDoProprioGol(j.time, 0), MEIO_Z)), 1.4)
       if (distancia(j.pos, encosto) > 0.5) this.ordenar(caca.id, { alvo: encosto, sprint: true })
+    }
+  }
+
+  /**
+   * Quem vai cabecear o cruzamento ja corre para a area antes da bola sair (teste dos amigos em 2026-12-29:
+   * o cabeceador estava no meio-campo e o cruzamento ia ate ele, entao saia "cabeceio do meio de campo").
+   * Vale tambem durante a arrumacao da bola parada.
+   */
+  private chegarParaACabecada() {
+    if (this.festa) return
+    const fila = this.roteiro.slice(this.indice + 1, this.indice + 5)
+    for (let i = 0; i < fila.length - 1; i++) {
+      const passe = fila[i]
+      const chute = fila[i + 1]
+      if (passe.a !== 'passe' || !passe.alto || chute.a !== 'chute' || !chute.cabeca || chute.jogadorId !== passe.para) continue
+      const j = this.ator(passe.para)
+      if (!j || j.saindo) return
+      const alvo = paraMetros(passe.ponto)
+      // Fica um pouco antes do ponto e ataca a bola no cruzamento
+      const espera = somar(alvo, unitario(alvo, vec(xDoProprioGol(j.time, 0), MEIO_Z)), 1.5)
+      if (distancia(j.pos, espera) > 0.6) this.ordenar(passe.para, { alvo: espera, sprint: true })
+      return
     }
   }
 
@@ -938,9 +961,19 @@ export class Transmissao {
     // O receptor corre ate onde consegue chegar a tempo; a bola vai para la
     let alvo = ponto
     let dur = limitar(distancia(this.pe(de), ponto) / v, 0.25, 2.6)
+    const vaiCabecear = prox?.a === 'chute' && prox.jogadorId === paraId && prox.cabeca
     for (let i = 0; i < 3; i++) {
-      alvo = dentroDoCampo(limitarDistancia(para.pos, ponto, this.vmax(para) * (dur + preparo) * 0.85))
+      // Para a cabecada o alcance e maior (ele ja vinha correndo para a area) e a bola nunca fica no meio-campo
+      alvo = dentroDoCampo(limitarDistancia(para.pos, ponto, this.vmax(para) * (dur + preparo) * (vaiCabecear ? 1.6 : 0.85)))
       dur = limitar(distancia(this.pe(de), alvo) / v, 0.25, 2.6)
+    }
+    if (vaiCabecear) {
+      // Nunca cabeceia longe da area: a bola vai ao ponto do cruzamento, o voo espera a chegada dele (ate 3,2 s)
+      // e, se nem assim der, ele ja aparece mais perto (estava correndo para la)
+      alvo = distancia(alvo, ponto) > 6 ? ponto : alvo
+      dur = limitar(Math.max(dur, (distancia(para.pos, alvo) / this.vmax(para) - preparo) * 1.05), 0.25, 3.2)
+      const alcance = this.vmax(para) * (dur + preparo) * 0.95
+      if (distancia(para.pos, alvo) > alcance) para.pos = limitarDistancia(alvo, para.pos, alcance)
     }
     const dist = distancia(this.pe(de), alvo)
     const pico = alto ? limitar(dist * 0.13, 2.5, 9) : 0

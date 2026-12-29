@@ -86,6 +86,21 @@ describe('transmissao (coreografia)', { timeout: 120_000 }, () => {
     expect(tv.quadro().especial).toBeUndefined()
   })
 
+  it('a cabecada do cruzamento sai na area, com a bola no alto (teste dos amigos em 2026-12-29)', () => {
+    let cabecadas = 0
+    for (const seed of [1, 2, 3, 5, 9, 12]) {
+      jogo(seed, ({ tv, a }) => {
+        if (a.a !== 'chute' || !a.cabeca) return
+        const autor = tv.quadro().jogadores.find((j) => j.id === a.jogadorId)
+        if (!autor) return
+        cabecadas++
+        // Antes o cruzamento ia ate onde o cabeceador estava e saia "cabeceio do meio de campo"
+        expect(Math.abs(autor.x - golAtacado(autor.time))).toBeLessThan(26)
+      })
+    }
+    expect(cabecadas).toBeGreaterThan(10)
+  })
+
   it('o gol do motor entra no gol certo, e o passe chega no pe do receptor', () => {
     let gols = 0
     let passes = 0
