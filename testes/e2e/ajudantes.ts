@@ -1,4 +1,4 @@
-import { expect, type Page } from '@playwright/test'
+import { expect, type Locator, type Page } from '@playwright/test'
 
 /** Registra erros do console e da pagina; o teste falha se aparecer algum. */
 export function vigiarErros(pagina: Page, nome = 'pagina'): string[] {
@@ -10,17 +10,27 @@ export function vigiarErros(pagina: Page, nome = 'pagina'): string[] {
   return erros
 }
 
+/** Botao de um passo do passo a passo do jogo no card da rodada (Escalacao, Plano, Dado, Viagem, Ritual, Coletiva, Pronto). */
+export function passoDoJogo(card: Locator, nome: string): Locator {
+  return card.getByRole('button', { name: new RegExp(`^\\d+\\. ${nome}:`) })
+}
+
+/** Card da rodada: vai ao ultimo passo do passo a passo do jogo ("Pronto"), onde ficam os botoes de jogar. */
+export async function irAoPronto(card: Locator): Promise<void> {
+  const pronto = passoDoJogo(card, 'Pronto')
+  await expect(pronto).toBeVisible({ timeout: 20_000 })
+  if ((await pronto.getAttribute('aria-current')) !== 'step') await pronto.click()
+  await expect(pronto).toHaveAttribute('aria-current', 'step')
+}
+
 /** Faz login com apelido e PIN e espera o painel de ligas. */
 export async function entrar(pagina: Page, apelido: string, pin: string, opcoes: { fecharBoasVindas?: boolean } = {}): Promise<void> {
   // Boas-vindas da liga (uma vez por liga): fecha sozinho quando estiver na frente de um clique
   if (opcoes.fecharBoasVindas !== false) await pagina.addLocatorHandler(pagina.getByRole('dialog', { name: /^Bem-vindo à/ }), async () => {
     await pagina.getByRole('button', { name: 'Vamos nessa!' }).click()
   })
-  // Dado do jogo / evento do pre-jogo (Festa da Torcida / Churrasco, sorteado pela seed): fecha o pop-up quando estiver na frente
-  // de um clique; a pergunta continua no card da rodada e sem resposta vale "Nao"
-  await pagina.addLocatorHandler(pagina.getByRole('dialog', { name: /^(Dado do jogo|Festa da Torcida|Churrasco na Concentração)$/ }), async (d) => {
-    await d.getByRole('button', { name: 'Fechar' }).click()
-  })
+  // Dado do jogo: espera na etapa "Dado" do card da rodada, sem pop-up (caminho depois do apito, 2026-12-29);
+  // sem resposta a pergunta vale "Nao"
   await pagina.locator('#apelido').fill(apelido)
   await pagina.locator('#pin').fill(pin)
   await pagina.getByRole('button', { name: /Entrar em Campo/ }).click()

@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import { jogadorParaPartida, montarTime, titularesDaPrancheta, PRANCHETA_PADRAO } from '../motor/amistoso'
 import { simularPartida } from '../motor/partida'
-import { aplicarCondicaoDaRodada, CONDICAO_INICIAL, condicaoDepoisDaRodada, condicaoDoMotor, condicaoDoRapido, condicaoValida, GASTO_RAPIDO, gastoNoJogoRapido, motivoFora, REGRAS_CONDICAO, rodadasDeLesao } from './condicao'
+import { aplicarCondicaoDaRodada, CONDICAO_INICIAL, condicaoDepoisDaRodada, condicaoNaCompeticao, condicaoDoMotor, condicaoDoRapido, condicaoValida, GASTO_RAPIDO, gastoNoJogoRapido, motivoFora, REGRAS_CONDICAO, rodadasDeLesao } from './condicao'
 import { trocasParaPoupar } from '../motor/escalacao'
 import { timeDeTeste } from '../motor/paraTestes'
 import { contextoDoAmistoso } from '../motor/amistoso'
@@ -78,6 +78,33 @@ describe('condicao entre as rodadas', () => {
       if (!j) continue
       expect(j.energia).toBe(Math.min(100, c.energia + 35))
     }
+  })
+
+  it('cartoes por competicao (item 41): o amarelo da copa nao suspende na Serie e cada suspensao anda so na sua competicao', () => {
+    const jogadores = elencoDeTeste('c1')
+    const j = jogadores[5]
+    Object.assign(j, { amarelosAcumulados: 2, cartoesCopas: { CB: { amarelos: 2, suspenso: 0 } } })
+    const amarelo = { id: j.id, energia: 60, amarelos: 1, vermelho: false, lesao: 0 }
+    aplicarCondicaoDaRodada(jogadores, [clubeDeTeste('c1'), clubeDeTeste('c2')], [{ mandanteId: 'c1', visitanteId: 'c2', divisao: 'CB', condicao: [amarelo] }])
+    expect(j.cartoesCopas?.CB).toEqual({ amarelos: 0, suspenso: 1 })
+    expect(j.amarelosAcumulados).toBe(2)
+    expect(j.suspensoRodadas ?? 0).toBe(0)
+    expect(j.energia).toBe(95)
+    // Na Serie ele joga; na Copa do Brasil esta fora
+    expect(condicaoNaCompeticao(j, 'C').suspensoRodadas).toBe(0)
+    expect(motivoFora(condicaoNaCompeticao(j, 'CB'))).toBe('Suspenso: cumpre 1 jogo')
+    expect(jogadorParaPartida(j, new Map(), 'oficial', 'C').indisponivel).toBeUndefined()
+    expect(jogadorParaPartida(j, new Map(), 'oficial', 'CB').indisponivel).toBe(true)
+    // Rodada da Serie sem ele: a suspensao da copa nao anda
+    aplicarCondicaoDaRodada(jogadores, [clubeDeTeste('c1'), clubeDeTeste('c2')], [{ mandanteId: 'c1', visitanteId: 'c2', divisao: 'C', condicao: [] }])
+    expect(j.cartoesCopas?.CB).toEqual({ amarelos: 0, suspenso: 1 })
+    // Jogo da copa sem ele: cumpriu
+    aplicarCondicaoDaRodada(jogadores, [clubeDeTeste('c1'), clubeDeTeste('c2')], [{ mandanteId: 'c1', visitanteId: 'c2', divisao: 'CB', condicao: [] }])
+    expect(j.cartoesCopas?.CB).toEqual({ amarelos: 0, suspenso: 0 })
+    // Liga sem copas: o 3o amarelo na Serie suspende como antes
+    aplicarCondicaoDaRodada(jogadores, [clubeDeTeste('c1'), clubeDeTeste('c2')], [{ mandanteId: 'c1', visitanteId: 'c2', divisao: 'C', condicao: [amarelo] }])
+    expect(j.suspensoRodadas).toBe(1)
+    expect(j.amarelosAcumulados).toBe(0)
   })
 
   it('lesionado e suspenso ficam fora do jogo oficial; a vaga da Prancheta vai para o melhor disponivel', () => {

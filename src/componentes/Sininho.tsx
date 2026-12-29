@@ -5,6 +5,7 @@ import { useEffect, useRef, useState, type ReactNode } from 'react'
 import type { Sininho as DadosSininho } from '../contexto/useSininho'
 import { pedirAbaDoMercado, type Notificacao, type TipoNotificacao } from '../lib/notificacoes'
 import { navegar } from '../lib/rota'
+import { pedirFoco } from '../contexto/useFocoPedido'
 import { som } from '../lib/som'
 
 const ICONE: Readonly<Record<TipoNotificacao, ReactNode>> = {
@@ -42,6 +43,7 @@ export function Sininho({ ligaId, sininho }: { ligaId: string; sininho: DadosSin
     som.clique()
     marcarLida(n.id)
     setAberto(false)
+    if (n.foco) pedirFoco(n.foco)
     if (n.destino === 'sede_time') navegar({ tela: 'sede', ligaId, aba: 'time' })
     else if (n.destino) {
       pedirAbaDoMercado(n.destino === 'mercado_trocas' ? 'trocas' : n.destino === 'mercado_comprar' ? 'comprar' : 'elenco')

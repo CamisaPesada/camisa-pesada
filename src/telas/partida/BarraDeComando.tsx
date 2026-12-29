@@ -86,7 +86,7 @@ export function BarraDeComando({ motor, lado, comandar, avisar, soPlanos = false
         <h3 className="titulo-pixel text-[22px] leading-none">{soPlanos ? 'Planos para o 2º tempo' : 'Planos'}</h3>
         <span className="fio-ouro h-1 flex-1" aria-hidden />
         <span className="hidden font-texto text-[12px] font-bold text-apagado sm:inline">
-          {soPlanos ? `trocar agora: −${String(B.trocaDePlano.pontos * B.trocaDePlano.noIntervalo).replace('.', ',')} por ${B.trocaDePlano.minutos}'` : `trocar com a bola rolando: −${B.trocaDePlano.pontos} por ${B.trocaDePlano.minutos}'`}
+          {soPlanos ? 'trocar agora é de graça' : `trocar com a bola rolando: −${B.trocaDePlano.pontos} por ${B.trocaDePlano.minutos}'`}
         </span>
       </div>
       <div className="grid grid-cols-3 gap-2 sm:gap-4" role="group" aria-label="Planos da prancheta">

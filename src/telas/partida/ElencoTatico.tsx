@@ -83,6 +83,10 @@ export function ListaDoElenco({ titulo, linhas, selecionado, aoClicar, comEnergi
                   </span>
                 )}
                 <span className="w-[4.1rem] shrink-0 font-extrabold"><PosicaoComLado posicao={vaga ?? j.posicao} realId={j.realId} /></span>
+                {/* OVR ao lado do nome (item 36 do teste dos amigos); a forca na vaga fica no fim da linha */}
+                <span className="w-7 shrink-0 border border-sombra bg-ouro-vivo/30 text-center text-[11px] font-extrabold" title={`OVR ${r.ovr} (${r.nomeFuncao})`} aria-label={`OVR ${r.ovr}`}>
+                  {r.ovr}
+                </span>
                 <span className="min-w-0 flex-1 truncate">
                   {j.nome}
                   {vaga && vaga !== j.posicao && <span className="ml-1 text-[11px] text-apagado">({j.posicao})</span>}

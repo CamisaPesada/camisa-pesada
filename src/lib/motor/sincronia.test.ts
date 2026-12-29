@@ -5,7 +5,7 @@ import { criarRng } from '../prng'
 import { criarMotor, simularPartida, type Motor } from './partida'
 import { contextoDeTeste, timeDeTeste } from './paraTestes'
 import { comandosDoPasso, comandosVisiveis, decidirPasso, juntarComandos, passoLiberado, refazerJogo, SINCRONIA, type ComandoNaRede } from './sincronia'
-import type { Comando, Lado, TimePartida } from './tipos'
+import type { Comando, Evento, Lado, TimePartida } from './tipos'
 import type { EventoEspecialDoJogo } from './eventosEspeciais'
 import { treinarNaRodada, treinoInicial } from './planoDeJogo'
 
@@ -83,16 +83,21 @@ class ClienteDeTeste {
   readonly lado: Lado
   private times: [TimePartida, TimePartida]
   private ctx: ReturnType<typeof contextoDeTeste>
-  constructor(base: BaseAoVivoLocal, uid: string, lado: Lado, times: [TimePartida, TimePartida], ctx: ReturnType<typeof contextoDeTeste>) {
+  /** Um lance a frente (como o usePartidaAoVivo desde 2026-12-29): fecha o passo seguinte logo depois de jogar. */
+  private adiantar: boolean
+  constructor(base: BaseAoVivoLocal, uid: string, lado: Lado, times: [TimePartida, TimePartida], ctx: ReturnType<typeof contextoDeTeste>, adiantar = true) {
     this.base = base
     this.uid = uid
     this.lado = lado
     this.times = times
     this.ctx = ctx
+    this.adiantar = adiantar
     const r = entrarAoVivo(base, 'J', 'v1', uid, () => true)
     this.registro = r.comandos
     this.motor = criarMotor(times, ctx)
   }
+  /** Eventos do ultimo passo jogado (a tela anima a cobranca do penalti por eles). */
+  ultimos: readonly Evento[] = []
   /** Ordem do tecnico agora (fora do lance fechado: aplica na hora). */
   ordem(c: Comando): void {
     if (this.fora) return
@@ -126,12 +131,14 @@ class ClienteDeTeste {
     } else if (d === 'aplicar') {
       for (const c of doPasso) this.motor.aplicar(c.comando)
     }
-    this.motor.avancar()
+    this.ultimos = this.motor.avancar()
     this.passo++
     const pend = this.adiadas
     this.adiadas = []
     this.aplicados.set(this.passo, pend.length)
     for (const c of pend) this.motor.aplicar(c)
+    // Sem decisao do tecnico pela frente, o passo seguinte ja fecha enquanto a animacao passaria
+    if (this.adiantar && !this.motor.terminou() && !esperaDecisao(this.motor, this.lado)) this.fechar()
     return true
   }
   voltar(): void {
@@ -145,6 +152,14 @@ class ClienteDeTeste {
     this.adiadas = []
     this.fora = false
   }
+}
+
+/** O jogo para e espera o tecnico (como o `pendenciaDe` da tela): apito, vestiario, penalti, apagao dele. */
+function esperaDecisao(m: Motor, lado: Lado): boolean {
+  const e = m.estado()
+  if (e.fase === 'pre_jogo' || e.fase === 'intervalo' || e.fase === 'fim_tempo_normal' || e.fase === 'intervalo_prorrogacao') return true
+  if (e.especial?.apagaoPendente && e.especial.lado === lado) return true
+  return e.penaltiPendente !== null || e.fase === 'penaltis'
 }
 
 /** Uma ordem qualquer do lado (com nomes de jogadores reais do time). */
@@ -167,11 +182,14 @@ describe('Dois tecnicos no mesmo jogo pelo banco', () => {
   }
 
   it('os dois navegadores terminam com o mesmo jogo, lance a lance, mesmo com ordens no mesmo lance', () => {
+    // Os dois um lance a frente, os dois no jeito antigo (fecha so no fim da animacao) e um de cada
+    const modos: Array<[boolean, boolean]> = [[true, true], [false, false], [true, false]]
     for (let seed = 1; seed <= 12; seed++) {
+      const [adA, adB] = modos[seed % 3]
       const { times, ctx } = montar(seed)
       const base = baseDeTeste()
-      const a = new ClienteDeTeste(base, 'ana', 0, times, ctx)
-      const b = new ClienteDeTeste(base, 'bia', 1, times, ctx)
+      const a = new ClienteDeTeste(base, 'ana', 0, times, ctx, adA)
+      const b = new ClienteDeTeste(base, 'bia', 1, times, ctx, adB)
       const rng = criarRng(seed * 31)
       let guarda = 0
       while ((!a.motor.terminou() || !b.motor.terminou()) && guarda++ < 5000) {
@@ -295,6 +313,33 @@ describe('Dois tecnicos no mesmo jogo pelo banco', () => {
     expect(comLeitura).toBeGreaterThan(0)
   }, 60_000)
 
+  it('um lance a frente: o passo seguinte ja sai liberado e a ordem do meio do lance vale um lance depois', () => {
+    const { times, ctx } = montar(4)
+    const base = baseDeTeste()
+    const a = new ClienteDeTeste(base, 'ana', 0, times, ctx)
+    const b = new ClienteDeTeste(base, 'bia', 1, times, ctx)
+    const fronteiras = () => base.aoVivo![0].fronteiras
+    // Apito (passo 0): espera os dois; depois dele o jogo nao espera decisao e o passo 1 ja fecha
+    expect(a.tentar()).toBe(false)
+    expect(b.tentar()).toBe(true)
+    expect(a.tentar()).toBe(true)
+    expect(fronteiras()).toEqual([1, 1])
+    // A ordem dada durante a animacao do passo 0 fica para o passo 2 (os dois a veem no mesmo passo)
+    a.ordem({ tipo: 'tatica', time: 0, tatica: { postura: 'ofensivo' } })
+    expect(a.adiadas).toHaveLength(1)
+    const doBanco = base.aoVivo![0].comandos.filter((c) => c.lado === 0)
+    expect(doBanco.map((c) => c.passo)).toEqual([2])
+    // Fim da animacao: o passo 1 joga sem esperar ninguem, com a ordem valendo a partir do 2
+    expect(a.tentar()).toBe(true)
+    expect(b.tentar()).toBe(true)
+    expect(a.motor.tatica(0).postura).toBe('ofensivo')
+    expect(b.motor.tatica(0).postura).not.toBe('ofensivo')
+    expect(a.tentar()).toBe(true)
+    expect(b.tentar()).toBe(true)
+    expect(b.motor.tatica(0).postura).toBe('ofensivo')
+    expect(a.motor.eventos().map((e) => e.texto)).toEqual(b.motor.eventos().map((e) => e.texto))
+  })
+
   it('quem some vira ausente, o jogo segue e ele volta ao comando com o mesmo jogo', () => {
     const { times, ctx } = montar(5)
     const base = baseDeTeste()
@@ -331,6 +376,49 @@ describe('Dois tecnicos no mesmo jogo pelo banco', () => {
     expect(a.motor.resultado().placar).toEqual(b.motor.resultado().placar)
     expect(a.motor.eventos().map((e) => e.texto)).toEqual(b.motor.eventos().map((e) => e.texto))
   })
+
+  it('penalti entre amigos: os dois navegadores recebem a mesma cobranca com as escolhas (teste dos amigos em 2026-12-29)', () => {
+    // A tela so anima a cobranca quando o passo traz as escolhas dos dois (escolhasPenalti); com as duas
+    // escolhas no mesmo passo, os dois refazem o jogo pela lista do banco: o evento tem de sobreviver a isso
+    const zonas = ['esq_alta', 'esq_baixa', 'centro', 'dir_baixa', 'dir_alta'] as const
+    let cobrancas = 0
+    for (let seed = 1; seed <= 40 && cobrancas < 6; seed++) {
+      const { times, ctx } = montar(seed)
+      const base = baseDeTeste()
+      const a = new ClienteDeTeste(base, 'ana', 0, times, ctx)
+      const b = new ClienteDeTeste(base, 'bia', 1, times, ctx)
+      const rng = criarRng(seed * 7)
+      let guarda = 0
+      while ((!a.motor.terminou() || !b.motor.terminou()) && guarda++ < 3000) {
+        const pend = a.motor.estado().penaltiPendente
+        if (pend && a.passo === b.passo && b.motor.estado().penaltiPendente) {
+          // Cada um escolhe em segredo; quem escolhe primeiro e sorteado
+          const passo = a.passo
+          for (const c of rng.chance(0.5) ? [a, b] : [b, a]) {
+            const zona = zonas[rng.inteiro(0, 4)]
+            c.ordem(c.lado === pend.time ? { tipo: 'penalti_batedor', time: c.lado, escolha: { zona, execucao: 'colocada' } } : { tipo: 'penalti_goleiro', time: c.lado, escolha: { zona, postura: 'esperar' } })
+            c.tentar()
+          }
+          // Quem escolheu primeiro joga o passo agora que o outro tambem fechou
+          for (const c of [a, b]) if (c.passo === passo) c.tentar()
+          expect([a.passo, b.passo]).toEqual([passo + 1, passo + 1])
+          const daCobranca = (c: ClienteDeTeste) => c.ultimos.find((e) => e.escolhasPenalti && e.resultadoCobranca)
+          const ea = daCobranca(a)
+          const eb = daCobranca(b)
+          expect(ea, `seed ${seed}: a cobranca sumiu na tela da Ana`).toBeDefined()
+          expect(eb, `seed ${seed}: a cobranca sumiu na tela da Bia`).toBeDefined()
+          expect(ea!.escolhasPenalti).toEqual(eb!.escolhasPenalti)
+          expect(ea!.resultadoCobranca).toEqual(eb!.resultadoCobranca)
+          cobrancas++
+          continue
+        }
+        a.tentar()
+        b.tentar()
+      }
+      expect(a.motor.eventos().map((e) => e.texto)).toEqual(b.motor.eventos().map((e) => e.texto))
+    }
+    expect(cobrancas).toBeGreaterThan(0)
+  }, 60_000)
 
   it('o banco recusa ordem do outro lado, lance pulado e quem nao e tecnico do jogo', () => {
     const base = baseDeTeste()

@@ -3,7 +3,8 @@
 // e as regras do Auxiliar Tecnico. Clique em dois jogadores, ou arraste um ate o outro, para trocar
 // (no campinho ou nas listas); titular por reserva abre a comparacao "Sai x Entra" antes de valer.
 import { MarcaJogo } from '../../componentes/Marca'
-import { ArrowLeft, BatteryLow, Cross, Play, RotateCcw, ShieldAlert, Sparkles, UserCog } from 'lucide-react'
+import { LinhaDoGasto } from './LinhaDoGasto'
+import { ArrowLeft, BatteryLow, CheckCircle2, Cross, Play, RotateCcw, ShieldAlert, Sparkles, Swords, UserCog } from 'lucide-react'
 import { useMemo, useState } from 'react'
 import { Carregando } from '../../componentes/Carregando'
 import { Tutor } from '../../componentes/Tutor'
@@ -11,7 +12,11 @@ import { useDadosLiga } from '../../contexto/useDadosLiga'
 import { useFichasReais } from '../../contexto/useFichasReais'
 import { useJogo } from '../../contexto/useJogo'
 import { usePrancheta } from '../../contexto/usePrancheta'
-import { NOME_PLANO, completarComABase, jogadorParaPartida, perfilDoElenco, pouparNaPrancheta, titularesDaPrancheta, type Prancheta } from '../../lib/motor/amistoso'
+import { usePartidas } from '../../contexto/usePartidas'
+import { pedirFoco } from '../../contexto/useFocoPedido'
+import { forcaDoTitular, forcaEstimadaDoRival } from '../../lib/motor/forcaDoTime'
+import { proximoJogo } from '../../lib/temporada/rodada'
+import { NOME_PLANO, DISPONIVEIS_PARA_JOGAR, completarComABase, jogadorParaPartida, perfilDoElenco, pouparNaPrancheta, titularesDaPrancheta, type Prancheta } from '../../lib/motor/amistoso'
 import { ENERGIA_PARA_POUPAR } from '../../lib/motor/escalacao'
 import { NOME_FAMILIARIDADE, familiaridade } from '../../lib/motor/jogador'
 import { BALANCEAMENTO_MOTOR, forcaNaVaga, realocar } from '../../lib/motor/partida'
@@ -25,7 +30,7 @@ import { dominioDoPlano, lerTreino, pontosDoTreino, type TreinoTatico } from '..
 import { navegar } from '../../lib/rota'
 import { COR_FAMILIARIDADE, nomeCurto } from '../../lib/campinho'
 import { som } from '../../lib/som'
-import { condicaoDe, motivoFora, REGRAS_CONDICAO } from '../../lib/temporada/condicao'
+import { condicaoNaCompeticao, motivoFora, REGRAS_CONDICAO } from '../../lib/temporada/condicao'
 import { NOME_POSICAO, type Clube } from '../../tipos/dominio'
 import { PosicaoComLado, SeloLado } from '../../componentes/SeloLado'
 import { useArrastar, type PropsPeca } from '../../contexto/useArrastar'
@@ -228,7 +233,44 @@ interface AvisoCondicao {
   fora: boolean
 }
 
-function Conteudo({ clube, elencoBase, avisos, semVirada }: { clube: Clube; elencoBase: readonly JogadorPartida[]; avisos: readonly AvisoCondicao[]; semVirada: boolean }) {
+/** O proximo jogo visto da Prancheta: o rival e a forca estimada do time titular dele. */
+interface RivalDaPrancheta {
+  partidaId: string
+  sigla: string
+  forca: number
+}
+
+/** Forca do time titular (item 36 do teste dos amigos): a sua, na hora, contra a estimativa do proximo rival. */
+function ForcaDoTitular({ minha, sigla, rival }: { minha: number; sigla: string; rival: RivalDaPrancheta | null }) {
+  const maximo = Math.max(minha, rival?.forca ?? 0, 1)
+  const barra = (valor: number, cor: string) => (
+    <span className="relative h-3 flex-1 border-2 border-sombra bg-painel" aria-hidden>
+      <span className={`absolute inset-y-0 left-0 ${cor}`} style={{ width: `${Math.max(4, (valor / maximo) * 100)}%` }} />
+    </span>
+  )
+  return (
+    <section className="caixa-rpg flex flex-wrap items-center gap-x-4 gap-y-1 !py-2" aria-label="Força do time titular">
+      <span className="flex items-center gap-1 font-texto text-[13px] font-extrabold">
+        <Swords size={14} aria-hidden /> Força do time titular
+      </span>
+      <span className="flex min-w-[180px] flex-1 items-center gap-2 font-texto text-[13px]">
+        <span className="w-9 font-extrabold">{sigla}</span>
+        {barra(minha, 'bg-gramado-vivo')}
+        <span className="titulo-pixel w-8 text-right text-[22px]">{minha}</span>
+      </span>
+      {rival && (
+        <span className="flex min-w-[180px] flex-1 items-center gap-2 font-texto text-[13px]" title="Estimativa: a Prancheta do rival é segredo até o apito.">
+          <span className="w-9 font-extrabold">{rival.sigla}</span>
+          {barra(rival.forca, 'bg-perigo')}
+          <span className="titulo-pixel w-8 text-right text-[22px]">{rival.forca}</span>
+        </span>
+      )}
+      <span className="w-full font-texto text-[11px] text-apagado">Média dos 11 do Plano A na vaga de cada um (fora da posição conta o desconto). Muda na hora a cada troca.{rival ? ` A do ${rival.sigla} é uma estimativa.` : ''}</span>
+    </section>
+  )
+}
+
+function Conteudo({ clube, elencoBase, avisos, semVirada, rival = null, ligaId }: { clube: Clube; elencoBase: readonly JogadorPartida[]; avisos: readonly AvisoCondicao[]; semVirada: boolean; rival?: RivalDaPrancheta | null; ligaId: string }) {
   const [prancheta, salvar, travada] = usePrancheta(clube)
   const [plano, setPlano] = useState(0)
   const [selecionado, setSelecionado] = useState<string | null>(null)
@@ -310,8 +352,11 @@ function Conteudo({ clube, elencoBase, avisos, semVirada }: { clube: Clube; elen
   })()
   const nomeArrastado = arrasto ? elenco.find((j) => j.id === arrasto.id)?.nome ?? '' : ''
 
+  const minhaForca = forcaDoTitular(titulares, prancheta.planos[0].formacao)
+
   return (
     <div className="space-y-4">
+      <ForcaDoTitular minha={minhaForca} sigla={clube.sigla} rival={rival} />
       {travada && (
         <p role="alert" className="border-4 border-sombra bg-papel px-3 py-2 font-texto text-[14px] font-bold text-perigo-escuro">
           {travada}
@@ -378,7 +423,7 @@ function Conteudo({ clube, elencoBase, avisos, semVirada }: { clube: Clube; elen
               <PainelDoJogador linha={escolhido} olheiro={clube.arquetipo === 'olheiro'} semVirada={semVirada} aoFechar={() => setSelecionado(null)} dica="Clique em outro jogador (no campinho ou na lista), ou arraste, para trocar os dois de lugar." />
             </div>
           )}
-          {cansados.length > 0 && (
+          {cansados.length > 0 ? (
             <div className="mt-2 flex flex-wrap items-center gap-2 border-2 border-ouro bg-ouro/10 px-2 py-1.5 font-texto text-[13px]" role="status">
               <BatteryLow size={16} strokeWidth={2.5} className="shrink-0 text-ouro" aria-hidden />
               <span className="min-w-0 flex-1">
@@ -396,6 +441,14 @@ function Conteudo({ clube, elencoBase, avisos, semVirada }: { clube: Clube; elen
                 </button>
               )}
             </div>
+          ) : (
+            <p className="mt-2 flex items-center gap-2 border-2 border-sombra/40 px-2 py-1 font-texto text-[12px] text-apagado" role="status">
+              <BatteryLow size={14} className="shrink-0" aria-hidden />
+              <span className="flex-1">Ninguém cansado agora (o botão Poupar cansados aparece quando um titular fica abaixo de {ENERGIA_PARA_POUPAR} de energia).</span>
+              <button type="button" className="botao-pixel fantasma !px-2 !py-1 !text-[12px]" disabled>
+                Poupar cansados
+              </button>
+            </p>
           )}
           <ListaDoElenco titulo="Titulares" linhas={linhasTitulares.map((l) => ({ ...l, energia: l.jogador.energia }))} selecionado={selecionado} aoClicar={clicar} peca={pecaDaLista} arrastando={arrasto?.id ?? null} comEnergia olheiro={clube.arquetipo === 'olheiro'} />
           <ListaDoElenco titulo="Banco" linhas={reservas.map((j) => ({ jogador: j, vaga: null, energia: j.energia }))} selecionado={selecionado} aoClicar={clicar} peca={pecaDaLista} arrastando={arrasto?.id ?? null} comEnergia olheiro={clube.arquetipo === 'olheiro'} />
@@ -420,7 +473,7 @@ function Conteudo({ clube, elencoBase, avisos, semVirada }: { clube: Clube; elen
           )}
           {daBase > 0 && (
             <p className="mt-2 flex items-start gap-1 font-texto text-[12px] text-ouro">
-              <ShieldAlert size={14} className="shrink-0" /> {daBase} Garoto{daBase === 1 ? '' : 's'} da Base (OVR 50) completa{daBase === 1 ? '' : 'm'} o elenco até o Mercado.
+              <ShieldAlert size={14} className="shrink-0" /> {daBase} Garoto{daBase === 1 ? '' : 's'} da Base (OVR 50) completa{daBase === 1 ? '' : 'm'} o elenco: {elencoBase.length < DISPONIVEIS_PARA_JOGAR ? 'faltam jogadores para os 11 e o banco' : 'falta gente disponível (lesões e suspensões)'}. Contrate no Mercado para tapar o buraco.
             </p>
           )}
         </section>
@@ -437,6 +490,7 @@ function Conteudo({ clube, elencoBase, avisos, semVirada }: { clube: Clube; elen
               Seu time: passe {perfil.passe} • velocidade {perfil.velocidade} • jogo aéreo {perfil.aereo} • resistência {perfil.resistencia}
             </p>
             <ul className="mt-2 space-y-1 font-texto text-[14px]">
+              <LinhaDoGasto gasto={leitura.energia} />
               {leitura.fortes.map((f) => (
                 <li key={f}>✔ {f}</li>
               ))}
@@ -449,6 +503,24 @@ function Conteudo({ clube, elencoBase, avisos, semVirada }: { clube: Clube; elen
           </section>
           <Batedores prancheta={prancheta} jogadores={[...titulares, ...reservas]} aoMudar={salvar} />
           <Auxiliar prancheta={prancheta} aoMudar={salvar} treino={treino} />
+          {rival && (
+            <button
+              type="button"
+              className="botao-pixel verde w-full justify-center"
+              onClick={() => {
+                // Volta ao card do jogo ja no ultimo passo do passo a passo (Pronto), com os botoes de jogar
+                try {
+                  sessionStorage.setItem(`camisa:passo:prejogo:${rival.partidaId}`, 'pronto')
+                } catch {
+                  // sem sessionStorage: abre no passo que faltar
+                }
+                pedirFoco('proximo_jogo')
+                navegar({ tela: 'sede', ligaId, aba: 'time' })
+              }}
+            >
+              <CheckCircle2 size={14} strokeWidth={3} /> Estou pronto: voltar ao jogo contra o {rival.sigla}
+            </button>
+          )}
         </div>
       </div>
     </div>
@@ -460,9 +532,23 @@ export function TelaPrancheta({ ligaId }: { ligaId: string }) {
   const { liga, clubes, jogadores, carregando, erro } = useDadosLiga(ligaId)
   const { fichas, erro: erroFichas } = useFichasReais()
   const clube = clubes.find((c) => perfil && c.donoId === perfil.id) ?? null
+  const emTemporada = liga?.status === 'temporada'
+  const { partidas } = usePartidas(ligaId, emTemporada && liga ? liga.temporadaAtual : null)
+  // Competicao do proximo jogo: a suspensao e os pendurados sao os dela (item 41)
+  const competicao = useMemo(() => (clube && emTemporada ? proximoJogo(partidas, clube.id)?.divisao : undefined), [clube, emTemporada, partidas])
+  const rival = useMemo<RivalDaPrancheta | null>(() => {
+    if (!clube || !fichas || !emTemporada) return null
+    const jogo = proximoJogo(partidas, clube.id)
+    if (!jogo) return null
+    const rivalId = jogo.mandanteId === clube.id ? jogo.visitanteId : jogo.mandanteId
+    const doRival = jogadores.filter((j) => j.clubeId === rivalId)
+    const sigla = clubes.find((c) => c.id === rivalId)?.sigla
+    if (!sigla || doRival.length === 0) return null
+    return { partidaId: jogo.id, sigla, forca: forcaEstimadaDoRival(rivalId, doRival.map((j) => jogadorParaPartida(j, fichas, 'oficial', jogo.divisao))) }
+  }, [clube, fichas, emTemporada, partidas, jogadores, clubes])
   const elenco = useMemo(
-    () => (clube && fichas ? jogadores.filter((j) => j.clubeId === clube.id).map((j) => jogadorParaPartida(j, fichas, 'oficial')) : []),
-    [clube, fichas, jogadores],
+    () => (clube && fichas ? jogadores.filter((j) => j.clubeId === clube.id).map((j) => jogadorParaPartida(j, fichas, 'oficial', competicao)) : []),
+    [clube, fichas, jogadores, competicao],
   )
   const avisos = useMemo<AvisoCondicao[]>(
     () =>
@@ -470,7 +556,7 @@ export function TelaPrancheta({ ligaId }: { ligaId: string }) {
         ? jogadores
             .filter((j) => j.clubeId === clube.id)
             .flatMap((j) => {
-              const c = condicaoDe(j)
+              const c = condicaoNaCompeticao(j, competicao)
               const motivo = motivoFora(c)
               if (motivo) return [{ id: j.id, nome: j.nome, posicao: j.posicao, realId: j.realId, texto: motivo, fora: true }]
               if (c.amarelosAcumulados === REGRAS_CONDICAO.amarelosParaSuspensao - 1) return [{ id: j.id, nome: j.nome, posicao: j.posicao, realId: j.realId, texto: 'Pendurado: o próximo amarelo suspende', fora: false }]
@@ -478,7 +564,7 @@ export function TelaPrancheta({ ligaId }: { ligaId: string }) {
             })
             .sort((a, b) => Number(b.fora) - Number(a.fora))
         : [],
-    [clube, jogadores],
+    [clube, jogadores, competicao],
   )
   if (carregando || (!fichas && !erroFichas)) return <Carregando texto="Abrindo a prancheta" />
   if (erro || erroFichas || !liga || !clube) {
@@ -512,7 +598,7 @@ export function TelaPrancheta({ ligaId }: { ligaId: string }) {
             <Play size={14} strokeWidth={3} /> Testar num amistoso
           </button>
         </header>
-        <Conteudo clube={clube} elencoBase={elenco} avisos={avisos} semVirada={liga?.modo === 'copa'} />
+        <Conteudo clube={clube} elencoBase={elenco} avisos={avisos} semVirada={liga?.modo === 'copa'} rival={rival} ligaId={ligaId} />
       </main>
       <Tutor tela="prancheta" />
     </div>

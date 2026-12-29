@@ -1,6 +1,7 @@
 // Propostas dos clubes da IA pelos jogadores do meu clube (lib/propostasIA; banco em propostas_ia_*):
 // aceitar, recusar ou 1 contraproposta (a IA aceita ate um teto escondido ou desiste). Valem ate a
 // rodada seguinte fechar.
+import { useFocoPedido } from '../../../contexto/useFocoPedido'
 import { Bot, Check, Handshake, Hourglass, X } from 'lucide-react'
 import { useState } from 'react'
 import { EscudoPixel } from '../../../componentes/EscudoPixel'
@@ -31,9 +32,10 @@ export function PropostasIA({ propostas, clubes, elenco, enviando, responder, co
   const [contra, setContra] = useState<Record<string, string>>({})
   const abertas = propostas.filter((p) => p.status === 'aberta')
   const antigas = propostas.filter((p) => p.status !== 'aberta').slice(0, 4)
+  const foco = useFocoPedido<HTMLElement>('propostas_ia', undefined, propostas.length > 0)
   if (propostas.length === 0) return null
   return (
-    <section className="space-y-2 border-4 border-ouro-vivo bg-painel p-3" aria-label="Propostas da IA">
+    <section ref={foco} className="space-y-2 border-4 border-ouro-vivo bg-painel p-3" aria-label="Propostas da IA">
       <p className="titulo-pixel flex items-center gap-2 text-[20px] text-ouro">
         <Bot size={18} /> Propostas da IA
       </p>

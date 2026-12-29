@@ -15,7 +15,7 @@ import { calendarioDaTemporada } from '../lib/temporada/calendario'
 import { jogosDaProximaFaseCopa, jogosDosGrupos, podioDaCopa, sortearGrupos } from '../lib/copa'
 import { divisaoConcluida, jogosDaProximaFase, penaltisDoRegistro, resultadoDaDivisao, trocasDaVirada, type JogoDeFase, type ResultadoDaDivisao } from '../lib/temporada/fases'
 import { ESPERA_SALA_MS, ESPERA_SEM_QUEM_FALTA_MS, MORAL_NORMAL, MSG_SALA, MSG_TEMPORADA, moralDepoisDoJogo, resultadoValido } from '../lib/temporada/rodada'
-import { aplicarCondicaoDaRodada, CONDICAO_INICIAL, condicaoValida } from '../lib/temporada/condicao'
+import { aplicarCondicaoDaRodada, CONDICAO_DA_VIRADA, condicaoValida } from '../lib/temporada/condicao'
 import { negociacaoDepoisDaRodada } from './mercadoAbertoLocal'
 import { castigoSerieD, iaAposenta, jogadorDepoisDaVirada, jovensDaBaseIA, podeAposentar, REGRAS_VIRADA } from '../lib/temporada/virada'
 import { contratoDaBase } from '../lib/mercadoAberto'
@@ -354,6 +354,8 @@ function fecharContas(base: BaseTemporadaLocal, liga: Liga, rodada: number): voi
         elenco: elenco.map((j) => ({ id: j.id, nome: j.nome, posicao: j.posicao, precoBase: j.precoBase })),
         classico: !!jogo && saoRivais((base.rivalidades ?? []).filter((x) => x.ligaId === liga.id), jogo.mandanteId, jogo.visitanteId),
         custosPreJogo,
+        economia: liga.economia,
+        ingresso: clube.ingresso,
       },
     )
     clube.caixa = r.situacao.caixa
@@ -516,6 +518,7 @@ function resultadosDaTemporada(base: BaseTemporadaLocal, liga: Liga): ResultadoD
       clubes.filter((c) => c.divisao === d).map((c) => c.id),
       partidas,
       (id) => nomes.get(id) ?? '',
+      liga.mataMataAB !== false,
     ),
   )
 }
@@ -540,17 +543,17 @@ function avancarFases(base: BaseTemporadaLocal, liga: Liga): void {
   for (const d of DIVISOES) {
     const partidas = daTemporada(base, liga)
     const ids = clubes.filter((c) => c.divisao === d).map((c) => c.id)
-    for (const j of jogosDaProximaFase(d, ids, partidas, (id) => nomes.get(id) ?? '', proxima)) base.partidas?.push(novaPartida(liga, j))
+    for (const j of jogosDaProximaFase(d, ids, partidas, (id) => nomes.get(id) ?? '', proxima, liga.mataMataAB !== false)) base.partidas?.push(novaPartida(liga, j))
     const jaPremiada = trofeus.some((t) => t.ligaId === liga.id && t.temporada === liga.temporadaAtual && t.divisao === d)
-    if (jaPremiada || !partidas.some((p) => p.divisao === d) || !divisaoConcluida(d, partidas)) continue
-    const r = resultadoDaDivisao(d, ids, partidas, (id) => nomes.get(id) ?? '')
+    if (jaPremiada || !partidas.some((p) => p.divisao === d) || !divisaoConcluida(d, partidas, liga.mataMataAB !== false)) continue
+    const r = resultadoDaDivisao(d, ids, partidas, (id) => nomes.get(id) ?? '', liga.mataMataAB !== false)
     const trofeu = (clubeId: string, tipo: TipoTrofeu) =>
       trofeus.push({ id: gerarId(), ligaId: liga.id, clubeId, temporada: liga.temporadaAtual, tipo, divisao: d, descricao: `${DESCRICAO_TROFEU[tipo]} da Série ${d}` })
     r.podio.forEach((clubeId, i) => {
       trofeu(clubeId, NOMES_PODIO[i])
       const c = clubes.find((x) => x.id === clubeId)
       if (!c?.donoId) return
-      const valor = premiacao(d, i + 1)
+      const valor = premiacao(d, i + 1, liga.economia)
       c.caixa += valor
       ;(base.extrato ??= []).push({ id: gerarId(), clubeId, temporada: liga.temporadaAtual, rodada: null, tipo: 'premiacao', descricao: `Premiação: ${i + 1}º lugar`, valor, criadoEm: new Date().toISOString() })
     })
@@ -559,7 +562,7 @@ function avancarFases(base: BaseTemporadaLocal, liga: Liga): void {
   // Copas da Carreira: etapas novas, Mundial, trofeus e premios (antes de ver se a temporada acabou)
   avancarCopas(base, liga, (j) => base.partidas?.push(novaPartida(liga, j)))
   const partidas = daTemporada(base, liga)
-  if (DIVISOES.every((d) => divisaoConcluida(d, partidas)) && partidas.every((p) => p.status === 'encerrada')) liga.status = 'entre_temporadas'
+  if (DIVISOES.every((d) => divisaoConcluida(d, partidas, liga.mataMataAB !== false)) && partidas.every((p) => p.status === 'encerrada')) liga.status = 'entre_temporadas'
 }
 
 /** O tecnico marca (ou desmarca) um veterano do proprio elenco para se aposentar na virada. */
@@ -640,7 +643,7 @@ export function virarTemporada(base: BaseTemporadaLocal, ligaId: string, uid: st
     const jogos = j.clubeId && porId.get(j.clubeId)?.donoId ? (j.jogosTemporada ?? 0) : null
     const jogosNaTemporada = j.jogosTemporada ?? 0
     const reputacaoAntes = j.reputacao ?? reputacaoPeloOvr(j.overall)
-    Object.assign(j, jogadorDepoisDaVirada(j, sorteioDaEvolucao(liga.seed, liga.temporadaAtual, j.id), jogos), CONDICAO_INICIAL)
+    Object.assign(j, jogadorDepoisDaVirada(j, sorteioDaEvolucao(liga.seed, liga.temporadaAtual, j.id), jogos), CONDICAO_DA_VIRADA)
     // Reputacao anda com o desempenho (lib/precoJogador; o banco faz o mesmo em virar_temporada)
     j.reputacao = reputacaoNaVirada({ reputacao: reputacaoAntes, overall: j.overall, idade: j.idade, jogos: jogosNaTemporada })
     j.jogosTemporada = 0

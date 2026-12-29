@@ -4,7 +4,7 @@ import { describe, expect, it } from 'vitest'
 import { criarMotor, type Motor } from '../motor/partida'
 import { contextoDeTeste, timeDeTeste } from '../motor/paraTestes'
 import type { Acao, Lado } from '../motor/tipos'
-import { Transmissao, type EstadoDosTimes, type InfoJogador } from './coreografia'
+import { NOTA_GRANDE_FASE, Transmissao, type EstadoDosTimes, type InfoJogador } from './coreografia'
 import { COMPRIMENTO, LARGURA, MEIO_GOL, MEIO_Z, distancia, golAtacado } from './geometria'
 
 const DT = 1 / 30
@@ -84,6 +84,21 @@ describe('transmissao (coreografia)', { timeout: 120_000 }, () => {
     expect(progressos.every((p, i) => i === 0 || (p >= progressos[i - 1] && p - progressos[i - 1] < 0.05))).toBe(true)
     expect(progressos.some((p) => p > 0.2 && p < 0.3)).toBe(true)
     expect(tv.quadro().especial).toBeUndefined()
+  })
+
+  it('a cabecada do cruzamento sai na area, com a bola no alto (teste dos amigos em 2026-12-29)', () => {
+    let cabecadas = 0
+    for (const seed of [1, 2, 3, 5, 9, 12]) {
+      jogo(seed, ({ tv, a }) => {
+        if (a.a !== 'chute' || !a.cabeca) return
+        const autor = tv.quadro().jogadores.find((j) => j.id === a.jogadorId)
+        if (!autor) return
+        cabecadas++
+        // Antes o cruzamento ia ate onde o cabeceador estava e saia "cabeceio do meio de campo"
+        expect(Math.abs(autor.x - golAtacado(autor.time))).toBeLessThan(26)
+      })
+    }
+    expect(cabecadas).toBeGreaterThan(10)
   })
 
   it('o gol do motor entra no gol certo, e o passe chega no pe do receptor', () => {
@@ -405,7 +420,7 @@ describe('transmissao: icones de status sem adiantar o lance', () => {
       for (const j of tv.quadro().jogadores) {
         const nota = antes.get(j.id)
         if (nota === undefined) continue
-        expect(j.emAlta).toBe(nota >= 7.5)
+        expect(j.emAlta).toBe(nota >= NOTA_GRANDE_FASE)
         conferidos++
       }
       assistir(tv, m.roteiro(), () => {})

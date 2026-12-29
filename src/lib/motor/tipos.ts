@@ -372,4 +372,13 @@ export interface ResultadoPartida {
   cartoes: Array<{ jogadorId: string; tipo: 'amarelo' | 'vermelho' }>
   /** Quanto cada fator valeu para cada lado (quadro "O que decidiu o jogo" no Pos-jogo). */
   fatores: [FatoresDoJogo, FatoresDoJogo]
+  /** O que o Auxiliar Tecnico de cada tecnico fez sozinho (quadro "O que o Auxiliar fez", item 18 de 2026-12-29); IA fica vazia. */
+  auxiliar?: [AcaoDoAuxiliar[], AcaoDoAuxiliar[]]
+}
+
+/** Uma decisao automatica do Auxiliar (so anotada: nao mexe no sorteio nem no jogo). */
+export interface AcaoDoAuxiliar {
+  minuto: number
+  tipo: 'plano' | 'cansado' | 'amarelo' | 'lesao'
+  texto: string
 }

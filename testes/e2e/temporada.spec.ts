@@ -1,5 +1,5 @@
 import { expect, test, type Page } from '@playwright/test'
-import { abrirCriarLiga, dispensarDicas, entrar, forjarRapido, transmissaoNoAr, vigiarErros } from './ajudantes'
+import { abrirCriarLiga, dispensarDicas, entrar, forjarRapido, irAoPronto, passoDoJogo, transmissaoNoAr, vigiarErros } from './ajudantes'
 
 const PASTA = process.env.CAPTURAS_TEMPORADA
 
@@ -57,11 +57,21 @@ test('temporada: jogo oficial ao vivo vale pontos, a rodada fecha sozinha e a ta
   await expect(card).toContainText('Rodada 1')
   await expect(card).toContainText('de 62 do calendário')
   await expect(card.getByText(/EM CASA|FORA/)).toBeVisible()
-  await expect(card.getByRole('button', { name: /Deixar o Auxiliar jogar/ })).toBeVisible()
-  await expect(page.getByRole('button', { name: /Jogar Rodada/ })).toBeVisible()
-  await captura(page, 'sede-rodada-1')
+  // Passo a passo do jogo (pedido do dono em 2026-12-29): abre na Escalacao, com a forca do time titular
+  // dos dois lados e o "Poupar cansados" sempre a mostra; o Plano diz o Plano A que comeca
+  await expect(card.getByRole('group', { name: /^Passo 1 de \d+: Escalação$/ })).toBeVisible()
+  await expect(card.getByLabel('Força do time titular')).toContainText(/\d+/)
+  await expect(card.getByRole('button', { name: /Poupar cansados/ })).toBeVisible()
+  await captura(page, 'passo-escalacao')
+  await card.getByRole('button', { name: 'Próximo: Plano' }).click()
+  await expect(card.getByRole('group', { name: /: Plano$/ })).toContainText('Plano A')
+  await expect(passoDoJogo(card, 'Escalação')).toHaveAccessibleName(/Escalação: pronto/)
+  await captura(page, 'passo-plano')
 
-  // Dado do jogo (festa ou churrasco podem sair para mim): o resultado so aparece depois do toque
+  // Dado do jogo (festa ou churrasco podem sair para mim): o resultado so aparece depois do toque, e o
+  // dado nao abre sozinho num pop-up (caminho depois do apito, aprovado pelo dono em 2026-12-29)
+  await expect(page.getByRole('dialog', { name: /^(Dado do jogo|Festa da Torcida|Churrasco na Concentração|Carta de estrada)$/ })).toHaveCount(0)
+  if (await passoDoJogo(card, 'Dado').count()) await passoDoJogo(card, 'Dado').click()
   const dadoDoJogo = page.getByRole('region', { name: /^(Dado do jogo|Evento: )/ })
   if (await dadoDoJogo.count()) {
     await expect(dadoDoJogo).toHaveAccessibleName('Dado do jogo')
@@ -74,6 +84,10 @@ test('temporada: jogo oficial ao vivo vale pontos, a rodada fecha sozinha e a ta
     await expect(dadoDoJogo.getByText(/Outros números|Carta de estrada:|Precisa/)).toHaveCount(0)
     await captura(page, 'dado-do-jogo')
   }
+  await irAoPronto(card)
+  await expect(card.getByRole('button', { name: /Deixar o Auxiliar jogar/ })).toBeVisible()
+  await expect(page.getByRole('button', { name: /Jogar Rodada/ })).toBeVisible()
+  await captura(page, 'sede-rodada-1')
 
   // Tabela de verdade (todos zerados) e os jogos da rodada
   await page.getByRole('tab', { name: '3. Liga & Mapa' }).click()
@@ -90,9 +104,11 @@ test('temporada: jogo oficial ao vivo vale pontos, a rodada fecha sozinha e a ta
   await page.getByRole('tab', { name: '1. Sede & Time' }).click()
 
   // Jogo oficial ao vivo
+  await irAoPronto(card)
   await card.getByRole('button', { name: /Jogar ao vivo/ }).click()
   await expect(page).toHaveURL(/#\/jogo\//)
-  await expect(page.getByText('Série C • Rodada 1').first()).toBeVisible()
+  // Selo da competicao no placar (item 40): torneio na cor dele + rodada
+  await expect(page.getByLabel('SÉRIE C • Rodada 1').first()).toBeVisible()
   await expect(page.getByText('Vale 3 pontos!')).toBeVisible()
   // Dado unico (pedido do dono em 2026-12-28): a carta de estrada ja saiu no dado do pre-jogo; o apito
   // fica livre na hora, sem outro dado antes
@@ -108,7 +124,7 @@ test('temporada: jogo oficial ao vivo vale pontos, a rodada fecha sozinha e a ta
   await expect(velocidade.getByRole('button', { name: '2x' })).toHaveCount(0)
   // Fechou a aba no meio do jogo e voltou (pedido do dono em 2026-12-28: "o jogo volta zerado"): a aba
   // nova nao tem o sessionStorage da antiga (aqui so a gravacao sai, para o login do modo local ficar)
-  const relogio = page.getByLabel('Relógio')
+  const relogio = page.getByLabel('Relógio', { exact: true })
   const minutoDe = async () => parseInt((await relogio.textContent()) ?? '0', 10)
   await expect.poll(minutoDe, { timeout: 60_000 }).toBeGreaterThanOrEqual(10)
   const minutoAntes = await minutoDe()
@@ -127,25 +143,45 @@ test('temporada: jogo oficial ao vivo vale pontos, a rodada fecha sozinha e a ta
   expect(segundos, `jogo de 2 min levou ${segundos.toFixed(0)} s`).toBeLessThan(200)
   await expect(pos).toContainText('Série C • Rodada 1')
   await expect(pos).toContainText('Resultado gravado')
+  // "E agora?" logo abaixo do placar: sozinho na rodada, a Sede fecha a rodada e abre o proximo jogo
+  const eAgora = pos.getByRole('region', { name: 'E agora?' })
+  await expect(eAgora).toContainText('Você era o único técnico com jogo nesta rodada')
+  await expect(eAgora.getByRole('list', { name: 'Etapas da rodada' })).toContainText('Seu jogo')
+  await expect(eAgora.getByRole('button', { name: /Ver a tabela/ })).toBeVisible()
+  await expect(eAgora.getByRole('button', { name: /Ler a Gazeta/ })).toBeVisible()
+  if (PASTA) await eAgora.screenshot({ path: `${PASTA}/e-agora.png`, animations: 'disabled' })
   await captura(page, 'pos-jogo-oficial')
 
   // Voltando para a Sede, a rodada fecha sozinha (placares da IA, moral e caixa) e a 2 comeca
   await page.getByRole('button', { name: /Voltar para a Sede/ }).first().click()
   await expect(card).toContainText('Rodada 2', { timeout: 20_000 })
   await expect(card).toContainText('Último jogo (rodada 1)')
+  // Resultado da rodada: a trilha na etapa 3 e o botao que leva ao proximo jogo
+  const resultado = page.getByRole('region', { name: 'Resultado da rodada' })
+  await expect(resultado.getByRole('list', { name: 'Etapas da rodada' }).locator('[aria-current="step"]')).toContainText('Resultado da rodada')
+  if (PASTA) await resultado.screenshot({ path: `${PASTA}/resultado-da-rodada.png`, animations: 'disabled' })
+  await resultado.getByRole('button', { name: /Preparar o próximo jogo/ }).click()
+  await expect(resultado).toHaveCount(0)
   // Jogo gravado nao abre de novo
   await page.goBack()
   await expect(page.getByText('Este jogo já terminou.').or(page.getByText(/rodada 1; a liga está na rodada 2/))).toBeVisible()
   await page.getByRole('button', { name: 'Voltar para a Sede' }).click()
 
-  // Pre-jogo: ritual da temporada (salva na hora e vale 1 vez por temporada)
-  await expect(card.getByText('Ritual da temporada')).toBeVisible()
+  // Pre-jogo: ritual da temporada (salva na hora e vale 1 vez por temporada), no passo Ritual
+  await passoDoJogo(card, 'Ritual').click()
+  await expect(card.getByRole('group', { name: /: Ritual$/ })).toBeVisible()
   const treino = card.getByRole('button', { name: /Treino Secreto/ })
   await treino.click()
   await expect(treino).toHaveAttribute('aria-pressed', 'true')
+  await expect(passoDoJogo(card, 'Ritual')).toHaveAccessibleName(/Ritual: pronto/)
+  await captura(page, 'passo-ritual')
+  // No passo Pronto: o resumo do que vale e o que o olheiro viu
+  await irAoPronto(card)
+  await expect(card.getByRole('list', { name: 'O que vale no jogo' })).toContainText('Treino Secreto')
   await expect(card.getByText(/O olheiro viu o .* treinando no/)).toBeVisible()
   await captura(page, 'pre-jogo')
   // Viagem (so quando o jogo e fora e longe): mapa de fases com o letreiro; trocar o transporte faz a viagem
+  if (await passoDoJogo(card, 'Viagem').count()) await passoDoJogo(card, 'Viagem').click()
   const mapaViagem = card.locator('figure', { hasText: 'RUMO A' })
   if (await mapaViagem.count()) {
     await expect(mapaViagem.getByRole('img', { name: /Rota de .* km de/ })).toBeVisible()
@@ -170,11 +206,13 @@ test('temporada: jogo oficial ao vivo vale pontos, a rodada fecha sozinha e a ta
   }
 
   // Rodada 2 pelo Auxiliar (sem abrir a partida)
+  await irAoPronto(card)
   await card.getByRole('button', { name: /Deixar o Auxiliar jogar/ }).click()
   await card.getByRole('button', { name: 'Pode jogar' }).click()
   // A rodada 3 e de copa (Recopa) e, sem jogo de tecnico, fecha sozinha logo depois: o card pode pular
   // direto para a 4 (esperar so a 3 dependia do tempo e falhava as vezes)
   await expect(card).toContainText(/Rodada [34]\s*de \d+ do calendário/, { timeout: 40_000 })
+  await passoDoJogo(card, 'Ritual').click()
   await expect(card.getByRole('button', { name: /Treino Secreto/ })).toContainText('Já usado nesta temporada')
   await captura(page, 'sede-rodada-3')
 
@@ -186,6 +224,36 @@ test('temporada: jogo oficial ao vivo vale pontos, a rodada fecha sozinha e a ta
   await expect(linhas.first().locator('td').nth(3)).toHaveText('2')
   await expect(page.getByText('Nenhum gol ainda. A bola vai rolar!')).toHaveCount(0)
   await captura(page, 'tabela')
+  // Ficha do clube (item 38): tocar no nome de um clube da IA na tabela abre a ficha com o elenco
+  await linhas.locator('td:nth-child(2) button:not(.text-ouro):not(.text-celeste)').first().click()
+  const ficha = page.getByRole('dialog', { name: /Ficha do clube/ })
+  await expect(ficha).toBeVisible()
+  await expect(ficha.getByText('Clube da IA')).toBeVisible()
+  await expect(ficha.getByText(/Últimos jogos/)).toBeVisible()
+  await expect(ficha.getByText(/Traços escondidos: só o Olheiro vê/)).toBeVisible()
+  expect(await ficha.locator('tbody tr').count()).toBeGreaterThanOrEqual(18)
+  if (PASTA) await ficha.screenshot({ path: `${PASTA}/ficha-do-clube.png` })
+  // Tocar num jogador abre a ficha dele (numeros por competicao e os atributos) e volta ao elenco
+  await ficha.locator('tbody tr').first().getByRole('button').click()
+  const fichaJogador = page.getByRole('dialog', { name: /Ficha de / })
+  await expect(fichaJogador.getByText('Jogos na temporada')).toBeVisible()
+  await expect(fichaJogador.getByText('Por competição')).toBeVisible()
+  await expect(fichaJogador.getByRole('list', { name: 'Atributos principais da função' })).toBeVisible()
+  if (PASTA) await fichaJogador.screenshot({ path: `${PASTA}/ficha-do-jogador.png` })
+  await fichaJogador.getByRole('button', { name: /Voltar ao elenco/ }).click()
+  await expect(page.getByRole('dialog', { name: /Ficha do clube/ })).toBeVisible()
+  await page.keyboard.press('Escape')
+  await expect(ficha).toHaveCount(0)
+  // Artilharia por competicao com as abas de assistencias e cartoes (item 41); o artilheiro abre a ficha dele
+  const numeros = page.getByRole('group', { name: 'Números da competição' })
+  await numeros.getByRole('button', { name: 'Assistências' }).click()
+  await expect(page.getByRole('heading', { name: /Assistências — Série C/ })).toBeVisible()
+  await numeros.getByRole('button', { name: 'Cartões' }).click()
+  await expect(page.getByRole('heading', { name: /Cartões — Série C/ })).toBeVisible()
+  await numeros.getByRole('button', { name: 'Gols' }).click()
+  await page.getByRole('heading', { name: /Artilharia — Série C/ }).locator('xpath=ancestor::section[1]').locator('ol button').first().click()
+  await expect(page.getByRole('dialog', { name: /Ficha de / }).getByText('Jogos na temporada')).toBeVisible()
+  await page.keyboard.press('Escape')
   const mapaLiga = page.getByRole('img', { name: /Sedes dos clubes da Série C/ })
   await expect(mapaLiga).toBeVisible()
   // Tocar num marcador mostra qual e o clube (e tocar de novo fecha)
@@ -203,7 +271,7 @@ test('temporada: jogo oficial ao vivo vale pontos, a rodada fecha sozinha e a ta
 })
 
 test('Sala da Rodada: com dois técnicos, a rodada só começa com todos prontos (ou o criador começa sem quem falta)', async ({ page }) => {
-  test.setTimeout(120_000)
+  test.setTimeout(180_000)
   const erros = vigiarErros(page)
   await page.goto('/')
   await dispensarDicas(page)
@@ -227,6 +295,7 @@ test('Sala da Rodada: com dois técnicos, a rodada só começa com todos prontos
 
   const card = page.getByRole('region', { name: 'Próximo jogo' })
   const sala = card.getByRole('region', { name: 'Sala da Rodada' })
+  await irAoPronto(card)
   await expect(sala).toContainText('Sala da Rodada 1')
   await expect(sala).toContainText('Esperando 2 técnicos')
   await expect(card.getByRole('button', { name: /Jogar ao vivo/ })).toHaveCount(0)
@@ -287,13 +356,17 @@ test('Sala da Rodada: com dois técnicos, a rodada só começa com todos prontos
     return { id: outro.id, perfil: 'amigo-plantao', lado: 0, recarregar: true }
   })
   if (jogo.recarregar) await page.reload()
-  await page.evaluate(({ ligaId, jogo }) => {
-    const canal = new BroadcastChannel(`camisapesada_local_mesa_${ligaId}`)
-    canal.postMessage({ v: 1, tipo: 'gol', partidaId: jogo.id, placar: jogo.lado === 0 ? [1, 0] : [0, 1], lado: jogo.lado, minuto: 23, jogadorId: null, perfilId: jogo.perfil })
-    canal.close()
-  }, { ligaId: mesa.ligaId, jogo })
   const plantao = page.getByRole('status').filter({ hasText: 'Plantão' })
-  await expect(plantao).toContainText("Plantão • 23'")
+  // Depois do F5 a Sede so ouve a mesa quando termina de carregar: manda de novo ate chegar (o gol repetido
+  // nao vira outra noticia)
+  await expect(async () => {
+    await page.evaluate(({ ligaId, jogo }) => {
+      const canal = new BroadcastChannel(`camisapesada_local_mesa_${ligaId}`)
+      canal.postMessage({ v: 1, tipo: 'gol', partidaId: jogo.id, placar: jogo.lado === 0 ? [1, 0] : [0, 1], lado: jogo.lado, minuto: 23, jogadorId: null, perfilId: jogo.perfil })
+      canal.close()
+    }, { ligaId: mesa.ligaId, jogo })
+    await expect(plantao).toContainText("Plantão • 23'", { timeout: 1_500 })
+  }).toPass({ timeout: 15_000 })
   await expect(plantao).toContainText('GOL do')
   if (PASTA) await page.screenshot({ path: `${PASTA}/plantao-tela.png`, animations: 'disabled' })
 
@@ -315,5 +388,48 @@ test('Sala da Rodada: com dois técnicos, a rodada só começa com todos prontos
   await expect(page.getByText('A rodada 1 começa em')).toBeVisible()
   await expect(card.getByRole('button', { name: /Jogar ao vivo/ })).toBeVisible({ timeout: 10_000 })
   await expect(card.getByRole('region', { name: 'Sala da Rodada' })).toHaveCount(0)
+
+  // Caminho depois do apito (aprovado pelo dono em 2026-12-29): o meu jogo acabou e o do amigo nao, entao o
+  // card mostra a rodada em 4 etapas, os jogos de tecnico com o placar ao vivo e o proximo jogo trancado
+  const contraMim = await page.evaluate(() => {
+    type C = { id: string; donoId: string | null }
+    type J = { ligaId: string; rodada: number; mandanteId: string; visitanteId: string }
+    const banco = JSON.parse(localStorage.getItem('camisapesada_local_v2') ?? '{}') as { clubes: C[]; partidas: J[] }
+    const meu = banco.clubes.find((c) => c.donoId === sessionStorage.getItem('camisapesada_local_sessao'))!
+    const amigo = banco.clubes.find((c) => c.donoId === 'amigo-sumido')!
+    return banco.partidas.some((p) => p.rodada === 1 && [p.mandanteId, p.visitanteId].includes(meu.id) && [p.mandanteId, p.visitanteId].includes(amigo.id))
+  })
+  await card.getByRole('button', { name: /Deixar o Auxiliar jogar/ }).click()
+  await card.getByRole('button', { name: 'Pode jogar' }).click()
+  if (!contraMim) {
+    const andamento = card.locator('[data-teste="rodada-em-andamento"]')
+    await expect(andamento).toContainText('Rodada 1 em andamento', { timeout: 20_000 })
+    const etapas = andamento.getByRole('list', { name: 'Etapas da rodada' })
+    await expect(etapas).toContainText(/Seu jogo: \d+ x \d+/)
+    await expect(etapas.locator('[aria-current="step"]')).toContainText('Amigos jogando')
+    await expect(andamento).toContainText('você não precisa clicar em nada')
+    const jogos = andamento.getByRole('list', { name: 'Jogos de técnico da rodada' })
+    await expect(jogos).toContainText('o seu')
+    await expect(jogos).toContainText('jogos da IA')
+    await expect(card.getByLabel('Próximo jogo (trancado)')).toContainText('Abre quando a rodada 1 fechar')
+    await expect(andamento.getByRole('button', { name: 'Prancheta', exact: true })).toBeVisible()
+    // O gol do amigo chega pelo canal da mesa e o placar dele anda na hora
+    const doAmigo = await page.evaluate(() => {
+      type C = { id: string; donoId: string | null }
+      type J = { id: string; rodada: number; mandanteId: string; visitanteId: string }
+      const banco = JSON.parse(localStorage.getItem('camisapesada_local_v2') ?? '{}') as { clubes: C[]; partidas: J[] }
+      const amigo = banco.clubes.find((c) => c.donoId === 'amigo-sumido')!
+      const p = banco.partidas.find((j) => j.rodada === 1 && (j.mandanteId === amigo.id || j.visitanteId === amigo.id))!
+      return { id: p.id, lado: p.mandanteId === amigo.id ? 0 : 1 }
+    })
+    await page.evaluate(({ ligaId, jogo }) => {
+      const canal = new BroadcastChannel(`camisapesada_local_mesa_${ligaId}`)
+      canal.postMessage({ v: 1, tipo: 'gol', partidaId: jogo.id, placar: jogo.lado === 0 ? [1, 0] : [0, 1], lado: jogo.lado, minuto: 31, jogadorId: null, perfilId: 'amigo-sumido' })
+      canal.close()
+    }, { ligaId: mesa.ligaId, jogo: doAmigo })
+    await expect(jogos).toContainText("ao vivo • gol aos 31'")
+    await expect(jogos).toContainText(doAmigo.lado === 0 ? ' 1 x 0 ' : ' 0 x 1 ')
+    if (PASTA) await card.screenshot({ path: `${PASTA}/rodada-em-andamento.png`, animations: 'disabled' })
+  }
   expect(erros).toEqual([])
 })

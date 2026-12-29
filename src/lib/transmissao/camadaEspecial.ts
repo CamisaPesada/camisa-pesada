@@ -148,6 +148,15 @@ export class CamadaEspecial {
   private nuvens = nuvensDaFumaca()
   private offscreen: HTMLCanvasElement | null = null
 
+  /** Lados trocados na tela (2o tempo): a Bencao fica no gol que o tecnico defende agora. */
+  private trocado = false
+
+  /** x da linha do gol abencoado na tela (null = sem Bencao). */
+  private golAbencoado(): number | null {
+    const g = this.efeito.golDaBencao
+    return g === null ? null : this.trocado ? COMPRIMENTO - g : g
+  }
+
   definir(e: EfeitoVisualEspecial | null) {
     const novo = e ?? SEM_EFEITO
     if (novo.bubassauro && !this.efeito.bubassauro) this.inicioBubassauro = this.relogio
@@ -194,7 +203,7 @@ export class CamadaEspecial {
     const onda = (s: number): Vec => ({ x: Math.sin(s * 0.35) * 22 + Math.sin(s * 1.1) * 4, z: Math.cos(s * 0.28) * 14 + Math.sin(s * 1.3) * 3 })
     const mistura = (a: Vec, b: Vec, k: number): Vec => ({ x: a.x + (b.x - a.x) * k, z: a.z + (b.z - a.z) * k })
     const comDir = (pos: Vec, prox: Vec, xixi = false) => ({ ...pos, dir: (prox.x >= pos.x ? 1 : -1) as 1 | -1, xixi })
-    const gol = this.efeito.golDaBencao
+    const gol = this.golAbencoado()
     const trave: Vec | null = gol === null ? null : { x: gol === 0 ? 0.6 : COMPRIMENTO - 0.6, z: MEIO_Z + MEIO_GOL + 0.4 }
     // Entra pela lateral de baixo, do lado da trave quando tem a Bencao
     const entrada: Vec = { x: trave ? (gol === 0 ? 10 : COMPRIMENTO - 10) : MEIO_X + 6, z: LARGURA + 3 }
@@ -251,6 +260,7 @@ export class CamadaEspecial {
    * a escala de cada coisa vem da projecao (metros na tela).
    */
   desenhar(c: CanvasRenderingContext2D, proj: Projetar, W: number, H: number, k: number, q: QuadroTransmissao | null) {
+    this.trocado = q?.trocado === true
     if (!this.ativa()) return
     c.save()
     c.imageSmoothingEnabled = false
@@ -283,7 +293,7 @@ export class CamadaEspecial {
   }
 
   private desenharPoca(c: CanvasRenderingContext2D, proj: Projetar, metro: (x: number, z: number) => number, tamanho: number) {
-    const gol = this.efeito.golDaBencao ?? 0
+    const gol = this.golAbencoado() ?? 0
     const x = gol === 0 ? 0.9 : COMPRIMENTO - 0.9
     const z = MEIO_Z + MEIO_GOL + 0.5
     const p = proj(x, 0, z)

@@ -4,7 +4,8 @@
 // resultado pela Prancheta.
 // Com mais de um tecnico com jogo na rodada, a Sala da Rodada vem antes: todos clicam em "Estou
 // pronto" e os jogos comecam juntos (decisao do dono em 2026-12-19, "Hora marcada para todos").
-import { CalendarDays, FastForward, Hourglass, Play, ShieldCheck, Swords, Trophy } from 'lucide-react'
+import { useFocoPedido } from '../../contexto/useFocoPedido'
+import { CalendarDays, ClipboardList, FastForward, Hourglass, Lock, Newspaper, Play, ShieldCheck, Swords, Table2, Trophy } from 'lucide-react'
 import { EnquantoEspera } from '../../componentes/EnquantoEspera'
 import { useState } from 'react'
 import { EscudoPixel } from '../../componentes/EscudoPixel'
@@ -16,9 +17,18 @@ import { jogoDeIda, rotuloDoJogo } from '../../lib/temporada/fases'
 import { ehFaseDaCopa, mandanteNaFinal } from '../../lib/copa'
 import { copaDaRodada, rodadasDoAno, sedeNeutraDoJogo } from '../../lib/competicoes'
 import { proximoJogo, tipoDeJogo, ultimaRodada } from '../../lib/temporada/rodada'
-import type { Clube, ClubeDaLiga, LigaResumo, Partida } from '../../tipos/dominio'
+import type { Clube, ClubeDaLiga, Jogador, LigaResumo, Partida } from '../../tipos/dominio'
+import type { FichaAtributos } from '../../lib/atributos'
 import { PainelPreJogo } from './PainelPreJogo'
+import { SeloCompeticao } from '../../componentes/SeloCompeticao'
+import { formatoDoJogo } from '../../lib/seloCompeticao'
 import { SalaDaRodadaPainel } from './SalaDaRodada'
+import { JogosDosTecnicos, TrilhaDaRodada } from '../../componentes/RodadaEmAndamento'
+import { usePlacaresAoVivo } from '../../contexto/useMesa'
+import { pedirFoco } from '../../contexto/useFocoPedido'
+import { etapaEnquantoEspera, rodadaDosTecnicos, textoDosQueFaltam } from '../../lib/rodadaEmAndamento'
+
+const NENHUM_JOGADOR: readonly Jogador[] = []
 
 interface Props {
   clube: ClubeDaLiga
@@ -29,6 +39,9 @@ interface Props {
   souCriador: boolean
   /** Ids dos perfis com o jogo aberto agora (bolinha de online na Sala da Rodada). */
   online?: ReadonlySet<string> | null
+  /** Todos os jogadores da liga e as fichas reais: passos Escalacao e Plano do passo a passo do jogo. */
+  jogadores?: readonly Jogador[]
+  fichas?: ReadonlyMap<string, FichaAtributos> | null
 }
 
 function Placar({ partida, porId, destaque }: { partida: Partida; porId: ReadonlyMap<string, Clube>; destaque: string }) {
@@ -83,7 +96,7 @@ function FaseDoJogo({ partida, partidas, porId }: { partida: Partida; partidas: 
   )
 }
 
-function Confronto({ partida, clube, porId }: { partida: Partida; clube: ClubeDaLiga; porId: ReadonlyMap<string, Clube> }) {
+function Confronto({ partida, partidas, clube, porId }: { partida: Partida; partidas: readonly Partida[]; clube: ClubeDaLiga; porId: ReadonlyMap<string, Clube> }) {
   const m = porId.get(partida.mandanteId)
   const v = porId.get(partida.visitanteId)
   if (!m || !v) return null
@@ -97,6 +110,9 @@ function Confronto({ partida, clube, porId }: { partida: Partida; clube: ClubeDa
   )
   return (
     <div className="space-y-2">
+      <p className="flex justify-center">
+        <SeloCompeticao rotulo={rotuloDoJogo(partida, partidas)} formato={formatoDoJogo(partida)} />
+      </p>
       <div className="flex items-center justify-center gap-4 sm:gap-8">
         {lado(m)}
         <span className="titulo-pixel text-[40px] text-apagado">x</span>
@@ -110,7 +126,8 @@ function Confronto({ partida, clube, porId }: { partida: Partida; clube: ClubeDa
   )
 }
 
-export function CardRodada({ clube, liga, clubes, partidas, rodada, souCriador, online }: Props) {
+export function CardRodada({ clube, liga, clubes, partidas, rodada, souCriador, online, jogadores = NENHUM_JOGADOR, fichas = null }: Props) {
+  const focoJogo = useFocoPedido<HTMLElement>('proximo_jogo')
   const [confirmarAuxiliar, setConfirmarAuxiliar] = useState(false)
   const sala = useSalaDaRodada(liga.id, liga.status === 'temporada' && rodada.comTecnicos, `${liga.temporadaAtual}:${liga.rodadaAtual}`)
   // Mais de um tecnico com jogo e a rodada ainda nao comecou: a Sala vem antes dos botoes
@@ -138,6 +155,9 @@ export function CardRodada({ clube, liga, clubes, partidas, rodada, souCriador, 
   }
   const salaPainel = <SalaDaRodadaPainel sala={sala} clubes={clubes} meuClubeId={clube.id} souCriador={souCriador} online={online} liga={liga} />
   const semSala = !sala.sala
+  // Caminho depois do apito: placar ao vivo dos jogos dos amigos (dos gols que o jogo de cada um avisa)
+  const aoVivo = usePlacaresAoVivo(liga.id, clubes, partidas, situacao ? situacao.rodada : null)
+  const esperandoAmigos = !!situacao && situacao.jogos.length > 0 && !(meuJogo && meuJogo.status !== 'encerrada') && comTecnicos
 
   let corpo
   if (partidas.length === 0) {
@@ -150,10 +170,8 @@ export function CardRodada({ clube, liga, clubes, partidas, rodada, souCriador, 
       const sede = sedeNeutraDoJogo(p, liga.copa)
       return m && sede ? mandanteNaFinal(m, sede) : null
     }
-    corpo = (
+    const acoes = (
       <div className="space-y-3">
-        <Confronto partida={meuJogo} clube={clube} porId={porId} />
-        {rivalDoJogo && meuJogo.rodada === liga.rodadaAtual && <PainelPreJogo partida={meuJogo} clube={clube} rival={rivalDoJogo} gratis={liga.modo === 'copa'} finalNeutra={finalNeutraDe(meuJogo)} travado={sala.comecou} partidas={partidas} />}
         {naSala ? (
           <>
             {!amigos && <FaseDoJogo partida={meuJogo} partidas={partidas} porId={porId} />}
@@ -200,68 +218,116 @@ export function CardRodada({ clube, liga, clubes, partidas, rodada, souCriador, 
         )}
       </div>
     )
-  } else if (situacao && situacao.jogos.length > 0) {
-    const faltam = situacao.faltamTecnicos
+    const souPronto = sala.comecou || (!!sala.sala && sala.sala.prontos.includes(clube.id))
+    const comPassos = !!rivalDoJogo && meuJogo.rodada === liga.rodadaAtual
     corpo = (
       <div className="space-y-3">
-        {meuJogo ? (
-          <p className="font-texto text-[15px]">Seu jogo da rodada {situacao.rodada} terminou. A rodada fecha quando o último técnico jogar.</p>
+        <Confronto partida={meuJogo} partidas={partidas} clube={clube} porId={porId} />
+        {comPassos && rivalDoJogo ? (
+          <PainelPreJogo
+            partida={meuJogo}
+            clube={clube}
+            rival={rivalDoJogo}
+            gratis={liga.modo === 'copa'}
+            finalNeutra={finalNeutraDe(meuJogo)}
+            travado={sala.comecou}
+            partidas={partidas}
+            jogadores={jogadores}
+            fichas={fichas}
+            final={acoes}
+            pronto={souPronto}
+          />
         ) : (
-          <p className="font-texto text-[15px]">
-            Seu clube não joga na rodada {situacao.rodada}
-            {comTecnicos ? '.' : ': só tem jogos da IA (a sua série terminou a fase dela e as outras seguem).'}
-          </p>
+          acoes
         )}
-        {faltam.length > 0 && (
-          <div className="space-y-1">
-            <p className="flex items-center gap-1 font-texto text-[13px] text-apagado">
-              <Hourglass size={12} /> Ainda faltam:
+      </div>
+    )
+  } else if (situacao && situacao.jogos.length > 0) {
+    const faltam = situacao.faltamTecnicos
+    const r = rodadaDosTecnicos(partidas, situacao.rodada, humanos, clube.id)
+    const etapa = etapaEnquantoEspera(r)
+    const meuPlacar = meuJogo && meuJogo.status === 'encerrada' ? `${meuJogo.golsMandante} x ${meuJogo.golsVisitante}` : null
+    const proximoTrancado = proximo && proximo.rodada > situacao.rodada ? proximo : null
+    corpo = (
+      <div className="space-y-3">
+        {comTecnicos ? (
+          <div className="space-y-3 border-4 border-ouro-escuro p-3 shadow-[0_0_0_3px_var(--color-ouro-vivo)]" data-teste="rodada-em-andamento">
+            <h4 className="titulo-pixel text-[22px] leading-none text-ouro">Rodada {situacao.rodada} em andamento</h4>
+            <TrilhaDaRodada etapa={etapa} meuPlacar={meuPlacar} semMeuJogo={!meuJogo} />
+            <p className="font-texto text-[15px]">
+              {faltam.length > 0
+                ? `${textoDosQueFaltam(faltam.length).replace(/^./, (c) => c.toUpperCase())}. A rodada fecha sozinha quando ${faltam.length === 1 ? 'ele terminar' : 'eles terminarem'}: você não precisa clicar em nada.`
+                : 'Todos os técnicos jogaram. Agora a rodada fecha: os placares da IA são conferidos e o seu próximo jogo abre aqui.'}
             </p>
-            {faltam.map((p) => (
-              <Placar key={p.id} partida={p} porId={porId} destaque={clube.id} />
-            ))}
-            {naSala && salaPainel}
-            {souCriador && !naSala && sala.comecou && (
-              <button type="button" className="botao-pixel fantasma mt-2" disabled={ocupado || !rodada.prontoParaSimular} onClick={() => void rodada.jogarPelaPrancheta(faltam)}>
+            <JogosDosTecnicos jogos={r.jogos} clubes={clubes} aoVivo={aoVivo} daIA={r.daIA} />
+            {faltam.length > 0 && <p className="font-texto text-[12px] text-apagado">Os gols dos amigos aparecem aqui na hora em que acontecem na tela deles.</p>}
+            {naSala && faltam.length > 0 && salaPainel}
+            {souCriador && !naSala && sala.comecou && faltam.length > 0 && (
+              <button type="button" className="botao-pixel fantasma" disabled={ocupado || !rodada.prontoParaSimular} onClick={() => void rodada.jogarPelaPrancheta(faltam)}>
                 <FastForward size={14} strokeWidth={3} /> Jogar pelos que faltam (pela Prancheta)
               </button>
             )}
+            {faltam.length === 0 && rodada.conferindo && (
+              <div className="caixa-pixel space-y-2 !p-3" data-teste="rodada-conferindo">
+                <p className="flex items-center gap-1.5 font-titulo text-xl leading-none">
+                  <ShieldCheck size={18} strokeWidth={2.5} className="text-gramado" /> Placares conferidos por você
+                </p>
+                <p className="font-texto text-[14px]">
+                  Para a rodada {situacao.rodada} valer, o jogo de outro técnico confere os placares da IA. Fecha sozinha assim que um amigo abrir a
+                  Sede, sem ele precisar clicar em nada.
+                </p>
+                <p className="flex items-center gap-1 font-texto text-[12px] text-apagado">
+                  <Hourglass size={12} /> Esperando {outrosTecnicos.length === 1 ? outrosTecnicos[0] : 'outro técnico'} entrar. Assim ninguém inventa placar.
+                </p>
+                <EnquantoEspera lugar="rodada" comeco={situacao.rodada + 3} />
+              </div>
+            )}
+            {faltam.length === 0 && !rodada.conferindo && !erro && (
+              <p className="font-texto text-[14px] text-apagado">{ocupado ? 'Conferindo os placares da IA e fechando a rodada...' : 'A rodada fecha em instantes.'}</p>
+            )}
+            {faltam.length === 0 && erro && (
+              <button type="button" className="botao-pixel verde" disabled={ocupado || !rodada.prontoParaSimular} onClick={() => void rodada.fechar()}>
+                <FastForward size={14} strokeWidth={3} /> Fechar a rodada
+              </button>
+            )}
+            <div className="flex flex-wrap items-center gap-2 border-t-2 border-dashed border-borda pt-2">
+              <span className="font-texto text-[13px] font-extrabold">Enquanto espera:</span>
+              <button type="button" className="botao-pixel azul !py-1 !text-[13px]" onClick={() => navegar({ tela: 'prancheta', ligaId: liga.id })}>
+                <ClipboardList size={12} strokeWidth={3} /> Prancheta
+              </button>
+              <button type="button" className="botao-pixel azul !py-1 !text-[13px]" onClick={() => navegar({ tela: 'sede', ligaId: liga.id, aba: 'liga' })}>
+                <Table2 size={12} strokeWidth={3} /> Tabela
+              </button>
+              <button type="button" className="botao-pixel azul !py-1 !text-[13px]" onClick={() => pedirFoco('gazeta')}>
+                <Newspaper size={12} strokeWidth={3} /> Gazeta
+              </button>
+            </div>
           </div>
-        )}
-        {faltam.length === 0 && comTecnicos && rodada.conferindo && (
-          <div className="caixa-pixel space-y-2 !p-3" data-teste="rodada-conferindo">
-            <p className="flex items-center gap-1.5 font-titulo text-xl leading-none">
-              <ShieldCheck size={18} strokeWidth={2.5} className="text-gramado" /> Placares conferidos por você
-            </p>
-            <p className="font-texto text-[14px]">
-              Todos jogaram. Para a rodada {situacao.rodada} valer, o jogo de outro técnico confere os placares da IA. Fecha sozinha assim que um
-              amigo abrir a Sede, sem ele precisar clicar em nada.
-            </p>
-            <p className="flex items-center gap-1 font-texto text-[12px] text-apagado">
-              <Hourglass size={12} /> Esperando {outrosTecnicos.length === 1 ? outrosTecnicos[0] : 'outro técnico'} entrar. Assim ninguém inventa placar.
-            </p>
-            <EnquantoEspera lugar="rodada" comeco={situacao.rodada + 3} />
-          </div>
-        )}
-        {faltam.length === 0 && comTecnicos && !rodada.conferindo && (
-          <p className="font-texto text-[14px] text-apagado">{ocupado ? 'Conferindo os placares da IA e fechando a rodada...' : 'Todos jogaram. A rodada fecha em instantes.'}</p>
-        )}
-        {(!comTecnicos || (faltam.length === 0 && erro)) && (
-          <div className="flex flex-wrap items-center gap-2">
-            <button type="button" className="botao-pixel verde" disabled={ocupado || !rodada.prontoParaSimular} onClick={() => void rodada.fechar()}>
-              <FastForward size={14} strokeWidth={3} /> {comTecnicos ? 'Fechar a rodada' : `Simular a rodada ${situacao.rodada}`}
-            </button>
-            {!comTecnicos && (
+        ) : (
+          <>
+            <p className="font-texto text-[15px]">Seu clube não joga na rodada {situacao.rodada}: só tem jogos da IA (a sua série terminou a fase dela e as outras seguem).</p>
+            <div className="flex flex-wrap items-center gap-2">
+              <button type="button" className="botao-pixel verde" disabled={ocupado || !rodada.prontoParaSimular} onClick={() => void rodada.fechar()}>
+                <FastForward size={14} strokeWidth={3} /> Simular a rodada {situacao.rodada}
+              </button>
               <button type="button" className="botao-pixel azul" disabled={ocupado || !rodada.prontoParaSimular} onClick={() => void rodada.simularSeguidas()}>
                 <FastForward size={14} strokeWidth={3} /> Simular rodadas seguidas
               </button>
-            )}
-          </div>
+            </div>
+            <p className="font-texto text-[12px] text-apagado">
+              {ocupado ? 'Simulando: placares da IA, fases finais e caixa...' : 'As rodadas seguidas param sozinhas no próximo jogo de um técnico ou no fim da temporada.'}
+            </p>
+          </>
         )}
-        {!comTecnicos && (
-          <p className="font-texto text-[12px] text-apagado">
-            {ocupado ? 'Simulando: placares da IA, fases finais e caixa...' : 'As rodadas seguidas param sozinhas no próximo jogo de um técnico ou no fim da temporada.'}
-          </p>
+        {comTecnicos && proximoTrancado && (
+          <div className="space-y-1 border-4 border-dashed border-borda p-3 opacity-80" aria-label="Próximo jogo (trancado)">
+            <p className="flex flex-wrap items-center gap-2 font-titulo text-[20px] leading-none text-ouro">
+              Rodada {proximoTrancado.rodada} <Placar partida={proximoTrancado} porId={porId} destaque={clube.id} />
+            </p>
+            <p className="flex items-center gap-1.5 font-texto text-[14px]">
+              <Lock size={14} strokeWidth={3} /> Abre quando a rodada {situacao.rodada} fechar. A escalação, o plano, o dado e a viagem ficam aqui.
+            </p>
+          </div>
         )}
       </div>
     )
@@ -277,7 +343,7 @@ export function CardRodada({ clube, liga, clubes, partidas, rodada, souCriador, 
   }
 
   return (
-    <section className="caixa-rpg space-y-3" aria-label="Próximo jogo">
+    <section ref={focoJogo} className="caixa-rpg space-y-3" aria-label="Próximo jogo">
       <h3 className="titulo-pixel flex flex-wrap items-center gap-2 text-[20px] text-ouro">
         <CalendarDays size={14} /> Rodada {Math.min(liga.rodadaAtual, Math.max(total, 1))}
         {total > 0 && (
@@ -287,7 +353,7 @@ export function CardRodada({ clube, liga, clubes, partidas, rodada, souCriador, 
         )}
       </h3>
       {corpo}
-      {proximo && proximo.id !== meuJogo?.id && (
+      {proximo && proximo.id !== meuJogo?.id && !esperandoAmigos && (
         <p className="flex flex-wrap items-center gap-2 font-texto text-[13px] text-apagado">
           Próximo: rodada {proximo.rodada} <Placar partida={proximo} porId={porId} destaque={clube.id} />
         </p>

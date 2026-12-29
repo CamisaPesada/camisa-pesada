@@ -1,7 +1,7 @@
 // Previsao de uma rodada (o que entra e sai) e o extrato da temporada agrupado.
 import { ReceiptText } from 'lucide-react'
 import { useExtrato } from '../../contexto/useExtrato'
-import { folhaSalarial, previsaoDaRodada, resumoDoExtrato } from '../../lib/financas'
+import { INGRESSO, folhaSalarial, ingressoDoClube, previsaoDaRodada, resumoDoExtrato } from '../../lib/financas'
 import { formatarDinheiro } from '../../lib/formatacao'
 import type { ClubeDaLiga, Jogador, LigaResumo } from '../../tipos/dominio'
 
@@ -17,7 +17,7 @@ function Valor({ valor, sinal = true }: { valor: number; sinal?: boolean }) {
 
 export function FinancasDaTemporada({ clube, liga, elenco }: { clube: ClubeDaLiga; liga: LigaResumo; elenco: readonly Jogador[] }) {
   const folha = folhaSalarial(elenco.map((j) => j.salario), clube.arquetipo)
-  const p = previsaoDaRodada(clube.divisao, clube.estadio, clube.obra, folha, clube.emprestimo)
+  const p = previsaoDaRodada(clube.divisao, clube.estadio, clube.obra, folha, clube.emprestimo, liga.economia, { ingresso: clube.ingresso, moral: clube.moral })
   const versao = `${clube.caixa}|${clube.emprestimo?.saldo ?? 0}|${clube.obra?.setor ?? ''}`
   const extrato = useExtrato(clube.id, liga.temporadaAtual, versao)
   const grupos = resumoDoExtrato(extrato ?? [])
@@ -33,7 +33,7 @@ export function FinancasDaTemporada({ clube, liga, elenco }: { clube: ClubeDaLig
               <Valor valor={p.cota} />
             </tr>
             <tr>
-              <td>Bilheteria (só jogos em casa{clube.obra?.setor === 'arquibancada' ? '; obra: -25% de público' : ''})</td>
+              <td>Bilheteria (só jogos em casa; ingresso {INGRESSO[ingressoDoClube(clube.ingresso)].nome}{clube.obra?.setor === 'arquibancada' ? '; obra: -25% de público' : ''})</td>
               <Valor valor={p.bilheteria} />
             </tr>
             <tr>

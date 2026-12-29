@@ -1,6 +1,6 @@
 // Tela 3: Sede Principal do Clube (HUD Global) com 4 abas limpas.
 import { ehClubeDaLiga } from '../../lib/competicoes'
-import { ArrowLeft } from 'lucide-react'
+import { ClipboardList } from 'lucide-react'
 import { useEffect, useState } from 'react'
 import { Carregando } from '../../componentes/Carregando'
 import { PlantaoNaTela, ResenhaDaMesa } from '../../componentes/Resenha'
@@ -95,13 +95,6 @@ export function TelaSede({ ligaId, aba }: { ligaId: string; aba: AbaSede }) {
       <main className="mx-auto max-w-7xl px-3 py-5 sm:px-6">
         {(emTemporada || liga.status === 'entre_temporadas') && <BarraDeEfeitos clube={clube} elenco={elenco} liga={liga} partidas={partidas} />}
         <div className="flex flex-wrap items-end gap-1">
-          <button
-            type="button"
-            className="botao-pixel fantasma mb-2 mr-3 !px-2 !py-1"
-            onClick={() => navegar({ tela: 'lobby', ligaId, aba: 'vagas' })}
-          >
-            <ArrowLeft size={12} strokeWidth={3} /> Lobby
-          </button>
           <nav className="abas-coladas flex flex-wrap gap-1" role="tablist" aria-label="Menu da sede">
             {abas.map(([id, nome]) => (
               <button
@@ -119,11 +112,27 @@ export function TelaSede({ ligaId, aba }: { ligaId: string; aba: AbaSede }) {
               </button>
             ))}
           </nav>
+          {/* Prancheta ao lado das abas (pedido do dono em 2026-12-29): abre a tela da Prancheta Tatica */}
+          {clube.forjaConcluida && liga.status !== 'lobby' && (
+            <div className="abas-coladas flex">
+              <button
+                type="button"
+                className="aba-pixel flex items-center gap-1"
+                onClick={() => {
+                  som.clique()
+                  navegar({ tela: 'prancheta', ligaId })
+                }}
+                title="Prancheta Tática: escalação, planos A/B/C, batedores e Auxiliar"
+              >
+                <ClipboardList size={14} strokeWidth={3} aria-hidden /> Prancheta
+              </button>
+            </div>
+          )}
         </div>
         <div className="border-4 border-sombra bg-noite-2/60 p-3 sm:p-5">
-          {aba === 'time' && <AbaSedeTime clube={clube} liga={liga} clubes={clubes} elenco={elenco} livres={livres} partidas={partidas} rodada={rodada} souCriador={souCriador} trofeus={trofeus} online={online} />}
+          {aba === 'time' && <AbaSedeTime clube={clube} liga={liga} clubes={clubes} elenco={elenco} livres={livres} jogadores={jogadores} fichas={fichas} partidas={partidas} rodada={rodada} souCriador={souCriador} trofeus={trofeus} online={online} />}
           {aba === 'mercado' && <AbaMercado clube={clube} liga={liga} clubes={clubes} jogadores={jogadores} elenco={elenco} online={online} cantoGuia={cantoGuia} />}
-          {aba === 'liga' && (liga.copa ? <AbaCopa clube={clube} liga={liga} clubes={clubes} partidas={partidas} /> : <AbaLigaMapa clube={clube} liga={liga} clubes={clubes} partidas={partidas} trofeus={trofeus} />)}
+          {aba === 'liga' && (liga.copa ? <AbaCopa clube={clube} liga={liga} clubes={clubes} partidas={partidas} /> : <AbaLigaMapa clube={clube} liga={liga} clubes={clubes} partidas={partidas} trofeus={trofeus} jogadores={jogadores} />)}
           {aba === 'estadio' && !liga.copa && <AbaEstadioCaixa clube={clube} liga={liga} elenco={elenco} />}
         </div>
       </main>

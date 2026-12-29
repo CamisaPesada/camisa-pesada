@@ -6,11 +6,14 @@
 // Os comandos do tecnico ficam gravados com o passo em que entraram: como o motor e deterministico
 // (Regra R2), o F5 refaz o jogo ate o mesmo ponto (Regra R3.1) sem servidor.
 import { lerTextoDaGravacao, limparGravacoesVelhas, salvarTextoDaGravacao } from '../lib/gravacaoDoJogo'
+import { replayLigado } from '../lib/transmissao/replayLigado'
+import { espelharQuadro, ladosTrocados } from '../lib/transmissao/ladoDoCampo'
 import { useCallback, useEffect, useMemo, useRef, useState, type MutableRefObject } from 'react'
 import { criarMotor, type EmCampoPublico, type Motor } from '../lib/motor/partida'
 import { comandosDoPasso, decidirPasso, passoLiberado, refazerJogo, SINCRONIA, type ComandoNaRede, type EstadoSincronia } from '../lib/motor/sincronia'
 import type { RespostaAoVivo } from '../dados/aoVivoLocal'
 import type { Repositorio } from '../dados/repositorio'
+import { hashSeed } from '../lib/prng'
 import type { Acao, Comando, ContextoPartida, Evento, Lado, TimePartida } from '../lib/motor/tipos'
 import { Transmissao, type EstadoDosTimes, type Fotografia, type InfoJogador, type QuadroTransmissao } from '../lib/transmissao/coreografia'
 import { MediaDePosicoes } from '../lib/transmissao/radar'
@@ -19,7 +22,7 @@ import { MOMENTOS, momentoDoRoteiro, ritmosDosMomentos, suavizarRitmo, temShowEs
 import { gritoDoComando } from '../lib/transmissao/grito'
 
 /** Multiplicador do tempo da transmissao (0 = pausado). Turbo (16x) e para quem so quer o resultado. */
-export type Velocidade = 0 | 1 | 2 | 4 | 16
+export type Velocidade = 0 | 1 | 2 | 4 | 6 | 16
 
 /** Maior pedaco de tempo de tela por quadro (aba escondida, celular lento): evita saltos. */
 const DT_MAXIMO = 0.25
@@ -41,6 +44,8 @@ interface Lance {
   inicio: number
   /** O replay termina quando essa quantidade de acoes ja passou (null = o roteiro todo). */
   ate: number | null
+  /** Lados trocados na tela quando o lance passou ao vivo (o replay de um lance do 1o tempo nao espelha). */
+  trocado?: boolean
 }
 
 /** Lance notavel ainda passando na tela: vira replay quando a animacao chega no fim. */
@@ -106,10 +111,16 @@ export interface EstadoDaSincronia {
   foraDoComando: boolean
   /** Os dois navegadores estao com versoes diferentes do jogo (precisa recarregar). */
   versaoDiferente: boolean
+  /** Mesma versao, mas as duas telas montaram o jogo diferente (os dois recarregam). */
+  montagemDiferente: boolean
+  /** O que aconteceu enquanto a tela estava fora do comando (gols, penaltis, expulsoes), para contar ao voltar. */
+  perdidos: readonly string[]
   /** Ultimo erro de rede (o jogo tenta de novo sozinho). */
   erro: string | null
   /** Ordens dadas enquanto o lance fechava: valem no lance seguinte. */
   adiadas: number
+  /** A conexao caiu, o Auxiliar segurou o time e a tela voltou ao comando sozinha (aviso de alguns segundos). */
+  retomou: boolean
   voltarAoComando: () => void
 }
 
@@ -183,7 +194,8 @@ export function usePartidaAoVivo(
     let g: Gravacao
     if (sincronia) {
       // Ao vivo entre amigos: o banco e a gravacao. Refaz ate o lance que eu ja fechei (o outro ja
-      // fechou o anterior: so fecho o passo k depois de jogar o k-1, que precisou dos dois).
+      // fechou o anterior: so fecho o passo k depois de jogar o k-1, que precisou dos dois; com um
+      // lance a frente o k fecha logo depois de jogar o k-1, a regra e a mesma).
       const ate = Math.max(0, sincronia.inicial.fronteiras[sincronia.inicial.lado])
       m = refazerJogo(times, ctx, sincronia.inicial.comandos.filter((c) => c.passo < ate), ate)
       g = { passo: ate, comandos: [] }
@@ -223,6 +235,8 @@ export function usePartidaAoVivo(
   const [emReplay, setEmReplay] = useState(false)
   // Replay: o ultimo lance que vale rever (gol, trave, defesa) e para onde voltar depois dele
   const notavel = useRef<Lance | null>(null)
+  /** Lados trocados na tela agora (2o tempo); no fim do jogo fica como estava, para a imagem nao pular. */
+  const trocadoNaTela = useRef(false)
   const pendente = useRef<LancePendente | null>(null)
   const retorno = useRef<Lance | null>(null)
   const replayPedido = useRef(false)
@@ -254,8 +268,10 @@ export function usePartidaAoVivo(
   const [antes, setAntes] = useState<NumerosDoJogo | null>(null)
   const desenhoRef = useRef<((q: QuadroTransmissao, dt: number) => void) | null>(null)
   const aoPassarRef = useRef(aoPassar)
+  const pararEmRef = useRef(pararEm)
   useEffect(() => {
     aoPassarRef.current = aoPassar
+    pararEmRef.current = pararEm
   })
 
   // ---- Sincronia (so no jogo ao vivo entre amigos) ----
@@ -271,14 +287,22 @@ export function usePartidaAoVivo(
   /** Ordens dadas com o lance ja fechado: vao para o banco agora e valem no passo seguinte. */
   const adiadas = useRef<Comando[]>([])
   const fila = useRef<Promise<unknown>>(Promise.resolve())
+  /** A animacao acabou e o passo seguinte ainda espera o outro tecnico. */
   const esperandoRef = useRef(false)
+  /** O lance seguinte ja fechado (um lance a frente), esperando o outro durante a animacao. */
+  const espera = useRef<EsperaDoLance | null>(null)
+  /** O Auxiliar esta com o meu time: nada de fechar lance ate "Voltar ao comando". */
+  const foraRef = useRef(false)
   const [estadoSinc, setEstadoSinc] = useState(() => ({
     esperando: false,
     outroAusente: sincronia ? sincronia.inicial.ausentes[sincronia.inicial.lado === 0 ? 1 : 0] : false,
     foraDoComando: false,
     versaoDiferente: sincronia ? versoesDiferentes(sincronia.inicial) : false,
+    montagemDiferente: sincronia ? montagensDiferentes(sincronia.inicial) : false,
+    perdidos: [] as readonly string[],
     erro: null as string | null,
     adiadas: 0,
+    retomou: false,
   }))
   const avisoRede = useRef<{ avisar: () => void; parar: () => void } | null>(null)
   const acordar = useRef<(() => void) | null>(null)
@@ -296,7 +320,10 @@ export function usePartidaAoVivo(
     const outro: Lado = meuLado === 0 ? 1 : 0
     setEstadoSinc((e) => {
       const versaoDiferente = versoesDiferentes(r)
-      return e.outroAusente === r.ausentes[outro] && e.versaoDiferente === versaoDiferente && e.erro === null ? e : { ...e, outroAusente: r.ausentes[outro], versaoDiferente, erro: null }
+      const montagemDiferente = montagensDiferentes(r)
+      return e.outroAusente === r.ausentes[outro] && e.versaoDiferente === versaoDiferente && e.montagemDiferente === montagemDiferente && e.erro === null
+        ? e
+        : { ...e, outroAusente: r.ausentes[outro], versaoDiferente, montagemDiferente, erro: null }
     })
   }, [meuLado])
 
@@ -363,64 +390,84 @@ export function usePartidaAoVivo(
     return motivo
   }, [tv])
 
-  /** Ao vivo entre amigos: fecha o lance, espera o outro e joga o passo com as ordens dos dois. */
-  const avancarSincronizado = useCallback(() => {
-    const s = sinc.current
-    if (!s || esperandoRef.current || motorRef.current.terminou()) return
-    esperandoRef.current = true
-    setEstadoSinc((e) => ({ ...e, esperando: true }))
-    const passo = gravacao.current.passo
-    const outro: Lado = meuLado === 0 ? 1 : 0
-    const esperar = (ms: number) =>
-      new Promise<void>((resolver) => {
-        const id = window.setTimeout(() => {
-          acordar.current = null
-          resolver()
-        }, ms)
-        acordar.current = () => {
-          window.clearTimeout(id)
-          acordar.current = null
-          resolver()
-        }
-      })
-    const rodar = async () => {
-      let r: RespostaAoVivo | null = null
-      let primeira = true
-      while (sinc.current) {
-        try {
-          // Sela em toda consulta (o banco ignora o repetido): se uma gravacao se perder, a proxima fecha a fronteira
-          r = await naFila(() => s.repo.aoVivoSincronizar(s.partidaId, [], passo, passo))
-          if (primeira) {
-            selado.current = Math.max(selado.current, passo)
-            avisoRede.current?.avisar()
-            primeira = false
+  /**
+   * Fecha o lance `passo` no banco e pergunta ate os dois terem fechado. Comeca logo depois do passo
+   * anterior (um lance a frente, com a animacao ainda na tela) ou quando a animacao acaba.
+   */
+  const selarEEsperar = useCallback(
+    (passo: number): EsperaDoLance => {
+      const outro: Lado = meuLado === 0 ? 1 : 0
+      // Fecho ja: as ordens que eu der daqui em diante vao para o passo seguinte. A fila manda as
+      // conversas na ordem, entao o banco carimba essas ordens depois deste fechamento.
+      selado.current = Math.max(selado.current, passo)
+      const espera: EsperaDoLance = { passo, pronto: false, fim: Promise.resolve('parou') }
+      const dormir = (ms: number) =>
+        new Promise<void>((resolver) => {
+          const id = window.setTimeout(() => {
+            acordar.current = null
+            resolver()
+          }, ms)
+          acordar.current = () => {
+            window.clearTimeout(id)
+            acordar.current = null
+            resolver()
           }
-          guardarFoto(r, passo)
-          if (passoLiberado(r, passo)) break
-          // O outro sumiu (ou esqueceu o vestiario): o Auxiliar assume e o jogo segue
-          const semSinal = r.semSinal[outro]
-          const parado = r.parado[meuLado]
-          if ((semSinal !== null && semSinal > SINCRONIA.segundosSemSinal) || (semSinal === null && r.fronteiras[outro] < 0 && (parado ?? 0) > SINCRONIA.segundosSemSinal) || (parado !== null && parado > SINCRONIA.segundosParado)) {
-            try {
-              r = await naFila(() => s.repo.aoVivoAssumirAusente(s.partidaId))
-              guardarFoto(r, passo)
-              if (passoLiberado(r, passo)) break
-            } catch {
-              // o outro voltou na mesma hora: continua esperando
+        })
+      const rodar = async (): Promise<'ok' | 'parou'> => {
+        let primeira = true
+        while (sinc.current && !foraRef.current) {
+          const s = sinc.current
+          try {
+            // Sela em toda consulta (o banco ignora o repetido): se uma gravacao se perder, a proxima fecha a fronteira
+            const r = await naFila(() => s.repo.aoVivoSincronizar(s.partidaId, [], passo, passo))
+            if (primeira) {
+              avisoRede.current?.avisar()
+              primeira = false
             }
+            guardarFoto(r, passo)
+            if (passoLiberado(r, passo)) {
+              espera.pronto = true
+              return 'ok'
+            }
+            // O outro sumiu (ou esqueceu o vestiario): o Auxiliar assume e o jogo segue. So depois que a
+            // minha animacao acabou (com um lance a frente, o meu relogio de "parado" comeca antes)
+            const semSinal = r.semSinal[outro]
+            const parado = r.parado[meuLado]
+            if (esperandoRef.current && ((semSinal !== null && semSinal > SINCRONIA.segundosSemSinal) || (semSinal === null && r.fronteiras[outro] < 0 && (parado ?? 0) > SINCRONIA.segundosSemSinal) || (parado !== null && parado > SINCRONIA.segundosParado))) {
+              try {
+                const a = await naFila(() => s.repo.aoVivoAssumirAusente(s.partidaId))
+                guardarFoto(a, passo)
+                if (passoLiberado(a, passo)) {
+                  espera.pronto = true
+                  return 'ok'
+                }
+              } catch {
+                // o outro voltou na mesma hora: continua esperando
+              }
+            }
+          } catch (e) {
+            const msg = e instanceof Error ? e.message : 'Sem conexão com o banco.'
+            if (/Auxiliar assumiu/i.test(msg)) {
+              foraRef.current = true
+              setEstadoSinc((x) => ({ ...x, foraDoComando: true, esperando: false }))
+              return 'parou'
+            }
+            setEstadoSinc((x) => ({ ...x, erro: msg }))
           }
-        } catch (e) {
-          const msg = e instanceof Error ? e.message : 'Sem conexão com o banco.'
-          if (/Auxiliar assumiu/i.test(msg)) {
-            setEstadoSinc((x) => ({ ...x, foraDoComando: true, esperando: false }))
-            esperandoRef.current = false
-            return
-          }
-          setEstadoSinc((x) => ({ ...x, erro: msg }))
+          // Com a animacao ainda na tela nao ha pressa (o aviso rapido do outro acorda antes)
+          await dormir(esperandoRef.current ? SINCRONIA.msConsulta : SINCRONIA.msAdiantado)
         }
-        await esperar(SINCRONIA.msConsulta)
+        return 'parou'
       }
-      if (!sinc.current || !r) return
+      espera.fim = rodar()
+      return espera
+    },
+    [meuLado, naFila, guardarFoto],
+  )
+
+  /** Os dois fecharam o lance: aplica as ordens do banco, joga o passo e ja fecha o seguinte. */
+  const jogarLiberado = useCallback(
+    (passo: number) => {
       // As ordens do passo, na ordem do banco
       const doPasso = comandosDoPasso(registro.current, passo)
       const decisao = decidirPasso(doPasso, meuLado, meusAplicados.current.get(passo) ?? 0)
@@ -443,10 +490,38 @@ export function usePartidaAoVivo(
         for (const c of pendentes) aplicarMinha(c)
       }
       esperandoRef.current = false
-      setEstadoSinc((e) => ({ ...e, esperando: false, adiadas: 0 }))
+      setEstadoSinc((e) => (e.esperando || e.adiadas > 0 ? { ...e, esperando: false, adiadas: 0 } : e))
+      // Um lance a frente: enquanto este lance passa na tela, o seguinte ja fecha e espera o outro.
+      // Se o jogo vai esperar uma decisao do tecnico (vestiario, penalti, apagao), fecha so depois dela.
+      const m = motorRef.current
+      if (sinc.current && !foraRef.current && !m.terminou() && !pararEmRef.current(m)) espera.current = selarEEsperar(gravacao.current.passo)
+    },
+    [ctx, times, tv, meuLado, jogarPasso, aplicarMinha, trocarMotor, selarEEsperar],
+  )
+
+  /** Ao vivo entre amigos: fim da animacao. Joga o passo ja liberado ou espera o outro fechar. */
+  const avancarSincronizado = useCallback(() => {
+    if (!sinc.current || foraRef.current || esperandoRef.current || motorRef.current.terminou()) return
+    const passo = gravacao.current.passo
+    const atual = espera.current
+    espera.current = null
+    const e = atual && atual.passo === passo ? atual : selarEEsperar(passo)
+    if (e.pronto) {
+      jogarLiberado(passo)
+      return
     }
-    void rodar()
-  }, [ctx, times, tv, meuLado, naFila, guardarFoto, jogarPasso, aplicarMinha, trocarMotor])
+    esperandoRef.current = true
+    setEstadoSinc((x) => ({ ...x, esperando: true }))
+    // Saiu da espera folgada: pergunta ja e passa a perguntar no ritmo da espera
+    acordar.current?.()
+    void e.fim.then((fim) => {
+      if (fim === 'ok' && sinc.current && gravacao.current.passo === passo) jogarLiberado(passo)
+      else {
+        esperandoRef.current = false
+        setEstadoSinc((x) => ({ ...x, esperando: false }))
+      }
+    })
+  }, [selarEEsperar, jogarLiberado])
 
   const avancar = useCallback(() => {
     if (sinc.current) avancarSincronizado()
@@ -495,27 +570,61 @@ export function usePartidaAoVivo(
   const voltarAoComando = useCallback(() => {
     const s = sinc.current
     if (!s) return
-    void naFila(() => s.repo.aoVivoEntrar(s.partidaId, VERSAO_DO_JOGO)).then(
+    void naFila(() => s.repo.aoVivoEntrar(s.partidaId, versaoComImpressao(times, ctx))).then(
       (r) => {
         const ate = Math.max(0, r.fronteiras[r.lado])
         registro.current = [...r.comandos]
+        const vistos = motorRef.current.eventos().length
         trocarMotor(refazerJogo(times, ctx, r.comandos.filter((c) => c.passo < ate), ate))
+        // O que passou enquanto o Auxiliar segurava o time (teste dos amigos: "a animacao do penalti pulou"):
+        // a tela alcanca o jogo e diz o que aconteceu, em vez de pular calada
+        const perdidos = motorRef.current.eventos().slice(vistos).filter((e) => TIPOS_QUE_IMPORTAM.has(e.tipo)).map((e) => `${e.minuto}'${e.acrescimo ? `+${e.acrescimo}` : ''} ${e.texto}`)
         gravacao.current = { passo: ate, comandos: [] }
         selado.current = r.fronteiras[r.lado]
         meusAplicados.current.clear()
         adiadas.current = []
+        espera.current = null
+        foraRef.current = false
         const estado = estadoDosTimes(motorRef.current)
         tv.carregar(motorRef.current.roteiro(), estado)
         tv.concluir()
         pendente.current = null
         setUltimos([])
         setAntes(null)
-        setEstadoSinc((e) => ({ ...e, foraDoComando: false, esperando: false, erro: null, outroAusente: r.ausentes[r.lado === 0 ? 1 : 0] }))
+        setEstadoSinc((e) => ({ ...e, foraDoComando: false, esperando: false, erro: null, outroAusente: r.ausentes[r.lado === 0 ? 1 : 0], perdidos: perdidos.slice(-4) }))
         setVersao((v) => v + 1)
       },
       (e: unknown) => setEstadoSinc((x) => ({ ...x, erro: e instanceof Error ? e.message : 'Não deu para voltar ao jogo.' })),
     )
   }, [ctx, times, tv, naFila, trocarMotor])
+
+  // Teste dos amigos (2026-12-29): com a conexao ruim o banco passava o time para o Auxiliar e a tela
+  // congelava no placar daquela hora (um via 1x0, o outro o jogo andando ate 2x0). Com a aba aberta, o
+  // tecnico esta ali: volta ao comando sozinho e a tela alcanca o jogo. Aba escondida volta ao reaparecer.
+  const foraDoComando = estadoSinc.foraDoComando
+  useEffect(() => {
+    if (!foraDoComando || !sinc.current) return
+    const voltar = () => {
+      if (document.visibilityState !== 'visible') return
+      voltarAoComando()
+      setEstadoSinc((e) => ({ ...e, retomou: true }))
+    }
+    // Sem rede a volta falha: tenta de novo a cada 5 s enquanto o Auxiliar estiver com o time
+    const primeira = window.setTimeout(voltar, SINCRONIA.msVoltarSozinho)
+    const depois = window.setInterval(voltar, 5000)
+    document.addEventListener('visibilitychange', voltar)
+    return () => {
+      window.clearTimeout(primeira)
+      window.clearInterval(depois)
+      document.removeEventListener('visibilitychange', voltar)
+    }
+  }, [foraDoComando, voltarAoComando])
+  const retomou = estadoSinc.retomou
+  useEffect(() => {
+    if (!retomou || foraDoComando) return
+    const id = window.setTimeout(() => setEstadoSinc((e) => ({ ...e, retomou: false, perdidos: [] })), 12000)
+    return () => window.clearTimeout(id)
+  }, [retomou, foraDoComando])
 
   // Aviso rapido entre os navegadores e o sinal de vida enquanto ninguem espera ninguem
   useEffect(() => {
@@ -526,13 +635,17 @@ export function usePartidaAoVivo(
     const canal = s.repo.ouvirAoVivo(s.partidaId, () => acordar.current?.())
     avisoRede.current = canal
     const id = window.setInterval(() => {
-      if (esperandoRef.current || motorRef.current.terminou()) return
+      // Quem esta esperando o outro (ou ja fechou o lance seguinte e pergunta) ja da sinal de vida
+      if (esperandoRef.current || (espera.current && !espera.current.pronto) || foraRef.current || motorRef.current.terminou()) return
       const passo = gravacao.current.passo
       void naFila(() => s.repo.aoVivoSincronizar(s.partidaId, [], null, passo)).then(
         (r) => guardarFoto(r, passo),
         (e: unknown) => {
           const msg = e instanceof Error ? e.message : ''
-          if (/Auxiliar assumiu/i.test(msg)) setEstadoSinc((x) => ({ ...x, foraDoComando: true }))
+          if (/Auxiliar assumiu/i.test(msg)) {
+            foraRef.current = true
+            setEstadoSinc((x) => ({ ...x, foraDoComando: true }))
+          }
         },
       )
     }, SINCRONIA.msSinal)
@@ -607,6 +720,7 @@ export function usePartidaAoVivo(
           estado: p.estado,
           inicio: marco?.indice ?? 0,
           ate: p.alvo !== null ? Math.min(p.roteiro.length, p.alvo + 1) : null,
+          trocado: trocadoNaTela.current,
         }
         pendente.current = null
         setTemReplay(true)
@@ -622,7 +736,7 @@ export function usePartidaAoVivo(
         setConcluidas(tv.concluidas)
       } else if (acabou && !v.congelado && !repetindo) {
         // Gol nas velocidades de assistir: replay automatico (uma vez)
-        const golAgora = !golRepetido.current && v.velocidade > 0 && v.velocidade <= 2
+        const golAgora = !golRepetido.current && v.velocidade > 0 && v.velocidade <= 2 && replayLigado()
         if (golAgora) golRepetido.current = true
         if ((replayPedido.current || golAgora) && notavel.current) {
           replayPedido.current = false
@@ -637,7 +751,11 @@ export function usePartidaAoVivo(
       const q = tv.quadro()
       // Posicao media de cada um (Stats ao Vivo): so o jogo de verdade, sem o replay
       if (retorno.current === null && !parado) posicoes.somar(q, real * ritmo)
-      desenhoRef.current?.(q, parado ? 0 : real)
+      // Troca de lado no 2o tempo (item 12): so a imagem espelha; o radar das Stats soma o quadro sem espelho
+      const faseAgora = m.estado().fase
+      if (faseAgora !== 'encerrada') trocadoNaTela.current = ladosTrocados(faseAgora)
+      const espelhar = repetindo ? notavel.current?.trocado === true : trocadoNaTela.current
+      desenhoRef.current?.(espelhar ? espelharQuadro(q) : q, parado ? 0 : real)
       // Fim da animacao: joga o proximo passo, se nada segura o jogo
       if (acabou && !parado && !v.bloqueado && retorno.current === null && !m.terminou() && !v.pararEm(m)) v.avancar()
       id = requestAnimationFrame(quadro)
@@ -659,10 +777,45 @@ export function usePartidaAoVivo(
   return { numeros, motor, versao, velocidade, mudarVelocidade: setVelocidade, comandar, avancar, ultimos, revelados, emLance, emReplay, replay, temReplay, tv, desenhoRef, posicoes, comandos, sincronia: estadoDaSincronia, ritmoDaLiga: duracaoSeg !== null, momento: duracaoSeg !== null ? momento : null }
 }
 
+/** Um lance fechado no banco, esperando o outro tecnico fechar tambem. */
+interface EsperaDoLance {
+  passo: number
+  /** Os dois ja fecharam: pode jogar assim que a animacao do lance atual acabar. */
+  pronto: boolean
+  /** 'ok' quando os dois fecharam; 'parou' se o Auxiliar assumiu o meu time ou o jogo fechou. */
+  fim: Promise<'ok' | 'parou'>
+}
+
 /** Versao do jogo deste navegador (os dois tecnicos precisam da mesma para o jogo ser igual). */
 declare const __VERSAO_JOGO__: string | undefined
 export const VERSAO_DO_JOGO: string = typeof __VERSAO_JOGO__ === 'string' ? __VERSAO_JOGO__ : 'local'
 
+/** Lances que a tela conta quando volta ao comando depois de ficar fora (gol, penalti, cartao vermelho). */
+const TIPOS_QUE_IMPORTAM: ReadonlySet<Evento['tipo']> = new Set<Evento['tipo']>(['gol', 'penalti', 'penalti_perdido', 'vermelho'])
+
+/**
+ * Impressao digital do jogo montado (escalacoes, planos, moral, energia, pre-jogo e contexto): vai
+ * junto com a versao ao entrar em campo, e as duas telas conferem se nasceram com o mesmo jogo (teste
+ * dos amigos em 2026-12-29: um via 1x0 e o outro 2x0).
+ */
+export function versaoComImpressao(times: readonly [TimePartida, TimePartida], ctx: ContextoPartida): string {
+  return `${VERSAO_DO_JOGO.slice(0, 48)}#${hashSeed(JSON.stringify([times, ctx])).toString(36)}`
+}
+
+const partesDaVersao = (v: string) => {
+  const i = v.lastIndexOf('#')
+  return i < 0 ? { versao: v, impressao: null } : { versao: v.slice(0, i), impressao: v.slice(i + 1) }
+}
+
 function versoesDiferentes(r: Pick<EstadoSincronia, 'versoes'>): boolean {
-  return r.versoes[0] !== null && r.versoes[1] !== null && r.versoes[0] !== r.versoes[1]
+  if (r.versoes[0] === null || r.versoes[1] === null) return false
+  return partesDaVersao(r.versoes[0]).versao !== partesDaVersao(r.versoes[1]).versao
+}
+
+/** Mesma versao do site, mas o jogo nasceu diferente nas duas telas (dado velho numa delas). */
+function montagensDiferentes(r: Pick<EstadoSincronia, 'versoes'>): boolean {
+  if (r.versoes[0] === null || r.versoes[1] === null || versoesDiferentes(r)) return false
+  const a = partesDaVersao(r.versoes[0]).impressao
+  const b = partesDaVersao(r.versoes[1]).impressao
+  return a !== null && b !== null && a !== b
 }

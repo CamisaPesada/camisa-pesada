@@ -1,5 +1,6 @@
 // Implementacao oficial do repositorio sobre o Supabase (Free Tier).
 // Conversao snake_case <-> camelCase acontece SOMENTE aqui (Regra R5.3).
+import { ECONOMIA_DAS_LIGAS_NOVAS, economiaDaLiga, ingressoDoClube } from '../lib/financas'
 import type { ResultadoProposta } from '../lib/negociacao'
 import type { PropostaIA } from '../lib/propostasIA'
 import type { AvisoClube } from './contratosLocal'
@@ -9,10 +10,14 @@ import { ligaRealParaCriar } from '../lib/ligaPrecificada'
 import { lerModoDaLiga } from '../lib/copa'
 import { ligaTemCopas } from '../lib/competicoes'
 import { duracaoNoConfig, lerDuracao } from '../lib/duracaoPartida'
+import { ritmoMercadoDaLiga } from '../lib/mercado'
+import { mataMataDaLiga } from '../lib/temporada/fases'
 import { lerGols } from '../lib/temporada/classificacao'
 import { novaSeedAleatoria } from '../lib/prng'
 import type {
+  TipoNegocio,
   Arquetipo,
+  CartoesCopas,
   Clube,
   DadosIdentidade,
   DadosVaga,
@@ -33,6 +38,7 @@ import type {
   Partida,
   Perfil,
   PlanoEmprestimo,
+  PrecoIngresso,
   Posicao,
   ReceitaEscudo,
   ResultadoParaGravar,
@@ -75,9 +81,10 @@ interface LinhaTransferenciaIA {
   jogador_nome: string
   posicao: Posicao
   overall: number
-  de_id: string
+  de_id: string | null
   para_id: string
   valor: number | string
+  tipo: TipoNegocio | null
 }
 
 const TAMANHO_LOTE = 500
@@ -146,6 +153,7 @@ interface LinhaClube {
   obra_setor?: keyof NivelEstadio | null
   obra_rodadas_restantes?: number | null
   rodadas_no_vermelho?: number | null
+  ingresso?: PrecoIngresso | string | null
   prancheta?: unknown
   emprestimo_plano?: PlanoEmprestimo | null
   emprestimo_valor?: number | string | null
@@ -177,6 +185,7 @@ interface LinhaJogador {
   vai_aposentar?: boolean | null
   energia?: number | null
   lesao_rodadas?: number | null
+  cartoes_copas?: CartoesCopas | null
   suspenso_rodadas?: number | null
   cartoes_amarelos?: number | null
   protegido_temporada?: number | null
@@ -200,6 +209,9 @@ function ligaDoBanco(l: LinhaLiga): LigaResumo {
     ...lerModoDaLiga(l.config),
     duracao: lerDuracao(l.config),
     copas: ligaTemCopas(l.config),
+    economia: economiaDaLiga(l.config),
+    ritmoMercado: ritmoMercadoDaLiga(l.config),
+    mataMataAB: mataMataDaLiga(l.config),
     status: l.status,
     temporadaAtual: l.temporada_atual,
     rodadaAtual: l.rodada_atual,
@@ -267,6 +279,7 @@ function clubeDoBanco(c: LinhaClube): Clube {
         }
       : null,
     rodadasNoVermelho: c.rodadas_no_vermelho ?? 0,
+    ingresso: ingressoDoClube(c.ingresso),
     prancheta: c.prancheta ?? null,
   }
 }
@@ -407,6 +420,7 @@ function jogadorDoBanco(j: LinhaJogador): Jogador {
     lesaoRodadas: j.lesao_rodadas ?? 0,
     suspensoRodadas: j.suspenso_rodadas ?? 0,
     amarelosAcumulados: j.cartoes_amarelos ?? 0,
+    cartoesCopas: j.cartoes_copas ?? {},
     protegidoTemporada: j.protegido_temporada ?? null,
     contratoAte: j.contrato_ate ?? null,
     rodadasLivre: j.rodadas_livre ?? 0,
@@ -648,7 +662,7 @@ export function criarRepoSupabase(): Repositorio {
             formato: dados.formato,
             orcamento_inicial: dados.orcamentoInicial,
             seed,
-            config: { ...(dados.modo === 'copa' && dados.copa ? { modo: 'copa', copa: dados.copa } : { modo: 'carreira', copas: true }), duracao: duracaoNoConfig(dados.duracao) },
+            config: { ...(dados.modo === 'copa' && dados.copa ? { modo: 'copa', copa: dados.copa } : { modo: 'carreira', copas: true, economia: ECONOMIA_DAS_LIGAS_NOVAS }), duracao: duracaoNoConfig(dados.duracao), ...(dados.ritmoMercado && dados.ritmoMercado !== 'normal' ? { mercado: dados.ritmoMercado } : {}), ...(dados.modo !== 'copa' && dados.mataMataAB === false ? { mataMata: false } : {}) },
           })
           .select('*')
           .single()
@@ -777,6 +791,12 @@ export function criarRepoSupabase(): Repositorio {
 
     async pegarEmprestimo(clubeId, plano, valor) {
       const { data, error } = await sb.rpc('pegar_emprestimo', { p_clube: clubeId, p_plano: plano, p_valor: valor })
+      if (error) throw erroAmigavel(error)
+      return clubeDoBanco(data as LinhaClube)
+    },
+
+    async definirIngresso(clubeId, ingresso) {
+      const { data, error } = await sb.rpc('definir_ingresso', { p_clube: clubeId, p_ingresso: ingresso })
       if (error) throw erroAmigavel(error)
       return clubeDoBanco(data as LinhaClube)
     },
@@ -1103,10 +1123,10 @@ export function criarRepoSupabase(): Repositorio {
     async listarTransferenciasIA(ligaId) {
       const { data, error } = await sb
         .from('transferencias_ia')
-        .select('id, temporada, rodada, jogador_id, jogador_nome, posicao, overall, de_id, para_id, valor')
+        .select('id, temporada, rodada, jogador_id, jogador_nome, posicao, overall, de_id, para_id, valor, tipo')
         .eq('liga_id', ligaId)
         .order('criado_em', { ascending: false })
-        .limit(30)
+        .limit(60)
       if (error) throw erroAmigavel(error)
       return (data as LinhaTransferenciaIA[]).map((t) => ({
         id: t.id,
@@ -1119,6 +1139,7 @@ export function criarRepoSupabase(): Repositorio {
         deId: t.de_id,
         paraId: t.para_id,
         valor: Number(t.valor),
+        tipo: t.tipo ?? 'ia',
       }))
     },
 

@@ -272,3 +272,28 @@ select teste.afirmar(not exists (select 1 from public.jogadores j join public.cl
 -- A liga antiga (sem "copas") continua sem copas: o calendario da FIM234 nao mudou
 select teste.afirmar(not exists (select 1 from public.partidas p where p.liga_id = teste.liga('FIM234') and p.divisao not in ('A', 'B', 'C')),
   'Liga sem copas: nenhum jogo de copa');
+
+-- 4. Cartoes por competicao (item 41, 2026-12-29): o amarelo da Copa do Brasil fica na conta da copa
+-- e nao suspende na Serie; a suspensao da Serie so anda nos jogos da Serie
+create temp table cartao41 as
+select p.id as jogo_cb, p.rodada as rodada_cb, p.mandante_id as clube,
+  (select j.id from public.jogadores j where j.clube_id = p.mandante_id order by j.id limit 1) as jogador,
+  (select s.rodada from public.partidas s where s.liga_id = p.liga_id and s.temporada = 2 and s.divisao in ('A', 'B', 'C')
+     and p.mandante_id in (s.mandante_id, s.visitante_id) order by s.rodada limit 1) as rodada_serie
+from public.partidas p
+where p.liga_id = teste.liga('CPS234') and p.temporada = 2 and p.divisao = 'CB'
+order by p.rodada, p.id limit 1;
+update public.jogadores set cartoes_amarelos = 2, suspenso_rodadas = 0, cartoes_copas = '{"CB": {"amarelos": 2, "suspenso": 0}}'
+where id = (select jogador from cartao41);
+update public.partidas set condicao = jsonb_build_array(jsonb_build_object('id', (select jogador from cartao41)::text, 'energia', 60, 'amarelos', 1, 'vermelho', false, 'lesao', 0))
+where id = (select jogo_cb from cartao41);
+select public.condicao_depois_da_rodada(teste.liga('CPS234'), (select rodada_cb from cartao41));
+select teste.afirmar((select cartoes_copas -> 'CB' = '{"amarelos": 0, "suspenso": 1}'::jsonb and cartoes_amarelos = 2 and suspenso_rodadas = 0
+  from public.jogadores where id = (select jogador from cartao41)), 'Terceiro amarelo da Copa do Brasil: suspenso na copa, a Serie nao muda');
+update public.jogadores set suspenso_rodadas = 1 where id = (select jogador from cartao41);
+update public.partidas set condicao = '[]'::jsonb
+where liga_id = teste.liga('CPS234') and temporada = 2 and rodada = (select rodada_serie from cartao41);
+select public.condicao_depois_da_rodada(teste.liga('CPS234'), (select rodada_serie from cartao41));
+select teste.afirmar((select suspenso_rodadas = 0 and cartoes_copas -> 'CB' ->> 'suspenso' = '1'
+  from public.jogadores where id = (select jogador from cartao41)), 'Jogo da Serie: cumpre a suspensao da Serie e a da copa continua');
+select teste.afirmar((select count(*) from cartao41) = 1 and (select rodada_serie from cartao41) is not null, 'Achou o jogo de copa e o da Serie do teste');

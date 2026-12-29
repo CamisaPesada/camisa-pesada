@@ -35,8 +35,15 @@ test('economia: obras pagas, Banco com 3 planos, extrato e aviso do caixa no ver
   await expect(arquibancada.getByRole('button', { name: 'Construir' })).toHaveCount(0)
   const banco = page.getByRole('region', { name: 'Banco' })
   await expect(banco).toContainText('O Banco abre quando a temporada começar')
-  await expect(banco).toContainText('$ 10M')
-  await expect(page.getByRole('region', { name: 'Previsão por rodada' })).toContainText('$ 1M')
+  // Economia 2 (ligas novas): limite de 20 cotas ($ 26M na Serie C) e cota de $ 1,3M
+  await expect(banco).toContainText('$ 26M')
+  await expect(page.getByRole('region', { name: 'Previsão por rodada' })).toContainText('$ 1,3M')
+  // Preco do ingresso: Normal de inicio; Popular passa a valer e aparece na previsao
+  const ingresso = page.getByRole('region', { name: 'Preço do ingresso' })
+  await expect(ingresso.getByRole('button', { name: /^Normal/ })).toHaveAttribute('aria-pressed', 'true')
+  await ingresso.getByRole('button', { name: /^Popular/ }).click()
+  await expect(ingresso.getByRole('button', { name: /^Popular/ })).toHaveAttribute('aria-pressed', 'true')
+  await expect(page.getByRole('region', { name: 'Previsão por rodada' })).toContainText('ingresso Popular')
   await expect(page.getByRole('region', { name: 'Extrato da temporada' })).toContainText('Orçamento inicial da diretoria')
 
   // Temporada em andamento (o Mercado acabou)
@@ -67,11 +74,22 @@ test('economia: obras pagas, Banco com 3 planos, extrato e aviso do caixa no ver
   await expect(banco.getByLabel('Valor')).toBeVisible()
   await expect(extrato.getByRole('row', { name: /Parcelas e quitação/ })).toContainText('-$ 10,5M')
 
-  // Caixa no vermelho: aviso na Sede e no Estadio, Banco e obras travados
+  // Caixa no vermelho: aviso com o plano para sair na Sede e no Estadio; o Banco so oferece o socorro
   await mudarModoLocal(page, { caixa: -2_000_000 })
-  await expect(page.getByRole('alert').filter({ hasText: 'Caixa no vermelho' })).toBeVisible()
-  await expect(banco).toContainText('Caixa no vermelho')
+  const aviso = page.getByRole('alert').filter({ hasText: 'Caixa no vermelho' })
+  await expect(aviso).toBeVisible()
+  await expect(aviso).toContainText('Plano para sair do vermelho')
+  await expect(aviso).toContainText('Faltam $ 2M')
+  await expect(aviso).toContainText('Empréstimo de socorro.')
+  await expect(banco).toContainText('Empréstimo de socorro.')
   await page.getByRole('tab', { name: '1. Sede & Time' }).click()
   await expect(page.getByRole('alert').filter({ hasText: 'Caixa no vermelho: -$ 2M' })).toContainText('o banco leva o seu jogador mais caro')
+  // Socorro: ate o que falta + $ 2M ($ 4M), 10 parcelas, +20%
+  await page.getByRole('tab', { name: '4. Estádio & Caixa' }).click()
+  await expect(banco.getByLabel('Valor')).toHaveValue(String(4_000_000))
+  await banco.getByRole('button', { name: 'Pegar $ 4M (plano Socorro)' }).click()
+  await banco.getByRole('button', { name: 'Confirmar' }).click()
+  await expect(banco).toContainText('Saldo devedor: $ 4,8M')
+  await expect(page.getByRole('alert').filter({ hasText: 'Caixa no vermelho' })).toHaveCount(0)
   expect(erros).toEqual([])
 })

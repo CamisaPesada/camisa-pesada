@@ -25,6 +25,7 @@ import type { ClubeDaLiga, Jogador, LigaResumo, NivelEstadio } from '../../tipos
 import { FinancasDaTemporada } from './FinancasDaTemporada'
 import { LaboratorioEstadio } from './LaboratorioEstadio'
 import { PainelBanco } from './PainelBanco'
+import { PainelIngresso } from './PainelIngresso'
 
 interface Setor {
   chave: keyof NivelEstadio
@@ -246,8 +247,9 @@ export function AbaEstadioCaixa({ clube, liga, elenco }: { clube: ClubeDaLiga; l
       </section>
 
       <div className="flex flex-col gap-6">
-        <AvisoVermelho caixa={clube.caixa} rodadasNoVermelho={clube.rodadasNoVermelho} />
+        <AvisoVermelho clube={clube} liga={liga} elenco={elenco} />
         <FinancasDaTemporada clube={clube} liga={liga} elenco={elenco} />
+        <PainelIngresso clube={clube} />
         <PainelBanco clube={clube} liga={liga} />
       </div>
     </div>

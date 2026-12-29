@@ -13,6 +13,7 @@ import { criarRng, hashSeed } from '../../lib/prng'
 import type { Uniforme } from '../../tipos/dominio'
 import { corNota } from './estilos'
 import { QuadroDecisivo } from './QuadroDecisivo'
+import { QuadroDoAuxiliar } from './QuadroDoAuxiliar'
 import { FogosPixel } from '../../componentes/FogosPixel'
 import { FRASES_POS_JOGO, frasePelaSeed } from '../../lib/rpg'
 
@@ -116,7 +117,7 @@ export function Vestiario({ motor, lado, comandar, aoVoltar, aoAbrirTrocas, titu
       <button type="button" className="botao-pixel azul" onClick={aoAbrirTrocas}>
         <Shirt size={14} strokeWidth={3} /> Trocas e formação ({intervaloNormal ? 'não gastam parada' : 'prorrogação'})
       </button>
-      {/* Planos A/B/C no vestiario: a barra de baixo do campo some no intervalo (no intervalo a troca custa metade) */}
+      {/* Planos A/B/C no vestiario: a barra de baixo do campo some no intervalo (no intervalo a troca e de graca) */}
       <BarraDeComando motor={motor} lado={lado} comandar={comandar} soPlanos />
       {intervaloNormal && (
         <fieldset>
@@ -195,9 +196,11 @@ interface PropsPos {
   rotulo?: string
   /** Rodape do jogo (o amistoso explica que nao vale nada; o oficial mostra se o resultado foi gravado). */
   rodape?: ReactNode
+  /** Logo abaixo do placar: o quadro "E agora?" do jogo oficial (caminho depois do apito). */
+  destaque?: (resultado: ResultadoPartida) => ReactNode
 }
 
-export function PosJogo({ resultado, siglas, nomes, uniformes, lado, aoRevanche, aoNovoJogo, aoVoltar, rotulo = 'Amistoso', rodape }: PropsPos) {
+export function PosJogo({ resultado, siglas, nomes, uniformes, lado, aoRevanche, aoNovoJogo, aoVoltar, rotulo = 'Amistoso', rodape, destaque }: PropsPos) {
   const r = resultado
   const mvp = r.mvp
   const aparencia = useMemo(() => sortearAparencia(criarRng(hashSeed('aparencia', mvp?.id ?? 'x'))), [mvp?.id])
@@ -261,6 +264,7 @@ export function PosJogo({ resultado, siglas, nomes, uniformes, lado, aoRevanche,
           </p>
         </div>
       </div>
+      {destaque?.(r)}
       <div className="grid gap-4 md:grid-cols-[220px_1fr]">
         {mvp && (
           <div className="caixa-papel flex flex-col items-center p-3 text-center" aria-label="Craque do Jogo">
@@ -310,6 +314,7 @@ export function PosJogo({ resultado, siglas, nomes, uniformes, lado, aoRevanche,
         </div>
       </div>
       <QuadroDecisivo fatores={r.fatores} lado={lado} siglas={siglas} />
+      {r.auxiliar && <QuadroDoAuxiliar acoes={r.auxiliar[lado]} />}
       <details className="font-texto text-[14px]">
         <summary className="cursor-pointer font-extrabold">Notas de todos os jogadores</summary>
         <div className="mt-2 grid gap-3 sm:grid-cols-2">

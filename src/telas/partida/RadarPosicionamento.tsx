@@ -64,10 +64,10 @@ export function RadarPosicionamento({ medias, cores, siglas, nomes, humano }: Pr
         height={altura * 2}
         className="block w-full border-4 border-sombra"
         role="img"
-        aria-label={`Radar de posicionamento: posição média de cada jogador. ${siglas[0]} ataca para a direita.`}
+        aria-label={`Radar de posicionamento: posição média de cada jogador. ${siglas[0]} ataca para a direita (como no 1º tempo).`}
       />
       <figcaption className="font-texto text-[12px] text-tinta">
-        Posição média de cada jogador desde o apito (o seu time com nome e borda branca). {siglas[0]} ataca para a direita →
+        Posição média de cada jogador desde o apito (o seu time com nome e borda branca). {siglas[0]} ataca para a direita (como no 1º tempo) →
       </figcaption>
     </figure>
   )

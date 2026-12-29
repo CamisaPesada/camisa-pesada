@@ -68,7 +68,7 @@ export interface JogadorNoQuadro {
   energia: number
   amarelos: number
   lesionado: boolean
-  /** Grande fase (nota 7,5 ou mais ate o lance anterior). */
+  /** Grande fase (nota 8 ou mais ate o lance anterior). */
   emAlta: boolean
   /** Passou mal no churrasco (icone verde de nausea). */
   enjoado?: boolean
@@ -98,10 +98,13 @@ export interface QuadroTransmissao {
    * progresso de 0 a 1 da parada. A camada do evento anima o show por ele, no ritmo do jogo.
    */
   especial?: { motivo: 'festa' | 'apagao' | 'caramelo'; progresso: number }
+  /** Lados trocados na tela (2o tempo; `espelharQuadro` em ladoDoCampo.ts): o mandante ataca para a esquerda. */
+  trocado?: boolean
 }
 
 /** Nota a partir da qual o jogador ganha o icone de grande fase. */
-export const NOTA_GRANDE_FASE = 7.5
+// 8 desde as notas novas (item 17, 2026-12-29: media 6,7; com 7,5 um em cada 8 jogadores ganhava o icone)
+export const NOTA_GRANDE_FASE = 8
 
 /** Velocidades da bola (m/s) e duracoes das paradas (s), no ritmo 1x. */
 /** Bote e falta: o marcador corre um pouco acima do normal (arranque) e o lance espera no maximo isso. */
@@ -375,6 +378,7 @@ export class Transmissao {
       this.tAcao += passo
       this.exec.tick(Math.min(this.tAcao, this.exec.dur), passo)
       this.encostarParaOProximoLance()
+      this.chegarParaACabecada()
       if (this.tAcao >= this.exec.dur) {
         this.exec.fim()
         this.exec = null
@@ -544,6 +548,28 @@ export class Transmissao {
       // Chega por tras/lado, a um passo do adversario, entre ele e o proprio gol
       const encosto = somar(v.pos, unitario(v.pos, vec(xDoProprioGol(j.time, 0), MEIO_Z)), 1.4)
       if (distancia(j.pos, encosto) > 0.5) this.ordenar(caca.id, { alvo: encosto, sprint: true })
+    }
+  }
+
+  /**
+   * Quem vai cabecear o cruzamento ja corre para a area antes da bola sair (teste dos amigos em 2026-12-29:
+   * o cabeceador estava no meio-campo e o cruzamento ia ate ele, entao saia "cabeceio do meio de campo").
+   * Vale tambem durante a arrumacao da bola parada.
+   */
+  private chegarParaACabecada() {
+    if (this.festa) return
+    const fila = this.roteiro.slice(this.indice + 1, this.indice + 5)
+    for (let i = 0; i < fila.length - 1; i++) {
+      const passe = fila[i]
+      const chute = fila[i + 1]
+      if (passe.a !== 'passe' || !passe.alto || chute.a !== 'chute' || !chute.cabeca || chute.jogadorId !== passe.para) continue
+      const j = this.ator(passe.para)
+      if (!j || j.saindo) return
+      const alvo = paraMetros(passe.ponto)
+      // Fica um pouco antes do ponto e ataca a bola no cruzamento
+      const espera = somar(alvo, unitario(alvo, vec(xDoProprioGol(j.time, 0), MEIO_Z)), 1.5)
+      if (distancia(j.pos, espera) > 0.6) this.ordenar(passe.para, { alvo: espera, sprint: true })
+      return
     }
   }
 
@@ -938,9 +964,19 @@ export class Transmissao {
     // O receptor corre ate onde consegue chegar a tempo; a bola vai para la
     let alvo = ponto
     let dur = limitar(distancia(this.pe(de), ponto) / v, 0.25, 2.6)
+    const vaiCabecear = prox?.a === 'chute' && prox.jogadorId === paraId && prox.cabeca
     for (let i = 0; i < 3; i++) {
-      alvo = dentroDoCampo(limitarDistancia(para.pos, ponto, this.vmax(para) * (dur + preparo) * 0.85))
+      // Para a cabecada o alcance e maior (ele ja vinha correndo para a area) e a bola nunca fica no meio-campo
+      alvo = dentroDoCampo(limitarDistancia(para.pos, ponto, this.vmax(para) * (dur + preparo) * (vaiCabecear ? 1.6 : 0.85)))
       dur = limitar(distancia(this.pe(de), alvo) / v, 0.25, 2.6)
+    }
+    if (vaiCabecear) {
+      // Nunca cabeceia longe da area: a bola vai ao ponto do cruzamento, o voo espera a chegada dele (ate 3,2 s)
+      // e, se nem assim der, ele ja aparece mais perto (estava correndo para la)
+      alvo = distancia(alvo, ponto) > 6 ? ponto : alvo
+      dur = limitar(Math.max(dur, (distancia(para.pos, alvo) / this.vmax(para) - preparo) * 1.05), 0.25, 3.2)
+      const alcance = this.vmax(para) * (dur + preparo) * 0.95
+      if (distancia(para.pos, alvo) > alcance) para.pos = limitarDistancia(alvo, para.pos, alcance)
     }
     const dist = distancia(this.pe(de), alvo)
     const pico = alto ? limitar(dist * 0.13, 2.5, 9) : 0
@@ -1198,13 +1234,18 @@ export class Transmissao {
   private apito(motivo: 'falta' | 'impedimento' | 'penalti', id: string | null, vitimaId: string | null): Execucao {
     const j = this.ator(id)
     const v = this.ator(vitimaId)
-    const onde = v?.pos ?? j?.pos ?? this.bola.pos
+    // Falta que nao virou penalti acontece FORA da area (teste dos amigos em 2026-12-29: a tela desenhava
+    // a falta dentro da area e a cobranca saia de fora, parecia penalti nao marcado): a vitima e levada
+    // ate a entrada da area antes do contato (correndo, sem pular)
+    const local = motivo === 'falta' && v ? foraDaArea(v.pos) : null
+    const onde = local ?? v?.pos ?? j?.pos ?? this.bola.pos
     const texto = motivo === 'falta' ? 'Falta!' : motivo === 'penalti' ? 'Pênalti!' : 'Impedido!'
     let caiu = false
     let tCaiu = 0
     const falta = motivo !== 'impedimento' && j && v
     // A falta so acontece no contato: o infrator corre ate a vitima (o lance espera a chegada)
-    const chegada = falta ? limitar(distancia(j.pos, v.pos) / (this.vmax(j) * BOTE.mult), 0, BOTE.maximoDesarme) : 0
+    const levar = local && v ? distancia(v.pos, local) / this.vmax(v) : 0
+    const chegada = falta ? limitar(Math.max(distancia(j.pos, local ?? v.pos) / (this.vmax(j) * BOTE.mult), levar), 0, BOTE.maximoDesarme + levar) : 0
     if (!falta) this.mostrar(texto, onde, RITMO.apito)
     return {
       dur: RITMO.apito + chegada,
@@ -1212,9 +1253,10 @@ export class Transmissao {
         if (falta) {
           if (!caiu) {
             this.ordenar(id, { alvo: v.pos, sprint: true, mult: BOTE.mult })
-            this.ordenar(vitimaId, { alvo: v.pos })
+            this.ordenar(vitimaId, { alvo: local ?? v.pos, sprint: local !== null })
           }
-          if (!caiu && (distancia(j.pos, v.pos) < 1.3 || t >= chegada + 0.4)) {
+          const noLugar = !local || distancia(v.pos, local) < 1.2
+          if (!caiu && ((noLugar && distancia(j.pos, v.pos) < 1.3) || t >= chegada + 0.4)) {
             if (distancia(j.pos, v.pos) > 1.3) j.pos = somar(v.pos, unitario(v.pos, j.pos), 1.1)
             caiu = true
             tCaiu = t
@@ -1404,4 +1446,14 @@ interface PlacaTroca {
 /** Onde cada time troca jogadores: na linha lateral de la, entre o meio-campo e o seu banco. */
 function pontoDoBanco(time: Lado): Vec {
   return vec(MEIO_X + (time === 0 ? -3 : 3), -1.5)
+}
+
+/** Area grande: 16,5 m do gol e 40,3 m de largura. Ponto dentro dela vai para logo fora (a 1 m da linha). */
+const AREA_FUNDO = 16.5
+const AREA_MEIA_LARGURA = 20.15
+export function foraDaArea(p: Vec): Vec {
+  if (Math.abs(p.z - MEIO_Z) > AREA_MEIA_LARGURA) return p
+  if (p.x < AREA_FUNDO) return vec(AREA_FUNDO + 1, p.z)
+  if (p.x > COMPRIMENTO - AREA_FUNDO) return vec(COMPRIMENTO - AREA_FUNDO - 1, p.z)
+  return p
 }

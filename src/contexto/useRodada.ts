@@ -16,7 +16,7 @@ import { mandanteNaFinal } from '../lib/copa'
 import { copaDaRodada, sedeNeutraDoJogo } from '../lib/competicoes'
 import { comPlanosDoJogo } from '../lib/temporada/preJogo'
 import { jogoPelaPranchetaDe, resultadosDaIA, situacaoDaRodada, type SituacaoDaRodada } from '../lib/temporada/rodada'
-import type { Clube, Jogador, LigaResumo, Partida } from '../tipos/dominio'
+import type { Clube, DivisaoDoJogo, Jogador, LigaResumo, Partida } from '../tipos/dominio'
 import { useJogo } from './useJogo'
 
 export interface RodadaNaTela {
@@ -65,7 +65,8 @@ export function useRodada(
 
   const porId = useMemo(() => new Map(clubes.map((c) => [c.id, c])), [clubes])
   const elenco = useCallback(
-    (clubeId: string): JogadorPartida[] => (fichas ? jogadores.filter((j) => j.clubeId === clubeId).map((j) => jogadorParaPartida(j, fichas, 'oficial')) : []),
+    (clubeId: string, competicao?: DivisaoDoJogo): JogadorPartida[] =>
+      fichas ? jogadores.filter((j) => j.clubeId === clubeId).map((j) => jogadorParaPartida(j, fichas, 'oficial', competicao)) : [],
     [jogadores, fichas],
   )
 

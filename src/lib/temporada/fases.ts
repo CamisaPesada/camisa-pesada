@@ -265,9 +265,12 @@ export function jogosDaProximaFase(
   partidas: readonly JogoDaFase[],
   nome: (id: string) => string,
   proxima: ProximaRodada = rodadaSeguinte,
+  /** Series A e B com o mata-mata do G4 (padrao; item 43: a liga pode escolher pontos corridos puros). */
+  mataMata = true,
 ): JogoDeFase[] {
   const jogos = partidas.filter((p) => p.divisao === divisao)
   if (jogos.length === 0 || jogos.some((p) => p.status !== 'encerrada')) return []
+  if (!mataMata && formatoDivisao(divisao) !== 'serie_c_real') return []
   const rodada = proxima(Math.max(...jogos.map((p) => p.rodada)))
   const tabela = tabelaPontosCorridos(idsDaDivisao, jogos, nome)
   const posicao = new Map(tabela.map((l, i) => [l.clubeId, i + 1]))
@@ -307,6 +310,11 @@ export function jogosDaProximaFase(
   return [...idaEVolta(g4[0], g4[3], rodada, divisao, 'semifinal', proxima), ...idaEVolta(g4[1], g4[2], rodada, divisao, 'semifinal', proxima)]
 }
 
+/** Mata-mata do G4 nas Series A e B pelo config da liga (item 43): so "mataMata": false tira. */
+export function mataMataDaLiga(config: unknown): boolean {
+  return !(typeof config === 'object' && config !== null && (config as Record<string, unknown>).mataMata === false)
+}
+
 /** Resultado de uma divisao na temporada (premiacao, trofeus, acesso e rebaixamento). */
 export interface ResultadoDaDivisao {
   divisao: Divisao
@@ -321,19 +329,30 @@ export interface ResultadoDaDivisao {
 }
 
 /** A final da divisao ja terminou (ou a divisao nao tem jogos)? */
-export function divisaoConcluida(divisao: Divisao, partidas: readonly JogoDaFase[]): boolean {
+export function divisaoConcluida(divisao: Divisao, partidas: readonly JogoDaFase[], mataMata = true): boolean {
   const jogos = partidas.filter((p) => p.divisao === divisao)
   if (jogos.length === 0) return true
+  // Pontos corridos puros (item 43): termina quando o ultimo jogo da divisao termina
+  if (!mataMata && formatoDivisao(divisao) !== 'serie_c_real') return jogos.every((p) => p.status === 'encerrada')
   const finais = jogos.filter((p) => p.fase === 'final')
   return finais.length === 2 && finais.every((p) => p.status === 'encerrada')
 }
 
 /** Podio, acesso e rebaixamento de uma divisao que terminou a final. */
-export function resultadoDaDivisao(divisao: Divisao, idsDaDivisao: readonly string[], partidas: readonly JogoDaFase[], nome: (id: string) => string): ResultadoDaDivisao {
+export function resultadoDaDivisao(divisao: Divisao, idsDaDivisao: readonly string[], partidas: readonly JogoDaFase[], nome: (id: string) => string, mataMata = true): ResultadoDaDivisao {
   const vazio: ResultadoDaDivisao = { divisao, podio: [], sobem: [], caem: [], serieD: [] }
   const jogos = partidas.filter((p) => p.divisao === divisao)
-  if (jogos.length === 0 || !divisaoConcluida(divisao, jogos)) return vazio
+  if (jogos.length === 0 || !divisaoConcluida(divisao, jogos, mataMata)) return vazio
   const tabela = tabelaPontosCorridos(idsDaDivisao, jogos, nome)
+  if (!mataMata && formatoDivisao(divisao) !== 'serie_c_real') {
+    return {
+      divisao,
+      podio: tabela.slice(0, CLASSIFICADOS_G4).map((l) => l.clubeId),
+      sobem: divisaoAcima(divisao) ? tabela.slice(0, SOBEM_E_CAEM_AB).map((l) => l.clubeId) : [],
+      caem: divisaoAbaixo(divisao) ? tabela.slice(-SOBEM_E_CAEM_AB).map((l) => l.clubeId) : [],
+      serieD: [],
+    }
+  }
   const posicao = new Map(tabela.map((l, i) => [l.clubeId, i + 1]))
   const final = confrontos(jogos, divisao, 'final')[0]
   if (!final?.volta) return vazio

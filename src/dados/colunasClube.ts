@@ -11,6 +11,6 @@ export const COLUNAS_CLUBE_LEGIVEIS = [
   'estadio_gramado', 'estadio_ct', 'estadio_iluminacao', 'caixa', 'moral', 'entrosamento', 'formacao', 'postura', 'encerrou_compras',
   'vitorias_seguidas_reserva', 'manto_sagrado', 'derrotas_seguidas_casa', 'pressao_arquibancada', 'rituais_usados', 'temporada_rituais',
   'peneira_usada_temporada', 'criado_em', 'atualizado_em', 'real_id', 'forca_real', 'identidade_editada_temporada', 'escudo_receita',
-  'obra_setor', 'obra_rodadas_restantes', 'rodadas_no_vermelho', 'emprestimo_plano', 'emprestimo_valor', 'emprestimo_total',
+  'obra_setor', 'obra_rodadas_restantes', 'rodadas_no_vermelho', 'ingresso', 'emprestimo_plano', 'emprestimo_valor', 'emprestimo_total',
   'emprestimo_parcela', 'emprestimo_parcelas_restantes', 'emprestimo_saldo', 'pronto_temporada', 'chegadas_janela',
 ] as const

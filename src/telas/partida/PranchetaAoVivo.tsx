@@ -3,6 +3,7 @@
 // para trocar ou substituir; na Marcacao escolhe a marcacao individual. Formacao, as 5 instrucoes com o
 // efeito escrito, a leitura do plano e capitao/batedores valem na hora.
 import { ClipboardList, Crosshair, LayoutGrid, List, Play } from 'lucide-react'
+import { LinhaDoGasto } from './LinhaDoGasto'
 import { useState } from 'react'
 import { Modal } from '../../componentes/Modal'
 import { perfilDoElenco } from '../../lib/motor/amistoso'
@@ -172,6 +173,7 @@ export function PranchetaAoVivo({ motor, lado, fichas, comandar, avisar, aberta,
             <section className="caixa-papel p-3" aria-label="Leitura do plano ao vivo">
               <h3 className="titulo-pixel !text-[20px] !text-tinta">Leitura do plano</h3>
               <ul className="mt-1 space-y-0.5 font-texto text-[13px]">
+                <LinhaDoGasto gasto={leitura.energia} />
                 {leitura.fortes.map((f) => (
                   <li key={f}>✔ {f}</li>
                 ))}

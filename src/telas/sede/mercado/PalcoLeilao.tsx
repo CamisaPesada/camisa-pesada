@@ -37,6 +37,8 @@ interface Props {
   clubesPorId: ReadonlyMap<string, Clube>
   meuClube: Clube
   agora: number
+  /** Relogio inicial do leilao no ritmo da liga (item 29). */
+  abertura?: number
   lances: LanceLeilao[]
   fila: Array<{ leilao: LeilaoMercado; jogador: Jogador | null }>
   lance: LanceDisponivel
@@ -62,7 +64,7 @@ export function PalcoLeilao(p: Props) {
   const origem = jogador?.clubeId ? (clubesPorId.get(jogador.clubeId) ?? null) : null
   const lider = leilao.liderClubeId ? (clubesPorId.get(leilao.liderClubeId) ?? null) : null
   const segundos = segundosRestantes(leilao.terminaEm, p.agora, p.pausadaEm)
-  const fracao = Math.min(1, segundos / TEMPO_MERCADO.leilaoAbertura)
+  const fracao = Math.min(1, segundos / (p.abertura ?? TEMPO_MERCADO.leilaoAbertura))
   const souInteressado = leilao.interessados.includes(meuClube.id)
   const lancesDeste = p.lances.filter((l) => l.leilaoId === leilao.id)
   const urgente = segundos <= TEMPO_MERCADO.martelo

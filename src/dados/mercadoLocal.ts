@@ -20,7 +20,7 @@ import {
   resolverLancesAutomaticos,
   RODADA_PARA_COMPLETAR,
   SALA_MERCADO,
-  TEMPO_MERCADO,
+  temposDoMercado,
   tetoAutomaticoValido,
   todosConfirmaram,
   type ComPreco,
@@ -122,19 +122,26 @@ function novaRodada(base: BaseMercadoLocal, liga: Liga, agora: number): void {
     status: 'selecao',
     abertaEm: iso(agora),
     comecaEm: iso(agora),
-    terminaEm: iso(agora + duracaoSelecao(numero) * 1000),
+    terminaEm: iso(agora + duracaoSelecao(numero, liga.ritmoMercado) * 1000),
     pausadaEm: null,
     resumo: null,
   })
 }
 
 /** Sala do Mercado -> 1a rodada: contagem 3, 2, 1 igual para todos e 15 minutos; os prontos da Sala saem. */
+/** Ritmo do Mercado da liga do leilao (item 29). */
+function ritmoDoLeilao(base: BaseMercadoLocal, leilao: LeilaoMercado) {
+  const ligaId = rodadaDoLeilao(base, leilao)?.ligaId
+  return base.ligas.find((l) => l.id === ligaId)?.ritmoMercado
+}
+
 function iniciarSala(base: BaseMercadoLocal, rodada: RodadaMercado, agora: number): void {
   const m = mercadoDe(base)
+  const ritmo = base.ligas.find((l) => l.id === rodada.ligaId)?.ritmoMercado
   m.confirmacoes = m.confirmacoes.filter((c) => c.rodadaId !== rodada.id)
   rodada.status = 'selecao'
   rodada.comecaEm = iso(agora + SALA_MERCADO.contagem * 1000)
-  rodada.terminaEm = iso(agora + (SALA_MERCADO.contagem + duracaoSelecao(rodada.numero)) * 1000)
+  rodada.terminaEm = iso(agora + (SALA_MERCADO.contagem + duracaoSelecao(rodada.numero, ritmo)) * 1000)
 }
 
 /** Lances automaticos: o banco cobre pelos tetos secretos, sempre respeitando a trava. */
@@ -150,10 +157,11 @@ function resolverAutomaticos(base: BaseMercadoLocal, leilao: LeilaoMercado, agor
     const clube = base.clubes.find((c) => c.id === clubeId)
     return clube !== undefined && cabe(base, clube, valor, [jogador])
   }
+  const ritmo = ritmoDoLeilao(base, leilao)
   for (const lance of resolverLancesAutomaticos(leilao, jogador.precoBase, automaticos, podePagar)) {
     leilao.lanceAtual = lance.valor
     leilao.liderClubeId = lance.clubeId
-    leilao.terminaEm = iso(prazoAposLance(Date.parse(leilao.terminaEm), agora))
+    leilao.terminaEm = iso(prazoAposLance(Date.parse(leilao.terminaEm), agora, ritmo))
     m.lances.push({ id: gerarId(), leilaoId: leilao.id, clubeId: lance.clubeId, valor: lance.valor, criadoEm: iso(agora), automatico: true })
   }
 }
@@ -333,7 +341,7 @@ export function avancarMercado(base: BaseMercadoLocal, ligaId: string, agora: nu
         proximo.status = 'ativo'
         proximo.liderClubeId = null
         proximo.lanceAtual = base.jogadores.find((j) => j.id === proximo.jogadorId)?.precoBase ?? proximo.lanceAtual
-        proximo.terminaEm = iso(agora + TEMPO_MERCADO.leilaoAbertura * 1000)
+        proximo.terminaEm = iso(agora + temposDoMercado(ritmoDoLeilao(base, proximo)).leilaoAbertura * 1000)
         // quem deixou lance automatico ja cobre (abre pelo Preco Base)
         resolverAutomaticos(base, proximo, agora)
         return
@@ -374,7 +382,7 @@ export function darLance(base: BaseMercadoLocal, leilaoId: string, valor: number
   }
   leilao.lanceAtual = valor
   leilao.liderClubeId = clube.id
-  leilao.terminaEm = iso(prazoAposLance(Date.parse(leilao.terminaEm), agora))
+  leilao.terminaEm = iso(prazoAposLance(Date.parse(leilao.terminaEm), agora, ritmoDoLeilao(base, leilao)))
   mercadoDe(base).lances.push({ id: gerarId(), leilaoId, clubeId: clube.id, valor, criadoEm: iso(agora), automatico: false })
   resolverAutomaticos(base, leilao, agora)
 }

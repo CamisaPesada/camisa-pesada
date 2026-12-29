@@ -3,6 +3,7 @@
 // conquistas do tecnico. So mostram o que o jogo ja tem (regras em lib/rpg.ts); nada muda no jogo.
 import {
   ArrowDown,
+  ArrowRight,
   ArrowUp,
   Award,
   BatteryLow,
@@ -12,6 +13,7 @@ import {
   HeartPulse,
   Landmark,
   Link2,
+  Lock,
   OctagonX,
   Shirt,
   Smile,
@@ -25,6 +27,8 @@ import { BarraPixel } from '../../componentes/BarraPixel'
 import { EscudoPixel } from '../../componentes/EscudoPixel'
 import { FogosPixel } from '../../componentes/FogosPixel'
 import { RetratoTutor } from '../../componentes/Tutor'
+import { TrilhaDaRodada } from '../../componentes/RodadaEmAndamento'
+import { pedirFoco } from '../../contexto/useFocoPedido'
 import { useConquistas, useFotoDaSede } from '../../contexto/useMemoriaDaSede'
 import { formatarDinheiro } from '../../lib/formatacao'
 import { CONQUISTAS, FRASES_POS_JOGO, conquistasDoTecnico, efeitosAtivos, frasePelaSeed, type EfeitoAtivo, type Evolucao, type ResumoDaRodada } from '../../lib/rpg'
@@ -140,6 +144,7 @@ function CardResultadoDaRodada({ resumo, clube, clubes, aoSeguir }: { resumo: Re
       <h3 className="titulo-pixel flex items-center gap-2 text-[20px] text-ouro">
         <Award size={16} /> {titulo}
       </h3>
+      <TrilhaDaRodada etapa="resultado" meuPlacar={ultimo ? `${ultimo.golsPro} x ${ultimo.golsContra}` : null} semMeuJogo={resumo.jogos.length === 0} />
       {resumo.jogos.length > 0 && (
         // Uma grade so para todos os jogos: selo, escudos e placar ficam nas mesmas colunas (alinhados um embaixo do outro)
         <div className="mx-auto grid w-fit grid-cols-[auto_auto_auto_auto] items-center justify-items-center gap-x-3 gap-y-2 sm:grid-cols-[auto_auto_auto_auto_auto]">
@@ -174,7 +179,7 @@ function CardResultadoDaRodada({ resumo, clube, clubes, aoSeguir }: { resumo: Re
         <div className="flex flex-col gap-1 border-2 border-borda p-2">
           <span className="font-texto text-[12px] font-extrabold text-apagado">Na tabela</span>
           <span className="flex items-center gap-1 font-titulo text-[20px] leading-none">
-            {posAgora ? `${posAgora}º` : '—'}
+            {posAgora ? <>{posAgora}<span className="font-texto text-[13px] font-extrabold">º lugar</span></> : '—'}
             {subiu > 0 && (
               <span className="subir-numero flex items-center font-texto text-[13px] font-extrabold text-gramado">
                 <ArrowUp size={14} strokeWidth={3} /> {subiu}
@@ -197,8 +202,15 @@ function CardResultadoDaRodada({ resumo, clube, clubes, aoSeguir }: { resumo: Re
         </div>
       )}
       <p className="font-texto text-[12px] text-apagado">O caixa soma tudo desde a sua última visita (jogo, salários, compras e vendas).</p>
-      <button type="button" className="botao-pixel verde" aria-label="Fechar o resumo da rodada" onClick={aoSeguir}>
-        Seguir
+      <button
+        type="button"
+        className="botao-pixel verde"
+        onClick={() => {
+          aoSeguir()
+          pedirFoco('proximo_jogo')
+        }}
+      >
+        Preparar o próximo jogo <ArrowRight size={14} strokeWidth={3} />
       </button>
     </section>
   )
@@ -265,23 +277,51 @@ export function MomentosDaRodada({ liga, clube, clubes, elenco, partidas, posica
   return null
 }
 
-/** Conquistas do tecnico (titulos de RPG, so enfeite) no cartao do clube. */
+/** Conquistas do tecnico (titulos de RPG, so enfeite) no cartao do clube. A estante abre todas (item 39):
+ *  as ganhas em dourado e as que faltam em silhueta com o que e preciso para ganhar. */
 export function ConquistasDoTecnico({ liga, clube, clubes, partidas, trofeus }: { liga: LigaResumo; clube: Clube; clubes: readonly Clube[]; partidas: readonly Partida[]; trofeus: readonly Trofeu[] }) {
   const calculadas = useMemo(() => conquistasDoTecnico(clube.id, trofeus, partidas, clubes), [clube.id, trofeus, partidas, clubes])
   const todas = useConquistas(liga.id, clube.id, calculadas)
-  if (!todas.length) return null
+  const ganhas = new Set(todas)
+  const ids = Object.keys(CONQUISTAS)
   return (
     <div className="w-full text-left" aria-label="Conquistas do técnico">
       <p className="mb-1 flex items-center gap-1 font-texto text-[12px] font-extrabold text-apagado">
-        <Award size={12} aria-hidden /> Conquistas ({todas.length}/{Object.keys(CONQUISTAS).length})
+        <Award size={12} aria-hidden /> Conquistas ({todas.length}/{ids.length})
       </p>
-      <ul className="flex flex-wrap gap-1">
-        {todas.map((id) => (
-          <li key={id} className="flex items-center gap-1 rounded border-2 border-ouro-escuro bg-ouro/20 px-1.5 py-0.5 font-texto text-[12px] font-bold" title={CONQUISTAS[id].descricao}>
-            <Award size={11} strokeWidth={3} className="text-ouro" aria-hidden /> {CONQUISTAS[id].nome}
-          </li>
-        ))}
-      </ul>
+      {todas.length > 0 && (
+        <ul className="flex flex-wrap gap-1">
+          {todas.map((id) => (
+            <li key={id} className="flex items-center gap-1 rounded border-2 border-ouro-escuro bg-ouro/20 px-1.5 py-0.5 font-texto text-[12px] font-bold" title={CONQUISTAS[id].descricao}>
+              <Award size={11} strokeWidth={3} className="text-ouro" aria-hidden /> {CONQUISTAS[id].nome}
+            </li>
+          ))}
+        </ul>
+      )}
+      <details className="mt-1">
+        <summary className="cursor-pointer font-texto text-[12px] font-extrabold text-celeste">
+          Abrir a estante{todas.length < ids.length ? ` (faltam ${ids.length - todas.length})` : ''}
+        </summary>
+        <ul className="mt-1 grid gap-1 sm:grid-cols-2">
+          {ids.map((id) => {
+            const tem = ganhas.has(id)
+            return (
+              <li
+                key={id}
+                className={`flex items-start gap-2 border-2 px-2 py-1 font-texto text-[12px] ${tem ? 'border-ouro-escuro bg-ouro/20' : 'border-dashed border-borda bg-painel-2 text-apagado'}`}
+              >
+                <span className={`mt-0.5 flex h-5 w-5 shrink-0 items-center justify-center border-2 ${tem ? 'border-ouro-escuro bg-ouro text-sombra' : 'border-borda bg-painel'}`} aria-hidden>
+                  {tem ? <Award size={12} strokeWidth={3} /> : <Lock size={11} strokeWidth={3} />}
+                </span>
+                <span className="min-w-0">
+                  <span className={`block font-extrabold ${tem ? 'text-texto' : ''}`}>{tem ? CONQUISTAS[id].nome : `${CONQUISTAS[id].nome} (falta)`}</span>
+                  <span className="block leading-tight">{CONQUISTAS[id].descricao}</span>
+                </span>
+              </li>
+            )
+          })}
+        </ul>
+      </details>
     </div>
   )
 }

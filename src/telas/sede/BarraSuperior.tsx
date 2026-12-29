@@ -1,7 +1,8 @@
 // Barra Superior Fixa da Sede: escudo, nome, divisao, posicao, caixa, moral, ?, som e Modo Noite.
 import { MarcaJogo } from '../../componentes/Marca'
 import { COR_SELO_DIVISAO, dicaDaDivisao } from '../../lib/divisoes'
-import { HelpCircle, Volume2, VolumeX } from 'lucide-react'
+import { ClipboardList, HelpCircle, Volume2, VolumeX } from 'lucide-react'
+import { navegar } from '../../lib/rota'
 import { BarraPixel } from '../../componentes/BarraPixel'
 import { BotaoTema } from '../../componentes/BotaoTema'
 import { Dica } from '../../componentes/Dica'
@@ -11,6 +12,7 @@ import { formatarDinheiro, formatarDinheiroCompleto } from '../../lib/formatacao
 import type { ReactNode } from 'react'
 import type { ClubeDaLiga, LigaResumo } from '../../tipos/dominio'
 import { ENTROSAMENTO } from '../../lib/temporada/entrosamento'
+import { MenuDoClube } from './MenuDoClube'
 
 interface Props {
   clube: ClubeDaLiga
@@ -82,6 +84,13 @@ export function BarraSuperior({ clube, liga, posicao, sininho }: Props) {
               </span>
             </Dica>
           )}
+          {/* Prancheta a um toque de qualquer aba (item 35 do teste dos amigos), ao lado do sininho */}
+          {clube.forjaConcluida && liga.status !== 'lobby' && (
+            <button type="button" className="botao-pixel azul !px-2 !py-1" onClick={() => navegar({ tela: 'prancheta', ligaId: liga.id })} aria-label="Prancheta Tática" title="Prancheta Tática">
+              <ClipboardList size={16} strokeWidth={3} />
+              <span className="hidden text-[13px] lg:inline">Prancheta</span>
+            </button>
+          )}
           {sininho}
           <button type="button" className="botao-pixel azul !px-2 !py-1" onClick={abrirManual} aria-label="Manual do Cartola" title="Manual do Cartola">
             <HelpCircle size={16} strokeWidth={3} />
@@ -96,6 +105,7 @@ export function BarraSuperior({ clube, liga, posicao, sininho }: Props) {
             {mudo ? <VolumeX size={16} strokeWidth={3} /> : <Volume2 size={16} strokeWidth={3} />}
           </button>
           <BotaoTema />
+          <MenuDoClube ligaId={liga.id} />
         </div>
       </div>
     </header>
