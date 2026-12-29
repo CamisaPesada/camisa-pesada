@@ -70,6 +70,87 @@ export interface Tatica {
   marcacao: Marcacao
   linha: LinhaDefensiva
   foco: FocoAtaque
+  /** Instrucao por setor (item 14a do teste dos amigos, 2026-12-29). Sem o campo = tudo normal. */
+  instrucoes?: Instrucoes
+}
+
+export type InstrucaoLaterais = 'apoiam' | 'normal' | 'fixos'
+export type InstrucaoVolantes = 'saem' | 'normal' | 'protegem'
+export type InstrucaoAtacantes = 'recuam' | 'normal' | 'area'
+export interface Instrucoes {
+  laterais: InstrucaoLaterais
+  volantes: InstrucaoVolantes
+  atacantes: InstrucaoAtacantes
+}
+export const INSTRUCOES_PADRAO: Instrucoes = { laterais: 'normal', volantes: 'normal', atacantes: 'normal' }
+export const OPCOES_INSTRUCAO = {
+  laterais: ['apoiam', 'normal', 'fixos'] as const,
+  volantes: ['saem', 'normal', 'protegem'] as const,
+  atacantes: ['recuam', 'normal', 'area'] as const,
+}
+export type SetorDaInstrucao = keyof Instrucoes
+/** Posicao da vaga que cada instrucao comanda. */
+export const POSICAO_DO_SETOR: Record<SetorDaInstrucao, 'LAT' | 'VOL' | 'ATA'> = { laterais: 'LAT', volantes: 'VOL', atacantes: 'ATA' }
+export const NOME_INSTRUCAO: Record<SetorDaInstrucao, Record<string, string>> = {
+  laterais: { apoiam: 'Laterais apoiam', normal: 'Laterais normal', fixos: 'Laterais fixos' },
+  volantes: { saem: 'Volantes saem para o jogo', normal: 'Volantes normal', protegem: 'Volantes protegem a zaga' },
+  atacantes: { recuam: 'Atacantes recuam para buscar', normal: 'Atacantes normal', area: 'Atacantes ficam na área' },
+}
+
+/** Efeito de cada instrucao (pontos de atributo nos duelos; cansaco so de quem esta no setor). */
+export interface EfeitoDaInstrucao {
+  /** Progressao pelo meio (lado de quem ataca). Laterais: so nos corredores. */
+  progressao: number
+  /** Defesa da progressao pelo meio (lado de quem defende). */
+  defesaMeio: number
+  /** Cruzamento e cabeceio na area. */
+  area: number
+  /** Saida de bola contra a pressao. */
+  saida: number
+  /** Espaco nas costas para o contra-ataque do rival (positivo = o rival ganha). */
+  costas: number
+  cansaco: number
+}
+const ZERO_INSTRUCAO: EfeitoDaInstrucao = { progressao: 0, defesaMeio: 0, area: 0, saida: 0, costas: 0, cansaco: 1 }
+export const EFEITOS_INSTRUCAO: Record<SetorDaInstrucao, Record<string, EfeitoDaInstrucao>> = {
+  laterais: {
+    apoiam: { ...ZERO_INSTRUCAO, progressao: 4, area: 4, costas: 1.5, cansaco: 1.15 },
+    normal: ZERO_INSTRUCAO,
+    fixos: { ...ZERO_INSTRUCAO, progressao: -2, area: -1.5, costas: -2, cansaco: 0.95 },
+  },
+  volantes: {
+    saem: { ...ZERO_INSTRUCAO, progressao: 3, defesaMeio: -2, cansaco: 1.1 },
+    normal: ZERO_INSTRUCAO,
+    protegem: { ...ZERO_INSTRUCAO, progressao: -1.5, defesaMeio: 2.5, costas: -1, cansaco: 1 },
+  },
+  atacantes: {
+    recuam: { ...ZERO_INSTRUCAO, saida: 3.5, area: -2, cansaco: 1.1 },
+    normal: ZERO_INSTRUCAO,
+    area: { ...ZERO_INSTRUCAO, saida: -2, area: 4.5, cansaco: 0.95 },
+  },
+}
+/** O que a tela mostra embaixo de cada botao. */
+export const TEXTO_INSTRUCAO: Record<SetorDaInstrucao, Record<string, string>> = {
+  laterais: {
+    apoiam: '+3 no ataque pelos lados e +2,5 nos cruzamentos; o rival ganha +2,5 no contra-ataque e os laterais cansam 15% mais.',
+    normal: 'Sem efeito: os laterais seguem o plano.',
+    fixos: 'O rival perde 2 no contra-ataque; -2 no ataque pelos lados e -1,5 nos cruzamentos.',
+  },
+  volantes: {
+    saem: '+2 na progressão pelo meio; -2,5 para segurar o meio do rival e cansam 10% mais.',
+    normal: 'Sem efeito: os volantes seguem o plano.',
+    protegem: '+2,5 para segurar o meio do rival e -1 no contra-ataque dele; -1,5 na progressão.',
+  },
+  atacantes: {
+    recuam: '+2,5 na saída de bola contra a pressão; -2,5 na área e cansam 10% mais.',
+    normal: 'Sem efeito: os atacantes seguem o plano.',
+    area: '+3 nos cruzamentos e cabeceios na área; -2 na saída de bola.',
+  },
+}
+
+/** Instrucoes do plano (o padrao quando o plano nao tem). */
+export function instrucoesDe(t: Pick<Tatica, 'instrucoes'>): Instrucoes {
+  return t.instrucoes ?? INSTRUCOES_PADRAO
 }
 
 export const TATICA_PADRAO: Tatica = {
@@ -237,7 +318,20 @@ export function lerTatica(valor: unknown): Tatica {
     marcacao: escolher(MARCACOES, o.marcacao, TATICA_PADRAO.marcacao),
     linha: escolher(LINHAS, o.linha, TATICA_PADRAO.linha),
     foco: escolher(FOCOS, o.foco, TATICA_PADRAO.foco),
+    ...lerInstrucoes(o.instrucoes),
   }
+}
+
+/** So grava o campo quando alguma instrucao foge do normal (os planos antigos continuam iguais). */
+function lerInstrucoes(valor: unknown): { instrucoes?: Instrucoes } {
+  const o = (typeof valor === 'object' && valor !== null ? valor : {}) as Record<string, unknown>
+  const escolher = <T extends string>(lista: readonly T[], v: unknown): T => (lista.includes(v as T) ? (v as T) : ('normal' as T))
+  const i: Instrucoes = {
+    laterais: escolher(OPCOES_INSTRUCAO.laterais, o.laterais),
+    volantes: escolher(OPCOES_INSTRUCAO.volantes, o.volantes),
+    atacantes: escolher(OPCOES_INSTRUCAO.atacantes, o.atacantes),
+  }
+  return i.laterais === 'normal' && i.volantes === 'normal' && i.atacantes === 'normal' ? {} : { instrucoes: i }
 }
 
 /** Uma posicao acima ou abaixo na escala de postura (botoes rapidos durante o jogo). */
@@ -259,8 +353,13 @@ export interface GastoDeEnergia {
   fator: number
 }
 
-export function gastoDeEnergia(t: Pick<Tatica, 'postura' | 'marcacao'>): GastoDeEnergia {
-  const fator = Math.round(EFEITOS_TATICA.postura[t.postura].cansaco * EFEITOS_TATICA.marcacao[t.marcacao].cansaco * 100) / 100
+/** Parte do time de linha em cada setor (2 laterais, ~1,5 volante e ~1,5 atacante em 10). */
+const PESO_DO_SETOR: Record<SetorDaInstrucao, number> = { laterais: 0.2, volantes: 0.15, atacantes: 0.15 }
+
+export function gastoDeEnergia(t: Pick<Tatica, 'postura' | 'marcacao' | 'instrucoes'>): GastoDeEnergia {
+  const i = instrucoesDe(t)
+  const setores = (Object.keys(PESO_DO_SETOR) as SetorDaInstrucao[]).reduce((s, k) => s + (EFEITOS_INSTRUCAO[k][i[k]].cansaco - 1) * PESO_DO_SETOR[k], 1)
+  const fator = Math.round(EFEITOS_TATICA.postura[t.postura].cansaco * EFEITOS_TATICA.marcacao[t.marcacao].cansaco * setores * 100) / 100
   const nivel = fator < 0.9 ? 'BAIXO' : fator <= 1.05 ? 'NORMAL' : fator <= 1.3 ? 'ALTO' : 'MUITO ALTO'
   return { nivel, fator }
 }
@@ -305,6 +404,19 @@ export function lerPlano(t: Tatica, elenco: { passe: number; velocidade: number;
   if (t.linha === 'baixa') fortes.push('Quase sem espaço para contra-ataques do rival.')
   if (t.postura === 'tudo_ou_nada') riscos.push('Tudo ou Nada deixa a defesa exposta e cansa muito.')
   if (t.postura === 'retranca') fortes.push('Retranca: difícil de furar, mas o ataque some.')
+  const ins = instrucoesDe(t)
+  if (ins.laterais === 'apoiam') {
+    fortes.push('Laterais apoiam: mais gente pelos lados e nos cruzamentos.')
+    riscos.push('Laterais no ataque: o contra-ataque do rival acha espaço nas costas.')
+  }
+  if (ins.laterais === 'fixos') fortes.push('Laterais fixos: menos espaço para o contra-ataque do rival.')
+  if (ins.volantes === 'saem') riscos.push('Volantes saindo para o jogo: o meio fica mais aberto para o rival.')
+  if (ins.volantes === 'protegem') fortes.push('Volantes protegem a zaga: meio fechado para o rival.')
+  if (ins.atacantes === 'recuam') fortes.push('Atacantes recuam: mais uma opção para sair jogando contra a pressão.')
+  if (ins.atacantes === 'area') {
+    fortes.push('Atacantes na área: mais força nos cruzamentos.')
+    if (elenco.aereo < 62) riscos.push('Atacantes fracos no alto: ficar na área rende pouco.')
+  }
   if (fortes.length === 0) fortes.push('Plano equilibrado, sem pontos fracos claros.')
   return { fortes, riscos, energia: gastoDeEnergia(t) }
 }

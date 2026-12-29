@@ -353,6 +353,14 @@ export function ManualCartola() {
                 <ListaEfeitos itens={LINHAS} nome={NOME_LINHA} efeito={EFEITO_LINHA} />
               </div>
             </Topico>
+            <Topico titulo="Instruções por setor">
+              <p>
+                Na Prancheta, embaixo do Foco de ataque: laterais (apoiam, normal, fixos), volantes (saem para o jogo, normal,
+                protegem a zaga) e atacantes (recuam para buscar, normal, ficam na área). Cada botão mostra o efeito em números e o
+                quanto cansa. Valem para quem está na vaga do setor e trocar é de graça, até com a bola rolando. Nenhuma é a certa
+                sempre: o lateral que apoia cruza mais, mas abre espaço para o contra-ataque do rival.
+              </p>
+            </Topico>
             <Topico titulo="Duelo tático (quem vence quem)">
               Ninguém é forte contra tudo: cada escolha tem um counter, e acertar o counter vale tanto quanto um bom reforço.
               Contra-ataque e Jogo Direto castigam a Linha Alta; Linha Baixa e Retranca anulam o Contra-ataque e fecham o
