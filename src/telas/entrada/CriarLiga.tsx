@@ -215,7 +215,7 @@ function Opcao({ ativo, onClick, children }: { ativo: boolean; onClick: () => vo
   )
 }
 
-function RegrasCarreira({ formato, setFormato, orcamento, setOrcamento }: { formato: FormatoLiga; setFormato: (f: FormatoLiga) => void; orcamento: number; setOrcamento: (v: number) => void }) {
+function RegrasCarreira({ formato, setFormato, orcamento, setOrcamento, mataMata, setMataMata }: { formato: FormatoLiga; setFormato: (f: FormatoLiga) => void; orcamento: number; setOrcamento: (v: number) => void; mataMata: boolean; setMataMata: (v: boolean) => void }) {
   return (
     <>
       <span className="rotulo-pixel">Formato das Séries A e B</span>
@@ -234,10 +234,25 @@ function RegrasCarreira({ formato, setFormato, orcamento, setOrcamento }: { form
             aria-pressed={formato === valor}
           >
             <span className="titulo-pixel block text-[20px]">{titulo}</span>
-            <span className="font-texto text-[14px] text-apagado">{rodadasPrimeiraFase('A', valor)} rodadas + Mata-Mata G4</span>
+            <span className="font-texto text-[14px] text-apagado">{rodadasPrimeiraFase('A', valor)} rodadas{mataMata ? ' + Mata-Mata G4' : ''}</span>
           </button>
         ))}
       </div>
+      {/* Item 43 (2026-12-29): o padrao continua com o mata-mata do G4 */}
+      <span className="rotulo-pixel">Final das Séries A e B</span>
+      <div className="mb-5 grid grid-cols-2 gap-2" role="group" aria-label="Final das Séries A e B">
+        <Opcao ativo={mataMata} onClick={() => setMataMata(true)}>
+          Mata-mata do G4
+        </Opcao>
+        <Opcao ativo={!mataMata} onClick={() => setMataMata(false)}>
+          Pontos corridos
+        </Opcao>
+      </div>
+      <p className="-mt-3 mb-5 font-texto text-[13px] text-apagado">
+        {mataMata
+          ? 'Os 4 primeiros jogam semifinal (1º x 4º e 2º x 3º) e final, em ida e volta.'
+          : 'Como o Brasileirão de verdade: quem termina em 1º é campeão e os 4 primeiros fazem o pódio.'}
+      </p>
       <p className="-mt-3 mb-5 font-texto text-[14px] text-apagado">
         Série C sempre no formato real: {rodadasPrimeiraFase('C', formato)} rodadas em turno único, os {SERIE_C.classificadosSegundaFase} primeiros
         vão para a 2ª fase em 2 grupos de 4 e os líderes decidem o título na final.
@@ -258,7 +273,6 @@ function RegrasCarreira({ formato, setFormato, orcamento, setOrcamento }: { form
   )
 }
 
-/** Duracao real dos jogos oficiais (pedido do dono em 2026-12-25): contra a IA de 2 a 5 min, entre amigos de 4 a 7. */
 /** Ritmo do Mercado (item 29): tempo de cada rodada de selecao e do relogio do leilao. */
 function RitmoDoMercado({ ritmo, setRitmo }: { ritmo: RitmoMercado; setRitmo: (r: RitmoMercado) => void }) {
   const lista: RitmoMercado[] = ['rapido', 'normal', 'calmo']
@@ -280,6 +294,7 @@ function RitmoDoMercado({ ritmo, setRitmo }: { ritmo: RitmoMercado; setRitmo: (r
   )
 }
 
+/** Duracao real dos jogos oficiais (pedido do dono em 2026-12-25): contra a IA de 2 a 5 min, entre amigos de 4 a 7. */
 function DuracaoDosJogos({ duracao, setDuracao }: { duracao: DuracaoPartida; setDuracao: (d: DuracaoPartida) => void }) {
   const faixa = (min: number, max: number) => Array.from({ length: max - min + 1 }, (_, i) => min + i)
   const linha = (chave: 'bot' | 'amigos', titulo: string, dica: string) => (
@@ -440,6 +455,7 @@ export function ModalCriarLiga({ aberto, aoFechar }: { aberto: boolean; aoFechar
   const [copa, setCopa] = useState<ConfigCopa>(CONFIG_COPA_PADRAO)
   const [duracao, setDuracao] = useState<DuracaoPartida>(DURACAO_PADRAO)
   const [ritmoMercado, setRitmoMercado] = useState<RitmoMercado>('normal')
+  const [mataMata, setMataMata] = useState(true)
   const [criando, setCriando] = useState(false)
 
   const escolherModo = (m: ModoLiga) => {
@@ -455,7 +471,7 @@ export function ModalCriarLiga({ aberto, aoFechar }: { aberto: boolean; aoFechar
     const dados: NovaLiga =
       modo === 'copa'
         ? { nome: nome.trim(), formato: 'turno_unico', orcamentoInicial: orcamentoCopa ?? ORCAMENTO_PADRAO, modo: 'copa', copa, duracao, ritmoMercado }
-        : { nome: nome.trim(), formato, orcamentoInicial: orcamento, modo: 'carreira', copa: null, duracao, ritmoMercado }
+        : { nome: nome.trim(), formato, orcamentoInicial: orcamento, modo: 'carreira', copa: null, duracao, ritmoMercado, mataMataAB: mataMata }
     setCriando(true)
     try {
       const liga = await repo.criarLiga(perfil, dados)
@@ -491,7 +507,7 @@ export function ModalCriarLiga({ aberto, aoFechar }: { aberto: boolean; aoFechar
           {modo === 'copa' ? (
             <RegrasCopa copa={copa} setCopa={setCopa} orcamento={orcamentoCopa} setOrcamento={setOrcamentoCopa} />
           ) : (
-            <RegrasCarreira formato={formato} setFormato={setFormato} orcamento={orcamento} setOrcamento={setOrcamento} />
+            <RegrasCarreira formato={formato} setFormato={setFormato} orcamento={orcamento} setOrcamento={setOrcamento} mataMata={mataMata} setMataMata={setMataMata} />
           )}
           <DuracaoDosJogos duracao={duracao} setDuracao={setDuracao} />
           <RitmoDoMercado ritmo={ritmoMercado} setRitmo={setRitmoMercado} />

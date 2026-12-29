@@ -640,7 +640,8 @@ export function ManualCartola() {
               (ida e volta) e os líderes dos grupos fazem a final.
             </Topico>
             <Topico titulo="Mata-mata do G4 (Séries A e B)">
-              Os 4 primeiros jogam semifinais (1º x 4º e 2º x 3º) e a Final, com premiação para campeão, vice, 3º e 4º.
+              Os 4 primeiros jogam semifinais (1º x 4º e 2º x 3º) e a Final, com premiação para campeão, vice, 3º e 4º. Ao criar a
+              liga dá para escolher pontos corridos puros: aí o 1º da tabela é campeão e os 4 primeiros fazem o pódio.
             </Topico>
             <Topico titulo="Acesso e rebaixamento">
               {regraAcessoRebaixamento()}

@@ -134,6 +134,8 @@ export interface Liga {
   economia?: VersaoEconomia
   /** Ritmo do Mercado (ligas.config.mercado; item 29): sem o campo = Normal. */
   ritmoMercado?: RitmoMercado
+  /** Series A e B com o mata-mata do G4 (padrao true; item 43, `ligas.config.mataMata`). */
+  mataMataAB?: boolean
   status: StatusLiga
   temporadaAtual: number
   rodadaAtual: number
@@ -512,6 +514,7 @@ export interface NovaLiga {
   copa: ConfigCopa | null
   duracao: DuracaoPartida
   ritmoMercado?: RitmoMercado
+  mataMataAB?: boolean
 }
 
 /** Dados que o tecnico informa ao assumir uma vaga no lobby. */

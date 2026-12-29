@@ -62,8 +62,10 @@ export function faixaVermelha(d: Divisao): number {
 }
 
 /** Texto da faixa verde na tabela. */
-export function legendaFaixaVerde(d: Divisao): string {
+export function legendaFaixaVerde(d: Divisao, mataMata = true): string {
   if (formatoDivisao(d) === 'serie_c_real') return `2ª fase em grupos, valendo o acesso à Série ${divisaoAcima(d)}`
+  // Pontos corridos puros (item 43): o 1o e campeao e os 4 primeiros fazem o podio
+  if (!mataMata) return divisaoAcima(d) ? `acesso à Série ${divisaoAcima(d)} (o 1º é campeão)` : 'pódio (o 1º é campeão)'
   return divisaoAcima(d) ? `Mata-Mata + acesso à Série ${divisaoAcima(d)}` : 'Mata-Mata do título'
 }
 

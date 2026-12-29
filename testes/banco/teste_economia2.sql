@@ -150,4 +150,27 @@ select teste.afirmar(
 delete from public.mercado_rodadas where liga_id = (select id from public.ligas where codigo = 'ECN234');
 update public.ligas set config = config - 'mercado' where codigo = 'ECN234';
 
+-- 9. Series A e B sem mata-mata (item 43): a divisao termina com o ultimo jogo e o podio e a tabela
+select teste.esperar_erro(
+  $$insert into public.ligas (codigo, nome, criador_id, seed, config) values ('PCY234', 'Errada', '00000000-0000-0000-0000-0000000000d7', 5, '{"modo": "carreira", "mataMata": "nao"}')$$,
+  'ligas_config_valida');
+insert into public.ligas (codigo, nome, criador_id, seed, status, temporada_atual, config)
+values ('PCX234', 'Pontos Corridos', '00000000-0000-0000-0000-0000000000d7', 9, 'temporada', 1, '{"modo": "carreira", "mataMata": false}');
+insert into public.clubes (liga_id, divisao, vaga, nome, sigla, estado, cidade, lat, lng, escudo, uniforme_titular, uniforme_reserva)
+select l.id, 'A', v, 'Corrido ' || v, 'PC' || chr(64 + v), 'SP', 'Campinas', -22.9, -47.06, teste.escudo(), teste.uniforme(), teste.uniforme()
+from public.ligas l, generate_series(1, 4) v where l.codigo = 'PCX234';
+-- Turno unico: o mandante de vaga menor ganha 1 x 0 (PCA 9 pontos, PCB 6, PCC 3, PCD 0)
+insert into public.partidas (liga_id, temporada, rodada, divisao, fase, mandante_id, visitante_id, seed, status, gols_mandante, gols_visitante)
+select l.id, 1, row_number() over (), 'A', 'pontos_corridos', m.id, v.id, 1, 'encerrada', 1, 0
+from public.ligas l join public.clubes m on m.liga_id = l.id join public.clubes v on v.liga_id = l.id and v.vaga > m.vaga
+where l.codigo = 'PCX234';
+select teste.afirmar(not public.liga_mata_mata((select id from public.ligas where codigo = 'PCX234')) and public.liga_mata_mata((select id from public.ligas where codigo = 'ECN234')), 'Sem mata-mata so com "mataMata": false');
+select teste.afirmar(public.temporada_divisao_concluida((select id from public.ligas where codigo = 'PCX234'), 1, 'A'), 'Pontos corridos: a Serie A acaba com o ultimo jogo');
+select teste.afirmar(public.temporada_proxima_fase((select id from public.ligas where codigo = 'PCX234'), 'A') = 0, 'Pontos corridos: sem semifinal');
+select teste.afirmar(
+  (select public.temporada_resultado(l.id, 1, 'A') -> 'podio' = to_jsonb(array[teste.clube('PCA'), teste.clube('PCB'), teste.clube('PCC'), teste.clube('PCD')]) from public.ligas l where l.codigo = 'PCX234'),
+  'Pontos corridos: o podio e a tabela');
+update public.partidas set status = 'agendada' where liga_id = (select id from public.ligas where codigo = 'PCX234') and rodada = 6;
+select teste.afirmar(not public.temporada_divisao_concluida((select id from public.ligas where codigo = 'PCX234'), 1, 'A'), 'Pontos corridos: com jogo pendente nao acabou');
+
 select 'Economia 2: tudo certo' as ok;

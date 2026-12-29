@@ -74,6 +74,7 @@ export function CardFimTemporada({ clube, liga, clubes, elenco, partidas, trofeu
       clubes.filter((c) => c.divisao === d).map((c) => c.id),
       partidas,
       nome,
+      liga.mataMataAB !== false,
     ),
   )
   const meuResultado = resultados.find((r) => r.divisao === clube.divisao)

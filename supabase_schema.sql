@@ -645,6 +645,8 @@ alter table public.ligas add constraint ligas_config_valida check (
     and config -> 'duracao' ->> 'amigos' in ('4', '5', '6', '7')
     -- Ritmo livre contra a IA (item 19, 2026-12-29): opcional
     and (not (config -> 'duracao' ? 'livreIA') or jsonb_typeof(config -> 'duracao' -> 'livreIA') = 'boolean')))
+  -- Series A e B sem mata-mata (item 43, 2026-12-29): opcional, booleano; sem o campo = com o mata-mata do G4
+  and (not (config ? 'mataMata') or jsonb_typeof(config -> 'mataMata') = 'boolean')
   -- Ritmo do Mercado (item 29, 2026-12-29, ritmoMercadoDaLiga): opcional; sem o campo = Normal
   and (not (config ? 'mercado') or config ->> 'mercado' in ('rapido', 'normal', 'calmo'))
   -- Copas da Carreira (2026-12-27, ligaTemCopas): as ligas novas da Carreira nascem com "copas": true
@@ -3548,6 +3550,18 @@ end;
 $$;
 
 -- A divisao terminou a final (ou nao tem jogos)? (divisaoConcluida)
+-- Series A e B com o mata-mata do G4? (item 43, 2026-12-29, mataMataDaLiga): so "mataMata": false tira.
+create or replace function public.liga_mata_mata(p_liga uuid)
+returns boolean
+language sql
+stable
+security definer
+set search_path = public
+as $$
+  select coalesce((select config -> 'mataMata' is distinct from 'false'::jsonb from public.ligas where id = p_liga), true);
+$$;
+revoke all on function public.liga_mata_mata(uuid) from public, anon;
+
 create or replace function public.temporada_divisao_concluida(p_liga uuid, p_temporada integer, p_divisao text)
 returns boolean
 language sql
@@ -3556,6 +3570,9 @@ security definer
 set search_path = public
 as $$
   select not exists (select 1 from public.partidas where liga_id = p_liga and temporada = p_temporada and divisao = p_divisao)
+    -- Pontos corridos puros (item 43): A e B terminam com o ultimo jogo da divisao
+    or (p_divisao in ('A', 'B') and not public.liga_mata_mata(p_liga)
+        and not exists (select 1 from public.partidas where liga_id = p_liga and temporada = p_temporada and divisao = p_divisao and status <> 'encerrada'))
     or ((select count(*) from public.partidas where liga_id = p_liga and temporada = p_temporada and divisao = p_divisao and fase = 'final') = 2
         and not exists (select 1 from public.partidas where liga_id = p_liga and temporada = p_temporada and divisao = p_divisao and fase = 'final' and status <> 'encerrada'));
 $$;
@@ -3585,7 +3602,8 @@ begin
   select * into v_liga from public.ligas where id = p_liga;
   if not exists (select 1 from public.partidas where liga_id = p_liga and temporada = v_liga.temporada_atual and divisao = p_divisao)
      or exists (select 1 from public.partidas where liga_id = p_liga and temporada = v_liga.temporada_atual and divisao = p_divisao and status <> 'encerrada')
-     or exists (select 1 from public.partidas where liga_id = p_liga and temporada = v_liga.temporada_atual and divisao = p_divisao and fase = 'final') then
+     or exists (select 1 from public.partidas where liga_id = p_liga and temporada = v_liga.temporada_atual and divisao = p_divisao and fase = 'final')
+     or (p_divisao in ('A', 'B') and not public.liga_mata_mata(p_liga)) then
     return 0;
   end if;
   select public.copas_proxima_rodada(v_liga, max(rodada)) into v_rodada from public.partidas where liga_id = p_liga and temporada = v_liga.temporada_atual and divisao = p_divisao;
@@ -3686,6 +3704,14 @@ begin
   select coalesce(array_agg(t.clube_id order by t.posicao), '{}') into v_tab
   from public.temporada_tabela(p_liga, p_temporada, p_divisao, 'pontos_corridos', null) t;
   v_n := coalesce(array_length(v_tab, 1), 0);
+  -- Pontos corridos puros (item 43): o podio e a tabela
+  if p_divisao in ('A', 'B') and not public.liga_mata_mata(p_liga) then
+    return jsonb_build_object(
+      'podio', to_jsonb(v_tab[1:4]),
+      'sobem', case when p_divisao = 'B' then to_jsonb(v_tab[1:4]) else '[]'::jsonb end,
+      'caem', to_jsonb(case when v_n >= 4 then v_tab[v_n - 3:v_n] else v_tab end),
+      'serieD', '[]'::jsonb);
+  end if;
   v_final := public.temporada_confrontos(p_liga, p_temporada, p_divisao, 'final', true);
   if coalesce(array_length(v_final, 1), 0) = 0 then
     return v_vazio;

@@ -573,7 +573,7 @@ function TabelaDaLiga({ clube, liga, clubes, partidas, trofeus, divisao, seletor
         </div>
         <div className="mb-3 flex flex-wrap gap-3 font-texto text-[13px]">
           <span className="flex items-center gap-1">
-            <span className="inline-block h-3 w-3 bg-gramado-vivo" /> {faixaVerde(divisao)} primeiros: {legendaFaixaVerde(divisao)}
+            <span className="inline-block h-3 w-3 bg-gramado-vivo" /> {faixaVerde(divisao)} primeiros: {legendaFaixaVerde(divisao, liga.mataMataAB !== false)}
           </span>
           <span className="flex items-center gap-1">
             <span className="inline-block h-3 w-3 bg-perigo-vivo" /> {faixaVermelha(divisao)} últimos: {legendaFaixaVermelha(divisao)}
@@ -671,7 +671,14 @@ function TabelaDaLiga({ clube, liga, clubes, partidas, trofeus, divisao, seletor
             <Artilharia divisao={divisao} partidas={partidas} porId={porId} />
           </>
         )}
-        <Chaveamento divisao={divisao} partidas={partidas} porId={porId} posicao={posicao} meuId={clube.id} />
+        {liga.mataMataAB !== false || formatoDivisao(divisao) === 'serie_c_real' ? (
+          <Chaveamento divisao={divisao} partidas={partidas} porId={porId} posicao={posicao} meuId={clube.id} />
+        ) : (
+          <section className="caixa-rpg">
+            <h3 className="titulo-pixel mb-2 text-[20px] text-ouro">Pontos corridos — Série {divisao}</h3>
+            <p className="font-texto text-[15px]">Nesta liga as Séries A e B não têm mata-mata: quem termina em 1º é campeão e os 4 primeiros fazem o pódio (premiação do 1º ao 4º).</p>
+          </section>
+        )}
         <section className="caixa-rpg">
           <h3 className="titulo-pixel mb-2 text-[20px] text-ouro">Acesso e Rebaixamento</h3>
           <p className="font-texto text-[15px]">{regraAcessoRebaixamento()}</p>

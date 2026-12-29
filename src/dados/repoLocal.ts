@@ -312,6 +312,7 @@ function criarRepoLocalSemTrava(): Repositorio {
         // Economia 2 (Grupo 3 do teste dos amigos): so nas ligas novas da Carreira
         economia: dados.modo !== 'copa' ? ECONOMIA_DAS_LIGAS_NOVAS : undefined,
         ritmoMercado: dados.ritmoMercado ?? 'normal',
+        mataMataAB: dados.modo === 'copa' || dados.mataMataAB !== false,
         status: 'lobby',
         temporadaAtual: 1,
         rodadaAtual: 0,
