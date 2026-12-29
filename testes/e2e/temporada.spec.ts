@@ -1,5 +1,5 @@
 import { expect, test, type Page } from '@playwright/test'
-import { abrirCriarLiga, dispensarDicas, entrar, forjarRapido, transmissaoNoAr, vigiarErros } from './ajudantes'
+import { abrirCriarLiga, dispensarDicas, entrar, forjarRapido, irAoPronto, passoDoJogo, transmissaoNoAr, vigiarErros } from './ajudantes'
 
 const PASTA = process.env.CAPTURAS_TEMPORADA
 
@@ -57,11 +57,19 @@ test('temporada: jogo oficial ao vivo vale pontos, a rodada fecha sozinha e a ta
   await expect(card).toContainText('Rodada 1')
   await expect(card).toContainText('de 62 do calendário')
   await expect(card.getByText(/EM CASA|FORA/)).toBeVisible()
-  await expect(card.getByRole('button', { name: /Deixar o Auxiliar jogar/ })).toBeVisible()
-  await expect(page.getByRole('button', { name: /Jogar Rodada/ })).toBeVisible()
-  await captura(page, 'sede-rodada-1')
+  // Passo a passo do jogo (pedido do dono em 2026-12-29): abre na Escalacao, com a forca do time titular
+  // dos dois lados e o "Poupar cansados" sempre a mostra; o Plano diz o Plano A que comeca
+  await expect(card.getByRole('group', { name: /^Passo 1 de \d+: Escalação$/ })).toBeVisible()
+  await expect(card.getByLabel('Força do time titular')).toContainText(/\d+/)
+  await expect(card.getByRole('button', { name: /Poupar cansados/ })).toBeVisible()
+  await captura(page, 'passo-escalacao')
+  await card.getByRole('button', { name: 'Próximo: Plano' }).click()
+  await expect(card.getByRole('group', { name: /: Plano$/ })).toContainText('Plano A')
+  await expect(passoDoJogo(card, 'Escalação')).toHaveAccessibleName(/Escalação: pronto/)
+  await captura(page, 'passo-plano')
 
   // Dado do jogo (festa ou churrasco podem sair para mim): o resultado so aparece depois do toque
+  if (await passoDoJogo(card, 'Dado').count()) await passoDoJogo(card, 'Dado').click()
   const dadoDoJogo = page.getByRole('region', { name: /^(Dado do jogo|Evento: )/ })
   if (await dadoDoJogo.count()) {
     await expect(dadoDoJogo).toHaveAccessibleName('Dado do jogo')
@@ -74,6 +82,10 @@ test('temporada: jogo oficial ao vivo vale pontos, a rodada fecha sozinha e a ta
     await expect(dadoDoJogo.getByText(/Outros números|Carta de estrada:|Precisa/)).toHaveCount(0)
     await captura(page, 'dado-do-jogo')
   }
+  await irAoPronto(card)
+  await expect(card.getByRole('button', { name: /Deixar o Auxiliar jogar/ })).toBeVisible()
+  await expect(page.getByRole('button', { name: /Jogar Rodada/ })).toBeVisible()
+  await captura(page, 'sede-rodada-1')
 
   // Tabela de verdade (todos zerados) e os jogos da rodada
   await page.getByRole('tab', { name: '3. Liga & Mapa' }).click()
@@ -90,9 +102,11 @@ test('temporada: jogo oficial ao vivo vale pontos, a rodada fecha sozinha e a ta
   await page.getByRole('tab', { name: '1. Sede & Time' }).click()
 
   // Jogo oficial ao vivo
+  await irAoPronto(card)
   await card.getByRole('button', { name: /Jogar ao vivo/ }).click()
   await expect(page).toHaveURL(/#\/jogo\//)
-  await expect(page.getByText('Série C • Rodada 1').first()).toBeVisible()
+  // Selo da competicao no placar (item 40): torneio na cor dele + rodada
+  await expect(page.getByLabel('SÉRIE C • Rodada 1').first()).toBeVisible()
   await expect(page.getByText('Vale 3 pontos!')).toBeVisible()
   // Dado unico (pedido do dono em 2026-12-28): a carta de estrada ja saiu no dado do pre-jogo; o apito
   // fica livre na hora, sem outro dado antes
@@ -138,14 +152,21 @@ test('temporada: jogo oficial ao vivo vale pontos, a rodada fecha sozinha e a ta
   await expect(page.getByText('Este jogo já terminou.').or(page.getByText(/rodada 1; a liga está na rodada 2/))).toBeVisible()
   await page.getByRole('button', { name: 'Voltar para a Sede' }).click()
 
-  // Pre-jogo: ritual da temporada (salva na hora e vale 1 vez por temporada)
-  await expect(card.getByText('Ritual da temporada')).toBeVisible()
+  // Pre-jogo: ritual da temporada (salva na hora e vale 1 vez por temporada), no passo Ritual
+  await passoDoJogo(card, 'Ritual').click()
+  await expect(card.getByRole('group', { name: /: Ritual$/ })).toBeVisible()
   const treino = card.getByRole('button', { name: /Treino Secreto/ })
   await treino.click()
   await expect(treino).toHaveAttribute('aria-pressed', 'true')
+  await expect(passoDoJogo(card, 'Ritual')).toHaveAccessibleName(/Ritual: pronto/)
+  await captura(page, 'passo-ritual')
+  // No passo Pronto: o resumo do que vale e o que o olheiro viu
+  await irAoPronto(card)
+  await expect(card.getByRole('list', { name: 'O que vale no jogo' })).toContainText('Treino Secreto')
   await expect(card.getByText(/O olheiro viu o .* treinando no/)).toBeVisible()
   await captura(page, 'pre-jogo')
   // Viagem (so quando o jogo e fora e longe): mapa de fases com o letreiro; trocar o transporte faz a viagem
+  if (await passoDoJogo(card, 'Viagem').count()) await passoDoJogo(card, 'Viagem').click()
   const mapaViagem = card.locator('figure', { hasText: 'RUMO A' })
   if (await mapaViagem.count()) {
     await expect(mapaViagem.getByRole('img', { name: /Rota de .* km de/ })).toBeVisible()
@@ -170,11 +191,13 @@ test('temporada: jogo oficial ao vivo vale pontos, a rodada fecha sozinha e a ta
   }
 
   // Rodada 2 pelo Auxiliar (sem abrir a partida)
+  await irAoPronto(card)
   await card.getByRole('button', { name: /Deixar o Auxiliar jogar/ }).click()
   await card.getByRole('button', { name: 'Pode jogar' }).click()
   // A rodada 3 e de copa (Recopa) e, sem jogo de tecnico, fecha sozinha logo depois: o card pode pular
   // direto para a 4 (esperar so a 3 dependia do tempo e falhava as vezes)
   await expect(card).toContainText(/Rodada [34]\s*de \d+ do calendário/, { timeout: 40_000 })
+  await passoDoJogo(card, 'Ritual').click()
   await expect(card.getByRole('button', { name: /Treino Secreto/ })).toContainText('Já usado nesta temporada')
   await captura(page, 'sede-rodada-3')
 
@@ -227,6 +250,7 @@ test('Sala da Rodada: com dois técnicos, a rodada só começa com todos prontos
 
   const card = page.getByRole('region', { name: 'Próximo jogo' })
   const sala = card.getByRole('region', { name: 'Sala da Rodada' })
+  await irAoPronto(card)
   await expect(sala).toContainText('Sala da Rodada 1')
   await expect(sala).toContainText('Esperando 2 técnicos')
   await expect(card.getByRole('button', { name: /Jogar ao vivo/ })).toHaveCount(0)

@@ -1,5 +1,5 @@
 import { expect, test, type Page } from '@playwright/test'
-import { abrirCriarLiga, dispensarDicas, entrar, forjarRapido, vigiarErros } from './ajudantes'
+import { abrirCriarLiga, dispensarDicas, entrar, forjarRapido, irAoPronto, vigiarErros } from './ajudantes'
 
 // Classico ao vivo entre dois amigos, com as duas telas abertas ao mesmo tempo (modo local: o banco
 // e o localStorage e o aviso rapido entre as telas e o BroadcastChannel). Confere a sincronia "um lance
@@ -99,6 +99,7 @@ test('classico ao vivo: as duas telas andam juntas um lance a frente e terminam 
   for (const p of [ana, bia]) {
     const card = p.getByRole('region', { name: 'Próximo jogo' })
     await expect(card).toContainText('Rodada 1')
+    await irAoPronto(card)
     await card.getByRole('button', { name: 'Estou pronto' }).click()
   }
   for (const p of [ana, bia]) {

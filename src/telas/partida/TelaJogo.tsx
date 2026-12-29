@@ -27,6 +27,7 @@ import { jogadorParaPartida } from '../../lib/motor/amistoso'
 import type { Comando, Lado, ResultadoPartida } from '../../lib/motor/tipos'
 import { navegar } from '../../lib/rota'
 import { decisaoDoJogo, jogoDeIda, rotuloDoJogo, situacaoAntesDoJogo } from '../../lib/temporada/fases'
+import { formatoDoJogo } from '../../lib/seloCompeticao'
 import { comPlanosDoJogo, type ExtrasDoPreJogo, type RolagensDoPreJogo } from '../../lib/temporada/preJogo'
 import { montarJogoOficial, pranchetaDoClube, registroDoMotor } from '../../lib/temporada/rodada'
 import { mandanteNaFinal } from '../../lib/copa'
@@ -62,7 +63,8 @@ interface PropsMontado {
 
 /** Rotulo do placar de TV; na volta do mata-mata lembra o placar da ida (o que vale e o somado). */
 function rotuloComIda(partida: Partida, todas: readonly Partida[], clubes: readonly [Clube, Clube]): string {
-  const rotulo = rotuloDoJogo(partida, todas)
+  const formato = formatoDoJogo(partida)
+  const rotulo = `${rotuloDoJogo(partida, todas)}${formato ? ` • ${formato}` : ''}`
   const ida = jogoDeIda(partida, todas)
   if (!ida || ida.status !== 'encerrada') return rotulo
   // Na ida o mando era o contrario

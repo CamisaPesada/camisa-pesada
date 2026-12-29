@@ -1,4 +1,4 @@
-import { expect, type Page } from '@playwright/test'
+import { expect, type Locator, type Page } from '@playwright/test'
 
 /** Registra erros do console e da pagina; o teste falha se aparecer algum. */
 export function vigiarErros(pagina: Page, nome = 'pagina'): string[] {
@@ -8,6 +8,19 @@ export function vigiarErros(pagina: Page, nome = 'pagina'): string[] {
   })
   pagina.on('pageerror', (e) => erros.push(`${nome} erro: ${e.message}`))
   return erros
+}
+
+/** Botao de um passo do passo a passo do jogo no card da rodada (Escalacao, Plano, Dado, Viagem, Ritual, Coletiva, Pronto). */
+export function passoDoJogo(card: Locator, nome: string): Locator {
+  return card.getByRole('button', { name: new RegExp(`^\\d+\\. ${nome}:`) })
+}
+
+/** Card da rodada: vai ao ultimo passo do passo a passo do jogo ("Pronto"), onde ficam os botoes de jogar. */
+export async function irAoPronto(card: Locator): Promise<void> {
+  const pronto = passoDoJogo(card, 'Pronto')
+  await expect(pronto).toBeVisible({ timeout: 20_000 })
+  if ((await pronto.getAttribute('aria-current')) !== 'step') await pronto.click()
+  await expect(pronto).toHaveAttribute('aria-current', 'step')
 }
 
 /** Faz login com apelido e PIN e espera o painel de ligas. */

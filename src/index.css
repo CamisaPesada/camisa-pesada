@@ -675,6 +675,17 @@ body {
   outline-offset: 3px;
   animation: foco-pedido 650ms steps(1) 4;
 }
+/* Passo a passo do pre-jogo: o passo novo entra deslizando do lado para onde o tecnico foi */
+@keyframes vem-da-direita {
+  from { transform: translateX(48px); opacity: 0; }
+  to { transform: translateX(0); opacity: 1; }
+}
+@keyframes vem-da-esquerda {
+  from { transform: translateX(-48px); opacity: 0; }
+  to { transform: translateX(0); opacity: 1; }
+}
+.passo-desliza.vem-da-direita { animation: vem-da-direita 260ms steps(6) backwards; }
+.passo-desliza.vem-da-esquerda { animation: vem-da-esquerda 260ms steps(6) backwards; }
 /* Placar do pos-jogo que carimba na tela */
 .carimbo-resultado {
   animation: carimbar 360ms steps(4) both;
@@ -689,6 +700,7 @@ body {
   .choque-direita,
   .faisca-confronto,
   .foco-pedido,
+  .passo-desliza,
   .carimbo-resultado {
     animation: none;
   }

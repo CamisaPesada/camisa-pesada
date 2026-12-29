@@ -1,4 +1,5 @@
 // Aba 1 da Sede: identidade do clube, proximo adversario, Gazeta, Sala de Trofeus e resumo do elenco.
+import type { FichaAtributos } from '../../lib/atributos'
 import { AvisoVermelho } from '../../componentes/AvisoVermelho'
 import { AvisoLeilaoDivida } from './AvisoLeilaoDivida'
 import { CalendarDays, ClipboardList, Hammer, Swords, Target, Trophy } from 'lucide-react'
@@ -40,6 +41,9 @@ interface Props {
   trofeus: readonly Trofeu[]
   /** Ids dos perfis com o jogo aberto agora (Sala da Rodada). */
   online?: ReadonlySet<string> | null
+  /** Todos os jogadores da liga e as fichas reais (passo a passo do jogo: forca dos dois titulares). */
+  jogadores?: readonly Jogador[]
+  fichas?: ReadonlyMap<string, FichaAtributos> | null
 }
 
 
@@ -344,7 +348,7 @@ function ResumoElenco({ clube, elenco }: { clube: ClubeDaLiga; elenco: Jogador[]
   )
 }
 
-export function AbaSedeTime({ clube, liga, clubes, elenco, livres, partidas, rodada, souCriador, trofeus, online }: Props) {
+export function AbaSedeTime({ clube, liga, clubes, elenco, livres, jogadores, fichas, partidas, rodada, souCriador, trofeus, online }: Props) {
   return (
     <div className="grid gap-6 lg:grid-cols-[320px_1fr]">
       <div className="space-y-6">
@@ -366,7 +370,7 @@ export function AbaSedeTime({ clube, liga, clubes, elenco, livres, partidas, rod
             </button>
           </section>
         ) : liga.status === 'temporada' ? (
-          <CardRodada clube={clube} liga={liga} clubes={clubes} partidas={partidas} rodada={rodada} souCriador={souCriador} online={online} />
+          <CardRodada clube={clube} liga={liga} clubes={clubes} partidas={partidas} rodada={rodada} souCriador={souCriador} online={online} jogadores={jogadores} fichas={fichas} />
         ) : (
           <CardProximoAdversario clube={clube} liga={liga} clubes={clubes} />
         )}

@@ -17,9 +17,14 @@ import { jogoDeIda, rotuloDoJogo } from '../../lib/temporada/fases'
 import { ehFaseDaCopa, mandanteNaFinal } from '../../lib/copa'
 import { copaDaRodada, rodadasDoAno, sedeNeutraDoJogo } from '../../lib/competicoes'
 import { proximoJogo, tipoDeJogo, ultimaRodada } from '../../lib/temporada/rodada'
-import type { Clube, ClubeDaLiga, LigaResumo, Partida } from '../../tipos/dominio'
+import type { Clube, ClubeDaLiga, Jogador, LigaResumo, Partida } from '../../tipos/dominio'
+import type { FichaAtributos } from '../../lib/atributos'
 import { PainelPreJogo } from './PainelPreJogo'
+import { SeloCompeticao } from '../../componentes/SeloCompeticao'
+import { formatoDoJogo } from '../../lib/seloCompeticao'
 import { SalaDaRodadaPainel } from './SalaDaRodada'
+
+const NENHUM_JOGADOR: readonly Jogador[] = []
 
 interface Props {
   clube: ClubeDaLiga
@@ -30,6 +35,9 @@ interface Props {
   souCriador: boolean
   /** Ids dos perfis com o jogo aberto agora (bolinha de online na Sala da Rodada). */
   online?: ReadonlySet<string> | null
+  /** Todos os jogadores da liga e as fichas reais: passos Escalacao e Plano do passo a passo do jogo. */
+  jogadores?: readonly Jogador[]
+  fichas?: ReadonlyMap<string, FichaAtributos> | null
 }
 
 function Placar({ partida, porId, destaque }: { partida: Partida; porId: ReadonlyMap<string, Clube>; destaque: string }) {
@@ -84,7 +92,7 @@ function FaseDoJogo({ partida, partidas, porId }: { partida: Partida; partidas: 
   )
 }
 
-function Confronto({ partida, clube, porId }: { partida: Partida; clube: ClubeDaLiga; porId: ReadonlyMap<string, Clube> }) {
+function Confronto({ partida, partidas, clube, porId }: { partida: Partida; partidas: readonly Partida[]; clube: ClubeDaLiga; porId: ReadonlyMap<string, Clube> }) {
   const m = porId.get(partida.mandanteId)
   const v = porId.get(partida.visitanteId)
   if (!m || !v) return null
@@ -98,6 +106,9 @@ function Confronto({ partida, clube, porId }: { partida: Partida; clube: ClubeDa
   )
   return (
     <div className="space-y-2">
+      <p className="flex justify-center">
+        <SeloCompeticao rotulo={rotuloDoJogo(partida, partidas)} formato={formatoDoJogo(partida)} />
+      </p>
       <div className="flex items-center justify-center gap-4 sm:gap-8">
         {lado(m)}
         <span className="titulo-pixel text-[40px] text-apagado">x</span>
@@ -111,7 +122,7 @@ function Confronto({ partida, clube, porId }: { partida: Partida; clube: ClubeDa
   )
 }
 
-export function CardRodada({ clube, liga, clubes, partidas, rodada, souCriador, online }: Props) {
+export function CardRodada({ clube, liga, clubes, partidas, rodada, souCriador, online, jogadores = NENHUM_JOGADOR, fichas = null }: Props) {
   const focoJogo = useFocoPedido<HTMLElement>('proximo_jogo')
   const [confirmarAuxiliar, setConfirmarAuxiliar] = useState(false)
   const sala = useSalaDaRodada(liga.id, liga.status === 'temporada' && rodada.comTecnicos, `${liga.temporadaAtual}:${liga.rodadaAtual}`)
@@ -152,10 +163,8 @@ export function CardRodada({ clube, liga, clubes, partidas, rodada, souCriador, 
       const sede = sedeNeutraDoJogo(p, liga.copa)
       return m && sede ? mandanteNaFinal(m, sede) : null
     }
-    corpo = (
+    const acoes = (
       <div className="space-y-3">
-        <Confronto partida={meuJogo} clube={clube} porId={porId} />
-        {rivalDoJogo && meuJogo.rodada === liga.rodadaAtual && <PainelPreJogo partida={meuJogo} clube={clube} rival={rivalDoJogo} gratis={liga.modo === 'copa'} finalNeutra={finalNeutraDe(meuJogo)} travado={sala.comecou} partidas={partidas} />}
         {naSala ? (
           <>
             {!amigos && <FaseDoJogo partida={meuJogo} partidas={partidas} porId={porId} />}
@@ -199,6 +208,30 @@ export function CardRodada({ clube, liga, clubes, partidas, rodada, souCriador, 
               )}
             </div>
           </>
+        )}
+      </div>
+    )
+    const souPronto = sala.comecou || (!!sala.sala && sala.sala.prontos.includes(clube.id))
+    const comPassos = !!rivalDoJogo && meuJogo.rodada === liga.rodadaAtual
+    corpo = (
+      <div className="space-y-3">
+        <Confronto partida={meuJogo} partidas={partidas} clube={clube} porId={porId} />
+        {comPassos && rivalDoJogo ? (
+          <PainelPreJogo
+            partida={meuJogo}
+            clube={clube}
+            rival={rivalDoJogo}
+            gratis={liga.modo === 'copa'}
+            finalNeutra={finalNeutraDe(meuJogo)}
+            travado={sala.comecou}
+            partidas={partidas}
+            jogadores={jogadores}
+            fichas={fichas}
+            final={acoes}
+            pronto={souPronto}
+          />
+        ) : (
+          acoes
         )}
       </div>
     )

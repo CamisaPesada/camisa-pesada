@@ -1,6 +1,7 @@
 // Tela 6: Partida ao vivo (amistoso contra um clube da liga). Placar de TV, campo animado, narracao,
 // painel dos 11, cartas, Vestiario no intervalo, duelo de penaltis e Pos-jogo. Roda no navegador
 // (o motor e deterministico pela seed da URL); amistoso nao grava nada no banco.
+import { SeloCompeticao } from '../../componentes/SeloCompeticao'
 import { ArrowLeft, BarChart3, Cloud, CloudFog, CloudRain, CloudSun, CloudLightning, Moon, Pause, Play, Radar, RotateCcw, Sun, Users, Video } from 'lucide-react'
 import { formatarDinheiro } from '../../lib/formatacao'
 import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
@@ -542,7 +543,7 @@ export function AoVivo({ times, clubes, uniformes, ctx, chave, humano, aoSair, a
             </span>
           )}
         </div>
-        <span className="selo-pixel !text-[11px]">{rotulo}</span>
+        <SeloCompeticao rotulo={rotulo} pequeno />
         <span className="flex items-center gap-1 font-texto text-[12px]" title={efeitoDoClima(ctx.clima)}>
           <IconeClima tempo={ctx.clima.tempo} horario={ctx.clima.horario} /> {NOME_TEMPO[ctx.clima.tempo]} • {NOME_HORARIO[ctx.clima.horario]}
         </span>

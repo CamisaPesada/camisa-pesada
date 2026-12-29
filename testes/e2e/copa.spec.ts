@@ -1,5 +1,5 @@
 import { expect, test, type Page } from '@playwright/test'
-import { dispensarDicas, entrar, forjarRapido, vigiarErros } from './ajudantes'
+import { dispensarDicas, entrar, forjarRapido, passoDoJogo, vigiarErros } from './ajudantes'
 
 const PASTA = process.env.CAPTURAS_COPA
 
@@ -71,7 +71,13 @@ test('copa relâmpago: 3 modos, copa de 8, grupos, mata-mata e campeão', async 
     const seguidas = card.getByRole('button', { name: /Simular rodadas seguidas/ })
     const simular = card.getByRole('button', { name: /Simular a rodada/ })
     const podeJogar = card.getByRole('button', { name: 'Pode jogar' })
-    await expect(auxiliar.or(podeJogar).or(seguidas).or(simular).or(fim).first()).toBeVisible({ timeout: 30_000 })
+    // Jogo do tecnico: os botoes ficam no ultimo passo do passo a passo do jogo
+    const pronto = passoDoJogo(card, 'Pronto')
+    await expect(auxiliar.or(podeJogar).or(seguidas).or(simular).or(fim).or(pronto).first()).toBeVisible({ timeout: 30_000 })
+    if ((await pronto.isVisible()) && (await pronto.getAttribute('aria-current')) !== 'step') {
+      await pronto.click()
+      await expect(auxiliar.or(podeJogar).first()).toBeVisible()
+    }
     if (await podeJogar.isVisible()) {
       await podeJogar.click()
     } else if (await auxiliar.isVisible()) {
