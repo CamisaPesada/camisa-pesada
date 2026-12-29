@@ -22,9 +22,11 @@ import { artilharia, type ResultadoLetra } from '../../lib/temporada/classificac
 import { tabelaDaDivisao } from '../../lib/temporada/rodada'
 import { movimentoNaTabela, pontosAte } from '../../lib/rpg'
 import { confrontos, rotuloDoJogo, tabelaDoGrupo, vencedorDoConfronto } from '../../lib/temporada/fases'
-import type { Clube, ClubeDaLiga, Divisao, DivisaoDoJogo, LigaResumo, Partida, Rivalidade, Trofeu } from '../../tipos/dominio'
+import type { Clube, ClubeDaLiga, Divisao, DivisaoDoJogo, Jogador, LigaResumo, Partida, Rivalidade, Trofeu } from '../../tipos/dominio'
 import { COMPETICOES, NOME_COMPETICAO, ehCompeticaoCopa, nomeDoTorneio } from '../../lib/competicoes'
 import { AbaCompeticao } from './AbaCompeticao'
+import { BotaoFicha, FichaDoClube } from './FichaDoClube'
+import { ContextoAbrirFicha } from './abrirFicha'
 
 interface Props {
   clube: ClubeDaLiga
@@ -32,6 +34,8 @@ interface Props {
   clubes: Clube[]
   partidas: readonly Partida[]
   trofeus: readonly Trofeu[]
+  /** Elencos para a Ficha do clube (item 38). */
+  jogadores?: readonly Jogador[]
 }
 
 const COR_FORMA: Record<ResultadoLetra, string> = {
@@ -82,7 +86,9 @@ export function ResultadosDaRodada({ divisao, partidas, porId, rodadaAtual, meuI
           return (
             <li key={p.id} className="grid grid-cols-[1fr_auto_1fr] items-center gap-2 border-b-2 border-sombra/20 py-1 font-texto text-[14px]">
               <span className="flex items-center justify-end gap-2">
-                <span className={cor(p.mandanteId)}>{sigla(p.mandanteId)}</span>
+                <BotaoFicha clubeId={p.mandanteId} className={cor(p.mandanteId)}>
+                  {sigla(p.mandanteId)}
+                </BotaoFicha>
                 {m && <EscudoPixel escudo={m.escudo} escala={1} />}
               </span>
               <span className="titulo-pixel min-w-[56px] text-center text-[20px]">
@@ -91,7 +97,9 @@ export function ResultadosDaRodada({ divisao, partidas, porId, rodadaAtual, meuI
               </span>
               <span className="flex items-center gap-2">
                 {v && <EscudoPixel escudo={v.escudo} escala={1} />}
-                <span className={cor(p.visitanteId)}>{sigla(p.visitanteId)}</span>
+                <BotaoFicha clubeId={p.visitanteId} className={cor(p.visitanteId)}>
+                  {sigla(p.visitanteId)}
+                </BotaoFicha>
               </span>
             </li>
           )
@@ -438,7 +446,9 @@ function MapaDaLiga({ clube, liga, clubes, divisao }: { clube: ClubeDaLiga; liga
             <div className="flex items-center gap-3 border-4 border-[#ff3a3a] bg-papel p-2 text-tinta" role="status">
               <EscudoPixel escudo={info.escudo} escala={2} />
               <div className="min-w-0 flex-1">
-                <p className="truncate font-extrabold">{info.nome}</p>
+                <p className="truncate font-extrabold">
+                  <BotaoFicha clubeId={info.id}>{info.nome}</BotaoFicha>
+                </p>
                 <p className="text-[13px]">
                   {info.cidade} ({info.estado}) • {liga.copa ? 'Copa' : `Série ${info.divisao}`}
                 </p>
@@ -498,7 +508,17 @@ function MapaDaLiga({ clube, liga, clubes, divisao }: { clube: ClubeDaLiga; liga
   )
 }
 
-export function AbaLigaMapa({ clube, liga, clubes, partidas, trofeus }: Props) {
+export function AbaLigaMapa(props: Props) {
+  const [ficha, setFicha] = useState<string | null>(null)
+  return (
+    <ContextoAbrirFicha.Provider value={setFicha}>
+      <ConteudoLigaMapa {...props} />
+      <FichaDoClube clubeId={ficha} meuClube={props.clube} clubes={props.clubes} jogadores={props.jogadores ?? []} partidas={props.partidas} trofeus={props.trofeus} aoFechar={() => setFicha(null)} />
+    </ContextoAbrirFicha.Provider>
+  )
+}
+
+function ConteudoLigaMapa({ clube, liga, clubes, partidas, trofeus }: Props) {
   const [torneio, setTorneio] = useState<DivisaoDoJogo>(clube.divisao)
   // Copas da Carreira (liga com config.copas): Copa do Brasil, Libertadores, Sul-Americana, Recopa e Mundial
   const copas = liga.copas ? COMPETICOES : []
@@ -633,7 +653,9 @@ function TabelaDaLiga({ clube, liga, clubes, partidas, trofeus, divisao, seletor
                     <td>
                       <span className="flex items-center gap-2">
                         <EscudoPixel escudo={c.escudo} escala={1} />
-                        <span className={meu ? 'text-ouro' : c.donoId ? 'text-celeste' : ''}>{c.nome}</span>
+                        <BotaoFicha clubeId={c.id} className={meu ? 'text-ouro' : c.donoId ? 'text-celeste' : ''}>
+                          {c.nome}
+                        </BotaoFicha>
                       </span>
                     </td>
                     <td className="font-bold text-ouro">{l.pontos}</td>

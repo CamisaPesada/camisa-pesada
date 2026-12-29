@@ -108,10 +108,10 @@ test('classico ao vivo: as duas telas andam juntas um lance a frente e terminam 
     await expect(p).toHaveURL(/#\/jogo\//)
   }
   for (const p of [ana, bia]) await p.getByRole('button', { name: /Apito inicial/ }).click()
-  for (const p of [ana, bia]) await expect(p.getByLabel('Relógio')).toBeVisible()
+  for (const p of [ana, bia]) await expect(p.getByLabel('Relógio', { exact: true })).toBeVisible()
 
   // No meio de um lance a Ana manda o time ao ataque: vale no lance seguinte, igual nas duas telas
-  const relogio = ana.getByLabel('Relógio')
+  const relogio = ana.getByLabel('Relógio', { exact: true })
   await expect.poll(async () => parseInt((await relogio.textContent()) ?? '0', 10), { timeout: 90_000 }).toBeGreaterThanOrEqual(6)
   await ana.getByRole('tab', { name: 'Em campo' }).click()
   await ana.getByRole('group', { name: 'Postura ao vivo' }).getByRole('button', { name: 'Ofensivo' }).click()
