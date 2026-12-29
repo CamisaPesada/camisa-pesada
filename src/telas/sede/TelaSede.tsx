@@ -113,7 +113,7 @@ export function TelaSede({ ligaId, aba }: { ligaId: string; aba: AbaSede }) {
             ))}
           </nav>
           {/* Prancheta ao lado das abas (pedido do dono em 2026-12-29): abre a tela da Prancheta Tatica */}
-          {clube.forjaConcluida && liga.status !== 'lobby' && (
+          {clube.forjaConcluida && (
             <div className="abas-coladas flex">
               <button
                 type="button"

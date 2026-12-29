@@ -2,23 +2,22 @@
 import type { FichaAtributos } from '../../lib/atributos'
 import { AvisoVermelho } from '../../componentes/AvisoVermelho'
 import { AvisoLeilaoDivida } from './AvisoLeilaoDivida'
-import { CalendarDays, ClipboardList, Hammer, Swords, Target, Trophy } from 'lucide-react'
+import { CalendarDays, Hammer, Swords, Target, Trophy } from 'lucide-react'
 import { useEffect, useState } from 'react'
 import { CamisaPixel } from '../../componentes/CamisaPixel'
-import { Dica } from '../../componentes/Dica'
 import { EscudoPixel } from '../../componentes/EscudoPixel'
+import { FaixaDoCard } from '../../componentes/FaixaDoCard'
+import { ResumoElenco } from './ElencoDoClube'
 import { Modal } from '../../componentes/Modal'
 import { RetratoArquetipo } from '../../componentes/RetratoArquetipo'
 import { INFO_ARQUETIPO } from '../../lib/arquetipos'
 import { formatoDivisao, rodadasPrimeiraFase } from '../../lib/divisoes'
 import { nomeDoTorneio } from '../../lib/competicoes'
-import { ELENCO_MINIMO } from '../../lib/economia'
-import { formatarDinheiro } from '../../lib/formatacao'
 import { UF_POR_SIGLA } from '../../lib/geografia'
 import { situacaoEdicao } from '../../lib/identidadeClube'
 import { novaSeedAleatoria } from '../../lib/prng'
 import { navegar } from '../../lib/rota'
-import { NOME_POSICAO, POSICOES, type Clube, type ClubeDaLiga, type IdoloLegado, type Jogador, type LigaResumo, type Partida, type TipoTrofeu, type Trofeu } from '../../tipos/dominio'
+import { type Clube, type ClubeDaLiga, type IdoloLegado, type Jogador, type LigaResumo, type Partida, type TipoTrofeu, type Trofeu } from '../../tipos/dominio'
 import type { RodadaNaTela } from '../../contexto/useRodada'
 import { TacaPixel } from '../../componentes/TacaPixel'
 import { useJogo } from '../../contexto/useJogo'
@@ -73,7 +72,15 @@ function BotaoForja({ clube, liga }: { clube: ClubeDaLiga; liga: LigaResumo }) {
 function CardIdentidade({ clube, liga, clubes, partidas, trofeus }: { clube: ClubeDaLiga; liga: LigaResumo; clubes: readonly Clube[]; partidas: readonly Partida[]; trofeus: readonly Trofeu[] }) {
   return (
     <section className="caixa-rpg flex flex-col items-center gap-3 text-center">
-      <EscudoPixel escudo={clube.escudo} escala={4} titulo={`Escudo do ${clube.nome}`} />
+      {/* Bandeira nas cores do uniforme titular atras do escudo (proposta de 2026-12-29) */}
+      <div
+        aria-hidden
+        className="-mx-5 -mt-5 h-20 self-stretch border-b-4 border-sombra"
+        style={{ background: `repeating-linear-gradient(90deg, ${clube.uniformeTitular.cores[0]} 0 24px, ${clube.uniformeTitular.cores[1]} 24px 48px)` }}
+      />
+      <div className="-mt-16 border-4 border-sombra bg-painel p-1 shadow-[4px_4px_0_var(--sombra)]">
+        <EscudoPixel escudo={clube.escudo} escala={4} titulo={`Escudo do ${clube.nome}`} />
+      </div>
       <h2 className="titulo-pixel text-[30px] text-ouro">{clube.nome}</h2>
       <p className="font-texto text-[14px] text-apagado">
         {clube.cidade} / {UF_POR_SIGLA[clube.estado]?.nome ?? clube.estado} • Fundado em {clube.fundacao}
@@ -127,9 +134,7 @@ function CardProximoAdversario({ clube, liga, clubes }: { clube: ClubeDaLiga; li
   const vizinhos = clubes.filter((c) => c.id !== clube.id && c.divisao === clube.divisao && c.estado === clube.estado)
   return (
     <section className="caixa-rpg">
-      <h3 className="titulo-pixel mb-3 flex items-center gap-2 text-[20px] text-ouro">
-        <CalendarDays size={14} /> Próximo Adversário
-      </h3>
+      <FaixaDoCard icone={CalendarDays} cor="verde" titulo="Próximo Adversário" />
       <p className="font-texto text-[15px]">
         O calendário de {rodadas} rodadas da {fase}Série {clube.divisao} é sorteado assim que o Mercado Inicial terminar.
       </p>
@@ -253,29 +258,23 @@ function SalaDeTrofeus({ clube, trofeus }: { clube: ClubeDaLiga; trofeus: readon
 }
 
 function CardJogoTreino({ clube, liga, clubes }: { clube: ClubeDaLiga; liga: LigaResumo; clubes: Clube[] }) {
-  // Adversarios: a propria serie primeiro (os mais fortes em cima), depois as outras
+  // Adversarios: a propria serie primeiro (os mais fortes em cima), depois as outras. A Prancheta saiu
+  // daqui (fica na barra e na aba): o card e so o jogo-treino, com o nome inteiro do rival (2026-12-29).
   const opcoes = clubes
     .filter((c) => c.id !== clube.id)
     .sort((a, b) => Number(b.divisao === clube.divisao) - Number(a.divisao === clube.divisao) || a.divisao.localeCompare(b.divisao) || (b.forcaReal ?? 0) - (a.forcaReal ?? 0))
   const [rivalId, setRivalId] = useState(opcoes[0]?.id ?? '')
   const [mando, setMando] = useState<'casa' | 'fora'>('casa')
   const rival = clubes.find((c) => c.id === rivalId)
+  const jogar = (soPenaltis: boolean) => rival && navegar({ tela: 'amistoso', ligaId: liga.id, rivalId: rival.id, seed: novaSeedAleatoria(), mando, soPenaltis })
   return (
-    <section className="caixa-rpg" aria-label="Prancheta e amistoso">
-      <h3 className="titulo-pixel mb-2 flex items-center gap-2 text-[20px] text-ouro">
-        <ClipboardList size={14} /> Prancheta & Jogo-treino
-      </h3>
-      <p className="mb-3 font-texto text-[14px]">
-        Monte 3 planos táticos, escolha os batedores e as regras do Auxiliar. Depois teste tudo num amistoso ao vivo contra qualquer clube da liga
-        (não vale pontos nem dinheiro).
-      </p>
-      <div className="flex flex-wrap items-end gap-2">
-        <button type="button" className="botao-pixel azul" onClick={() => navegar({ tela: 'prancheta', ligaId: liga.id })}>
-          <ClipboardList size={14} strokeWidth={3} /> Prancheta Tática
-        </button>
-        <label className="flex min-w-[200px] flex-1 flex-col gap-1 font-texto text-[13px] font-extrabold">
+    <section className="caixa-rpg" aria-label="Jogo-treino">
+      <FaixaDoCard icone={Swords} cor="azul" titulo="Jogo-treino" extra={<span className="font-texto text-[13px] text-apagado">não vale pontos nem dinheiro</span>} />
+      <div className="mb-3 flex items-center gap-3">
+        {rival && <EscudoPixel escudo={rival.escudo} escala={2} titulo={`Escudo do ${rival.nome}`} />}
+        <label className="flex min-w-0 flex-1 flex-col gap-1 font-texto text-[13px] font-extrabold">
           Adversário
-          <select className="campo-pixel !py-1" value={rivalId} onChange={(e) => setRivalId(e.target.value)} aria-label="Adversário do amistoso">
+          <select className="campo-pixel w-full !py-1.5 !text-[15px]" value={rivalId} onChange={(e) => setRivalId(e.target.value)} aria-label="Adversário do amistoso">
             {opcoes.map((c) => (
               <option key={c.id} value={c.id}>
                 {c.nome} (Série {c.divisao}{c.forcaReal ? ` • força ${Math.round(c.forcaReal)}` : ''}{c.donoId ? ' • amigo' : ''})
@@ -283,6 +282,8 @@ function CardJogoTreino({ clube, liga, clubes }: { clube: ClubeDaLiga; liga: Lig
             ))}
           </select>
         </label>
+      </div>
+      <div className="flex flex-wrap items-center gap-2">
         <div className="flex gap-1" role="group" aria-label="Mando do amistoso">
           <button type="button" className="aba-pixel !text-[13px]" aria-pressed={mando === 'casa'} onClick={() => setMando('casa')}>
             Em casa
@@ -291,59 +292,13 @@ function CardJogoTreino({ clube, liga, clubes }: { clube: ClubeDaLiga; liga: Lig
             Fora
           </button>
         </div>
-        <button
-          type="button"
-          className="botao-pixel verde"
-          disabled={!rival}
-          onClick={() => rival && navegar({ tela: 'amistoso', ligaId: liga.id, rivalId: rival.id, seed: novaSeedAleatoria(), mando, soPenaltis: false })}
-        >
+        <button type="button" className="botao-pixel verde ml-auto" disabled={!rival} onClick={() => jogar(false)}>
           <Swords size={14} strokeWidth={3} /> Jogar amistoso
         </button>
-        <button
-          type="button"
-          className="botao-pixel"
-          disabled={!rival}
-          onClick={() => rival && navegar({ tela: 'amistoso', ligaId: liga.id, rivalId: rival.id, seed: novaSeedAleatoria(), mando, soPenaltis: true })}
-        >
+        <button type="button" className="botao-pixel" disabled={!rival} onClick={() => jogar(true)}>
           <Target size={14} strokeWidth={3} /> Treino de pênaltis
         </button>
       </div>
-    </section>
-  )
-}
-
-function ResumoElenco({ clube, elenco }: { clube: ClubeDaLiga; elenco: Jogador[] }) {
-  const folha = elenco.reduce((s, j) => s + j.salario, 0)
-  const media = elenco.length ? Math.round(elenco.reduce((s, j) => s + j.overall, 0) / elenco.length) : 0
-  return (
-    <section className="caixa-rpg">
-      <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
-        <h3 className="titulo-pixel text-[20px] text-ouro">Resumo do Elenco</h3>
-        <Dica texto={`Mínimo obrigatório: ${ELENCO_MINIMO} atletas para disputar o campeonato.`}>
-          <span className={`selo-pixel ${elenco.length >= ELENCO_MINIMO ? '!bg-gramado-vivo !text-sombra' : '!bg-perigo-vivo !text-white'}`}>
-            {elenco.length}/{ELENCO_MINIMO}
-          </span>
-        </Dica>
-      </div>
-      <div className="mb-3 grid grid-cols-3 gap-2 sm:grid-cols-6">
-        {POSICOES.map((p) => (
-          <Dica key={p} texto={`${NOME_POSICAO[p]}: ${elenco.filter((j) => j.posicao === p).length} no elenco`}>
-            <span className="flex w-full flex-col items-center border-4 border-sombra bg-noite-2 py-2">
-              <span className="titulo-pixel text-[20px] text-apagado">{p}</span>
-              <span className="font-texto text-[18px]">{elenco.filter((j) => j.posicao === p).length}</span>
-            </span>
-          </Dica>
-        ))}
-      </div>
-      {elenco.length === 0 ? (
-        <p className="font-texto text-[15px] text-apagado">
-          Vestiário vazio. Os primeiros reforços do {clube.sigla} chegam no Mercado Inicial.
-        </p>
-      ) : (
-        <p className="font-texto text-[15px]">
-          OVR médio {media} • Folha salarial {formatarDinheiro(folha)}/rodada
-        </p>
-      )}
     </section>
   )
 }

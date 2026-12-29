@@ -4,6 +4,7 @@
 // resultado pela Prancheta.
 // Com mais de um tecnico com jogo na rodada, a Sala da Rodada vem antes: todos clicam em "Estou
 // pronto" e os jogos comecam juntos (decisao do dono em 2026-12-19, "Hora marcada para todos").
+import { FaixaDoCard } from '../../componentes/FaixaDoCard'
 import { useFocoPedido } from '../../contexto/useFocoPedido'
 import { CalendarDays, ClipboardList, FastForward, Hourglass, Lock, Newspaper, Play, ShieldCheck, Swords, Table2, Trophy } from 'lucide-react'
 import { EnquantoEspera } from '../../componentes/EnquantoEspera'
@@ -344,14 +345,18 @@ export function CardRodada({ clube, liga, clubes, partidas, rodada, souCriador, 
 
   return (
     <section ref={focoJogo} className="caixa-rpg space-y-3" aria-label="Próximo jogo">
-      <h3 className="titulo-pixel flex flex-wrap items-center gap-2 text-[20px] text-ouro">
-        <CalendarDays size={14} /> Rodada {Math.min(liga.rodadaAtual, Math.max(total, 1))}
-        {total > 0 && (
-          <span className="font-texto text-[13px] text-apagado">
-            {liga.copa ? 'da copa' : liga.copas ? `de ${total} do calendário${rodadaDeCopa ? ' • rodada de copa' : ''}` : `de ${total} da Série ${clube.divisao}`}
-          </span>
-        )}
-      </h3>
+      <FaixaDoCard
+        icone={CalendarDays}
+        cor="verde"
+        titulo={`Rodada ${Math.min(liga.rodadaAtual, Math.max(total, 1))}`}
+        extra={
+          total > 0 && (
+            <span className="font-texto text-[13px] text-apagado">
+              {liga.copa ? 'da copa' : liga.copas ? `de ${total} do calendário${rodadaDeCopa ? ' • rodada de copa' : ''}` : `de ${total} da Série ${clube.divisao}`}
+            </span>
+          )
+        }
+      />
       {corpo}
       {proximo && proximo.id !== meuJogo?.id && !esperandoAmigos && (
         <p className="flex flex-wrap items-center gap-2 font-texto text-[13px] text-apagado">

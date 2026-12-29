@@ -20,8 +20,8 @@ test('prancheta tática e amistoso ao vivo até o pós-jogo (com pênaltis se em
   await page.getByRole('button', { name: /Ir para a Sede/ }).click()
 
   // Prancheta: 3 planos, instrucoes com efeito, leitura do plano, batedores e Auxiliar
-  const card = page.getByRole('region', { name: 'Prancheta e amistoso' })
-  await card.getByRole('button', { name: 'Prancheta Tática' }).click()
+  const card = page.getByRole('region', { name: 'Jogo-treino' })
+  await page.locator('header').getByRole('button', { name: 'Prancheta Tática' }).click()
   await expect(page.getByRole('heading', { name: /Prancheta Tática/ })).toBeVisible()
   await expect(page.getByLabel('Campinho 4-4-2')).toBeVisible()
   // O Plano A diz com todas as letras que e o plano treinado (pedido do dono em 2026-12-28)
@@ -233,7 +233,7 @@ test('treino de pênaltis: ordem, duelo secreto com revelação, mind game e cav
   await forjarRapido(page, 'Marca da Cal')
   await page.getByRole('button', { name: /Ir para a Sede/ }).click()
 
-  await page.getByRole('region', { name: 'Prancheta e amistoso' }).getByRole('button', { name: /Treino de pênaltis/ }).click()
+  await page.getByRole('region', { name: 'Jogo-treino' }).getByRole('button', { name: /Treino de pênaltis/ }).click()
   await expect(page).toHaveURL(/#\/amistoso\/.+\/penaltis$/)
   await page.getByRole('button', { name: /Para a marca da cal/ }).click()
   await expect(page.getByRole('button', { name: 'Entregar a ordem' })).toBeVisible()
@@ -291,7 +291,7 @@ test('caramelo com Bênção: a bola para, mas o relógio segue (o jogo nunca fi
   await page.getByRole('region', { name: 'Série C' }).getByRole('button', { name: 'Entrar aqui' }).first().click()
   await forjarRapido(page, 'Arena do Cachorro')
   await page.getByRole('button', { name: /Ir para a Sede/ }).click()
-  const card = page.getByRole('region', { name: 'Prancheta e amistoso' })
+  const card = page.getByRole('region', { name: 'Jogo-treino' })
   await card.getByRole('button', { name: /Jogar amistoso/ }).click()
   await page.getByRole('button', { name: /Apito inicial/ }).click()
   await transmissaoNoAr(page)
@@ -332,7 +332,7 @@ test('Laboratório: Forma A (o padrão), ritmo antigo para comparar e a duraçã
   await page.getByRole('region', { name: 'Série C' }).getByRole('button', { name: 'Entrar aqui' }).first().click()
   await forjarRapido(page, 'Arena do Ritmo')
   await page.getByRole('button', { name: /Ir para a Sede/ }).click()
-  await page.getByRole('region', { name: 'Prancheta e amistoso' }).getByRole('button', { name: /Jogar amistoso/ }).click()
+  await page.getByRole('region', { name: 'Jogo-treino' }).getByRole('button', { name: /Jogar amistoso/ }).click()
   await page.getByText('Laboratório da Transmissão (teste)').click()
   const ritmo = page.getByRole('group', { name: 'Ritmo do motor' })
   // A Forma A ja e o ritmo de todo jogo; o ritmo antigo comeca um jogo novo

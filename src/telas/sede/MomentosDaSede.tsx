@@ -1,6 +1,7 @@
 // Momentos de RPG da Sede (pedido do dono em 2026-12-28, depois da auditoria de experiencia): barra de
 // efeitos ativos, "Resultado da rodada" com os numeros subindo, "Subiu de nivel!" na virada e as
 // conquistas do tecnico. So mostram o que o jogo ja tem (regras em lib/rpg.ts); nada muda no jogo.
+import { FaixaDoCard } from '../../componentes/FaixaDoCard'
 import {
   ArrowDown,
   ArrowRight,
@@ -141,9 +142,7 @@ function CardResultadoDaRodada({ resumo, clube, clubes, aoSeguir }: { resumo: Re
   const titulo = resumo.de === resumo.ate ? `Rodada ${resumo.ate} encerrada` : `Rodadas ${resumo.de} a ${resumo.ate} encerradas`
   return (
     <section className="caixa-rpg entrar-devagar space-y-3 !border-ouro-escuro" aria-label="Resultado da rodada">
-      <h3 className="titulo-pixel flex items-center gap-2 text-[20px] text-ouro">
-        <Award size={16} /> {titulo}
-      </h3>
+      <FaixaDoCard icone={Award} cor="ouro" titulo={titulo} />
       <TrilhaDaRodada etapa="resultado" meuPlacar={ultimo ? `${ultimo.golsPro} x ${ultimo.golsContra}` : null} semMeuJogo={resumo.jogos.length === 0} />
       {resumo.jogos.length > 0 && (
         // Uma grade so para todos os jogos: selo, escudos e placar ficam nas mesmas colunas (alinhados um embaixo do outro)

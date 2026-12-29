@@ -4,7 +4,10 @@ import { abrirCriarLiga, dispensarDicas, entrar, forjarRapido, irAoPronto, passo
 const PASTA = process.env.CAPTURAS_TEMPORADA
 
 async function captura(page: Page, nome: string) {
-  if (PASTA) await page.screenshot({ path: `${PASTA}/${nome}.png`, fullPage: true })
+  if (PASTA) {
+    await page.addStyleTag({ content: 'header{position:static!important}' })
+    await page.screenshot({ path: `${PASTA}/${nome}.png`, fullPage: true })
+  }
 }
 
 /** Atalho do teste (modo local): o Mercado acabou e o campeonato comeca (o calendario nasce na hora). */

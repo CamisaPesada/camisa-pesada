@@ -86,7 +86,7 @@ export function BarraSuperior({ clube, liga, posicao, sininho }: Props) {
             </Dica>
           )}
           {/* Prancheta a um toque de qualquer aba (item 35 do teste dos amigos), ao lado do sininho */}
-          {clube.forjaConcluida && liga.status !== 'lobby' && (
+          {clube.forjaConcluida && (
             <button type="button" className="botao-pixel azul !px-2 !py-1" onClick={() => navegar({ tela: 'prancheta', ligaId: liga.id })} aria-label="Prancheta Tática" title="Prancheta Tática">
               <ClipboardList size={16} strokeWidth={3} />
               <span className="hidden text-[13px] lg:inline">Prancheta</span>

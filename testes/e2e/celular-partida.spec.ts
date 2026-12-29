@@ -16,8 +16,8 @@ test('prancheta, partida e pênaltis cabem no celular', async ({ page }) => {
   await forjarRapido(page, 'Estádio de Bolso')
   await page.getByRole('button', { name: /Ir para a Sede/ }).click()
 
-  const card = page.getByRole('region', { name: 'Prancheta e amistoso' })
-  await card.getByRole('button', { name: 'Prancheta Tática' }).click()
+  const card = page.getByRole('region', { name: 'Jogo-treino' })
+  await page.locator('header').getByRole('button', { name: 'Prancheta Tática' }).click()
   await expect(page.getByLabel('Campinho 4-4-2')).toBeVisible()
   await semRolagemLateral(page)
   await page.getByRole('button', { name: '+ Nova regra' }).click()

@@ -1,7 +1,7 @@
 // Caminho depois do apito (proposta aprovada pelo dono em 2026-12-29): a trilha da rodada em 4 etapas e
 // a lista dos jogos de tecnico (o seu, os que faltam com o placar ao vivo e os que terminaram). Usados no
 // quadro "E agora?" do pos-jogo e no card da rodada da Sede. So informa.
-import { Check, Hourglass, Radio } from 'lucide-react'
+import { CalendarClock, Check, Goal, Hourglass, ListOrdered, Radio, Users, type LucideIcon } from 'lucide-react'
 import { Fragment } from 'react'
 import type { PlacarAoVivo } from '../contexto/useMesa'
 import { ETAPAS_DA_RODADA, type EtapaDaRodada, type JogoDeTecnico } from '../lib/rodadaEmAndamento'
@@ -9,6 +9,7 @@ import type { Clube } from '../tipos/dominio'
 import { EscudoPixel } from './EscudoPixel'
 
 const ORDEM: readonly EtapaDaRodada[] = ETAPAS_DA_RODADA.map((e) => e.id)
+const ICONE: Readonly<Record<EtapaDaRodada, LucideIcon>> = { meu_jogo: Goal, amigos: Users, resultado: ListOrdered, proximo: CalendarClock }
 
 /** Seu jogo -> Amigos jogando -> Resultado da rodada -> Proximo jogo (as feitas em verde, a atual em ouro). */
 export function TrilhaDaRodada({ etapa, meuPlacar, semMeuJogo = false }: { etapa: EtapaDaRodada; meuPlacar?: string | null; semMeuJogo?: boolean }) {
@@ -21,15 +22,18 @@ export function TrilhaDaRodada({ etapa, meuPlacar, semMeuJogo = false }: { etapa
         const rotulo = e.id === 'meu_jogo' ? (semMeuJogo ? 'Seu clube folga' : meuPlacar && feita ? `Seu jogo: ${meuPlacar}` : e.rotulo) : e.rotulo
         return (
           <Fragment key={e.id}>
-            {i > 0 && <span aria-hidden className={`h-[3px] w-4 ${feita || atual ? 'bg-gramado-escuro' : 'bg-borda'}`} />}
+            {i > 0 && <span aria-hidden className={`h-[3px] w-2 sm:w-4 ${feita || atual ? 'bg-gramado-vivo' : 'bg-borda'}`} />}
+            {/* Mesmas caixinhas do passo a passo do pre-jogo (pedido do dono em 2026-12-29) */}
             <li
               aria-current={atual ? 'step' : undefined}
-              className={`flex items-center gap-1 border-2 px-2 py-0.5 font-texto text-[13px] font-extrabold ${
-                feita ? 'border-gramado-escuro bg-gramado-vivo text-sombra' : atual ? 'border-ouro-escuro bg-ouro-vivo text-sombra' : 'border-borda text-apagado'
+              className={`flex items-center gap-1 rounded border-2 px-1.5 py-0.5 font-texto text-[12px] font-extrabold ${
+                atual ? 'border-ouro-escuro bg-ouro-vivo text-sombra outline outline-2 outline-offset-1 outline-ouro-vivo' : feita ? 'border-gramado-escuro bg-gramado-vivo text-sombra' : 'border-borda'
               }`}
             >
-              {feita && <Check size={12} strokeWidth={3} />}
-              {atual && e.id === 'amigos' && <Hourglass size={12} strokeWidth={3} />}
+              {(() => {
+                const Icone = feita ? Check : atual && e.id === 'amigos' ? Hourglass : ICONE[e.id]
+                return <Icone size={12} strokeWidth={3} aria-hidden />
+              })()}
               {rotulo}
             </li>
           </Fragment>
