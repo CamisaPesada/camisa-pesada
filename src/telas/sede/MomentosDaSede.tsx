@@ -139,7 +139,8 @@ function CardResultadoDaRodada({ resumo, clube, clubes, aoSeguir }: { resumo: Re
   const ultimo = resumo.jogos[resumo.jogos.length - 1]
   const [posAntes, posAgora] = resumo.posicao
   const subiu = posAntes !== null && posAgora !== null ? posAntes - posAgora : 0
-  const titulo = resumo.de === resumo.ate ? `Rodada ${resumo.ate} encerrada` : `Rodadas ${resumo.de} a ${resumo.ate} encerradas`
+  // Cada torneio com a sua contagem (pedido do dono em 2026-12-29): nada de numero do calendario na tela
+  const titulo = resumo.jogos.length === 0 ? 'Seu clube folgou nesta semana' : resumo.jogos.length === 1 ? `${resumo.jogos[0].rotulo} encerrada` : `${resumo.jogos.length} jogos desde a sua última visita`
   return (
     <section className="caixa-rpg entrar-devagar space-y-3 !border-ouro-escuro" aria-label="Resultado da rodada">
       <FaixaDoCard icone={Award} cor="ouro" titulo={titulo} />
@@ -158,6 +159,7 @@ function CardResultadoDaRodada({ resumo, clube, clubes, aoSeguir }: { resumo: Re
                 </span>
                 {rival ? <EscudoPixel escudo={rival.escudo} escala={2} titulo={rival.nome} /> : <span />}
                 <span className="col-span-4 -mt-1 font-texto text-[13px] text-apagado sm:col-span-1 sm:mt-0 sm:justify-self-start">
+                  {resumo.jogos.length > 1 ? `${j.rotulo} • ` : ''}
                   {j.emCasa ? 'em casa' : 'fora'} contra o {rival?.sigla ?? 'rival'}
                 </span>
               </Fragment>

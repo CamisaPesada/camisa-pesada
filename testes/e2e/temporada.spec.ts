@@ -58,7 +58,8 @@ test('temporada: jogo oficial ao vivo vale pontos, a rodada fecha sozinha e a ta
   // Card da rodada: o adversario, o mando e os dois jeitos de jogar
   const card = page.getByRole('region', { name: 'Próximo jogo' })
   await expect(card).toContainText('Rodada 1')
-  await expect(card).toContainText('de 62 do calendário')
+  await expect(card).toContainText('Série C • Rodada 1')
+  await expect(card).not.toContainText('do calendário')
   await expect(card.getByText(/EM CASA|FORA/)).toBeVisible()
   // Passo a passo do jogo (pedido do dono em 2026-12-29): abre na Escalacao, com a forca do time titular
   // dos dois lados e o "Poupar cansados" sempre a mostra; o Plano diz o Plano A que comeca
@@ -158,7 +159,7 @@ test('temporada: jogo oficial ao vivo vale pontos, a rodada fecha sozinha e a ta
   // Voltando para a Sede, a rodada fecha sozinha (placares da IA, moral e caixa) e a 2 comeca
   await page.getByRole('button', { name: /Voltar para a Sede/ }).first().click()
   await expect(card).toContainText('Rodada 2', { timeout: 20_000 })
-  await expect(card).toContainText('Último jogo (rodada 1)')
+  await expect(card).toContainText('Último jogo (Série C • Rodada 1)')
   // Resultado da rodada: a trilha na etapa 3 e o botao que leva ao proximo jogo
   const resultado = page.getByRole('region', { name: 'Resultado da rodada' })
   await expect(resultado.getByRole('list', { name: 'Etapas da rodada' }).locator('[aria-current="step"]')).toContainText('Resultado da rodada')
@@ -214,7 +215,7 @@ test('temporada: jogo oficial ao vivo vale pontos, a rodada fecha sozinha e a ta
   await card.getByRole('button', { name: 'Pode jogar' }).click()
   // A rodada 3 e de copa (Recopa) e, sem jogo de tecnico, fecha sozinha logo depois: o card pode pular
   // direto para a 4 (esperar so a 3 dependia do tempo e falhava as vezes)
-  await expect(card).toContainText(/Rodada [34]\s*de \d+ do calendário/, { timeout: 40_000 })
+  await expect(card).toContainText(/Série C • Rodada 3/, { timeout: 40_000 })
   await passoDoJogo(card, 'Ritual').click()
   await expect(card.getByRole('button', { name: /Treino Secreto/ })).toContainText('Já usado nesta temporada')
   await captura(page, 'sede-rodada-3')
@@ -420,7 +421,7 @@ test('Sala da Rodada: com dois técnicos, a rodada só começa com todos prontos
     const jogos = andamento.getByRole('list', { name: 'Jogos de técnico da rodada' })
     await expect(jogos).toContainText('o seu')
     await expect(jogos).toContainText('jogos da IA')
-    await expect(card.getByLabel('Próximo jogo (trancado)')).toContainText('Abre quando a rodada 1 fechar')
+    await expect(card.getByLabel('Próximo jogo (trancado)')).toContainText('Abre quando Série C • Rodada 1 fechar')
     await expect(andamento.getByRole('button', { name: 'Prancheta', exact: true })).toBeVisible()
     // O gol do amigo chega pelo canal da mesa e o placar dele anda na hora
     const doAmigo = await page.evaluate(() => {
