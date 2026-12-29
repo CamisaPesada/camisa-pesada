@@ -75,20 +75,31 @@ export function JogosDosTecnicos({ jogos, clubes, aoVivo, daIA, meuPlacar = null
               <Radio size={11} strokeWidth={3} /> ao vivo • gol aos {vivo.minuto}'
             </span>
           )
-        else if (pendente) selo = <span className="selo-pixel !bg-ouro-vivo !text-sombra">falta • {tecnicos.join(' x ')}</span>
-        else selo = <span className="selo-pixel">{tecnicos.join(' x ')} terminou</span>
+        else if (pendente) selo = (
+            <span className="selo-pixel flex min-w-0 max-w-full whitespace-nowrap !bg-ouro-vivo !text-sombra">
+              falta •&nbsp;<span className="min-w-0 truncate">{tecnicos.join(' x ')}</span>
+            </span>
+          )
+        else
+          selo = (
+            <span className="selo-pixel flex min-w-0 max-w-full whitespace-nowrap">
+              <span className="min-w-0 truncate">{tecnicos.join(' x ')}</span>&nbsp;terminou
+            </span>
+          )
         return (
           <li
             key={j.partida.id}
-            className={`flex items-center gap-2 border-2 px-2 py-1.5 ${pendente && !j.meu ? 'border-ouro-escuro bg-ouro-vivo/15' : 'border-borda'}`}
+            className={`flex min-w-0 items-center gap-2 border-2 px-2 py-1.5 ${pendente && !j.meu ? 'border-ouro-escuro bg-ouro-vivo/15' : 'border-borda'}`}
           >
             {pendente && !j.meu ? <Hourglass size={14} strokeWidth={3} className="shrink-0 text-ouro-escuro" /> : <Check size={14} strokeWidth={3} className="shrink-0 text-gramado" />}
+            <span className="flex shrink-0 items-center gap-2">
             <EscudoPixel escudo={m.escudo} escala={1} titulo={m.nome} />
             <span className="titulo-pixel whitespace-nowrap text-[20px] leading-none">
               {m.sigla} {placar ? `${placar[0]} x ${placar[1]}` : 'x'} {v.sigla}
             </span>
             <EscudoPixel escudo={v.escudo} escala={1} titulo={v.nome} />
-            <span className="ml-auto text-right font-texto text-[12px]">{selo}</span>
+            </span>
+            <span className="ml-auto flex min-w-0 justify-end font-texto text-[12px]" title={tecnicos.join(' x ')}>{selo}</span>
           </li>
         )
       })}

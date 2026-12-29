@@ -421,6 +421,11 @@ test('Sala da Rodada: com dois técnicos, a rodada só começa com todos prontos
     const jogos = andamento.getByRole('list', { name: 'Jogos de técnico da rodada' })
     await expect(jogos).toContainText('o seu')
     await expect(jogos).toContainText('jogos da IA')
+    // Nome comprido do tecnico (pedido do dono em 2026-12-29): o selo corta com "..." e nada sai da caixa nem cobre o escudo
+    await jogos.locator('li .truncate').first().evaluate((el) => (el.textContent = 'MORANGO SEM PESCOCO DO CERRADO'))
+    const vazando = await jogos.locator('li').evaluateAll((lis) => lis.filter((li) => li.scrollWidth > li.clientWidth + 1).length)
+    expect(vazando).toBe(0)
+    if (process.env.CAPTURAS_TEMPORADA) await jogos.screenshot({ path: `${process.env.CAPTURAS_TEMPORADA}/jogos-nome-longo.png` })
     await expect(card.getByLabel('Próximo jogo (trancado)')).toContainText('Abre quando Série C • Rodada 1 fechar')
     await expect(andamento.getByRole('button', { name: 'Prancheta', exact: true })).toBeVisible()
     // O gol do amigo chega pelo canal da mesa e o placar dele anda na hora
