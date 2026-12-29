@@ -13,6 +13,7 @@ import { criarRng, hashSeed } from '../../lib/prng'
 import type { Uniforme } from '../../tipos/dominio'
 import { corNota } from './estilos'
 import { QuadroDecisivo } from './QuadroDecisivo'
+import { QuadroDoAuxiliar } from './QuadroDoAuxiliar'
 import { FogosPixel } from '../../componentes/FogosPixel'
 import { FRASES_POS_JOGO, frasePelaSeed } from '../../lib/rpg'
 
@@ -310,6 +311,7 @@ export function PosJogo({ resultado, siglas, nomes, uniformes, lado, aoRevanche,
         </div>
       </div>
       <QuadroDecisivo fatores={r.fatores} lado={lado} siglas={siglas} />
+      {r.auxiliar && <QuadroDoAuxiliar acoes={r.auxiliar[lado]} />}
       <details className="font-texto text-[14px]">
         <summary className="cursor-pointer font-extrabold">Notas de todos os jogadores</summary>
         <div className="mt-2 grid gap-3 sm:grid-cols-2">

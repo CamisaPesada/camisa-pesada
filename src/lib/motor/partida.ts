@@ -50,6 +50,7 @@ import { encaixeDoPlano, LEITURA, nivelDaLeitura, PECAS_LIDAS, pontosDoTreino, r
 import { EFEITOS_TATICA, lerConfronto, lerTatica, melhorResposta, NOME_ESTILO, NOME_FOCO, NOME_LINHA, NOME_MARCACAO, NOME_POSTURA, vantagemNoConfronto, type Tatica } from './tatica'
 import { FATORES_DO_JOGO } from './tipos'
 import type {
+  AcaoDoAuxiliar,
   Batedores,
   Acao,
   CartaTatica,
@@ -128,7 +129,9 @@ export const BALANCEAMENTO_MOTOR = {
    * (intervalo) custa a metade; antes do apito e de graca. Postura e cartas nao custam.
    */
   // noIntervalo: fator do custo com o time parado no vestiario (item 16 do teste dos amigos, 2026-12-29: de graca, como antes do apito; era 0,5)
-  trocaDePlano: { pontos: 3, minutos: 10, teto: 6, noIntervalo: 0 },
+  // noIntervaloIA: a IA que le o duelo no vestiario continua pagando a metade (com a troca de graca para ela o
+  // toque 4-2-3-1 deixava de perder para alguem no teste de todos contra todos)
+  trocaDePlano: { pontos: 3, minutos: 10, teto: 6, noIntervalo: 0, noIntervaloIA: 0.5 },
   /**
    * Marcacao individual (Prancheta ao vivo). O marcado perde pontos em tudo (o marcador bom tira mais) e
    * recebe menos a bola; em troca o marcador deixa a zona dele (vale menos na defesa do setor) e cansa mais.
@@ -418,6 +421,8 @@ export function criarMotor(times: [TimePartida, TimePartida], ctx: ContextoParti
   })()
 
   const eventos: Evento[] = []
+  /** Quadro "O que o Auxiliar fez": so anotacao, sem sorteio. */
+  const feitoDoAuxiliar: [AcaoDoAuxiliar[], AcaoDoAuxiliar[]] = [[], []]
   const placar: [number, number] = [0, 0]
   // Transmissao: o roteiro so descreve o que o motor decidiu. Os detalhes so visuais (passes de
   // aproximacao, canto do chute) usam outra semente, entao gravar o roteiro nunca muda o jogo (R2).
@@ -1578,8 +1583,9 @@ export function criarMotor(times: [TimePartida, TimePartida], ctx: ContextoParti
     return melhor
   }
 
-  const substituirAutomatico = (l: Lado, sai: EmCampo, lesao: boolean) => {
+  const substituirAutomatico = (l: Lado, sai: EmCampo, lesao: boolean, motivo: 'cansado' | 'amarelo' | 'ia' = 'ia') => {
     const tv = t[l]
+    const energiaAntes = Math.round(sai.energia)
     if (!lesao && tv.base.controle === 'humano' && !tv.base.auxiliar.substituirCansados) return
     const reserva = melhorReserva(l, sai.vaga)
     if (!reserva || !podeSubstituir(l, true)) {
@@ -1591,8 +1597,13 @@ export function criarMotor(times: [TimePartida, TimePartida], ctx: ContextoParti
       return
     }
     if (lesao) sai.lesionado = false
-    substituir(l, sai, reserva)
+    const erro = substituir(l, sai, reserva)
     if (lesao) sai.lesionado = true
+    if (erro === null && tv.base.controle === 'humano') {
+      const tipo = lesao ? 'lesao' : motivo === 'amarelo' ? 'amarelo' : 'cansado'
+      const porque = tipo === 'lesao' ? 'machucado' : tipo === 'amarelo' ? 'pendurado com amarelo' : `cansado (${energiaAntes}%)`
+      feitoDoAuxiliar[l].push({ minuto, tipo, texto: `tirou ${sai.j.nome} ${porque}; entrou ${reserva.nome}` })
+    }
   }
 
   /** Decisoes automaticas: IA (clubes da IA) e Auxiliar Tecnico (regras do tecnico humano). */
@@ -1619,6 +1630,10 @@ export function criarMotor(times: [TimePartida, TimePartida], ctx: ContextoParti
         if (cond !== r.condicao) return
         tv.regrasUsadas.add(i)
         trocarPlano(l, r.plano)
+        if (!ia && tv.base.planos[r.plano]) {
+          const porque = cond === 'perdendo' ? 'perdíamos' : cond === 'empatando' ? 'empatávamos' : 'vencíamos'
+          feitoDoAuxiliar[l].push({ minuto, tipo: 'plano', texto: `passou para o Plano ${'ABC'[r.plano] ?? r.plano + 1} porque ${porque}` })
+        }
       })
       if (ia) {
         // No 2o tempo a IA le o duelo tatico: se esta levando a pior, troca a peca do plano que o rival castiga
@@ -1649,11 +1664,11 @@ export function criarMotor(times: [TimePartida, TimePartida], ctx: ContextoParti
       const limite = ia ? B.ia.limiteEnergia : aux.limiteEnergia
       if ((ia || aux.substituirCansados) && minuto >= 55 && minuto % 5 === 0) {
         const cansados = ativos(l).filter((p) => p.energia < limite && p.vaga.posicao !== 'GOL').sort((a, b) => a.energia - b.energia).slice(0, 2)
-        for (const p of cansados) substituirAutomatico(l, p, false)
+        for (const p of cansados) substituirAutomatico(l, p, false, 'cansado')
       }
       if ((ia || aux.pouparAmarelados) && minuto >= 60 && minuto % 5 === 0) {
         const amarelado = ativos(l).find((p) => p.amarelos === 1 && pesoDefesa(p.vaga) > 0.4 && p.vaga.posicao !== 'GOL')
-        if (amarelado && (ia ? rng.chance(0.5) : true)) substituirAutomatico(l, amarelado, false)
+        if (amarelado && (ia ? rng.chance(0.5) : true)) substituirAutomatico(l, amarelado, false, 'amarelo')
       }
     }
   }
@@ -1670,7 +1685,8 @@ export function criarMotor(times: [TimePartida, TimePartida], ctx: ContextoParti
     // Custo de troca: o time precisa se reorganizar (antes do apito e de graca)
     if ((mudouFormacao || pecasMudadas.length) && fase !== 'pre_jogo') {
       const C = B.trocaDePlano
-      const custo = C.pontos * (vestiario || fase === 'intervalo' || fase === 'intervalo_prorrogacao' ? C.noIntervalo : 1)
+      const parado = vestiario || fase === 'intervalo' || fase === 'intervalo_prorrogacao'
+      const custo = C.pontos * (parado ? (tv.base.controle === 'ia' ? C.noIntervaloIA : C.noIntervalo) : 1)
       if (custo > 0) ajuste[l] = { pontos: Math.min(C.teto, (ajusteAgora(l)?.pontos ?? 0) + custo), ate: minuto + C.minutos }
     }
     for (const p of pecasMudadas) {
@@ -2354,6 +2370,7 @@ export function criarMotor(times: [TimePartida, TimePartida], ctx: ContextoParti
         lesoes: [...lesoes],
         cartoes,
         fatores: [fatoresMedios(0), fatoresMedios(1)],
+        auxiliar: [[...feitoDoAuxiliar[0]], [...feitoDoAuxiliar[1]]],
       }
     },
   }

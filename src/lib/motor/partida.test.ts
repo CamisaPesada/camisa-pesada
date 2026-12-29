@@ -280,6 +280,24 @@ describe('comandos do tecnico', () => {
     throw new Error('nenhuma seed com o humano perdendo aos 60')
   })
 
+  it('"O que o Auxiliar fez": anota a troca de plano e as substituicoes automaticas do tecnico, sem mexer no jogo', () => {
+    const h = humano()
+    h.planos = [h.planos[0], { ...h.planos[0], postura: 'tudo_ou_nada' }]
+    h.auxiliar = { ...h.auxiliar, substituirCansados: true, limiteEnergia: 80, trocas: [{ minuto: 60, condicao: 'perdendo', plano: 1 }] }
+    for (let s = 0; s < 60; s++) {
+      const r = simularPartida([h, time('IAA', 72)], contextoDeTeste(s))
+      const acoes = r.auxiliar?.[0] ?? []
+      expect(r.auxiliar?.[1]).toEqual([])
+      if (!acoes.some((a) => a.tipo === 'plano')) continue
+      expect(acoes.find((a) => a.tipo === 'plano')?.texto).toBe('passou para o Plano B porque perdíamos')
+      expect(acoes.some((a) => a.tipo === 'cansado' && /^tirou .+ cansado \(\d+%\); entrou .+/.test(a.texto))).toBe(true)
+      // So anotacao: o mesmo jogo sem o quadro daria o mesmo placar (o motor nao sorteia nada a mais)
+      expect(simularPartida([h, time('IAA', 72)], contextoDeTeste(s)).placar).toEqual(r.placar)
+      return
+    }
+    throw new Error('nenhuma seed com a regra do Auxiliar disparando')
+  })
+
   it('o limite do Auxiliar nao trava as trocas manuais', () => {
     const h = humano()
     h.auxiliar = { ...h.auxiliar, maxSubstituicoes: 1 }
