@@ -3253,7 +3253,11 @@ begin
     cartoes_copas = c.copas,
     jogos_no_clube = j.jogos_no_clube + case when c.entrou then 1 else 0 end,
     jogos_temporada = j.jogos_temporada + case when c.entrou then 1 else 0 end
-  from conta c where c.id = j.id;
+  from conta c where c.id = j.id
+    -- So regrava quem muda (teste de carga de 2026-12-28, PR da rodada rapida): antes os ~3.400 jogadores
+    -- da liga eram regravados toda rodada e o fechamento passava de 8 s no banco gratuito. O resultado e o mesmo.
+    and (c.entrou or (j.energia, j.lesao_rodadas, j.suspenso_rodadas, j.cartoes_amarelos, j.cartoes_copas)
+                     is distinct from (c.energia, c.lesao, c.suspenso, c.amarelos, c.copas));
 end;
 $$;
 
