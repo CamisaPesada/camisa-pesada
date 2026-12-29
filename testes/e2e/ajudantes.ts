@@ -29,11 +29,8 @@ export async function entrar(pagina: Page, apelido: string, pin: string, opcoes:
   if (opcoes.fecharBoasVindas !== false) await pagina.addLocatorHandler(pagina.getByRole('dialog', { name: /^Bem-vindo à/ }), async () => {
     await pagina.getByRole('button', { name: 'Vamos nessa!' }).click()
   })
-  // Dado do jogo / evento do pre-jogo (Festa da Torcida / Churrasco, sorteado pela seed): fecha o pop-up quando estiver na frente
-  // de um clique; a pergunta continua no card da rodada e sem resposta vale "Nao"
-  await pagina.addLocatorHandler(pagina.getByRole('dialog', { name: /^(Dado do jogo|Festa da Torcida|Churrasco na Concentração)$/ }), async (d) => {
-    await d.getByRole('button', { name: 'Fechar' }).click()
-  })
+  // Dado do jogo: espera na etapa "Dado" do card da rodada, sem pop-up (caminho depois do apito, 2026-12-29);
+  // sem resposta a pergunta vale "Nao"
   await pagina.locator('#apelido').fill(apelido)
   await pagina.locator('#pin').fill(pin)
   await pagina.getByRole('button', { name: /Entrar em Campo/ }).click()

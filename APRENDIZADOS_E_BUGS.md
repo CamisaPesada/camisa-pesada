@@ -881,3 +881,13 @@
 * Causa Raiz: no item 42 o Lobby da Sede foi para o Menu do clube e os testes que clicavam em "Lobby" foram trocados pelo nome, sem olhar a tela: esses tres cliques eram no botao "Lobby" da propria Forja, que nao mudou. No copa.spec, o texto do jogo passou para o ultimo passo do passo a passo (item 34) e o teste nao foi atualizado porque a bateria inteira de e2e so rodou no fechamento.
 * Regra Preventiva: ao trocar um botao por outro, procurar os testes pelo nome E conferir em que tela cada clique acontece (a linha de cima do teste diz). Mudou um card que outros testes leem: rodar todos os e2e que tocam nele antes de seguir, nao so no fim do pacote.
 
+
+### [2026-12-29] - Desenho de proposta mudou o dado que o dono so pediu para trocar de lugar
+* Sintoma: na proposta "Depois do apito final" (versao desktop), o dado do pre-jogo apareceu como um quadrado vermelho com numero. O dono reclamou: "quem pediu pra mudar o design do dado? pedi pra trocar de lugar".
+* Causa Raiz: o desenho da proposta foi feito a mao em HTML, imitando o componente de longe, em vez de copiar o desenho real (os poligonos do d20 rubi de `DadoD100.tsx`). O que nao fazia parte do pedido mudou sem ninguem pedir.
+* Regra Preventiva: em desenho de proposta, o que ja existe e nao esta no pedido aparece EXATAMENTE como no jogo (copiar o SVG ou as cores do componente real, ou tirar foto da tela). So muda o que o dono pediu e o desenho diz o que mudou.
+
+### [2026-12-29] - Teste do Plantao falhava as vezes depois do F5
+* Sintoma: "Sala da Rodada" no temporada.spec as vezes nao via o "Plantao • 23'" quando o amigo jogava contra o proprio tecnico.
+* Causa Raiz: nesse caso o teste recarrega a pagina e manda o gol pelo BroadcastChannel logo depois do `reload`; a Sede so comeca a ouvir a mesa no `useEffect`, depois de carregar os dados, e a mensagem chegava antes de alguem ouvir.
+* Regra Preventiva: mensagem de canal (Realtime ou BroadcastChannel) mandada pelo teste depois de um F5 vai dentro de `expect(...).toPass()`, reenviando ate a tela mostrar (o aviso repetido nao vira outra noticia).

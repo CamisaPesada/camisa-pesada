@@ -1,11 +1,9 @@
-// Pos-jogo oficial: as contas deste jogo (entram no caixa quando a rodada fecha) e os atalhos para a
-// Gazeta e a Tabela.
-import { Newspaper, Table2 } from 'lucide-react'
+// Pos-jogo oficial: as contas deste jogo (entram no caixa quando a rodada fecha). Os atalhos para a Gazeta e
+// a Tabela ficam no quadro "E agora?" (QuadroEAgora.tsx).
 import { formatarDinheiro } from '../../lib/formatacao'
 import type { Lancamento } from '../../lib/financas'
-import { navegar } from '../../lib/rota'
 
-export function ContasDoJogo({ ligaId, contas }: { ligaId: string; contas: { lancamentos: readonly Lancamento[]; saldo: number } | null }) {
+export function ContasDoJogo({ contas }: { contas: { lancamentos: readonly Lancamento[]; saldo: number } | null }) {
   return (
     <div className="space-y-3">
       {contas && (
@@ -30,14 +28,6 @@ export function ContasDoJogo({ ligaId, contas }: { ligaId: string; contas: { lan
           <p className="mt-1 font-texto text-[11px] text-apagado">Entra no caixa quando a rodada fechar. Parcela do Banco e juros ficam no extrato da aba Estádio & Caixa.</p>
         </section>
       )}
-      <div className="flex flex-wrap gap-2">
-        <button type="button" className="botao-pixel" onClick={() => navegar({ tela: 'sede', ligaId, aba: 'time' })}>
-          <Newspaper size={14} strokeWidth={3} /> Ler a Gazeta
-        </button>
-        <button type="button" className="botao-pixel" onClick={() => navegar({ tela: 'sede', ligaId, aba: 'liga' })}>
-          <Table2 size={14} strokeWidth={3} /> Ver a Tabela
-        </button>
-      </div>
     </div>
   )
 }

@@ -3,6 +3,7 @@
 // conquistas do tecnico. So mostram o que o jogo ja tem (regras em lib/rpg.ts); nada muda no jogo.
 import {
   ArrowDown,
+  ArrowRight,
   ArrowUp,
   Award,
   BatteryLow,
@@ -26,6 +27,8 @@ import { BarraPixel } from '../../componentes/BarraPixel'
 import { EscudoPixel } from '../../componentes/EscudoPixel'
 import { FogosPixel } from '../../componentes/FogosPixel'
 import { RetratoTutor } from '../../componentes/Tutor'
+import { TrilhaDaRodada } from '../../componentes/RodadaEmAndamento'
+import { pedirFoco } from '../../contexto/useFocoPedido'
 import { useConquistas, useFotoDaSede } from '../../contexto/useMemoriaDaSede'
 import { formatarDinheiro } from '../../lib/formatacao'
 import { CONQUISTAS, FRASES_POS_JOGO, conquistasDoTecnico, efeitosAtivos, frasePelaSeed, type EfeitoAtivo, type Evolucao, type ResumoDaRodada } from '../../lib/rpg'
@@ -141,6 +144,7 @@ function CardResultadoDaRodada({ resumo, clube, clubes, aoSeguir }: { resumo: Re
       <h3 className="titulo-pixel flex items-center gap-2 text-[20px] text-ouro">
         <Award size={16} /> {titulo}
       </h3>
+      <TrilhaDaRodada etapa="resultado" meuPlacar={ultimo ? `${ultimo.golsPro} x ${ultimo.golsContra}` : null} semMeuJogo={resumo.jogos.length === 0} />
       {resumo.jogos.length > 0 && (
         // Uma grade so para todos os jogos: selo, escudos e placar ficam nas mesmas colunas (alinhados um embaixo do outro)
         <div className="mx-auto grid w-fit grid-cols-[auto_auto_auto_auto] items-center justify-items-center gap-x-3 gap-y-2 sm:grid-cols-[auto_auto_auto_auto_auto]">
@@ -198,8 +202,15 @@ function CardResultadoDaRodada({ resumo, clube, clubes, aoSeguir }: { resumo: Re
         </div>
       )}
       <p className="font-texto text-[12px] text-apagado">O caixa soma tudo desde a sua última visita (jogo, salários, compras e vendas).</p>
-      <button type="button" className="botao-pixel verde" aria-label="Fechar o resumo da rodada" onClick={aoSeguir}>
-        Seguir
+      <button
+        type="button"
+        className="botao-pixel verde"
+        onClick={() => {
+          aoSeguir()
+          pedirFoco('proximo_jogo')
+        }}
+      >
+        Preparar o próximo jogo <ArrowRight size={14} strokeWidth={3} />
       </button>
     </section>
   )

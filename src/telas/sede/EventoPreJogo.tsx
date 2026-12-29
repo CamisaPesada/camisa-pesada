@@ -3,13 +3,13 @@
 // Concentracao e, para o visitante que viaja, as cartas de estrada (antes rolada antes do apito). Dado
 // escondido (pedido de 2026-12-25, "esconder ate rolar"): aparece em todo jogo em que algo da tabela PODE
 // sair, saia ou nao; so depois do dado parar aparecem o numero e o efeito (a pergunta Sim/Nao ou a carta);
-// a tabela fica com o mestre (pedido do dono em 2026-12-28). Na primeira
-// vez abre num pop-up; a revelacao fica guardada na aba. Sem resposta vale Nao / Vetar. O numero e a
-// tabela sao os mesmos da partida (`dadoDoPreJogo` em `preJogo.ts`).
+// a tabela fica com o mestre (pedido do dono em 2026-12-28). O dado espera na etapa "Dado" do passo a
+// passo do jogo, sem abrir pop-up sozinho (caminho depois do apito, aprovado pelo dono em 2026-12-29: "de
+// repente vem um dado pra girar"); a revelacao fica guardada na aba. Sem resposta vale Nao / Vetar. O numero
+// e a tabela sao os mesmos da partida (`dadoDoPreJogo` em `preJogo.ts`).
 import { Bus, Clock, Drumstick, Flame, MessagesSquare, PartyPopper, Soup, type LucideIcon } from 'lucide-react'
 import { useEffect, useState } from 'react'
 import { RolagemNaMesa } from '../../componentes/DadoD100'
-import { Modal } from '../../componentes/Modal'
 import { EVENTOS_ESPECIAIS, efeitoDaResposta, type EventoDePreJogo } from '../../lib/motor/eventosEspeciais'
 import { efeitoDaCarta, type DadoDoPreJogo, type EventoDeEstrada, type FaixaDoDado } from '../../lib/temporada/preJogo'
 import type { Divisao } from '../../tipos/dominio'
@@ -26,7 +26,7 @@ interface PropsPergunta {
 }
 
 interface Props extends Omit<PropsPergunta, 'evento'> {
-  /** Partida do dado: revela e abre o pop-up uma vez por partida (lembrado na aba do navegador). */
+  /** Partida do dado: a revelacao fica lembrada na aba do navegador. */
   partidaId: string
   /** O d100 do jogo com a tabela deste tecnico. */
   dado: DadoDoPreJogo
@@ -82,7 +82,7 @@ function marcarVisto(chave: string): void {
   try {
     sessionStorage.setItem(chave, '1')
   } catch {
-    // Navegador sem armazenamento (aba anonima restrita): o pop-up so volta a abrir ao recarregar
+    // Navegador sem armazenamento (aba anonima restrita): o dado volta a esperar o toque ao recarregar
   }
 }
 
@@ -122,9 +122,7 @@ function MesaDoDado({ dado, revelado, aoRevelar }: { dado: DadoDoPreJogo; revela
   const faixa = dado.faixas.find((f) => dentro(dado.valor, f)) ?? dado.faixas[0]
   return (
     <div className="space-y-1">
-      {/* key: o dado do card volta parado e revelado quando o pop-up rola primeiro */}
       <RolagemNaMesa
-        key={revelado ? 'revelado' : 'esperando'}
         rolagem={{ valor: dado.valor, de: faixa.de, ate: faixa.ate }}
         semFaixa
         rolar
@@ -139,10 +137,7 @@ function MesaDoDado({ dado, revelado, aoRevelar }: { dado: DadoDoPreJogo; revela
 export function EventoPreJogo({ partidaId, dado, resposta, aoMudarRevelado, ...pergunta }: Props) {
   const { evento, carta } = dado
   const chaveDado = `camisapesada_dado_evento_${partidaId}`
-  const chavePopup = `camisapesada_evento_visto_${partidaId}`
   const [revelado, setRevelado] = useState(() => resposta !== null || jaViu(chaveDado))
-  // Pop-up na primeira vez (dado ainda nao rolado); fechou, nao abre de novo nesta partida
-  const [popup, setPopup] = useState(() => !revelado && !jaViu(chavePopup))
   useEffect(() => {
     aoMudarRevelado?.(revelado)
   }, [revelado, aoMudarRevelado])
@@ -152,35 +147,13 @@ export function EventoPreJogo({ partidaId, dado, resposta, aoMudarRevelado, ...p
     marcarVisto(chaveDado)
     setRevelado(true)
   }
-  const fechar = () => {
-    marcarVisto(chavePopup)
-    setPopup(false)
-  }
-  const responder = (aceito: boolean) => {
-    fechar()
-    pergunta.aoResponder(aceito)
-  }
   const titulo = saiu && evento ? `Evento: ${EVENTOS_ESPECIAIS[evento].nome}` : comCarta ? 'Evento: Carta de estrada' : 'Dado do jogo'
-  const mesa = <MesaDoDado dado={dado} revelado={revelado} aoRevelar={revelar} />
-  const cartaNaMesa = comCarta && carta && <CartaTirada carta={carta} />
   return (
     <section className="space-y-2 rounded border-4 border-dashed border-ouro p-2" aria-label={titulo}>
       <h4 className="titulo-pixel text-[20px] text-ouro">{titulo}</h4>
-      {mesa}
-      {cartaNaMesa}
-      {saiu && evento && <Pergunta {...pergunta} evento={evento} resposta={resposta} aoResponder={responder} />}
-      <Modal aberto={popup} titulo={titulo.replace(/^Evento: /, '')} aoFechar={fechar}>
-        <div className="space-y-3">
-          {mesa}
-          {cartaNaMesa}
-          {saiu && evento && <Pergunta {...pergunta} evento={evento} resposta={resposta} aoResponder={responder} />}
-          {revelado && !saiu && (
-            <button type="button" className="botao-pixel verde w-full" onClick={fechar}>
-              Seguir para o jogo
-            </button>
-          )}
-        </div>
-      </Modal>
+      <MesaDoDado dado={dado} revelado={revelado} aoRevelar={revelar} />
+      {comCarta && carta && <CartaTirada carta={carta} />}
+      {saiu && evento && <Pergunta {...pergunta} evento={evento} resposta={resposta} />}
     </section>
   )
 }

@@ -209,6 +209,8 @@ interface PropsAoVivo {
   aoTerminar?: (resultado: ResultadoPartida, comandos: ReadonlyArray<{ passo: number; comando: Comando }>) => void
   /** Rodape do Pos-jogo (o campeonato mostra se o resultado foi gravado). */
   rodapePosJogo?: ReactNode
+  /** Logo abaixo do placar do Pos-jogo (o campeonato mostra o quadro "E agora?"). */
+  destaquePosJogo?: (resultado: ResultadoPartida) => ReactNode
   /** Jogo ao vivo entre amigos (os dois comandam; lib/motor/sincronia.ts). */
   sincronia?: OpcoesSincronia
   /** Jogo oficial com bilheteria: publico pagante e renda do mandante no placar de TV. */
@@ -300,7 +302,7 @@ function PlacarDisputa({ disputa, siglas, cores, nomes, humano }: { disputa: Dis
   )
 }
 
-export function AoVivo({ times, clubes, uniformes, ctx, chave, humano, aoSair, aoRevanche, aoNovoJogo, rotulo = 'Amistoso', soAssistir = false, ritmoFixo = false, duracaoMin, aoTerminar, rodapePosJogo, sincronia, publico, semVirada = false, rolagemDoEvento = null, aoGolNaTela, ritmoDoLaboratorio }: PropsAoVivo) {
+export function AoVivo({ times, clubes, uniformes, ctx, chave, humano, aoSair, aoRevanche, aoNovoJogo, rotulo = 'Amistoso', soAssistir = false, ritmoFixo = false, duracaoMin, aoTerminar, rodapePosJogo, destaquePosJogo, sincronia, publico, semVirada = false, rolagemDoEvento = null, aoGolNaTela, ritmoDoLaboratorio }: PropsAoVivo) {
   const [trocasAbertas, setTrocasAbertas] = useState(false)
   const [revelando, setRevelando] = useState<Evento | null>(null)
   const [ordemEntregue, setOrdemEntregue] = useState(false)
@@ -500,6 +502,7 @@ export function AoVivo({ times, clubes, uniformes, ctx, chave, humano, aoSair, a
         aoVoltar={aoSair}
         rotulo={rotulo}
         rodape={rodapePosJogo}
+        destaque={destaquePosJogo}
       />
     )
   }

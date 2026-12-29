@@ -196,9 +196,11 @@ interface PropsPos {
   rotulo?: string
   /** Rodape do jogo (o amistoso explica que nao vale nada; o oficial mostra se o resultado foi gravado). */
   rodape?: ReactNode
+  /** Logo abaixo do placar: o quadro "E agora?" do jogo oficial (caminho depois do apito). */
+  destaque?: (resultado: ResultadoPartida) => ReactNode
 }
 
-export function PosJogo({ resultado, siglas, nomes, uniformes, lado, aoRevanche, aoNovoJogo, aoVoltar, rotulo = 'Amistoso', rodape }: PropsPos) {
+export function PosJogo({ resultado, siglas, nomes, uniformes, lado, aoRevanche, aoNovoJogo, aoVoltar, rotulo = 'Amistoso', rodape, destaque }: PropsPos) {
   const r = resultado
   const mvp = r.mvp
   const aparencia = useMemo(() => sortearAparencia(criarRng(hashSeed('aparencia', mvp?.id ?? 'x'))), [mvp?.id])
@@ -262,6 +264,7 @@ export function PosJogo({ resultado, siglas, nomes, uniformes, lado, aoRevanche,
           </p>
         </div>
       </div>
+      {destaque?.(r)}
       <div className="grid gap-4 md:grid-cols-[220px_1fr]">
         {mvp && (
           <div className="caixa-papel flex flex-col items-center p-3 text-center" aria-label="Craque do Jogo">
