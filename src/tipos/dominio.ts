@@ -466,6 +466,9 @@ export interface LeilaoDividaInfo {
 }
 
 /** Vai e vem da IA: negocio entre dois clubes da IA depois de uma rodada (lib/mercadoIA.ts). */
+/** Tipo do negocio no Vai e vem da liga (item 33): 'ia' = entre clubes da IA; os outros envolvem um tecnico. */
+export type TipoNegocio = 'ia' | 'livre' | 'compra' | 'venda' | 'multa' | 'troca' | 'divida'
+
 export interface TransferenciaIA {
   id: string
   temporada: number
@@ -474,9 +477,12 @@ export interface TransferenciaIA {
   jogadorNome: string
   posicao: Posicao
   overall: number
-  deId: string
+  /** null = jogador livre (sem clube). */
+  deId: string | null
   paraId: string
   valor: number
+  /** Sem o campo (gravado antes do item 33) = negocio da IA. */
+  tipo?: TipoNegocio
 }
 
 

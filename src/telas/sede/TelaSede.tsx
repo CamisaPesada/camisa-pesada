@@ -1,6 +1,6 @@
 // Tela 3: Sede Principal do Clube (HUD Global) com 4 abas limpas.
 import { ehClubeDaLiga } from '../../lib/competicoes'
-import { ArrowLeft, ClipboardList } from 'lucide-react'
+import { ClipboardList } from 'lucide-react'
 import { useEffect, useState } from 'react'
 import { Carregando } from '../../componentes/Carregando'
 import { PlantaoNaTela, ResenhaDaMesa } from '../../componentes/Resenha'
@@ -95,13 +95,6 @@ export function TelaSede({ ligaId, aba }: { ligaId: string; aba: AbaSede }) {
       <main className="mx-auto max-w-7xl px-3 py-5 sm:px-6">
         {(emTemporada || liga.status === 'entre_temporadas') && <BarraDeEfeitos clube={clube} elenco={elenco} liga={liga} partidas={partidas} />}
         <div className="flex flex-wrap items-end gap-1">
-          <button
-            type="button"
-            className="botao-pixel fantasma mb-2 mr-3 !px-2 !py-1"
-            onClick={() => navegar({ tela: 'lobby', ligaId, aba: 'vagas' })}
-          >
-            <ArrowLeft size={12} strokeWidth={3} /> Lobby
-          </button>
           <nav className="abas-coladas flex flex-wrap gap-1" role="tablist" aria-label="Menu da sede">
             {abas.map(([id, nome]) => (
               <button

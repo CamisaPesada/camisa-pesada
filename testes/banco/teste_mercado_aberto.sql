@@ -121,6 +121,16 @@ select teste.esperar_erro($$select public.troca_cancelar((select id from tp))$$,
 select teste.como('00000000-0000-0000-0000-000000000101');
 select public.troca_cancelar((select id from tp));
 
+-- 5b. Vai e vem da liga (item 33): o banco anotou os negocios com tecnico (leitura como superusuario)
+reset role;
+select teste.afirmar((select count(*) = 1 from public.transferencias_ia where tipo = 'livre' and de_id is null and jogador_nome = 'Livre Bom' and valor = 5700000), 'Vai e vem: contratacao de livre');
+select teste.afirmar((select count(*) = 1 from public.transferencias_ia where tipo = 'compra' and jogador_nome = 'RBU ATA 1' and valor = 4250000), 'Vai e vem: compra da IA com o valor');
+select teste.afirmar((select count(*) = 1 from public.transferencias_ia where tipo = 'venda' and jogador_nome = 'DAN ATA 1' and para_id = (select id from mc where sigla = 'RBU')), 'Vai e vem: venda para a IA');
+select teste.afirmar((select count(*) = 1 from public.transferencias_ia where tipo = 'multa' and jogador_nome = 'EDU MEI 2' and valor = 5000000), 'Vai e vem: multa rescisoria');
+select teste.afirmar((select count(*) = 2 from public.transferencias_ia where tipo = 'troca' and jogador_nome in ('DAN ZAG 1', 'EDU ZAG 1')), 'Vai e vem: os 2 jogadores da troca');
+set role authenticated;
+select teste.como('00000000-0000-0000-0000-000000000101');
+
 -- 6. Peneira da Base: 1 por temporada, 3 cartas, escolhe 1
 select teste.esperar_erro($$select public.peneira_escolher(teste.liga('MERC24'), 0)$$, 'Abra a Peneira');
 select teste.esperar_erro($$select public.peneira_abrir(teste.liga('MERC24'), 'vip')$$, 'tipo de peneira');

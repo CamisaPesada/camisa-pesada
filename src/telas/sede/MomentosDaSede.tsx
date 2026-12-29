@@ -12,6 +12,7 @@ import {
   HeartPulse,
   Landmark,
   Link2,
+  Lock,
   OctagonX,
   Shirt,
   Smile,
@@ -265,23 +266,51 @@ export function MomentosDaRodada({ liga, clube, clubes, elenco, partidas, posica
   return null
 }
 
-/** Conquistas do tecnico (titulos de RPG, so enfeite) no cartao do clube. */
+/** Conquistas do tecnico (titulos de RPG, so enfeite) no cartao do clube. A estante abre todas (item 39):
+ *  as ganhas em dourado e as que faltam em silhueta com o que e preciso para ganhar. */
 export function ConquistasDoTecnico({ liga, clube, clubes, partidas, trofeus }: { liga: LigaResumo; clube: Clube; clubes: readonly Clube[]; partidas: readonly Partida[]; trofeus: readonly Trofeu[] }) {
   const calculadas = useMemo(() => conquistasDoTecnico(clube.id, trofeus, partidas, clubes), [clube.id, trofeus, partidas, clubes])
   const todas = useConquistas(liga.id, clube.id, calculadas)
-  if (!todas.length) return null
+  const ganhas = new Set(todas)
+  const ids = Object.keys(CONQUISTAS)
   return (
     <div className="w-full text-left" aria-label="Conquistas do técnico">
       <p className="mb-1 flex items-center gap-1 font-texto text-[12px] font-extrabold text-apagado">
-        <Award size={12} aria-hidden /> Conquistas ({todas.length}/{Object.keys(CONQUISTAS).length})
+        <Award size={12} aria-hidden /> Conquistas ({todas.length}/{ids.length})
       </p>
-      <ul className="flex flex-wrap gap-1">
-        {todas.map((id) => (
-          <li key={id} className="flex items-center gap-1 rounded border-2 border-ouro-escuro bg-ouro/20 px-1.5 py-0.5 font-texto text-[12px] font-bold" title={CONQUISTAS[id].descricao}>
-            <Award size={11} strokeWidth={3} className="text-ouro" aria-hidden /> {CONQUISTAS[id].nome}
-          </li>
-        ))}
-      </ul>
+      {todas.length > 0 && (
+        <ul className="flex flex-wrap gap-1">
+          {todas.map((id) => (
+            <li key={id} className="flex items-center gap-1 rounded border-2 border-ouro-escuro bg-ouro/20 px-1.5 py-0.5 font-texto text-[12px] font-bold" title={CONQUISTAS[id].descricao}>
+              <Award size={11} strokeWidth={3} className="text-ouro" aria-hidden /> {CONQUISTAS[id].nome}
+            </li>
+          ))}
+        </ul>
+      )}
+      <details className="mt-1">
+        <summary className="cursor-pointer font-texto text-[12px] font-extrabold text-celeste">
+          Abrir a estante{todas.length < ids.length ? ` (faltam ${ids.length - todas.length})` : ''}
+        </summary>
+        <ul className="mt-1 grid gap-1 sm:grid-cols-2">
+          {ids.map((id) => {
+            const tem = ganhas.has(id)
+            return (
+              <li
+                key={id}
+                className={`flex items-start gap-2 border-2 px-2 py-1 font-texto text-[12px] ${tem ? 'border-ouro-escuro bg-ouro/20' : 'border-dashed border-borda bg-painel-2 text-apagado'}`}
+              >
+                <span className={`mt-0.5 flex h-5 w-5 shrink-0 items-center justify-center border-2 ${tem ? 'border-ouro-escuro bg-ouro text-sombra' : 'border-borda bg-painel'}`} aria-hidden>
+                  {tem ? <Award size={12} strokeWidth={3} /> : <Lock size={11} strokeWidth={3} />}
+                </span>
+                <span className="min-w-0">
+                  <span className={`block font-extrabold ${tem ? 'text-texto' : ''}`}>{tem ? CONQUISTAS[id].nome : `${CONQUISTAS[id].nome} (falta)`}</span>
+                  <span className="block leading-tight">{CONQUISTAS[id].descricao}</span>
+                </span>
+              </li>
+            )
+          })}
+        </ul>
+      </details>
     </div>
   )
 }

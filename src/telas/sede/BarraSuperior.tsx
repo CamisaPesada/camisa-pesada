@@ -12,6 +12,7 @@ import { formatarDinheiro, formatarDinheiroCompleto } from '../../lib/formatacao
 import type { ReactNode } from 'react'
 import type { ClubeDaLiga, LigaResumo } from '../../tipos/dominio'
 import { ENTROSAMENTO } from '../../lib/temporada/entrosamento'
+import { MenuDoClube } from './MenuDoClube'
 
 interface Props {
   clube: ClubeDaLiga
@@ -104,6 +105,7 @@ export function BarraSuperior({ clube, liga, posicao, sininho }: Props) {
             {mudo ? <VolumeX size={16} strokeWidth={3} /> : <Volume2 size={16} strokeWidth={3} />}
           </button>
           <BotaoTema />
+          <MenuDoClube ligaId={liga.id} />
         </div>
       </div>
     </header>

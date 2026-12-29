@@ -33,7 +33,8 @@ test('Mercado Inicial: sala, prancheta, selecao oculta, leilao com lance automat
 
   await bia.locator('#forja-estadio').fill('Alçapão da Bia')
   await bia.getByRole('button', { name: /Assinar e continuar/ }).click()
-  await bia.getByRole('button', { name: 'Lobby' }).click()
+  await bia.getByRole('button', { name: 'Menu do clube' }).click()
+  await bia.getByRole('menuitem', { name: 'Lobby da liga' }).click()
   const largada = page.getByRole('region', { name: 'Largada do Mercado' })
   const abrir = largada.getByRole('button', { name: 'Abrir o Mercado' })
   await expect(largada.getByText(/\(na Forja\)/)).toBeVisible()

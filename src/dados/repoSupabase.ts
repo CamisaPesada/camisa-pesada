@@ -14,6 +14,7 @@ import { ritmoMercadoDaLiga } from '../lib/mercado'
 import { lerGols } from '../lib/temporada/classificacao'
 import { novaSeedAleatoria } from '../lib/prng'
 import type {
+  TipoNegocio,
   Arquetipo,
   Clube,
   DadosIdentidade,
@@ -78,9 +79,10 @@ interface LinhaTransferenciaIA {
   jogador_nome: string
   posicao: Posicao
   overall: number
-  de_id: string
+  de_id: string | null
   para_id: string
   valor: number | string
+  tipo: TipoNegocio | null
 }
 
 const TAMANHO_LOTE = 500
@@ -1116,10 +1118,10 @@ export function criarRepoSupabase(): Repositorio {
     async listarTransferenciasIA(ligaId) {
       const { data, error } = await sb
         .from('transferencias_ia')
-        .select('id, temporada, rodada, jogador_id, jogador_nome, posicao, overall, de_id, para_id, valor')
+        .select('id, temporada, rodada, jogador_id, jogador_nome, posicao, overall, de_id, para_id, valor, tipo')
         .eq('liga_id', ligaId)
         .order('criado_em', { ascending: false })
-        .limit(30)
+        .limit(60)
       if (error) throw erroAmigavel(error)
       return (data as LinhaTransferenciaIA[]).map((t) => ({
         id: t.id,
@@ -1132,6 +1134,7 @@ export function criarRepoSupabase(): Repositorio {
         deId: t.de_id,
         paraId: t.para_id,
         valor: Number(t.valor),
+        tipo: t.tipo ?? 'ia',
       }))
     },
 

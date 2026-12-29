@@ -846,7 +846,7 @@ function criarRepoLocalSemTrava(): Repositorio {
     async listarTransferenciasIA(ligaId) {
       return (lerBanco().transferenciasIA ?? [])
         .filter((t) => t.ligaId === ligaId)
-        .slice(-30)
+        .slice(-60)
         .reverse()
         .map(({ ligaId: _liga, ...t }) => t)
     },

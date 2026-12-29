@@ -1451,6 +1451,10 @@ begin
   select * into v_liga from public.ligas where id = v_jog.liga_id;
   v_vendedor := v_jog.clube_id;
   update public.jogadores set clube_id = p_comprador where id = p_jogador;
+  -- Vai e vem da liga (item 33): no Mercado Inicial (status 'mercado') negocio_registrar nao anota
+  perform public.negocio_registrar(p_jogador, v_vendedor, p_comprador, p_preco,
+    case when (select dono_id from public.clubes where id = p_comprador) is null then 'venda'
+         when v_vendedor is null then 'livre' else 'compra' end);
   if p_preco > 0 then
     update public.clubes set caixa = caixa - p_preco where id = p_comprador;
     insert into public.extrato_financeiro (liga_id, clube_id, temporada, rodada, tipo, descricao, valor)
@@ -5188,6 +5192,7 @@ begin
     raise exception 'Caixa insuficiente.';
   end if;
   update public.jogadores set clube_id = v_clube.id, protegido_temporada = v_liga.temporada_atual where id = p_jogador;
+  perform public.negocio_registrar(p_jogador, v_dono.id, v_clube.id, v_multa, 'multa');
   update public.clubes set caixa = caixa - v_multa where id = v_clube.id;
   update public.clubes set caixa = caixa + v_multa where id = v_dono.id;
   insert into public.extrato_financeiro (liga_id, clube_id, temporada, rodada, tipo, descricao, valor) values
@@ -5334,6 +5339,8 @@ begin
   end if;
   update public.jogadores set clube_id = v_para.id where id = any (v_p.jogadores_oferecidos);
   update public.jogadores set clube_id = v_de.id where id = any (v_p.jogadores_pedidos);
+  perform public.negocio_registrar(x, v_de.id, v_para.id, 0, 'troca') from unnest(v_p.jogadores_oferecidos) x;
+  perform public.negocio_registrar(x, v_para.id, v_de.id, 0, 'troca') from unnest(v_p.jogadores_pedidos) x;
   if v_p.dinheiro <> 0 then
     update public.clubes set caixa = caixa - v_p.dinheiro where id = v_de.id;
     update public.clubes set caixa = caixa + v_p.dinheiro where id = v_para.id;
@@ -5901,6 +5908,7 @@ begin
     if v_leilao.lider_clube_id is not null and v_leilao.lance_atual > 0 and v_lider_caixa >= v_leilao.lance_atual then
       select nome into v_nome from public.jogadores where id = v_leilao.jogador_id;
       update public.jogadores set clube_id = v_leilao.lider_clube_id where id = v_leilao.jogador_id;
+      perform public.negocio_registrar(v_leilao.jogador_id, v_leilao.vendedor_id, v_leilao.lider_clube_id, v_leilao.lance_atual, 'divida');
       update public.clubes set caixa = caixa - v_leilao.lance_atual where id = v_leilao.lider_clube_id;
       insert into public.extrato_financeiro (liga_id, clube_id, temporada, rodada, tipo, descricao, valor)
       values (p_liga, v_leilao.lider_clube_id, v_liga.temporada_atual, p_rodada, 'compra',
@@ -5936,6 +5944,39 @@ create table if not exists public.transferencias_ia (
 );
 create index if not exists transferencias_ia_liga_idx on public.transferencias_ia (liga_id, criado_em desc);
 alter table public.transferencias_ia enable row level security;
+
+-- Vai e vem da liga (item 33 do teste dos amigos, 2026-12-29): a mesma tabela guarda tambem os negocios
+-- que envolvem um tecnico depois do Mercado Inicial. tipo: 'ia' (IA x IA, o de antes), 'livre' (tecnico
+-- contrata livre; de_id vazio), 'compra' (tecnico compra da IA), 'venda' (a IA compra do tecnico, pela
+-- venda ou pela proposta da IA), 'multa', 'troca' (valor 0) e 'divida' (Leilao da Divida).
+alter table public.transferencias_ia add column if not exists tipo text not null default 'ia';
+alter table public.transferencias_ia alter column de_id drop not null;
+alter table public.transferencias_ia drop constraint if exists transferencias_ia_tipo_valido;
+alter table public.transferencias_ia add constraint transferencias_ia_tipo_valido
+  check (tipo in ('ia', 'livre', 'compra', 'venda', 'multa', 'troca', 'divida'));
+
+-- Anota um negocio com tecnico (chamada por dentro, depois de mover o jogador). Fora do lobby e do Mercado Inicial.
+create or replace function public.negocio_registrar(p_jogador uuid, p_de uuid, p_para uuid, p_valor bigint, p_tipo text)
+returns void
+language plpgsql
+security definer
+set search_path = public
+as $$
+declare
+  v_jog public.jogadores;
+  v_liga public.ligas;
+begin
+  select * into v_jog from public.jogadores where id = p_jogador;
+  select * into v_liga from public.ligas where id = v_jog.liga_id;
+  if v_liga.id is null or v_liga.status in ('lobby', 'mercado') then
+    return;
+  end if;
+  insert into public.transferencias_ia (liga_id, temporada, rodada, jogador_id, jogador_nome, posicao, overall, de_id, para_id, valor, tipo)
+  values (v_liga.id, v_liga.temporada_atual, coalesce(v_liga.rodada_atual, 0), v_jog.id, v_jog.nome, v_jog.posicao, v_jog.overall,
+          p_de, p_para, greatest(p_valor, 0), p_tipo);
+end;
+$$;
+revoke all on function public.negocio_registrar(uuid, uuid, uuid, bigint, text) from public, anon, authenticated;
 
 -- negociosDaIA (src/lib/mercadoIA.ts): ate 3 negocios por rodada; cada clube em no maximo 1; os
 -- compradores sao sorteados pela seed (temporada, rodada e clube); o comprador tem caixa e menos de 30

@@ -5,12 +5,13 @@ import { MSG_LEILAO_DIVIDA as MSG, precoMinimoLeilaoDivida, problemaNoLanceDivid
 import type { Clube, Jogador, LancamentoExtrato, LeilaoDividaInfo, Liga } from '../tipos/dominio'
 import { contarChegada } from '../lib/temporada/entrosamento'
 import { gerarId } from './repositorio'
+import { registrarNegocio, type BaseNegociosLocal } from './negociosLocal'
 
 export interface LeilaoDividaLocal extends LeilaoDividaInfo {
   criadoEm: string
 }
 
-export interface BaseLeilaoDividaLocal {
+export interface BaseLeilaoDividaLocal extends BaseNegociosLocal {
   ligas: Liga[]
   clubes: Clube[]
   jogadores: Jogador[]
@@ -59,6 +60,7 @@ export function fecharLeiloesDividaLocal(base: BaseLeilaoDividaLocal, liga: Liga
     const jogador = base.jogadores.find((j) => j.id === l.jogadorId)
     const fim = resolverLeilaoDivida({ ...l, aberto: true }, lider?.caixa ?? 0)
     if (fim.resultado === 'vendido' && lider && jogador) {
+      registrarNegocio(base, liga, jogador, l.vendedorId, lider.id, fim.pagoPeloComprador, 'divida')
       jogador.clubeId = lider.id
       contarChegada(lider)
       lider.caixa -= fim.pagoPeloComprador

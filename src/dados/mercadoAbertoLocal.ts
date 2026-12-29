@@ -39,6 +39,7 @@ import { avisarClube, sincronizarContratos, type AvisoClube, type BaseContratosL
 import { contratoDepoisDaRenovacao, luvasDoContrato, respostaDaRenovacao } from '../lib/contratos'
 import { MSG_PROPOSTA_IA, PROPOSTAS_IA, responderContraproposta, tetoDaContraproposta, type PropostaIA, type RespostaDaContraproposta } from '../lib/propostasIA'
 import { jovensDaBaseIA } from '../lib/temporada/virada'
+import { registrarNegocio, tipoDaTransferencia, type BaseNegociosLocal } from './negociosLocal'
 
 export interface PeneiraLocal extends PeneiraDoClube {
   ligaId: string
@@ -53,7 +54,7 @@ export interface NegociacaoLocal extends NegociacaoDoJogador {
   rodada: number
 }
 
-export interface BaseMercadoAbertoLocal {
+export interface BaseMercadoAbertoLocal extends BaseNegociosLocal {
   ligas: Liga[]
   clubes: Clube[]
   jogadores: Jogador[]
@@ -106,6 +107,7 @@ function transferir(base: BaseMercadoAbertoLocal, liga: Liga, j: Jogador, compra
   const vendedor = j.clubeId ? base.clubes.find((c) => c.id === j.clubeId) : undefined
   const comprador = base.clubes.find((c) => c.id === compradorId)
   if (!comprador) return
+  registrarNegocio(base, liga, j, vendedor?.id ?? null, compradorId, preco, tipoDaTransferencia(vendedor, comprador))
   j.clubeId = compradorId
   j.rodadasLivre = 0
   contarChegada(comprador)
@@ -247,6 +249,7 @@ export function pagarMultaLocal(base: BaseMercadoAbertoLocal, jogadorId: string,
   if (!elencoContinuaCompleto(posicoesDe(base, dono.id), [j.posicao])) throw new Error(MSG.rivalFicariaIncompleto)
   const multa = valorDaMulta(j.valorMercado)
   if (multa > clube.caixa) throw new Error(MSG.semCaixa)
+  registrarNegocio(base, liga, j, dono.id, clube.id, multa, 'multa')
   j.clubeId = clube.id
   contarChegada(clube)
   j.protegidoTemporada = liga.temporadaAtual
@@ -325,8 +328,8 @@ export function responderTrocaLocal(base: BaseMercadoAbertoLocal, propostaId: st
   if (!elencoContinuaCompleto(posicoesDe(base, de.id), pos(vao), pos(vem))) throw new Error(MSG.rivalFicariaIncompleto)
   if (!elencoContinuaCompleto(posicoesDe(base, para.id), pos(vem), pos(vao))) throw new Error(MSG.elencoFicariaIncompleto)
   if ((p.dinheiro > 0 && (de.caixa < 0 || de.caixa < p.dinheiro)) || (p.dinheiro < 0 && (para.caixa < 0 || para.caixa < -p.dinheiro))) throw new Error(MSG.semCaixaTroca)
-  for (const j of vao) if (j) { j.clubeId = para.id; contarChegada(para) }
-  for (const j of vem) if (j) { j.clubeId = de.id; contarChegada(de) }
+  for (const j of vao) if (j) { registrarNegocio(base, liga, j, de.id, para.id, 0, 'troca'); j.clubeId = para.id; contarChegada(para) }
+  for (const j of vem) if (j) { registrarNegocio(base, liga, j, para.id, de.id, 0, 'troca'); j.clubeId = de.id; contarChegada(de) }
   if (p.dinheiro !== 0) {
     de.caixa -= p.dinheiro
     para.caixa += p.dinheiro
