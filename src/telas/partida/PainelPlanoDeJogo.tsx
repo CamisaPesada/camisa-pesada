@@ -168,7 +168,7 @@ export function PainelPlanoDeJogo({ tatica, treino, ajuste, aoVivo, ehPlanoA, es
             </p>
           ) : (
             <p className="flex items-start gap-1 text-apagado">
-              <Hourglass size={14} className="mt-0.5 shrink-0" /> Trocar estilo, linha, marcação, foco ou formação com a bola rolando deixa o time −{C.pontos} em tudo por {C.minutos} minutos (no intervalo, metade). Postura e cartas são de graça.
+              <Hourglass size={14} className="mt-0.5 shrink-0" /> Trocar estilo, linha, marcação, foco ou formação com a bola rolando deixa o time −{C.pontos} em tudo por {C.minutos} minutos (no intervalo é de graça). Postura e cartas são de graça.
             </p>
           )}
         </div>

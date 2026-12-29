@@ -48,7 +48,7 @@ export function AvisoDeCusto({ motor, lado }: { motor: Motor; lado: Lado }) {
     )
   return (
     <p className="flex items-start gap-1 font-texto text-[12px] text-apagado">
-      <Hourglass size={13} className="mt-0.5 shrink-0" /> Trocar plano ou formação com a bola rolando: −{C.pontos} em tudo por {C.minutos}' (no intervalo, metade).
+      <Hourglass size={13} className="mt-0.5 shrink-0" /> Trocar plano ou formação com a bola rolando: −{C.pontos} em tudo por {C.minutos}' (no intervalo é de graça).
     </p>
   )
 }

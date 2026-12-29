@@ -6,6 +6,7 @@
 // Os comandos do tecnico ficam gravados com o passo em que entraram: como o motor e deterministico
 // (Regra R2), o F5 refaz o jogo ate o mesmo ponto (Regra R3.1) sem servidor.
 import { lerTextoDaGravacao, limparGravacoesVelhas, salvarTextoDaGravacao } from '../lib/gravacaoDoJogo'
+import { replayLigado } from '../lib/transmissao/replayLigado'
 import { useCallback, useEffect, useMemo, useRef, useState, type MutableRefObject } from 'react'
 import { criarMotor, type EmCampoPublico, type Motor } from '../lib/motor/partida'
 import { comandosDoPasso, decidirPasso, passoLiberado, refazerJogo, SINCRONIA, type ComandoNaRede, type EstadoSincronia } from '../lib/motor/sincronia'
@@ -20,7 +21,7 @@ import { MOMENTOS, momentoDoRoteiro, ritmosDosMomentos, suavizarRitmo, temShowEs
 import { gritoDoComando } from '../lib/transmissao/grito'
 
 /** Multiplicador do tempo da transmissao (0 = pausado). Turbo (16x) e para quem so quer o resultado. */
-export type Velocidade = 0 | 1 | 2 | 4 | 16
+export type Velocidade = 0 | 1 | 2 | 4 | 6 | 16
 
 /** Maior pedaco de tempo de tela por quadro (aba escondida, celular lento): evita saltos. */
 const DT_MAXIMO = 0.25
@@ -729,7 +730,7 @@ export function usePartidaAoVivo(
         setConcluidas(tv.concluidas)
       } else if (acabou && !v.congelado && !repetindo) {
         // Gol nas velocidades de assistir: replay automatico (uma vez)
-        const golAgora = !golRepetido.current && v.velocidade > 0 && v.velocidade <= 2
+        const golAgora = !golRepetido.current && v.velocidade > 0 && v.velocidade <= 2 && replayLigado()
         if (golAgora) golRepetido.current = true
         if ((replayPedido.current || golAgora) && notavel.current) {
           replayPedido.current = false

@@ -48,6 +48,7 @@ import { StatsZonas } from './StatsZonas'
 import { NOME_CAMERA, type ModoCamera } from '../../lib/transmissao/cameras'
 import type { ConfigCena } from '../../lib/transmissao/cena'
 import { radarLigado, salvarRadar, type CoresRadar } from '../../lib/transmissao/radar'
+import { replayLigado, salvarReplay } from '../../lib/transmissao/replayLigado'
 
 const NOME_FASE: Record<string, string> = {
   pre_jogo: 'PRÉ-JOGO',
@@ -310,6 +311,7 @@ export function AoVivo({ times, clubes, uniformes, ctx, chave, humano, aoSair, a
   // Na duracao da liga a camera automatica segue os momentos (momentos.ts): lance quente na TV, o resto nas bolinhas
   const [cameraAuto, setCameraAuto] = useState(true)
   const [comRadar, setComRadar] = useState(radarLigado)
+  const [comReplay, setComReplay] = useState(replayLigado)
   // Jogador que o tecnico tocou no painel: fica destacado em campo por alguns segundos
   const [destaque, setDestaque] = useState<{ id: string; vez: number } | null>(null)
   useEffect(() => {
@@ -506,6 +508,7 @@ export function AoVivo({ times, clubes, uniformes, ctx, chave, humano, aoSair, a
     [1, '1x'],
     [2, '2x'],
     [4, '4x'],
+    [6, '6x'],
     [16, 'Turbo'],
   ]
 
@@ -618,6 +621,18 @@ export function AoVivo({ times, clubes, uniformes, ctx, chave, humano, aoSair, a
             }}
           >
             <Radar size={12} aria-hidden /> Radar
+          </button>
+          <button
+            type="button"
+            className="aba-pixel !px-2 !text-[12px]"
+            aria-pressed={comReplay}
+            title="Repetir o gol sozinho (nas velocidades 1x e 2x). Desligado, o botão Ver o lance de novo continua valendo"
+            onClick={() => {
+              salvarReplay(!comReplay)
+              setComReplay(!comReplay)
+            }}
+          >
+            <RotateCcw size={12} aria-hidden /> Replays
           </button>
           {jogo.temReplay && !ritmoFixo && (
             <button

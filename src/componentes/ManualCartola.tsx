@@ -414,7 +414,8 @@ export function ManualCartola() {
               chuta são os jogadores de verdade do lance, e a bola termina onde o motor decidiu (no gol, na trave, nas mãos
               do goleiro ou na arquibancada). O placar e a narração só mudam quando o lance chega na tela. Câmeras:
               Transmissão TV, Visão Tática (o campo inteiro, para ver a linha e a pressão da sua tática) e Foco na Bola.
-              No amistoso há as velocidades 1x, 2x, 4x e Turbo (para quem só quer o resultado); o gol ganha replay. No jogo
+              No amistoso há as velocidades 1x, 2x, 4x, 6x e Turbo (para quem só quer o resultado); o gol ganha replay (o botão
+              Replays liga e desliga). Na liga com ritmo livre contra a IA, o jogo contra a IA também tem essas velocidades. No jogo
               oficial vale a duração escolhida na criação da liga (contra a IA de 2 a 5 minutos, amigo contra amigo de 4 a 7):
               o relógio da TV mostra os dois tempos de 45' com acréscimos, como no futebol de verdade, e a transmissão anda no
               ritmo certo para o jogo durar isso. Contra a IA só dá para pausar; entre técnicos ninguém pausa e o jogo corre

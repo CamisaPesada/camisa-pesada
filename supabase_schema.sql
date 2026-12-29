@@ -642,7 +642,9 @@ alter table public.ligas add constraint ligas_config_valida check (
     and jsonb_typeof(config -> 'duracao' -> 'bot') = 'number'
     and jsonb_typeof(config -> 'duracao' -> 'amigos') = 'number'
     and config -> 'duracao' ->> 'bot' in ('2', '3', '4', '5')
-    and config -> 'duracao' ->> 'amigos' in ('4', '5', '6', '7')))
+    and config -> 'duracao' ->> 'amigos' in ('4', '5', '6', '7')
+    -- Ritmo livre contra a IA (item 19, 2026-12-29): opcional
+    and (not (config -> 'duracao' ? 'livreIA') or jsonb_typeof(config -> 'duracao' -> 'livreIA') = 'boolean')))
   -- Copas da Carreira (2026-12-27, ligaTemCopas): as ligas novas da Carreira nascem com "copas": true
   and (not (config ? 'copas') or jsonb_typeof(config -> 'copas') = 'boolean')
   -- Economia 2 (2026-12-29, economiaDaLiga): as ligas novas da Carreira nascem com "economia": 2

@@ -259,7 +259,7 @@ function RegrasCarreira({ formato, setFormato, orcamento, setOrcamento }: { form
 /** Duracao real dos jogos oficiais (pedido do dono em 2026-12-25): contra a IA de 2 a 5 min, entre amigos de 4 a 7. */
 function DuracaoDosJogos({ duracao, setDuracao }: { duracao: DuracaoPartida; setDuracao: (d: DuracaoPartida) => void }) {
   const faixa = (min: number, max: number) => Array.from({ length: max - min + 1 }, (_, i) => min + i)
-  const linha = (chave: keyof DuracaoPartida, titulo: string, dica: string) => (
+  const linha = (chave: 'bot' | 'amigos', titulo: string, dica: string) => (
     <div className="mb-3" role="group" aria-label={titulo}>
       <span className="block font-texto text-[14px] font-extrabold">{titulo}</span>
       <span className="mb-1 block font-texto text-[12px] text-apagado">{dica}</span>
@@ -275,7 +275,19 @@ function DuracaoDosJogos({ duracao, setDuracao }: { duracao: DuracaoPartida; set
   return (
     <>
       <span className="rotulo-pixel">Duração real de cada jogo</span>
-      {linha('bot', 'Você contra a IA', 'O jogo dura isso no relógio; só dá para pausar.')}
+      <div className="mb-3" role="group" aria-label="Ritmo contra a IA">
+        <span className="block font-texto text-[14px] font-extrabold">Ritmo contra a IA</span>
+        <span className="mb-1 block font-texto text-[12px] text-apagado">Ritmo livre: cada um acelera o próprio jogo (1x a Turbo); a rodada fecha quando todos terminam.</span>
+        <div className="grid grid-cols-2 gap-2">
+          <Opcao ativo={!duracao.livreIA} onClick={() => setDuracao({ bot: duracao.bot, amigos: duracao.amigos })}>
+            Duração da liga
+          </Opcao>
+          <Opcao ativo={duracao.livreIA === true} onClick={() => setDuracao({ ...duracao, livreIA: true })}>
+            Ritmo livre
+          </Opcao>
+        </div>
+      </div>
+      {!duracao.livreIA && linha('bot', 'Você contra a IA', 'O jogo dura isso no relógio; só dá para pausar.')}
       {linha('amigos', 'Amigo contra amigo', 'Os dois veem o jogo no mesmo ritmo, sem pausa.')}
       <p className="mb-5 font-texto text-[12px] text-apagado">O vestiário, os pênaltis e as decisões no meio do jogo não contam no tempo. O amistoso continua com as velocidades de sempre.</p>
     </>

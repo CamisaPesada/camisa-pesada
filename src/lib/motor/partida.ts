@@ -127,7 +127,8 @@ export const BALANCEAMENTO_MOTOR = {
    * reorganiza e perde `pontos` em tudo por `minutos`; trocas seguidas somam ate o `teto`. No vestiario
    * (intervalo) custa a metade; antes do apito e de graca. Postura e cartas nao custam.
    */
-  trocaDePlano: { pontos: 3, minutos: 10, teto: 6, noIntervalo: 0.5 },
+  // noIntervalo: fator do custo com o time parado no vestiario (item 16 do teste dos amigos, 2026-12-29: de graca, como antes do apito; era 0,5)
+  trocaDePlano: { pontos: 3, minutos: 10, teto: 6, noIntervalo: 0 },
   /**
    * Marcacao individual (Prancheta ao vivo). O marcado perde pontos em tudo (o marcador bom tira mais) e
    * recebe menos a bola; em troca o marcador deixa a zona dele (vale menos na defesa do setor) e cansa mais.
@@ -1657,7 +1658,7 @@ export function criarMotor(times: [TimePartida, TimePartida], ctx: ContextoParti
     }
   }
 
-  /** `vestiario`: a troca foi feita com o time parado (intervalo), custa menos. */
+  /** `vestiario`: a troca foi feita com o time parado (intervalo): de graca (B.trocaDePlano.noIntervalo). */
   const mudarTatica = (l: Lado, parcial: Partial<Tatica>, vestiario = false) => {
     const tv = t[l]
     const antiga = tv.tatica
@@ -1670,7 +1671,7 @@ export function criarMotor(times: [TimePartida, TimePartida], ctx: ContextoParti
     if ((mudouFormacao || pecasMudadas.length) && fase !== 'pre_jogo') {
       const C = B.trocaDePlano
       const custo = C.pontos * (vestiario || fase === 'intervalo' || fase === 'intervalo_prorrogacao' ? C.noIntervalo : 1)
-      ajuste[l] = { pontos: Math.min(C.teto, (ajusteAgora(l)?.pontos ?? 0) + custo), ate: minuto + C.minutos }
+      if (custo > 0) ajuste[l] = { pontos: Math.min(C.teto, (ajusteAgora(l)?.pontos ?? 0) + custo), ate: minuto + C.minutos }
     }
     for (const p of pecasMudadas) {
       mudouEm[l][p] = minuto

@@ -210,7 +210,7 @@ function JogoOficialMontado({ partida, todas, clubes, meu, jogadores, fichas, ex
       aoSair={sair}
       rotulo={montado.rotulo}
       ritmoFixo={amigos}
-      duracaoMin={amigos ? duracao.amigos : duracao.bot}
+      duracaoMin={amigos ? duracao.amigos : duracao.livreIA ? undefined : duracao.bot}
       sincronia={sincronia}
       aoTerminar={gravar}
       rodapePosJogo={rodape}

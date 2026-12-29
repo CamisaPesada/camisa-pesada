@@ -116,7 +116,7 @@ export function Vestiario({ motor, lado, comandar, aoVoltar, aoAbrirTrocas, titu
       <button type="button" className="botao-pixel azul" onClick={aoAbrirTrocas}>
         <Shirt size={14} strokeWidth={3} /> Trocas e formação ({intervaloNormal ? 'não gastam parada' : 'prorrogação'})
       </button>
-      {/* Planos A/B/C no vestiario: a barra de baixo do campo some no intervalo (no intervalo a troca custa metade) */}
+      {/* Planos A/B/C no vestiario: a barra de baixo do campo some no intervalo (no intervalo a troca e de graca) */}
       <BarraDeComando motor={motor} lado={lado} comandar={comandar} soPlanos />
       {intervaloNormal && (
         <fieldset>

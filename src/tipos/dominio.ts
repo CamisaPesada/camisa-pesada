@@ -37,6 +37,8 @@ export interface DuracaoPartida {
   bot: number
   /** Jogo entre dois tecnicos: 4 a 7. */
   amigos: number
+  /** Contra a IA em ritmo livre (item 19 do teste dos amigos, 2026-12-29): 1x, 2x, 4x, 6x e Turbo em vez da duracao da liga. */
+  livreIA?: boolean
 }
 
 export interface ConfigCopa {
