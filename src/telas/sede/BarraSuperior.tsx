@@ -1,7 +1,8 @@
 // Barra Superior Fixa da Sede: escudo, nome, divisao, posicao, caixa, moral, ?, som e Modo Noite.
 import { MarcaJogo } from '../../componentes/Marca'
 import { COR_SELO_DIVISAO, dicaDaDivisao } from '../../lib/divisoes'
-import { HelpCircle, Volume2, VolumeX } from 'lucide-react'
+import { ClipboardList, HelpCircle, Volume2, VolumeX } from 'lucide-react'
+import { navegar } from '../../lib/rota'
 import { BarraPixel } from '../../componentes/BarraPixel'
 import { BotaoTema } from '../../componentes/BotaoTema'
 import { Dica } from '../../componentes/Dica'
@@ -81,6 +82,13 @@ export function BarraSuperior({ clube, liga, posicao, sininho }: Props) {
                 <BarraPixel valor={clube.entrosamento} largura={72} />
               </span>
             </Dica>
+          )}
+          {/* Prancheta a um toque de qualquer aba (item 35 do teste dos amigos), ao lado do sininho */}
+          {clube.forjaConcluida && liga.status !== 'lobby' && (
+            <button type="button" className="botao-pixel azul !px-2 !py-1" onClick={() => navegar({ tela: 'prancheta', ligaId: liga.id })} aria-label="Prancheta Tática" title="Prancheta Tática">
+              <ClipboardList size={16} strokeWidth={3} />
+              <span className="hidden text-[13px] lg:inline">Prancheta</span>
+            </button>
           )}
           {sininho}
           <button type="button" className="botao-pixel azul !px-2 !py-1" onClick={abrirManual} aria-label="Manual do Cartola" title="Manual do Cartola">

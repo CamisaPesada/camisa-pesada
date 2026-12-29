@@ -1,6 +1,6 @@
 // Tela 3: Sede Principal do Clube (HUD Global) com 4 abas limpas.
 import { ehClubeDaLiga } from '../../lib/competicoes'
-import { ArrowLeft } from 'lucide-react'
+import { ArrowLeft, ClipboardList } from 'lucide-react'
 import { useEffect, useState } from 'react'
 import { Carregando } from '../../componentes/Carregando'
 import { PlantaoNaTela, ResenhaDaMesa } from '../../componentes/Resenha'
@@ -119,6 +119,22 @@ export function TelaSede({ ligaId, aba }: { ligaId: string; aba: AbaSede }) {
               </button>
             ))}
           </nav>
+          {/* Prancheta ao lado das abas (pedido do dono em 2026-12-29): abre a tela da Prancheta Tatica */}
+          {clube.forjaConcluida && liga.status !== 'lobby' && (
+            <div className="abas-coladas flex">
+              <button
+                type="button"
+                className="aba-pixel flex items-center gap-1"
+                onClick={() => {
+                  som.clique()
+                  navegar({ tela: 'prancheta', ligaId })
+                }}
+                title="Prancheta Tática: escalação, planos A/B/C, batedores e Auxiliar"
+              >
+                <ClipboardList size={14} strokeWidth={3} aria-hidden /> Prancheta
+              </button>
+            </div>
+          )}
         </div>
         <div className="border-4 border-sombra bg-noite-2/60 p-3 sm:p-5">
           {aba === 'time' && <AbaSedeTime clube={clube} liga={liga} clubes={clubes} elenco={elenco} livres={livres} jogadores={jogadores} fichas={fichas} partidas={partidas} rodada={rodada} souCriador={souCriador} trofeus={trofeus} online={online} />}

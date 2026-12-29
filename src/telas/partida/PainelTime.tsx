@@ -1,7 +1,8 @@
 // Painel lateral da partida: os 11 em campo (nota, energia, cartoes), postura rapida, planos A/B/C,
 // janela de substituicao / formacao (planos e cartas de grito ficam embaixo do campo, BarraDeComando).
 import { ArrowRightLeft, ClipboardList, Hourglass, Repeat } from 'lucide-react'
-import { useState } from 'react'
+import { useMemo, useState } from 'react'
+import { resumoDoJogador } from '../../lib/resumoJogador'
 import { Modal } from '../../componentes/Modal'
 import { BALANCEAMENTO_MOTOR, forcaNaVaga, type EmCampoPublico, type Motor } from '../../lib/motor/partida'
 import { NOME_POSTURA, POSTURAS } from '../../lib/motor/tatica'
@@ -159,6 +160,8 @@ export function JanelaTrocas({ motor, lado, comandar, aberta, aoFechar, avisar }
 export function PainelTime({ motor, lado, comandar, aoAbrirTrocas, avisar, emCampoVisivel, aoDestacar, somenteLeitura = false, fichas, olheiro = false, semVirada = false }: Props) {
   const [trocas, setTrocas] = useState(false)
   const [prancheta, setPrancheta] = useState(false)
+  // OVR ao lado do nome (item 36 do teste dos amigos), calculado uma vez por ficha
+  const ovrs = useMemo(() => new Map([...(fichas?.values() ?? [])].map((j) => [j.id, resumoDoJogador(j.ficha, j.posicao).ovr])), [fichas])
   const tatica = motor.tatica(lado)
   // A lista segue a transmissao (o cartao e a nota aparecem quando o lance chega neles)
   const emCampo = emCampoVisivel ?? motor.emCampo(lado)
@@ -179,6 +182,11 @@ export function PainelTime({ motor, lado, comandar, aoAbrirTrocas, avisar, emCam
           {emCampo.map((p) => (
             <li key={p.id} className={`flex items-center gap-1 font-texto text-[13px] ${p.expulso ? 'line-through opacity-60' : ''}`}>
               <span className="w-[4rem] shrink-0 text-[11px] font-extrabold text-apagado"><PosicaoComLado posicao={p.vaga.posicao} realId={p.realId} /></span>
+              {ovrs.has(p.id) && (
+                <span className="w-6 shrink-0 border border-sombra bg-ouro-vivo/30 text-center text-[10px] font-extrabold" title={`OVR ${ovrs.get(p.id)}`} aria-label={`OVR ${ovrs.get(p.id)}`}>
+                  {ovrs.get(p.id)}
+                </span>
+              )}
               {aoDestacar && !p.expulso ? (
                 <button
                   type="button"

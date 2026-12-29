@@ -2,6 +2,7 @@
 // so, em cartas, com todos os caminhos de compra (livres, clubes da IA, multa dos amigos e mundo), filtros
 // de origem e posicao, a comparacao com o titular e o "Meu time" ao lado. Negociar abre a Mesa de
 // negociacao numa janela. Regras de preco em lib/negociacao e lib/mercadoAberto (as mesmas do banco).
+import { FichaDoMercado } from './FichaDoMercado'
 import { BadgeDollarSign, Bot, Check, Eye, Globe2, HandCoins, Lock, MessagesSquare, Search, User, UserPlus } from 'lucide-react'
 import type { DeOlho } from '../../../dados/mercadoAbertoLocal'
 import { useMemo, useState, type ReactNode } from 'react'
@@ -107,6 +108,7 @@ export function BalcaoComprar({ liga, clube, jogadores, clubesPorId, emLeilao, c
   const [doClube, setDoClube] = useState<string | null>(null)
   const [mostrar, setMostrar] = useState(POR_PAGINA)
   const [mesa, setMesa] = useState<string | null>(null)
+  const [ficha, setFicha] = useState<Jogador | null>(null)
 
   const elenco = useMemo(() => jogadores.filter((j) => j.clubeId === clube.id), [jogadores, clube.id])
   const escalacao = useMemo(() => escalar(elenco, lerFormacao(lerGuardado(chaveFormacao(clube.id)))), [elenco, clube.id])
@@ -271,7 +273,7 @@ export function BalcaoComprar({ liga, clube, jogadores, clubesPorId, emLeilao, c
             <ul className="grid grid-cols-2 gap-2 md:grid-cols-3 xl:grid-cols-4" aria-label="Jogadores à venda">
               {filtradas.slice(0, mostrar).map((o) => (
                 <li key={o.j.id}>
-                  <CartaOferta o={o} clube={clube} escalacao={escalacao} enviando={enviando} aoNegociar={() => setMesa(o.j.id)} aoContratar={() => contratar(o)} deOlho={observados.has(o.j.id)} aoObservar={o.origem === 'amigo' ? () => observar(o.j.id, !observados.has(o.j.id)) : undefined} />
+                  <CartaOferta o={o} clube={clube} escalacao={escalacao} enviando={enviando} aoNegociar={() => setMesa(o.j.id)} aoContratar={() => contratar(o)} aoVerFicha={() => setFicha(o.j)} deOlho={observados.has(o.j.id)} aoObservar={o.origem === 'amigo' ? () => observar(o.j.id, !observados.has(o.j.id)) : undefined} />
                 </li>
               ))}
             </ul>
@@ -302,6 +304,7 @@ export function BalcaoComprar({ liga, clube, jogadores, clubesPorId, emLeilao, c
           }}
         />
       )}
+      <FichaDoMercado jogador={ficha} olheiro={clube.arquetipo === 'olheiro'} temporada={liga.temporadaAtual} aoFechar={() => setFicha(null)} />
     </div>
   )
 }
@@ -315,7 +318,7 @@ export function SeloOrigem({ origem, centro = false }: { origem: OrigemOferta; c
   )
 }
 
-function CartaOferta({ o, clube, escalacao, enviando, aoNegociar, aoContratar, deOlho, aoObservar }: { o: Oferta; clube: ClubeDaLiga; escalacao: Escalacao; enviando: boolean; aoNegociar: () => void; aoContratar: () => void; deOlho: boolean; aoObservar?: () => void }) {
+function CartaOferta({ o, clube, escalacao, enviando, aoNegociar, aoContratar, aoVerFicha, deOlho, aoObservar }: { o: Oferta; clube: ClubeDaLiga; escalacao: Escalacao; enviando: boolean; aoNegociar: () => void; aoContratar: () => void; aoVerFicha: () => void; deOlho: boolean; aoObservar?: () => void }) {
   const { j, dono } = o
   const ganho = textoGanho(j, escalacao)
   const visao = visaoDosTracos(clube.arquetipo === 'olheiro', false, jogosNoClubeAtual(j))
@@ -350,9 +353,9 @@ function CartaOferta({ o, clube, escalacao, enviando, aoNegociar, aoContratar, d
           <PosicaoComLado posicao={j.posicao} realId={j.realId} /> • {j.idade} anos
         </p>
       </div>
-      <p className="truncate font-texto text-[15px] font-extrabold" title={j.nome}>
+      <button type="button" className="truncate text-left font-texto text-[15px] font-extrabold underline decoration-dotted underline-offset-2 hover:text-ouro" title={`Ver a ficha de ${j.nome}`} aria-label={`Ver a ficha de ${j.nome}`} onClick={aoVerFicha}>
         {j.nome}
-      </p>
+      </button>
       <p className="flex min-h-8 items-center gap-1 font-texto text-[12px] text-apagado">
         {dono ? <EscudoPixel escudo={dono.escudo} escala={1} titulo={dono.nome} /> : <span className="inline-block h-8 w-8 shrink-0 border-2 border-dashed border-apagado" aria-hidden />}
         {/* Pedido do dono em 2026-12-28: robozinho = clube da IA, bonequinho = clube de um tecnico (sem o selo grande) */}
