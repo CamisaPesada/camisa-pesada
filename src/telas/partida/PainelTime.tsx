@@ -22,6 +22,9 @@ interface Props {
   avisar: (texto: string) => void
   /** Jogadores como a transmissao mostrou ate agora (sem o lance que ainda esta passando). */
   emCampoVisivel?: ReadonlyArray<Readonly<EmCampoPublico>>
+  /** Os 11 do rival como a transmissao mostrou (botao "Rival", item 13 do teste dos amigos). */
+  rivalVisivel?: ReadonlyArray<Readonly<EmCampoPublico>>
+  siglaRival?: string
   /** Tocar no nome destaca o jogador na transmissao. */
   aoDestacar?: (id: string) => void
   /** Jogo pela Prancheta (amigos x amigos): o tecnico so assiste; o Auxiliar Tecnico comanda. */
@@ -157,9 +160,37 @@ export function JanelaTrocas({ motor, lado, comandar, aberta, aoFechar, avisar }
   )
 }
 
-export function PainelTime({ motor, lado, comandar, aoAbrirTrocas, avisar, emCampoVisivel, aoDestacar, somenteLeitura = false, fichas, olheiro = false, semVirada = false }: Props) {
+/** Os 11 do rival (item 13): posicao, OVR, nome, gols, cartoes, nota e "cansado" (sem o numero da energia). */
+function ListaDoRival({ jogadores, ovrs }: { jogadores: ReadonlyArray<Readonly<EmCampoPublico>>; ovrs: ReadonlyMap<string, number> }) {
+  return (
+    <ul className="mt-1 space-y-0.5" aria-label="Jogadores do rival em campo">
+      {jogadores.map((p) => (
+        <li key={p.id} className={`flex items-center gap-1 font-texto text-[13px] ${p.expulso ? 'line-through opacity-60' : ''}`}>
+          <span className="w-[4rem] shrink-0 text-[11px] font-extrabold text-apagado"><PosicaoComLado posicao={p.vaga.posicao} realId={p.realId} /></span>
+          {ovrs.has(p.id) && <span className="w-6 shrink-0 border border-sombra bg-perigo/20 text-center text-[10px] font-extrabold">{ovrs.get(p.id)}</span>}
+          <span className="min-w-0 flex-1 truncate">{p.nome}</span>
+          {p.gols > 0 && <span title={`${p.gols} gol(s)`}>{'●'.repeat(Math.min(3, p.gols))}</span>}
+          {p.amarelos > 0 && !p.expulso && <span className="inline-block h-3 w-2 bg-ouro-vivo" title="Amarelo: pendurado no jogo" />}
+          {p.expulso && <span className="inline-block h-3 w-2 bg-perigo-vivo" title="Vermelho" />}
+          {!p.expulso && p.energia < ENERGIA_CANSADO_RIVAL && (
+            <span className="border border-sombra bg-ouro-vivo/40 px-1 text-[10px] font-extrabold" title="Cansado: rende menos e erra mais">
+              cansado
+            </span>
+          )}
+          <span className={`w-8 text-right ${corNota(p.nota)}`}>{p.nota.toFixed(1)}</span>
+        </li>
+      ))}
+    </ul>
+  )
+}
+
+/** Abaixo disto o rival aparece como "cansado" (a mesma faixa amarela da barra de energia). */
+const ENERGIA_CANSADO_RIVAL = 55
+
+export function PainelTime({ motor, lado, comandar, aoAbrirTrocas, avisar, emCampoVisivel, rivalVisivel, siglaRival = 'Rival', aoDestacar, somenteLeitura = false, fichas, olheiro = false, semVirada = false }: Props) {
   const [trocas, setTrocas] = useState(false)
   const [prancheta, setPrancheta] = useState(false)
+  const [verRival, setVerRival] = useState(false)
   // OVR ao lado do nome (item 36 do teste dos amigos), calculado uma vez por ficha
   const ovrs = useMemo(() => new Map([...(fichas?.values() ?? [])].map((j) => [j.id, resumoDoJogador(j.ficha, j.posicao).ovr])), [fichas])
   const tatica = motor.tatica(lado)
@@ -177,8 +208,19 @@ export function PainelTime({ motor, lado, comandar, aoAbrirTrocas, avisar, emCam
   return (
     <aside className="caixa-rpg space-y-3" aria-label="Seu time em campo">
       <div>
-        <h2 className="titulo-pixel text-[22px] text-ouro">Em campo</h2>
-        <ul className="mt-1 space-y-0.5" aria-label="Jogadores em campo">
+        <div className="flex items-center gap-2">
+          <h2 className="titulo-pixel text-[22px] text-ouro">Em campo</h2>
+          <span className="ml-auto flex gap-1" role="group" aria-label="Qual time ver">
+            <button type="button" className="aba-pixel !px-2 !py-0.5 !text-[12px]" aria-pressed={!verRival} onClick={() => setVerRival(false)}>
+              Meu time
+            </button>
+            <button type="button" className="aba-pixel !px-2 !py-0.5 !text-[12px]" aria-pressed={verRival} onClick={() => setVerRival(true)} title="Os 11 do rival: posição, nota, cartões e quem está cansado (a tática dele o auxiliar lê olhando o jogo)">
+              {siglaRival}
+            </button>
+          </span>
+        </div>
+        {verRival && <ListaDoRival jogadores={rivalVisivel ?? motor.emCampo(lado === 0 ? 1 : 0)} ovrs={ovrs} />}
+        <ul className={`mt-1 space-y-0.5 ${verRival ? 'hidden' : ''}`} aria-label="Jogadores em campo">
           {emCampo.map((p) => (
             <li key={p.id} className={`flex items-center gap-1 font-texto text-[13px] ${p.expulso ? 'line-through opacity-60' : ''}`}>
               <span className="w-[4rem] shrink-0 text-[11px] font-extrabold text-apagado"><PosicaoComLado posicao={p.vaga.posicao} realId={p.realId} /></span>
