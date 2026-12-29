@@ -68,7 +68,7 @@ export interface JogadorNoQuadro {
   energia: number
   amarelos: number
   lesionado: boolean
-  /** Grande fase (nota 7,5 ou mais ate o lance anterior). */
+  /** Grande fase (nota 8 ou mais ate o lance anterior). */
   emAlta: boolean
   /** Passou mal no churrasco (icone verde de nausea). */
   enjoado?: boolean
@@ -103,7 +103,8 @@ export interface QuadroTransmissao {
 }
 
 /** Nota a partir da qual o jogador ganha o icone de grande fase. */
-export const NOTA_GRANDE_FASE = 7.5
+// 8 desde as notas novas (item 17, 2026-12-29: media 6,7; com 7,5 um em cada 8 jogadores ganhava o icone)
+export const NOTA_GRANDE_FASE = 8
 
 /** Velocidades da bola (m/s) e duracoes das paradas (s), no ritmo 1x. */
 /** Bote e falta: o marcador corre um pouco acima do normal (arranque) e o lance espera no maximo isso. */

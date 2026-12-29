@@ -132,6 +132,9 @@ export const BALANCEAMENTO_MOTOR = {
   // noIntervaloIA: a IA que le o duelo no vestiario continua pagando a metade (com a troca de graca para ela o
   // toque 4-2-3-1 deixava de perder para alguem no teste de todos contra todos)
   trocaDePlano: { pontos: 3, minutos: 10, teto: 6, noIntervalo: 0, noIntervaloIA: 0.5 },
+  // Notas (item 17 do teste dos amigos, 2026-12-29): pelo que o jogador fez no jogo, de 4 a 10, media ~6,7.
+  // Antes a chance perdida quase nao tirava nota e o meia que jogava bem sem gol ficava perto de 6.
+  notas: { inicio: 6.55, minimo: 4, maximo: 10, defesa: 0.15, defesaPorXg: 1.2, chuteNoAlvo: 0.05, chuteFora: 0.05, chanceDesperdicada: 0.9, passeDecisivo: 0.1, duelo: 0.1, erroNaSaida: 0.12, drible: 0.08 },
   /**
    * Marcacao individual (Prancheta ao vivo). O marcado perde pontos em tudo (o marcador bom tira mais) e
    * recebe menos a bola; em troca o marcador deixa a zona dele (vale menos na defesa do setor) e cansa mais.
@@ -159,6 +162,7 @@ export const BALANCEAMENTO_MOTOR = {
 } as const
 
 const B = BALANCEAMENTO_MOTOR
+const N = B.notas
 
 /** Nome de uma peca lida do plano para a narracao ("Contra-ataque", "linha alta"...). */
 function nomeDaPecaLida(p: PecaLida, v: string): string {
@@ -462,7 +466,7 @@ export function criarMotor(times: [TimePartida, TimePartida], ctx: ContextoParti
         energia: limitar(j.energia, 0, 100),
         forma: formaDoDia(ctx.seed, j.id, j.ficha.regularidade, j.tracos.includes('irregular')),
         amarelos: 0, expulso: false, lesionado: false, saiu: false, entrouMinuto: 0, saiuMinuto: null,
-        nota: 6, gols: 0, assistencias: 0, finalizacoes: 0, defesas: 0, desarmes: 0,
+        nota: N.inicio, gols: 0, assistencias: 0, finalizacoes: 0, defesas: 0, desarmes: 0,
       }
       todos.set(j.id, p)
       return p
@@ -936,8 +940,9 @@ export function criarMotor(times: [TimePartida, TimePartida], ctx: ContextoParti
       t[outro(l)].stats.psxgSofrido += psxg
       t[outro(l)].stats.defesas++
       g.defesas++
-      g.nota += 0.3
-      atirador.nota += 0.05
+      g.nota += N.defesa + N.defesaPorXg * xg
+      atirador.nota += N.chuteNoAlvo
+      if (assist) assist.nota += N.passeDecisivo
       gravarChute(atirador, l, cabeca, 'defesa')
       evento('defesa', l, dizer('defesa', { jogador: atirador.j.nome, outro: g.j.nome }), atirador, g, pt)
       if (rng.chance(B.escanteio.aposDefesa)) escanteio(l)
@@ -955,7 +960,9 @@ export function criarMotor(times: [TimePartida, TimePartida], ctx: ContextoParti
       }
       return
     }
-    atirador.nota -= 0.05
+    // Chance clara perdida pesa: quanto maior o xG do chute para fora, mais a nota cai
+    atirador.nota -= N.chuteFora + N.chanceDesperdicada * Math.max(0, xg - 0.15)
+    if (assist) assist.nota += N.passeDecisivo
     if (rng.chance(0.07)) {
       gravarChute(atirador, l, cabeca, rngV.chance(0.3) ? 'travessao' : 'trave')
       evento('trave', l, dizer('trave', { jogador: atirador.j.nome }), atirador, null, pt)
@@ -1163,7 +1170,7 @@ export function criarMotor(times: [TimePartida, TimePartida], ctx: ContextoParti
       if (!rng.chance(chanceDuelo(ataque, aereoDef(marcador) + postura(d).defesa * 0.5, B.bolaLonga.base))) {
         marcador.desarmes++
         t[d].stats.desarmes++
-        marcador.nota += 0.04
+        marcador.nota += N.duelo
         corte(marcador)
         return
       }
@@ -1196,6 +1203,8 @@ export function criarMotor(times: [TimePartida, TimePartida], ctx: ContextoParti
       st.perdasPerigosas++
       pressao.desarmes++
       pressao.nota += 0.12
+      // Erro na saida que virou chance do rival
+      portador.nota -= N.erroNaSaida
       t[d].stats.desarmes++
       conduzir(portador, pontoAtaque(l, portador.vaga.x, Math.min(48, 100 - portador.vaga.y + 6)), pressao)
       if (falta(d, pressao, portador, 'defesa', false)) return
@@ -1248,7 +1257,7 @@ export function criarMotor(times: [TimePartida, TimePartida], ctx: ContextoParti
     st.funil.meio.acertos++
     st.corredores[corredorAtual].acertos++
     if (viaDrible) st.dribles.acertos++
-    meia.nota += 0.05
+    meia.nota += 0.05 + (viaDrible ? N.drible : 0)
     if (viaDrible) gravar({ a: 'drible', jogadorId: meia.j.id, marcadorId: bloqueador.j.id, ponto: pontoAtaque(l, meia.vaga.x, 66) })
     else conduzir(meia, pontoAtaque(l, meia.vaga.x, 64), bloqueador)
     segura(meia)
@@ -1554,7 +1563,7 @@ export function criarMotor(times: [TimePartida, TimePartida], ctx: ContextoParti
       energia: limitar(entra.energia, 0, 100),
       forma: formaDoDia(ctx.seed, entra.id, entra.ficha.regularidade, entra.tracos.includes('irregular')),
       amarelos: 0, expulso: false, lesionado: false, saiu: false, entrouMinuto: minuto, saiuMinuto: null,
-      nota: 6, gols: 0, assistencias: 0, finalizacoes: 0, defesas: 0, desarmes: 0,
+      nota: N.inicio, gols: 0, assistencias: 0, finalizacoes: 0, defesas: 0, desarmes: 0,
     }
     const idx = tv.emCampo.indexOf(sai)
     tv.emCampo.push(novo)
@@ -2270,13 +2279,13 @@ export function criarMotor(times: [TimePartida, TimePartida], ctx: ContextoParti
 
   const publico = (p: EmCampo): EmCampoPublico => ({
     id: p.j.id, nome: p.j.nome, posicao: p.j.posicao, vaga: p.vaga, energia: Math.round(p.energia), amarelos: p.amarelos,
-    expulso: p.expulso, lesionado: p.lesionado, nota: Math.round(limitar(p.nota, 3, 10) * 10) / 10, gols: p.gols, familiaridade: p.fam, realId: p.j.realId ?? null, enjoado: enjoados.has(p.j.id), ponto: pontoDe(p),
+    expulso: p.expulso, lesionado: p.lesionado, nota: Math.round(limitar(p.nota, N.minimo, N.maximo) * 10) / 10, gols: p.gols, familiaridade: p.fam, realId: p.j.realId ?? null, enjoado: enjoados.has(p.j.id), ponto: pontoDe(p),
   })
 
   const desempenho = (p: EmCampo): DesempenhoJogador => {
     const fim = p.saiuMinuto ?? (fase === 'encerrada' ? Math.max(90, minuto) : minuto)
     return {
-      id: p.j.id, nome: p.j.nome, posicao: p.j.posicao, time: p.time, nota: Math.round(limitar(p.nota, 3, 10) * 10) / 10,
+      id: p.j.id, nome: p.j.nome, posicao: p.j.posicao, time: p.time, nota: Math.round(limitar(p.nota, N.minimo, N.maximo) * 10) / 10,
       gols: p.gols, assistencias: p.assistencias, finalizacoes: p.finalizacoes, defesas: p.defesas, desarmes: p.desarmes,
       amarelos: p.amarelos, vermelho: p.expulso, lesionado: p.lesionado, minutos: Math.max(0, fim - p.entrouMinuto), energiaFinal: Math.round(p.energia),
     }

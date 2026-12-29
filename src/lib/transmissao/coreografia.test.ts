@@ -4,7 +4,7 @@ import { describe, expect, it } from 'vitest'
 import { criarMotor, type Motor } from '../motor/partida'
 import { contextoDeTeste, timeDeTeste } from '../motor/paraTestes'
 import type { Acao, Lado } from '../motor/tipos'
-import { Transmissao, type EstadoDosTimes, type InfoJogador } from './coreografia'
+import { NOTA_GRANDE_FASE, Transmissao, type EstadoDosTimes, type InfoJogador } from './coreografia'
 import { COMPRIMENTO, LARGURA, MEIO_GOL, MEIO_Z, distancia, golAtacado } from './geometria'
 
 const DT = 1 / 30
@@ -420,7 +420,7 @@ describe('transmissao: icones de status sem adiantar o lance', () => {
       for (const j of tv.quadro().jogadores) {
         const nota = antes.get(j.id)
         if (nota === undefined) continue
-        expect(j.emAlta).toBe(nota >= 7.5)
+        expect(j.emAlta).toBe(nota >= NOTA_GRANDE_FASE)
         conferidos++
       }
       assistir(tv, m.roteiro(), () => {})
