@@ -354,6 +354,8 @@ function fecharContas(base: BaseTemporadaLocal, liga: Liga, rodada: number): voi
         elenco: elenco.map((j) => ({ id: j.id, nome: j.nome, posicao: j.posicao, precoBase: j.precoBase })),
         classico: !!jogo && saoRivais((base.rivalidades ?? []).filter((x) => x.ligaId === liga.id), jogo.mandanteId, jogo.visitanteId),
         custosPreJogo,
+        economia: liga.economia,
+        ingresso: clube.ingresso,
       },
     )
     clube.caixa = r.situacao.caixa
@@ -550,7 +552,7 @@ function avancarFases(base: BaseTemporadaLocal, liga: Liga): void {
       trofeu(clubeId, NOMES_PODIO[i])
       const c = clubes.find((x) => x.id === clubeId)
       if (!c?.donoId) return
-      const valor = premiacao(d, i + 1)
+      const valor = premiacao(d, i + 1, liga.economia)
       c.caixa += valor
       ;(base.extrato ??= []).push({ id: gerarId(), clubeId, temporada: liga.temporadaAtual, rodada: null, tipo: 'premiacao', descricao: `Premiação: ${i + 1}º lugar`, valor, criadoEm: new Date().toISOString() })
     })

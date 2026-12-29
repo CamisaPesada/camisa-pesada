@@ -15,7 +15,9 @@ const ANCORAS_PRECO: ReadonlyArray<readonly [number, number]> = [
 export const OVR_MINIMO = 50
 export const OVR_MAXIMO = 95
 export const ELENCO_MINIMO = 18
-export const ORCAMENTO_PADRAO = 63_000_000
+// Item 23 do teste dos amigos (2026-12-29, pedido do dono: "regular para uma base de 54 milhoes"): ligas novas comecam
+// com $ 54M e ganham mais jogando (economia 2 em financas.ts); antes $ 63M (as ligas que ja existem nao mudam)
+export const ORCAMENTO_PADRAO = 54_000_000
 export const PERCENTUAL_SALARIO = 0.015
 export const MULTIPLICADOR_MULTA = 2.5
 export const INCREMENTO_LANCE = 500_000

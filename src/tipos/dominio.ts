@@ -128,6 +128,8 @@ export interface Liga {
   duracao?: DuracaoPartida
   /** Copas da Carreira ligadas (ligas.config.copas; ligas antigas e a Copa Relampago nao tem: ligaTemCopas). */
   copas?: boolean
+  /** Economia da liga (ligas.config.economia; economiaDaLiga em lib/financas.ts): 2 nas ligas novas, 1 (ou ausente) nas antigas. */
+  economia?: VersaoEconomia
   status: StatusLiga
   temporadaAtual: number
   rodadaAtual: number
@@ -154,7 +156,8 @@ export interface ObraClube {
   rodadasRestantes: number
 }
 
-export type PlanoEmprestimo = 'curto' | 'medio' | 'longo'
+/** 'socorro': so na economia 2 e so no vermelho (item 27 do teste dos amigos, 2026-12-29). */
+export type PlanoEmprestimo = 'curto' | 'medio' | 'longo' | 'socorro'
 
 /** Emprestimo do Banco em aberto (um por vez; regras em lib/financas). */
 export interface EmprestimoClube {
@@ -180,6 +183,12 @@ export interface LancamentoExtrato {
   valor: number
   criadoEm: string
 }
+
+/** Versao das contas da liga: 1 = ligas criadas ate 2026-12-29; 2 = ligas novas (Grupo 3 do teste dos amigos). */
+export type VersaoEconomia = 1 | 2
+
+/** Preco do ingresso escolhido na aba Estadio (item 26 do teste dos amigos; coluna clubes.ingresso). */
+export type PrecoIngresso = 'popular' | 'normal' | 'caro'
 
 export interface Clube {
   id: string
@@ -220,6 +229,8 @@ export interface Clube {
   emprestimo: EmprestimoClube | null
   /** Rodadas seguidas com o caixa negativo (a cada 3, venda forcada). */
   rodadasNoVermelho: number
+  /** Preco do ingresso nos jogos em casa (ausente = normal). */
+  ingresso?: PrecoIngresso
   moral: number
   entrosamento: number
   /** So no modo local: jogadores que chegaram desde a ultima rodada fechada (no banco: coluna chegadas_janela, que o site nao le). */

@@ -16,15 +16,7 @@ import { hashSeed, novaSeedAleatoria } from '../lib/prng'
 import { MSG_CODIGO, MSG_CRIADOR_NAO_SAI, MSG_SEM_CLUBE, MSG_SO_CRIADOR, codigoConfere, saidaDaLiga } from '../lib/saidaLiga'
 import { MAX_PATROCINIO, lerUniforme } from '../lib/uniforme'
 import { DURACAO_OBRA_RODADAS, NOME_SETOR, campeonatoEmAndamento } from '../lib/estadio/obras'
-import {
-  MSG_FINANCAS,
-  PLANO,
-  PLANOS_EMPRESTIMO,
-  custoProximaObra,
-  problemaNoEmprestimo,
-  problemaParaComecarObra,
-  simularEmprestimo,
-} from '../lib/financas'
+import { MSG_FINANCAS, PLANO, PLANOS_EMPRESTIMO, custoProximaObra, problemaNoEmprestimo, problemaParaComecarObra, simularEmprestimo, ECONOMIA_DAS_LIGAS_NOVAS, INGRESSOS, MSG_INGRESSO_INVALIDO } from '../lib/financas'
 import type { Clube, IdoloLegado, Jogador, LancamentoExtrato, Liga, LigaResumo, NovaLiga, Partida, Perfil, Rivalidade, TransferenciaIA, Trofeu } from '../tipos/dominio'
 import { darLanceDividaLocal, type LeilaoDividaLocal } from './leilaoDividaLocal'
 import { carregarBanco } from './bancoReal'
@@ -317,6 +309,8 @@ function criarRepoLocalSemTrava(): Repositorio {
         duracao: duracaoNoConfig(dados.duracao),
         // Copas da Carreira (Fases 3-5 do plano do mundo): toda liga nova da Carreira nasce com elas
         copas: dados.modo !== 'copa',
+        // Economia 2 (Grupo 3 do teste dos amigos): so nas ligas novas da Carreira
+        economia: dados.modo !== 'copa' ? ECONOMIA_DAS_LIGAS_NOVAS : undefined,
         status: 'lobby',
         temporadaAtual: 1,
         rodadaAtual: 0,
@@ -663,18 +657,27 @@ function criarRepoLocalSemTrava(): Repositorio {
     async pegarEmprestimo(clubeId, plano, valor) {
       return mudarFinancas(clubeId, (clube, liga, lancar) => {
         if (liga.modo === 'copa') throw new Error(MSG_COPA_SEM_FINANCAS)
+        if (!PLANOS_EMPRESTIMO.includes(plano) && plano !== 'socorro') throw new Error('Plano de empréstimo inválido.')
         const problema = problemaNoEmprestimo({
           temporadaEmAndamento: campeonatoEmAndamento(liga.status),
           caixa: clube.caixa,
           divisao: serieDoClube(clube.divisao),
           emprestimo: clube.emprestimo,
           valor,
+          plano,
+          economia: liga.economia,
         })
         if (problema) throw new Error(problema)
-        if (!PLANOS_EMPRESTIMO.includes(plano)) throw new Error('Plano de empréstimo inválido.')
         clube.emprestimo = simularEmprestimo(valor, plano)
         clube.caixa += valor
         lancar('emprestimo', `Empréstimo do Banco (plano ${PLANO[plano].nome})`, valor)
+      })
+    },
+    async definirIngresso(clubeId, ingresso) {
+      return mudarFinancas(clubeId, (clube, liga) => {
+        if (liga.modo === 'copa') throw new Error(MSG_COPA_SEM_FINANCAS)
+        if (!INGRESSOS.includes(ingresso)) throw new Error(MSG_INGRESSO_INVALIDO)
+        clube.ingresso = ingresso
       })
     },
     async quitarEmprestimo(clubeId) {

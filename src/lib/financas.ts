@@ -8,12 +8,37 @@ import { MINIMO_POSICAO } from './mercado'
 import { NIVEL_MAXIMO_ESTADIO, problemaNaObra, publicoMaximo, type ObraEmAndamento } from './estadio/obras'
 import { incrementoMinimoLance, salarioComArquetipo } from './arquetipos'
 import { SETORES_ESTADIO, nivelSeguro, type SetorEstadio } from './estadio/comum'
-import type { Arquetipo, Divisao, EmprestimoClube, NivelEstadio, PlanoEmprestimo, Posicao, StatusLiga } from '../tipos/dominio'
+import type { Arquetipo, Divisao, EmprestimoClube, NivelEstadio, PlanoEmprestimo, Posicao, PrecoIngresso, StatusLiga, VersaoEconomia } from '../tipos/dominio'
 
 const M = 1_000_000
 
 /** Cota de TV por rodada disputada (a Serie A recebe o dobro da B, que recebe o dobro da C). */
 export const COTA_TV_RODADA: Readonly<Record<Divisao, number>> = { C: 1 * M, B: 2 * M, A: 4 * M }
+
+// ---------------------------------------------------------------- economia 2 (ligas novas)
+// Grupo 3 do teste dos amigos (2026-12-29; o dono pediu $ 54M no comeco e "ganhar mais durante o
+// campeonato"). Medido na simulacao C -> B -> A de financas.test.ts: com $ 54M o elenco inicial fica perto
+// de OVR 63 (era 66 com $ 63M), o caixa da Serie C nunca fica negativo e o estadio maximo continua na 2a
+// temporada da Serie A em turno e returno (em turno unico chega na 4a, era na 6a). A cota sobe mais embaixo,
+// onde o dinheiro aperta, para o topo nao inflar. As ligas antigas continuam com a economia 1.
+export type { VersaoEconomia } from '../tipos/dominio'
+
+/** Ligas criadas a partir de agora (ligas.config.economia = 2). */
+export const ECONOMIA_DAS_LIGAS_NOVAS: VersaoEconomia = 2
+
+/** Economia da liga pelo config do banco (sem o campo = 1, as ligas antigas). */
+export function economiaDaLiga(config: unknown): VersaoEconomia {
+  const o = (config && typeof config === 'object' ? config : {}) as Record<string, unknown>
+  return o.economia === 2 ? 2 : 1
+}
+
+/** Cota de TV da economia 2: C +30%, B +25%, A +12,5%. */
+export const COTA_TV_RODADA_V2: Readonly<Record<Divisao, number>> = { C: 1_300_000, B: 2_500_000, A: 4_500_000 }
+
+/** Cota de TV da divisao pela economia da liga (a do jogo diurno, sem o bonus da iluminacao). */
+export function cotaDaDivisao(divisao: Divisao, economia: VersaoEconomia = 1): number {
+  return (economia === 2 ? COTA_TV_RODADA_V2 : COTA_TV_RODADA)[divisao]
+}
 
 /**
  * Sobra do clube da IA por rodada: 25% da cota de TV da divisao (o resto paga os salarios dele).
@@ -39,6 +64,30 @@ export function caixaDaIAComSobra(caixa: number, sobra: number, divisao: Divisao
 /** Bilheteria (so nos jogos em casa) = publico maximo x ocupacao x ingresso. */
 export const OCUPACAO_ESTADIO: Readonly<Record<Divisao, number>> = { C: 0.6, B: 0.7, A: 0.8 }
 export const PRECO_INGRESSO: Readonly<Record<Divisao, number>> = { C: 30, B: 50, A: 80 }
+
+/**
+ * Preco do ingresso (item 26 do teste dos amigos, 2026-12-29; numeros propostos por Claude para o dono
+ * conferir): o tecnico escolhe na aba Estadio & Caixa. Popular enche o estadio e anima o elenco (+2 de moral
+ * a cada jogo em casa, quando a rodada fecha) mas rende ~12% menos; Caro rende ~5% mais com o time bem e
+ * esvazia o estadio na fase ruim (moral abaixo de 50: so metade do publico de sempre, ~30% a menos de renda).
+ * O classico continua dobrando a bilheteria. Vale em todas as ligas (o padrao Normal e o de sempre).
+ */
+export const INGRESSOS: readonly PrecoIngresso[] = ['popular', 'normal', 'caro']
+// Fatores em % inteiros: a conta do publico e do preco sai igual no navegador e no banco (financas_bilheteria)
+export const INGRESSO: Readonly<Record<PrecoIngresso, { nome: string; precoPct: number; ocupacaoPct: number; ocupacaoNaFaseRuimPct: number; moralEmCasa: number }>> = {
+  popular: { nome: 'Popular', precoPct: 70, ocupacaoPct: 125, ocupacaoNaFaseRuimPct: 125, moralEmCasa: 2 },
+  normal: { nome: 'Normal', precoPct: 100, ocupacaoPct: 100, ocupacaoNaFaseRuimPct: 100, moralEmCasa: 0 },
+  caro: { nome: 'Caro', precoPct: 140, ocupacaoPct: 75, ocupacaoNaFaseRuimPct: 50, moralEmCasa: 0 },
+}
+/** Ocupacao da divisao em milesimos (60%, 70%, 80%). */
+const OCUPACAO_MILESIMOS: Readonly<Record<Divisao, number>> = { C: 600, B: 700, A: 800 }
+/** Abaixo desta moral o time esta em fase ruim (o ingresso caro esvazia o estadio). */
+export const MORAL_FASE_RUIM = 50
+
+export const MSG_INGRESSO_INVALIDO = 'Preço de ingresso inválido.'
+
+/** Ingresso do clube (qualquer valor estranho vale como o Normal). */
+export const ingressoDoClube = (i: unknown): PrecoIngresso => (i === 'popular' || i === 'caro' ? i : 'normal')
 
 /** Iluminacao: jogo noturno sob refletores rende +5% de cota de TV por nivel acima do 1. */
 export const BONUS_COTA_NOTURNA_POR_NIVEL = 0.05
@@ -66,10 +115,15 @@ export const PLANO: Readonly<Record<PlanoEmprestimo, { nome: string; parcelas: n
   curto: { nome: 'Curto', parcelas: 5, juros: 0.05 },
   medio: { nome: 'Médio', parcelas: 10, juros: 0.12 },
   longo: { nome: 'Longo', parcelas: 20, juros: 0.3 },
+  // Emprestimo de socorro (item 27, economia 2): so no vermelho, para fugir da venda forcada; juros maiores
+  socorro: { nome: 'Socorro', parcelas: 10, juros: 0.2 },
 }
 
-/** Limite do emprestimo = 10 rodadas de cota de TV da divisao. Um emprestimo por vez. */
+/** Limite do emprestimo = 10 rodadas de cota de TV da divisao (20 na economia 2). Um emprestimo por vez. */
 export const RODADAS_DE_COTA_NO_LIMITE = 10
+export const RODADAS_DE_COTA_NO_LIMITE_V2 = 20
+/** Socorro: o valor que tira o clube do vermelho + esta folga (em passos de $ 0,5M). */
+export const FOLGA_DO_SOCORRO = 2 * M
 export const EMPRESTIMO_MINIMO = 1 * M
 export const PASSO_EMPRESTIMO = 500_000
 
@@ -93,32 +147,61 @@ export const MSG_FINANCAS = {
   valorInvalido: 'Valor inválido para o empréstimo.',
   acimaDoLimite: 'Acima do limite do Banco para a sua divisão.',
   semDinheiroQuitar: 'Caixa insuficiente para quitar o empréstimo agora.',
+  socorroSoNoVermelho: 'O empréstimo de socorro é só para quem está no vermelho.',
+  socorroNaoExiste: 'O empréstimo de socorro só existe nas ligas novas.',
+  acimaDoSocorro: 'Acima do socorro: ele cobre o que falta para sair do vermelho + $ 2M.',
 } as const
 
 export type Emprestimo = EmprestimoClube
 
 // ---------------------------------------------------------------- receitas
 
-export function cotaTv(divisao: Divisao, noturno = false, nivelIluminacao = 1): number {
-  const base = COTA_TV_RODADA[divisao]
+export function cotaTv(divisao: Divisao, noturno = false, nivelIluminacao = 1, economia: VersaoEconomia = 1): number {
+  const base = cotaDaDivisao(divisao, economia)
   if (!noturno) return base
   const bonus = Math.max(0, nivelSeguro(nivelIluminacao) - 1) * BONUS_COTA_NOTURNA_POR_NIVEL
   return Math.round((base * (1 + bonus)) / 1_000) * 1_000
 }
 
-export function publicoPagante(divisao: Divisao, nivelArquibancada: number, obra: ObraEmAndamento | null): number {
-  return Math.round(publicoMaximo(nivelArquibancada, obra) * OCUPACAO_ESTADIO[divisao])
+/** Ingresso e moral do mandante (sem nada = ingresso Normal, que nao olha a moral). */
+export interface IngressoDoJogo {
+  ingresso?: PrecoIngresso
+  moral?: number
+}
+
+/** Ocupacao do estadio em milesimos (nunca passa de 1000 = estadio cheio). */
+export function ocupacaoDoEstadio(divisao: Divisao, i: IngressoDoJogo = {}): number {
+  const t = INGRESSO[i.ingresso ?? 'normal']
+  const fator = (i.moral ?? 70) < MORAL_FASE_RUIM ? t.ocupacaoNaFaseRuimPct : t.ocupacaoPct
+  return Math.min(1000, (OCUPACAO_MILESIMOS[divisao] * fator) / 100)
+}
+
+export function publicoPagante(divisao: Divisao, nivelArquibancada: number, obra: ObraEmAndamento | null, i: IngressoDoJogo = {}): number {
+  return Math.round((publicoMaximo(nivelArquibancada, obra) * ocupacaoDoEstadio(divisao, i)) / 1000)
+}
+
+/** Preco do ingresso em $ (o da divisao vezes o preco escolhido). */
+export function precoDoIngresso(divisao: Divisao, ingresso: PrecoIngresso = 'normal'): number {
+  return Math.round((PRECO_INGRESSO[divisao] * INGRESSO[ingresso].precoPct) / 100)
 }
 
 /** Renda de um jogo em casa (arredondada para mil, sempre inteira). */
-export function bilheteria(divisao: Divisao, nivelArquibancada: number, obra: ObraEmAndamento | null): number {
-  const renda = publicoPagante(divisao, nivelArquibancada, obra) * PRECO_INGRESSO[divisao]
+export function bilheteria(divisao: Divisao, nivelArquibancada: number, obra: ObraEmAndamento | null, i: IngressoDoJogo = {}): number {
+  const renda = publicoPagante(divisao, nivelArquibancada, obra, i) * precoDoIngresso(divisao, i.ingresso)
   return Math.round(renda / 1_000) * 1_000
 }
 
+/** Premiacao da economia 2: +25% (arredondada a $ 0,5M ou $ 1M). */
+export const PREMIACAO_V2: Readonly<Record<Divisao, readonly [number, number, number, number]>> = {
+  C: [7.5 * M, 5 * M, 2.5 * M, 2.5 * M],
+  B: [15 * M, 10 * M, 6 * M, 4 * M],
+  A: [50 * M, 30 * M, 20 * M, 12 * M],
+}
+
 /** Premio do fim da temporada pela colocacao final (so do 1o ao 4o). */
-export function premiacao(divisao: Divisao, colocacao: number): number {
-  return colocacao >= 1 && colocacao <= 4 ? PREMIACAO[divisao][colocacao - 1] : 0
+export function premiacao(divisao: Divisao, colocacao: number, economia: VersaoEconomia = 1): number {
+  const tabela = economia === 2 ? PREMIACAO_V2 : PREMIACAO
+  return colocacao >= 1 && colocacao <= 4 ? tabela[divisao][colocacao - 1] : 0
 }
 
 // ---------------------------------------------------------------- obras
@@ -164,14 +247,20 @@ export function noVermelho(caixa: number): boolean {
   return caixa < 0
 }
 
-export function limiteEmprestimo(divisao: Divisao): number {
-  return COTA_TV_RODADA[divisao] * RODADAS_DE_COTA_NO_LIMITE
+export function limiteEmprestimo(divisao: Divisao, economia: VersaoEconomia = 1): number {
+  return cotaDaDivisao(divisao, economia) * (economia === 2 ? RODADAS_DE_COTA_NO_LIMITE_V2 : RODADAS_DE_COTA_NO_LIMITE)
+}
+
+/** Socorro: cobre o que falta para sair do vermelho + $ 2M, em passos de $ 0,5M (0 = fora do vermelho). */
+export function limiteSocorro(caixa: number): number {
+  if (!noVermelho(caixa)) return 0
+  return Math.ceil((-caixa + FOLGA_DO_SOCORRO) / PASSO_EMPRESTIMO) * PASSO_EMPRESTIMO
 }
 
 /** Valores que o Banco oferece (de $ 1M ate o limite, de $ 0,5M em $ 0,5M). */
-export function valoresEmprestimo(divisao: Divisao): number[] {
+export function valoresEmprestimo(divisao: Divisao, economia: VersaoEconomia = 1): number[] {
   const valores: number[] = []
-  for (let v = EMPRESTIMO_MINIMO; v <= limiteEmprestimo(divisao); v += PASSO_EMPRESTIMO) valores.push(v)
+  for (let v = EMPRESTIMO_MINIMO; v <= limiteEmprestimo(divisao, economia); v += PASSO_EMPRESTIMO) valores.push(v)
   return valores
 }
 
@@ -190,14 +279,21 @@ export function problemaNoEmprestimo(opcoes: {
   divisao: Divisao
   emprestimo: Emprestimo | null
   valor: number
+  /** Sem plano = um dos 3 planos normais. */
+  plano?: PlanoEmprestimo
+  economia?: VersaoEconomia
 }): string | null {
+  const socorro = opcoes.plano === 'socorro'
   if (!opcoes.temporadaEmAndamento) return MSG_FINANCAS.foraDaTemporada
-  if (noVermelho(opcoes.caixa)) return MSG_FINANCAS.vermelho
+  if (socorro && opcoes.economia !== 2) return MSG_FINANCAS.socorroNaoExiste
+  if (socorro && !noVermelho(opcoes.caixa)) return MSG_FINANCAS.socorroSoNoVermelho
+  if (!socorro && noVermelho(opcoes.caixa)) return MSG_FINANCAS.vermelho
   if (opcoes.emprestimo) return MSG_FINANCAS.jaTemEmprestimo
   if (!Number.isInteger(opcoes.valor) || opcoes.valor < EMPRESTIMO_MINIMO || opcoes.valor % PASSO_EMPRESTIMO !== 0) {
     return MSG_FINANCAS.valorInvalido
   }
-  if (opcoes.valor > limiteEmprestimo(opcoes.divisao)) return MSG_FINANCAS.acimaDoLimite
+  if (socorro) return opcoes.valor > limiteSocorro(opcoes.caixa) ? MSG_FINANCAS.acimaDoSocorro : null
+  if (opcoes.valor > limiteEmprestimo(opcoes.divisao, opcoes.economia)) return MSG_FINANCAS.acimaDoLimite
   return null
 }
 
@@ -324,7 +420,7 @@ export function folhaSalarial(salarios: readonly number[], arquetipo: Arquetipo 
   return salarioComArquetipo(salarios.reduce((a, b) => a + b, 0), arquetipo)
 }
 
-export type TipoLancamento = 'cota_tv' | 'bilheteria' | 'salarios' | 'viagem' | 'ritual' | 'parcela' | 'juros' | 'venda_forcada'
+export type TipoLancamento = 'cota_tv' | 'bilheteria' | 'premiacao' | 'salarios' | 'viagem' | 'ritual' | 'parcela' | 'juros' | 'venda_forcada'
 
 export interface Lancamento {
   tipo: TipoLancamento
@@ -353,6 +449,10 @@ export interface DadosDaRodada {
   classico?: boolean
   /** Viagem e Bicho Dobrado da rodada (custosDoPreJogo), ja com o valor positivo a pagar. */
   custosPreJogo?: ReadonlyArray<{ tipo: 'viagem' | 'ritual'; descricao: string; valor: number }>
+  /** Economia da liga (sem nada = 1, as ligas antigas). */
+  economia?: VersaoEconomia
+  /** Preco do ingresso do clube nos jogos em casa (sem nada = Normal). */
+  ingresso?: PrecoIngresso
 }
 
 export interface ResultadoRodada {
@@ -381,10 +481,12 @@ export function processarRodadaFinanceira(s: SituacaoFinanceira, d: DadosDaRodad
     lancamentos.push(l)
     caixa += l.valor
   }
-  lancar({ tipo: 'cota_tv', descricao: d.noturno ? 'Cota de TV (jogo noturno)' : 'Cota de TV', valor: cotaTv(d.divisao, d.noturno, d.niveis.iluminacao) })
+  lancar({ tipo: 'cota_tv', descricao: d.noturno ? 'Cota de TV (jogo noturno)' : 'Cota de TV', valor: cotaTv(d.divisao, d.noturno, d.niveis.iluminacao, d.economia) })
   if (d.emCasa) {
-    const renda = bilheteria(d.divisao, d.niveis.arquibancada, d.obra) * (d.classico ? FATOR_BILHETERIA_CLASSICO : 1)
+    const renda = bilheteria(d.divisao, d.niveis.arquibancada, d.obra, { ingresso: d.ingresso, moral: s.moral }) * (d.classico ? FATOR_BILHETERIA_CLASSICO : 1)
     lancar({ tipo: 'bilheteria', descricao: d.classico ? 'Bilheteria (clássico)' : 'Bilheteria', valor: renda })
+    // Ingresso popular: estadio cheio anima o elenco
+    moral = Math.min(100, moral + INGRESSO[d.ingresso ?? 'normal'].moralEmCasa)
   }
   lancar({ tipo: 'salarios', descricao: 'Salários da rodada', valor: -d.folhaSalarial })
   for (const c of d.custosPreJogo ?? []) lancar({ tipo: c.tipo, descricao: c.descricao, valor: -c.valor })
@@ -430,9 +532,17 @@ export interface PrevisaoRodada {
 }
 
 /** O que entra e sai numa rodada comum, para o tecnico planejar obras e emprestimos. */
-export function previsaoDaRodada(divisao: Divisao, niveis: NivelEstadio, obra: ObraEmAndamento | null, folha: number, emprestimo: Emprestimo | null): PrevisaoRodada {
-  const cota = cotaTv(divisao)
-  const renda = bilheteria(divisao, niveis.arquibancada, obra)
+export function previsaoDaRodada(
+  divisao: Divisao,
+  niveis: NivelEstadio,
+  obra: ObraEmAndamento | null,
+  folha: number,
+  emprestimo: Emprestimo | null,
+  economia: VersaoEconomia = 1,
+  ingresso: IngressoDoJogo = {},
+): PrevisaoRodada {
+  const cota = cotaTv(divisao, false, 1, economia)
+  const renda = bilheteria(divisao, niveis.arquibancada, obra, ingresso)
   const parcela = emprestimo ? Math.min(emprestimo.parcela, emprestimo.saldo) : 0
   const saldoFora = cota - folha - parcela
   return { cota, bilheteria: renda, salarios: folha, parcela, saldoEmCasa: saldoFora + renda, saldoFora }

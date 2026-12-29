@@ -1,5 +1,6 @@
 // Implementacao oficial do repositorio sobre o Supabase (Free Tier).
 // Conversao snake_case <-> camelCase acontece SOMENTE aqui (Regra R5.3).
+import { ECONOMIA_DAS_LIGAS_NOVAS, economiaDaLiga, ingressoDoClube } from '../lib/financas'
 import type { ResultadoProposta } from '../lib/negociacao'
 import type { PropostaIA } from '../lib/propostasIA'
 import type { AvisoClube } from './contratosLocal'
@@ -33,6 +34,7 @@ import type {
   Partida,
   Perfil,
   PlanoEmprestimo,
+  PrecoIngresso,
   Posicao,
   ReceitaEscudo,
   ResultadoParaGravar,
@@ -146,6 +148,7 @@ interface LinhaClube {
   obra_setor?: keyof NivelEstadio | null
   obra_rodadas_restantes?: number | null
   rodadas_no_vermelho?: number | null
+  ingresso?: PrecoIngresso | string | null
   prancheta?: unknown
   emprestimo_plano?: PlanoEmprestimo | null
   emprestimo_valor?: number | string | null
@@ -200,6 +203,7 @@ function ligaDoBanco(l: LinhaLiga): LigaResumo {
     ...lerModoDaLiga(l.config),
     duracao: lerDuracao(l.config),
     copas: ligaTemCopas(l.config),
+    economia: economiaDaLiga(l.config),
     status: l.status,
     temporadaAtual: l.temporada_atual,
     rodadaAtual: l.rodada_atual,
@@ -267,6 +271,7 @@ function clubeDoBanco(c: LinhaClube): Clube {
         }
       : null,
     rodadasNoVermelho: c.rodadas_no_vermelho ?? 0,
+    ingresso: ingressoDoClube(c.ingresso),
     prancheta: c.prancheta ?? null,
   }
 }
@@ -648,7 +653,7 @@ export function criarRepoSupabase(): Repositorio {
             formato: dados.formato,
             orcamento_inicial: dados.orcamentoInicial,
             seed,
-            config: { ...(dados.modo === 'copa' && dados.copa ? { modo: 'copa', copa: dados.copa } : { modo: 'carreira', copas: true }), duracao: duracaoNoConfig(dados.duracao) },
+            config: { ...(dados.modo === 'copa' && dados.copa ? { modo: 'copa', copa: dados.copa } : { modo: 'carreira', copas: true, economia: ECONOMIA_DAS_LIGAS_NOVAS }), duracao: duracaoNoConfig(dados.duracao) },
           })
           .select('*')
           .single()
@@ -777,6 +782,12 @@ export function criarRepoSupabase(): Repositorio {
 
     async pegarEmprestimo(clubeId, plano, valor) {
       const { data, error } = await sb.rpc('pegar_emprestimo', { p_clube: clubeId, p_plano: plano, p_valor: valor })
+      if (error) throw erroAmigavel(error)
+      return clubeDoBanco(data as LinhaClube)
+    },
+
+    async definirIngresso(clubeId, ingresso) {
+      const { data, error } = await sb.rpc('definir_ingresso', { p_clube: clubeId, p_ingresso: ingresso })
       if (error) throw erroAmigavel(error)
       return clubeDoBanco(data as LinhaClube)
     },

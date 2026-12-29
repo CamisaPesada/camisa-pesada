@@ -511,3 +511,22 @@ export const DINHEIRO_DAS_COPAS: Readonly<Record<CompeticaoCopa, { cota: number;
   REC: { cota: 2_000_000, campeao: 6_000_000, vice: 2_000_000, semifinal: 0 },
   MUN: { cota: 4_000_000, campeao: 40_000_000, vice: 15_000_000, semifinal: 6_000_000 },
 }
+
+/**
+ * Premio por chegar a fase (item 25 do teste dos amigos, economia 2: so nas ligas novas; como a CBF faz): pago
+ * ao clube de tecnico na rodada em que ele joga a fase. Copa do Brasil: 2a fase $ 0,5M, oitavas 1M, quartas 2M
+ * (a semifinal 4M, o vice 8M e o campeao 20M ja eram pagos no fim); Libertadores o dobro; Sul-Americana igual a
+ * Copa do Brasil. Recopa e Mundial nao tem fases para premiar.
+ */
+export const PREMIO_DE_FASE_V2: Readonly<Partial<Record<CompeticaoCopa, Readonly<Partial<Record<FasePartida, number>>>>>> = {
+  CB: { dezesseis_avos: 500_000, oitavas: 1_000_000, quartas: 2_000_000 },
+  LIB: { oitavas: 2_000_000, quartas: 4_000_000 },
+  SUL: { oitavas: 1_000_000, quartas: 2_000_000 },
+}
+
+/** "a 2ª fase", "as oitavas", "as quartas" (texto do extrato: "Premiação: chegou às oitavas da Copa do Brasil"). */
+export const NOME_DA_FASE_PREMIADA: Readonly<Partial<Record<FasePartida, string>>> = {
+  dezesseis_avos: 'à 2ª fase',
+  oitavas: 'às oitavas',
+  quartas: 'às quartas',
+}

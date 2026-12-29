@@ -510,7 +510,8 @@ alter table public.clubes add column if not exists escudo_receita jsonb;
 drop function if exists public.salvar_identidade_clube(uuid, text, text, text, text, double precision, double precision, integer, text, text, jsonb, jsonb);
 -- 2026-12-16: Marco 3, Mercado Inicial. Orcamento padrao (era $ 70M; $ 63M desde 2026-12-21, decisao do dono) e prazo da
 -- rodada de selecao pelo relogio do banco (5 minutos).
-alter table public.ligas alter column orcamento_inicial set default 63000000;
+-- Ligas novas: $ 54M desde 2026-12-29 (item 23 do teste dos amigos, economia 2; ORCAMENTO_PADRAO)
+alter table public.ligas alter column orcamento_inicial set default 54000000;
 alter table public.mercado_rodadas add column if not exists termina_em timestamptz;
 alter table public.clubes add column if not exists encerrou_compras boolean not null default false;
 -- 2026-12-16: Mercado v2 (pedido do dono). Sala do Mercado (rodada 1 em 'espera' ate todos ficarem
@@ -541,9 +542,14 @@ alter table public.clubes add constraint clubes_obra_valida check (
   (obra_setor is null and obra_rodadas_restantes = 0)
   or (obra_setor in ('arquibancada', 'gramado', 'ct', 'iluminacao') and obra_rodadas_restantes between 1 and 2));
 alter table public.clubes drop constraint if exists clubes_emprestimo_valido;
+-- 'socorro' (2026-12-29, item 27): so na economia 2 e so no vermelho (pegar_emprestimo)
 alter table public.clubes add constraint clubes_emprestimo_valido check (
   (emprestimo_plano is null and emprestimo_saldo = 0 and emprestimo_parcelas_restantes = 0)
-  or (emprestimo_plano in ('curto', 'medio', 'longo') and emprestimo_saldo > 0 and emprestimo_parcelas_restantes > 0));
+  or (emprestimo_plano in ('curto', 'medio', 'longo', 'socorro') and emprestimo_saldo > 0 and emprestimo_parcelas_restantes > 0));
+-- Preco do ingresso nos jogos em casa (2026-12-29, item 26; INGRESSO em financas.ts): popular, normal ou caro
+alter table public.clubes add column if not exists ingresso text not null default 'normal';
+alter table public.clubes drop constraint if exists clubes_ingresso_valido;
+alter table public.clubes add constraint clubes_ingresso_valido check (ingresso in ('popular', 'normal', 'caro'));
 alter table public.clubes drop constraint if exists clubes_vermelho_valido;
 alter table public.clubes add constraint clubes_vermelho_valido check (rodadas_no_vermelho >= 0);
 alter table public.extrato_financeiro drop constraint if exists extrato_tipo_valido;
@@ -638,7 +644,9 @@ alter table public.ligas add constraint ligas_config_valida check (
     and config -> 'duracao' ->> 'bot' in ('2', '3', '4', '5')
     and config -> 'duracao' ->> 'amigos' in ('4', '5', '6', '7')))
   -- Copas da Carreira (2026-12-27, ligaTemCopas): as ligas novas da Carreira nascem com "copas": true
-  and (not (config ? 'copas') or jsonb_typeof(config -> 'copas') = 'boolean'));
+  and (not (config ? 'copas') or jsonb_typeof(config -> 'copas') = 'boolean')
+  -- Economia 2 (2026-12-29, economiaDaLiga): as ligas novas da Carreira nascem com "economia": 2
+  and (not (config ? 'economia') or config -> 'economia' in ('1'::jsonb, '2'::jsonb)));
 alter table public.partidas drop constraint if exists partidas_fase_valida;
 alter table public.partidas add constraint partidas_fase_valida check (fase in ('pontos_corridos', 'segunda_fase', 'semifinal', 'final',
   'grupos', 'oitavas', 'quartas', 'semifinal_unica', 'final_unica')) not valid;
@@ -2233,18 +2241,39 @@ $$;
 --    aberto ate a rodada seguinte; o que passar dos 75% tambem vai para o endividado). Sem lances,
 --    o jogador fica livre no mercado. Sem ninguem para vender, a moral cai 5 por rodada.
 -- ---------------------------------------------------------------------
-create or replace function public.financas_cota(p_divisao text, p_noturno boolean, p_iluminacao integer)
+-- Economia da liga (economiaDaLiga em financas.ts): 2 nas ligas novas da Carreira (config.economia), 1 nas antigas
+create or replace function public.liga_economia(p_liga public.ligas)
+returns integer
+language sql
+immutable
+set search_path = public
+as $$
+  select case when p_liga.config -> 'economia' = '2'::jsonb then 2 else 1 end;
+$$;
+
+-- Cota de TV (cotaTv): economia 2 = C 1,3M, B 2,5M, A 4,5M (item 23 do teste dos amigos, 2026-12-29)
+drop function if exists public.financas_cota(text, boolean, integer);
+create or replace function public.financas_cota(p_divisao text, p_noturno boolean, p_iluminacao integer, p_economia integer default 1)
 returns bigint
 language sql
 immutable
 as $$
+  with b as (
+    select (case when p_economia = 2 then (case p_divisao when 'A' then 4500000 when 'B' then 2500000 else 1300000 end)
+                 else (case p_divisao when 'A' then 4000000 when 'B' then 2000000 else 1000000 end) end)::bigint as v
+  )
   select case when p_noturno
-    then round((case p_divisao when 'A' then 4000000 when 'B' then 2000000 else 1000000 end)
-               * (1 + greatest(0, least(5, p_iluminacao) - 1) * 0.05) / 1000.0)::bigint * 1000
-    else (case p_divisao when 'A' then 4000000 when 'B' then 2000000 else 1000000 end)::bigint end
+    then round(v * (1 + greatest(0, least(5, p_iluminacao) - 1) * 0.05) / 1000.0)::bigint * 1000
+    else v end
+  from b
 $$;
 
-create or replace function public.financas_bilheteria(p_divisao text, p_arquibancada integer, p_obra_arquibancada boolean)
+-- Bilheteria (bilheteria em financas.ts): publico = capacidade x ocupacao da divisao x fator do ingresso
+-- (popular 125%, normal 100%, caro 75%, caro na fase ruim, moral abaixo de 50, 50%; nunca acima do estadio
+-- cheio), preco = ingresso da divisao x 70% / 100% / 140%. Contas em milesimos e % inteiros, como no TS.
+drop function if exists public.financas_bilheteria(text, integer, boolean);
+create or replace function public.financas_bilheteria(p_divisao text, p_arquibancada integer, p_obra_arquibancada boolean,
+                                                      p_ingresso text default 'normal', p_moral integer default 70)
 returns bigint
 language sql
 immutable
@@ -2253,10 +2282,18 @@ as $$
     select (array[4000, 9000, 18000, 32000, 50000])[greatest(1, least(5, p_arquibancada))]::numeric as c
   ), pub as (
     select case when p_obra_arquibancada then round(c * 0.75) else c end as p from cap
+  ), oc as (
+    select least(1000, (case p_divisao when 'A' then 800 when 'B' then 700 else 600 end)
+                 * (case coalesce(p_ingresso, 'normal')
+                      when 'popular' then 125
+                      when 'caro' then case when coalesce(p_moral, 70) < 50 then 50 else 75 end
+                      else 100 end) / 100.0) as m
+  ), preco as (
+    select round((case p_divisao when 'A' then 80 when 'B' then 50 else 30 end)
+                 * (case coalesce(p_ingresso, 'normal') when 'popular' then 70 when 'caro' then 140 else 100 end) / 100.0) as v
   )
-  select round(round(p * (case p_divisao when 'A' then 0.8 when 'B' then 0.7 else 0.6 end))
-               * (case p_divisao when 'A' then 80 when 'B' then 50 else 30 end) / 1000.0)::bigint * 1000
-  from pub
+  select round(round(p * m / 1000.0) * v / 1000.0)::bigint * 1000
+  from pub, oc, preco
 $$;
 
 create or replace function public.financas_custo_obra(p_setor text, p_nivel_destino integer)
@@ -2372,24 +2409,39 @@ begin
   if v_liga.status not in ('temporada', 'mata_mata') then
     raise exception 'O Banco só abre com a temporada em andamento (nunca antes nem durante o Mercado Inicial).';
   end if;
-  if v_clube.caixa < 0 then
+  if p_plano is null or p_plano not in ('curto', 'medio', 'longo', 'socorro') then
+    raise exception 'Plano de empréstimo inválido.';
+  end if;
+  -- Socorro (item 27, economia 2): so no vermelho, ate o que falta para sair dele + $ 2M (limiteSocorro)
+  if p_plano = 'socorro' and public.liga_economia(v_liga) <> 2 then
+    raise exception 'O empréstimo de socorro só existe nas ligas novas.';
+  end if;
+  if p_plano = 'socorro' and v_clube.caixa >= 0 then
+    raise exception 'O empréstimo de socorro é só para quem está no vermelho.';
+  end if;
+  if p_plano <> 'socorro' and v_clube.caixa < 0 then
     raise exception 'Caixa no vermelho: sem compras, obras ou empréstimo até sair do vermelho.';
   end if;
   if v_clube.emprestimo_plano is not null then
     raise exception 'Já existe um empréstimo em aberto: é um por vez.';
   end if;
-  if p_plano is null or p_plano not in ('curto', 'medio', 'longo') then
-    raise exception 'Plano de empréstimo inválido.';
-  end if;
   if p_valor is null or p_valor < 1000000 or p_valor % 500000 <> 0 then
     raise exception 'Valor inválido para o empréstimo.';
   end if;
-  v_limite := public.financas_cota(v_clube.divisao, false, 1) * 10;
-  if p_valor > v_limite then
-    raise exception 'Acima do limite do Banco para a sua divisão.';
+  if p_plano = 'socorro' then
+    if p_valor > ceil((-v_clube.caixa + 2000000) / 500000.0)::bigint * 500000 then
+      raise exception 'Acima do socorro: ele cobre o que falta para sair do vermelho + $ 2M.';
+    end if;
+  else
+    -- Limite: 10 cotas de TV (20 na economia 2)
+    v_limite := public.financas_cota(v_clube.divisao, false, 1, public.liga_economia(v_liga))
+                * case when public.liga_economia(v_liga) = 2 then 20 else 10 end;
+    if p_valor > v_limite then
+      raise exception 'Acima do limite do Banco para a sua divisão.';
+    end if;
   end if;
-  v_parcelas := case p_plano when 'curto' then 5 when 'medio' then 10 else 20 end;
-  v_juros := case p_plano when 'curto' then 0.05 when 'medio' then 0.12 else 0.30 end;
+  v_parcelas := case p_plano when 'curto' then 5 when 'medio' then 10 when 'socorro' then 10 else 20 end;
+  v_juros := case p_plano when 'curto' then 0.05 when 'medio' then 0.12 when 'socorro' then 0.20 else 0.30 end;
   v_total := round(p_valor * (1 + v_juros) / 50000.0)::bigint * 50000;
   v_parcela := ceil(v_total::numeric / v_parcelas / 1000.0)::bigint * 1000;
   update public.clubes set
@@ -2399,10 +2451,44 @@ begin
   where id = p_clube returning * into v_clube;
   insert into public.extrato_financeiro (liga_id, clube_id, temporada, rodada, tipo, descricao, valor)
   values (v_liga.id, p_clube, v_liga.temporada_atual, v_liga.rodada_atual, 'emprestimo',
-          'Empréstimo do Banco (plano ' || case p_plano when 'curto' then 'Curto' when 'medio' then 'Médio' else 'Longo' end || ')', p_valor);
+          'Empréstimo do Banco (plano ' || case p_plano when 'curto' then 'Curto' when 'medio' then 'Médio' when 'socorro' then 'Socorro' else 'Longo' end || ')', p_valor);
   return v_clube;
 end;
 $$;
+
+-- Preco do ingresso nos jogos em casa (item 26 do teste dos amigos; definirIngresso no modo local). Vale nas
+-- contas da proxima rodada fechada (processar_financas_rodada). Nao existe na Copa Relampago (sem financas).
+create or replace function public.definir_ingresso(p_clube uuid, p_ingresso text)
+returns public.clubes
+language plpgsql
+security definer
+set search_path = public
+as $$
+declare
+  v_uid uuid := auth.uid();
+  v_clube public.clubes;
+  v_liga public.ligas;
+begin
+  select * into v_clube from public.clubes where id = p_clube for update;
+  if v_uid is null or v_clube.id is null then
+    raise exception 'Clube não encontrado.';
+  end if;
+  if v_clube.dono_id is distinct from v_uid then
+    raise exception 'Só o técnico do clube escolhe o preço do ingresso.';
+  end if;
+  select * into v_liga from public.ligas where id = v_clube.liga_id;
+  if coalesce(v_liga.config ->> 'modo', 'carreira') = 'copa' then
+    raise exception 'Na Copa Relâmpago não tem obra nem Banco: o dinheiro é só do leilão.';
+  end if;
+  if p_ingresso is null or p_ingresso not in ('popular', 'normal', 'caro') then
+    raise exception 'Preço de ingresso inválido.';
+  end if;
+  update public.clubes set ingresso = p_ingresso where id = p_clube returning * into v_clube;
+  return v_clube;
+end;
+$$;
+revoke all on function public.definir_ingresso(uuid, text) from public, anon;
+grant execute on function public.definir_ingresso(uuid, text) to authenticated;
 
 -- Quita o emprestimo antes do prazo: paga so o saldo que falta.
 create or replace function public.quitar_emprestimo(p_clube uuid)
@@ -2499,14 +2585,15 @@ begin
       and (mandante_id = v_clube.id or visitante_id = v_clube.id)
     limit 1;
     -- + cota de TV
-    v_valor := public.financas_cota(v_clube.divisao, coalesce(v_partida.noturno, false), v_clube.estadio_iluminacao);
+    v_valor := public.financas_cota(v_clube.divisao, coalesce(v_partida.noturno, false), v_clube.estadio_iluminacao, public.liga_economia(v_liga));
     v_caixa := v_caixa + v_valor;
     insert into public.extrato_financeiro (liga_id, clube_id, temporada, rodada, tipo, descricao, valor)
     values (p_liga, v_clube.id, v_liga.temporada_atual, p_rodada, 'cota_tv',
             case when coalesce(v_partida.noturno, false) then 'Cota de TV (jogo noturno)' else 'Cota de TV' end, v_valor);
     -- + bilheteria (so em casa)
     if v_partida.mandante_id = v_clube.id then
-      v_valor := public.financas_bilheteria(v_clube.divisao, v_clube.estadio_arquibancada, v_clube.obra_setor = 'arquibancada');
+      v_valor := public.financas_bilheteria(v_clube.divisao, v_clube.estadio_arquibancada, v_clube.obra_setor = 'arquibancada',
+                                            v_clube.ingresso, v_clube.moral);
       -- Marco 6: classico (rivalidade) dobra a bilheteria
       if public.sao_rivais(p_liga, v_partida.mandante_id, v_partida.visitante_id) then
         v_valor := v_valor * 2;
@@ -2536,7 +2623,7 @@ begin
     end if;
     -- - parcela do emprestimo (a ultima e o saldo)
     if v_clube.emprestimo_plano is not null then
-      v_total_parcelas := case v_clube.emprestimo_plano when 'curto' then 5 when 'medio' then 10 else 20 end;
+      v_total_parcelas := case v_clube.emprestimo_plano when 'curto' then 5 when 'medio' then 10 when 'socorro' then 10 else 20 end;
       v_numero := v_total_parcelas - v_clube.emprestimo_parcelas_restantes + 1;
       v_valor := case when v_clube.emprestimo_parcelas_restantes <= 1 then v_clube.emprestimo_saldo
                       else least(v_clube.emprestimo_parcela, v_clube.emprestimo_saldo) end;
@@ -2557,6 +2644,10 @@ begin
     -- Vermelho: juros de atraso e venda forcada a cada 3 rodadas seguidas
     v_vermelho := 0;
     v_moral := v_clube.moral;
+    -- Ingresso popular: estadio cheio anima o elenco (+2 de moral a cada jogo em casa; INGRESSO.popular)
+    if v_partida.mandante_id = v_clube.id and v_clube.ingresso = 'popular' then
+      v_moral := least(100, v_moral + 2);
+    end if;
     if v_caixa < 0 then
       v_valor := ceil(-v_caixa * 0.03 / 1000.0)::bigint * 1000;
       v_caixa := v_caixa - v_valor;
@@ -2683,10 +2774,15 @@ begin
   if v_clube.id is null or p_colocacao not between 1 and 4 then
     return 0;
   end if;
-  v_premio := (case v_clube.divisao
+  -- Economia 2 (PREMIACAO_V2, ligas novas): +25%
+  v_premio := case when public.liga_economia(v_liga) = 2 then (case v_clube.divisao
+    when 'A' then array[50000000, 30000000, 20000000, 12000000]
+    when 'B' then array[15000000, 10000000, 6000000, 4000000]
+    else array[7500000, 5000000, 2500000, 2500000] end)[p_colocacao]
+  else (case v_clube.divisao
     when 'A' then array[40000000, 25000000, 15000000, 10000000]
     when 'B' then array[12000000, 8000000, 5000000, 3000000]
-    else array[6000000, 4000000, 2000000, 2000000] end)[p_colocacao];
+    else array[6000000, 4000000, 2000000, 2000000] end)[p_colocacao] end;
   update public.clubes set caixa = caixa + v_premio where id = p_clube;
   insert into public.extrato_financeiro (liga_id, clube_id, temporada, rodada, tipo, descricao, valor)
   values (v_liga.id, p_clube, v_liga.temporada_atual, null, 'premiacao', 'Premiação: ' || p_colocacao || 'º lugar', v_premio);
@@ -5483,11 +5579,16 @@ declare
   v_prep public.partida_preparos;
   v_km integer;
   v_t text;
+  v_copa text;
+  v_paga boolean;
 begin
   select * into v_p from public.partidas where id = p_partida;
   if v_p.id is null then
     return;
   end if;
+  v_copa := v_p.divisao;
+  -- Copa do Brasil na economia 2 (item 24): a organizacao paga o voo comercial do visitante (custoViagemComAjuda)
+  v_paga := v_copa = 'CB' and public.liga_economia((select l from public.ligas l where l.id = v_p.liga_id)) = 2;
   select * into v_prep from public.partida_preparos where partida_id = p_partida and clube_id = p_clube;
   -- Na copa vale a divisao do proprio clube (divisaoDasContas; o estrangeiro conta como Serie A)
   if v_p.divisao not in ('A', 'B', 'C') then
@@ -5501,9 +5602,14 @@ begin
       v_t := coalesce(v_prep.transporte, 'comercial');
       tipo := 'viagem';
       descricao := 'Viagem: ' || case v_t when 'onibus' then 'Ônibus interestadual' when 'fretado' then 'Voo fretado' else 'Voo comercial' end
-        || ' (' || v_km || ' km)';
+        || ' (' || v_km || ' km' || case when v_paga then '; a organização paga o voo comercial' else '' end || ')';
       valor := public.pre_jogo_custo_viagem(v_t, v_km, v_p.divisao);
-      return next;
+      if v_paga then
+        valor := greatest(0, valor - public.pre_jogo_custo_viagem('comercial', v_km, v_p.divisao));
+      end if;
+      if valor > 0 then
+        return next;
+      end if;
     end if;
   end if;
   if v_prep.ritual = 'bicho_dobrado' then
@@ -6749,6 +6855,20 @@ as $$
     else array[4000000, 40000000, 15000000, 6000000] end)[array_position(array['cota', 'campeao', 'vice', 'semifinal'], p_item)]::bigint;
 $$;
 
+-- Premio por chegar a fase (PREMIO_DE_FASE_V2, item 25 do teste dos amigos; so na economia 2)
+create or replace function public.copas_premio_fase(p_copa text, p_fase text, p_economia integer)
+returns bigint
+language sql
+immutable
+set search_path = public
+as $$
+  select case when p_economia <> 2 then 0 else coalesce(case p_copa
+    when 'CB' then case p_fase when 'dezesseis_avos' then 500000 when 'oitavas' then 1000000 when 'quartas' then 2000000 end
+    when 'LIB' then case p_fase when 'oitavas' then 2000000 when 'quartas' then 4000000 end
+    when 'SUL' then case p_fase when 'oitavas' then 1000000 when 'quartas' then 2000000 end
+  end, 0) end::bigint;
+$$;
+
 create or replace function public.copas_nome(p_copa text)
 returns text
 language sql
@@ -6827,6 +6947,9 @@ declare
   v_valor bigint;
   v_custo record;
   v_div text;
+  v_eco integer := public.liga_economia(p_liga);
+  v_mand public.clubes;
+  v_renda bigint;
 begin
   update public.clubes c set caixa = least(c.caixa + public.copas_dinheiro(p.divisao, 'cota') / 4,
                                            case c.divisao when 'A' then 120000000 when 'B' then 60000000 else 30000000 end)
@@ -6848,8 +6971,32 @@ begin
     v_caixa := v_caixa + v_valor;
     insert into public.extrato_financeiro (liga_id, clube_id, temporada, rodada, tipo, descricao, valor)
     values (p_liga.id, v_clube.id, p_liga.temporada_atual, p_rodada, 'cota_tv', 'Cota ' || public.copas_nome(v_partida.divisao), v_valor);
-    if v_partida.mandante_id = v_clube.id and v_partida.fase <> 'final_unica' and v_partida.divisao <> 'MUN' then
-      v_valor := public.financas_bilheteria(v_div, v_clube.estadio_arquibancada, v_clube.obra_setor = 'arquibancada');
+    -- Economia 2: premio por chegar a fase (premioDeFase)
+    v_valor := public.copas_premio_fase(v_partida.divisao, v_partida.fase, v_eco);
+    if v_valor > 0 then
+      v_caixa := v_caixa + v_valor;
+      insert into public.extrato_financeiro (liga_id, clube_id, temporada, rodada, tipo, descricao, valor)
+      values (p_liga.id, v_clube.id, p_liga.temporada_atual, p_rodada, 'premiacao',
+              'Premiação: chegou ' || case v_partida.fase when 'dezesseis_avos' then 'à 2ª fase' when 'oitavas' then 'às oitavas' else 'às quartas' end
+              || ' ' || public.copas_nome(v_partida.divisao), v_valor);
+    end if;
+    if v_partida.fase <> 'final_unica' and v_partida.divisao <> 'MUN' and v_eco = 2 and v_partida.divisao = 'CB' then
+      -- Copa do Brasil na economia 2: a renda pelo estadio do mandante, 70% para ele e 30% para o visitante
+      select * into v_mand from public.clubes where id = v_partida.mandante_id;
+      v_renda := public.financas_bilheteria(case when v_mand.divisao in ('A', 'B', 'C') then v_mand.divisao else 'A' end,
+                                            v_mand.estadio_arquibancada, v_mand.obra_setor = 'arquibancada', v_mand.ingresso, v_mand.moral)
+                 * case when public.sao_rivais(p_liga.id, v_partida.mandante_id, v_partida.visitante_id) then 2 else 1 end;
+      v_valor := case when v_partida.mandante_id = v_clube.id then round(v_renda * 0.7 / 1000.0)::bigint * 1000
+                      else v_renda - round(v_renda * 0.7 / 1000.0)::bigint * 1000 end;
+      if v_valor > 0 then
+        v_caixa := v_caixa + v_valor;
+        insert into public.extrato_financeiro (liga_id, clube_id, temporada, rodada, tipo, descricao, valor)
+        values (p_liga.id, v_clube.id, p_liga.temporada_atual, p_rodada, 'bilheteria',
+                case when public.sao_rivais(p_liga.id, v_partida.mandante_id, v_partida.visitante_id) then 'Bilheteria (clássico)' else 'Bilheteria' end
+                || case when v_partida.mandante_id = v_clube.id then ' (70%)' else ' do mandante (30%)' end, v_valor);
+      end if;
+    elsif v_partida.mandante_id = v_clube.id and v_partida.fase <> 'final_unica' and v_partida.divisao <> 'MUN' then
+      v_valor := public.financas_bilheteria(v_div, v_clube.estadio_arquibancada, v_clube.obra_setor = 'arquibancada', v_clube.ingresso, v_clube.moral);
       if public.sao_rivais(p_liga.id, v_partida.mandante_id, v_partida.visitante_id) then
         v_valor := v_valor * 2;
       end if;
@@ -7553,8 +7700,8 @@ revoke all on function public.lance_leilao_divida(uuid, uuid, bigint) from publi
 grant execute on function public.lance_leilao_divida(uuid, uuid, bigint) to authenticated;
 revoke all on function public.processar_financas_rodada(uuid, integer) from public, anon, authenticated;
 revoke all on function public.financas_premiar(uuid, integer) from public, anon, authenticated;
-revoke all on function public.financas_cota(text, boolean, integer) from public, anon, authenticated;
-revoke all on function public.financas_bilheteria(text, integer, boolean) from public, anon, authenticated;
+revoke all on function public.financas_cota(text, boolean, integer, integer) from public, anon, authenticated;
+revoke all on function public.financas_bilheteria(text, integer, boolean, text, integer) from public, anon, authenticated;
 revoke all on function public.financas_custo_obra(text, integer) from public, anon, authenticated;
 revoke all on function public.financas_nivel(public.clubes, text) from public, anon, authenticated;
 -- Temporada (Marco 5c): o navegador grava o jogo, a prancheta e fecha a rodada; o calendario e interno
