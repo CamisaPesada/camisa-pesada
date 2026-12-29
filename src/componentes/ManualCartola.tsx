@@ -420,7 +420,8 @@ export function ManualCartola() {
               o relógio da TV mostra os dois tempos de 45' com acréscimos, como no futebol de verdade, e a transmissão anda no
               ritmo certo para o jogo durar isso. Contra a IA só dá para pausar; entre técnicos ninguém pausa e o jogo corre
               no mesmo ritmo para os dois. O vestiário, os pênaltis e as pausas não contam no tempo. O estádio, o gramado,
-              a luz e o clima são os do mandante. Abrir Substituir/Formação pausa o jogo.
+              a luz e o clima são os do mandante. No 2º tempo os times trocam de lado, como no futebol de verdade, e um letreiro
+              avisa para que lado o seu time ataca. Abrir Substituir/Formação pausa o jogo.
             </Topico>
             <Topico titulo="Suas ordens em campo">
               Mudou a postura, a formação ou usou uma carta? O seu técnico grita a ordem na beira do campo e o time já

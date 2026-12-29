@@ -49,6 +49,7 @@ import { NOME_CAMERA, type ModoCamera } from '../../lib/transmissao/cameras'
 import type { ConfigCena } from '../../lib/transmissao/cena'
 import { radarLigado, salvarRadar, type CoresRadar } from '../../lib/transmissao/radar'
 import { replayLigado, salvarReplay } from '../../lib/transmissao/replayLigado'
+import { sentidoNaTela } from '../../lib/transmissao/ladoDoCampo'
 
 const NOME_FASE: Record<string, string> = {
   pre_jogo: 'PRÉ-JOGO',
@@ -513,6 +514,11 @@ export function AoVivo({ times, clubes, uniformes, ctx, chave, humano, aoSair, a
   ]
 
   const penalti = pendencia?.tipo === 'penalti' && !revelando ? pendencia : null
+  // Troca de lado (item 12): letreiro nos primeiros minutos do 2o tempo (e do 2o tempo da prorrogacao)
+  const letreiroDoLado =
+    (estado.fase === 'segundo_tempo' && estado.minuto <= 49) || (estado.fase === 'prorrogacao_2' && estado.minuto <= 109)
+      ? { rotulo: estado.fase === 'segundo_tempo' ? '2º TEMPO' : '2º TEMPO DA PRORROGAÇÃO', sentido: sentidoNaTela(humano, true) }
+      : null
   // O radar some no penalti e quando a visibilidade cai (fumaca, apagao)
   const radarNaTela = coresRadar !== null && !(penalti || revelacaoVisivel || fumacaNaTela || efeitoNaTela?.escuro)
   // A ordem dos batedores e pedida antes da 1a cobranca (cada cobranca ja espera o tecnico)
@@ -657,6 +663,15 @@ export function AoVivo({ times, clubes, uniformes, ctx, chave, humano, aoSair, a
               <div className="pointer-events-none absolute inset-0 flex flex-col items-center justify-center bg-black/25">
                 <p className="titulo-pixel entrar-pixel text-[64px] leading-none text-ouro-vivo drop-shadow-[4px_4px_0_#000] sm:text-[96px]">GOOOOL!</p>
                 <p className="bg-sombra px-2 font-texto text-[16px] font-extrabold text-white">{gol.texto}</p>
+              </div>
+            )}
+            {letreiroDoLado && !gol && !penalti && !emReplay && (
+              <div className="pointer-events-none absolute inset-x-0 top-[18%] flex justify-center" role="status">
+                <p className="entrar-pixel flex items-center gap-2 border-4 border-sombra bg-sombra/85 px-3 py-1 font-texto text-[15px] font-extrabold text-white shadow-[4px_4px_0_#000] sm:text-[18px]">
+                  <span className="titulo-pixel text-[22px] leading-none text-ouro-vivo sm:text-[28px]">{letreiroDoLado.rotulo}</span>
+                  o seu time ataca para a <span className="text-ouro-vivo">{letreiroDoLado.sentido}</span>
+                  <span aria-hidden className="titulo-pixel text-[24px] leading-none text-ouro-vivo">{letreiroDoLado.sentido === 'ESQUERDA' ? '◀' : '▶'}</span>
+                </p>
               </div>
             )}
             {titulo && !gol && !penalti && <TituloEventoNaTela key={`${eventoDoTitulo?.minuto}-${titulo.titulo}`} titulo={titulo} aoLadoDoRadar={radarNaTela} />}

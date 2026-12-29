@@ -7,6 +7,7 @@
 // (Regra R2), o F5 refaz o jogo ate o mesmo ponto (Regra R3.1) sem servidor.
 import { lerTextoDaGravacao, limparGravacoesVelhas, salvarTextoDaGravacao } from '../lib/gravacaoDoJogo'
 import { replayLigado } from '../lib/transmissao/replayLigado'
+import { espelharQuadro, ladosTrocados } from '../lib/transmissao/ladoDoCampo'
 import { useCallback, useEffect, useMemo, useRef, useState, type MutableRefObject } from 'react'
 import { criarMotor, type EmCampoPublico, type Motor } from '../lib/motor/partida'
 import { comandosDoPasso, decidirPasso, passoLiberado, refazerJogo, SINCRONIA, type ComandoNaRede, type EstadoSincronia } from '../lib/motor/sincronia'
@@ -43,6 +44,8 @@ interface Lance {
   inicio: number
   /** O replay termina quando essa quantidade de acoes ja passou (null = o roteiro todo). */
   ate: number | null
+  /** Lados trocados na tela quando o lance passou ao vivo (o replay de um lance do 1o tempo nao espelha). */
+  trocado?: boolean
 }
 
 /** Lance notavel ainda passando na tela: vira replay quando a animacao chega no fim. */
@@ -232,6 +235,8 @@ export function usePartidaAoVivo(
   const [emReplay, setEmReplay] = useState(false)
   // Replay: o ultimo lance que vale rever (gol, trave, defesa) e para onde voltar depois dele
   const notavel = useRef<Lance | null>(null)
+  /** Lados trocados na tela agora (2o tempo); no fim do jogo fica como estava, para a imagem nao pular. */
+  const trocadoNaTela = useRef(false)
   const pendente = useRef<LancePendente | null>(null)
   const retorno = useRef<Lance | null>(null)
   const replayPedido = useRef(false)
@@ -715,6 +720,7 @@ export function usePartidaAoVivo(
           estado: p.estado,
           inicio: marco?.indice ?? 0,
           ate: p.alvo !== null ? Math.min(p.roteiro.length, p.alvo + 1) : null,
+          trocado: trocadoNaTela.current,
         }
         pendente.current = null
         setTemReplay(true)
@@ -745,7 +751,11 @@ export function usePartidaAoVivo(
       const q = tv.quadro()
       // Posicao media de cada um (Stats ao Vivo): so o jogo de verdade, sem o replay
       if (retorno.current === null && !parado) posicoes.somar(q, real * ritmo)
-      desenhoRef.current?.(q, parado ? 0 : real)
+      // Troca de lado no 2o tempo (item 12): so a imagem espelha; o radar das Stats soma o quadro sem espelho
+      const faseAgora = m.estado().fase
+      if (faseAgora !== 'encerrada') trocadoNaTela.current = ladosTrocados(faseAgora)
+      const espelhar = repetindo ? notavel.current?.trocado === true : trocadoNaTela.current
+      desenhoRef.current?.(espelhar ? espelharQuadro(q) : q, parado ? 0 : real)
       // Fim da animacao: joga o proximo passo, se nada segura o jogo
       if (acabou && !parado && !v.bloqueado && retorno.current === null && !m.terminou() && !v.pararEm(m)) v.avancar()
       id = requestAnimationFrame(quadro)

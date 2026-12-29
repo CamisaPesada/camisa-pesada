@@ -98,6 +98,8 @@ export interface QuadroTransmissao {
    * progresso de 0 a 1 da parada. A camada do evento anima o show por ele, no ritmo do jogo.
    */
   especial?: { motivo: 'festa' | 'apagao' | 'caramelo'; progresso: number }
+  /** Lados trocados na tela (2o tempo; `espelharQuadro` em ladoDoCampo.ts): o mandante ataca para a esquerda. */
+  trocado?: boolean
 }
 
 /** Nota a partir da qual o jogador ganha o icone de grande fase. */

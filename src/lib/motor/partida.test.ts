@@ -200,6 +200,29 @@ describe('calibracao (300 jogos por cenario)', { timeout: 60_000 }, () => {
     expect(energiaA).toBeLessThan(energiaB)
   })
 
+  it('gasto de energia por tatica aparece no fim do jogo (item 15): Retranca poupa, Tudo ou Nada com Pressao Alta esgota', () => {
+    // Energia media dos titulares de linha no apito, contra o mesmo rival equilibrado, nos mesmos jogos
+    const media = (tatica: Partial<Tatica>) => {
+      const a = time('AAA', 65, { tatica })
+      let soma = 0
+      let n = 0
+      for (let i = 0; i < 120; i++) {
+        const r = simularPartida([a, time('BBB', 65)], contextoDeTeste(4100 + i))
+        for (const j of a.titulares) if (j.posicao !== 'GOL' && r.energias[j.id] !== undefined) {
+          soma += r.energias[j.id]
+          n++
+        }
+      }
+      return soma / n
+    }
+    const normal = media({})
+    const retranca = media({ postura: 'retranca' })
+    const tudo = media({ postura: 'tudo_ou_nada', marcacao: 'pressao_alta' })
+    const resumo = `retranca ${retranca.toFixed(1)} • normal ${normal.toFixed(1)} • tudo ou nada + pressao ${tudo.toFixed(1)}`
+    expect(retranca - normal, resumo).toBeGreaterThan(3)
+    expect(normal - tudo, resumo).toBeGreaterThan(12)
+  })
+
   it('moral alta rende mais que moral baixa', () => {
     const m = serie(time('AAA', 65, { moral: 90 }), time('BBB', 65, { moral: 50 }), N, { bonusMandante: 0 })
     expect(m.vitoriasA).toBeGreaterThan(m.vitoriasB)

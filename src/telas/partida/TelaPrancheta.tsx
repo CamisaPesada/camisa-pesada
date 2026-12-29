@@ -3,6 +3,7 @@
 // e as regras do Auxiliar Tecnico. Clique em dois jogadores, ou arraste um ate o outro, para trocar
 // (no campinho ou nas listas); titular por reserva abre a comparacao "Sai x Entra" antes de valer.
 import { MarcaJogo } from '../../componentes/Marca'
+import { LinhaDoGasto } from './LinhaDoGasto'
 import { ArrowLeft, BatteryLow, CheckCircle2, Cross, Play, RotateCcw, ShieldAlert, Sparkles, Swords, UserCog } from 'lucide-react'
 import { useMemo, useState } from 'react'
 import { Carregando } from '../../componentes/Carregando'
@@ -489,6 +490,7 @@ function Conteudo({ clube, elencoBase, avisos, semVirada, rival = null, ligaId }
               Seu time: passe {perfil.passe} • velocidade {perfil.velocidade} • jogo aéreo {perfil.aereo} • resistência {perfil.resistencia}
             </p>
             <ul className="mt-2 space-y-1 font-texto text-[14px]">
+              <LinhaDoGasto gasto={leitura.energia} />
               {leitura.fortes.map((f) => (
                 <li key={f}>✔ {f}</li>
               ))}

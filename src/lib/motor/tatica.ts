@@ -88,16 +88,18 @@ export const TATICA_PADRAO: Tatica = {
 export const EFEITOS_TATICA = {
   postura: {
     // quedaNoFim: a partir dos 70' a concentracao cai e a defesa perde estes pontos (revisao de 2026-12-25)
-    retranca: { ataque: -14, defesa: 9, cansaco: 0.85, risco: 0.85, quedaNoFim: 5 },
+    // cansaco (item 15 do teste dos amigos, 2026-12-29): a diferenca abriu (Retranca 0,85 -> 0,80, Tudo ou Nada
+    // 1,18 -> 1,30, Pressao Alta 1,15 -> 1,25) para o gasto aparecer no fim do jogo e na rodada seguinte
+    retranca: { ataque: -14, defesa: 9, cansaco: 0.8, risco: 0.85, quedaNoFim: 5 },
     defensivo: { ataque: -6, defesa: 6, cansaco: 0.93, risco: 0.92, quedaNoFim: 0 },
     equilibrado: { ataque: 0, defesa: 0, cansaco: 1, risco: 1, quedaNoFim: 0 },
     ofensivo: { ataque: 6, defesa: -6, cansaco: 1.07, risco: 1.15, quedaNoFim: 0 },
-    tudo_ou_nada: { ataque: 13, defesa: -13, cansaco: 1.18, risco: 1.35, quedaNoFim: 0 },
+    tudo_ou_nada: { ataque: 13, defesa: -13, cansaco: 1.3, risco: 1.35, quedaNoFim: 0 },
   },
   marcacao: {
     leve: { pressao: -7, faltas: 0.7, cansaco: 0.9, roubo: -6 },
     normal: { pressao: 0, faltas: 1, cansaco: 1, roubo: 0 },
-    pressao_alta: { pressao: 12, faltas: 1.3, cansaco: 1.15, roubo: 3 },
+    pressao_alta: { pressao: 12, faltas: 1.3, cansaco: 1.25, roubo: 3 },
   },
   linha: {
     // saidaPropria: o time da Linha Baixa sai la de tras (progressao e contra-ataque proprios)
@@ -171,7 +173,7 @@ export function vantagemNoConfronto(ataque: Tatica, defesa: Tatica, antigo = fal
  * Leitura do duelo tatico: o que o MEU plano ganha e perde contra o plano do rival (mesma tabela do
  * motor). Usado na Prancheta ao vivo, onde o tecnico ve a tatica do rival.
  */
-export function lerConfronto(meu: Tatica, rival: Tatica, ocultas: readonly PecaLida[] = [], antigo = false): LeituraTatica & { saldo: number } {
+export function lerConfronto(meu: Tatica, rival: Tatica, ocultas: readonly PecaLida[] = [], antigo = false): Omit<LeituraTatica, 'energia'> & { saldo: number } {
   const fortes: string[] = []
   const riscos: string[] = []
   let saldo = 0
@@ -247,6 +249,26 @@ export function posturaVizinha(p: Postura, passo: -1 | 1): Postura {
 export interface LeituraTatica {
   fortes: string[]
   riscos: string[]
+  energia: GastoDeEnergia
+}
+
+/** Quanto o plano cansa o time (postura x marcacao), para a linha "Gasto de energia" da Leitura do plano. */
+export interface GastoDeEnergia {
+  nivel: 'BAIXO' | 'NORMAL' | 'ALTO' | 'MUITO ALTO'
+  /** Cansaco por minuto em relacao ao plano equilibrado (1 = normal). */
+  fator: number
+}
+
+export function gastoDeEnergia(t: Pick<Tatica, 'postura' | 'marcacao'>): GastoDeEnergia {
+  const fator = Math.round(EFEITOS_TATICA.postura[t.postura].cansaco * EFEITOS_TATICA.marcacao[t.marcacao].cansaco * 100) / 100
+  const nivel = fator < 0.9 ? 'BAIXO' : fator <= 1.05 ? 'NORMAL' : fator <= 1.3 ? 'ALTO' : 'MUITO ALTO'
+  return { nivel, fator }
+}
+
+/** "Gasto de energia: ALTO (+25% de cansaço no jogo)". */
+export function textoDoGasto(g: GastoDeEnergia): string {
+  const pct = Math.round((g.fator - 1) * 100)
+  return `Gasto de energia: ${g.nivel} (${pct === 0 ? 'cansaço normal' : `${pct > 0 ? '+' : '−'}${Math.abs(pct)}% de cansaço no jogo`})`
 }
 
 /**
@@ -284,5 +306,5 @@ export function lerPlano(t: Tatica, elenco: { passe: number; velocidade: number;
   if (t.postura === 'tudo_ou_nada') riscos.push('Tudo ou Nada deixa a defesa exposta e cansa muito.')
   if (t.postura === 'retranca') fortes.push('Retranca: difícil de furar, mas o ataque some.')
   if (fortes.length === 0) fortes.push('Plano equilibrado, sem pontos fracos claros.')
-  return { fortes, riscos }
+  return { fortes, riscos, energia: gastoDeEnergia(t) }
 }

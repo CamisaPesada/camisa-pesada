@@ -826,7 +826,8 @@ export class CenaTransmissao {
     // Assistentes: cada um na sua metade, na linha do penultimo defensor (ou da bola, se passou dela)
     for (const [i, as] of this.assistentes.entries()) {
       const metadeDireita = i === 0
-      const defensores = q.jogadores.filter((j) => !j.goleiro && j.time === (metadeDireita ? 1 : 0)).map((j) => j.x)
+      // Quem defende a metade direita: o visitante no 1o tempo, o mandante com os lados trocados (2o tempo)
+      const defensores = q.jogadores.filter((j) => !j.goleiro && j.time === ((metadeDireita !== (q.trocado === true)) ? 1 : 0)).map((j) => j.x)
       const linhaDef = defensores.length ? (metadeDireita ? Math.max(...defensores) : Math.min(...defensores)) : MEIO_X
       const alvo = metadeDireita ? limitar(Math.max(linhaDef, q.bola.x), MEIO_X, COMPRIMENTO) : limitar(Math.min(linhaDef, q.bola.x), 0, MEIO_X)
       const passo = alvo - as.x
