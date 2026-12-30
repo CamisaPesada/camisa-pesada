@@ -80,6 +80,8 @@ export interface TimePartida {
   /** 11 titulares na ordem das vagas da formacao do plano 1. */
   titulares: JogadorPartida[]
   reservas: JogadorPartida[]
+  /** Ordem dos 11 nas vagas dos planos B e C (indice = plano); sem o campo, a arrumacao automatica de sempre. */
+  vagasDosPlanos?: readonly (readonly string[] | null)[]
   batedores: Batedores
   auxiliar: Auxiliar
   controle: 'humano' | 'ia'

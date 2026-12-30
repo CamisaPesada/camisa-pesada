@@ -27,6 +27,10 @@ export interface Prancheta {
   planos: [Tatica, Tatica, Tatica]
   /** Ids dos 11 titulares na ordem das vagas do plano A (null = escalacao automatica). */
   titulares: string[] | null
+  /** Planos B e C (pedido do dono em 2026-12-30): os mesmos 11 na ordem das vagas da formacao do plano (null = arrumacao automatica). */
+  vagasDosPlanos?: (string[] | null)[]
+  /** Os relacionados no banco, escolhidos pelo tecnico (null = automatico). */
+  banco?: string[] | null
   batedores: Batedores
   auxiliar: Auxiliar
 }
@@ -61,9 +65,16 @@ export function lerPrancheta(valor: unknown): Prancheta {
     return [{ minuto: numero(x.minuto, 1, 89, 60), condicao, plano: numero(x.plano, 0, PLANOS_NA_PRANCHETA - 1, 1) }]
   })
   const titulares = Array.isArray(o.titulares) && o.titulares.length === 11 && o.titulares.every((id) => texto(id)) ? (o.titulares as string[]) : null
+  const listaDeIds = (x: unknown, max: number): string[] | null =>
+    Array.isArray(x) && x.length > 0 && x.length <= max && x.every((id) => texto(id)) && new Set(x).size === x.length ? (x as string[]) : null
+  const vp = Array.isArray(o.vagasDosPlanos) ? o.vagasDosPlanos : null
+  const vagasDosPlanos = vp ? [null, listaDeIds(vp[1], 11), listaDeIds(vp[2], 11)] : null
+  const banco = listaDeIds(o.banco, 9)
   return {
     planos: [0, 1, 2].map((i) => (planos[i] ? lerTatica(planos[i]) : PRANCHETA_PADRAO.planos[i])) as Prancheta['planos'],
     titulares: titulares && new Set(titulares).size === 11 ? titulares : null,
+    ...(vagasDosPlanos && (vagasDosPlanos[1] || vagasDosPlanos[2]) ? { vagasDosPlanos } : {}),
+    ...(banco ? { banco } : {}),
     batedores: { capitao: texto(b.capitao), penalti: texto(b.penalti), falta: texto(b.falta), escanteio: texto(b.escanteio) },
     auxiliar: {
       substituirCansados: typeof a.substituirCansados === 'boolean' ? a.substituirCansados : AUXILIAR_PADRAO.substituirCansados,
@@ -184,7 +195,16 @@ export function titularesDaPrancheta(elenco: readonly JogadorDisponivel[], pranc
   const reservas = [...resto.titulares, ...resto.reservas]
   const gol = reservas.find((j) => j.posicao === 'GOL')
   const banco = gol ? [gol, ...reservas.filter((j) => j !== gol)] : reservas
-  return { titulares: escalados, reservas: banco.slice(0, 9) }
+  return { titulares: escalados, reservas: bancoEscolhido(prancheta, banco) }
+}
+
+/** O banco de 9: primeiro os escolhidos pelo tecnico que estao disponiveis, depois o automatico. */
+function bancoEscolhido<T extends { id: string }>(prancheta: Prancheta, automatico: readonly T[]): T[] {
+  if (!prancheta.banco) return automatico.slice(0, 9)
+  const porId = new Map(automatico.map((j) => [j.id, j]))
+  const escolhidos = prancheta.banco.map((id) => porId.get(id)).filter((j): j is T => j !== undefined)
+  const resto = automatico.filter((j) => !escolhidos.includes(j))
+  return [...escolhidos, ...resto].slice(0, 9)
 }
 
 /**
@@ -273,6 +293,7 @@ export function montarTime(clube: Clube, elenco: readonly JogadorPartida[], opco
     planos,
     titulares,
     reservas,
+    ...(opcoes.prancheta?.vagasDosPlanos ? { vagasDosPlanos: opcoes.prancheta.vagasDosPlanos } : {}),
     batedores: opcoes.prancheta?.batedores ?? PRANCHETA_PADRAO.batedores,
     auxiliar: opcoes.prancheta?.auxiliar ?? AUXILIAR_PADRAO,
     controle: opcoes.controle,
