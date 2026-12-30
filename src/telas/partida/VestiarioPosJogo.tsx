@@ -1,3 +1,4 @@
+import { emOrdemDeCampo } from '../../lib/prancheta'
 // Fase B (Vestiario aos 45') e Fase C (Pos-jogo com o Craque do Jogo) da Tela 6.
 import { ArrowLeft, ChevronRight, Play, RotateCcw, Shirt, Trophy } from 'lucide-react'
 import { CanvasPixel } from '../../componentes/CanvasPixel'
@@ -48,7 +49,7 @@ function falaDoEurico(saldo: number): string {
 }
 
 export function Vestiario({ motor, lado, comandar, aoVoltar, aoAbrirTrocas, titulo, uniforme, capitaoId }: PropsVestiario) {
-  const emCampo = motor.emCampo(lado).filter((p) => !p.expulso)
+  const emCampo = emOrdemDeCampo(motor.emCampo(lado).filter((p) => !p.expulso))
   const cansados = emCampo.filter((p) => p.energia < 60 && p.vaga.posicao !== 'GOL')
   const amarelados = emCampo.filter((p) => p.amarelos > 0)
   const estado = motor.estado()

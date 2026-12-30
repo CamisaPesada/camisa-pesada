@@ -1,3 +1,4 @@
+import { emOrdemDeCampo } from '../../lib/prancheta'
 // Prancheta ao vivo: uma prancheta temporaria, valida so neste jogo (a da Sede nao muda). Abre com o
 // jogo pausado: no Campinho o tecnico arrasta jogadores e confirma as mudancas; na Lista clica em dois
 // para trocar ou substituir; na Marcacao escolhe a marcacao individual. Formacao, as 5 instrucoes com o
@@ -52,7 +53,7 @@ export function PranchetaAoVivo({ motor, lado, fichas, comandar, avisar, aberta,
   const [selecionado, setSelecionado] = useState<string | null>(null)
   const [retorno, setRetorno] = useState<{ texto: string; erro: boolean } | null>(null)
   const tatica = motor.tatica(lado)
-  const emCampo = motor.emCampo(lado).filter((p) => !p.expulso)
+  const emCampo = emOrdemDeCampo(motor.emCampo(lado).filter((p) => !p.expulso))
   const banco = motor.banco(lado)
   const batedores = motor.batedores(lado)
   const linhasCampo: LinhaElenco[] = emCampo.flatMap((p) => {

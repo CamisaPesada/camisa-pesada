@@ -1,3 +1,4 @@
+import { emOrdemDeCampo } from '../../lib/prancheta'
 // Painel lateral da partida: os 11 em campo (nota, energia, cartoes), postura rapida, planos A/B/C,
 // janela de substituicao / formacao (planos e cartas de grito ficam embaixo do campo, BarraDeComando).
 import { ArrowRightLeft, ClipboardList, Hourglass, Repeat } from 'lucide-react'
@@ -57,7 +58,7 @@ export function JanelaTrocas({ motor, lado, comandar, aberta, aoFechar, avisar }
   const treino = motor.treino(lado)
   const [sai, setSai] = useState<string | null>(null)
   const [entra, setEntra] = useState<string | null>(null)
-  const emCampo = motor.emCampo(lado).filter((p) => !p.expulso)
+  const emCampo = emOrdemDeCampo(motor.emCampo(lado).filter((p) => !p.expulso))
   const banco = motor.banco(lado)
   const vagaSai = emCampo.find((p) => p.id === sai)?.vaga.posicao
   const confirmar = () => {
@@ -164,7 +165,7 @@ export function JanelaTrocas({ motor, lado, comandar, aberta, aoFechar, avisar }
 function ListaDoRival({ jogadores, ovrs }: { jogadores: ReadonlyArray<Readonly<EmCampoPublico>>; ovrs: ReadonlyMap<string, number> }) {
   return (
     <ul className="mt-1 space-y-0.5" aria-label="Jogadores do rival em campo">
-      {jogadores.map((p) => (
+      {emOrdemDeCampo(jogadores).map((p) => (
         <li key={p.id} className={`flex items-center gap-1 font-texto text-[13px] ${p.expulso ? 'line-through opacity-60' : ''}`}>
           <span className="w-[4rem] shrink-0 text-[11px] font-extrabold text-apagado"><PosicaoComLado posicao={p.vaga.posicao} realId={p.realId} /></span>
           {ovrs.has(p.id) && <span className="w-6 shrink-0 border border-sombra bg-perigo/20 text-center text-[10px] font-extrabold">{ovrs.get(p.id)}</span>}
@@ -195,7 +196,7 @@ export function PainelTime({ motor, lado, comandar, aoAbrirTrocas, avisar, emCam
   const ovrs = useMemo(() => new Map([...(fichas?.values() ?? [])].map((j) => [j.id, resumoDoJogador(j.ficha, j.posicao).ovr])), [fichas])
   const tatica = motor.tatica(lado)
   // A lista segue a transmissao (o cartao e a nota aparecem quando o lance chega neles)
-  const emCampo = emCampoVisivel ?? motor.emCampo(lado)
+  const emCampo = emOrdemDeCampo(emCampoVisivel ?? motor.emCampo(lado))
   const fase = motor.estado().fase
   const abrir = (v: boolean) => {
     setTrocas(v)
