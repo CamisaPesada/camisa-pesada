@@ -185,3 +185,10 @@ export function lerObservados(valor: string | null): string[] {
 
 export const chaveFormacao = (clubeId: string) => `camisa-pesada:formacao:${clubeId}`
 export const chaveObservados = (ligaId: string, clubeId: string) => `camisa-pesada:observados:${ligaId}:${clubeId}`
+
+const ORDEM_DA_LISTA: Readonly<Record<Posicao, number>> = { GOL: 0, ZAG: 1, LAT: 2, VOL: 3, MEI: 4, ATA: 5 }
+
+/** Ordem das listas de quem esta em campo: goleiro, zagueiros, laterais, volantes, meias, atacantes (cada linha da esquerda para a direita). So tela. */
+export function emOrdemDeCampo<T extends { vaga: VagaFormacao }>(lista: readonly T[]): T[] {
+  return [...lista].sort((a, b) => ORDEM_DA_LISTA[a.vaga.posicao] - ORDEM_DA_LISTA[b.vaga.posicao] || a.vaga.x - b.vaga.x)
+}
