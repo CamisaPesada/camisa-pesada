@@ -484,8 +484,18 @@ function Conteudo({ clube, elencoBase, avisos, semVirada, rival = null, ligaId }
           )}
           <ListaDoElenco titulo="Titulares" linhas={linhasTitulares.map((l) => ({ ...l, energia: l.jogador.energia }))} selecionado={selecionado} aoClicar={clicar} peca={pecaDaLista} arrastando={arrasto?.id ?? null} comEnergia olheiro={clube.arquetipo === 'olheiro'} />
           <ListaDoElenco titulo="Banco" linhas={reservas.map((j) => ({ jogador: j, vaga: null, energia: j.energia }))} selecionado={selecionado} aoClicar={clicar} peca={pecaDaLista} arrastando={arrasto?.id ?? null} comEnergia olheiro={clube.arquetipo === 'olheiro'} />
-          {foraDaLista.length > 0 && (
+          {foraDaLista.length > 0 ? (
             <ListaDoElenco titulo="Não relacionados" linhas={foraDaLista.map((j) => ({ jogador: j, vaga: null, energia: j.energia }))} selecionado={selecionado} aoClicar={clicar} peca={pecaDaLista} arrastando={arrasto?.id ?? null} comEnergia olheiro={clube.arquetipo === 'olheiro'} />
+          ) : (
+            <section aria-label="Não relacionados">
+              <h3 className="titulo-pixel mt-3 text-[20px]">Não relacionados (0)</h3>
+              <p className="font-texto text-[12px] text-apagado">Todos os disponíveis cabem nos 11 e nos 9 do banco. Com mais de 20 disponíveis, os outros aparecem aqui e trocam com o banco.</p>
+            </section>
+          )}
+          {elenco.some((j) => j.indisponivel) && (
+            <p className="mt-2 font-texto text-[12px] text-apagado">
+              Fora por lesão ou suspensão: <strong>{elenco.filter((j) => j.indisponivel).map((j) => j.nome).join(', ')}</strong>
+            </p>
           )}
           {avisos.length > 0 && (
             <section className="mt-3 border-t-4 border-sombra pt-2" aria-label="Departamento médico e cartões">
@@ -494,10 +504,10 @@ function Conteudo({ clube, elencoBase, avisos, semVirada, rival = null, ligaId }
               </h3>
               <ul className="mt-1 space-y-1 font-texto text-[13px]">
                 {avisos.map((a) => (
-                  <li key={a.id} className={`flex items-center gap-1.5 border-2 px-1 py-0.5 ${a.fora ? 'border-perigo bg-perigo/10' : 'border-sombra bg-painel'}`}>
+                  <li key={a.id} className={`flex flex-wrap items-center gap-x-1.5 border-2 px-1 py-0.5 ${a.fora ? 'border-perigo bg-perigo/10' : 'border-sombra bg-painel'}`}>
                     <span className="w-[4.75rem] shrink-0 font-extrabold"><PosicaoComLado posicao={a.posicao} realId={a.realId} /></span>
                     <span className="min-w-0 flex-1 truncate">{a.nome}</span>
-                    <span className={a.fora ? 'font-extrabold text-perigo-escuro' : 'text-apagado'}>{a.texto}</span>
+                    <span className={`w-full text-[12px] ${a.fora ? 'font-extrabold text-perigo-escuro' : 'text-apagado'}`}>{a.texto}</span>
                   </li>
                 ))}
               </ul>
