@@ -19,7 +19,7 @@ import { proximoJogo } from '../../lib/temporada/rodada'
 import { NOME_PLANO, DISPONIVEIS_PARA_JOGAR, completarComABase, jogadorParaPartida, perfilDoElenco, pouparNaPrancheta, titularesDaPrancheta, type Prancheta } from '../../lib/motor/amistoso'
 import { ENERGIA_PARA_POUPAR } from '../../lib/motor/escalacao'
 import { NOME_FAMILIARIDADE, familiaridade } from '../../lib/motor/jogador'
-import { BALANCEAMENTO_MOTOR, forcaNaVaga, realocar } from '../../lib/motor/partida'
+import { BALANCEAMENTO_MOTOR, forcaNaVaga, realocar, realocarComOrdem } from '../../lib/motor/partida'
 import { lerPlano, type Tatica } from '../../lib/motor/tatica'
 import type { JogadorPartida, RegraTroca } from '../../lib/motor/tipos'
 import { FORMACOES, LISTA_FORMACOES, type Formacao } from '../../lib/prancheta'
@@ -40,17 +40,18 @@ interface PropsCampinho {
   titulares: readonly JogadorPartida[]
   tatica: Tatica
   planoA: boolean
+  ordem: readonly string[] | null
   selecionado: string | null
   /** Props de cada vaga para clicar e arrastar. */
   peca: (id: string) => PropsPeca
   arrastando: string | null
 }
 
-function CampinhoTatico({ titulares, tatica, planoA, selecionado, peca, arrastando }: PropsCampinho) {
-  // Nos planos B e C o mesmo time e redistribuido na formacao do plano
+function CampinhoTatico({ titulares, tatica, planoA, ordem, selecionado, peca, arrastando }: PropsCampinho) {
+  // Nos planos B e C os mesmos 11, nas vagas que o tecnico arrumou (ou na arrumacao automatica)
   const alocados = planoA
     ? FORMACOES[tatica.formacao].map((vaga, i) => ({ jogador: titulares[i], vaga }))
-    : realocar(titulares, FORMACOES[tatica.formacao])
+    : realocarComOrdem(titulares, FORMACOES[tatica.formacao], ordem)
   return (
     <div className="campinho-pixel aspect-[4/5] w-full touch-none select-none" aria-label={`Campinho ${tatica.formacao}`}>
       <div className="campinho-area-topo" aria-hidden />
@@ -278,15 +279,17 @@ function Conteudo({ clube, elencoBase, avisos, semVirada, rival = null, ligaId }
   const elenco = useMemo(() => completarComABase(clube.id, elencoBase), [clube.id, elencoBase])
   const { titulares, reservas } = titularesDaPrancheta(elenco, prancheta)
   const tatica = prancheta.planos[plano]
+  const ordemDoPlano = plano > 0 ? prancheta.vagasDosPlanos?.[plano] ?? null : null
+  // Nao relacionados: quem esta disponivel e nao esta nos 11 nem no banco
+  const relacionados = new Set([...titulares, ...reservas].map((j) => j.id))
+  const foraDaLista = elenco.filter((j) => !j.indisponivel && !relacionados.has(j.id))
   const perfil = perfilDoElenco(titulares)
   const leitura = lerPlano(tatica, perfil)
   const treino = lerTreino(clube.treino)
   const daBase = elenco.length - elencoBase.length
   // Titulares na ordem do campinho, cada um com a vaga que ocupa no plano
-  const linhasTitulares: LinhaElenco[] = (plano === 0
-    ? FORMACOES[tatica.formacao].map((vaga, i) => ({ jogador: titulares[i], vaga }))
-    : realocar(titulares, FORMACOES[tatica.formacao])
-  )
+  const alocadosNoPlano = plano === 0 ? FORMACOES[tatica.formacao].map((vaga, i) => ({ jogador: titulares[i], vaga })) : realocarComOrdem(titulares, FORMACOES[tatica.formacao], ordemDoPlano)
+  const linhasTitulares: LinhaElenco[] = [...alocadosNoPlano]
     .filter((x) => x.jogador)
     .map((x) => ({ jogador: x.jogador, vaga: x.vaga.posicao }))
   // Poupar cansados: titulares abaixo de 70 e quem do banco descansado entraria na mesma posicao
@@ -303,7 +306,11 @@ function Conteudo({ clube, elencoBase, avisos, semVirada, rival = null, ligaId }
     if (plano === 0 && parcial.formacao && parcial.formacao !== tatica.formacao) {
       ids = realocar(titulares, FORMACOES[parcial.formacao]).map((x) => x.jogador.id)
     }
-    salvar({ ...prancheta, planos, titulares: ids })
+    let vagasDosPlanos = prancheta.vagasDosPlanos
+    if (plano > 0 && parcial.formacao && parcial.formacao !== tatica.formacao && vagasDosPlanos?.[plano]) {
+      vagasDosPlanos = vagasDosPlanos.map((x, i) => (i === plano ? null : x))
+    }
+    salvar({ ...prancheta, planos, titulares: ids, ...(vagasDosPlanos ? { vagasDosPlanos } : {}) })
   }
 
   const aplicar = (ids: string[]) => {
@@ -317,6 +324,31 @@ function Conteudo({ clube, elencoBase, avisos, semVirada, rival = null, ligaId }
     const ids = titulares.map((j) => j.id)
     const a = ids.indexOf(de)
     const b = ids.indexOf(para)
+    // Planos B e C: dois titulares trocam de vaga so neste plano (o Plano A nao muda)
+    if (a >= 0 && b >= 0 && plano > 0) {
+      const ordem = FORMACOES[tatica.formacao].map((vaga) => alocadosNoPlano.find((x) => x.vaga === vaga)?.jogador.id ?? '')
+      const ia = ordem.indexOf(de)
+      const ib = ordem.indexOf(para)
+      ;[ordem[ia], ordem[ib]] = [ordem[ib], ordem[ia]]
+      const vagasDosPlanos = [0, 1, 2].map((i) => (i === plano ? ordem : prancheta.vagasDosPlanos?.[i] ?? null))
+      som.clique()
+      salvar({ ...prancheta, vagasDosPlanos })
+      setSelecionado(null)
+      return
+    }
+    // Banco e nao relacionados: troca quem fica relacionado
+    const bancoIds = reservas.map((j) => j.id)
+    const foraIds = foraDaLista.map((j) => j.id)
+    const noBanco = (id: string) => bancoIds.includes(id)
+    const fora = (id: string) => foraIds.includes(id)
+    if ((noBanco(de) && fora(para)) || (fora(de) && noBanco(para))) {
+      const sai = noBanco(de) ? de : para
+      const entra = noBanco(de) ? para : de
+      som.clique()
+      salvar({ ...prancheta, banco: bancoIds.map((id) => (id === sai ? entra : id)) })
+      setSelecionado(null)
+      return
+    }
     if (a >= 0 && b >= 0) {
       ;[ids[a], ids[b]] = [ids[b], ids[a]]
       aplicar(ids)
@@ -343,11 +375,11 @@ function Conteudo({ clube, elencoBase, avisos, semVirada, rival = null, ligaId }
   // A troca preparada: a vaga e onde o reserva vai jogar (no Plano A, a do titular que sai)
   const idsComTroca = troca ? titulares.map((j) => (j.id === troca.sai ? troca.entra : j.id)) : null
   const jogadorSai = troca ? titulares.find((j) => j.id === troca.sai) : undefined
-  const jogadorEntra = troca ? reservas.find((j) => j.id === troca.entra) : undefined
+  const jogadorEntra = troca ? [...reservas, ...foraDaLista].find((j) => j.id === troca.entra) : undefined
   const vagaDaTroca = (() => {
     if (!troca || !idsComTroca) return null
     const novos = idsComTroca.map((id) => (id === troca.entra ? jogadorEntra : titulares.find((j) => j.id === id))).filter((j): j is JogadorPartida => j !== undefined)
-    const alocados = plano === 0 ? FORMACOES[tatica.formacao].map((vaga, i) => ({ jogador: novos[i], vaga })) : realocar(novos, FORMACOES[tatica.formacao])
+    const alocados = plano === 0 ? FORMACOES[tatica.formacao].map((vaga, i) => ({ jogador: novos[i], vaga })) : realocarComOrdem(novos, FORMACOES[tatica.formacao], ordemDoPlano?.map((id) => (id === troca.sai ? troca.entra : id)))
     return alocados.find((x) => x.jogador?.id === troca.entra)?.vaga.posicao ?? null
   })()
   const nomeArrastado = arrasto ? elenco.find((j) => j.id === arrasto.id)?.nome ?? '' : ''
@@ -412,11 +444,11 @@ function Conteudo({ clube, elencoBase, avisos, semVirada, rival = null, ligaId }
               <RotateCcw size={12} strokeWidth={3} /> Auto-escalar
             </button>
           </div>
-          <CampinhoTatico titulares={titulares} tatica={tatica} planoA={plano === 0} selecionado={selecionado} peca={pecaDoCampo} arrastando={arrasto?.id ?? null} />
+          <CampinhoTatico titulares={titulares} tatica={tatica} planoA={plano === 0} ordem={ordemDoPlano} selecionado={selecionado} peca={pecaDoCampo} arrastando={arrasto?.id ?? null} />
           <p className="mt-1 font-texto text-[12px] text-apagado">
             {plano === 0
               ? 'Clique num jogador para ver a ficha e em outro para trocar os dois, ou arraste um até o outro (nas listas, pela alça ⋮ no celular). Titular por reserva mostra a comparação antes de valer. O número é a força NA VAGA: borda azul = competente, amarela = improvisado, vermelha = fora de posição.'
-              : 'Nos planos B e C o mesmo time se reorganiza na formação do plano.'}
+              : 'Nos planos B e C jogam os mesmos 11 do Plano A: troque dois titulares para mudar a vaga de cada um só neste plano.'}
           </p>
           {escolhido && (
             <div className="mt-2">
@@ -452,6 +484,9 @@ function Conteudo({ clube, elencoBase, avisos, semVirada, rival = null, ligaId }
           )}
           <ListaDoElenco titulo="Titulares" linhas={linhasTitulares.map((l) => ({ ...l, energia: l.jogador.energia }))} selecionado={selecionado} aoClicar={clicar} peca={pecaDaLista} arrastando={arrasto?.id ?? null} comEnergia olheiro={clube.arquetipo === 'olheiro'} />
           <ListaDoElenco titulo="Banco" linhas={reservas.map((j) => ({ jogador: j, vaga: null, energia: j.energia }))} selecionado={selecionado} aoClicar={clicar} peca={pecaDaLista} arrastando={arrasto?.id ?? null} comEnergia olheiro={clube.arquetipo === 'olheiro'} />
+          {foraDaLista.length > 0 && (
+            <ListaDoElenco titulo="Não relacionados" linhas={foraDaLista.map((j) => ({ jogador: j, vaga: null, energia: j.energia }))} selecionado={selecionado} aoClicar={clicar} peca={pecaDaLista} arrastando={arrasto?.id ?? null} comEnergia olheiro={clube.arquetipo === 'olheiro'} />
+          )}
           {avisos.length > 0 && (
             <section className="mt-3 border-t-4 border-sombra pt-2" aria-label="Departamento médico e cartões">
               <h3 className="titulo-pixel flex items-center gap-1 text-[20px]">

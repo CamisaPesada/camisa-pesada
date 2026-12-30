@@ -380,6 +380,22 @@ export function forcaNaVaga(j: JogadorPartida, posicao: Posicao): number {
  * Coloca os jogadores nas vagas de uma formacao (troca de esquema no meio do jogo): cada vaga, da
  * mais dificil de preencher para a mais facil, recebe quem rende mais nela.
  */
+/** Arruma os jogadores nas vagas pela ordem escolhida na Prancheta; quem nao esta na ordem vai pela arrumacao automatica. */
+export function realocarComOrdem<T extends JogadorPartida>(jogadores: readonly T[], vagas: readonly VagaFormacao[], ordem: readonly string[] | null | undefined): Array<{ jogador: T; vaga: VagaFormacao }> {
+  if (!ordem || ordem.length !== vagas.length || jogadores.length !== vagas.length) return realocar(jogadores, vagas)
+  const porId = new Map(jogadores.map((j) => [j.id, j]))
+  const fixos: Array<{ jogador: T; vaga: VagaFormacao }> = []
+  const livres: VagaFormacao[] = []
+  ordem.forEach((id, i) => {
+    const j = porId.get(id)
+    if (j) {
+      fixos.push({ jogador: j, vaga: vagas[i] })
+      porId.delete(id)
+    } else livres.push(vagas[i])
+  })
+  return [...fixos, ...realocar([...porId.values()], livres)]
+}
+
 export function realocar<T extends JogadorPartida>(jogadores: readonly T[], vagas: readonly VagaFormacao[]): Array<{ jogador: T; vaga: VagaFormacao }> {
   const livres = [...jogadores]
   const resultado: Array<{ jogador: T; vaga: VagaFormacao }> = []
@@ -1738,6 +1754,29 @@ export function criarMotor(times: [TimePartida, TimePartida], ctx: ContextoParti
     const p = t[l].base.planos[plano]
     if (!p) return
     mudarTatica(l, p)
+    // Prancheta com as vagas dos planos B e C arrumadas pelo tecnico: cada plano poe os 11 nas vagas dele (o A, na ordem dos titulares)
+    const vp = t[l].base.vagasDosPlanos
+    if (vp && vp.some((x) => x)) {
+      const ordem = plano === 0 ? t[l].base.titulares.map((j) => j.id) : vp[plano] ?? null
+      posicionarComOrdem(l, ordem)
+    }
+  }
+
+  const posicionarComOrdem = (l: Lado, ordem: readonly string[] | null) => {
+    const tv = t[l]
+    const jogadores = ativos(l)
+    const vagas = FORMACOES[tv.tatica.formacao]
+    if (jogadores.length !== vagas.length) return reposicionar(l)
+    for (const { jogador, vaga } of realocarComOrdem(
+      jogadores.map((x) => x.j),
+      vagas,
+      ordem,
+    )) {
+      const x = tv.todos.get(jogador.id)
+      if (!x) continue
+      x.vaga = vaga
+      x.fam = FATOR_FAMILIARIDADE[familiaridade(jogador.posicao, vaga.posicao, jogador.ficha)]
+    }
   }
 
   const reposicionar = (l: Lado) => {
