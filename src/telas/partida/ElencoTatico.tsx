@@ -58,7 +58,7 @@ export function ListaDoElenco({ titulo, linhas, selecionado, aoClicar, comEnergi
       <h3 className="titulo-pixel mt-3 text-[20px]">
         {titulo} ({linhas.length})
       </h3>
-      <ul className="mt-1 space-y-1">
+      <ul className="@container mt-1 space-y-1">
         {linhas.map(({ jogador: j, vaga, energia, saiu }) => {
           const r = resumoDoJogador(j.ficha, j.posicao)
           const posicao = vaga ?? j.posicao
@@ -87,7 +87,7 @@ export function ListaDoElenco({ titulo, linhas, selecionado, aoClicar, comEnergi
                 <span className="w-7 shrink-0 border border-sombra bg-ouro-vivo/30 text-center text-[11px] font-extrabold" title={`OVR ${r.ovr} (${r.nomeFuncao})`} aria-label={`OVR ${r.ovr}`}>
                   {r.ovr}
                 </span>
-                <span className="min-w-0 flex-1 truncate">
+                <span className="min-w-[5.5rem] flex-1 truncate">
                   {j.nome}
                   {vaga && vaga !== j.posicao && <span className="ml-1 text-[11px] text-apagado">({j.posicao})</span>}
                 </span>
@@ -96,7 +96,7 @@ export function ListaDoElenco({ titulo, linhas, selecionado, aoClicar, comEnergi
                     <TracosNaLista tracos={j.tracos} visao={visao} compacto />
                   </span>
                 )}
-                <span className="flex shrink-0 gap-1 text-[11px]" aria-label="Atributos principais">
+                <span className="hidden shrink-0 gap-1 text-[11px] @[30rem]:flex" aria-label="Atributos principais">
                   {r.naLista.map((a) => (
                     <span key={a.atributo} title={a.nome} className="w-[42px] text-right">
                       <span className="text-apagado">{a.sigla}</span> <span className={classeNota(a.valor)}>{a.valor}</span>

@@ -494,10 +494,10 @@ function Conteudo({ clube, elencoBase, avisos, semVirada, rival = null, ligaId }
               </h3>
               <ul className="mt-1 space-y-1 font-texto text-[13px]">
                 {avisos.map((a) => (
-                  <li key={a.id} className={`flex items-center gap-1.5 border-2 px-1 py-0.5 ${a.fora ? 'border-perigo bg-perigo/10' : 'border-sombra bg-painel'}`}>
+                  <li key={a.id} className={`flex flex-wrap items-center gap-x-1.5 border-2 px-1 py-0.5 ${a.fora ? 'border-perigo bg-perigo/10' : 'border-sombra bg-painel'}`}>
                     <span className="w-[4.75rem] shrink-0 font-extrabold"><PosicaoComLado posicao={a.posicao} realId={a.realId} /></span>
                     <span className="min-w-0 flex-1 truncate">{a.nome}</span>
-                    <span className={a.fora ? 'font-extrabold text-perigo-escuro' : 'text-apagado'}>{a.texto}</span>
+                    <span className={`w-full text-[12px] ${a.fora ? 'font-extrabold text-perigo-escuro' : 'text-apagado'}`}>{a.texto}</span>
                   </li>
                 ))}
               </ul>
