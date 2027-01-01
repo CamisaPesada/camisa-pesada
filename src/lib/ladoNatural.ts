@@ -129,3 +129,18 @@ export function descricaoLado(l: LadoDoJogador): string {
   // O palpite pelo pe aparece como certeza (decisao do dono em 2026-12-28)
   return `Joga ${NOME_LADO[l.lado]}`
 }
+
+// Lados da base v2 para o motor (so as ligas novas): preenchido quando as fichas reais sao baixadas.
+const ladosNoMotor = new Map<string, LadoNatural>()
+
+export function registrarLadosNoMotor(arquivo: ArquivoLados): void {
+  for (const [id, codigo] of Object.entries(arquivo.jogadores)) {
+    const lado = lerCodigoLado(codigo)
+    if (lado) ladosNoMotor.set(id, lado.lado)
+  }
+}
+
+/** Lado do jogador para o motor (so quem esta na base v2). */
+export function ladoNoMotor(realId: string | null | undefined): LadoNatural | undefined {
+  return realId ? ladosNoMotor.get(realId) : undefined
+}

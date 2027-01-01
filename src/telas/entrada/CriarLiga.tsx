@@ -8,6 +8,7 @@ import { useEffect, useMemo, useState, type ReactNode } from 'react'
 import { Modal } from '../../componentes/Modal'
 import { useJogo } from '../../contexto/useJogo'
 import { carregarBanco } from '../../dados/bancoReal'
+import { BASE_DAS_LIGAS_NOVAS } from '../../lib/atributos'
 import {
   CONFIG_COPA_PADRAO,
   DICA_VAGAS_IA,
@@ -344,7 +345,7 @@ function useCandidatosDaCopa() {
   const [candidatos, setCandidatos] = useState<Array<{ id: string; divisao: 'A' | 'B' | 'C'; forca: number }> | null>(null)
   useEffect(() => {
     let ativo = true
-    void carregarBanco()
+    void carregarBanco(BASE_DAS_LIGAS_NOVAS)
       .then((banco) => {
         if (ativo) setCandidatos(montarLigaReal(banco).clubes.map((c) => ({ id: c.realId, divisao: c.divisao, forca: c.forcaReal })))
       })

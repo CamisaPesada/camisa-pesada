@@ -130,6 +130,8 @@ export interface Liga {
   duracao?: DuracaoPartida
   /** Copas da Carreira ligadas (ligas.config.copas; ligas antigas e a Copa Relampago nao tem: ligaTemCopas). */
   copas?: boolean
+  /** Base dos jogadores (ligas.config.base; baseDaLiga em lib/atributos.ts): 2 nas ligas novas, 1 (ou ausente) nas antigas. */
+  base?: 1 | 2
   /** Economia da liga (ligas.config.economia; economiaDaLiga em lib/financas.ts): 2 nas ligas novas, 1 (ou ausente) nas antigas. */
   economia?: VersaoEconomia
   /** Ritmo do Mercado (ligas.config.mercado; item 29): sem o campo = Normal. */

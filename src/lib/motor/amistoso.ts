@@ -9,6 +9,7 @@ import { bonusMandante, efeitoDaArquibancada, sortearClima, type Clima } from '.
 import { FORMACOES, type Formacao } from '../prancheta'
 import { escalarNaFormacao, escalarPoupando, melhorFormacao, rendimento, trocasParaPoupar, type JogadorDisponivel } from './escalacao'
 import { fichaEvoluida, fichaSintetica } from './jogador'
+import { ladoNoMotor } from '../ladoNatural'
 import { TATICA_PADRAO, lerTatica, type Tatica } from './tatica'
 import { lerTreino } from './planoDeJogo'
 import { uniformesParecidos } from '../uniforme'
@@ -98,10 +99,11 @@ export function jogadorParaPartida(j: Jogador, fichasReais: ReadonlyMap<string, 
   const real = j.realId ? fichasReais.get(j.realId) : undefined
   // Real: a ficha congelada, andando o que o OVR mudou nas viradas de temporada
   const ficha = real ? fichaEvoluida(real, j.posicao, j.overall) : fichaSintetica(j.id, j.posicao, j.overall)
+  const ladoV2 = ladoNoMotor(j.realId)
   const oficial = jogo === 'oficial'
   const c = oficial ? condicaoNaCompeticao(j, competicao) : condicaoDe(j)
   const indisponivel = oficial ? !disponivelParaJogo(c) : c.lesaoRodadas > 0
-  return { id: j.id, nome: j.nome, posicao: j.posicao, ficha, tracos: j.tracos, energia: oficial ? c.energia : 100, realId: j.realId, jogosNoClube: jogosNoClubeAtual(j), idade: j.idade, jogosTemporada: j.jogosTemporada ?? 0, ...(indisponivel ? { indisponivel } : {}) }
+  return { id: j.id, nome: j.nome, posicao: j.posicao, ficha, tracos: j.tracos, energia: oficial ? c.energia : 100, realId: j.realId, ...(ladoV2 ? { lado: ladoV2 } : {}), jogosNoClube: jogosNoClubeAtual(j), idade: j.idade, jogosTemporada: j.jogosTemporada ?? 0, ...(indisponivel ? { indisponivel } : {}) }
 }
 
 /** O minimo para montar 11 e um banco em qualquer formacao (5-4-1 pede 3 ZAG e 2 LAT, 3-5-2 pede 3 MEI). */

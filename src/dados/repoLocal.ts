@@ -20,6 +20,7 @@ import { MSG_FINANCAS, PLANO, PLANOS_EMPRESTIMO, custoProximaObra, problemaNoEmp
 import type { Clube, IdoloLegado, Jogador, LancamentoExtrato, Liga, LigaResumo, NovaLiga, Partida, Perfil, Rivalidade, TransferenciaIA, Trofeu } from '../tipos/dominio'
 import { darLanceDividaLocal, type LeilaoDividaLocal } from './leilaoDividaLocal'
 import { carregarBanco } from './bancoReal'
+import { BASE_DAS_LIGAS_NOVAS, comBase } from '../lib/atributos'
 import { carregarMundoLocal } from './mundoLocal'
 import { trazerClubeDoMundo } from './copasLocal'
 import * as mercadoLocal from './mercadoLocal'
@@ -311,6 +312,8 @@ function criarRepoLocalSemTrava(): Repositorio {
         copas: dados.modo !== 'copa',
         // Economia 2 (Grupo 3 do teste dos amigos): so nas ligas novas da Carreira
         economia: dados.modo !== 'copa' ? ECONOMIA_DAS_LIGAS_NOVAS : undefined,
+        // Banco v2 dos jogadores (2027-01-01): so nas ligas novas
+        base: BASE_DAS_LIGAS_NOVAS,
         ritmoMercado: dados.ritmoMercado ?? 'normal',
         mataMataAB: dados.modo === 'copa' || dados.mataMataAB !== false,
         status: 'lobby',
@@ -320,7 +323,8 @@ function criarRepoLocalSemTrava(): Repositorio {
         criadoEm: new Date().toISOString(),
       }
       // Passo 5: os 64 clubes brasileiros reais e os seus elencos, com o preco da liga (Secao 9 do CLAUDE.md)
-      const real = ligaRealParaCriar(await carregarBanco(), seed, liga.modo === 'copa' ? liga.copa : null)
+      const bancoReal = await carregarBanco(BASE_DAS_LIGAS_NOVAS)
+      const real = comBase(BASE_DAS_LIGAS_NOVAS, () => ligaRealParaCriar(bancoReal, seed, liga.modo === 'copa' ? liga.copa : null))
       const clubes: Clube[] = real.clubes.map((c) => ({
         ...c,
         id: gerarId(),

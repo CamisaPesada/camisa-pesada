@@ -13,13 +13,16 @@ const ouvintes = new Set<() => void>()
 function carregar(): void {
   if (mapa || carregando) return
   carregando = true
-  import('./ladosReais.json').then(
-    (m) => {
-      const arquivo = m.default as unknown as ArquivoLados
+  // Base v1 (ligas antigas) e base v2 (ligas novas, ids com prefixo v2-)
+  Promise.all([import('./ladosReais.json'), import('./ladosReais2.json')]).then(
+    (arquivos) => {
       const lidos = new Map<string, LadoDoJogador>()
-      for (const [id, codigo] of Object.entries(arquivo.jogadores)) {
-        const lado = lerCodigoLado(codigo)
-        if (lado) lidos.set(id, lado)
+      for (const m of arquivos) {
+        const arquivo = m.default as unknown as ArquivoLados
+        for (const [id, codigo] of Object.entries(arquivo.jogadores)) {
+          const lado = lerCodigoLado(codigo)
+          if (lado) lidos.set(id, lado)
+        }
       }
       mapa = lidos
       carregando = false

@@ -56,6 +56,7 @@ import type {
 import { COLUNAS_CLUBE_LEGIVEIS } from './colunasClube'
 import { lerPreparosDoJogo } from '../lib/temporada/preJogo'
 import { carregarBanco } from './bancoReal'
+import { BASE_DAS_LIGAS_NOVAS, baseDaLiga, comBase } from '../lib/atributos'
 import { lerRespostaAoVivo } from '../lib/motor/sincronia'
 import { comDebounce, gerarCodigoLiga, type Repositorio } from './repositorio'
 import { obterSupabase } from './supabaseCliente'
@@ -210,6 +211,7 @@ function ligaDoBanco(l: LinhaLiga): LigaResumo {
     duracao: lerDuracao(l.config),
     copas: ligaTemCopas(l.config),
     economia: economiaDaLiga(l.config),
+    base: baseDaLiga(l.config),
     ritmoMercado: ritmoMercadoDaLiga(l.config),
     mataMataAB: mataMataDaLiga(l.config),
     status: l.status,
@@ -647,7 +649,8 @@ export function criarRepoSupabase(): Repositorio {
       // Passo 5: os 64 clubes brasileiros reais e os seus elencos, com o preco da liga (Secao 9 do CLAUDE.md)
       let real
       try {
-        real = ligaRealParaCriar(await carregarBanco(), seed, dados.modo === 'copa' && dados.copa ? dados.copa : null)
+        const banco = await carregarBanco(BASE_DAS_LIGAS_NOVAS)
+        real = comBase(BASE_DAS_LIGAS_NOVAS, () => ligaRealParaCriar(banco, seed, dados.modo === 'copa' && dados.copa ? dados.copa : null))
       } catch (erro) {
         throw erro instanceof Error ? erro : new Error('Não foi possível carregar os clubes reais.')
       }
@@ -662,7 +665,7 @@ export function criarRepoSupabase(): Repositorio {
             formato: dados.formato,
             orcamento_inicial: dados.orcamentoInicial,
             seed,
-            config: { ...(dados.modo === 'copa' && dados.copa ? { modo: 'copa', copa: dados.copa } : { modo: 'carreira', copas: true, economia: ECONOMIA_DAS_LIGAS_NOVAS }), duracao: duracaoNoConfig(dados.duracao), ...(dados.ritmoMercado && dados.ritmoMercado !== 'normal' ? { mercado: dados.ritmoMercado } : {}), ...(dados.modo !== 'copa' && dados.mataMataAB === false ? { mataMata: false } : {}) },
+            config: { base: BASE_DAS_LIGAS_NOVAS, ...(dados.modo === 'copa' && dados.copa ? { modo: 'copa', copa: dados.copa } : { modo: 'carreira', copas: true, economia: ECONOMIA_DAS_LIGAS_NOVAS }), duracao: duracaoNoConfig(dados.duracao), ...(dados.ritmoMercado && dados.ritmoMercado !== 'normal' ? { mercado: dados.ritmoMercado } : {}), ...(dados.modo !== 'copa' && dados.mataMataAB === false ? { mataMata: false } : {}) },
           })
           .select('*')
           .single()
