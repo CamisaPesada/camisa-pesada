@@ -59,11 +59,15 @@ export function ladoDaVaga(vaga: { x: number }): 'E' | 'D' | null {
   return null
 }
 
+/** So o lado de campo (1 ou 0,95): jogador sem lado (base v1, goleiro, meio) nunca perde. */
+export function fatorDoLado(j: { lado?: 'E' | 'D' | 'ED' }, vaga: { x: number } | undefined): number {
+  const lado = vaga ? ladoDaVaga(vaga) : null
+  return j.lado && j.lado !== 'ED' && lado && lado !== j.lado ? FATOR_LADO_ERRADO : 1
+}
+
 /** Fator do jogador na vaga: familiaridade da posicao e, na base v2, o lado de campo. */
 export function fatorDaVaga(j: { posicao: Posicao; ficha: FichaAtributos; lado?: 'E' | 'D' | 'ED' }, vaga: { posicao: Posicao; x: number }): number {
-  const fator = FATOR_FAMILIARIDADE[familiaridade(j.posicao, vaga.posicao, j.ficha)]
-  const lado = ladoDaVaga(vaga)
-  return j.lado && j.lado !== 'ED' && lado && lado !== j.lado ? fator * FATOR_LADO_ERRADO : fator
+  return FATOR_FAMILIARIDADE[familiaridade(j.posicao, vaga.posicao, j.ficha)] * fatorDoLado(j, vaga)
 }
 
 /** Quanto a forca na funcao da outra posicao pode ficar abaixo do OVR para subir uma categoria. */

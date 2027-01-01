@@ -24,7 +24,7 @@ import { FUNCOES_DA_POSICAO, forcaNaFuncao, type AtributoVisivel } from '../atri
 import { climaForte } from '../estadio/clima'
 import { FORMACOES, type VagaFormacao } from '../prancheta'
 import { criarRng, hashSeed, type Rng } from '../prng'
-import { familiaridade, fatorDaVaga, FATOR_FAMILIARIDADE, formaDoDia, PONTOS_POR_FORMA } from './jogador'
+import { familiaridade, fatorDaVaga, fatorDoLado, FATOR_FAMILIARIDADE, formaDoDia, PONTOS_POR_FORMA } from './jogador'
 import { narrar, type Frase } from './narracao'
 import {
   type ResultadoCobranca,
@@ -403,7 +403,7 @@ export function realocar<T extends JogadorPartida>(jogadores: readonly T[], vaga
   for (const { v } of ordem) {
     if (livres.length === 0) break
     let melhor = 0
-    for (let k = 1; k < livres.length; k++) if (forcaNaVaga(livres[k], v.posicao) > forcaNaVaga(livres[melhor], v.posicao)) melhor = k
+    for (let k = 1; k < livres.length; k++) if (forcaNaVaga(livres[k], v.posicao) * fatorDoLado(livres[k], v) > forcaNaVaga(livres[melhor], v.posicao) * fatorDoLado(livres[melhor], v)) melhor = k
     resultado.push({ jogador: livres[melhor], vaga: v })
     livres.splice(melhor, 1)
   }
