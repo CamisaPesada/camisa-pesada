@@ -15,9 +15,12 @@ const ANCORAS_PRECO: ReadonlyArray<readonly [number, number]> = [
 export const OVR_MINIMO = 50
 export const OVR_MAXIMO = 95
 export const ELENCO_MINIMO = 18
-// Item 23 do teste dos amigos (2026-12-29, pedido do dono: "regular para uma base de 54 milhoes"): ligas novas comecam
-// com $ 54M e ganham mais jogando (economia 2 em financas.ts); antes $ 63M (as ligas que ja existem nao mudam)
-export const ORCAMENTO_PADRAO = 54_000_000
+// Item 23 do teste dos amigos (2026-12-29, pedido do dono: "regular para uma base de 54 milhoes"): ligas novas comecavam
+// com $ 54M e ganham mais jogando (economia 2 em financas.ts); antes $ 63M (as ligas que ja existem nao mudam).
+// Banco v2 dos jogadores (2027-01-01, opcao 1 do dono): a Serie C ficou mais forte (media 58,7 -> 64,7; os melhores
+// continuam em 68), entao as ligas novas comecam com $ 66M: titulares de OVR ~68, no nivel dos melhores da C (70M deixava
+// o tecnico passivo tempo demais na Serie A no teste de equilibrio).
+export const ORCAMENTO_PADRAO = 66_000_000
 export const PERCENTUAL_SALARIO = 0.015
 export const MULTIPLICADOR_MULTA = 2.5
 export const INCREMENTO_LANCE = 500_000

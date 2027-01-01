@@ -303,14 +303,15 @@ describe('simulacao C -> B -> A (meta: estadio maximo depois de 2 a 3 temporadas
     expect(t).toBeGreaterThan(3)
     expect(t).toBeLessThanOrEqual(8)
   })
-  it('economia 2 ($ 54M, ganha mais jogando): meta do estadio mantida, turno unico mais rapido e a Serie C sem vermelho', () => {
+  it('economia 2 ($ 66M com o banco v2, ganha mais jogando): meta do estadio mantida, turno unico mais rapido e a Serie C sem vermelho', () => {
     // Medido em 2026-12-29: elenco inicial OVR 63; turno e returno na 2a temporada da A (como a economia 1); turno unico
     // na 4a (era 6a); o caixa da Serie C nunca fica negativo (minimo ~$ 7M); caixa final ~$ 1,0 bilhao (era ~$ 775M)
     const tr = carreira(38, { cb: true, copasA: [] }, 2)
     const tu = carreira(19, { cb: true, copasA: [] }, 2)
     const antiga = carreira(38, { cb: true, copasA: [] }, 1)
-    expect(tr.ovrInicial).toBeGreaterThanOrEqual(62)
-    expect(tr.ovrInicial).toBeLessThan(67)
+    // Banco v2 (2027-01-01): $ 66M compram titulares de OVR ~67, no nivel dos melhores da Serie C v2 (68)
+    expect(tr.ovrInicial).toBeGreaterThanOrEqual(65)
+    expect(tr.ovrInicial).toBeLessThanOrEqual(67)
     expect(tr.temporadaNaA).toBeGreaterThanOrEqual(2)
     expect(tr.temporadaNaA).toBeLessThanOrEqual(3)
     expect(tr.elencoNoNivelNaA.every(Boolean)).toBe(true)

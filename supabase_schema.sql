@@ -513,8 +513,8 @@ alter table public.clubes add column if not exists escudo_receita jsonb;
 drop function if exists public.salvar_identidade_clube(uuid, text, text, text, text, double precision, double precision, integer, text, text, jsonb, jsonb);
 -- 2026-12-16: Marco 3, Mercado Inicial. Orcamento padrao (era $ 70M; $ 63M desde 2026-12-21, decisao do dono) e prazo da
 -- rodada de selecao pelo relogio do banco (5 minutos).
--- Ligas novas: $ 54M desde 2026-12-29 (item 23 do teste dos amigos, economia 2; ORCAMENTO_PADRAO)
-alter table public.ligas alter column orcamento_inicial set default 54000000;
+-- Ligas novas: $ 54M desde 2026-12-29 (item 23 do teste dos amigos, economia 2); $ 66M desde 2027-01-01 (banco v2; ORCAMENTO_PADRAO)
+alter table public.ligas alter column orcamento_inicial set default 66000000;
 alter table public.mercado_rodadas add column if not exists termina_em timestamptz;
 alter table public.clubes add column if not exists encerrou_compras boolean not null default false;
 -- 2026-12-16: Mercado v2 (pedido do dono). Sala do Mercado (rodada 1 em 'espera' ate todos ficarem
@@ -655,7 +655,9 @@ alter table public.ligas add constraint ligas_config_valida check (
   -- Copas da Carreira (2026-12-27, ligaTemCopas): as ligas novas da Carreira nascem com "copas": true
   and (not (config ? 'copas') or jsonb_typeof(config -> 'copas') = 'boolean')
   -- Economia 2 (2026-12-29, economiaDaLiga): as ligas novas da Carreira nascem com "economia": 2
-  and (not (config ? 'economia') or config -> 'economia' in ('1'::jsonb, '2'::jsonb)));
+  and (not (config ? 'economia') or config -> 'economia' in ('1'::jsonb, '2'::jsonb))
+  -- Banco v2 dos jogadores (2027-01-01): versao da base da liga (sem o campo = 1, ligas antigas)
+  and (not (config ? 'base') or config -> 'base' in ('1'::jsonb, '2'::jsonb)));
 alter table public.partidas drop constraint if exists partidas_fase_valida;
 alter table public.partidas add constraint partidas_fase_valida check (fase in ('pontos_corridos', 'segunda_fase', 'semifinal', 'final',
   'grupos', 'oitavas', 'quartas', 'semifinal_unica', 'final_unica')) not valid;

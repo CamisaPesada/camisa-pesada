@@ -267,7 +267,7 @@ function RegrasCarreira({ formato, setFormato, orcamento, setOrcamento, mataMata
       </p>
       <span className="rotulo-pixel">Orçamento inicial (igual para todos)</span>
       <div className="mb-6 grid grid-cols-4 gap-2">
-        {[45_000_000, ORCAMENTO_PADRAO, 70_000_000, 100_000_000].map((valor) => (
+        {[54_000_000, ORCAMENTO_PADRAO, 80_000_000, 100_000_000].map((valor) => (
           <Opcao key={valor} ativo={orcamento === valor} onClick={() => setOrcamento(valor)} recomendado={valor === ORCAMENTO_PADRAO}>
             {formatarDinheiro(valor)}
           </Opcao>

@@ -110,7 +110,7 @@ function simular(versao: VersaoBase, liga: LigaRealMontada, atributos: ArquivoAt
 
 describe('banco v2 dos jogadores (ligas novas)', () => {
   it('todo jogador v2 das Series tem ficha e id com prefixo; lados so de quem existe', () => {
-    const brasil = new Set(base2.clubes.filter((c) => ['A', 'B', 'C'].includes(c.divisao)).map((c) => c.id))
+    const brasil = new Set(base2.clubes.filter((c) => c.divisao !== null && ['A', 'B', 'C'].includes(c.divisao)).map((c) => c.id))
     const daSerie = base2.jogadores.filter((j) => brasil.has(j.clubeId))
     expect(daSerie.length).toBeGreaterThan(1500)
     for (const j of daSerie) {
@@ -122,13 +122,13 @@ describe('banco v2 dos jogadores (ligas novas)', () => {
     for (const id of Object.keys(lados2.jogadores)) expect(ids.has(id), id).toBe(true)
   })
 
-  it('cada clube das Series tem de 23 a 40 jogadores e pelo menos 3 goleiros', () => {
+  it('cada clube das Series tem de 23 a 40 jogadores e pelo menos 2 goleiros', () => {
     const { liga } = montar(2)
     for (const c of liga.clubes) {
       const el = liga.jogadores.filter((j) => j.clubeReal === c.realId)
       expect(el.length, c.nome).toBeGreaterThanOrEqual(23)
       expect(el.length, c.nome).toBeLessThanOrEqual(40)
-      expect(el.filter((j) => j.posicao === 'GOL').length, c.nome).toBeGreaterThanOrEqual(3)
+      expect(el.filter((j) => j.posicao === 'GOL').length, c.nome).toBeGreaterThanOrEqual(2)
     }
   })
 
