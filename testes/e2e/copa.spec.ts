@@ -42,12 +42,13 @@ test('copa relâmpago: 3 modos, copa de 8, grupos, mata-mata e campeão', async 
   await page.getByRole('button', { name: 'Criar a copa' }).click()
   await expect(page).toHaveURL(/#\/liga\//)
 
-  // Lobby: so os clubes da copa
+  // Lobby: so os clubes da copa (recolhidos, so para consulta)
+  await page.getByText(/^Ver os \d+ clubes da copa$/).click()
   const vagas = page.getByRole('region', { name: 'Clubes da copa' })
   await expect(vagas).toBeVisible()
   await expect(page.getByRole('region', { name: 'Série C' })).toHaveCount(0)
   await captura(page, 'lobby-copa')
-  await vagas.getByRole('button', { name: 'Entrar aqui' }).first().click()
+  await page.getByRole('button', { name: 'Fundar meu clube' }).click()
   await forjarRapido(page, 'Arena Relâmpago')
   await page.getByRole('button', { name: /Ir para a Sede/ }).click()
   await comecarCopa(page)

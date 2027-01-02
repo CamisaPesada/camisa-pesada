@@ -21,6 +21,7 @@ for CONCEDER in on off; do
   rodar supabase_mundo.sql
   rodar testes/banco/teste_regras.sql
   rodar testes/banco/teste_mercado.sql
+  rodar testes/banco/teste_vaga_automatica.sql
   rodar testes/banco/teste_economia.sql
   rodar testes/banco/teste_economia2.sql
   rodar testes/banco/teste_temporada.sql

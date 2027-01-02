@@ -51,6 +51,12 @@ export async function dispensarDicas(pagina: Page): Promise<void> {
   await expect(pagina.getByText('EURICO MELAMBA')).toHaveCount(0)
 }
 
+/** Desliga o Eurico (a mesma preferencia da caixinha "Nao mostrar mais o Eurico") e recarrega; no celular ele nao aparece na entrada. */
+export async function semEurico(pagina: Page): Promise<void> {
+  await pagina.evaluate(() => localStorage.setItem('camisapesada_dicas_off', '1'))
+  await pagina.reload()
+}
+
 /** Garante que a pagina nao ficou mais larga que a tela (rolagem lateral no celular). */
 export async function semRolagemLateral(pagina: Page): Promise<void> {
   const [larguraConteudo, larguraTela] = await pagina.evaluate(() => [document.documentElement.scrollWidth, window.innerWidth])

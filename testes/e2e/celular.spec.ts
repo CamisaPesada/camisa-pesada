@@ -1,6 +1,6 @@
 // Celular (iPhone 13): nada pode vazar para os lados e o tutor nao pode esconder botoes.
 import { expect, test } from '@playwright/test'
-import { abrirCriarLiga, canvasDesenhado, dispensarDicas, entrar, forjarRapido, semRolagemLateral, vigiarErros } from './ajudantes'
+import { abrirCriarLiga, canvasDesenhado, dispensarDicas, entrar, forjarRapido, semEurico, semRolagemLateral, vigiarErros } from './ajudantes'
 
 test('jogo cabe na tela do celular do login ate a sede', async ({ page }) => {
   const erros = vigiarErros(page)
@@ -13,7 +13,8 @@ test('jogo cabe na tela do celular do login ate a sede', async ({ page }) => {
   const botao = page.getByRole('button', { name: /Entrar em Campo/ })
   await botao.scrollIntoViewIfNeeded()
   await botao.click({ trial: true })
-  await dispensarDicas(page)
+  // No celular o Eurico nao aparece na entrada (nao tapa o login); desliga direto para o resto do teste
+  await semEurico(page)
   await entrar(page, 'Celular', '1111')
   await semRolagemLateral(page)
 
@@ -22,7 +23,7 @@ test('jogo cabe na tela do celular do login ate a sede', async ({ page }) => {
   await expect(page).toHaveURL(/#\/liga\//)
   await semRolagemLateral(page)
 
-  await page.getByRole('button', { name: 'Entrar aqui' }).first().click()
+  await page.getByRole('button', { name: 'Fundar meu clube' }).click()
   await semRolagemLateral(page)
   await expect(page).toHaveURL(/#\/forja\//)
   await semRolagemLateral(page)
@@ -90,12 +91,12 @@ test('Mercado cabe no celular: Sala, vitrine e Prancheta em janela pelo botão "
   test.setTimeout(90_000)
   const erros = vigiarErros(page)
   await page.goto('/')
-  await dispensarDicas(page)
+  await semEurico(page)
   await entrar(page, 'Celular', '2222')
   await abrirCriarLiga(page)
   await page.getByRole('button', { name: 'Criar a liga' }).click()
   await expect(page).toHaveURL(/#\/liga\//)
-  await page.getByRole('region', { name: 'Série C' }).getByRole('button', { name: 'Entrar aqui' }).first().click()
+  await page.getByRole('button', { name: 'Fundar meu clube' }).click()
   await forjarRapido(page, 'Arena do Celular')
   await page.getByRole('region', { name: 'Largada do Mercado' }).getByRole('button', { name: 'Abrir o Mercado' }).click()
   await expect(page).toHaveURL(/\/mercado$/)

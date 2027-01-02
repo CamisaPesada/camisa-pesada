@@ -1004,6 +1004,69 @@ end;
 $$;
 
 -- ---------------------------------------------------------------------
+-- 11. (b) RPC: VAGA AUTOMATICA (pedido do dono em 2027-01-02: "a substituicao do time e automatica")
+--     O tecnico nao escolhe mais o clube: entra no lugar do clube mais fraco da divisao de entrada
+--     ainda da IA (Serie C na Carreira; qualquer vaga na Copa Relampago), desempate pela vaga menor.
+--     Mesma ordem de `vagaAutomatica` em src/lib/vagaAutomatica.ts. `skip locked`: dois amigos que
+--     clicam juntos pegam clubes diferentes, sem erro. As conferencias (nome, sigla, escudo, uniformes,
+--     um clube por tecnico) continuam em assumir_vaga, que segue existindo para o site antigo.
+-- ---------------------------------------------------------------------
+create or replace function public.assumir_vaga_automatica(
+  p_liga uuid,
+  p_nome text,
+  p_sigla text,
+  p_estado text,
+  p_cidade text,
+  p_lat double precision,
+  p_lng double precision,
+  p_escudo jsonb,
+  p_uniforme_titular jsonb,
+  p_uniforme_reserva jsonb
+)
+returns public.clubes
+language plpgsql
+security definer
+set search_path = public
+as $$
+declare
+  v_uid uuid := auth.uid();
+  v_liga public.ligas;
+  v_vaga uuid;
+begin
+  if v_uid is null or not exists (select 1 from public.perfis where id = v_uid) then
+    raise exception 'Entre com seu apelido antes de assumir uma vaga.';
+  end if;
+  select * into v_liga from public.ligas where id = p_liga;
+  if v_liga.id is null then
+    raise exception 'Liga não encontrada.';
+  end if;
+  if v_liga.status <> 'lobby' then
+    raise exception 'A liga já começou: as vagas foram fechadas.';
+  end if;
+  -- Clique duplo do mesmo tecnico: o segundo espera o primeiro e cai no "ja comanda"
+  perform pg_advisory_xact_lock(hashtext('vaga:' || p_liga::text || ':' || v_uid::text));
+  if exists (select 1 from public.clubes where liga_id = p_liga and dono_id = v_uid) then
+    raise exception 'Você já comanda um clube nesta liga.';
+  end if;
+
+  select id into v_vaga
+    from public.clubes
+   where liga_id = p_liga
+     and dono_id is null
+     and divisao = (case when v_liga.config ->> 'modo' = 'copa' then 'A' else 'C' end)
+   order by coalesce(forca_real, 0), vaga
+   limit 1
+   for update skip locked;
+  if v_vaga is null then
+    raise exception 'Não sobrou vaga nesta liga: todos os clubes de entrada já têm técnico.';
+  end if;
+
+  return public.assumir_vaga(v_vaga, p_nome, p_sigla, p_estado, p_cidade, p_lat, p_lng,
+                             p_escudo, p_uniforme_titular, p_uniforme_reserva);
+end;
+$$;
+
+-- ---------------------------------------------------------------------
 -- 11a. RPC: SALVAR A IDENTIDADE DO CLUBE (Forja do Clube, Marco 2)
 --      Nome, sigla, cidade, fundacao, lema, nome do estadio, escudo e os 2 uniformes (Estudio de
 --      Uniformes). Livre ate o campeonato
@@ -7764,6 +7827,8 @@ revoke all on function public.entrar_com_apelido(text, text) from public, anon;
 grant execute on function public.entrar_com_apelido(text, text) to authenticated;
 revoke all on function public.assumir_vaga(uuid, text, text, text, text, double precision, double precision, jsonb, jsonb, jsonb) from public, anon;
 grant execute on function public.assumir_vaga(uuid, text, text, text, text, double precision, double precision, jsonb, jsonb, jsonb) to authenticated;
+revoke all on function public.assumir_vaga_automatica(uuid, text, text, text, text, double precision, double precision, jsonb, jsonb, jsonb) from public, anon;
+grant execute on function public.assumir_vaga_automatica(uuid, text, text, text, text, double precision, double precision, jsonb, jsonb, jsonb) to authenticated;
 revoke all on function public.salvar_identidade_clube(uuid, text, text, text, text, double precision, double precision, integer, text, text, jsonb, jsonb, jsonb, jsonb) from public, anon;
 grant execute on function public.salvar_identidade_clube(uuid, text, text, text, text, double precision, double precision, integer, text, text, jsonb, jsonb, jsonb, jsonb) to authenticated;
 revoke all on function public.escudo_valido(jsonb) from public, anon;

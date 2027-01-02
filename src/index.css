@@ -992,3 +992,141 @@ body {
   outline: 2px solid var(--celeste-vivo);
   outline-offset: 1px;
 }
+
+/* Pagina inicial e salas de espera: direcao "Credencial" (aprovada pelo dono em 2027-01-02), pelas regras
+   do emil-design-eng e do choreograph (github.com/emilkowalski/skills). O cracha e papel nos dois modos;
+   a pagina em volta segue o tema (fundo xadrez do body). So transform/opacity, ease-out, sem ease-in. */
+:root {
+  --ease-out: cubic-bezier(0.23, 1, 0.32, 1);
+}
+@keyframes entrada-lead {
+  from { opacity: 0; transform: translateY(12px); }
+}
+@keyframes entrada-apoio {
+  from { opacity: 0; transform: translateY(8px); }
+}
+@keyframes entrada-enfeite {
+  from { opacity: 0; }
+}
+.entrada-lead { animation: entrada-lead 560ms var(--ease-out) backwards; }
+.entrada-apoio { animation: entrada-apoio 420ms var(--ease-out) 100ms backwards; }
+/* O cracha do login desce pendurado e assenta com um balanco que morre (uma vez por visita) */
+@keyframes cred-desce {
+  0% { opacity: 0; transform: translateY(-40px) rotate(-3deg); }
+  45% { opacity: 1; transform: translateY(0) rotate(2deg); }
+  70% { transform: rotate(-1deg); }
+  86% { transform: rotate(0.4deg); }
+  100% { transform: none; }
+}
+.cred-desce { transform-origin: 50% 0; animation: cred-desce 1000ms var(--ease-out) 120ms backwards; }
+/* Crachas da barra: caem no lugar, cada um com o proprio giro (--giro) */
+@keyframes cred-cai {
+  0% { opacity: 0; transform: translateY(-24px) rotate(var(--giro, 2deg)); }
+  55% { opacity: 1; transform: rotate(calc(var(--giro, 2deg) * -0.5)); }
+  100% { transform: none; }
+}
+.cred-item { display: flex; flex-direction: column; align-items: center; transform-origin: 50% 0; animation: cred-cai 700ms var(--ease-out) backwards; }
+
+.cred-cordao { display: flex; gap: 8px; }
+.cred-cordao i { display: block; width: 12px; height: 100%; background: var(--c1); box-shadow: inset -3px 0 0 rgba(0, 0, 0, 0.2); }
+.cred-cordao i + i { background: var(--c2); }
+.cred-mosquetao { display: block; width: 38px; height: 14px; margin-top: -2px; border-radius: 2px; background: linear-gradient(#d6d0bb, #9c9680); box-shadow: 0 2px 0 rgba(0, 0, 0, 0.25); }
+
+.cred-capa {
+  position: relative; display: block; width: 100%; margin-top: -3px; padding: 7px; border-radius: 8px;
+  background: linear-gradient(135deg, rgba(255, 255, 255, 0.78), rgba(255, 255, 255, 0.4) 40%, rgba(255, 255, 255, 0.6));
+  box-shadow: 0 16px 26px -14px rgba(20, 24, 10, 0.55), 0 1px 2px rgba(20, 24, 10, 0.3), inset 0 0 0 1px rgba(255, 255, 255, 0.85);
+  text-align: left;
+}
+.cred-capa.grande { padding: 10px; border-radius: 10px; box-shadow: 0 24px 40px -16px rgba(20, 24, 10, 0.55), 0 2px 3px rgba(20, 24, 10, 0.3), inset 0 0 0 1px rgba(255, 255, 255, 0.85); }
+/* reflexo do plastico */
+.cred-capa::after { content: ""; position: absolute; inset: 7px; pointer-events: none; background: linear-gradient(115deg, transparent 30%, rgba(255, 255, 255, 0.4) 42%, transparent 50%); }
+.cred-furo { position: absolute; left: 50%; top: 11px; z-index: 2; width: 44px; height: 8px; transform: translateX(-50%); border-radius: 5px; background: rgba(0, 0, 0, 0.18); box-shadow: inset 0 1px 2px rgba(0, 0, 0, 0.45); }
+.cred-papel { position: relative; display: block; overflow: hidden; background: #fbf6e7; color: #1d2216; }
+.cred-faixa { display: flex; align-items: flex-end; justify-content: space-between; gap: 8px; padding: 22px 12px 8px; font-family: var(--font-titulo); font-size: 20px; line-height: 1; letter-spacing: 0.04em; }
+.cred-capa.grande .cred-faixa { padding: 30px 18px 10px; font-size: 24px; }
+.cred-faixa-direita { white-space: nowrap; opacity: 0.92; }
+.cred-corpo { display: grid; grid-template-columns: auto minmax(0, 1fr); align-items: center; gap: 12px; padding: 12px; }
+.cred-nome { display: block; overflow: hidden; text-overflow: ellipsis; font-family: var(--font-titulo); font-size: 26px; line-height: 0.95; color: #1d2216; }
+.cred-linha { display: flex; align-items: center; gap: 5px; margin-top: 4px; font-size: 13px; line-height: 1.35; color: #4f5843; }
+.cred-online { display: inline-block; width: 9px; height: 9px; flex-shrink: 0; border: 2px solid #1d2216; background: #c4bda5; }
+.cred-online.on { background: #2f9e44; }
+.cred-rodape { display: flex; align-items: center; justify-content: space-between; gap: 10px; padding: 0 12px 12px; }
+.cred-barras { flex: 1; height: 22px; background: repeating-linear-gradient(90deg, #1d2216 0 2px, transparent 2px 4px, #1d2216 4px 7px, transparent 7px 9px, #1d2216 9px 10px, transparent 10px 13px); }
+.cred-estado { font-family: var(--font-titulo); font-size: 22px; line-height: 1; white-space: nowrap; color: #1d2216; }
+.cred-estado.pronto { color: #1f6e35; }
+.cred-estado.vez { color: #a3161a; }
+.cred-carimbo {
+  position: absolute; right: 12px; bottom: 40px; padding: 1px 8px; border: 4px solid #1f7a38; color: #1f7a38; font-family: var(--font-titulo); font-size: 26px; line-height: 1.1;
+  transform: rotate(-12deg); mix-blend-mode: multiply; opacity: 0.92; pointer-events: none; animation: cred-carimba 360ms var(--ease-out) backwards;
+}
+.cred-capa.grande .cred-carimbo { right: 16px; top: 66px; bottom: auto; font-size: 30px; }
+@keyframes cred-carimba { from { opacity: 0; transform: rotate(-12deg) scale(1.7); } }
+.cred-etiqueta { position: absolute; right: 8px; bottom: -14px; z-index: 2; padding: 3px 9px 5px; background: #a3161a; color: #fbf6e7; font-family: var(--font-titulo); font-size: 20px; line-height: 1; transform: rotate(4deg); box-shadow: 0 4px 8px rgba(0, 0, 0, 0.25); }
+
+/* Barra de metal e os crachas pendurados */
+.cred-suporte { position: relative; }
+.cred-barra-metal { display: block; height: 14px; border-radius: 7px; background: linear-gradient(#ece7d8, #a8a28c 60%, #8c866f); box-shadow: 0 4px 6px rgba(20, 24, 10, 0.3); }
+.cred-penduradas { display: grid; grid-template-columns: repeat(auto-fill, minmax(230px, 1fr)); align-items: start; gap: 24px 22px; margin: -4px 0 0; padding: 0; list-style: none; }
+/* Cracha que e botao (liga): o toque aperta (press) e, no mouse, ele sobe de leve */
+.cred-botao-cracha { display: flex; width: 100%; flex-direction: column; align-items: center; background: none; border: 0; padding: 0; cursor: pointer; color: inherit; }
+.cred-botao-cracha .cred-capa { transition: transform 220ms var(--ease-out); }
+.cred-botao-cracha:active .cred-capa { transform: scale(0.98); }
+.cred-botao-cracha:focus-visible .cred-capa { outline: 3px solid var(--celeste-vivo); outline-offset: 3px; }
+.cred-botao-cracha:disabled { cursor: not-allowed; opacity: 0.55; }
+.cred-botao-cracha:focus-visible .cred-novo { outline: 3px solid var(--celeste-vivo); outline-offset: 3px; }
+/* Lobby: as 3 Series recolhidas (so consulta); a seta gira ao abrir */
+.lobby-clubes summary::-webkit-details-marker { display: none; }
+.lobby-clubes summary:focus-visible { outline: 3px solid var(--celeste-vivo); outline-offset: -3px; }
+.lobby-seta { transition: transform 200ms var(--ease-out); }
+.lobby-clubes[open] .lobby-seta { transform: rotate(180deg); }
+@media (hover: hover) and (pointer: fine) {
+  .cred-botao-cracha:hover .cred-capa { transform: translateY(-3px) rotate(-1.2deg); }
+}
+/* Cracha "novo" (Criar Nova Liga): so o contorno tracejado, no tema da pagina */
+.cred-novo { display: flex; min-height: 150px; width: 100%; flex-direction: column; align-items: center; justify-content: center; gap: 4px; margin-top: 30px; padding: 16px; border: 3px dashed var(--borda); border-radius: 8px; color: var(--texto); text-align: center; }
+
+/* Campos dentro do cracha do login */
+.cred-rotulo { display: block; font-size: 10px; font-weight: 800; letter-spacing: 0.16em; text-transform: uppercase; color: #5a6250; }
+.cred-campo { width: 100%; border: 0; outline: 0; background: none; border-bottom: 3px solid #1d2216; padding: 2px 0 3px; font-family: var(--font-titulo); font-size: 34px; line-height: 1; color: #1d2216; }
+.cred-campo::placeholder { color: #a89f88; }
+.cred-campo:focus-visible { border-bottom-color: #a3161a; }
+.cred-quadros { display: flex; gap: 6px; }
+.cred-quadros i { display: block; width: 22px; height: 22px; border: 3px solid #1d2216; transition: background-color 120ms var(--ease-out); }
+.cred-quadros i.on { background: #1d2216; }
+.cred-pin:focus-within .cred-quadros i { border-color: #a3161a; }
+.cred-foto { display: flex; width: 88px; height: 108px; align-items: center; justify-content: center; background: #1f3a5a; box-shadow: inset 0 -10px 0 rgba(0, 0, 0, 0.2); font-family: var(--font-titulo); font-size: 48px; color: #7f95ad; }
+.cred-foto.cheia { color: #fbf6e7; }
+.cred-entrar { height: 48px; padding: 0 18px; background: #1d2216; color: #fbf6e7; font-family: var(--font-titulo); font-size: 24px; letter-spacing: 0.03em; white-space: nowrap; transition: transform 120ms var(--ease-out), background-color 160ms var(--ease-out); }
+.cred-entrar:active { transform: scale(0.97); }
+.cred-entrar:disabled { opacity: 0.5; }
+.cred-entrar:focus-visible { outline: 3px solid var(--celeste-vivo); outline-offset: 2px; }
+@media (hover: hover) and (pointer: fine) {
+  .cred-entrar:not(:disabled):hover { background: #a3161a; }
+}
+
+/* Casas do codigo da liga: verde em onda quando acha (atraso por casa no estilo), vermelho e um tremor quando nao */
+.casa-codigo {
+  background: var(--noite-2);
+  color: var(--texto);
+  transition: background-color 200ms ease, border-color 200ms ease, color 200ms ease;
+}
+.casa-codigo[data-cor='achou'] { background: #2f8f46; border-color: #174d26; color: #ffffff; }
+.casa-codigo[data-cor='nao'] { background: #b8332c; border-color: #5e1512; color: #ffffff; }
+@keyframes casas-tremem {
+  0%, 100% { transform: translateX(0); }
+  20% { transform: translateX(-4px); }
+  40% { transform: translateX(4px); }
+  60% { transform: translateX(-3px); }
+  80% { transform: translateX(2px); }
+}
+.casas-tremem { animation: casas-tremem 280ms var(--ease-out); }
+@keyframes surgir-dados { from { opacity: 0; } }
+.surgir-dados { animation: surgir-dados 180ms var(--ease-out) backwards; }
+@media (prefers-reduced-motion: reduce) {
+  .entrada-lead, .entrada-apoio, .cred-desce, .cred-item, .cred-carimbo { animation-name: entrada-enfeite; }
+  .cred-carimbo { transform: rotate(-12deg); }
+  .casas-tremem { animation: none; }
+  .cred-botao-cracha .cred-capa, .cred-entrar, .lobby-seta { transition: none; }
+  .cred-botao-cracha:hover .cred-capa, .cred-botao-cracha:active .cred-capa, .cred-entrar:active { transform: none; }
+}
