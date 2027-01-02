@@ -46,7 +46,7 @@ export function SalaMercado(p: Props) {
 
       {/* Cada tecnico e um cracha pendurado; o "Estou pronto" carimba LIBERADO (direcao Credencial, 2027-01-02) */}
       <div className="mt-5">
-        <BarraDeCredenciais rotulo="Técnicos na Sala">
+        <BarraDeCredenciais rotulo="Técnicos na Sala" compacta>
           {p.humanos.map((c, i) => (
             <CredencialDoTecnico key={c.id} clube={c} indice={i} pronto={p.prontos.has(c.id)} conectado={c.donoId !== null && p.online.has(c.donoId)} />
           ))}

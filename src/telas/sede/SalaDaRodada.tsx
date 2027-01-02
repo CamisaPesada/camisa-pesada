@@ -54,7 +54,7 @@ export function SalaDaRodadaPainel({ sala: s, clubes, meuClubeId, souCriador, on
       </p>
       {/* Cada tecnico e um cracha pendurado; o "Estou pronto" carimba LIBERADO (direcao Credencial, 2027-01-02) */}
       <div className="pt-1">
-        <BarraDeCredenciais rotulo="Técnicos da rodada">
+        <BarraDeCredenciais rotulo="Técnicos da rodada" compacta>
           {esperados.map((c, i) => (
             <CredencialDoTecnico
               key={c.id}

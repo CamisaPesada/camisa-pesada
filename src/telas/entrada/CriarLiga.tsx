@@ -26,7 +26,7 @@ import {
 import { CLUBES_POR_DIVISAO, SERIE_C, TOTAL_CLUBES, rodadasPrimeiraFase } from '../../lib/divisoes'
 import { ORCAMENTO_PADRAO } from '../../lib/economia'
 import { DURACAO_PADRAO, LIMITES_DURACAO, type DuracaoPartida } from '../../lib/duracaoPartida'
-import { ESTADIOS_ESPECIAIS, NOME_ESTADIO_ESPECIAL } from '../../lib/estadio/clubesReais'
+import { ESTADIOS_DA_COPA, NOME_ESTADIO_ESPECIAL } from '../../lib/estadio/clubesReais'
 import { formatarDinheiro } from '../../lib/formatacao'
 import { montarLigaReal } from '../../lib/ligaReal'
 import { navegar } from '../../lib/rota'
@@ -436,7 +436,7 @@ function RegrasCopa({ copa, setCopa, orcamento, setOrcamento }: { copa: ConfigCo
         value={copa.estadioFinal}
         onChange={(e) => setCopa({ ...copa, estadioFinal: e.target.value as ConfigCopa['estadioFinal'] })}
       >
-        {ESTADIOS_ESPECIAIS.map((e) => (
+        {ESTADIOS_DA_COPA.map((e) => (
           <option key={e} value={e}>
             {NOME_ESTADIO_ESPECIAL[e]}
           </option>

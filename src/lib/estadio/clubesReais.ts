@@ -1,14 +1,17 @@
 // Estadios dos clubes reais (decisao do dono em 2026-12-15): niveis inspirados na realidade, mas
 // equilibrados. Arquibancada pela capacidade real em faixas; gramado, CT e iluminacao pelo porte do
 // clube na divisao; os clubes reais da Serie C ficam perto do nivel dos usuarios (que comecam no 1).
-// Sete estadios tem desenho proprio e niveis fixos.
+// Onze estadios tem desenho proprio e niveis fixos.
 import type { Divisao, EstadioEspecial, NivelEstadio } from '../../tipos/dominio'
 import type { ClubeReal } from '../baseReal'
 import { grupoDoClube, type BancoMontado } from '../bancoDeDados'
 
 export type { EstadioEspecial }
 
-export const ESTADIOS_ESPECIAIS: readonly EstadioEspecial[] = ['maracana', 'mineirao', 'arenaMrv', 'saoJanuario', 'oba', 'neoQuimica', 'morumbis']
+export const ESTADIOS_ESPECIAIS: readonly EstadioEspecial[] = ['maracana', 'mineirao', 'arenaMrv', 'saoJanuario', 'oba', 'neoQuimica', 'morumbis', 'serrinha', 'niltonSantos', 'independencia', 'beiraRio']
+
+/** Estadios que podem receber a final da Copa Relampago (o banco confere esta lista em ligas_config_valida). */
+export const ESTADIOS_DA_COPA: readonly EstadioEspecial[] = ['maracana', 'mineirao', 'arenaMrv', 'saoJanuario', 'oba', 'neoQuimica', 'morumbis']
 
 export const NOME_ESTADIO_ESPECIAL: Record<EstadioEspecial, string> = {
   maracana: 'Maracanã',
@@ -18,6 +21,10 @@ export const NOME_ESTADIO_ESPECIAL: Record<EstadioEspecial, string> = {
   oba: 'Onésio Brasileiro Alvarenga',
   neoQuimica: 'Neo Química Arena',
   morumbis: 'Morumbis',
+  serrinha: 'Serrinha',
+  niltonSantos: 'Nilton Santos',
+  independencia: 'Independência',
+  beiraRio: 'Beira-Rio',
 }
 
 /** Clube real (id da base) dono de cada estadio especial. */
@@ -29,6 +36,10 @@ export const CLUBE_DO_ESPECIAL: Record<EstadioEspecial, string> = {
   oba: 'vila-nova',
   neoQuimica: 'corinthians',
   morumbis: 'sao-paulo',
+  serrinha: 'goias',
+  niltonSantos: 'botafogo',
+  independencia: 'america-mg',
+  beiraRio: 'internacional',
 }
 
 const ESPECIAL_DO_CLUBE = new Map(ESTADIOS_ESPECIAIS.map((e) => [CLUBE_DO_ESPECIAL[e], e]))
@@ -47,6 +58,11 @@ export const NIVEIS_ESPECIAIS: Record<EstadioEspecial, NivelEstadio> = {
   oba: { arquibancada: 2, gramado: 3, ct: 2, iluminacao: 3 },
   neoQuimica: { arquibancada: 5, gramado: 5, ct: 5, iluminacao: 5 },
   morumbis: { arquibancada: 5, gramado: 4, ct: 4, iluminacao: 5 },
+  // os 4 novos respeitam os limites da divisao atual do dono (Goias, Botafogo e Inter na B; America na C)
+  serrinha: { arquibancada: 2, gramado: 3, ct: 3, iluminacao: 3 },
+  niltonSantos: { arquibancada: 4, gramado: 4, ct: 3, iluminacao: 4 },
+  independencia: { arquibancada: 2, gramado: 2, ct: 2, iluminacao: 2 },
+  beiraRio: { arquibancada: 4, gramado: 4, ct: 4, iluminacao: 4 },
 }
 
 /** Faixas de capacidade real -> nivel da arquibancada (limite inferior de cada nivel). */

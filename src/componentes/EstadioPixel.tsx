@@ -1,8 +1,8 @@
-// Ilustracao pixel art do estadio (320x180 nativo, 480x270 no motor novo; ampliado por CSS em escala inteira, Regra R1.2).
+// Ilustracao pixel art do estadio (480x270 nativo no motor novo; ampliado por CSS em escala inteira, Regra R1.2).
 // Tres vistas do mesmo estadio (A Panorama, B Maquete, C Cartao-postal), com o cenario da regiao.
 import { useEffect, useMemo, useState } from 'react'
 import type { ParametrosEstadio, SetorEstadio, VistaEstadio } from '../lib/estadio/comum'
-import { LARGURA_ESTADIO, NOME_VISTA, desenharEstadio, tamanhoDoEstadio } from '../lib/estadio/desenhar'
+import { NOME_VISTA, tamanhoDoEstadio } from '../lib/estadio/desenhar'
 import { chaveDoDesenho, desenharEmSegundoPlano, desenhoGuardado } from '../lib/estadio/desenhoEmSegundoPlano'
 import type { Regiao } from '../lib/estadio/cenario'
 import type { Clima } from '../lib/estadio/clima'
@@ -25,13 +25,12 @@ interface Props {
 
 type Pixels = Uint8ClampedArray<ArrayBuffer>
 
-/** Desenho do estadio: o de 320x180 na hora; o do motor novo (pesado) no trabalhador, com cache. */
-function useDesenho(vista: VistaEstadio, p: ParametrosEstadio, pesado: boolean): Pixels | null {
+/** Desenho do estadio (motor novo, pesado): no trabalhador, com cache. */
+function useDesenho(vista: VistaEstadio, p: ParametrosEstadio): Pixels | null {
   const chave = useMemo(() => chaveDoDesenho(vista, p), [vista, p])
-  const leve = useMemo(() => (pesado ? null : desenharEstadio(vista, p)), [pesado, vista, p])
   const [pronto, setPronto] = useState<{ chave: string; dados: Pixels } | null>(null)
   useEffect(() => {
-    if (!pesado || desenhoGuardado(chave)) return
+    if (desenhoGuardado(chave)) return
     let vivo = true
     void desenharEmSegundoPlano(vista, p).then((dados) => {
       if (vivo) setPronto({ chave, dados })
@@ -39,8 +38,7 @@ function useDesenho(vista: VistaEstadio, p: ParametrosEstadio, pesado: boolean):
     return () => {
       vivo = false
     }
-  }, [pesado, chave, vista, p])
-  if (!pesado) return leve
+  }, [chave, vista, p])
   return desenhoGuardado(chave) ?? (pronto?.chave === chave ? pronto.dados : null)
 }
 
@@ -62,7 +60,7 @@ export function EstadioPixel({ niveis, regiao, cores, nome, vista, obra = null, 
     [arquibancada, gramado, ct, iluminacao, regiao, chaveCores, nome, obra, tempo, horario, especial],
   )
   const { largura, altura } = tamanhoDoEstadio(especial)
-  const pixels = useDesenho(vista, parametros, largura !== LARGURA_ESTADIO)
+  const pixels = useDesenho(vista, parametros)
   const titulo = `Ilustração do estádio: vista ${NOME_VISTA[vista].letra}, ${NOME_VISTA[vista].nome}${obra ? ' (em obra, com andaimes)' : ''}`
   const fator = Math.max(1, Math.round(escala))
   if (!pixels) {

@@ -896,3 +896,18 @@
 * Sintoma: "Sala da Rodada" no temporada.spec as vezes nao via o "Plantao • 23'" quando o amigo jogava contra o proprio tecnico.
 * Causa Raiz: nesse caso o teste recarrega a pagina e manda o gol pelo BroadcastChannel logo depois do `reload`; a Sede so comeca a ouvir a mesa no `useEffect`, depois de carregar os dados, e a mensagem chegava antes de alguem ouvir.
 * Regra Preventiva: mensagem de canal (Realtime ou BroadcastChannel) mandada pelo teste depois de um F5 vai dentro de `expect(...).toPass()`, reenviando ate a tela mostrar (o aviso repetido nao vira outra noticia).
+
+### [2027-01-02] - Publico do cartao-postal so na metade esquerda da foto
+* Sintoma: no cartao-postal do motor novo as pessoas da praca apareciam so do lado esquerdo e como palitos de 1 pixel.
+* Causa Raiz: o sorteio da posicao na tela usava x de -240 a 240 (centro em 0) e a conta de volta para o chao subtraia mais 240, como se x fosse de 0 a 480; e o boneco era uma coluna de 1 ou 2 pixels de qualquer altura.
+* Regra Preventiva: ponto sorteado na tela vai de 0 a W e o centro da camera e W / 2 em um lugar so; gente em primeiro plano tem largura proporcional a altura (cabeca, tronco e pernas) e quem ficaria grande demais (perto da camera) nao e desenhado. Conferir sempre a foto inteira renderizada, nao so o centro.
+
+### [2027-01-02] - Estadios da maquete em cima das ruas
+* Sintoma: na Maquete dos especiais, a malha de ruas e as avenidas passavam por baixo do terreno do estadio (o dono: "os estadios estao em cima de ruas").
+* Causa Raiz: o chao classificava primeiro a esplanada (um oval em volta do estadio) e depois a malha de ruas sem saber do estadio; as ruas da malha morriam na borda do oval, como se continuassem por baixo.
+* Regra Preventiva: avenidas, ruas e rodovias seguem o eixo da malha e ficam em cima de uma rua dela (`naGrade`; so ferrovia e canal tem tracado proprio), cada casa confere o proprio terreno (a quadra nao esvazia porque uma avenida encostou num canto) e as arvores do canteiro tem falhas, espacamento e tamanho variados (fila reta e igual foi chamada de ridicula pelo dono). Todo predio grande no cenario ocupa uma quadra inteira da malha (`quadraDoEstadio` em `novo/cenario.ts`): as ruas contornam a quadra e as avenidas param na rua da quadra (so ferrovia e canal atravessam). Conferir a maquete de todos os estadios numa folha so antes de entregar.
+
+### [2027-01-02] - Estadio generico "de papel" e flutuando no verde
+* Sintoma: no Panorama do estadio generico o dono viu a arquibancada flutuando no gramado, teto e arquibancada finos como papel e partes cinza que pareciam pedacos de arquibancada (eram os paredoes das montanhas ampliadas).
+* Causa Raiz: o Panorama desenhava so a arquibancada (sem a fachada de tras), o teto era uma chapa sem espessura, e o vazio atras do estadio era preenchido esticando a paisagem 2D da regiao (ate 2,6x), em vez do bairro em volta.
+* Regra Preventiva: estadio visto de cima sempre com a fachada (corpo) e teto com `espessura`; o espaco atras do estadio e o bairro de verdade em 3D (o mesmo da Maquete) ate um horizonte fixo, e so depois a paisagem em escala 1; olhar cada nivel (1 a 5) e cada mistura de setores em tamanho grande antes de mostrar ao dono.

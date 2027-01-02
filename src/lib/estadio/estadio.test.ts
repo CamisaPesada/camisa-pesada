@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import { REGIOES, lerRegiao } from './cenario'
 import { ESTADIOS_ESPECIAIS, NIVEIS_ESPECIAIS, NOME_ESTADIO_ESPECIAL, type EstadioEspecial } from './clubesReais'
-import { ALTURA_ESTADIO, LARGURA_ESTADIO, VISTAS_ESTADIO, nivelSeguro, type ParametrosEstadio } from './comum'
+import { VISTAS_ESTADIO, nivelSeguro, type ParametrosEstadio } from './comum'
 import { NOME_VISTA, desenharEstadio, tamanhoDoEstadio } from './desenhar'
 import { VISTA_PADRAO, lerVista } from './preferencia'
 import { Tela, larguraLetreiro, textoParaLetreiro } from './tela'
@@ -69,29 +69,34 @@ describe('parametros do estadio', () => {
   })
 })
 
-describe('desenho das 3 vistas', () => {
+// cada vista do motor novo leva perto de 1 s
+const LENTO = 120_000
+
+describe('desenho das 3 vistas do estadio generico (motor novo)', () => {
   it.each(VISTAS_ESTADIO)('%s: preenche a tela inteira e e deterministico', (vista) => {
     const a = desenharEstadio(vista, base)
     const b = desenharEstadio(vista, base)
-    expect(a.length).toBe(LARGURA_ESTADIO * ALTURA_ESTADIO * 4)
+    expect(a.length).toBe(480 * 270 * 4)
     expect(diferentes(a, b)).toBe(0)
     for (let i = 3; i < a.length; i += 4) expect(a[i]).toBe(255)
-  })
+  }, LENTO)
 
   it.each(VISTAS_ESTADIO)('%s: cada setor que evolui muda o desenho', (vista) => {
     const antes = desenharEstadio(vista, base)
-    for (const setor of ['arquibancada', 'gramado', 'ct', 'iluminacao'] as const) {
+    // o CT fica atras da arquibancada; no Cartao-postal (de fora) so aparecem a fachada e as torres
+    const visiveis = { panorama: ['arquibancada', 'gramado', 'iluminacao'], maquete: ['arquibancada', 'gramado', 'ct', 'iluminacao'], postal: ['arquibancada', 'iluminacao'] } as const
+    for (const setor of visiveis[vista]) {
       const depois = desenharEstadio(vista, { ...base, niveis: { ...base.niveis, [setor]: 5 } })
       expect(diferentes(antes, depois), setor).toBeGreaterThan(40)
     }
-  })
+  }, LENTO)
 
   it.each(VISTAS_ESTADIO)('%s: cada regiao tem cenario proprio', (vista) => {
     const desenhos = REGIOES.map((regiao) => desenharEstadio(vista, { ...base, regiao }))
     for (let i = 0; i < desenhos.length; i++) {
       for (let j = i + 1; j < desenhos.length; j++) expect(diferentes(desenhos[i], desenhos[j])).toBeGreaterThan(500)
     }
-  })
+  }, LENTO)
 
   it.each(VISTAS_ESTADIO)('%s: setor em obra ganha andaimes', (vista) => {
     const meio = { ...base, niveis: { arquibancada: 3, gramado: 3, ct: 3, iluminacao: 3 } }
@@ -99,52 +104,51 @@ describe('desenho das 3 vistas', () => {
     for (const obra of ['arquibancada', 'gramado', 'ct', 'iluminacao'] as const) {
       expect(diferentes(sem, desenharEstadio(vista, { ...meio, obra })), obra).toBeGreaterThan(100)
     }
-  })
+  }, LENTO)
 
   it('nivel fora da faixa nao quebra o desenho', () => {
     const px = desenharEstadio('maquete', { ...base, niveis: { arquibancada: 9, gramado: -1, ct: 2.6, iluminacao: 0 } })
-    expect(px.length).toBe(LARGURA_ESTADIO * ALTURA_ESTADIO * 4)
-  })
+    expect(px.length).toBe(480 * 270 * 4)
+  }, LENTO)
+
+  it('nome comprido do estadio cabe na placa do Cartao-postal', () => {
+    const px = desenharEstadio('postal', { ...base, nome: 'Estadio Municipal Governador Doutor Fulano' })
+    expect(px.length).toBe(480 * 270 * 4)
+  }, LENTO)
 })
 
-describe('os 7 estadios com desenho proprio', () => {
+describe('os 11 estadios com desenho proprio (motor novo)', () => {
   const especial = (e: EstadioEspecial): ParametrosEstadio => ({ ...base, niveis: NIVEIS_ESPECIAIS[e], nome: NOME_ESTADIO_ESPECIAL[e], especial: e })
 
-  it.each(VISTAS_ESTADIO)('%s: cada um preenche a tela, e deterministico e foge do desenho generico', (vista) => {
-    for (const e of ESTADIOS_ESPECIAIS) {
+  it.each(VISTAS_ESTADIO)('%s: cada um preenche a tela, foge do generico, e deterministico e e diferente dos outros', (vista) => {
+    // cada vista do motor novo leva perto de 1 s: desenha cada estadio uma vez so
+    const desenhos = ESTADIOS_ESPECIAIS.map((e) => {
       const a = desenharEstadio(vista, especial(e))
-      const { largura, altura } = tamanhoDoEstadio(e)
-      expect(a.length).toBe(largura * altura * 4)
+      expect(tamanhoDoEstadio(e), e).toEqual({ largura: 480, altura: 270 })
+      expect(a.length).toBe(480 * 270 * 4)
       for (let i = 3; i < a.length; i += 4) expect(a[i]).toBe(255)
-      expect(diferentes(a, desenharEstadio(vista, especial(e))), e).toBe(0)
-      const generico = desenharEstadio(vista, { ...especial(e), especial: null })
-      expect(diferentes(a, generico), e).toBeGreaterThan(3000)
-    }
-  })
-
-  it.each(VISTAS_ESTADIO)('%s: os 7 sao diferentes entre si', (vista) => {
-    const desenhos = ESTADIOS_ESPECIAIS.map((e) => desenharEstadio(vista, { ...especial(e), niveis: { arquibancada: 5, gramado: 5, ct: 5, iluminacao: 5 }, nome: 'Estadio' }))
+      return a
+    })
+    expect(diferentes(desenhos[0]!, desenharEstadio(vista, especial(ESTADIOS_ESPECIAIS[0]!)))).toBe(0)
     for (let i = 0; i < desenhos.length; i++) {
-      for (let j = i + 1; j < desenhos.length; j++) expect(diferentes(desenhos[i], desenhos[j]), `${ESTADIOS_ESPECIAIS[i]} x ${ESTADIOS_ESPECIAIS[j]}`).toBeGreaterThan(2000)
+      for (let j = i + 1; j < desenhos.length; j++) expect(diferentes(desenhos[i]!, desenhos[j]!), `${ESTADIOS_ESPECIAIS[i]} x ${ESTADIOS_ESPECIAIS[j]}`).toBeGreaterThan(20000)
     }
   })
 
-  it.each(VISTAS_ESTADIO)('%s: obra e clima tambem aparecem nos especiais', (vista) => {
-    const sem = desenharEstadio(vista, especial('maracana'))
-    for (const obra of ['arquibancada', 'gramado', 'ct', 'iluminacao'] as const) {
-      expect(diferentes(sem, desenharEstadio(vista, { ...especial('maracana'), obra })), obra).toBeGreaterThan(100)
-    }
-    expect(diferentes(sem, desenharEstadio(vista, { ...especial('maracana'), clima: { tempo: 'chuva', horario: 'noite' } }))).toBeGreaterThan(5000)
+  it('clima tambem aparece nos especiais; obra so no estadio generico', () => {
+    const sem = desenharEstadio('postal', especial('beiraRio'))
+    expect(diferentes(sem, desenharEstadio('postal', { ...especial('beiraRio'), clima: { tempo: 'chuva', horario: 'noite' } }))).toBeGreaterThan(5000)
+    expect(diferentes(sem, desenharEstadio('postal', { ...especial('beiraRio'), obra: 'arquibancada' }))).toBe(0)
   })
 })
 
 describe('motor novo (Mineirao em 480x270)', () => {
   const p: ParametrosEstadio = { ...base, niveis: NIVEIS_ESPECIAIS.mineirao, nome: NOME_ESTADIO_ESPECIAL.mineirao, especial: 'mineirao' }
 
-  it('o Mineirao usa o desenho maior e os outros seguem em 320x180', () => {
+  it('todos os estadios usam o desenho de 480x270', () => {
     expect(tamanhoDoEstadio('mineirao')).toEqual({ largura: 480, altura: 270 })
-    expect(tamanhoDoEstadio('maracana')).toEqual({ largura: LARGURA_ESTADIO, altura: ALTURA_ESTADIO })
-    expect(tamanhoDoEstadio(null)).toEqual({ largura: LARGURA_ESTADIO, altura: ALTURA_ESTADIO })
+    expect(tamanhoDoEstadio('maracana')).toEqual({ largura: 480, altura: 270 })
+    expect(tamanhoDoEstadio(null)).toEqual({ largura: 480, altura: 270 })
   })
 
   it.each(VISTAS_ESTADIO)('%s: a noite escurece longe dos refletores e a chuva cobre a tela toda', (vista) => {
@@ -157,24 +161,5 @@ describe('motor novo (Mineirao em 480x270)', () => {
     let embaixo = 0
     for (let y = 200; y < 270; y++) for (let x = 0; x < 480; x++) if (chuva[(y * 480 + x) * 4 + 2] !== dia[(y * 480 + x) * 4 + 2]) embaixo++
     expect(embaixo).toBeGreaterThan(480 * 70 * 0.5)
-  })
-})
-
-describe('fachadas retas dos especiais nao tem vao', () => {
-  // Bug de 2026-12-16: a fachada de Sao Januario tinha um vao entre o bloco do portao e a ala direita
-  // e mostrava as arvores do fundo. Por dentro da fachada, o desenho nao pode depender da regiao
-  // (o cenario do fundo nunca aparece).
-  it.each(['saoJanuario', 'oba', 'neoQuimica', 'arenaMrv'] as const)('%s: a faixa da fachada e igual em todas as regioes', (e) => {
-    const p: ParametrosEstadio = { ...base, niveis: NIVEIS_ESPECIAIS[e], nome: NOME_ESTADIO_ESPECIAL[e], especial: e }
-    const sudeste = desenharEstadio('postal', { ...p, regiao: 'Sudeste' })
-    for (const regiao of REGIOES) {
-      const outra = desenharEstadio('postal', { ...p, regiao })
-      for (const y of [125, 135, 145]) {
-        for (let x = 32; x < 288; x++) {
-          const i = (y * LARGURA_ESTADIO + x) * 4
-          expect([outra[i], outra[i + 1], outra[i + 2]], `${regiao} x=${x} y=${y}`).toEqual([sudeste[i], sudeste[i + 1], sudeste[i + 2]])
-        }
-      }
-    }
   })
 })

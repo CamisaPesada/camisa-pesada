@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest'
 import { CAPACIDADE_ARQUIBANCADA } from '../economia'
 import {
   CLUBE_DO_ESPECIAL,
-  ESTADIOS_ESPECIAIS,
+  ESTADIOS_DA_COPA, ESTADIOS_ESPECIAIS,
   LIMITES_DIVISAO,
   NIVEIS_ESPECIAIS,
   estadioEspecialDoClube,
@@ -52,8 +52,9 @@ describe('estadios dos clubes reais', () => {
     expect(forte.arquibancada).toBe(fraco.arquibancada)
   })
 
-  it('os 7 especiais tem dono, niveis fixos e o Maracana e nivel 5 em tudo', () => {
-    expect(ESTADIOS_ESPECIAIS).toHaveLength(7)
+  it('os 11 especiais tem dono, niveis fixos e o Maracana e nivel 5 em tudo', () => {
+    expect(ESTADIOS_ESPECIAIS).toHaveLength(11)
+    expect(ESTADIOS_DA_COPA).toHaveLength(7)
     for (const e of ESTADIOS_ESPECIAIS) {
       expect(estadioEspecialDoClube(CLUBE_DO_ESPECIAL[e])).toBe(e)
       expect(niveisDoClubeReal({ id: CLUBE_DO_ESPECIAL[e], divisao: 'C', posicao: 23, total: 24, capacidade: 1 })).toEqual(NIVEIS_ESPECIAIS[e])

@@ -35,51 +35,78 @@ export class Cena {
     this.t.px(xi, yi, cor)
   }
   /** Superfície paramétrica amostrada densa, com luz por normal (4 degraus, sem degradê liso). */
-  superficie(p: (u: number, v: number) => V3, cor: (u: number, v: number, luz: number) => string, nu0: number, nv0: number) {
-    // Amostragem adaptativa: no máximo ~0,6 pixel entre amostras vizinhas na tela
-    let passoU = 0
-    let passoV = 0
-    const G = 24
+  superficie(p: (u: number, v: number) => V3, cor: (u: number, v: number, luz: number) => string | null, nu0: number, nv0: number) {
+    // superfície pequena na tela (casa, carro): poucas amostras bastam para medir
+    const cantos = [p(0, 0), p(1, 0), p(0, 1), p(1, 1), p(0.5, 0.5)].map((q) => this.proj.tela(q))
+    const xs = cantos.map((q) => q[0])
+    const ys = cantos.map((q) => q[1])
+    const pequena = cantos.every((q) => q[2] > 0) && Math.max(...xs) - Math.min(...xs) < 20 && Math.max(...ys) - Math.min(...ys) < 20
+    const G = pequena ? 3 : 24
+    // Amostragem adaptativa por faixa de u: no máximo ~0,6 pixel entre amostras vizinhas na tela;
+    // faixa fora da foto (ou atrás da câmera) não é desenhada
+    const faixaU = new Array<number>(G).fill(0)
+    const faixaV = new Array<number>(G).fill(0)
+    const fora = (x: number, y: number) => x < -60 || x > W + 60 || y < -60 || y > H + 60
     for (let i = 0; i < G; i++) {
       for (let j = 0; j < G; j++) {
         const [x0, y0, d0] = this.proj.tela(p(i / G, j / G))
         const [x1, y1, d1] = this.proj.tela(p((i + 1) / G, j / G))
         const [x2, y2, d2] = this.proj.tela(p(i / G, (j + 1) / G))
         if (d0 <= 0 || d1 <= 0 || d2 <= 0) continue
-        passoU = Math.max(passoU, Math.hypot(x1 - x0, y1 - y0))
-        passoV = Math.max(passoV, Math.hypot(x2 - x0, y2 - y0))
+        if (fora(x0, y0) && fora(x1, y1) && fora(x2, y2)) continue
+        faixaU[i] = Math.max(faixaU[i]!, Math.hypot(x1 - x0, y1 - y0), 1e-6)
+        faixaV[i] = Math.max(faixaV[i]!, Math.hypot(x2 - x0, y2 - y0), 1e-6)
       }
     }
-    const nu = Math.min(12000, Math.max(nu0, Math.ceil((passoU * G) / 0.6)))
-    const nv = Math.min(1200, Math.max(nv0, Math.ceil((passoV * G) / 0.6)))
-    for (let i = 0; i <= nu; i++) {
-      for (let j = 0; j <= nv; j++) {
-        const u = i / nu
-        const v = j / nv
-        const P = p(u, v)
-        const du = p(Math.min(1, u + 1 / nu), v)
-        const dv = p(u, Math.min(1, v + 1 / nv))
-        const a: V3 = [du[0] - P[0], du[1] - P[1], du[2] - P[2]]
-        const b: V3 = [dv[0] - P[0], dv[1] - P[1], dv[2] - P[2]]
-        let n = normalizar([a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0]])
-        const cam = this.proj.paraCamera(P)
-        if (n[0] * cam[0] + n[1] * cam[1] + n[2] * cam[2] < 0) n = [-n[0], -n[1], -n[2]]
-        const L = this.proj.luz
-        const l = Math.max(0, n[0] * L[0] + n[1] * L[1] + n[2] * L[2])
-        const luz = Math.round(l * 3) / 3
-        const [x, y, d] = this.proj.tela(P)
-        if (d > 0) this.pintar(x, y, d, cor(u, v, luz))
+    const L = this.proj.luz
+    for (let i = 0; i < G; i++) {
+      if (faixaU[i] === 0) continue
+      // na pequena, a densidade vem só da tela (o mínimo pedido serve para as grandes)
+      const nu = Math.min(500, Math.max(pequena ? 1 : Math.ceil(nu0 / G), Math.ceil(faixaU[i]! / 0.6)))
+      const nv = Math.min(1200, Math.max(pequena ? 2 : nv0, Math.ceil((faixaV[i]! * G) / 0.6)))
+      const ultima = i === G - 1 || faixaU[i + 1] === 0
+      // uma linha de pontos por vez: o vizinho em u vem da linha seguinte e o vizinho em v do próximo da linha
+      const linha = (k: number) => {
+        const u = Math.min(1, (i + k / nu) / G)
+        const l: V3[] = new Array(nv + 1)
+        for (let j = 0; j <= nv; j++) l[j] = p(u, j / nv)
+        return l
+      }
+      let atual = linha(0)
+      for (let k = 0; k <= (ultima ? nu : nu - 1); k++) {
+        const u = Math.min(1, (i + k / nu) / G)
+        const prox = u < 1 ? linha(k + 1) : atual
+        for (let j = 0; j <= nv; j++) {
+          const v = j / nv
+          const P = atual[j]!
+          const du = prox[j]!
+          const dv = atual[Math.min(nv, j + 1)]!
+          const a: V3 = [du[0] - P[0], du[1] - P[1], du[2] - P[2]]
+          const b: V3 = [dv[0] - P[0], dv[1] - P[1], dv[2] - P[2]]
+          let n = normalizar([a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0]])
+          const cam = this.proj.paraCamera(P)
+          if (n[0] * cam[0] + n[1] * cam[1] + n[2] * cam[2] < 0) n = [-n[0], -n[1], -n[2]]
+          const l = Math.max(0, n[0] * L[0] + n[1] * L[1] + n[2] * L[2])
+          const luz = Math.round(l * 3) / 3
+          const [x, y, d] = this.proj.tela(P)
+          if (d <= 0) continue
+          const c = cor(u, v, luz)
+          if (c) this.pintar(x, y, d, c)
+        }
+        atual = prox
       }
     }
   }
-  /** Caixa (prédio) com telhado plano ou de 4 águas. */
-  /** Caixa (casa ou prédio) com as 4 paredes iluminadas pela luz da cena e telhado de 4 águas ou laje. */
-  caixa(x0: number, z0: number, w: number, d: number, h: number, parede: string, telhado: string, quatroAguas = false) {
+  /** Caixa (casa ou prédio) com as 4 paredes iluminadas pela luz da cena e telhado de 4 águas ou laje; `giro` (radianos) gira em volta do canto (x0, z0). */
+  caixa(x0: number, z0: number, w: number, d: number, h: number, parede: string, telhado: string, quatroAguas = false, giro = 0, base = 0) {
+    const cg = Math.cos(giro)
+    const sg = Math.sin(giro)
+    const em = (lx: number, y: number, lz: number): V3 => (giro === 0 ? [x0 + lx, y + base, z0 + lz] : [x0 + lx * cg - lz * sg, y + base, z0 + lx * sg + lz * cg])
     const lados: Array<(u: number, v: number) => V3> = [
-      (u, v) => [x0 + u * w, v * h, z0],
-      (u, v) => [x0 + u * w, v * h, z0 + d],
-      (u, v) => [x0, v * h, z0 + u * d],
-      (u, v) => [x0 + w, v * h, z0 + u * d],
+      (u, v) => em(u * w, v * h, 0),
+      (u, v) => em(u * w, v * h, d),
+      (u, v) => em(0, v * h, u * d),
+      (u, v) => em(w, v * h, u * d),
     ]
     lados.forEach((f, i) => {
       const larg = i < 2 ? w : d
@@ -97,13 +124,13 @@ export class Cena {
       const cume = Math.min(w, d) * 0.35
       this.superficie((u, v) => {
         const dist = Math.min(u * w, (1 - u) * w, v * d, (1 - v) * d)
-        return [x0 + u * w, h + Math.min(cume, dist * 0.7), z0 + v * d]
+        return em(u * w, h + Math.min(cume, dist * 0.7), v * d)
       }, (_u, v, l) => {
         const c = l > 0.6 ? clarear(telhado, 0.12) : l < 0.35 ? escurecer(telhado, 0.25) : telhado
         return Math.floor(v * d * 1.5) % 2 === 0 ? c : escurecer(c, 0.06)
       }, Math.ceil(w * 2), Math.ceil(d * 2))
     } else {
-      this.superficie((u, v) => [x0 + u * w, h, z0 + v * d], (u, v) => {
+      this.superficie((u, v) => em(u * w, h, v * d), (u, v) => {
         const borda = u * w < 0.6 || (1 - u) * w < 0.6 || v * d < 0.6 || (1 - v) * d < 0.6
         const caixaDagua = Math.abs(u - 0.5) * w < 1.5 && Math.abs(v - 0.5) * d < 1.5
         return borda ? clarear(telhado, 0.12) : caixaDagua ? escurecer(telhado, 0.3) : telhado

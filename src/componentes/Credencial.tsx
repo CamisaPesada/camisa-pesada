@@ -67,9 +67,9 @@ export function Barras({ className = '' }: { className?: string }) {
 }
 
 /** Barra de metal onde os crachas ficam pendurados (lista). */
-export function BarraDeCredenciais({ children, rotulo }: { children: ReactNode; rotulo: string }) {
+export function BarraDeCredenciais({ children, rotulo, compacta = false }: { children: ReactNode; rotulo: string; compacta?: boolean }) {
   return (
-    <div className="cred-suporte">
+    <div className={`cred-suporte ${compacta ? 'compacta' : ''}`}>
       <span className="cred-barra-metal" aria-hidden="true" />
       <ul className="cred-penduradas" aria-label={rotulo}>
         {children}

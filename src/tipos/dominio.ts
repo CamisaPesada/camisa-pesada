@@ -26,8 +26,8 @@ export type FormatoLiga = 'turno_unico' | 'turno_returno'
 export type StatusLiga = 'lobby' | 'mercado' | 'temporada' | 'mata_mata' | 'entre_temporadas' | 'encerrada'
 /** Carreira do Heroi (temporadas infinitas) ou Copa Relampago (torneio curto; lib/copa.ts). */
 export type ModoLiga = 'carreira' | 'copa'
-/** Os 7 estadios reais com desenho proprio (lib/estadio/clubesReais.ts). */
-export type EstadioEspecial = 'maracana' | 'mineirao' | 'arenaMrv' | 'saoJanuario' | 'oba' | 'neoQuimica' | 'morumbis'
+/** Os 11 estadios reais com desenho proprio (lib/estadio/clubesReais.ts); so os 7 primeiros recebem a final da Copa Relampago. */
+export type EstadioEspecial = 'maracana' | 'mineirao' | 'arenaMrv' | 'saoJanuario' | 'oba' | 'neoQuimica' | 'morumbis' | 'serrinha' | 'niltonSantos' | 'independencia' | 'beiraRio'
 export type TamanhoCopa = 8 | 16 | 32
 /** Quem completa as vagas da copa: os mais fortes, um terco de cada Serie ou sorteio. */
 export type VagasIACopa = 'serie_a' | 'mistura' | 'sorteio'
