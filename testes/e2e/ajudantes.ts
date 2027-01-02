@@ -59,7 +59,8 @@ export async function semRolagemLateral(pagina: Page): Promise<void> {
 
 /** Confere se um canvas de pixel art desenhou algo (nao esta vazio). */
 export async function canvasDesenhado(pagina: Page, rotulo: string): Promise<void> {
-  const pixels = await pagina.getByRole('img', { name: rotulo }).first().evaluate((el) => {
+  // so o canvas: a moldura "desenhando" do motor novo tem o mesmo rotulo enquanto o trabalhador desenha
+  const pixels = await pagina.getByRole('img', { name: rotulo }).and(pagina.locator('canvas')).first().evaluate((el) => {
     const c = el as HTMLCanvasElement
     const dados = c.getContext('2d')?.getImageData(0, 0, c.width, c.height).data ?? new Uint8ClampedArray()
     let opacos = 0

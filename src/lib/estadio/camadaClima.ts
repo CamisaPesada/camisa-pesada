@@ -6,10 +6,10 @@ import type { Clima } from './clima'
 import { ALTURA_ESTADIO, LARGURA_ESTADIO, type VistaEstadio } from './comum'
 import { CX, CY, mundo } from './iso'
 
-const L = LARGURA_ESTADIO
-const A = ALTURA_ESTADIO
+/** Quanto a luz dos refletores alcanca o pixel (0 = escuro, 1 = em cheio). */
+export type AlcanceDaLuz = (x: number, y: number) => number
 
-/** Quanto a luz dos refletores alcanca o pixel (0 = escuro, 1 = em cheio), por vista. */
+/** Luz das vistas de 320x180 (desenho antigo), por vista. */
 function alcanceDaLuz(vista: VistaEstadio, x: number, y: number): number {
   if (vista === 'maquete') {
     const [wx, wy] = mundo(x, y)
@@ -31,7 +31,24 @@ const misturar = (a: number, b: number, k: number) => Math.round(a + (b - a) * k
 /** Pixel de lampada (amarelo-claro bem forte): continua aceso a noite. */
 const ehLampada = (r: number, g: number, b: number) => r > 235 && g > 220 && b > 150 && b < 215
 
-export function aplicarClima(dados: Uint8ClampedArray, clima: Clima, vista: VistaEstadio, nivelIluminacao: number) {
+/**
+ * Pinta o clima por cima do desenho. `largura`/`altura` sao as do desenho (320x180 nos antigos, maiores nos do
+ * motor novo); `luz` troca a area dos refletores quando o desenho nao e o de 320x180.
+ */
+export function aplicarClima(
+  dados: Uint8ClampedArray,
+  clima: Clima,
+  vista: VistaEstadio,
+  nivelIluminacao: number,
+  largura: number = LARGURA_ESTADIO,
+  altura: number = ALTURA_ESTADIO,
+  luz?: AlcanceDaLuz,
+) {
+  const L = largura
+  const A = altura
+  // escala das coisas do ceu (nuvens, estrelas, chuva) em relacao ao desenho de 320x180
+  const s = A / ALTURA_ESTADIO
+  const alcance: AlcanceDaLuz = luz ?? ((x, y) => alcanceDaLuz(vista, x, y))
   const rng = criarRng(hashSeed('clima-visual', clima.tempo, clima.horario, vista))
   const tom = {
     sol: null,
@@ -65,7 +82,7 @@ export function aplicarClima(dados: Uint8ClampedArray, clima: Clima, vista: Vist
         g = misturar(g, laranja[1], k)
         b = misturar(b, laranja[2], k)
       } else if (clima.horario === 'noite' && !lampada) {
-        const luz = luzNoite * alcanceDaLuz(vista, x, y)
+        const luz = luzNoite * alcance(x, y)
         const escurecer = 0.72 * (1 - luz)
         r = misturar(r, noite[0], escurecer)
         g = misturar(g, noite[1], escurecer)
@@ -79,9 +96,9 @@ export function aplicarClima(dados: Uint8ClampedArray, clima: Clima, vista: Vist
 
   // estrelas no ceu das vistas de lado (noite sem nuvem)
   if (clima.horario === 'noite' && (clima.tempo === 'sol' || clima.tempo === 'neblina') && vista !== 'maquete') {
-    for (let s = 0; s < 40; s++) {
+    for (let e = 0; e < Math.round(40 * s * s); e++) {
       const x = rng.inteiro(0, L - 1)
-      const y = rng.inteiro(0, 30)
+      const y = rng.inteiro(0, Math.round(30 * s))
       const i = (y * L + x) * 4
       if (dados[i] + dados[i + 1] + dados[i + 2] < 160) {
         dados[i] = 232
@@ -96,9 +113,9 @@ export function aplicarClima(dados: Uint8ClampedArray, clima: Clima, vista: Vist
     const nuvens = clima.tempo === 'nublado' ? 7 : 10
     for (let n = 0; n < nuvens; n++) {
       const cx = rng.inteiro(0, L)
-      const cy = vista === 'maquete' ? rng.inteiro(0, A) : rng.inteiro(0, 26)
-      const rx = rng.inteiro(16, 34)
-      const ry = vista === 'maquete' ? rng.inteiro(8, 14) : rng.inteiro(4, 8)
+      const cy = vista === 'maquete' ? rng.inteiro(0, A) : rng.inteiro(0, Math.round(26 * s))
+      const rx = Math.round(rng.inteiro(16, 34) * s)
+      const ry = Math.round((vista === 'maquete' ? rng.inteiro(8, 14) : rng.inteiro(4, 8)) * s)
       const k = vista === 'maquete' ? 0.14 : clima.tempo === 'nublado' ? 0.45 : 0.55
       const cor = vista === 'maquete' ? [20, 24, 36] : clima.tempo === 'nublado' ? [196, 200, 210] : [104, 112, 128]
       for (let y = Math.max(0, cy - ry); y < Math.min(A, cy + ry); y++) {
@@ -117,7 +134,7 @@ export function aplicarClima(dados: Uint8ClampedArray, clima: Clima, vista: Vist
 
   // pingos de chuva em diagonal
   if (clima.tempo === 'chuva' || clima.tempo === 'chuvaPesada') {
-    const pingos = clima.tempo === 'chuva' ? 260 : 700
+    const pingos = Math.round((clima.tempo === 'chuva' ? 260 : 700) * s * s)
     const comprimento = clima.tempo === 'chuva' ? 3 : 5
     const cor = clima.horario === 'noite' ? [120, 140, 170] : [190, 210, 235]
     for (let p = 0; p < pingos; p++) {
