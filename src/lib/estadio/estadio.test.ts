@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest'
 import { REGIOES, lerRegiao } from './cenario'
 import { ESTADIOS_ESPECIAIS, NIVEIS_ESPECIAIS, NOME_ESTADIO_ESPECIAL, type EstadioEspecial } from './clubesReais'
 import { ALTURA_ESTADIO, LARGURA_ESTADIO, VISTAS_ESTADIO, nivelSeguro, type ParametrosEstadio } from './comum'
-import { NOME_VISTA, desenharEstadio } from './desenhar'
+import { NOME_VISTA, desenharEstadio, tamanhoDoEstadio } from './desenhar'
 import { VISTA_PADRAO, lerVista } from './preferencia'
 import { Tela, larguraLetreiro, textoParaLetreiro } from './tela'
 
@@ -14,6 +14,8 @@ const base: ParametrosEstadio = {
 }
 
 const diferentes = (a: Uint8ClampedArray, b: Uint8ClampedArray) => {
+  // tamanhos diferentes (motor novo x desenho de 320x180): tudo conta como diferente
+  if (a.length !== b.length) return Math.max(a.length, b.length) / 4
   let n = 0
   for (let i = 0; i < a.length; i += 4) if (a[i] !== b[i] || a[i + 1] !== b[i + 1] || a[i + 2] !== b[i + 2]) n++
   return n
@@ -111,7 +113,8 @@ describe('os 7 estadios com desenho proprio', () => {
   it.each(VISTAS_ESTADIO)('%s: cada um preenche a tela, e deterministico e foge do desenho generico', (vista) => {
     for (const e of ESTADIOS_ESPECIAIS) {
       const a = desenharEstadio(vista, especial(e))
-      expect(a.length).toBe(LARGURA_ESTADIO * ALTURA_ESTADIO * 4)
+      const { largura, altura } = tamanhoDoEstadio(e)
+      expect(a.length).toBe(largura * altura * 4)
       for (let i = 3; i < a.length; i += 4) expect(a[i]).toBe(255)
       expect(diferentes(a, desenharEstadio(vista, especial(e))), e).toBe(0)
       const generico = desenharEstadio(vista, { ...especial(e), especial: null })
@@ -132,6 +135,28 @@ describe('os 7 estadios com desenho proprio', () => {
       expect(diferentes(sem, desenharEstadio(vista, { ...especial('maracana'), obra })), obra).toBeGreaterThan(100)
     }
     expect(diferentes(sem, desenharEstadio(vista, { ...especial('maracana'), clima: { tempo: 'chuva', horario: 'noite' } }))).toBeGreaterThan(5000)
+  })
+})
+
+describe('motor novo (Mineirao em 480x270)', () => {
+  const p: ParametrosEstadio = { ...base, niveis: NIVEIS_ESPECIAIS.mineirao, nome: NOME_ESTADIO_ESPECIAL.mineirao, especial: 'mineirao' }
+
+  it('o Mineirao usa o desenho maior e os outros seguem em 320x180', () => {
+    expect(tamanhoDoEstadio('mineirao')).toEqual({ largura: 480, altura: 270 })
+    expect(tamanhoDoEstadio('maracana')).toEqual({ largura: LARGURA_ESTADIO, altura: ALTURA_ESTADIO })
+    expect(tamanhoDoEstadio(null)).toEqual({ largura: LARGURA_ESTADIO, altura: ALTURA_ESTADIO })
+  })
+
+  it.each(VISTAS_ESTADIO)('%s: a noite escurece longe dos refletores e a chuva cobre a tela toda', (vista) => {
+    const dia = desenharEstadio(vista, p)
+    const noite = desenharEstadio(vista, { ...p, clima: { tempo: 'sol', horario: 'noite' } })
+    const chuva = desenharEstadio(vista, { ...p, clima: { tempo: 'chuvaPesada', horario: 'dia' } })
+    expect(diferentes(dia, noite)).toBeGreaterThan(480 * 270 * 0.5)
+    expect(diferentes(dia, chuva)).toBeGreaterThan(480 * 270 * 0.8)
+    // pingos em baixo tambem (a chuva nao para na altura antiga de 180)
+    let embaixo = 0
+    for (let y = 200; y < 270; y++) for (let x = 0; x < 480; x++) if (chuva[(y * 480 + x) * 4 + 2] !== dia[(y * 480 + x) * 4 + 2]) embaixo++
+    expect(embaixo).toBeGreaterThan(480 * 70 * 0.5)
   })
 })
 

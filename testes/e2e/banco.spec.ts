@@ -1,6 +1,6 @@
 // Banco de Dados (Passo 4): abre sem login, navega por clube, abre a ficha e busca pelo nome.
 import { expect, test } from '@playwright/test'
-import { dispensarDicas, vigiarErros } from './ajudantes'
+import { canvasDesenhado, dispensarDicas, vigiarErros } from './ajudantes'
 
 test('Banco de Dados: clubes, elenco, ficha e busca (computador)', async ({ page }) => {
   const erros = vigiarErros(page)
@@ -27,6 +27,19 @@ test('Banco de Dados: clubes, elenco, ficha e busca (computador)', async ({ page
   const ficha = page.getByRole('article', { name: 'Ficha de De Arrascaeta' })
   await expect(ficha).toBeVisible()
   await expect(ficha.getByRole('list', { name: 'Atributos principais da função' }).getByRole('listitem')).toHaveCount(6)
+
+  // Mineirao (Cruzeiro) no motor novo: desenho de 480x270 feito pelo trabalhador nas 3 vistas
+  await page.goto('/#/banco/cruzeiro')
+  const mineirao = page.getByRole('region', { name: 'Estádio do Cruzeiro' })
+  await expect(mineirao.getByRole('heading', { name: 'Mineirão' })).toBeVisible()
+  for (const [botao, rotulo] of [['A. Panorama', 'vista A, Panorama'], ['B. Maquete', 'vista B, Maquete'], ['C. Cartão-postal', 'vista C, Cartão-postal']] as const) {
+    await mineirao.getByRole('button', { name: botao }).click()
+    const canvas = mineirao.locator('canvas')
+    await expect(canvas).toHaveAttribute('width', '480', { timeout: 20_000 })
+    await expect(canvas).toHaveAttribute('aria-label', new RegExp(rotulo))
+    await canvasDesenhado(page, `Ilustração do estádio: ${rotulo}`)
+  }
+  await page.goto('/#/banco/flamengo/flamengo-de-arrascaeta')
 
   // F5 mantem clube e jogador
   await page.reload()
