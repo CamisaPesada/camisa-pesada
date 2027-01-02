@@ -169,11 +169,11 @@ function estrutura(r: Receita): Estrutura {
     recuo: RECUO[A],
     teto:
       A === 3
-        ? { dentro: 2, folga: 3.5, cor: '#b9bfc4', borda: '#7a8086', vigas: 4, sobe: 1, cobre: (_nx, nz) => nz > 0.6 }
+        ? { dentro: 2, folga: 3.5, cor: '#b9bfc4', borda: '#7a8086', vigas: 4, sobe: 1, espessura: 1.6, cobre: (_nx, nz) => nz > 0.6 }
         : A === 4
-          ? { dentro: 5, folga: 4, cor: '#e2e5e8', borda: escurecer(clube, 0.1), vigas: 3, sobe: 2, cobre: (_nx, nz) => Math.abs(nz) > 0.6 }
+          ? { dentro: 5, folga: 4, cor: '#e2e5e8', borda: escurecer(clube, 0.1), vigas: 3, sobe: 2, espessura: 2.2, cobre: (_nx, nz) => Math.abs(nz) > 0.6 }
           : A === 5
-            ? { dentro: 6, folga: 4, cor: '#eef1f2', borda: clube, vigas: 6, translucido: true, sobe: 2.5 }
+            ? { dentro: 6, folga: 4, cor: '#eef1f2', borda: clube, vigas: 6, translucido: true, sobe: 2.5, espessura: 3 }
             : null,
     fachada: fachadaDoNivel(A, cores, a0 - r0, b0 - r0),
     entorno: A <= 2 ? '#6a9a40' : '#3a8c36',

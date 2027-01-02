@@ -478,32 +478,32 @@ function panoramaAlto(esp: Especial, cores: readonly string[], a: { altura: numb
   const D = 34 + a.recuo
   const incl = (Math.atan2(a.altura, D) * 180) / Math.PI
   const cam = camera([0, a.altura, -D], 0, incl, a.focal, a.centro, 'camera')
-  // a paisagem começa no alto da arquibancada do fundo (ou na beira do terreno, se for mais alto na foto)
-  const topo = cam.tela([0, alturaDoEstadio(e), b0])[1]
-  const beira = cam.tela([0, 0, b0 + 14])[1]
-  const base = Math.round(Math.min(topo + 4, beira))
+  // atrás do estádio vem o bairro de verdade (casas, ruas e árvores em 3D) e só depois a paisagem da região
+  const [ax] = extensao(e)
+  const fim = b0 + 300
+  const base = Math.round(cam.tela([0, 0, fim])[1])
   const c = new Cena(cam)
   ceu(c.t, base, CEU_PANORAMA)
-  nuvem(c.t, 92, Math.max(6, base * 0.2), 46)
-  nuvem(c.t, 400, Math.max(4, base * 0.14), 34)
-  // arquibancada baixa deixa muito céu: a paisagem da região cresce para ocupar o espaço
-  esp.fundo(c.t, base, 'panorama', Math.max(1, Math.min(2.6, base / 55)))
-  // o chão vai até a linha onde a paisagem começa (sem buraco nas beiradas da foto)
-  let fim = b0 + 14
-  while (cam.tela([0, 0, fim])[1] > base && fim < 4000) fim += 2
-  const [ax] = extensao(e)
-  pintarChao(c, cam, (X, Z, t) => {
+  nuvem(c.t, 92, Math.max(6, base * 0.3), 46)
+  nuvem(c.t, 400, Math.max(4, base * 0.2), 34)
+  esp.fundo(c.t, base, 'panorama', 1)
+  const ctx = contexto(esp, cam.luz)
+  const doClube = (X: number, Z: number) => Math.abs(X) < ax + 12 && Z < b0 + 12
+  pintarChao(c, cam, (X, Z) => {
     const campo = corDoCampo(e, X, Z)
     if (campo) return campo
     if (Z > fim) return null
-    // calçada de concreto em volta do estádio (ele pisa no chão, não flutua no gramado)
-    if (Math.abs(X) < ax + 9 && Z < b0 + 9) return ru(Math.floor(X / 2), Math.floor(Z / 2), 77) < 0.5 ? '#b9b3a5' : '#c2bcae'
-    // rua na frente dos muros e o bairro atrás
-    if (Math.abs(X) < ax + 16 && Z < b0 + 16) return asfalto(X, Z)
-    return esp.chaoDoPanorama?.(X, Z, Math.max(t, 111)) ?? e.entorno
+    if (doClube(X, Z)) return escurecer(e.entorno, 0.06)
+    return corDoChao(ctx, X, Z)
   })
+  // nada na frente do campo nem depois do horizonte do bairro
+  const bairro: Camera = { ...cam, tela: (P) => (P[2] < 0 || P[2] > fim || doClube(P[0], P[2]) ? [0, 0, -1] : cam.tela(P)) }
+  bairros(c, bairro, ctx)
+  favelas(c, bairro, ctx)
+  arborizar(c, bairro, ctx)
+  carros(c, bairro, ctx)
   // torres de luz só do lado do fundo (as de perto ficariam na frente do campo)
-  desenharEstadio(c, { ...e, torres: e.torres?.filter(([, Z]) => Z > 0) }, cores, { de: -0.13, ate: 0.63, fachada: false })
+  desenharEstadio(c, { ...e, torres: e.torres?.filter(([, Z]) => Z > 0) }, cores, { de: -0.13, ate: 0.63, enfeitesDeFora: false })
   bancos(c, cores)
   return c.t.dados
 }
@@ -522,7 +522,11 @@ function postalAlto(esp: Especial, cores: readonly string[], a: NonNullable<Espe
   // até onde o bairro aparece; dali para trás fica a paisagem da região (sem casas soltas no céu)
   const base = Math.round(cam.tela([Math.sin(rr) * (a.alcance - a.distancia), 0, Math.cos(rr) * (a.alcance - a.distancia)])[1])
   // nada colado na lente (um prédio de perto tapava o canto da foto)
-  const perto: Camera = { ...cam, tela: (P) => (frente(P[0], P[2]) > a.alcance || frente(P[0], P[2]) < 75 ? [0, 0, -1] : cam.tela(P)) }
+  // e nada entre a câmera e o estádio (um prédio na frente tapava a fachada)
+  const [ex, ez] = extensao(e)
+  const lado = (X: number, Z: number) => Math.abs((X - cam.pos[0]) * Math.cos(rr) - (Z - cam.pos[2]) * Math.sin(rr))
+  const tapa = (X: number, Z: number) => frente(X, Z) < a.distancia - Math.min(ex, ez) && lado(X, Z) < Math.max(ex, ez) + 25
+  const perto: Camera = { ...cam, tela: (P) => (frente(P[0], P[2]) > a.alcance || frente(P[0], P[2]) < 75 || tapa(P[0], P[2]) ? [0, 0, -1] : cam.tela(P)) }
   const c = new Cena(cam)
   ceu(c.t, base, CEU_POSTAL)
   nuvem(c.t, 70, Math.max(8, base * 0.3), 50)

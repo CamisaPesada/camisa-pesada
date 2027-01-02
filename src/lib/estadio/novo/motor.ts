@@ -202,6 +202,8 @@ export interface Teto {
   translucido?: boolean
   /** Inclinação (metros que sobe da borda de fora para a de dentro). */
   sobe?: number
+  /** Espessura do teto em metros (faixa de pé na borda de dentro e na de fora); sem = chapa fina dos especiais. */
+  espessura?: number
 }
 
 export interface Estrutura {
@@ -362,6 +364,8 @@ export interface OpcoesEstadio {
   de?: number
   ate?: number
   fachada?: boolean
+  /** Enfeites do lado de fora (portão, placa do nome); padrão: junto com a fachada. */
+  enfeitesDeFora?: boolean
 }
 
 export function desenharEstadio(c: Cena, e: Estrutura, cores: readonly string[], op: OpcoesEstadio = {}) {
@@ -472,11 +476,26 @@ export function desenharEstadio(c: Cena, e: Estrutura, cores: readonly string[],
       return luz > 0.6 ? cor : luz > 0.3 ? escurecer(cor, 0.06) : escurecer(cor, 0.2)
     }, 2600, 50)
     // borda externa de pé
+    const esp = t.espessura ?? 2.4
     c.superficie((u, v) => {
       const k = corte(U(u))
       const [x, z] = e.forma.ponto(U(u), k.fundo + e.recuo + (e.bojo ?? 0) * 0.3 + 2)
-      return [x, k.topo + t.folga - 1.2 + v * 2.4, z]
+      return [x, k.topo + t.folga - esp / 2 + v * esp, z]
     }, (u, _v, luz) => (corte(U(u)).coberto ? escuro(t.borda, luz) : null), 2400, 6)
+    // teto com corpo: faixa de pé na borda de dentro, com a treliça por baixo
+    if (t.espessura) {
+      c.superficie((u, v) => {
+        const k = corte(U(u))
+        const [x, z] = e.forma.ponto(U(u), t.dentro)
+        return [x, k.topo + t.folga + (t.sobe ?? 0) - t.espessura! * v, z]
+      }, (u, v, luz) => {
+        if (!corte(U(u)).coberto) return null
+        const m = U(u) * per
+        const trelica = v > 0.35 && Math.abs(((m + v * 3) % 3) - 1.5) < 0.35
+        const cor = v < 0.3 ? t.borda : trelica ? escurecer(t.borda, 0.35) : escurecer(t.borda, 0.18)
+        return escuro(cor, Math.max(luz, 0.45))
+      }, 2600, 8)
+    }
   }
 
   // Fachada (parede de fora)
@@ -528,7 +547,7 @@ export function desenharEstadio(c: Cena, e: Estrutura, cores: readonly string[],
     const face = Z - 0.6 * Math.sign(Z || 1)
     c.superficie((a, v) => [X - 3 * g + a * 6 * g, h + v * 3 * g, face], (a, v) => ((Math.floor(a * 6) + Math.floor(v * 3)) % 2 ? '#fffbe0' : '#f0e8b0'), 14, 8)
   }
-  e.extras?.(c, cores, op.fachada !== false)
+  e.extras?.(c, cores, op.enfeitesDeFora ?? op.fachada !== false)
 }
 
 /** Fachada de concreto com faixas de andar, vidro no térreo e janelinhas. */
