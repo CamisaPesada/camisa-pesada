@@ -218,6 +218,10 @@ export interface Estrutura {
   cadeira: string
   /** Pintura das cadeiras (letreiros, escudos) pelo ponto do chão (X, Z) e pela altura na arquibancada (s de 0 a 1). */
   pintura?: (X: number, Z: number, s: number) => string | null
+  /** Piso pronto de um trecho da arquibancada (sem fileiras nem torcida): geral de pé, setor em obra. */
+  piso?: (X: number, Z: number, s: number) => string | null
+  /** Nível do gramado (1 esburacado a 5 tapete em xadrez); sem = listras dos estádios especiais. */
+  gramado?: number
   /** Cor das escadas (padrão: concreto). */
   escada?: string
   /** Refletores em postes finos (estádio pequeno) em vez de torres. */
@@ -307,6 +311,21 @@ export function alturaDoEstadio(e: Estrutura): number {
 }
 
 // ---------- Campo ----------
+/** Gramado pelo nível: 1 esburacado (carecas de terra nas áreas e no meio), 2 ralo, 3 listras leves, 4 listras, 5 xadrez. */
+function gramadoDoNivel(n: number, X: number, Z: number): string {
+  const faixa = Math.floor((X + 60) / 7.5) % 2 === 0
+  if (n >= 5) return faixa !== (Math.floor((Z + 40) / 6.8) % 2 === 0) ? '#3a9638' : '#4bad46'
+  if (n === 4) return faixa ? '#3f9a3a' : '#49a944'
+  if (n === 3) return faixa ? '#4a9c3e' : '#50a343'
+  const ax = Math.abs(X)
+  const gasto = (ax > 41 && Math.abs(Z) < 11 ? 1 - (Math.abs(Z) / 11) * 0.6 : 0) + (Math.hypot(X, Z) < 9 ? 0.6 : 0) + (ax < 30 && Math.abs(Z) < 4 ? 0.3 : 0)
+  const mancha = ru(Math.floor(X / 3), Math.floor(Z / 3), 31) * 0.5 + ru(Math.floor(X), Math.floor(Z), 32) * 0.5
+  const limite = n === 1 ? 0.78 - gasto * 0.5 : 0.93 - gasto * 0.3
+  if (mancha > limite) return mancha > limite + 0.08 ? '#a4865a' : '#8f9a4a'
+  if (n === 1) return ru(Math.floor(X / 2), Math.floor(Z / 2), 33) < 0.5 ? '#6f9e3e' : '#78a646'
+  return ru(Math.floor(X / 2), Math.floor(Z / 2), 33) < 0.5 ? '#559e3e' : '#5ca644'
+}
+
 const TRILHA = (X: number, Z: number) => {
   const ax = Math.abs(X)
   return (ax <= 42.195 ? Math.abs(Z) : Math.hypot(ax - 42.195, Z)) - 36.5
@@ -317,8 +336,10 @@ export function corDoCampo(e: Estrutura, X: number, Z: number): string | null {
   if (!e.forma.dentro(X, Z, 0)) return null
   const dentro = Math.abs(X) <= 52.5 && Math.abs(Z) <= 34
   if (dentro) {
-    let cor = Math.floor((X + 60) / 7.5) % 2 === 0 ? '#3f9a3a' : '#49a944'
-    const linha = (a: number, b: number) => Math.abs(a - b) < 0.5
+    let cor = e.gramado ? gramadoDoNivel(e.gramado, X, Z) : Math.floor((X + 60) / 7.5) % 2 === 0 ? '#3f9a3a' : '#49a944'
+    // campo ruim: a cal das linhas falha aqui e ali
+    const falha = e.gramado !== undefined && e.gramado <= 2 && ru(Math.floor(X * 1.5), Math.floor(Z * 1.5), 23) < (e.gramado === 1 ? 0.3 : 0.12)
+    const linha = (a: number, b: number) => !falha && Math.abs(a - b) < 0.5
     if (linha(Math.abs(X), 52.5) || linha(Math.abs(Z), 34) || linha(X, 0) || linha(Math.hypot(X, Z), 9.15)) cor = '#f2f6f0'
     if (Math.abs(Z) <= 20.2 && linha(Math.abs(X), 36) && Math.abs(X) > 30) cor = '#f2f6f0'
     if (Math.abs(X) > 36 && linha(Math.abs(Z), 20.16)) cor = '#f2f6f0'
@@ -378,7 +399,13 @@ export function desenharEstadio(c: Cena, e: Estrutura, cores: readonly string[],
     const dr = b[0] - a[0]
     const dy = b[1] - a[1]
     let cor: string
-    if (dy > 1.3 * dr) {
+    let pronto: string | null = null
+    if (e.piso) {
+      const [X, Z] = e.forma.ponto(uu, rho)
+      pronto = e.piso(X, Z, s)
+    }
+    if (pronto) cor = pronto
+    else if (dy > 1.3 * dr) {
       // camarotes: parapeito claro em cima, vidro com montantes
       const h = f * dy
       if (h > dy - 0.9) cor = '#d8d2c6'

@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import { REGIOES, lerRegiao } from './cenario'
 import { ESTADIOS_ESPECIAIS, NIVEIS_ESPECIAIS, NOME_ESTADIO_ESPECIAL, type EstadioEspecial } from './clubesReais'
-import { ALTURA_ESTADIO, LARGURA_ESTADIO, VISTAS_ESTADIO, nivelSeguro, type ParametrosEstadio } from './comum'
+import { VISTAS_ESTADIO, nivelSeguro, type ParametrosEstadio } from './comum'
 import { NOME_VISTA, desenharEstadio, tamanhoDoEstadio } from './desenhar'
 import { VISTA_PADRAO, lerVista } from './preferencia'
 import { Tela, larguraLetreiro, textoParaLetreiro } from './tela'
@@ -69,29 +69,34 @@ describe('parametros do estadio', () => {
   })
 })
 
-describe('desenho das 3 vistas', () => {
+// cada vista do motor novo leva perto de 1 s
+const LENTO = 120_000
+
+describe('desenho das 3 vistas do estadio generico (motor novo)', () => {
   it.each(VISTAS_ESTADIO)('%s: preenche a tela inteira e e deterministico', (vista) => {
     const a = desenharEstadio(vista, base)
     const b = desenharEstadio(vista, base)
-    expect(a.length).toBe(LARGURA_ESTADIO * ALTURA_ESTADIO * 4)
+    expect(a.length).toBe(480 * 270 * 4)
     expect(diferentes(a, b)).toBe(0)
     for (let i = 3; i < a.length; i += 4) expect(a[i]).toBe(255)
-  })
+  }, LENTO)
 
   it.each(VISTAS_ESTADIO)('%s: cada setor que evolui muda o desenho', (vista) => {
     const antes = desenharEstadio(vista, base)
-    for (const setor of ['arquibancada', 'gramado', 'ct', 'iluminacao'] as const) {
+    // o CT fica atras da arquibancada; no Cartao-postal (de fora) so aparecem a fachada e as torres
+    const visiveis = { panorama: ['arquibancada', 'gramado', 'iluminacao'], maquete: ['arquibancada', 'gramado', 'ct', 'iluminacao'], postal: ['arquibancada', 'iluminacao'] } as const
+    for (const setor of visiveis[vista]) {
       const depois = desenharEstadio(vista, { ...base, niveis: { ...base.niveis, [setor]: 5 } })
       expect(diferentes(antes, depois), setor).toBeGreaterThan(40)
     }
-  })
+  }, LENTO)
 
   it.each(VISTAS_ESTADIO)('%s: cada regiao tem cenario proprio', (vista) => {
     const desenhos = REGIOES.map((regiao) => desenharEstadio(vista, { ...base, regiao }))
     for (let i = 0; i < desenhos.length; i++) {
       for (let j = i + 1; j < desenhos.length; j++) expect(diferentes(desenhos[i], desenhos[j])).toBeGreaterThan(500)
     }
-  })
+  }, LENTO)
 
   it.each(VISTAS_ESTADIO)('%s: setor em obra ganha andaimes', (vista) => {
     const meio = { ...base, niveis: { arquibancada: 3, gramado: 3, ct: 3, iluminacao: 3 } }
@@ -99,12 +104,17 @@ describe('desenho das 3 vistas', () => {
     for (const obra of ['arquibancada', 'gramado', 'ct', 'iluminacao'] as const) {
       expect(diferentes(sem, desenharEstadio(vista, { ...meio, obra })), obra).toBeGreaterThan(100)
     }
-  })
+  }, LENTO)
 
   it('nivel fora da faixa nao quebra o desenho', () => {
     const px = desenharEstadio('maquete', { ...base, niveis: { arquibancada: 9, gramado: -1, ct: 2.6, iluminacao: 0 } })
-    expect(px.length).toBe(LARGURA_ESTADIO * ALTURA_ESTADIO * 4)
-  })
+    expect(px.length).toBe(480 * 270 * 4)
+  }, LENTO)
+
+  it('nome comprido do estadio cabe na placa do Cartao-postal', () => {
+    const px = desenharEstadio('postal', { ...base, nome: 'Estadio Municipal Governador Doutor Fulano' })
+    expect(px.length).toBe(480 * 270 * 4)
+  }, LENTO)
 })
 
 describe('os 11 estadios com desenho proprio (motor novo)', () => {
@@ -135,10 +145,10 @@ describe('os 11 estadios com desenho proprio (motor novo)', () => {
 describe('motor novo (Mineirao em 480x270)', () => {
   const p: ParametrosEstadio = { ...base, niveis: NIVEIS_ESPECIAIS.mineirao, nome: NOME_ESTADIO_ESPECIAL.mineirao, especial: 'mineirao' }
 
-  it('os especiais usam o desenho maior e o generico segue em 320x180', () => {
+  it('todos os estadios usam o desenho de 480x270', () => {
     expect(tamanhoDoEstadio('mineirao')).toEqual({ largura: 480, altura: 270 })
     expect(tamanhoDoEstadio('maracana')).toEqual({ largura: 480, altura: 270 })
-    expect(tamanhoDoEstadio(null)).toEqual({ largura: LARGURA_ESTADIO, altura: ALTURA_ESTADIO })
+    expect(tamanhoDoEstadio(null)).toEqual({ largura: 480, altura: 270 })
   })
 
   it.each(VISTAS_ESTADIO)('%s: a noite escurece longe dos refletores e a chuva cobre a tela toda', (vista) => {

@@ -1,11 +1,9 @@
 // Pecas comuns as 3 vistas do estadio: parametros, torcida e andaimes de obra.
-import { ajustarCor } from '../paleta'
 import type { Rng } from '../prng'
 import type { NivelEstadio } from '../../tipos/dominio'
 import type { Regiao } from './cenario'
 import type { Clima } from './clima'
 import type { EstadioEspecial } from './clubesReais'
-import type { Tela } from './tela'
 
 export const LARGURA_ESTADIO = 320
 export const ALTURA_ESTADIO = 180
@@ -45,25 +43,4 @@ export function corTorcedor(rng: Rng, cores: readonly string[]): string {
   if (r < 0.62) return cores[0] ?? '#d82020'
   if (r < 0.86) return cores[1] ?? '#f4f4f4'
   return cores[2] ?? cores[0] ?? '#202020'
-}
-
-/** Andaime de obra: canos amarelos com diagonais e tabuas, cobrindo o retangulo. */
-export function desenharAndaime(t: Tela, x: number, y: number, w: number, h: number) {
-  const cano = '#e8b020'
-  const sombra = ajustarCor(cano, -0.35)
-  for (let xx = Math.round(x); xx <= x + w; xx += 8) t.ret(xx, y, 1, h, cano)
-  for (let yy = Math.round(y); yy <= y + h; yy += 7) {
-    t.ret(x, yy, w + 1, 1, cano)
-    t.ret(x, yy + 1, w + 1, 1, '#8a5a2a') // tabua
-  }
-  for (let xx = Math.round(x); xx + 8 <= x + w; xx += 16) {
-    for (let yy = Math.round(y); yy + 7 <= y + h; yy += 7) t.linha(xx, yy + 7, xx + 8, yy, sombra)
-  }
-  // placa de obra
-  const px = Math.round(x + w / 2 - 9)
-  const py = Math.round(y + h / 2 - 4)
-  t.ret(px - 1, py - 1, 20, 9, '#14121a')
-  t.ret(px, py, 18, 7, '#f8d030')
-  for (let i = 0; i < 18; i += 4) t.ret(px + i, py + 5, 2, 2, '#14121a')
-  t.letreiro('OBRA', px + 2, py, '#14121a')
 }

@@ -177,13 +177,6 @@ export function desenharArvore(t: Tela, tipo: TipoArvore, x: number, yBase: numb
   }
 }
 
-/** Fileira de arvores tipicas entre x0 e x1, com o pe na linha y (sorteio deterministico). */
-export function fileiraDeArvores(t: Tela, rng: Rng, regiao: Regiao, x0: number, x1: number, y: number, tam: 1 | 2 | 3, espaco: number) {
-  const tipos = CENARIOS[regiao].arvores
-  for (let x = x0 + rng.inteiro(0, espaco); x < x1; x += espaco + rng.inteiro(-2, 3)) {
-    desenharArvore(t, rng.escolher(tipos), x, y + rng.inteiro(-1, 1), tam)
-  }
-}
 
 /** Ceu limpo de dia com as faixas da regiao e pontilhado entre elas. */
 export function desenharCeuLimpo(t: Tela, regiao: Regiao, alturaHorizonte: number) {

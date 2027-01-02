@@ -20,7 +20,7 @@ export interface Arredores {
   malha: { passo: readonly [number, number]; giro: number; origem: readonly [number, number]; rua?: number }
   vias: readonly Via[]
   /** Água do lado esquerdo de quem anda pela linha no rumo. */
-  agua?: { p: readonly [number, number]; rumo: number; cor?: string }
+  agua?: { p: readonly [number, number]; rumo: number; cor?: string; praia?: number }
   esplanada: number
   piso: readonly [string, string]
   estacionamentos?: ReadonlyArray<readonly [number, number, number, number]>
@@ -34,6 +34,12 @@ export interface Arredores {
   arvores: number
   lote: string
   marcos?: (c: Cena, cam: Camera) => void
+  /** Terreno do clube junto do estádio (CT): retângulo do mundo [x0, z0, x1, z1] que entra na quadra do estádio. */
+  anexo?: readonly [number, number, number, number]
+  /** Chão pronto dentro da quadra do estádio (campos de treino, estacionamento do CT), sem casas nem árvores. */
+  chao?: (X: number, Z: number) => string | null
+  /** Árvore da região (palmeira, araucária, mandacaru...): devolve true quando desenhou; false = copa redonda. */
+  arvore?: (c: Cena, X: number, Z: number, r: number) => boolean
 }
 
 export type Regiao = 'rio' | 'bh' | 'sp' | 'go' | 'poa'
@@ -45,8 +51,12 @@ export interface Especial {
   /** Fundo do Panorama e do Cartão-postal (céu já pintado; base = linha do horizonte). */
   fundo: (t: Tela, base: number, vista: 'panorama' | 'postal') => void
   /** Rumo da câmera do Cartão-postal (graus: 180 = olhando para o sul, a partir do norte). */
-  postal: { rumo: number; nome: string; piso: readonly [string, string]; extras?: (c: Cena, cam: Camera, cores: readonly string[]) => void }
-  maquete?: { rumo?: number }
+  postal: { rumo: number; nome: string; piso: readonly [string, string]; extras?: (c: Cena, cam: Camera, cores: readonly string[]) => void; distancia?: number }
+  maquete?: { rumo?: number; escala?: number }
+  /** Chão do Panorama fora do anel pela distância (null = o padrão). */
+  chaoDoPanorama?: (X: number, Z: number, t: number) => string | null
+  /** Árvores da região nas bordas do Cartão-postal (sem = pela `regiao`). */
+  bordas?: (t: Tela) => void
 }
 
 // ---------- Vias ----------
@@ -96,7 +106,7 @@ function corDaVia(v: Via, X: number, Z: number, t: number, l: number): string | 
 }
 
 // ---------- Chão dos arredores ----------
-type Tipo = 'agua' | 'via' | 'esplanada' | 'estacionamento' | 'parque' | 'favela' | 'rua' | 'calcada' | 'lote' | 'grama'
+type Tipo = 'agua' | 'via' | 'esplanada' | 'clube' | 'estacionamento' | 'parque' | 'favela' | 'rua' | 'calcada' | 'lote' | 'grama'
 interface Contexto { e: Estrutura; a: Arredores; externo: number; hMed: number; L: V3; quadra: [number, number, number, number] }
 
 /** Coordenadas da malha de ruas (girada) de um ponto do chão. */
@@ -132,8 +142,16 @@ function naGrade(a: Arredores): Arredores {
 function quadraDoEstadio(e: Estrutura, a: Arredores, externo: number): [number, number, number, number] {
   const r = externo + a.esplanada + 4
   let [x0, z0, x1, z1] = [Infinity, Infinity, -Infinity, -Infinity]
+  const pontos: Array<readonly [number, number]> = []
   for (let i = 0; i < 96; i++) {
     const [X, Z] = e.forma.ponto(i / 96, r)
+    pontos.push([X, Z])
+  }
+  if (a.anexo) {
+    const [ax0, az0, ax1, az1] = a.anexo
+    pontos.push([ax0, az0], [ax1, az0], [ax0, az1], [ax1, az1])
+  }
+  for (const [X, Z] of pontos) {
     const [gx, gz] = naMalha(a, X, Z)
     x0 = Math.min(x0, gx); x1 = Math.max(x1, gx); z0 = Math.min(z0, gz); z1 = Math.max(z1, gz)
   }
@@ -155,8 +173,10 @@ function classe(ctx: Contexto, X: number, Z: number): { tipo: Tipo; cor: string 
   const { a, e } = ctx
   const ag = naAgua(a, X, Z)
   if (ag < 0) return { tipo: 'agua', cor: ru(Math.floor(X / 3), Math.floor(Z / 1.5), 7) < 0.04 ? '#a8d4ea' : ru(Math.floor(X / 5), Math.floor(Z / 5), 8) < 0.3 ? (a.agua?.cor ? clarear(a.agua.cor, 0.05) : '#4f8eb5') : (a.agua?.cor ?? '#4a88b0') }
-  if (ag < 1.2) return { tipo: 'via', cor: '#b9b29c' }
-  if (ag < 8) return { tipo: 'esplanada', cor: mod(Math.floor(X / 2) + Math.floor(Z / 2), 2) ? '#ddd6c0' : '#d5cdb6' }
+  const praia = a.agua?.praia ?? 0
+  if (ag < praia) return { tipo: 'via', cor: ru(Math.floor(X), Math.floor(Z), 6) < 0.15 ? '#e0cc98' : ag < 2 ? '#d8c896' : '#ead9a8' }
+  if (ag < praia + 1.2) return { tipo: 'via', cor: '#b9b29c' }
+  if (ag < praia + 8) return { tipo: 'esplanada', cor: mod(Math.floor(X / 2) + Math.floor(Z / 2), 2) ? '#ddd6c0' : '#d5cdb6' }
   const rho = e.forma.rho(X, Z)
   if (rho < ctx.externo + a.esplanada) {
     const borda = rho > ctx.externo + a.esplanada - 1.2
@@ -188,6 +208,8 @@ function classe(ctx: Contexto, X: number, Z: number): { tipo: Tipo; cor: string 
   if (naQuadra) {
     const borda = Math.min(gx - q0, q1 - gx, gz - r0, r1 - gz)
     if (borda < 1.4) return { tipo: 'calcada', cor: '#cdc6b4' }
+    const pronto = a.chao?.(X, Z)
+    if (pronto) return { tipo: 'clube', cor: pronto }
     return { tipo: 'grama', cor: grama(X, Z) }
   }
   const rua = m.rua ?? 7
@@ -324,6 +346,7 @@ function arborizar(c: Cena, cam: Camera, ctx: Contexto) {
   }
   lugares.sort((p, q) => cam.tela([q[0], 0, q[1]])[2] - cam.tela([p[0], 0, p[1]])[2])
   for (const [X, Z, r] of lugares) {
+    if (a.arvore?.(c, X, Z, r)) continue
     const flor = ru(Math.floor(X), Math.floor(Z), 8) < 0.05
     const verde = a.verdes[Math.floor(ru(Math.floor(X), 5, Math.floor(Z)) * a.verdes.length)]!
     c.arvore(X, Z, r, flor ? (ctx.a.verdes.includes('#8a5fb0') ? '#a070c8' : '#e9b822') : verde)
@@ -377,7 +400,7 @@ function contexto(esp: Especial, L: V3): Contexto {
 export function desenharMaqueteNova(esp: Especial, cores: readonly string[]): Uint8ClampedArray<ArrayBuffer> {
   const e = esp.estrutura
   const [ax, az] = extensao(e)
-  const escala = Math.max(ax, az * 1.18) / 128
+  const escala = esp.maquete?.escala ?? Math.max(ax, az * 1.18) / 128
   const cam = orbita([10 * escala, 0, -6 * escala], esp.maquete?.rumo ?? 25, 40, 740 * escala, 620, 135)
   const c = new Cena(cam)
   const ctx = contexto(esp, cam.luz)
@@ -405,7 +428,7 @@ export function desenharPanoramaNovo(esp: Especial, cores: readonly string[]): U
   nuvem(c.t, 400, 12, 34)
   nuvem(c.t, 300, 28, 22)
   esp.fundo(c.t, 100, 'panorama')
-  pintarChao(c, cam, (X, Z, t) => corDoCampo(e, X, Z) ?? (t < 150 ? escurecer(e.entorno, 0.12) : t > 400 ? misturar('#8a9a80', '#b0c0d0', Math.min(1, (t - 400) / 800)) : '#7f8a78'))
+  pintarChao(c, cam, (X, Z, t) => corDoCampo(e, X, Z) ?? esp.chaoDoPanorama?.(X, Z, t) ?? (t < 150 ? escurecer(e.entorno, 0.12) : t > 400 ? misturar('#8a9a80', '#b0c0d0', Math.min(1, (t - 400) / 800)) : '#7f8a78'))
   const torres = e.torres?.filter(([X, Z, h]) => cam.tela([X, h, Z])[2] > 30)
   desenharEstadio(c, { ...e, torres }, cores, { de: -0.04, ate: 0.54, fachada: false })
   bancos(c, cores)
@@ -433,7 +456,7 @@ export function desenharPostalNovo(esp: Especial, cores: readonly string[]): Uin
   const alt = alturaDoEstadio(e)
   const camH = alt > 20 ? 7 : 3.5
   // longe o bastante para a fachada inteira caber na foto (~440 px de largura)
-  const perto = Math.max((440 * (alt - camH)) / 74, larg * 2)
+  const perto = esp.postal.distancia ?? Math.max((440 * (alt - camH)) / 74, larg * 2)
   const D = prof + perto
   const cam = camera([-Math.sin(r) * D, camH, -Math.cos(r) * D], esp.postal.rumo, 0, 440, YH, 'camera')
   const c = new Cena(cam)
@@ -568,7 +591,8 @@ function primeiroPlano(c: Cena, cam: Camera, esp: Especial, cores: readonly stri
     for (let yy = 0; yy < 6; yy++) for (let xx = 1; xx < 10; xx++) t.px(x + xx, y - h + yy + Math.round(Math.sin(xx * 0.8) * 0.8), yy < 3 ? cores[0]! : cores[1]!)
   }
   // árvores da região nas bordas
-  if (esp.regiao === 'rio') {
+  if (esp.bordas) esp.bordas(t)
+  else if (esp.regiao === 'rio') {
     palmeira(t, 14, 268, 70)
     palmeira(t, 44, 250, 50)
     palmeira(t, 462, 266, 66)
@@ -587,7 +611,8 @@ function primeiroPlano(c: Cena, cam: Camera, esp: Especial, cores: readonly stri
 }
 
 function letreiro(t: Tela, nome: string, cores: readonly string[]) {
-  const esc = 3
+  // nome comprido (o técnico batiza o estádio) encolhe para caber na placa
+  const esc = t.letreiro(nome, -1000, -1000, '#000000', 3) > 430 ? 2 : 3
   const largura = t.letreiro(nome, -1000, -1000, '#000000', esc) + 2
   const x0 = Math.round(240 - largura / 2)
   const y0 = 238

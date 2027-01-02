@@ -8,9 +8,7 @@ import { desenharPanoramaMineirao } from './novo/mineiraoPanorama'
 import { desenharPostalMineirao } from './novo/mineiraoPostal'
 import { vistasDoEspecial } from './novo/especiais'
 import { ESTADIOS_ESPECIAIS } from './clubesReais'
-import { desenharMaquete } from './vistaMaquete'
-import { desenharPanorama } from './vistaPanorama'
-import { desenharPostal } from './vistaPostal'
+import { desenharGenerico } from './novo/generico'
 
 export { ALTURA_ESTADIO, LARGURA_ESTADIO }
 
@@ -20,7 +18,7 @@ export const NOME_VISTA: Record<VistaEstadio, { letra: string; nome: string; des
   postal: { letra: 'C', nome: 'Cartão-postal', descricao: 'A fachada vista da rua, com a cidade da região.' },
 }
 
-/** Os estadios especiais no motor novo (3D em pixel art, 480x270); o estadio generico segue no desenho de 320x180. */
+/** Os estadios especiais no motor novo (3D em pixel art, 480x270); o generico tambem (novo/generico.ts), pelos niveis e pela regiao. */
 const MOTOR_NOVO: Partial<Record<EstadioEspecial, Record<VistaEstadio, (cores: readonly string[]) => Uint8ClampedArray<ArrayBuffer>>>> = {
   mineirao: { maquete: desenharMaqueteMineirao, panorama: desenharPanoramaMineirao, postal: desenharPostalMineirao },
 }
@@ -41,27 +39,21 @@ const LUZ_NOVO: Record<VistaEstadio, AlcanceDaLuz> = {
   postal: (x, y) => Math.max(0, 1 - Math.hypot((x - 240) / 1.6, y - 165) / 135),
 }
 
-/** Tamanho nativo do desenho (largura, altura) de cada estadio. */
-export function tamanhoDoEstadio(especial: EstadioEspecial | null | undefined): { largura: number; altura: number } {
-  return especial && MOTOR_NOVO[especial]
-    ? { largura: LARGURA_NOVO, altura: ALTURA_NOVO }
-    : { largura: LARGURA_ESTADIO, altura: ALTURA_ESTADIO }
+/** Tamanho nativo do desenho (largura, altura): todos no motor novo, 480x270. */
+export function tamanhoDoEstadio(_especial?: EstadioEspecial | null): { largura: number; altura: number } {
+  return { largura: LARGURA_NOVO, altura: ALTURA_NOVO }
 }
 
 function desenharSemClima(vista: VistaEstadio, p: ParametrosEstadio): Uint8ClampedArray<ArrayBuffer> {
   const novo = p.especial ? MOTOR_NOVO[p.especial] : undefined
   if (novo) return novo[vista](p.cores)
-  if (vista === 'panorama') return desenharPanorama(p)
-  if (vista === 'postal') return desenharPostal(p)
-  return desenharMaquete(p)
+  return desenharGenerico(vista, p)
 }
 
 export function desenharEstadio(vista: VistaEstadio, p: ParametrosEstadio): Uint8ClampedArray<ArrayBuffer> {
   const dados = desenharSemClima(vista, p)
   if (p.clima && (p.clima.tempo !== 'sol' || p.clima.horario !== 'dia')) {
-    const { largura, altura } = tamanhoDoEstadio(p.especial)
-    const novo = largura !== LARGURA_ESTADIO
-    aplicarClima(dados, p.clima, vista, nivelSeguro(p.niveis.iluminacao), largura, altura, novo ? LUZ_NOVO[vista] : undefined)
+    aplicarClima(dados, p.clima, vista, nivelSeguro(p.niveis.iluminacao), LARGURA_NOVO, ALTURA_NOVO, LUZ_NOVO[vista])
   }
   return dados
 }
