@@ -22,8 +22,9 @@ export type TelaDica =
 export const DICAS: Record<TelaDica, readonly [string, string]> = {
   entrada: ['Bem-vindo, professor! Escolha um apelido', 'e um PIN de 4 números para guardar seu clube.'],
   painel: ['Crie uma liga e mande o código aos amigos,', 'ou entre numa liga aberta logo abaixo.'],
-  lobby: ['Toda carreira começa na Série C: escolha o clube real que o seu substitui.', 'Os outros clubes reais ficam com a IA.'],
-  lobby_copa: ['Na Copa, escolha qualquer clube: o seu entra no lugar dele.', 'Os outros clubes da copa ficam com a IA.'],
+  // Vaga automatica (pedido do dono em 2027-01-02): ninguem escolhe clube, o jogo troca sozinho
+  lobby: ['Toda carreira começa na Série C: clique em Fundar meu clube.', 'O jogo põe o seu no lugar de um clube da IA.'],
+  lobby_copa: ['Na Copa, clique em Fundar meu clube:', 'o jogo põe o seu no lugar de um clube da copa.'],
   // Pedido do dono em 2026-12-22: o criador so abre o Mercado com todo mundo pronto (as vagas fecham)
   lobby_criador: ['Atenção, dono da liga: só abra o Mercado com TODOS os amigos conectados', 'e já passados pela Forja. Quando o Mercado abre, as vagas fecham!'],
   forja: ['Aqui nasce o seu clube! Vá passo a passo:', 'nome, forma, cores, símbolo e, se quiser, retoques a mão.'],

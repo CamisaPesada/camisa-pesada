@@ -3,9 +3,9 @@
 // relogio da 1a rodada so comeca com todos prontos, com contagem 3, 2, 1 igual para todos. Se alguem
 // sumir, o criador (pronto) pode comecar sem quem falta depois de 1 minuto. E a contagem em tela cheia.
 import { EnquantoEspera } from '../../../componentes/EnquantoEspera'
-import { CheckCircle2, Hourglass, Users } from 'lucide-react'
+import { CheckCircle2, Users } from 'lucide-react'
 import { useEffect, useRef } from 'react'
-import { EscudoPixel } from '../../../componentes/EscudoPixel'
+import { BarraDeCredenciais, CredencialDoTecnico } from '../../../componentes/Credencial'
 import { SALA_MERCADO } from '../../../lib/mercado'
 import { som } from '../../../lib/som'
 import type { Clube } from '../../../tipos/dominio'
@@ -44,34 +44,16 @@ export function SalaMercado(p: Props) {
         todo mundo. Enquanto isso, estude a vitrine e monte a sua prancheta.
       </p>
 
-      <ul className="mt-4 grid gap-2 sm:grid-cols-2 lg:grid-cols-3" aria-label="Técnicos na Sala">
-        {p.humanos.map((c) => {
-          const pronto = p.prontos.has(c.id)
-          const conectado = c.donoId !== null && p.online.has(c.donoId)
-          return (
-            <li
-              key={c.id}
-              className={`flex items-center gap-3 border-4 p-2 ${pronto ? 'border-gramado bg-gramado-vivo/15' : 'border-sombra bg-noite-2'}`}
-              aria-label={`${c.nome}: ${conectado ? 'online' : 'desconectado'}, ${pronto ? 'pronto' : 'esperando'}`}
-            >
-              <EscudoPixel escudo={c.escudo} escala={2} titulo={c.nome} />
-              <div className="min-w-0 flex-1">
-                <p className="truncate font-texto text-[16px] font-extrabold">{c.nome}</p>
-                <p className="flex items-center gap-1 font-texto text-[13px] text-apagado">
-                  <span className={`inline-block h-3 w-3 border-2 border-sombra ${conectado ? 'bg-gramado-vivo' : 'bg-bloqueado'}`} aria-hidden />
-                  {c.donoApelido ?? 'Técnico'} • {conectado ? 'online' : 'desconectado'}
-                </p>
-              </div>
-              <span className={`flex items-center gap-1 font-texto text-[14px] font-extrabold ${pronto ? 'text-gramado' : 'text-apagado'}`}>
-                {pronto ? <CheckCircle2 size={16} strokeWidth={3} aria-hidden /> : <Hourglass size={16} aria-hidden />}
-                {pronto ? 'Pronto' : 'Esperando'}
-              </span>
-            </li>
-          )
-        })}
-      </ul>
+      {/* Cada tecnico e um cracha pendurado; o "Estou pronto" carimba LIBERADO (direcao Credencial, 2027-01-02) */}
+      <div className="mt-5">
+        <BarraDeCredenciais rotulo="Técnicos na Sala">
+          {p.humanos.map((c, i) => (
+            <CredencialDoTecnico key={c.id} clube={c} indice={i} pronto={p.prontos.has(c.id)} conectado={c.donoId !== null && p.online.has(c.donoId)} />
+          ))}
+        </BarraDeCredenciais>
+      </div>
 
-      <div className="mt-4 flex flex-wrap items-center gap-3">
+      <div className="mt-6 flex flex-wrap items-center gap-3">
         <button
           type="button"
           className={`botao-pixel grande ${souPronto ? 'fantasma' : 'verde pulso-pixel'}`}

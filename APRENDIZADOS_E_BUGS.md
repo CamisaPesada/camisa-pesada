@@ -99,8 +99,8 @@
 
 1. `main` = Producao (endereco fixo dos amigos, banco Supabase `camisa-pesada`). Nunca enviar direto para a `main` depois do primeiro deploy.
 2. Cada marco/correcao vai para um ramo proprio (`marco-2`, `correcao-leilao`...). A Vercel gera um link de Previa por ramo, ligado ao banco Supabase `camisa-pesada-teste` (variaveis cadastradas so em "Preview").
-3. Ordem obrigatoria: Verificacao verde no GitHub -> teste do dono no link de Previa (computador e celular) -> Merge do Pull Request -> Producao.
-4. Mudancas no `supabase_schema.sql` sao aplicadas PRIMEIRO no banco de teste; no banco de producao so depois do merge aprovado.
+3. Ordem obrigatoria (revisada pelo dono em 2027-01-02, depois da pasta local no Desktop): Verificacao verde no GitHub -> teste do dono no PC dele (pasta `Desktop\camisa-pesada` no ramo da mudanca, dois cliques em `ABRIR O JOGO.bat`) -> Merge do Pull Request -> Producao. O link de Previa da Vercel continua existindo, mas so e pedido para testar no celular ou com os amigos de verdade.
+4. Mudancas no `supabase_schema.sql` sao aplicadas PRIMEIRO no banco de teste; no banco de producao so depois do merge aprovado. So se pede SQL quando a mudanca mexe no banco (mudanca so de tela nao tem SQL). Sem `.env` o jogo do PC roda em Modo Local (nao usa o banco); para conferir uma mudanca de banco no PC, o dono cola as chaves do TESTE no `.env` (nunca enviado ao GitHub).
 
 ---
 

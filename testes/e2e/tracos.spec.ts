@@ -12,7 +12,7 @@ test('Traços na Prancheta: revelados em 3 jogos, "?" com bolinhas antes disso',
   await entrar(page, 'Olhudo', '7777')
   await abrirCriarLiga(page)
   await page.getByRole('button', { name: 'Criar a liga' }).click()
-  await page.getByRole('region', { name: 'Série C' }).getByRole('button', { name: 'Entrar aqui' }).first().click()
+  await page.getByRole('button', { name: 'Fundar meu clube' }).click()
   await forjarRapido(page, 'Arena dos Traços')
   await page.getByRole('button', { name: /Ir para a Sede/ }).click()
   // Atalho do teste: o elenco do Flamengo vai para o clube; tres jogadores com contagens conhecidas

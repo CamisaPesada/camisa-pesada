@@ -3,9 +3,9 @@
 // Os jogos correm ao mesmo tempo, com contagem 3, 2, 1 igual para todos. Se alguem sumir, o criador
 // comeca sem quem falta depois de 1 minuto de sala aberta (quem falta joga quando voltar).
 import { navegar } from '../../lib/rota'
-import { CheckCircle2, ClipboardList, Hourglass, Table2, Users } from 'lucide-react'
+import { CheckCircle2, ClipboardList, Table2, Users } from 'lucide-react'
 import { EnquantoEspera } from '../../componentes/EnquantoEspera'
-import { EscudoPixel } from '../../componentes/EscudoPixel'
+import { BarraDeCredenciais, CredencialDoTecnico } from '../../componentes/Credencial'
 import type { SalaNaTela } from '../../contexto/useSalaDaRodada'
 import { usePulso } from '../../contexto/usePulso'
 import { ESPERA_SEM_QUEM_FALTA_MS } from '../../lib/temporada/rodada'
@@ -52,33 +52,21 @@ export function SalaDaRodadaPainel({ sala: s, clubes, meuClubeId, souCriador, on
         Hora marcada para todos: os jogos da rodada só começam quando <strong>todos</strong> os técnicos clicarem em &quot;Estou pronto&quot;. Aí
         a bola rola ao mesmo tempo em todos os estádios.
       </p>
-      <ul className="grid gap-2 sm:grid-cols-2" aria-label="Técnicos da rodada">
-        {esperados.map((c) => {
-          const pronto = prontos.has(c.id)
-          const conectado = online && c.donoId ? online.has(c.donoId) : null
-          return (
-            <li
+      {/* Cada tecnico e um cracha pendurado; o "Estou pronto" carimba LIBERADO (direcao Credencial, 2027-01-02) */}
+      <div className="pt-1">
+        <BarraDeCredenciais rotulo="Técnicos da rodada">
+          {esperados.map((c, i) => (
+            <CredencialDoTecnico
               key={c.id}
-              className={`flex items-center gap-2 border-4 p-2 ${pronto ? 'border-gramado bg-gramado-vivo/15' : 'border-sombra bg-noite-2'}`}
-              aria-label={`${c.nome}: ${pronto ? 'pronto' : 'esperando'}`}
-            >
-              <EscudoPixel escudo={c.escudo} escala={1} titulo={c.nome} />
-              <span className="min-w-0 flex-1">
-                <span className="block truncate font-texto text-[14px] font-extrabold">{c.nome}</span>
-                <span className="flex items-center gap-1 font-texto text-[12px] text-apagado">
-                  {conectado !== null && <span className={`inline-block h-2.5 w-2.5 border-2 border-sombra ${conectado ? 'bg-gramado-vivo' : 'bg-bloqueado'}`} aria-hidden />}
-                  {c.donoApelido ?? 'Técnico'}
-                  {conectado !== null && ` • ${conectado ? 'online' : 'fora da Sede'}`}
-                </span>
-              </span>
-              <span className={`flex items-center gap-1 font-texto text-[13px] font-extrabold ${pronto ? 'text-gramado' : 'text-apagado'}`}>
-                {pronto ? <CheckCircle2 size={14} strokeWidth={3} aria-hidden /> : <Hourglass size={14} aria-hidden />}
-                {pronto ? 'Pronto' : 'Esperando'}
-              </span>
-            </li>
-          )
-        })}
-      </ul>
+              clube={c}
+              indice={i}
+              pronto={prontos.has(c.id)}
+              conectado={online && c.donoId ? online.has(c.donoId) : null}
+              escalaEscudo={1}
+            />
+          ))}
+        </BarraDeCredenciais>
+      </div>
       <div className="flex flex-wrap items-center gap-3">
         {tenhoJogo && !marcada && (
           <button

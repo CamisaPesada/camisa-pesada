@@ -12,6 +12,7 @@ import { edicaoLivre, escudoValido, mudouDeCidade, normalizarIdentidade, problem
 import { ligaRealParaCriar } from '../lib/ligaPrecificada'
 import { duracaoNoConfig } from '../lib/duracaoPartida'
 import { MSG_COPA_SEM_FINANCAS, divisaoDeEntrada } from '../lib/copa'
+import { vagaAutomatica } from '../lib/vagaAutomatica'
 import { hashSeed, novaSeedAleatoria } from '../lib/prng'
 import { MSG_CODIGO, MSG_CRIADOR_NAO_SAI, MSG_SEM_CLUBE, MSG_SO_CRIADOR, codigoConfere, saidaDaLiga } from '../lib/saidaLiga'
 import { MAX_PATROCINIO, lerUniforme } from '../lib/uniforme'
@@ -377,6 +378,19 @@ function criarRepoLocalSemTrava(): Repositorio {
         .filter((c) => c.ligaId === ligaId)
         .sort((a, b) => a.divisao.localeCompare(b.divisao) || a.vaga - b.vaga)
         .map((c) => comApelidos(banco, c))
+    },
+
+    async assumirVagaAutomatica(ligaId, dados) {
+      const uid = perfilDaSessao()
+      const banco = lerBanco()
+      if (!uid || !banco.perfis.some((p) => p.id === uid)) throw new Error('Entre com seu apelido antes de assumir uma vaga.')
+      const liga = banco.ligas.find((l) => l.id === ligaId)
+      if (!liga) throw new Error('Liga não encontrada.')
+      if (liga.status !== 'lobby') throw new Error('A liga já começou: as vagas foram fechadas.')
+      if (banco.clubes.some((c) => c.ligaId === liga.id && c.donoId === uid)) throw new Error('Você já comanda um clube nesta liga.')
+      const vaga = vagaAutomatica(banco.clubes.filter((c) => c.ligaId === liga.id), liga.modo)
+      if (!vaga) throw new Error('Não sobrou vaga nesta liga: todos os clubes de entrada já têm técnico.')
+      return this.assumirVaga(vaga.id, dados)
     },
 
     async assumirVaga(clubeId, dados) {

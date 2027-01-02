@@ -66,7 +66,7 @@ test('fim de temporada: fases finais, card do fim, aposentadoria e a temporada 2
   await entrar(page, 'Lanterna', '2424')
   await abrirCriarLiga(page)
   await page.getByRole('button', { name: 'Criar a liga' }).click()
-  await page.getByRole('region', { name: 'Série C' }).getByRole('button', { name: 'Entrar aqui' }).first().click()
+  await page.getByRole('button', { name: 'Fundar meu clube' }).click()
   await forjarRapido(page, 'Arena do Fim')
   await page.getByRole('button', { name: /Ir para a Sede/ }).click()
   await comecarTemporada(page)
