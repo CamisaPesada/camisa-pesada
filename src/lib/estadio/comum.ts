@@ -21,6 +21,8 @@ export interface ParametrosEstadio {
   cores: readonly string[]
   /** Nome do estadio (letreiro da fachada). */
   nome: string
+  /** Sigla do clube (pintada nas cadeiras do estadio generico a partir do nivel 3). */
+  sigla?: string
   /** Setor em obra: aparece com andaimes. */
   obra?: SetorEstadio | null
   /** Clima por cima do desenho (sem clima = sol de dia). */
