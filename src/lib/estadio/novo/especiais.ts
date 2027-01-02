@@ -3,6 +3,7 @@
 // de cada um (vias, água, trilhos, morros, vizinhos famosos).
 import type { EstadioEspecial } from '../../../tipos/dominio'
 import type { VistaEstadio } from '../comum'
+import { FONTE_3X5 } from '../tela'
 import { skyline } from './arte'
 import { fundoBH, morroComCasas, morrosDoRio, torresAoFundo, desenharMaqueteNova, desenharPanoramaNovo, desenharPostalNovo, type Arredores, type Especial } from './cenario'
 import { mineirinho, type Cena } from './mineiraoEstrutura'
@@ -37,23 +38,66 @@ const fachadaMRV = (f: Fachada) => {
   return sombrear(cor, f.luz)
 }
 
-/** São Januário: a fachada neoclássica de 1927 (janelas em arco, azulejo e cornija) na frente; concreto pintado no resto. */
+/** São Januário: o casarão neocolonial de 1927 (portão em arco no meio, janelas em arco em cima, portas embaixo); concreto no resto. */
 const fachadaSaoJanuario = (f: Fachada) => {
   if (f.nz < -0.6) {
-    const p = f.m % 4.6
-    const dx = Math.abs(p - 2.3)
-    const topo = f.alt * 0.72
-    let cor = '#f0ece2'
-    if (f.y > 2.2 && f.y < topo && dx < 1 && f.y < topo - 1 + Math.sqrt(Math.max(0, 1 - dx * dx))) cor = f.y < 3 ? '#4a3a2e' : '#38444e'
-    if (f.y > 0.5 && f.y < 1.6) cor = (Math.floor(f.m * 2) + Math.floor(f.y * 2)) % 2 ? '#3a6ab0' : '#e8eef4'
-    if (Math.abs(f.y - topo - 0.7) < 0.5) cor = '#d8d0c0'
-    if (f.y > f.alt - 1.2) cor = '#e0d8c8'
-    if (dx > 2.05 && f.y > 1.6 && f.y < topo) cor = '#e4dccc' // pilastra
+    const X = f.x
+    const andar = f.alt * 0.48
+    let cor = '#f1ebdd'
+    const vao = ((X % 5.2) + 5.2) % 5.2
+    const dx = Math.abs(vao - 2.6)
+    if (Math.abs(X) < 3.2 && f.y < 6.4 && (f.y < 4.6 || Math.hypot(X, f.y - 4.6) < 3.2)) cor = Math.abs(X) > 2.7 || f.y > 6 ? '#d6ccb6' : '#3a3630' // portão em arco
+    else if (f.y < 0.6) cor = '#cfc6b2'
+    else if (f.y < andar) {
+      if (dx < 0.7 && f.y > 0.8 && f.y < andar - 1.2) cor = Math.floor(X / 5.2) % 2 ? '#4a3a2e' : '#3a4650' // portas e janelas
+      if (Math.abs(f.y - andar + 0.6) < 0.3) cor = '#ddd3bf'
+    } else if (f.y < f.alt - 1.4) {
+      const topo = f.alt - 2.6
+      if (dx < 0.95 && f.y > andar + 0.8 && (f.y < topo - 0.9 || Math.hypot(dx, f.y - (topo - 0.9)) < 0.95)) cor = '#34404a' // janela em arco
+      if (Math.abs(X) % 26 < 1.2) cor = '#e3dac8' // pilastra
+    } else cor = f.y > f.alt - 0.5 ? '#d8cfbb' : '#ebe4d4' // cornija e platibanda
     return sombrear(cor, f.luz)
   }
   let cor = f.y < 1.2 ? '#2a2a2a' : Math.floor(f.y / 2.5) % 2 ? '#f2f2ee' : '#e6e6e0'
   if (f.y > 1.2 && f.y < 2.4 && f.m % 6 < 1.4) cor = '#4a4a48'
   return sombrear(cor, f.luz)
+}
+
+/** Letra grande pintada nas cadeiras: h de h0 a h1 (metros ao longo da arquibancada), s de s0 (embaixo) a s1 (em cima). */
+function naLetra(texto: string, h: number, s: number, h0: number, h1: number, s0: number, s1: number): boolean {
+  if (h < h0 || h > h1 || s < s0 || s > s1) return false
+  const cols = texto.length * 4 - 1
+  const col = Math.min(cols - 1, Math.floor(((h - h0) / (h1 - h0)) * cols))
+  const lin = Math.min(4, Math.floor(((s1 - s) / (s1 - s0)) * 5))
+  const g = FONTE_3X5[texto[Math.floor(col / 4)]!]
+  const cx = col % 4
+  return !!g && cx < 3 && g[lin]![cx] === '#'
+}
+
+/** Cruz de Malta do Vasco (a e b de -1 a 1): vermelha com a cruz branca no meio, no quadrado branco. */
+function cruzDoVasco(a: number, b: number): string {
+  const A = Math.abs(a)
+  const B = Math.abs(b)
+  if (A > 0.88 || B > 0.88) return '#ecebe6'
+  const braco = (B < 0.12 + 0.55 * A && A > 0.1) || (A < 0.12 + 0.55 * B && B > 0.1) || (A < 0.2 && B < 0.2)
+  if (!braco) return '#ecebe6'
+  if ((A < 0.05 && B < 0.62) || (B < 0.05 && A < 0.62)) return '#ecebe6'
+  return '#c8202a'
+}
+
+/** São Januário: cadeiras pretas, "VASCO" na arquibancada do outro lado, a cruz no fundo e painéis com a cruz na social. */
+function pinturaSaoJanuario(X: number, Z: number, s: number): string | null {
+  const preto = '#262626'
+  if (Z < -30) {
+    // social: painéis brancos com a cruz na parte de baixo
+    if (s > 0.6 || s < 0.08) return preto
+    const p = (((X + 60) % 11) + 11) % 11 - 5.5
+    if (Math.abs(p) > 4.4) return preto
+    return cruzDoVasco(p / 4.4, (s - 0.34) / 0.26)
+  }
+  if (X > 44 && Math.abs(Z) < 11) return s > 0.1 && s < 0.95 ? cruzDoVasco(Z / 11, (s - 0.52) / 0.43) : preto
+  if (Z > 30 && naLetra('VASCO', X, s, -34, 34, 0.2, 0.86)) return '#efefea'
+  return preto
 }
 
 /** Neo Química: prédio de vidro no oeste (aqui ao norte) e o grande telão na face leste (aqui ao sul). */
@@ -80,6 +124,12 @@ const fachadaMorumbis = (f: Fachada) => {
   if (f.y < 2.6) cor = f.m % 7 < 4 ? '#3a3a38' : '#8f897d'
   if (f.y > f.alt - 1.2) cor = '#cfcabe'
   return sombrear(cor, f.luz)
+}
+
+/** OBA: cadeiras vermelhas e "VILA NOVA F.C." em letras brancas na arquibancada comprida (como na foto do estádio). */
+function pinturaOBA(X: number, Z: number, s: number): string | null {
+  if (Z > 30 && naLetra('VILA NOVA F.C.', X, s, -46, 46, 0.18, 0.9)) return '#f4f2ee'
+  return null
 }
 
 /** OBA: muro branco com as faixas vermelhas do Tigre e pilares vermelhos. */
@@ -199,6 +249,28 @@ const fundoSP = (semente: number, alto: number) => (t: Parameters<Especial['fund
 }
 
 // ---------- As receitas ----------
+/** São Januário: o telão sobre dois pilares no fundo aberto, o mastro e os frontões do casarão da social. */
+function telaoESocial(c: Cena, comFachada: boolean) {
+  c.caixa(-66.5, -7, 1, 1, 9, '#5a5e64', '#4a4e54')
+  c.caixa(-66.5, 6, 1, 1, 9, '#5a5e64', '#4a4e54')
+  c.caixa(-67.2, -9, 1.4, 18, 6.5, '#1c1e22', '#2a2c30', false, 0, 9)
+  c.caixa(-62.2, -0.2, 0.4, 0.4, 20, '#e8e8e4', '#e8e8e4')
+  c.caixa(-62, 0.2, 0.1, 2.4, 1.6, '#2a8a3a', '#2a8a3a', false, 0, 18.2)
+  if (!comFachada) return
+  // frontões barrocos: no meio (sobre o portão) e nas pontas
+  const zf = -(38 + 16 + 1.5) - 0.2
+  for (const [x, w, h] of [[0, 16, 5], [-34, 9, 3.2], [34, 9, 3.2]] as const) {
+    c.caixa(x - w / 2, zf - 1.2, w, 1.4, h, '#efe8da', '#d9cfbb', true, 0, 12.3)
+    c.caixa(x - 0.3, zf - 1, 0.6, 0.6, 2.4, '#e8e0d0', '#e8e0d0', false, 0, 12.3 + h)
+  }
+}
+
+/** OBA: as cabines de rádio com o telhado vermelho no alto da arquibancada sul. */
+function cabinesDoOBA(c: Cena) {
+  c.caixa(-9, -50.2, 18, 3.4, 3.2, '#f2efe8', '#c0282c', true, 0, 5.9)
+  c.caixa(-9, -47.4, 18, 0.3, 1.2, '#3a5a7a', '#3a5a7a', false, 0, 6.6)
+}
+
 const PLACAS_PRETO_BRANCO = ['#1a1a1a', '#f2f2f2', '#c0282c', '#1a3a9a', '#1a1a1a', '#e8a020']
 
 export const ESPECIAIS_NOVOS: Partial<Record<EstadioEspecial, Especial>> = {
@@ -282,21 +354,26 @@ export const ESPECIAIS_NOVOS: Partial<Record<EstadioEspecial, Especial>> = {
   saoJanuario: {
     regiao: 'rio',
     estrutura: {
-      forma: retangulo(58, 38, 6),
+      // ferradura: a social reta ao sul, a curva das populares do norte ao fundo leste e o fundo oeste aberto (telão)
+      forma: retangulo(60, 38, 22),
       perfis: {
-        sul: [[0, 1.2], [10, 6], [11, 6.5], [12, 10], [24, 17], [25, 17.5]],
-        norte: [[0, 1.2], [6, 4], [12, 8], [18, 12], [24, 15], [25, 15.3]],
-        leste: [[0, 1.2], [4, 2.6], [8, 4.5], [12, 6.5], [16, 8.5], [17, 8.8]],
-        oeste: [[0, 1.2], [4, 2.6], [8, 4.5], [12, 6.5], [16, 8.5], [17, 8.8]],
+        sul: [[0, 1.2], [4, 3], [8, 5], [12, 7], [15, 8.6], [16, 8.9]],
+        norte: [[0, 1.4], [5, 4.2], [10, 7.2], [15, 10.2], [20, 13.2], [21, 13.5]],
+        leste: [[0, 1.4], [5, 4.2], [10, 7.2], [15, 10.2], [20, 13.2], [21, 13.5]],
+        oeste: [[0, 1.2], [0.4, 1.25], [0.8, 1.3], [1.2, 1.35], [1.6, 1.4], [2, 1.45]],
       },
       recuo: 1.5,
-      teto: { dentro: 4, folga: 4, cor: '#8a9098', borda: '#2a2a2a', vigas: 6, sobe: 1.5, cobre: (_nx, nz) => nz < -0.6 },
+      teto: { dentro: 5, folga: 3.6, cor: '#e6e6e2', borda: '#c8202a', vigas: 5, sobe: 1.2, cobre: (_nx, nz) => nz < -0.6 },
       fachada: fachadaSaoJanuario,
-      torres: [[-88, -64, 38], [88, -64, 38], [-88, 60, 38], [88, 60, 38]],
+      torres: [[-24, 64, 28], [24, 64, 28], [66, 36, 28], [-44, -60, 24], [44, -60, 24]],
+      postes: true,
       entorno: '#3a8c36',
-      ocupacao: 0.86,
-      cadeira: '#9aa0a6',
+      ocupacao: 0.4,
+      cadeira: '#262626',
+      escada: '#cfcac0',
+      pintura: pinturaSaoJanuario,
       placas: PLACAS_PRETO_BRANCO,
+      extras: (c, _cores, comFachada) => telaoESocial(c, comFachada),
     },
     arredores: {
       malha: malha(8, [48, 36], [4, 2]),
@@ -396,21 +473,23 @@ export const ESPECIAIS_NOVOS: Partial<Record<EstadioEspecial, Especial>> = {
   oba: {
     regiao: 'go',
     estrutura: {
-      forma: retangulo(58, 40, 8),
-      perfis: {
-        sul: [[0, 1.2], [5, 3.5], [10, 6], [15, 8.5], [19, 10.5], [20, 10.8]],
-        norte: [[0, 1.2], [4, 3], [8, 5], [12, 7], [16, 9], [17, 9.2]],
-        leste: [[0, 1.2], [3, 2.3], [6, 3.6], [9, 4.9], [12, 6.2], [13, 6.4]],
-        oeste: [[0, 1.2], [3, 2.3], [6, 3.6], [9, 4.9], [12, 6.2], [13, 6.4]],
-      },
-      recuo: 1,
-      teto: { dentro: 3, folga: 3.5, cor: '#9aa0a6', borda: '#c0282c', vigas: 5, sobe: 1, cobre: (_nx, nz) => nz < -0.6 },
+      // arquibancadas baixas e descobertas em volta do campo, pintadas de vermelho com as escadas brancas
+      forma: retangulo(58, 38, 7),
+      perfis: todos([[0, 1.3], [2.5, 2.4], [5, 3.5], [7.5, 4.6], [10, 5.7], [10.6, 5.9]]),
+      recuo: 0.8,
+      teto: null,
       fachada: fachadaOBA,
-      torres: [[-80, -58, 30], [80, -58, 30], [-80, 56, 30], [80, 56, 30]],
+      torres: [[-74, -54, 24], [0, -56, 24], [74, -54, 24], [-74, 54, 24], [0, 56, 24], [74, 54, 24]],
+      postes: true,
       entorno: '#3a8c36',
-      ocupacao: 0.82,
-      cadeira: '#bdb6a8',
+      ocupacao: 0.32,
+      cadeira: '#b8262c',
+      escada: '#f2f0ec',
+      pintura: pinturaOBA,
       placas: ['#c0282c', '#f2f2f2', '#1a3a9a', '#c0282c', '#e8a020'],
+      extras: (c, _cores, comFachada) => {
+        if (comFachada) cabinesDoOBA(c)
+      },
     },
     arredores: {
       malha: malha(35, [56, 40], [6, 0]),

@@ -901,3 +901,8 @@
 * Sintoma: no cartao-postal do motor novo as pessoas da praca apareciam so do lado esquerdo e como palitos de 1 pixel.
 * Causa Raiz: o sorteio da posicao na tela usava x de -240 a 240 (centro em 0) e a conta de volta para o chao subtraia mais 240, como se x fosse de 0 a 480; e o boneco era uma coluna de 1 ou 2 pixels de qualquer altura.
 * Regra Preventiva: ponto sorteado na tela vai de 0 a W e o centro da camera e W / 2 em um lugar so; gente em primeiro plano tem largura proporcional a altura (cabeca, tronco e pernas) e quem ficaria grande demais (perto da camera) nao e desenhado. Conferir sempre a foto inteira renderizada, nao so o centro.
+
+### [2027-01-02] - Estadios da maquete em cima das ruas
+* Sintoma: na Maquete dos especiais, a malha de ruas e as avenidas passavam por baixo do terreno do estadio (o dono: "os estadios estao em cima de ruas").
+* Causa Raiz: o chao classificava primeiro a esplanada (um oval em volta do estadio) e depois a malha de ruas sem saber do estadio; as ruas da malha morriam na borda do oval, como se continuassem por baixo.
+* Regra Preventiva: avenidas, ruas e rodovias seguem o eixo da malha e ficam em cima de uma rua dela (`naGrade`; so ferrovia e canal tem tracado proprio), cada casa confere o proprio terreno (a quadra nao esvazia porque uma avenida encostou num canto) e as arvores do canteiro tem falhas, espacamento e tamanho variados (fila reta e igual foi chamada de ridicula pelo dono). Todo predio grande no cenario ocupa uma quadra inteira da malha (`quadraDoEstadio` em `novo/cenario.ts`): as ruas contornam a quadra e as avenidas param na rua da quadra (so ferrovia e canal atravessam). Conferir a maquete de todos os estadios numa folha so antes de entregar.

@@ -97,7 +97,50 @@ function corDaVia(v: Via, X: number, Z: number, t: number, l: number): string | 
 
 // ---------- Chão dos arredores ----------
 type Tipo = 'agua' | 'via' | 'esplanada' | 'estacionamento' | 'parque' | 'favela' | 'rua' | 'calcada' | 'lote' | 'grama'
-interface Contexto { e: Estrutura; a: Arredores; externo: number; hMed: number; L: V3 }
+interface Contexto { e: Estrutura; a: Arredores; externo: number; hMed: number; L: V3; quadra: [number, number, number, number] }
+
+/** Coordenadas da malha de ruas (girada) de um ponto do chão. */
+function naMalha(a: Arredores, X: number, Z: number): [number, number] {
+  const m = a.malha
+  const g = m.giro * RAD
+  const dx = X - m.origem[0]
+  const dz = Z - m.origem[1]
+  return [dx * Math.cos(g) + dz * Math.sin(g), -dx * Math.sin(g) + dz * Math.cos(g)]
+}
+
+/** Avenidas, ruas e rodovias seguem a malha (no eixo e em cima de uma rua dela): nada de via torta cortando as quadras em triângulo. Ferrovia e canal seguem o traçado real. */
+function naGrade(a: Arredores): Arredores {
+  const m = a.malha
+  const g = m.giro * RAD
+  const rua = m.rua ?? 7
+  const vias = a.vias.map((v): Via => {
+    if (v.tipo === 'ferrovia' || v.tipo === 'canal') return v
+    const dif = (r: number) => Math.abs(mod(v.rumo - r + 90, 180) - 90)
+    const [gx, gz] = naMalha(a, v.p[0], v.p[1])
+    const linha = (c: number, passo: number) => Math.round((c - rua / 2) / passo) * passo + rua / 2
+    if (dif(-m.giro) <= dif(90 - m.giro)) {
+      const c = linha(gx, m.passo[0])
+      return { ...v, rumo: -m.giro, p: [m.origem[0] + c * Math.cos(g), m.origem[1] + c * Math.sin(g)] }
+    }
+    const c = linha(gz, m.passo[1])
+    return { ...v, rumo: 90 - m.giro, p: [m.origem[0] - c * Math.sin(g), m.origem[1] + c * Math.cos(g)] }
+  })
+  return { ...a, vias }
+}
+
+/** A quadra inteira do estádio na malha: as ruas contornam o terreno e nenhuma passa por baixo dele. */
+function quadraDoEstadio(e: Estrutura, a: Arredores, externo: number): [number, number, number, number] {
+  const r = externo + a.esplanada + 4
+  let [x0, z0, x1, z1] = [Infinity, Infinity, -Infinity, -Infinity]
+  for (let i = 0; i < 96; i++) {
+    const [X, Z] = e.forma.ponto(i / 96, r)
+    const [gx, gz] = naMalha(a, X, Z)
+    x0 = Math.min(x0, gx); x1 = Math.max(x1, gx); z0 = Math.min(z0, gz); z1 = Math.max(z1, gz)
+  }
+  const [px, pz] = a.malha.passo
+  const rua = a.malha.rua ?? 7
+  return [Math.floor((x0 - rua) / px) * px + rua, Math.floor((z0 - rua) / pz) * pz + rua, Math.ceil(x1 / px) * px, Math.ceil(z1 / pz) * pz]
+}
 
 function naAgua(a: Arredores, X: number, Z: number) {
   if (!a.agua) return Infinity
@@ -120,7 +163,12 @@ function classe(ctx: Contexto, X: number, Z: number): { tipo: Tipo; cor: string 
     const piso = borda ? '#b9b2a2' : mod(Math.floor(X / 6) + Math.floor(Z / 6), 2) ? a.piso[0] : a.piso[1]
     return { tipo: 'esplanada', cor: piso }
   }
+  const [gx, gz] = naMalha(a, X, Z)
+  const [q0, r0, q1, r1] = ctx.quadra
+  const naQuadra = gx >= q0 && gx < q1 && gz >= r0 && gz < r1
   for (const v of a.vias) {
+    // avenida não atravessa a quadra do estádio: encontra a rua que contorna o terreno
+    if (naQuadra && v.tipo !== 'ferrovia' && v.tipo !== 'canal') continue
     const { t, l } = sobreVia(v, X, Z)
     const cor = corDaVia(v, X, Z, t, l)
     if (cor) return { tipo: 'via', cor }
@@ -137,11 +185,11 @@ function classe(ctx: Contexto, X: number, Z: number): { tipo: Tipo; cor: string 
   for (const [x, z, r] of a.favelas ?? []) if (Math.hypot(X - x, Z - z) < r) return { tipo: 'favela', cor: ru(Math.floor(X / 2), Math.floor(Z / 2), 4) < 0.5 ? '#a08a72' : '#8d8070' }
   for (const [x, z, r] of a.vazios ?? []) if (Math.hypot(X - x, Z - z) < r) return { tipo: 'grama', cor: grama(X, Z) }
   const m = a.malha
-  const g = m.giro * RAD
-  const dx = X - m.origem[0]
-  const dz = Z - m.origem[1]
-  const gx = dx * Math.cos(g) + dz * Math.sin(g)
-  const gz = -dx * Math.sin(g) + dz * Math.cos(g)
+  if (naQuadra) {
+    const borda = Math.min(gx - q0, q1 - gx, gz - r0, r1 - gz)
+    if (borda < 1.4) return { tipo: 'calcada', cor: '#cdc6b4' }
+    return { tipo: 'grama', cor: grama(X, Z) }
+  }
   const rua = m.rua ?? 7
   const pa = mod(gx, m.passo[0])
   const pb = mod(gz, m.passo[1])
@@ -189,7 +237,9 @@ function bairros(c: Cena, cam: Camera, ctx: Contexto) {
       const centro = mundo((qx0 + qx1) / 2, (qz0 + qz1) / 2)
       if (!naFoto(cam, centro[0], centro[1], 60)) continue
       const cantos = [mundo(qx0, qz0), mundo(qx1, qz0), mundo(qx0, qz1), mundo(qx1, qz1), centro]
-      if (!cantos.every(([x, z]) => livre(ctx, x, z))) continue
+      if (!cantos.some(([x, z]) => livre(ctx, x, z))) continue
+      // cada casa confere o próprio terreno: a avenida que encosta num canto não esvazia a quadra inteira
+      const cabe = (x0: number, z0: number, w: number, d: number) => [mundo(x0, z0), mundo(x0 + w, z0), mundo(x0, z0 + d), mundo(x0 + w, z0 + d)].every(([x, z]) => livre(ctx, x, z))
       const fundo = (qz1 - qz0) / 2 - 1
       for (const frenteNorte of [true, false]) {
         for (let x0 = qx0; x0 + 6 <= qx1; ) {
@@ -200,7 +250,7 @@ function bairros(c: Cena, cam: Camera, ctx: Contexto) {
             const h = (n0 + Math.floor(ru(Math.floor(x0), 3, j * 7 + i) * (n1 - n0 + 1))) * 3
             const dd = Math.min(fundo, 14)
             const [wx, wz] = mundo(x0, frenteNorte ? qz1 - dd : qz0)
-            lotes.push([wx, wz, w, dd, h, a.casas.paredes[Math.floor(r * 80) % a.casas.paredes.length]!, '#9a9c9a', false, g])
+            if (cabe(x0, frenteNorte ? qz1 - dd : qz0, w, dd)) lotes.push([wx, wz, w, dd, h, a.casas.paredes[Math.floor(r * 80) % a.casas.paredes.length]!, '#9a9c9a', false, g])
             x0 += w + 1.5
           } else if (r < a.casas.predios + 0.06) {
             x0 += 8 // quintal (árvore ou piscina)
@@ -209,7 +259,7 @@ function bairros(c: Cena, cam: Camera, ctx: Contexto) {
             const d = Math.min(fundo, 9 + (Math.floor(r * 30) % 4))
             const [wx, wz] = mundo(x0, frenteNorte ? qz1 - 1 - d : qz0 + 1)
             const sobrado = r > 0.86
-            lotes.push([wx, wz, w, d, sobrado ? 6 : 3.4, a.casas.paredes[Math.floor(r * 97) % a.casas.paredes.length]!, a.casas.telhas[Math.floor(r * 53) % a.casas.telhas.length]!, !sobrado, g])
+            if (cabe(x0, frenteNorte ? qz1 - 1 - d : qz0 + 1, w, d)) lotes.push([wx, wz, w, d, sobrado ? 6 : 3.4, a.casas.paredes[Math.floor(r * 97) % a.casas.paredes.length]!, a.casas.telhas[Math.floor(r * 53) % a.casas.telhas.length]!, !sobrado, g])
             x0 += w + 1.2
           }
         }
@@ -263,10 +313,13 @@ function arborizar(c: Cena, cam: Camera, ctx: Contexto) {
   for (const v of a.vias) {
     if (v.tipo !== 'avenida') continue
     const r = v.rumo * RAD
-    for (let l = -1200; l < 1200; l += 9) {
-      const X = v.p[0] + Math.sin(r) * l
-      const Z = v.p[1] + Math.cos(r) * l
-      if (naFoto(cam, X, Z) && ctx.e.forma.rho(X, Z) > ctx.externo + a.esplanada + 3) lugares.push([X, Z, 2.8])
+    // canteiro com falhas, espaçamento e tamanho variados (fila reta e igual parece desenho de criança)
+    for (let i = 0, l = -1200; l < 1200; i++, l += 7 + ru(i, 3, 29) * 14) {
+      if (ru(i, 5, 29) < 0.4) continue
+      const lado = (ru(i, 6, 29) - 0.5) * 2.4
+      const X = v.p[0] + Math.sin(r) * l + Math.cos(r) * lado
+      const Z = v.p[1] + Math.cos(r) * l - Math.sin(r) * lado
+      if (naFoto(cam, X, Z) && classe(ctx, X, Z).tipo === 'via') lugares.push([X, Z, 2 + ru(i, 8, 29) * 1.8])
     }
   }
   lugares.sort((p, q) => cam.tela([q[0], 0, q[1]])[2] - cam.tela([p[0], 0, p[1]])[2])
@@ -315,7 +368,9 @@ function carros(c: Cena, cam: Camera, ctx: Contexto) {
 
 function contexto(esp: Especial, L: V3): Contexto {
   const e = esp.estrutura
-  return { e, a: esp.arredores, externo: alcanceExterno(e), hMed: alturaDoEstadio(e), L }
+  const externo = alcanceExterno(e)
+  const a = naGrade(esp.arredores)
+  return { e, a, externo, hMed: alturaDoEstadio(e), L, quadra: quadraDoEstadio(e, a, externo) }
 }
 
 // ---------- Vista B: Maquete ----------

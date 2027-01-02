@@ -5,7 +5,7 @@ import { hexParaRgb } from '../paleta'
 export type Ponto = readonly [number, number]
 
 /** Fonte 3x5 para letreiros pequenos (fachada, placas). So maiusculas sem acento, numeros e alguns sinais. */
-const FONTE_3X5: Record<string, readonly string[]> = {
+export const FONTE_3X5: Record<string, readonly string[]> = {
   A: ['###', '#.#', '###', '#.#', '#.#'],
   B: ['##.', '#.#', '##.', '#.#', '##.'],
   C: ['###', '#..', '#..', '#..', '###'],

@@ -176,6 +176,8 @@ export interface Fachada {
   /** Metros ao longo do contorno. */
   m: number
   u: number
+  /** X do ponto do contorno (meio do lado = 0 nos lados compridos). */
+  x: number
   y: number
   /** Altura total da fachada nesse ponto. */
   alt: number
@@ -214,11 +216,18 @@ export interface Estrutura {
   entorno: string
   ocupacao: number
   cadeira: string
+  /** Pintura das cadeiras (letreiros, escudos) pelo ponto do chão (X, Z) e pela altura na arquibancada (s de 0 a 1). */
+  pintura?: (X: number, Z: number, s: number) => string | null
+  /** Cor das escadas (padrão: concreto). */
+  escada?: string
+  /** Refletores em postes finos (estádio pequeno) em vez de torres. */
+  postes?: boolean
   vidro?: string
   placas?: readonly string[]
   pilares?: { n: number; sai: number; largura: number; cor: string }
   torres?: ReadonlyArray<readonly [number, number, number]>
-  extras?: (c: Cena, cores: readonly string[]) => void
+  /** Enfeites; comFachada = false no panorama (a câmera fica no lado de fora de um dos lados). */
+  extras?: (c: Cena, cores: readonly string[], comFachada: boolean) => void
 }
 
 function pesos(nx: number, nz: number): [number, number, number, number] {
@@ -381,9 +390,14 @@ export function desenharEstadio(c: Cena, e: Estrutura, cores: readonly string[],
       const fileira = Math.floor(fila) + seg * 97
       const q = fila % 1
       const coluna = Math.floor(m / 0.55)
-      if (m % 22 < 1.1) cor = fileira % 2 === 0 ? '#cbc5b9' : '#b2ac9f'
-      else if (q < 0.28) cor = escurecer(e.cadeira, 0.35)
-      else if (ru(coluna, fileira, 17) > e.ocupacao) cor = e.cadeira
+      let cadeira = e.cadeira
+      if (e.pintura) {
+        const [X, Z] = e.forma.ponto(uu, rho)
+        cadeira = e.pintura(X, Z, s) ?? e.cadeira
+      }
+      if (m % 22 < 1.1) cor = e.escada ?? (fileira % 2 === 0 ? '#cbc5b9' : '#b2ac9f')
+      else if (q < 0.28) cor = escurecer(cadeira, 0.35)
+      else if (ru(coluna, fileira, 17) > e.ocupacao) cor = cadeira
       else {
         const mancha = ru(Math.floor(coluna / 7), Math.floor(fileira / 3), 5)
         cor = mancha < 0.5 ? (ru(coluna, fileira, 2) < 0.9 ? cores[0]! : cores[1]!) : corCamisa(cores, 0.2 + ru(coluna, fileira, 2) * 0.8)
@@ -448,7 +462,7 @@ export function desenharEstadio(c: Cena, e: Estrutura, cores: readonly string[],
       const uu = U(u)
       const k = corte(uu)
       const alt = k.topo + (k.coberto && t ? t.folga - 1.2 : 0.9)
-      return e.fachada({ m: uu * per, u: uu, y: v * alt, alt, nx: k.nx, nz: k.nz, luz })
+      return e.fachada({ m: uu * per, u: uu, x: k.x, y: v * alt, alt, nx: k.nx, nz: k.nz, luz })
     }, 2600, 90)
     const p = e.pilares
     if (p) {
@@ -479,13 +493,14 @@ export function desenharEstadio(c: Cena, e: Estrutura, cores: readonly string[],
   }
 
   // Torres de luz
+  const g = e.postes ? 0.6 : 1
   for (const [X, Z, h] of e.torres ?? []) {
-    c.caixa(X - 0.6, Z - 0.6, 1.2, 1.2, h, '#8a8f96', '#6a6f76')
-    c.caixa(X - 3, Z - 0.5, 6, 1, 3, '#5a5f66', '#b8bcc0', false, 0, h)
+    c.caixa(X - 0.6 * g, Z - 0.6 * g, 1.2 * g, 1.2 * g, h, '#8a8f96', '#6a6f76')
+    c.caixa(X - 3 * g, Z - 0.5, 6 * g, 1, 3 * g, '#5a5f66', '#b8bcc0', false, 0, h)
     const face = Z - 0.6 * Math.sign(Z || 1)
-    c.superficie((a, v) => [X - 3 + a * 6, h + v * 3, face], (a, v) => ((Math.floor(a * 6) + Math.floor(v * 3)) % 2 ? '#fffbe0' : '#f0e8b0'), 14, 8)
+    c.superficie((a, v) => [X - 3 * g + a * 6 * g, h + v * 3 * g, face], (a, v) => ((Math.floor(a * 6) + Math.floor(v * 3)) % 2 ? '#fffbe0' : '#f0e8b0'), 14, 8)
   }
-  e.extras?.(c, cores)
+  e.extras?.(c, cores, op.fachada !== false)
 }
 
 /** Fachada de concreto com faixas de andar, vidro no térreo e janelinhas. */
