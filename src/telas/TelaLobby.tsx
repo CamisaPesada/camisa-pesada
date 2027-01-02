@@ -1,10 +1,13 @@
-// Tela 1 (parte 2): Lobby da Liga — Serie C em destaque (onde os amigos assumem as vagas)
-// (24 vagas, formato real) e Series A e B lado a lado, so com clubes da IA (20 vagas cada).
+// Tela 1 (parte 2): Lobby da Liga. Vaga automatica (pedido do dono em 2027-01-02: a lista de vagas
+// poluia o Lobby e dois amigos podiam escolher o mesmo clube): os tecnicos aparecem como crachas
+// pendurados (direcao "Credencial") e "Fundar meu clube" abre a Forja no lugar do clube mais fraco
+// da Serie C ainda da IA (`vagaAutomatica`). As 3 Series ficam recolhidas, so para consulta.
 import { ChamarGalera } from '../componentes/ChamarGalera'
 import { baseDoJogo, linkDoConvite, textoDoConvite } from '../lib/convite'
 import { MarcaJogo } from '../componentes/Marca'
-import { ArrowLeft, Bot, Copy, Crown, Hammer, Home, Users } from 'lucide-react'
+import { ArrowLeft, Bot, ChevronDown, Copy, Crown, Hammer, Home, Users } from 'lucide-react'
 import { CamisaPixel } from '../componentes/CamisaPixel'
+import { BarraDeCredenciais, CredencialDoTecnico } from '../componentes/Credencial'
 import { BotaoTema } from '../componentes/BotaoTema'
 import { Carregando } from '../componentes/Carregando'
 import { Dica } from '../componentes/Dica'
@@ -14,7 +17,9 @@ import { useJogo } from '../contexto/useJogo'
 import { useDadosLiga } from '../contexto/useDadosLiga'
 import { useResenha } from '../contexto/useMesa'
 import { ResenhaDaMesa } from '../componentes/Resenha'
+import { estiloPendurado } from '../lib/cracha'
 import { COR_TITULO_DIVISAO, DIVISAO_DE_ENTRADA, rodadasPrimeiraFase } from '../lib/divisoes'
+import { VAGA_NOVA, vagaAutomatica } from '../lib/vagaAutomatica'
 import { formatarDinheiro } from '../lib/formatacao'
 import { navegar } from '../lib/rota'
 import { som } from '../lib/som'
@@ -31,15 +36,14 @@ interface PropsColuna {
   divisao: Divisao
   clubes: Clube[]
   meuId: string | null
-  podeAssumir: boolean
-  aoEscolher: (clube: Clube) => void
   /** Serie de entrada: lista em 2 colunas no computador */
   destaque?: boolean
-  /** Copa Relampago: todos os clubes numa lista so, todos assumiveis */
+  /** Copa Relampago: todos os clubes numa lista so */
   copa?: boolean
 }
 
-function ColunaDivisao({ divisao, clubes, meuId, podeAssumir, aoEscolher, destaque = false, copa = false }: PropsColuna) {
+/** Uma Serie (ou a copa) so para consulta: quem e da IA e quem tem tecnico. */
+function ColunaDivisao({ divisao, clubes, meuId, destaque = false, copa = false }: PropsColuna) {
   const lista = clubes.filter((c) => c.divisao === divisao).sort((a, b) => a.vaga - b.vaga)
   const humanos = lista.filter((c) => c.donoId).length
   // So a Serie de entrada aceita tecnicos humanos (Secao 2 do CLAUDE.md); na Copa, qualquer vaga
@@ -56,8 +60,6 @@ function ColunaDivisao({ divisao, clubes, meuId, podeAssumir, aoEscolher, destaq
         {lista.map((c) => {
           const souEu = c.donoId !== null && c.donoId === meuId
           const humano = c.donoId !== null
-          // Qualquer clube da Serie C ainda da IA pode ser substituido (Secao 9 do CLAUDE.md)
-          const assumivel = aceitaHumanos
           return (
             <li
               key={c.id}
@@ -81,17 +83,6 @@ function ColunaDivisao({ divisao, clubes, meuId, podeAssumir, aoEscolher, destaq
                 <span className={`selo-pixel flex items-center gap-1 ${souEu ? '!bg-gramado-vivo !text-sombra' : '!bg-ouro-vivo !text-sombra'}`}>
                   {souEu ? 'Você' : <><Users size={10} /> {c.donoApelido ?? 'Amigo'}</>}
                 </span>
-              ) : podeAssumir && assumivel ? (
-                <button
-                  type="button"
-                  className="botao-pixel !px-2 !py-1"
-                  onClick={() => {
-                    som.clique()
-                    aoEscolher(c)
-                  }}
-                >
-                  {c.realId !== null ? 'Entrar aqui' : 'Assumir'}
-                </button>
               ) : (
                 <span className="selo-pixel flex items-center gap-1 !text-apagado">
                   <Bot size={10} /> Clube IA
@@ -102,6 +93,87 @@ function ColunaDivisao({ divisao, clubes, meuId, podeAssumir, aoEscolher, destaq
         })}
       </ol>
     </section>
+  )
+}
+
+const ESTADOS_DA_FORJA = { pronto: 'Forja pronta', esperando: 'Forjando...' } as const
+
+/**
+ * Os tecnicos da liga como crachas pendurados (carimbo LIBERADO = Forja pronta) e, para quem ainda nao
+ * tem clube, o cracha tracejado "Fundar meu clube" com o clube da IA que sai.
+ */
+function TecnicosDaLiga({ liga, clubes, meuId, podeFundar }: { liga: LigaResumo; clubes: Clube[]; meuId: string | null; podeFundar: boolean }) {
+  const tecnicos = clubes.filter((c) => c.donoId !== null).sort((a, b) => (a.donoId === meuId ? -1 : b.donoId === meuId ? 1 : a.vaga - b.vaga))
+  const saiAgora = vagaAutomatica(clubes, liga.modo)
+  const daEntrada = clubes.filter((c) => c.divisao === (liga.copa ? 'A' : DIVISAO_DE_ENTRADA)).length
+  const ondeEntra = liga.copa ? 'da copa' : 'da Série C'
+  const fundar = () => {
+    som.clique()
+    navegar({ tela: 'forja', ligaId: liga.id, clubeId: VAGA_NOVA })
+  }
+  return (
+    <section aria-label="Técnicos na liga" className="mb-8">
+      <header className="mb-5 flex flex-wrap items-end justify-between gap-x-6 gap-y-2">
+        <h2 className="titulo-pixel text-[40px] leading-[0.9] tracking-[-0.02em] sm:text-[56px]">Técnicos na liga</h2>
+        <p className="font-texto text-[14px] text-apagado">
+          {tecnicos.length} de {daEntrada} vagas {ondeEntra} com técnico • o resto fica com a IA
+        </p>
+      </header>
+      <BarraDeCredenciais rotulo="Técnicos da liga">
+        {/* Quem ainda nao tem clube ve o Fundar primeiro (no celular nao fica la embaixo) */}
+        {podeFundar && (
+          <li className="cred-item" style={estiloPendurado(0).style}>
+            <button type="button" className="cred-botao-cracha" onClick={fundar} disabled={!saiAgora} aria-label="Fundar meu clube" aria-describedby="quem-sai">
+              <span className="cred-novo">
+                <Hammer size={22} strokeWidth={3} aria-hidden="true" />
+                <span className="titulo-pixel text-[30px] leading-none">Fundar meu clube</span>
+                <span id="quem-sai" className="max-w-[16rem] font-texto text-[13px] leading-snug text-apagado">
+                  {saiAgora
+                    ? `Seu clube entra no lugar do ${saiAgora.nome}, o clube ${ondeEntra} mais fraco ainda da IA.`
+                    : `Todas as vagas ${ondeEntra} já têm técnico.`}
+                </span>
+              </span>
+            </button>
+          </li>
+        )}
+        {tecnicos.map((c, i) => (
+          <CredencialDoTecnico
+            key={c.id}
+            clube={c}
+            indice={podeFundar ? i + 1 : i}
+            pronto={c.forjaConcluida}
+            conectado={null}
+            estados={ESTADOS_DA_FORJA}
+            etiqueta={c.donoId === meuId ? 'VOCÊ' : undefined}
+          />
+        ))}
+      </BarraDeCredenciais>
+    </section>
+  )
+}
+
+/** As Series (ou os clubes da copa) recolhidas, so para consulta. */
+function ClubesDaLiga({ liga, clubes, meuId }: { liga: LigaResumo; clubes: Clube[]; meuId: string | null }) {
+  return (
+    <details className="lobby-clubes group border-4 border-sombra bg-noite-2/60">
+      <summary className="flex cursor-pointer list-none items-center justify-between gap-3 p-3 sm:p-4">
+        <span className="titulo-pixel text-[24px]">{liga.copa ? `Ver os ${clubes.length} clubes da copa` : `Ver os ${clubes.length} clubes da liga`}</span>
+        <ChevronDown size={18} strokeWidth={3} aria-hidden="true" className="lobby-seta" />
+      </summary>
+      <div className="border-t-4 border-sombra p-3 sm:p-5">
+        {liga.copa ? (
+          <ColunaDivisao divisao="A" copa destaque clubes={clubes} meuId={meuId} />
+        ) : (
+          <div className="space-y-6">
+            <ColunaDivisao divisao="C" destaque clubes={clubes} meuId={meuId} />
+            <div className="grid gap-6 lg:grid-cols-2">
+              <ColunaDivisao divisao="A" clubes={clubes} meuId={meuId} />
+              <ColunaDivisao divisao="B" clubes={clubes} meuId={meuId} />
+            </div>
+          </div>
+        )}
+      </div>
+    </details>
   )
 }
 
@@ -202,13 +274,11 @@ export function TelaLobby({ ligaId, aba }: { ligaId: string; aba: 'vagas' | 'jog
 
   const meuClube = clubes.find((c) => perfil && c.donoId === perfil.id) ?? null
   const souCriador = perfil?.id === liga.criadorId
-  // Eurico: primeiro a dica de como escolher a vaga; depois, para o criador, o aviso de so abrir o
+  // Eurico: primeiro a dica de fundar o clube; depois, para o criador, o aviso de so abrir o
   // Mercado com todos os amigos conectados e com a Forja pronta (as vagas fecham na abertura)
   const dicaDaVaga = liga.modo === 'copa' ? 'lobby_copa' : 'lobby'
   const dicaDoLobby = souCriador && liga.status === 'lobby' && dicaJaVista(dicaDaVaga) ? 'lobby_criador' : dicaDaVaga
-  const podeAssumir = !meuClube && liga.status === 'lobby'
-  // A vaga escolhida abre a Forja do Clube: o passo 1 (nome e cidade) assina o contrato
-  const escolherVaga = (c: Clube) => navegar({ tela: 'forja', ligaId, clubeId: c.id })
+  const podeFundar = !meuClube && liga.status === 'lobby'
 
   return (
     <main className="mx-auto max-w-7xl px-3 py-6 sm:px-6">
@@ -222,7 +292,7 @@ export function TelaLobby({ ligaId, aba }: { ligaId: string; aba: 'vagas' | 'jog
           className="aba-pixel"
           onClick={() => navegar({ tela: 'lobby', ligaId, aba: 'vagas' })}
         >
-          Vagas da Liga
+          Técnicos e clubes
         </button>
         <button
           type="button"
@@ -239,40 +309,11 @@ export function TelaLobby({ ligaId, aba }: { ligaId: string; aba: 'vagas' | 'jog
         {aba === 'vagas' ? (
           <>
             <LargadaMercado liga={liga} clubes={clubes} meuClube={meuClube} souCriador={souCriador} />
-            {podeAssumir && liga.copa && (
-              <p className="mb-4 font-texto text-[15px] text-ouro">
-                Escolha qualquer clube da copa e clique em ENTRAR AQUI: o seu clube entra no lugar dele e os jogadores dele vão para o Leilão. Só sobra um campeão!
-              </p>
-            )}
-            {podeAssumir && !liga.copa && (
-              <p className="mb-4 font-texto text-[15px] text-ouro">
-                {clubes.some((c) => c.divisao === 'C' && c.realId !== null && c.donoId === null)
-                  ? 'Toda carreira começa na Série C: escolha o clube real que o seu vai substituir e clique em ENTRAR AQUI. Os jogadores dele vão para o Leilão. Suba até a Série A!'
-                  : 'Toda carreira começa na Série C: escolha uma vaga e clique em ASSUMIR para abrir a Forja do Clube. Suba até a Série A!'}
-              </p>
-            )}
             {!meuClube && liga.status !== 'lobby' && (
               <p className="mb-4 font-texto text-[15px] text-perigo">Esta liga já começou: as vagas estão fechadas.</p>
             )}
-            {liga.copa ? (
-              <ColunaDivisao divisao="A" copa destaque clubes={clubes} meuId={perfil?.id ?? null} podeAssumir={podeAssumir} aoEscolher={escolherVaga} />
-            ) : (
-            <div className="space-y-6">
-              <ColunaDivisao
-                divisao="C"
-                destaque
-                clubes={clubes}
-                meuId={perfil?.id ?? null}
-                podeAssumir={podeAssumir}
-               
-                aoEscolher={escolherVaga}
-              />
-              <div className="grid gap-6 lg:grid-cols-2">
-                <ColunaDivisao divisao="A" clubes={clubes} meuId={perfil?.id ?? null} podeAssumir={podeAssumir} aoEscolher={escolherVaga} />
-                <ColunaDivisao divisao="B" clubes={clubes} meuId={perfil?.id ?? null} podeAssumir={podeAssumir} aoEscolher={escolherVaga} />
-              </div>
-            </div>
-            )}
+            <TecnicosDaLiga liga={liga} clubes={clubes} meuId={perfil?.id ?? null} podeFundar={podeFundar} />
+            <ClubesDaLiga liga={liga} clubes={clubes} meuId={perfil?.id ?? null} />
           </>
         ) : (
           <AdminJogadores liga={liga} jogadores={jogadores} souCriador={souCriador} aoMudar={recarregar} />

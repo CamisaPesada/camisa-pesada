@@ -1073,6 +1073,13 @@ body {
 .cred-botao-cracha .cred-capa { transition: transform 220ms var(--ease-out); }
 .cred-botao-cracha:active .cred-capa { transform: scale(0.98); }
 .cred-botao-cracha:focus-visible .cred-capa { outline: 3px solid var(--celeste-vivo); outline-offset: 3px; }
+.cred-botao-cracha:disabled { cursor: not-allowed; opacity: 0.55; }
+.cred-botao-cracha:focus-visible .cred-novo { outline: 3px solid var(--celeste-vivo); outline-offset: 3px; }
+/* Lobby: as 3 Series recolhidas (so consulta); a seta gira ao abrir */
+.lobby-clubes summary::-webkit-details-marker { display: none; }
+.lobby-clubes summary:focus-visible { outline: 3px solid var(--celeste-vivo); outline-offset: -3px; }
+.lobby-seta { transition: transform 200ms var(--ease-out); }
+.lobby-clubes[open] .lobby-seta { transform: rotate(180deg); }
 @media (hover: hover) and (pointer: fine) {
   .cred-botao-cracha:hover .cred-capa { transform: translateY(-3px) rotate(-1.2deg); }
 }
@@ -1120,6 +1127,6 @@ body {
   .entrada-lead, .entrada-apoio, .cred-desce, .cred-item, .cred-carimbo { animation-name: entrada-enfeite; }
   .cred-carimbo { transform: rotate(-12deg); }
   .casas-tremem { animation: none; }
-  .cred-botao-cracha .cred-capa, .cred-entrar { transition: none; }
+  .cred-botao-cracha .cred-capa, .cred-entrar, .lobby-seta { transition: none; }
   .cred-botao-cracha:hover .cred-capa, .cred-botao-cracha:active .cred-capa, .cred-entrar:active { transform: none; }
 }

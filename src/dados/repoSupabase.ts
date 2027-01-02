@@ -762,6 +762,23 @@ export function criarRepoSupabase(): Repositorio {
       return clubeDoBanco(data as LinhaClube)
     },
 
+    async assumirVagaAutomatica(ligaId, dados: DadosVaga) {
+      const { data, error } = await sb.rpc('assumir_vaga_automatica', {
+        p_liga: ligaId,
+        p_nome: dados.nome,
+        p_sigla: dados.sigla,
+        p_estado: dados.estado,
+        p_cidade: dados.cidade,
+        p_lat: dados.lat,
+        p_lng: dados.lng,
+        p_escudo: dados.escudo,
+        p_uniforme_titular: dados.uniformeTitular,
+        p_uniforme_reserva: dados.uniformeReserva,
+      })
+      if (error) throw erroAmigavel(error)
+      return clubeDoBanco(data as LinhaClube)
+    },
+
     async salvarIdentidade(clubeId, dados: DadosIdentidade) {
       const { data, error } = await sb.rpc('salvar_identidade_clube', {
         p_clube: clubeId,

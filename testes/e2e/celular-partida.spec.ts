@@ -12,7 +12,7 @@ test('prancheta, partida e pênaltis cabem no celular', async ({ page }) => {
   await entrar(page, 'Bolso', '3434')
   await abrirCriarLiga(page)
   await page.getByRole('button', { name: 'Criar a liga' }).click()
-  await page.getByRole('region', { name: 'Série C' }).getByRole('button', { name: 'Entrar aqui' }).first().click()
+  await page.getByRole('button', { name: 'Fundar meu clube' }).click()
   await forjarRapido(page, 'Estádio de Bolso')
   await page.getByRole('button', { name: /Ir para a Sede/ }).click()
 

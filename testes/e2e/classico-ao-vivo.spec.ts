@@ -75,7 +75,7 @@ test('classico ao vivo: as duas telas andam juntas um lance a frente e terminam 
   await ana.getByRole('button', { name: 'Criar a liga' }).click()
   await expect(ana).toHaveURL(/#\/liga\//)
   const codigo = (await ana.locator('header button span.titulo-pixel').first().textContent())?.trim() ?? ''
-  await ana.getByRole('region', { name: 'Série C' }).getByRole('button', { name: 'Entrar aqui' }).first().click()
+  await ana.getByRole('button', { name: 'Fundar meu clube' }).click()
   await forjarRapido(ana, 'Arena da Ana')
 
   const bia = await context.newPage()
@@ -85,7 +85,7 @@ test('classico ao vivo: as duas telas andam juntas um lance a frente e terminam 
   await bia.locator('#codigo').fill(codigo)
   await bia.getByRole('button', { name: 'Entrar na liga pelo código' }).click()
   await expect(bia).toHaveURL(/#\/liga\//)
-  await bia.getByRole('region', { name: 'Série C' }).getByRole('button', { name: 'Entrar aqui' }).first().click()
+  await bia.getByRole('button', { name: 'Fundar meu clube' }).click()
   await forjarRapido(bia, 'Alçapão da Bia')
 
   await ana.getByRole('button', { name: /Ir para a Sede/ }).click()

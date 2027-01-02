@@ -53,7 +53,7 @@ test('Sininho: conta os avisos, leva às propostas da IA e mostra o último ano 
   await entrar(page, 'Sineiro', '5555')
   await abrirCriarLiga(page)
   await page.getByRole('button', { name: 'Criar a liga' }).click()
-  await page.getByRole('region', { name: 'Série C' }).getByRole('button', { name: 'Entrar aqui' }).first().click()
+  await page.getByRole('button', { name: 'Fundar meu clube' }).click()
   await forjarRapido(page, 'Arena do Sino')
   await page.getByRole('button', { name: /Ir para a Sede/ }).click()
   await montarCena(page)

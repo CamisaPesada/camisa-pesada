@@ -1,5 +1,5 @@
 // Fluxo completo do Marco 1 no computador: dois amigos na mesma liga, em tempo real.
-import { expect, test } from '@playwright/test'
+import { expect, test, type Page } from '@playwright/test'
 import { abrirCriarLiga, canvasDesenhado, dispensarDicas, entrar, vigiarErros } from './ajudantes'
 
 test('criar liga, importar jogadores, assumir vagas e navegar pela sede', async ({ context, page }) => {
@@ -29,17 +29,18 @@ test('criar liga, importar jogadores, assumir vagas e navegar pela sede', async 
   await expect(page).toHaveURL(/#\/liga\//)
   const codigo = (await page.locator('header button span.titulo-pixel').first().textContent())?.trim() ?? ''
   expect(codigo).toMatch(/^[A-Z0-9]{6}$/)
+  // Vaga automatica: nenhum clube para escolher; as Series ficam recolhidas, so para consulta
+  await expect(page.getByRole('button', { name: 'Fundar meu clube' })).toBeVisible()
+  await expect(page.getByText(/Seu clube entra no lugar do .+, o clube da Série C mais fraco ainda da IA/)).toBeVisible()
+  await page.getByText(/^Ver os 64 clubes da liga$/).click()
   await expect(page.getByText('Clube IA').first()).toBeVisible()
   // Series A e B com 20 vagas e Serie C com 24 (formato real); so a Serie C aceita amigos
   for (const [serie, vagas] of [['A', 20], ['B', 20], ['C', 24]] as const) {
     await expect(page.getByRole('region', { name: `Série ${serie}` }).getByRole('listitem')).toHaveCount(vagas)
   }
-  // Clubes reais (passo 5): o amigo escolhe QUALQUER clube real da Serie C para substituir
+  // Clubes reais nas Series, sem botao de escolher vaga em lugar nenhum
   await expect(page.getByRole('region', { name: 'Série A' }).getByText('Flamengo', { exact: true })).toBeVisible()
-  await expect(page.getByRole('region', { name: 'Série A' }).getByRole('button', { name: /Entrar aqui|Assumir/ })).toHaveCount(0)
-  await expect(page.getByRole('region', { name: 'Série B' }).getByRole('button', { name: /Entrar aqui|Assumir/ })).toHaveCount(0)
-  await expect(page.getByRole('region', { name: 'Série C' }).getByRole('button', { name: 'Entrar aqui' })).toHaveCount(24)
-  await expect(page.getByText(/escolha o clube real que o seu vai substituir/)).toBeVisible()
+  await expect(page.getByRole('button', { name: /Entrar aqui|Assumir/ })).toHaveCount(0)
   const atletasNoBanco = async () => Number((await page.getByText(/\d+ atletas no banco/).textContent())?.match(/(\d+) atletas no banco/)?.[1])
   const atletasReais = await atletasNoBanco()
   expect(atletasReais).toBeGreaterThan(1500)
@@ -61,12 +62,13 @@ test('criar liga, importar jogadores, assumir vagas e navegar pela sede', async 
   await botaoImportar.click()
   await expect(page.getByText(`${atletasReais + novos} atletas no banco`, { exact: false })).toBeVisible()
 
-  // --- Entrar no lugar de um clube real da Serie C (o 2o da lista, para provar a escolha livre) ---
-  await page.getByRole('tab', { name: /Vagas da Liga/ }).click()
+  // --- Fundar o clube: o jogo escolhe sozinho o clube da Serie C que sai (o mais fraco da IA) ---
+  await page.getByRole('tab', { name: /Técnicos e clubes/ }).click()
   const serieC = page.getByRole('region', { name: 'Série C' })
-  const clubeQueSai = (await serieC.getByRole('listitem').filter({ has: page.getByRole('button', { name: 'Entrar aqui' }) }).nth(1).locator('span.truncate').textContent())?.trim() ?? ''
+  const quemSai = async (pagina: Page) => ((await pagina.locator('#quem-sai').textContent()) ?? '').match(/no lugar do (.+), o clube/)?.[1] ?? ''
+  const clubeQueSai = await quemSai(page)
   expect(clubeQueSai.length).toBeGreaterThan(1)
-  await serieC.getByRole('button', { name: 'Entrar aqui' }).nth(1).click()
+  await page.getByRole('button', { name: 'Fundar meu clube' }).click()
 
   // --- Forja do Clube: passo 1 (nome e cidade) assina o contrato ---
   await expect(page).toHaveURL(/#\/forja\//)
@@ -192,11 +194,14 @@ test('criar liga, importar jogadores, assumir vagas e navegar pela sede', async 
   await canvasDesenhado(page, 'Uniforme reserva')
   await canvasDesenhado(page, 'Jogador com o uniforme titular')
   await page.getByRole('button', { name: /Ver o Lobby/ }).click()
-  await expect(page.getByText('Você', { exact: true })).toBeVisible()
+  const tecnicos = page.getByRole('list', { name: 'Técnicos da liga' })
+  await expect(tecnicos.getByText('VOCÊ', { exact: true })).toBeVisible()
+  await expect(tecnicos.getByText('Tubarões da Ilha', { exact: true })).toBeVisible()
+  // Quem ja tem clube nao ve mais FUNDAR; o clube real saiu da liga
+  await expect(page.getByRole('button', { name: 'Fundar meu clube' })).toHaveCount(0)
+  await page.getByText(/^Ver os 64 clubes da liga$/).click()
   await expect(serieC.getByText('Tubarões da Ilha', { exact: true })).toBeVisible()
-  // O clube real saiu da liga; quem ja tem clube nao ve mais ENTRAR AQUI
   await expect(serieC.getByText(clubeQueSai, { exact: true })).toHaveCount(0)
-  await expect(serieC.getByRole('button', { name: 'Entrar aqui' })).toHaveCount(0)
 
   // --- Amigo em outra aba entra pelo codigo, assina e deixa a Forja para depois ---
   const amiga = await context.newPage()
@@ -206,16 +211,17 @@ test('criar liga, importar jogadores, assumir vagas e navegar pela sede', async 
   await amiga.locator('#codigo').fill(codigo)
   await amiga.getByRole('button', { name: 'Entrar na liga pelo código' }).click()
   await expect(amiga).toHaveURL(/#\/liga\//)
-  const serieCAmiga = amiga.getByRole('region', { name: 'Série C' })
-  const clubeQueSaiAmiga = (await serieCAmiga.getByRole('listitem').filter({ has: amiga.getByRole('button', { name: 'Entrar aqui' }) }).first().locator('span.truncate').textContent())?.trim() ?? ''
+  // A amiga nunca recebe o mesmo clube: o proximo mais fraco da Serie C
+  const clubeQueSaiAmiga = await quemSai(amiga)
   expect(clubeQueSaiAmiga.length).toBeGreaterThan(1)
-  await serieCAmiga.getByRole('button', { name: 'Entrar aqui' }).first().click()
+  expect(clubeQueSaiAmiga).not.toBe(clubeQueSai)
+  await amiga.getByRole('button', { name: 'Fundar meu clube' }).click()
   await expect(amiga).toHaveURL(/#\/forja\//)
   await amiga.locator('#forja-estadio').fill('Alçapão da Bia')
   await amiga.getByRole('button', { name: /Assinar e continuar/ }).click()
   await expect(amiga.getByRole('heading', { name: '2. Forma' })).toBeVisible()
   await amiga.getByRole('button', { name: 'Lobby' }).click()
-  await expect(amiga.getByText('Você', { exact: true })).toBeVisible()
+  await expect(amiga.getByRole('list', { name: 'Técnicos da liga' }).getByText('VOCÊ', { exact: true })).toBeVisible()
   await expect(amiga.getByRole('button', { name: /Continuar a Forja/ })).toBeVisible()
 
   // A tela do Zeca atualiza sozinha com a vaga da Bia (tempo real)

@@ -78,6 +78,8 @@ export function BarraDeCredenciais({ children, rotulo }: { children: ReactNode; 
   )
 }
 
+const ESTADOS_DA_SALA = { pronto: 'Pronto', esperando: 'Esperando...' } as const
+
 /**
  * Cracha de um tecnico numa sala de espera: escudo, clube, apelido, online e o carimbo LIBERADO quando
  * ele clicou em "Estou pronto".
@@ -88,6 +90,8 @@ export function CredencialDoTecnico({
   pronto,
   conectado,
   escalaEscudo = 2,
+  estados = ESTADOS_DA_SALA,
+  etiqueta,
 }: {
   clube: Clube
   indice: number
@@ -95,6 +99,10 @@ export function CredencialDoTecnico({
   /** null: sem a bolinha de online. */
   conectado: boolean | null
   escalaEscudo?: number
+  /** Textos do rodape (pronto / esperando); no Lobby: Forja pronta / Forjando... */
+  estados?: { readonly pronto: string; readonly esperando: string }
+  /** Etiqueta vermelha no canto (ex.: VOCE). */
+  etiqueta?: string
 }) {
   const { altura, style } = estiloPendurado(indice)
   const estadoOnline = conectado === null ? '' : conectado ? 'online, ' : 'desconectado, '
@@ -105,10 +113,11 @@ export function CredencialDoTecnico({
         cores={coresDoClube(clube)}
         faixa={['TÉCNICO', clube.sigla]}
         liberado={pronto}
+        etiqueta={etiqueta}
         rodape={
           <>
             <Barras className="max-w-[90px]" />
-            <span className={`cred-estado ${pronto ? 'pronto' : ''}`}>{pronto ? 'Pronto' : 'Esperando...'}</span>
+            <span className={`cred-estado ${pronto ? 'pronto' : ''}`}>{pronto ? estados.pronto : estados.esperando}</span>
           </>
         }
       >
