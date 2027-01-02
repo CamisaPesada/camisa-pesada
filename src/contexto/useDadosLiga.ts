@@ -3,6 +3,7 @@
 import { useCallback, useEffect, useState } from 'react'
 import type { Clube, Jogador, LigaResumo } from '../tipos/dominio'
 import { useJogo } from './useJogo'
+import { usarBase } from '../lib/atributos'
 
 export interface DadosLiga {
   liga: LigaResumo | null
@@ -35,6 +36,8 @@ export function useDadosLiga(ligaId: string): DadosLiga {
   const aplicar = useCallback((r: Pick<DadosLiga, 'liga' | 'clubes' | 'jogadores' | 'erro'>) => {
     // Em caso de erro mantem o que ja estava na tela e so mostra a mensagem
     if (r.liga) {
+      // Pesos da base da liga (banco v2 so nas ligas novas) antes de qualquer conta de forca na tela
+      usarBase(r.liga.base ?? 1)
       setLiga(r.liga)
       setClubes(r.clubes)
       setJogadores(r.jogadores)

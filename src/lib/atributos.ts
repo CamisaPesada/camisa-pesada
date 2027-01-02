@@ -137,13 +137,65 @@ export const FUNCOES_DA_POSICAO: Readonly<Record<Posicao, readonly Funcao[]>> = 
 }
 
 // ---------------------------------------------------------------------------------------------
+// Base dos jogadores (banco v2, 2027-01-01): as ligas novas ("config.base": 2) usam pesos revistos em
+// 8 funcoes (as naturais das posicoes), ajustados para a ordem de forca bater com a do arquivo de
+// referencia; so +-1 em cada peso, mesmos atributos. As ligas antigas seguem com os pesos de sempre.
+
+export type VersaoBase = 1 | 2
+/** Versao da base das ligas criadas a partir de agora. */
+export const BASE_DAS_LIGAS_NOVAS: VersaoBase = 2
+
+const PESOS_V2: Readonly<Partial<Record<Funcao, Pesos>>> = {
+  'goleiro-tradicional': { reflexos: 6, colocacao: 4, encaixe: 4, jogoAereo: 4, saidaDoGol: 2, defesaDePenalti: 3, reposicaoComAsMaos: 1, jogoComOsPes: 2, concentracao: 4, compostura: 3, agilidade: 4, impulsao: 1, posicionamento: 1 },
+  'zagueiro-classico': { posicionamento: 4, decisaoTatica: 3, concentracao: 4, trabalhoEmEquipe: 2, resistencia: 2, equilibrio: 2, marcacao: 4, desarme: 4, cabeceio: 4, forcaFisica: 4, impulsao: 2, antecipacao: 4, agressividade: 1, velocidade: 2 },
+  'ala-ofensivo': { posicionamento: 2, decisaoTatica: 1, concentracao: 2, trabalhoEmEquipe: 2, resistencia: 5, equilibrio: 2, cruzamento: 4, velocidade: 3, aceleracao: 3, drible: 4, passeCurto: 4, dominio: 1, marcacao: 1, desarme: 1, tecnica: 1 },
+  'volante-marcador': { posicionamento: 3, decisaoTatica: 3, concentracao: 2, trabalhoEmEquipe: 2, resistencia: 5, equilibrio: 2, desarme: 4, marcacao: 4, antecipacao: 5, agressividade: 2, forcaFisica: 2, passeCurto: 4, raca: 1 },
+  'meia-armador': { posicionamento: 3, decisaoTatica: 2, concentracao: 2, trabalhoEmEquipe: 2, resistencia: 2, equilibrio: 2, passeCurto: 4, visaoDeJogo: 4, passeLongo: 3, tecnica: 3, dominio: 3, compostura: 4, drible: 3, cobrancaDeFalta: 2, chuteDeLonge: 1 },
+  'meia-atacante': { posicionamento: 1, decisaoTatica: 1, concentracao: 2, trabalhoEmEquipe: 2, resistencia: 2, equilibrio: 2, drible: 4, finalizacao: 3, tecnica: 3, dominio: 3, chuteDeLonge: 4, passeCurto: 2, visaoDeJogo: 4, aceleracao: 3, agilidade: 3, compostura: 3 },
+  ponta: { posicionamento: 1, decisaoTatica: 2, concentracao: 2, trabalhoEmEquipe: 2, resistencia: 2, equilibrio: 2, velocidade: 5, aceleracao: 4, drible: 4, cruzamento: 2, finalizacao: 2, agilidade: 2, tecnica: 2, dominio: 1 },
+  centroavante: { posicionamento: 3, decisaoTatica: 1, concentracao: 2, trabalhoEmEquipe: 2, resistencia: 2, equilibrio: 2, finalizacao: 4, cabeceio: 3, compostura: 5, forcaFisica: 2, dominio: 4, impulsao: 2, antecipacao: 3, cobrancaDePenalti: 2, aceleracao: 3 },
+}
+
+let baseAtiva: VersaoBase = 1
+
+/** Troca a base em uso (a tela da liga chama ao abrir; a criacao da liga chama antes de calcular os OVRs). */
+export function usarBase(versao: VersaoBase): void {
+  baseAtiva = versao
+}
+
+export function baseEmUso(): VersaoBase {
+  return baseAtiva
+}
+
+/** Faz uma conta na base pedida e volta para a base de antes (montar o banco, criar a liga). */
+export function comBase<T>(versao: VersaoBase, conta: () => T): T {
+  const antes = baseAtiva
+  baseAtiva = versao
+  try {
+    return conta()
+  } finally {
+    baseAtiva = antes
+  }
+}
+
+/** Versao da base guardada na liga (ligas.config.base): sem o campo = 1, as ligas de antes. */
+export function baseDaLiga(config: unknown): VersaoBase {
+  return typeof config === 'object' && config !== null && (config as { base?: unknown }).base === 2 ? 2 : 1
+}
+
+/** Pesos da funcao na base em uso. */
+export function pesosDaFuncao(funcao: Funcao): Pesos {
+  return (baseAtiva === 2 ? PESOS_V2[funcao] : undefined) ?? FUNCOES[funcao].pesos
+}
+
+// ---------------------------------------------------------------------------------------------
 // Forca
 
 /** Forca (0 a 100) numa funcao: media ponderada dos atributos que a funcao usa. */
 export function forcaNaFuncao(ficha: FichaAtributos, funcao: Funcao): number {
   let soma = 0
   let pesos = 0
-  for (const [atributo, peso] of Object.entries(FUNCOES[funcao].pesos) as [AtributoVisivel, number][]) {
+  for (const [atributo, peso] of Object.entries(pesosDaFuncao(funcao)) as [AtributoVisivel, number][]) {
     soma += ficha[atributo] * peso
     pesos += peso
   }
@@ -187,7 +239,7 @@ export const ATRIBUTOS_VISIVEIS_NA_FICHA = 6
  * a mesma para todo jogador da funcao, para o usuario comparar jogadores lado a lado.
  */
 export function atributosPrincipais(funcao: Funcao): AtributoVisivel[] {
-  const pesos = FUNCOES[funcao].pesos
+  const pesos = pesosDaFuncao(funcao)
   return ATRIBUTOS.filter((a): a is AtributoVisivel => (pesos[a as AtributoVisivel] ?? 0) > 0)
     .map((a, ordem) => ({ a, peso: pesos[a] ?? 0, ordem }))
     .sort((x, y) => y.peso - x.peso || x.ordem - y.ordem)

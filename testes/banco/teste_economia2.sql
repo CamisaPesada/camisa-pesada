@@ -42,7 +42,7 @@ insert into public.ligas (codigo, nome, criador_id, seed, config)
 values ('ECN234', 'Liga da Economia 2', '00000000-0000-0000-0000-0000000000d7', 5, '{"modo": "carreira", "economia": 2}');
 select teste.afirmar((select public.liga_economia(l) from public.ligas l where codigo = 'ECN234') = 2, 'Liga nova com economia 2');
 select teste.afirmar((select public.liga_economia(l) from public.ligas l where codigo = 'ECO234') = 1, 'Liga antiga com economia 1');
-select teste.afirmar((select orcamento_inicial from public.ligas where codigo = 'ECN234') = 54000000, 'Orcamento padrao de $ 54M');
+select teste.afirmar((select orcamento_inicial from public.ligas where codigo = 'ECN234') = 66000000, 'Orcamento padrao de $ 66M');
 insert into public.clubes (liga_id, divisao, vaga, nome, sigla, estado, cidade, lat, lng, escudo, uniforme_titular, uniforme_reserva)
 select l.id, 'C', v, 'Clube ' || s, s, 'SP', 'Campinas', -22.9, -47.06, teste.escudo(), teste.uniforme(), teste.uniforme()
 from public.ligas l, (values (1, 'XQA'), (2, 'XQB'), (3, 'XQI')) as x(v, s)

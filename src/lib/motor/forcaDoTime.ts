@@ -5,12 +5,13 @@ import { FORMACOES, type Formacao } from '../prancheta'
 import { completarComABase, PRANCHETA_PADRAO, titularesDaPrancheta, type Prancheta } from './amistoso'
 import { escalarNaFormacao, melhorFormacao, type JogadorDisponivel } from './escalacao'
 import { forcaNaVaga } from './partida'
+import { fatorDoLado } from './jogador'
 import type { JogadorPartida } from './tipos'
 
 /** Media da forca na vaga dos titulares, na ordem das vagas da formacao (vaga vazia conta 0). */
 export function forcaDoTitular(titulares: readonly JogadorPartida[], formacao: Formacao): number {
   const vagas = FORMACOES[formacao]
-  const soma = vagas.reduce((s, v, i) => s + (titulares[i] ? forcaNaVaga(titulares[i], v.posicao) : 0), 0)
+  const soma = vagas.reduce((s, v, i) => s + (titulares[i] ? forcaNaVaga(titulares[i], v.posicao) * fatorDoLado(titulares[i], v) : 0), 0)
   return Math.round(soma / vagas.length)
 }
 

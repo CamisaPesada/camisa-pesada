@@ -67,7 +67,7 @@ interface Faixas {
 }
 
 async function simularCarreiras(bonusTecnico: number, carreiras: number): Promise<Faixas> {
-  const banco = await carregarBanco()
+  const banco = await carregarBanco(2) // ligas novas: banco v2 com o orcamento padrao
   // A e B como ficam depois de 1 ou 2 viradas: no mega patch os menores da Serie A (nivel 12) sao mais fracos que
   // os grandes da B (Internacional, Botafogo) e trocam de divisao logo; as 20 mais fortes das duas ficam na A
   const aeB = [...banco.clubesDoGrupo.A, ...banco.clubesDoGrupo.B].map((c) => banco.forca(c.id)).sort((x, y) => y - x)

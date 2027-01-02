@@ -23,7 +23,7 @@ test('Banco de Dados: clubes, elenco, ficha e busca (computador)', async ({ page
   await expect(estadio.getByRole('button', { name: 'C. Cartão-postal' })).toHaveAttribute('aria-pressed', 'true')
   await expect(estadio.getByRole('img', { name: /vista C, Cartão-postal/ })).toBeVisible()
   await page.getByRole('button', { name: /De Arrascaeta/ }).click()
-  await expect(page).toHaveURL(/#\/banco\/flamengo\/flamengo-de-arrascaeta/)
+  await expect(page).toHaveURL(/#\/banco\/flamengo\/v2-flamengo-de-arrascaeta/)
   const ficha = page.getByRole('article', { name: 'Ficha de De Arrascaeta' })
   await expect(ficha).toBeVisible()
   await expect(ficha.getByRole('list', { name: 'Atributos principais da função' }).getByRole('listitem')).toHaveCount(6)

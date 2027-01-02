@@ -102,8 +102,8 @@ test('Lado de campo real na Prancheta: o palpite pelo pe aparece igual ao lado d
     const clube = banco.clubes.find((c: { donoId: string | null }) => c.donoId === sessao)
     for (const j of banco.jogadores as { realId: string | null; clubeId: string | null; posicao: string }[]) {
       // Flamengo (Varela como o unico lateral, para estar sempre na lista) + pontas sem lado na fonte (palpite pelo pe, selo tracejado)
-      const outroLateral = j.posicao === 'LAT' && j.realId !== 'flamengo-varela'
-      if ((j.realId?.startsWith('flamengo-') && !outroLateral) || ['palmeiras-vitor-roque', 'palmeiras-ramon-sosa', 'santos-barreal'].includes(j.realId ?? '')) j.clubeId = clube.id
+      const outroLateral = j.posicao === 'LAT' && j.realId !== 'v2-flamengo-varela'
+      if ((j.realId?.startsWith('v2-flamengo-') && !outroLateral) || ['v2-palmeiras-vitor-roque', 'v2-palmeiras-ramon-sosa', 'v2-santos-barreal'].includes(j.realId ?? '')) j.clubeId = clube.id
     }
     localStorage.setItem(chave, JSON.stringify(banco))
   })

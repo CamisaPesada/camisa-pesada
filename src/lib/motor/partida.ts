@@ -24,7 +24,7 @@ import { FUNCOES_DA_POSICAO, forcaNaFuncao, type AtributoVisivel } from '../atri
 import { climaForte } from '../estadio/clima'
 import { FORMACOES, type VagaFormacao } from '../prancheta'
 import { criarRng, hashSeed, type Rng } from '../prng'
-import { familiaridade, FATOR_FAMILIARIDADE, formaDoDia, PONTOS_POR_FORMA } from './jogador'
+import { familiaridade, fatorDaVaga, fatorDoLado, FATOR_FAMILIARIDADE, formaDoDia, PONTOS_POR_FORMA } from './jogador'
 import { narrar, type Frase } from './narracao'
 import {
   type ResultadoCobranca,
@@ -403,7 +403,7 @@ export function realocar<T extends JogadorPartida>(jogadores: readonly T[], vaga
   for (const { v } of ordem) {
     if (livres.length === 0) break
     let melhor = 0
-    for (let k = 1; k < livres.length; k++) if (forcaNaVaga(livres[k], v.posicao) > forcaNaVaga(livres[melhor], v.posicao)) melhor = k
+    for (let k = 1; k < livres.length; k++) if (forcaNaVaga(livres[k], v.posicao) * fatorDoLado(livres[k], v) > forcaNaVaga(livres[melhor], v.posicao) * fatorDoLado(livres[melhor], v)) melhor = k
     resultado.push({ jogador: livres[melhor], vaga: v })
     livres.splice(melhor, 1)
   }
@@ -478,7 +478,7 @@ export function criarMotor(times: [TimePartida, TimePartida], ctx: ContextoParti
       const vaga = vagas[i]
       const p: EmCampo = {
         j, time: lado, vaga,
-        fam: FATOR_FAMILIARIDADE[familiaridade(j.posicao, vaga.posicao, j.ficha)],
+        fam: fatorDaVaga(j, vaga),
         energia: limitar(j.energia, 0, 100),
         forma: formaDoDia(ctx.seed, j.id, j.ficha.regularidade, j.tracos.includes('irregular')),
         amarelos: 0, expulso: false, lesionado: false, saiu: false, entrouMinuto: 0, saiuMinuto: null,
@@ -1586,7 +1586,7 @@ export function criarMotor(times: [TimePartida, TimePartida], ctx: ContextoParti
     if (sai.saiuMinuto === null) sai.saiuMinuto = minuto
     const novo: EmCampo = {
       j: entra, time: l, vaga: sai.vaga,
-      fam: FATOR_FAMILIARIDADE[familiaridade(entra.posicao, sai.vaga.posicao, entra.ficha)],
+      fam: fatorDaVaga(entra, sai.vaga),
       energia: limitar(entra.energia, 0, 100),
       forma: formaDoDia(ctx.seed, entra.id, entra.ficha.regularidade, entra.tracos.includes('irregular')),
       amarelos: 0, expulso: false, lesionado: false, saiu: false, entrouMinuto: minuto, saiuMinuto: null,
@@ -1775,7 +1775,7 @@ export function criarMotor(times: [TimePartida, TimePartida], ctx: ContextoParti
       const x = tv.todos.get(jogador.id)
       if (!x) continue
       x.vaga = vaga
-      x.fam = FATOR_FAMILIARIDADE[familiaridade(jogador.posicao, vaga.posicao, jogador.ficha)]
+      x.fam = fatorDaVaga(jogador, vaga)
     }
   }
 
@@ -1793,7 +1793,7 @@ export function criarMotor(times: [TimePartida, TimePartida], ctx: ContextoParti
       const p = tv.todos.get(jogador.id)
       if (!p) continue
       p.vaga = vaga
-      p.fam = FATOR_FAMILIARIDADE[familiaridade(jogador.posicao, vaga.posicao, jogador.ficha)]
+      p.fam = fatorDaVaga(jogador, vaga)
     }
   }
 
@@ -2281,8 +2281,8 @@ export function criarMotor(times: [TimePartida, TimePartida], ctx: ContextoParti
         const vaga = a.vaga
         a.vaga = b.vaga
         b.vaga = vaga
-        a.fam = FATOR_FAMILIARIDADE[familiaridade(a.j.posicao, a.vaga.posicao, a.j.ficha)]
-        b.fam = FATOR_FAMILIARIDADE[familiaridade(b.j.posicao, b.vaga.posicao, b.j.ficha)]
+        a.fam = fatorDaVaga(a.j, a.vaga)
+        b.fam = fatorDaVaga(b.j, b.vaga)
         evento('tatica', c.time, dizer('tatica', { time: tv.base.nome, detalhe: `${a.j.nome} vai para ${a.vaga.posicao} e ${b.j.nome} para ${b.vaga.posicao}` }), null, null, bola)
         return null
       }

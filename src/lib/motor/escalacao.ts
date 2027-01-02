@@ -3,6 +3,7 @@
 import type { Posicao } from '../../tipos/dominio'
 import { FORMACOES, LISTA_FORMACOES, type Formacao, type VagaFormacao } from '../prancheta'
 import { forcaNaVaga } from './partida'
+import { fatorDoLado } from './jogador'
 import type { JogadorPartida } from './tipos'
 
 export const RESERVAS_NO_BANCO = 9
@@ -34,7 +35,7 @@ export function escalarNaFormacao(elenco: readonly JogadorDisponivel[], formacao
     let valor = -1
     for (const j of livres) {
       if (usados.has(j.id)) continue
-      const r = rendimento(j, v.posicao)
+      const r = rendimento(j, v.posicao) * fatorDoLado(j, v)
       if (r > valor || (r === valor && melhor !== null && j.id < melhor.id)) {
         valor = r
         melhor = j
@@ -124,7 +125,7 @@ export function melhorFormacao(elenco: readonly JogadorDisponivel[]): Formacao {
 export function forcaDoTime(titulares: readonly JogadorPartida[], formacao: Formacao): number {
   const vagas = FORMACOES[formacao]
   if (titulares.length === 0) return 0
-  const soma = titulares.reduce((s, j, i) => s + rendimento(j, vagas[i]?.posicao ?? j.posicao), 0)
+  const soma = titulares.reduce((s, j, i) => s + rendimento(j, vagas[i]?.posicao ?? j.posicao) * fatorDoLado(j, vagas[i]), 0)
   // Faltando gente, o time perde forca de verdade
   return soma / 11
 }

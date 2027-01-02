@@ -22,6 +22,8 @@ export interface JogadorPartida {
   historicoPenaltis?: HistoricoPenaltis
   /** Jogador real: id na base real (so para a tela mostrar o lado de campo; o motor nao usa). */
   realId?: string | null
+  /** Lado de campo (so a base v2 das ligas novas): fora do lado rende 5% menos (`fatorDaVaga`). */
+  lado?: 'E' | 'D' | 'ED'
   /** Jogos pelo clube (so para a tela decidir se o tecnico ja ve os tracos; o motor nao usa). */
   jogosNoClube?: number
   /** So para a tela: idade e jogos na temporada (jovens crescem mais jogando, `bonusDeMinutos`). */

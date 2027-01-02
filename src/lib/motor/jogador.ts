@@ -8,8 +8,8 @@ import {
   ATRIBUTOS_MENTAIS,
   ATRIBUTO_MAXIMO,
   ATRIBUTO_MINIMO,
-  FUNCOES,
   FUNCOES_DA_POSICAO,
+  pesosDaFuncao,
   melhorFuncao,
   ovr,
   type AtributoVisivel,
@@ -49,6 +49,27 @@ const TABELA: Readonly<Record<Linha, Readonly<Record<Linha, Familiaridade>>>> = 
 }
 const ORDEM: readonly Familiaridade[] = ['natural', 'competente', 'improvisado', 'incompetente', 'fora_do_oficio']
 
+/** Base v2: lateral, ala ou ponta de um lado so, escalado no lado oposto, rende 5% menos. */
+export const FATOR_LADO_ERRADO = 0.95
+
+/** Lado da vaga pelo desenho da formacao (x de 0 a 100; meio do campo nao tem lado). */
+export function ladoDaVaga(vaga: { x: number }): 'E' | 'D' | null {
+  if (vaga.x < 40) return 'E'
+  if (vaga.x > 60) return 'D'
+  return null
+}
+
+/** So o lado de campo (1 ou 0,95): jogador sem lado (base v1, goleiro, meio) nunca perde. */
+export function fatorDoLado(j: { lado?: 'E' | 'D' | 'ED' }, vaga: { x: number } | undefined): number {
+  const lado = vaga ? ladoDaVaga(vaga) : null
+  return j.lado && j.lado !== 'ED' && lado && lado !== j.lado ? FATOR_LADO_ERRADO : 1
+}
+
+/** Fator do jogador na vaga: familiaridade da posicao e, na base v2, o lado de campo. */
+export function fatorDaVaga(j: { posicao: Posicao; ficha: FichaAtributos; lado?: 'E' | 'D' | 'ED' }, vaga: { posicao: Posicao; x: number }): number {
+  return FATOR_FAMILIARIDADE[familiaridade(j.posicao, vaga.posicao, j.ficha)] * fatorDoLado(j, vaga)
+}
+
 /** Quanto a forca na funcao da outra posicao pode ficar abaixo do OVR para subir uma categoria. */
 export const MARGEM_PARA_SUBIR_CATEGORIA = 2
 
@@ -83,7 +104,7 @@ export function fichaSintetica(id: string, posicao: Posicao, overall: number): F
   const rng = criarRng(hashSeed('ficha-sintetica', id))
   const pesos = new Map<AtributoVisivel, number>()
   for (const f of FUNCOES_DA_POSICAO[posicao]) {
-    for (const [a, p] of Object.entries(FUNCOES[f].pesos) as [AtributoVisivel, number][]) pesos.set(a, Math.max(pesos.get(a) ?? 0, p))
+    for (const [a, p] of Object.entries(pesosDaFuncao(f)) as [AtributoVisivel, number][]) pesos.set(a, Math.max(pesos.get(a) ?? 0, p))
   }
   const goleiro = posicao === 'GOL'
   const bruto = VISIVEIS.map((a) => {

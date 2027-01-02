@@ -138,7 +138,9 @@ test('Mercado Inicial: sala, prancheta, selecao oculta, leilao com lance automat
   await expect(page.getByRole('button', { name: /Observados \(1\)/ })).toBeVisible()
   await expect(page.getByRole('button', { name: /Remarcar observados \(1\)/ })).toBeVisible()
 
-  // Segredo: a Bia nao ve as marcacoes do Zeca
+  // Segredo: a Bia nao ve as marcacoes do Zeca (mesmos filtros: atacantes da Serie C, onde o nome e unico)
+  await bia.getByRole('button', { name: 'ATA', exact: true }).click()
+  await bia.getByLabel('Origem').selectOption('C')
   await bia.getByPlaceholder('Buscar pelo nome').fill(disputado)
   await expect(cardDe(bia, disputado).getByRole('button', { name: `Marcar ${disputado}` })).toHaveAttribute('aria-pressed', 'false')
   await cardDe(bia, disputado).getByRole('button', { name: `Marcar ${disputado}` }).click()

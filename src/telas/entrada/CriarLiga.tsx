@@ -8,6 +8,7 @@ import { useEffect, useMemo, useState, type ReactNode } from 'react'
 import { Modal } from '../../componentes/Modal'
 import { useJogo } from '../../contexto/useJogo'
 import { carregarBanco } from '../../dados/bancoReal'
+import { BASE_DAS_LIGAS_NOVAS } from '../../lib/atributos'
 import {
   CONFIG_COPA_PADRAO,
   DICA_VAGAS_IA,
@@ -266,7 +267,7 @@ function RegrasCarreira({ formato, setFormato, orcamento, setOrcamento, mataMata
       </p>
       <span className="rotulo-pixel">Orçamento inicial (igual para todos)</span>
       <div className="mb-6 grid grid-cols-4 gap-2">
-        {[45_000_000, ORCAMENTO_PADRAO, 70_000_000, 100_000_000].map((valor) => (
+        {[54_000_000, ORCAMENTO_PADRAO, 80_000_000, 100_000_000].map((valor) => (
           <Opcao key={valor} ativo={orcamento === valor} onClick={() => setOrcamento(valor)} recomendado={valor === ORCAMENTO_PADRAO}>
             {formatarDinheiro(valor)}
           </Opcao>
@@ -344,7 +345,7 @@ function useCandidatosDaCopa() {
   const [candidatos, setCandidatos] = useState<Array<{ id: string; divisao: 'A' | 'B' | 'C'; forca: number }> | null>(null)
   useEffect(() => {
     let ativo = true
-    void carregarBanco()
+    void carregarBanco(BASE_DAS_LIGAS_NOVAS)
       .then((banco) => {
         if (ativo) setCandidatos(montarLigaReal(banco).clubes.map((c) => ({ id: c.realId, divisao: c.divisao, forca: c.forcaReal })))
       })

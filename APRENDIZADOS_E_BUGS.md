@@ -896,3 +896,8 @@
 * Sintoma: "Sala da Rodada" no temporada.spec as vezes nao via o "Plantao • 23'" quando o amigo jogava contra o proprio tecnico.
 * Causa Raiz: nesse caso o teste recarrega a pagina e manda o gol pelo BroadcastChannel logo depois do `reload`; a Sede so comeca a ouvir a mesa no `useEffect`, depois de carregar os dados, e a mensagem chegava antes de alguem ouvir.
 * Regra Preventiva: mensagem de canal (Realtime ou BroadcastChannel) mandada pelo teste depois de um F5 vai dentro de `expect(...).toPass()`, reenviando ate a tela mostrar (o aviso repetido nao vira outra noticia).
+
+### [2027-01-01] - Banco v2 sem as fichas dos clubes de fora
+* Sintoma: o teste novo do banco v2 quebrava com "Jogador sem ficha de atributos: par-olimpia-..."; criar uma liga nova tambem quebraria.
+* Causa Raiz: `montarBanco` exige ficha para TODOS os jogadores da base, e o arquivo de atributos da v2 so tinha os jogadores das Series (os clubes de fora continuam com os jogadores da v1).
+* Regra Preventiva: toda base nova precisa de um teste que monte o banco inteiro (`montarBanco` + `montarLigaReal`) antes de ligar a base na criacao de liga; o montador copia a ficha v1 de quem continua na base.

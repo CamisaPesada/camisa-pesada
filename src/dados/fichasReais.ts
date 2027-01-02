@@ -4,14 +4,17 @@
 // jogam as copas (mundoAtributos.json, Fases 3-5 do plano do mundo).
 import { fichaDaLista, type FichaAtributos } from '../lib/atributos'
 import type { ArquivoAtributos } from '../lib/bancoDeDados'
+import { registrarLadosNoMotor, type ArquivoLados } from '../lib/ladoNatural'
 
 let promessa: Promise<ReadonlyMap<string, FichaAtributos>> | null = null
 
 export function carregarFichasReais(): Promise<ReadonlyMap<string, FichaAtributos>> {
-  promessa ??= Promise.all([import('./atributosReais.json'), import('./mundoAtributos.json')])
-    .then(([brasil, mundo]) => {
+  promessa ??= Promise.all([import('./atributosReais.json'), import('./mundoAtributos.json'), import('./atributosReais2.json'), import('./ladosReais2.json')])
+    .then(([brasil, mundo, brasil2, lados2]) => {
+      // Base v2 (ligas novas): ids com prefixo v2-, nao cruzam com os da v1
+      registrarLadosNoMotor(lados2.default as unknown as ArquivoLados)
       const fichas = new Map<string, FichaAtributos>()
-      for (const m of [mundo, brasil]) {
+      for (const m of [mundo, brasil, brasil2]) {
         const arquivo = m.default as unknown as ArquivoAtributos
         for (const [id, r] of Object.entries(arquivo.jogadores)) fichas.set(id, fichaDaLista(r.a))
       }

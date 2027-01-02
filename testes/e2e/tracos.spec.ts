@@ -22,7 +22,7 @@ test('Traços na Prancheta: revelados em 3 jogos, "?" com bolinhas antes disso',
     const sessao = sessionStorage.getItem('camisapesada_local_sessao')
     const clube = banco.clubes.find((c: { donoId: string | null }) => c.donoId === sessao)
     type J = { realId: string | null; clubeId: string | null; nome: string; tracos: string[]; jogosNoClube?: number; clubeDosJogos?: string; posicao: string }
-    const elenco = (banco.jogadores as J[]).filter((j) => j.realId?.startsWith('flamengo-'))
+    const elenco = (banco.jogadores as J[]).filter((j) => j.realId?.startsWith('v2-flamengo-'))
     for (const j of elenco) j.clubeId = clube.id
     const ata = elenco.filter((j) => j.posicao === 'ATA')
     Object.assign(ata[0], { nome: 'Copeiro Revelado', tracos: ['copero', 'lider'], jogosNoClube: 3, clubeDosJogos: clube.id })
