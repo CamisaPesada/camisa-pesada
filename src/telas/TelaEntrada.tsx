@@ -1,9 +1,10 @@
 // Tela 1 (parte 1): Entrada com apelido/PIN, Criar Nova Liga e lista de ligas abertas.
-import { Database, DoorOpen, KeyRound, LogOut, Plus, RefreshCw, Users } from 'lucide-react'
+import { ChevronRight, Database, DoorOpen, Gavel, KeyRound, LogOut, Plus, RefreshCw, Shield, Shirt, Trophy, Users } from 'lucide-react'
 import { useCallback, useEffect, useState, type FormEvent } from 'react'
 import { BotaoTema } from '../componentes/BotaoTema'
 import { Carregando } from '../componentes/Carregando'
 import { LogoCamisaPesada, LogoDeitado } from '../componentes/LogoCamisaPesada'
+import { PalcoDeAbertura } from '../componentes/PalcoDeAbertura'
 import { Tutor } from '../componentes/Tutor'
 import { useJogo } from '../contexto/useJogo'
 import { VAGAS_HUMANAS } from '../lib/divisoes'
@@ -32,23 +33,23 @@ function Logo({ variante }: { variante: 'lateral' | 'compacto' }) {
     return (
       <header className="mb-6 flex flex-col items-center text-center">
         <h1 className="sr-only">Camisa Pesada</h1>
-        <div className="flutuar-pixel sm:hidden">
+        <div className="entrada-lead sm:hidden">
           <LogoDeitado escala={1} />
         </div>
-        <div className="flutuar-pixel hidden sm:block">
+        <div className="entrada-lead hidden sm:block">
           <LogoDeitado escala={2} />
         </div>
-        <p className="titulo-pixel mt-3 text-[18px] text-celeste sm:text-[24px]">FUTEBOL • RPG • ONLINE ENTRE AMIGOS</p>
+        <p className="titulo-pixel mt-3 text-[18px] text-[#9fd3f0] sm:text-[24px]">FUTEBOL • RPG • ONLINE ENTRE AMIGOS</p>
       </header>
     )
   }
   return (
     <header className="mb-8 flex flex-col items-center text-center lg:mb-0">
       <h1 className="sr-only">Camisa Pesada</h1>
-      <div className="flutuar-pixel">
+      <div className="entrada-lead">
         <LogoCamisaPesada escala={2} />
       </div>
-      <p className="titulo-pixel mt-4 text-[20px] text-celeste sm:text-[30px]">FUTEBOL • RPG • ONLINE ENTRE AMIGOS</p>
+      <p className="titulo-pixel mt-4 text-[20px] text-[#9fd3f0] sm:text-[30px]">FUTEBOL • RPG • ONLINE ENTRE AMIGOS</p>
     </header>
   )
 }
@@ -75,7 +76,7 @@ function FormularioLogin() {
   }
 
   return (
-    <form onSubmit={enviar} className="caixa-rpg mx-auto w-full max-w-md">
+    <form onSubmit={enviar} className="caixa-rpg entrada-apoio mx-auto w-full max-w-md">
       <h2 className="titulo-pixel mb-5 text-[30px]">Login do Técnico</h2>
       <label className="rotulo-pixel" htmlFor="apelido">
         Apelido
@@ -114,6 +115,75 @@ function FormularioLogin() {
         <Database size={14} strokeWidth={3} /> Ver o Banco de Dados
       </button>
     </form>
+  )
+}
+
+/** Proposta B: o que se faz no jogo, em 3 cartas, para quem chega pelo link de um amigo. */
+const PASSOS = [
+  { icone: Shield, titulo: 'Forje o clube', texto: 'Desenhe o escudo, as camisas e batize o estádio.' },
+  { icone: Gavel, titulo: 'Dispute o leilão', texto: 'Monte o elenco com jogadores reais, contra os amigos, ao vivo.' },
+  { icone: Trophy, titulo: 'Suba da C para a A', texto: 'Temporada após temporada, até a taça.' },
+] as const
+
+function TresCartas() {
+  return (
+    <section aria-label="Como funciona" className="mx-auto mt-10 grid max-w-5xl gap-4 sm:grid-cols-3">
+      {PASSOS.map(({ icone: Icone, titulo, texto }, i) => (
+        <div key={titulo} className="caixa-rpg entrada-enfeite flex items-start gap-3" style={{ animationDelay: `${[220, 270, 300][i]}ms` }}>
+          <span className="flex h-12 w-12 shrink-0 items-center justify-center border-4 border-sombra bg-ouro-vivo text-sombra">
+            <Icone size={24} strokeWidth={2.5} />
+          </span>
+          <span>
+            <span className="titulo-pixel block text-[22px]">{i + 1}. {titulo}</span>
+            <span className="font-texto text-[14px] text-apagado">{texto}</span>
+          </span>
+        </div>
+      ))}
+    </section>
+  )
+}
+
+/** Proposta C: a liga do tecnico como cartao grande com "Continuar". */
+function CartaoContinuar({ liga }: { liga: LigaResumo }) {
+  return (
+    <button
+      type="button"
+      onClick={() => {
+        som.clique()
+        navegar({ tela: 'lobby', ligaId: liga.id, aba: 'vagas' })
+      }}
+      className="cartao-afunda group flex w-full items-center gap-4 border-4 border-sombra bg-noite-2 p-4 text-left hover:border-ouro"
+    >
+      <span className="min-w-0 flex-1">
+        <span className="flex min-w-0 items-center gap-2">
+          <SeloModo modo={liga.modo} />
+          <span className="truncate font-titulo text-[26px] leading-none text-texto">{liga.nome}</span>
+        </span>
+        <span className="mt-1 block font-texto text-[14px] text-apagado">
+          {NOME_STATUS[liga.status]} • {liga.vagasHumanas}/{liga.copa ? liga.copa.tamanho : VAGAS_HUMANAS} técnicos • código {liga.codigo}
+        </span>
+      </span>
+      <span className="botao-pixel verde shrink-0">
+        Continuar <ChevronRight size={16} strokeWidth={3} />
+      </span>
+    </button>
+  )
+}
+
+/** Proposta E: lista vazia com convite (a camisa no cabide). */
+function PrimeiraTemporada({ aoCriar }: { aoCriar: () => void }) {
+  return (
+    <div className="flex flex-col items-center py-4 text-center">
+      <span className="relative mb-3 flex flex-col items-center text-ouro" aria-hidden="true">
+        <span className="h-3 w-8 border-x-4 border-t-4 border-sombra" />
+        <Shirt size={56} strokeWidth={2} />
+      </span>
+      <p className="titulo-pixel text-[26px]">Sua primeira temporada começa aqui</p>
+      <p className="mb-4 font-texto text-[14px] text-apagado">Crie uma liga e chame a galera, ou entre com o código que um amigo mandou.</p>
+      <button type="button" className="botao-pixel grande verde" onClick={aoCriar}>
+        <Plus size={18} strokeWidth={3} /> Criar minha liga
+      </button>
+    </div>
   )
 }
 
@@ -225,11 +295,43 @@ function PainelLigas({ convite }: { convite?: string }) {
   const abertasDeOutros = (abertas ?? []).filter((l) => !idsMinhas.has(l.id))
 
   return (
-    <div className="mx-auto grid w-full max-w-5xl gap-8 lg:grid-cols-[minmax(0,380px)_minmax(0,1fr)]">
-      <div className="caixa-rpg h-fit">
-        <p className="font-texto text-[15px] text-apagado">Técnico logado</p>
-        <h2 className="titulo-pixel mb-5 truncate text-[30px] text-ouro">{perfil?.apelido}</h2>
-        <button type="button" className="botao-pixel grande verde mb-5 w-full" onClick={() => setCriarAberto(true)}>
+    <div className="mx-auto w-full max-w-4xl space-y-6">
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <p className="font-texto text-[15px] text-[#e8e2d0]">
+          Técnico <strong className="titulo-pixel text-[24px] text-ouro-vivo">{perfil?.apelido}</strong>
+        </p>
+        <span className="flex gap-2">
+          <button type="button" className="botao-pixel fantasma !px-2 !py-1 text-[13px]" onClick={() => navegar({ tela: 'banco', clubeId: null, jogadorId: null })}>
+            <Database size={13} strokeWidth={3} /> Banco de Dados
+          </button>
+          <button type="button" className="botao-pixel fantasma !px-2 !py-1 text-[13px]" onClick={() => void sair()}>
+            <LogOut size={13} strokeWidth={3} /> Sair
+          </button>
+        </span>
+      </div>
+
+      <section className="caixa-rpg entrada-apoio">
+        <div className="mb-3 flex items-center justify-between">
+          <h2 className="titulo-pixel text-[24px] sm:text-[32px]">Continuar</h2>
+          <button type="button" className="botao-pixel fantasma !px-2" onClick={() => void carregar()} aria-label="Atualizar listas">
+            <RefreshCw size={14} strokeWidth={3} />
+          </button>
+        </div>
+        {minhas === null ? (
+          <Carregando />
+        ) : minhas.length === 0 ? (
+          <PrimeiraTemporada aoCriar={() => setCriarAberto(true)} />
+        ) : (
+          <div className="space-y-3">
+            {minhas.map((l) => (
+              <CartaoContinuar key={l.id} liga={l} />
+            ))}
+          </div>
+        )}
+      </section>
+
+      <section className="caixa-rpg grid items-end gap-4 sm:grid-cols-[auto_minmax(0,1fr)]">
+        <button type="button" className="botao-pixel grande verde" onClick={() => setCriarAberto(true)}>
           <Plus size={18} strokeWidth={3} /> Criar Nova Liga
         </button>
         <form onSubmit={entrarComCodigo}>
@@ -250,49 +352,22 @@ function PainelLigas({ convite }: { convite?: string }) {
             </button>
           </div>
         </form>
-        <button type="button" className="botao-pixel azul mt-5 w-full" onClick={() => navegar({ tela: 'banco', clubeId: null, jogadorId: null })}>
-          <Database size={16} strokeWidth={3} /> Banco de Dados
-        </button>
-        <button type="button" className="botao-pixel fantasma mt-6 w-full" onClick={() => void sair()}>
-          <LogOut size={14} strokeWidth={3} /> Sair
-        </button>
-      </div>
+      </section>
 
-      <div className="space-y-6">
-        <section className="caixa-rpg">
-          <div className="mb-3 flex items-center justify-between">
-            <h2 className="titulo-pixel text-[20px] sm:text-[30px]">Minhas Ligas</h2>
-            <button type="button" className="botao-pixel fantasma !px-2" onClick={() => void carregar()} aria-label="Atualizar listas">
-              <RefreshCw size={14} strokeWidth={3} />
-            </button>
+      <section className="caixa-rpg">
+        <h2 className="titulo-pixel mb-3 text-[20px] sm:text-[26px]">Ligas Abertas</h2>
+        {abertas === null ? (
+          <Carregando />
+        ) : abertasDeOutros.length === 0 ? (
+          <p className="font-texto text-[15px] text-apagado">Nenhuma liga aberta agora. Crie a sua e chame a galera!</p>
+        ) : (
+          <div className="space-y-2">
+            {abertasDeOutros.map((l) => (
+              <CartaoLiga key={l.id} liga={l} minha={false} />
+            ))}
           </div>
-          {minhas === null ? (
-            <Carregando />
-          ) : minhas.length === 0 ? (
-            <p className="font-texto text-[15px] text-apagado">Você ainda não está em nenhuma liga.</p>
-          ) : (
-            <div className="space-y-2">
-              {minhas.map((l) => (
-                <CartaoLiga key={l.id} liga={l} minha />
-              ))}
-            </div>
-          )}
-        </section>
-        <section className="caixa-rpg">
-          <h2 className="titulo-pixel mb-3 text-[20px] sm:text-[30px]">Ligas Abertas</h2>
-          {abertas === null ? (
-            <Carregando />
-          ) : abertasDeOutros.length === 0 ? (
-            <p className="font-texto text-[15px] text-apagado">Nenhuma liga aberta agora. Crie a sua e chame a galera!</p>
-          ) : (
-            <div className="space-y-2">
-              {abertasDeOutros.map((l) => (
-                <CartaoLiga key={l.id} liga={l} minha={false} />
-              ))}
-            </div>
-          )}
-        </section>
-      </div>
+        )}
+      </section>
       <ModalCriarLiga aberto={criarAberto} aoFechar={() => setCriarAberto(false)} />
     </div>
   )
@@ -302,7 +377,8 @@ function PainelLigas({ convite }: { convite?: string }) {
 export function TelaEntrada({ convite }: { convite?: string } = {}) {
   const { perfil, carregandoSessao } = useJogo()
   return (
-    <main className="relative min-h-screen px-4 py-10">
+    <main className="relative isolate min-h-screen px-4 py-10">
+      <PalcoDeAbertura />
       <BotaoTema className="absolute right-3 top-3" />
       {perfil ? (
         <>
@@ -316,7 +392,9 @@ export function TelaEntrada({ convite }: { convite?: string } = {}) {
           {carregandoSessao ? <Carregando texto="Conectando" /> : <FormularioLogin />}
         </div>
       )}
-      {!carregandoSessao && <Tutor tela={perfil ? 'painel' : 'entrada'} />}
+      {!perfil && !carregandoSessao && <TresCartas />}
+      {/* Proposta D: no celular o Eurico da entrada nao tapa o login (aparece do tablet em diante) */}
+      {!carregandoSessao && (perfil ? <Tutor tela="painel" /> : <div className="hidden md:block"><Tutor tela="entrada" /></div>)}
     </main>
   )
 }
