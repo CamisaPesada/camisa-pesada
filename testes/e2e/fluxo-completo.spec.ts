@@ -225,7 +225,7 @@ test('criar liga, importar jogadores, assumir vagas e navegar pela sede', async 
   await expect(amiga.getByRole('button', { name: /Continuar a Forja/ })).toBeVisible()
 
   // A tela do Zeca atualiza sozinha com a vaga da Bia (tempo real)
-  await expect(page.getByText('Bia', { exact: true })).toBeVisible()
+  await expect(tecnicos.getByText('Bia', { exact: true })).toBeVisible()
 
   // --- Sede: 4 abas ---
   await page.getByRole('button', { name: /Ir para a Sede/ }).click()
