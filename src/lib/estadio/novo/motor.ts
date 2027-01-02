@@ -53,7 +53,7 @@ export function orbita(alvo: V3, rumo: number, incl: number, dist: number, F: nu
 export const horizonte = (c: Camera) => c.cy + (c.F * c.fr[1]) / c.cima[1]
 
 /** Pinta o chão (y = 0) pixel a pixel: `cor` recebe o ponto do chão e a distância. */
-export function pintarChao(cena: Cena, c: Camera, cor: (X: number, Z: number, t: number) => string) {
+export function pintarChao(cena: Cena, c: Camera, cor: (X: number, Z: number, t: number) => string | null) {
   const t = cena.t
   for (let y = Math.max(0, Math.floor(horizonte(c))); y < t.altura; y++) {
     for (let x = 0; x < t.largura; x++) {
@@ -64,7 +64,8 @@ export function pintarChao(cena: Cena, c: Camera, cor: (X: number, Z: number, t:
       const k = -c.pos[1] / dy
       const X = c.pos[0] + k * (c.fr[0] + px * c.dir[0] - py * c.cima[0])
       const Z = c.pos[2] + k * (c.fr[2] + px * c.dir[2] - py * c.cima[2])
-      cena.pintar(x, y, k + 3, cor(X, Z, k))
+      const tinta = cor(X, Z, k)
+      if (tinta !== null) cena.pintar(x, y, k + 3, tinta)
     }
   }
 }

@@ -1,10 +1,13 @@
 // Motor novo: o estádio genérico (clubes dos técnicos e clubes reais sem desenho próprio) em 480x270.
-// A receita sai dos 4 níveis (arquibancada, gramado, CT & DM, iluminação) e da região do clube
-// (vegetação, relevo, casas, água e o fundo). Obra em andamento aparece com andaime, tapume e grua.
+// Cada nível é um tipo de estádio brasileiro: 1 campo municipal (alambrado, arquibancadinha de madeira
+// com telhado de zinco, barranco de grama, placar manual), 2 estádio do interior (social com marquise e
+// geral em degraus), 3 ferradura (um fundo aberto com o placar, a sigla nas cadeiras, cabines de imprensa),
+// 4 estádio grande (anel de 2 lances, coberturas treliçadas, telões, rampas) e 5 arena. A região muda
+// árvores, casas, chão, água e o fundo; obra em andamento aparece com andaime, tapume e grua.
 import type { Regiao as RegiaoBR } from '../cenario'
 import { nivelSeguro, type ParametrosEstadio, type SetorEstadio, type VistaEstadio } from '../comum'
 import { FONTE_3X5, textoParaLetreiro, type Tela } from '../tela'
-import { W, arvore, escurecer, ipe, misturar, ru } from './arte'
+import { PELES, W, arvore, corCamisa, escurecer, ipe, misturar, ru } from './arte'
 import { desenharMaqueteNova, desenharPanoramaNovo, desenharPostalNovo, morrosDoRio, palmeira, torresAoFundo, type Arredores, type Especial } from './cenario'
 import type { Cena, V3 } from './mineiraoEstrutura'
 import { extensao, linha3d, retangulo, sombrear, type Camera, type Estrutura, type Fachada, type Lados, type Perfil } from './motor'
@@ -14,28 +17,30 @@ const mod = (a: number, m: number) => ((a % m) + m) % m
 
 // ---------- Arquibancada pelo nível ----------
 // Perfis [metros depois da beira do campo, altura]: todos com 6 pontos (o motor mistura os lados nos cantos).
-const GERAL: Perfil = [[0, 1], [0.5, 1.05], [1, 1.1], [1.5, 1.15], [2, 1.2], [2.4, 1.25]]
-const MADEIRA: Perfil = [[0, 1], [1.4, 1.6], [2.8, 2.2], [4.2, 2.8], [5.6, 3.4], [6, 3.5]]
-const CIMENTO: Perfil = [[0, 1.1], [2, 2], [4, 3], [6, 4], [8, 5], [8.6, 5.2]]
+const BARRANCO: Perfil = [[0, 0.4], [2, 0.9], [4, 1.4], [6, 1.9], [8, 2.4], [9, 2.6]]
+const SOCIAL: Perfil = [[0, 1.2], [2, 2.2], [4, 3.2], [6, 4.2], [8, 5.2], [8.6, 5.4]]
+const DEGRAUS: Perfil = [[0, 0.8], [1.5, 1.4], [3, 2], [4.5, 2.6], [6, 3.2], [6.6, 3.4]]
+const DEGRAUS_FUNDO: Perfil = [[0, 0.8], [1, 1.2], [2, 1.6], [3, 2], [4, 2.4], [4.4, 2.5]]
 const MEDIA: Perfil = [[0, 1.2], [3.5, 3], [7, 4.8], [10.5, 6.6], [14, 8.4], [14.8, 8.7]]
 const MEDIA_FUNDO: Perfil = [[0, 1.2], [2, 2.2], [4, 3.2], [6, 4.2], [8, 5.2], [8.6, 5.4]]
-const GRANDE: Perfil = [[0, 1.2], [5, 3.6], [10, 6], [15, 8.4], [20, 10.8], [21, 11.2]]
-const GRANDE_FUNDO: Perfil = [[0, 1.2], [4, 3.2], [8, 5.2], [12, 7.2], [16, 9.2], [16.8, 9.5]]
-// anel duplo com a faixa de camarotes no meio
+const ABERTO: Perfil = [[0, 0.3], [1, 0.32], [2, 0.34], [3, 0.36], [4, 0.38], [4.4, 0.4]]
+// 2 lances com a faixa de camarotes no meio (degrau alto = vidro)
+const ANEL2: Perfil = [[0, 1.2], [8, 5], [9, 5.4], [9.6, 8.4], [19, 13.4], [20, 13.8]]
+const ANEL2_FUNDO: Perfil = [[0, 1.2], [7, 4.6], [8, 5], [8.5, 7.6], [16, 11.6], [16.8, 12]]
 const ARENA: Perfil = [[0, 1.2], [9, 5.5], [10, 6], [10.5, 9], [24, 17], [25, 17.5]]
 const ARENA_FUNDO: Perfil = [[0, 1.2], [8, 5], [9, 5.5], [9.5, 8.5], [20, 14.5], [21, 15]]
 
 const PERFIS: Record<Nivel, Lados<Perfil>> = {
-  1: { norte: MADEIRA, sul: GERAL, leste: GERAL, oeste: GERAL },
-  2: { norte: CIMENTO, sul: CIMENTO, leste: GERAL, oeste: GERAL },
-  3: { norte: MEDIA, sul: MEDIA, leste: MEDIA_FUNDO, oeste: MEDIA_FUNDO },
-  4: { norte: GRANDE, sul: GRANDE, leste: GRANDE_FUNDO, oeste: GRANDE_FUNDO },
+  1: { norte: BARRANCO, sul: BARRANCO, leste: BARRANCO, oeste: BARRANCO },
+  2: { norte: SOCIAL, sul: DEGRAUS, leste: DEGRAUS_FUNDO, oeste: DEGRAUS_FUNDO },
+  3: { norte: MEDIA, sul: MEDIA, leste: MEDIA_FUNDO, oeste: ABERTO },
+  4: { norte: ANEL2, sul: ANEL2, leste: ANEL2_FUNDO, oeste: ANEL2_FUNDO },
   5: { norte: ARENA, sul: ARENA, leste: ARENA_FUNDO, oeste: ARENA_FUNDO },
 }
-const FORMA: Record<Nivel, readonly [number, number, number]> = { 1: [57, 38, 4], 2: [57, 38, 5], 3: [58, 39, 8], 4: [58, 40, 12], 5: [60, 44, 20] }
+const FORMA: Record<Nivel, readonly [number, number, number]> = { 1: [57, 38, 3], 2: [57, 38, 4], 3: [58, 39, 8], 4: [58, 40, 12], 5: [60, 44, 20] }
 const RECUO: Record<Nivel, number> = { 1: 0.4, 2: 0.6, 3: 1, 4: 1.5, 5: 2.5 }
-const OCUPACAO: Record<Nivel, number> = { 1: 0.35, 2: 0.5, 3: 0.62, 4: 0.75, 5: 0.88 }
-const ESPLANADA: Record<Nivel, number> = { 1: 8, 2: 10, 3: 14, 4: 20, 5: 28 }
+const OCUPACAO: Record<Nivel, number> = { 1: 0.35, 2: 0.55, 3: 0.62, 4: 0.75, 5: 0.88 }
+const ESPLANADA: Record<Nivel, number> = { 1: 5, 2: 7, 3: 10, 4: 14, 5: 20 }
 
 /** Lado do retângulo do anel em que cai um ponto (os cantos ficam com o lado mais perto). */
 function ladoDe(X: number, Z: number, a0: number, b0: number): 'norte' | 'sul' | 'leste' | 'oeste' {
@@ -53,9 +58,8 @@ function alturaNoPerfil(pf: Perfil, rho: number): number {
   return pf[pf.length - 1]![1]
 }
 
-// ---------- Fachadas ----------
-/** O nome do estádio em letras 3x5 na fachada sul: `px` metros por ponto, a partir de (x0, topo). */
-function letraNaFachada(texto: string, x: number, y: number, x0: number, topo: number, px: number): boolean {
+/** Ponto de um texto em letras 3x5: `px` metros por ponto, a partir do canto de cima (x0, topo). */
+function letraEm(texto: string, x: number, y: number, x0: number, topo: number, px: number): boolean {
   const col = Math.floor((x - x0) / px)
   const lin = Math.floor((topo - y) / px)
   if (col < 0 || lin < 0 || lin > 4 || col >= texto.length * 4 - 1) return false
@@ -63,36 +67,34 @@ function letraNaFachada(texto: string, x: number, y: number, x0: number, topo: n
   return !!g && col % 4 < 3 && g[lin]![col % 4] === '#'
 }
 
-function fachadaDoNivel(A: Nivel, cores: readonly string[], a0: number, b0: number, nome: string) {
-  const texto = textoParaLetreiro(nome).slice(0, 28)
+// ---------- Fachadas ----------
+function fachadaDoNivel(A: Nivel, cores: readonly string[], a0: number, b0: number) {
   const clube = cores[0]!
+  const seg = cores[1]!
   const claro = misturar(clube, '#e8e2d2', 0.55)
-  // muro chapiscado do campo municipal, com a faixa do clube e o portão de ferro no meio do lado sul
-  const muro = (f: Fachada) => {
+  // muro chapiscado: no 1 com a faixa do clube; no 2 pintado em painéis nas duas cores
+  const muro = (f: Fachada, pintado: boolean) => {
     let cor = ru(Math.floor(f.m * 2), Math.floor(f.y * 3), 12) < 0.12 ? '#d8d0bc' : '#e6dfcc'
     if (f.y < 0.35) cor = '#b4a684'
-    else if (Math.abs(f.y - f.alt * 0.62) < 0.22) cor = clube
-    if (f.m % 3.2 < 0.25) cor = '#cfc7b2'
-    if (f.nz < -0.6 && Math.abs(f.x) < 2.2 && f.y < f.alt - 0.2) cor = Math.floor((f.x + 3) * 2.5) % 2 ? '#3a3c3e' : '#4e5256'
-    // o nome pintado no muro, do lado do portão
-    if (f.nz < -0.6 && letraNaFachada(texto, f.x, f.y, 3.6, f.alt - 0.45, 0.26)) cor = escurecer(clube, 0.2)
+    else if (pintado && f.y < f.alt - 0.3) cor = Math.floor(f.m / 4.5) % 2 ? clube : seg
+    else if (!pintado && Math.abs(f.y - f.alt * 0.6) < 0.22) cor = clube
+    if (pintado ? f.m % 4.5 < 0.3 : f.m % 3.2 < 0.25) cor = '#cfc7b2'
+    // mancha de umidade e pichação discreta no muro velho
+    if (!pintado && f.y < 0.9 && ru(Math.floor(f.m / 2), 3, 14) < 0.2) cor = misturar(cor, '#8a8266', 0.35)
     return sombrear(cor, f.luz)
   }
-  const px = A === 5 ? 0.9 : A === 2 ? 0.42 : 0.6
-  const largNome = (texto.length * 4 - 1) * px
   return (f: Fachada) => {
     const lado = ladoDe(f.x, f.nz > 0.6 ? b0 + 1 : f.nz < -0.6 ? -b0 - 1 : 0, a0, b0)
-    const geral = (A === 1 && lado !== 'norte') || (A === 2 && (lado === 'leste' || lado === 'oeste'))
-    if (geral) return muro(f)
+    if (A === 1) return muro(f, false)
+    if (A === 2) {
+      if (lado !== 'norte') return muro(f, true)
+      // costas da social: concreto aparente com os pilares
+      let cor = f.m % 7.5 < 0.6 ? '#b2ac9f' : ru(Math.floor(f.m), Math.floor(f.y * 2), 15) < 0.1 ? '#bcb6a8' : '#c8c2b4'
+      if (Math.abs(f.y - f.alt * 0.45) < 0.3) cor = clube
+      return sombrear(cor, f.luz)
+    }
     let cor: string
-    if (A === 1) {
-      // costas da arquibancada de madeira: tábuas e as mãos-francesas
-      cor = f.m % 0.9 < 0.12 ? '#5a3e28' : Math.floor(f.m / 0.9) % 3 ? '#7a5436' : '#6e4c31'
-      if (Math.abs(mod(f.m, 4) - f.y * 1.1) < 0.18 || f.m % 4 < 0.2) cor = '#4e3522'
-    } else if (A === 2) {
-      cor = Math.abs(f.y - f.alt * 0.5) < 0.35 ? clube : f.m % 5 < 0.5 ? '#b2ac9f' : '#c8c2b4'
-      if (f.y < 2.2 && f.m % 16 > 13.5) cor = '#3a3a38'
-    } else if (A === 5) {
+    if (A === 5) {
       // arena: painéis na cor do clube com aletas, faixa de vidro e coroa branca
       cor = f.m % 2 < 0.45 ? escurecer(clube, 0.25) : (Math.floor(f.y / 2.4) + Math.floor(f.m / 2)) % 2 ? clube : escurecer(clube, 0.1)
       if (Math.abs(f.y - f.alt * 0.55) < 1.2) cor = f.m % 3 < 2.4 ? '#2f4a66' : '#7fa4c0'
@@ -106,11 +108,9 @@ function fachadaDoNivel(A: Nivel, cores: readonly string[], a0: number, b0: numb
       if (f.m % 8 < 0.7) cor = '#e6e1d6' // pilastras
     }
     if (f.nz < -0.6) {
-      // portões com o batente na cor do clube e o nome do estádio no alto da fachada sul
+      // portões com o batente na cor do clube
       const vao = mod(f.x + 12, 24)
-      if (A >= 2 && A <= 4 && f.y < 2.9 && Math.abs(vao - 12) < 2.4) cor = Math.abs(vao - 12) > 1.9 || f.y > 2.5 ? clube : Math.floor(f.y * 3) % 2 ? '#34363a' : '#44474c'
-      const topo = A === 5 ? f.alt - 1.4 : f.alt - 0.9
-      if (topo - 5 * px > 3 && letraNaFachada(texto, f.x, f.y, -largNome / 2, topo, px)) cor = A === 5 ? '#f2f2ee' : escurecer(clube, 0.25)
+      if (f.y < 2.9 && Math.abs(vao - 12) < 2.4) cor = Math.abs(vao - 12) > 1.9 || f.y > 2.5 ? clube : Math.floor(f.y * 3) % 2 ? '#34363a' : '#44474c'
     }
     return sombrear(cor, f.luz)
   }
@@ -125,49 +125,90 @@ interface Receita {
   obra: SetorEstadio | null
   regiao: RegiaoBR
   cores: readonly string[]
+  sigla: string
+  nome: string
 }
 
 function receita(p: ParametrosEstadio): Receita {
   const n = p.niveis
-  return { A: nivelSeguro(n.arquibancada), G: nivelSeguro(n.gramado), C: nivelSeguro(n.ct), I: nivelSeguro(n.iluminacao), obra: p.obra ?? null, regiao: p.regiao, cores: p.cores.length >= 3 ? p.cores : [...p.cores, '#f4f4f4', '#1a1a1a'] }
+  const sigla = textoParaLetreiro(p.sigla ?? '').replace(/[^A-Z0-9]/g, '').slice(0, 3) || textoParaLetreiro(p.nome).split(/\s+/).filter((w) => w.length > 2).map((w) => w[0]).join('').slice(0, 3) || 'FC'
+  return {
+    A: nivelSeguro(n.arquibancada),
+    G: nivelSeguro(n.gramado),
+    C: nivelSeguro(n.ct),
+    I: nivelSeguro(n.iluminacao),
+    obra: p.obra ?? null,
+    regiao: p.regiao,
+    cores: p.cores.length >= 3 ? p.cores : [...p.cores, '#f4f4f4', '#1a1a1a'],
+    sigla,
+    nome: p.nome,
+  }
 }
 
-function estrutura(r: Receita, nome: string): Estrutura {
+/** Sigla do clube pintada nas cadeiras de um lado (s de 0 = beira do campo a 1 = alto). */
+function siglaNasCadeiras(sigla: string, x: number, s: number, larg: number, s0: number, s1: number): boolean {
+  const cols = sigla.length * 4 - 1
+  const px = larg / cols
+  const alt = (s1 - s0) / 5
+  const col = Math.floor((x + larg / 2) / px)
+  const lin = Math.floor((s1 - s) / alt)
+  if (col < 0 || lin < 0 || lin > 4 || col >= cols) return false
+  const g = FONTE_3X5[sigla[Math.floor(col / 4)]!]
+  return !!g && col % 4 < 3 && g[lin]![col % 4] === '#'
+}
+
+function estrutura(r: Receita): Estrutura {
   const { A, cores } = r
   const [a0, b0, r0] = FORMA[A]
   const clube = cores[0]!
   const perfis = PERFIS[A]
+  const contraste = misturar(cores[1]!, '#ffffff', 0.1)
   const base: Estrutura = {
     forma: retangulo(a0, b0, r0),
     perfis,
     recuo: RECUO[A],
     teto:
       A === 3
-        ? { dentro: 2, folga: 3.5, cor: '#c9cdd1', borda: '#8a8f94', vigas: 5, sobe: 1, cobre: (_nx, nz) => nz > 0.6 }
+        ? { dentro: 2, folga: 3.5, cor: '#b9bfc4', borda: '#7a8086', vigas: 4, sobe: 1, cobre: (_nx, nz) => nz > 0.6 }
         : A === 4
-          ? { dentro: 4, folga: 4, cor: '#e6e8ea', borda: escurecer(clube, 0.1), vigas: 6, sobe: 1.5, cobre: (_nx, nz) => Math.abs(nz) > 0.6 }
+          ? { dentro: 5, folga: 4, cor: '#e2e5e8', borda: escurecer(clube, 0.1), vigas: 3, sobe: 2, cobre: (_nx, nz) => Math.abs(nz) > 0.6 }
           : A === 5
             ? { dentro: 6, folga: 4, cor: '#eef1f2', borda: clube, vigas: 6, translucido: true, sobe: 2.5 }
             : null,
-    fachada: fachadaDoNivel(A, cores, a0 - r0, b0 - r0, nome),
-    entorno: A <= 2 ? '#5f9a3c' : '#3a8c36',
+    fachada: fachadaDoNivel(A, cores, a0 - r0, b0 - r0),
+    entorno: A <= 2 ? '#6a9a40' : '#3a8c36',
     ocupacao: OCUPACAO[A],
-    cadeira: A === 1 ? '#8a6240' : A === 2 ? '#a8a49a' : clube,
+    cadeira: A === 2 ? '#a8a49a' : clube,
     gramado: r.G,
     placas: A <= 2 ? ['#e6dfcc', clube, '#c0282c', '#e6dfcc', '#1a7a3a', '#e8a020'] : undefined,
     pilares: A === 5 ? { n: 40, sai: 1.6, largura: 1.2, cor: '#f2f2ee' } : undefined,
-    // anel de baixo na segunda cor do clube
-    pintura: A >= 4 ? (_X, _Z, s) => (s < 0.36 ? cores[1]! : null) : undefined,
+    pintura: (X, Z, s) => {
+      const lado = ladoDe(X, Z, a0 - r0, b0 - r0)
+      // a sigla do clube nas cadeiras da arquibancada principal (do 3 em diante)
+      if (A >= 3 && lado === 'norte' && Math.abs(X) < 40) {
+        const [s0, s1] = A === 3 ? [0.18, 0.86] : A === 4 ? [0.55, 0.95] : [0.52, 0.93]
+        if (siglaNasCadeiras(r.sigla, X, s, A === 3 ? 48 : 56, s0, s1)) return contraste
+      }
+      // anel de baixo na segunda cor do clube
+      if (A >= 4 && s < (A === 4 ? 0.4 : 0.36)) return cores[1]!
+      return null
+    },
   }
-  // geral (de pé, sem degraus) e o trecho da arquibancada norte em obra: piso pronto, sem torcida
+  // barranco de grama (geral de pé), fundo aberto e o trecho da arquibancada norte em obra: piso pronto
   base.piso = (X, Z, s) => {
     const lado = ladoDe(X, Z, a0 - r0, b0 - r0)
     if (r.obra === 'arquibancada' && lado === 'norte' && Math.abs(X) < 22) return Math.floor(s * 12) % 2 ? '#9a968c' : '#8a867c'
-    const geral = (A === 1 && lado !== 'norte') || (A === 2 && (lado === 'leste' || lado === 'oeste'))
-    if (!geral) return null
-    const k = ru(Math.floor(X * 1.8), Math.floor(Z * 1.8), 41)
-    if (k < 0.07) return k < 0.045 ? clube : cores[1]!
-    return mod(X + Z, 3) < 0.15 ? '#a8a294' : '#bcb6a8'
+    if (A === 1) {
+      // torcida de pé no barranco, mais junta perto do alambrado e atrás do gol
+      const k = ru(Math.floor(X * 1.6), Math.floor(Z * 1.6), 41)
+      const junta = (lado === 'norte' || lado === 'sul' ? 0.16 : 0.1) * (1 - s * 0.6)
+      if (k < junta) return k < junta * 0.5 ? clube : k < junta * 0.75 ? cores[1]! : PELES[Math.floor(k * 97) % 5]!
+      const trilha = Math.abs(mod(X + Z * 0.3, 23) - 11.5) < 0.7
+      if (trilha) return '#a4865a'
+      return ru(Math.floor(X / 2), Math.floor(Z / 2), 42) < 0.5 ? '#6f9e3e' : '#7aa646'
+    }
+    if (A === 3 && lado === 'oeste') return ru(Math.floor(X), Math.floor(Z), 43) < 0.5 ? '#c8c2b4' : '#bcb6a8'
+    return null
   }
   const [ax, az] = extensao(base)
   const h = [0, 15, 24, 32, 40][r.I - 1]!
@@ -178,10 +219,238 @@ function estrutura(r: Receita, nome: string): Estrutura {
         : [[-(ax + 3), -(az + 3), h], [ax + 3, -(az + 3), h], [-(ax + 3), az + 3, h], [ax + 3, az + 3, h]]
     base.postes = r.I === 2
   }
-  base.extras = (c, _cores, comFachada) => obrasNoEstadio(c, r, base, comFachada)
+  base.extras = (c, _cores, comFachada) => {
+    pecasDoNivel(c, r, base, comFachada)
+    obrasNoEstadio(c, r, base, comFachada)
+  }
   return base
 }
 
+// ---------- Peças de cada nível ----------
+const CONCRETO = '#c8c2b4'
+
+/** Arquibancadinha de madeira em cima do barranco, com o telhado de zinco e a torcida sentada. */
+function arquibancadaDeMadeira(c: Cena, cores: readonly string[], b0: number) {
+  const x0 = -18
+  const larg = 36
+  const n = 6
+  for (let k = 0; k < n; k++) {
+    const z = b0 + 0.5 + k * 0.8
+    const y = 0.9 + k * 0.45
+    c.caixa(x0, z, larg, 0.8, y, k % 2 ? '#7a5436' : '#84603e', '#a57c52')
+    for (let i = 0; i < 42; i++) {
+      const q = ru(i, k, 51)
+      if (q > 0.5) continue
+      const camisa = corCamisa(cores, q * 2)
+      c.caixa(x0 + 0.4 + i * 0.84, z + 0.2, 0.44, 0.36, 0.75, camisa, PELES[Math.floor(q * 97) % 5]!, false, 0, y)
+    }
+  }
+  const zB = b0 + 0.5 + n * 0.8
+  c.caixa(x0, zB, larg, 0.3, 3.6, '#6e4c31', '#5a3e28')
+  // postes e a chapa de zinco caindo para trás
+  const yF = 5
+  const yB = 4.2
+  for (let i = 0; i <= 4; i++) {
+    const X = x0 + (i * larg) / 4
+    linha3d(c, [X, 0.9, b0 + 0.3], [X, yF, b0 + 0.3], '#5a4030')
+    linha3d(c, [X, 3.6, zB + 0.2], [X, yB, zB + 0.2], '#5a4030')
+  }
+  c.superficie(
+    (u, v) => [x0 - 0.8 + u * (larg + 1.6), yF + (yB - yF) * v, b0 - 0.4 + v * (zB - b0 + 1)],
+    (u, v, luz) => {
+      const X = u * (larg + 1.6)
+      let cor = Math.floor(X / 0.5) % 2 ? '#b4bcc0' : '#a2aaae'
+      if (ru(Math.floor(X / 3), Math.floor(v * 3), 52) < 0.14) cor = '#a47a5a' // ferrugem
+      if (v < 0.06) cor = '#8a9094'
+      return sombrear(cor, luz)
+    },
+    300,
+    40,
+  )
+  // vestiário de tijolo atrás, com a porta e o basculante
+  c.caixa(-9, zB + 1.2, 18, 5, 3, '#a8553a', '#9a9c9a')
+  c.caixa(-1, zB + 1.15, 2, 0.1, 2.1, '#5a4030', '#5a4030')
+  for (const X of [-6, 4]) c.caixa(X, zB + 1.15, 2.4, 0.1, 0.8, '#3a4a5a', '#3a4a5a', false, 0, 1.9)
+}
+
+/** Alambrado em volta do campo (no Panorama sem o lado da câmera). */
+function alambrado(c: Cena, comFachada: boolean) {
+  const ax = 54.8
+  const az = 36.2
+  const h = 2.3
+  const lados: Array<[V3, V3]> = [
+    [[-ax, 0, az], [ax, 0, az]],
+    [[ax, 0, -az], [ax, 0, az]],
+    [[-ax, 0, -az], [-ax, 0, az]],
+  ]
+  if (comFachada) lados.push([[-ax, 0, -az], [ax, 0, -az]])
+  for (const [A, B] of lados) {
+    const len = Math.hypot(B[0] - A[0], B[2] - A[2])
+    const em = (u: number, y: number): V3 => [A[0] + (B[0] - A[0]) * u, y, A[2] + (B[2] - A[2]) * u]
+    for (let t = 0; t <= len; t += 3) linha3d(c, em(t / len, 0), em(t / len, h), '#6a7078')
+    linha3d(c, em(0, h), em(1, h), '#6a7078')
+    c.superficie(
+      (u, v) => em(u, v * h),
+      (u, v) => {
+        const l = u * len
+        const y = v * h
+        return mod(l + y, 0.9) < 0.14 || mod(l - y, 0.9) < 0.14 ? '#a2a8ae' : null
+      },
+      Math.ceil(len * 5),
+      14,
+    )
+  }
+}
+
+/** Placar manual de madeira com as plaquinhas dos gols, atrás do gol oeste. */
+function placarManual(c: Cena, cores: readonly string[], a0: number) {
+  const X = -(a0 + 4)
+  for (const Z of [-17, -11]) linha3d(c, [X, 0, Z], [X, 4.9, Z], '#4a3426')
+  c.caixa(X - 0.25, -17.6, 0.5, 7.2, 2.3, '#2f4a36', '#2f4a36', false, 0, 2.6)
+  c.superficie(
+    (u, v) => [X + 0.27, 2.6 + v * 2.3, -17.6 + u * 7.2],
+    (u, v) => {
+      if (v > 0.84) return cores[0]!
+      if (v > 0.2 && v < 0.66 && ((u > 0.12 && u < 0.36) || (u > 0.64 && u < 0.88))) return '#f2f2ee'
+      if (v > 0.38 && v < 0.48 && u > 0.46 && u < 0.54) return '#f2f2ee'
+      return null
+    },
+    40,
+    16,
+  )
+}
+
+/** Marquise de concreto da social do estádio do interior, com a cabine de rádio em cima. */
+function marquise(c: Cena, cores: readonly string[], b0: number) {
+  const x0 = -30
+  const x1 = 30
+  const fundo = SOCIAL[SOCIAL.length - 1]!
+  const zB = b0 + fundo[0] + 0.3
+  const zF = b0 + 0.6
+  const yB = fundo[1] + 3
+  const yF = fundo[1] + 2.6
+  for (let X = x0; X <= x1 + 0.1; X += 7.5) c.caixa(X - 0.3, zB - 0.3, 0.6, 0.6, yB, CONCRETO, CONCRETO)
+  c.superficie(
+    (u, v) => [x0 - 1 + u * (x1 - x0 + 2), yB + (yF - yB) * v, zB + (zF - zB) * v],
+    (u, v, luz) => sombrear(v > 0.92 ? cores[0]! : mod(u * (x1 - x0 + 2), 7.5) < 0.35 ? '#a8a294' : '#d2ccbe', luz),
+    300,
+    30,
+  )
+  c.caixa(-6, zB - 3.4, 12, 3.2, 2.4, '#e6dfcc', '#b4553a', false, 0, yB)
+  c.caixa(-5.4, zB - 3.45, 10.8, 0.1, 1, '#3a5a7a', '#3a5a7a', false, 0, yB + 1)
+}
+
+/** Placar eletrônico no fundo aberto da ferradura. */
+function placarEletronico(c: Cena, cores: readonly string[], a0: number) {
+  const X = -(a0 + 3)
+  for (const Z of [-5, 5]) c.caixa(X - 0.4, Z - 0.4, 0.8, 0.8, 4.4, CONCRETO, CONCRETO)
+  c.caixa(X - 0.5, -8, 1, 16, 6.5, '#2a2c30', '#3a3c40', false, 0, 4.4)
+  c.superficie(
+    (u, v) => [X + 0.52, 4.4 + v * 6.5, -8 + u * 16],
+    (u, v) => {
+      if (u < 0.03 || u > 0.97 || v < 0.05 || v > 0.93) return cores[0]!
+      if (v > 0.55 && v < 0.82 && u > 0.08 && u < 0.92) return ru(Math.floor(u * 60), Math.floor(v * 30), 53) < 0.3 ? '#e8c040' : '#181a1e'
+      if (v > 0.15 && v < 0.45 && u > 0.2 && u < 0.8) return Math.floor(u * 24) % 3 === 0 ? '#f2f2ee' : '#1f2a3a'
+      return '#181a1e'
+    },
+    80,
+    40,
+  )
+}
+
+/** Cabines de imprensa em cima da arquibancada principal. */
+function cabines(c: Cena, b0: number, pf: Perfil) {
+  const [rho, y] = pf[pf.length - 1]!
+  c.caixa(-16, b0 + rho - 2.4, 32, 2.2, 2.4, '#e6e1d6', '#8a8f94', false, 0, y)
+  for (let i = 0; i < 8; i++) c.caixa(-15.4 + i * 4, b0 + rho - 2.45, 3.2, 0.1, 1.1, '#2f4a66', '#2f4a66', false, 0, y + 0.9)
+}
+
+/** Telões nas pontas, no alto da arquibancada de fundo. */
+function telao(c: Cena, X: number, y: number, cores: readonly string[]) {
+  const s = Math.sign(X)
+  c.caixa(X - 0.5, -8, 1, 16, 7, '#2a2c30', '#3a3c40', false, 0, y)
+  c.superficie(
+    (u, v) => [X - s * 0.52, y + v * 7, -8 + u * 16],
+    (u, v) => (u < 0.03 || u > 0.97 || v < 0.05 || v > 0.94 ? '#3a3c40' : v > 0.6 ? misturar(cores[0]!, '#1a2a3a', 0.3) : (Math.floor(u * 20) + Math.floor(v * 8)) % 5 === 0 ? '#e8e8e0' : '#2a4a6a'),
+    60,
+    30,
+  )
+}
+
+/** Rampa helicoidal encostada na fachada (cilindro com a laje da rampa em espiral). */
+function rampa(c: Cena, cx: number, cz: number, R: number, H: number) {
+  c.superficie(
+    (u, v) => [cx + R * Math.cos(u * Math.PI * 2), v * H, cz + R * Math.sin(u * Math.PI * 2)],
+    (u, v, luz) => {
+      const y = v * H + u * 3.2
+      const cor = mod(y, 3.2) < 0.55 ? '#e8e2d6' : mod(y, 3.2) < 0.75 ? '#8a857a' : mod(u * 24, 1) < 0.18 ? '#b8b2a6' : '#4a4a4c'
+      return sombrear(cor, luz)
+    },
+    120,
+    80,
+  )
+}
+
+/** Portão de ferro e a placa com o nome do estádio em cima: o nome aparece uma vez só. */
+function placaDoNome(c: Cena, r: Receita, az: number) {
+  const { A, cores } = r
+  const texto = textoParaLetreiro(r.nome).slice(0, 28)
+  const px = A <= 2 ? 0.3 : A === 5 ? 0.55 : 0.42
+  const larg = (texto.length * 4 - 1 + 6) * px
+  const alt = 9 * px
+  const z = -(az + (A <= 2 ? 0.5 : 0.15))
+  const y0 = A <= 2 ? 3 : A === 5 ? 3.7 : 3.3
+  if (A <= 2) {
+    // portão de grade com o batente na cor do clube e os postes da placa
+    c.superficie(
+      (u, v) => [-3 + u * 6, v * 2.8, z + 0.2],
+      (u, v, luz) => sombrear(u < 0.03 || u > 0.97 || v > 0.95 ? cores[0]! : mod(u * 6, 0.35) < 0.1 || v < 0.05 || Math.abs(v - 0.5) < 0.03 ? '#34363a' : u > 0.495 && u < 0.505 ? '#34363a' : '#2a2c2e', luz),
+      60,
+      30,
+    )
+    for (const s of [-1, 1]) linha3d(c, [(s * larg) / 2, 0, z], [(s * larg) / 2, y0 + alt, z], '#5a5e64')
+  }
+  const x0 = -larg / 2
+  c.superficie(
+    (u, v) => [x0 + u * larg, y0 + v * alt, z],
+    (u, v) => {
+      const x = x0 + u * larg
+      const y = y0 + v * alt
+      if (u * larg < px * 0.8 || (1 - u) * larg < px * 0.8 || v * alt < px * 0.8 || (1 - v) * alt < px * 0.8) return cores[0]!
+      if (letraEm(texto, x, y, x0 + 3 * px, y0 + alt - 2 * px, px)) return '#24262a'
+      return '#f4f1e8'
+    },
+    Math.ceil(larg / px) * 3,
+    27,
+  )
+}
+
+function pecasDoNivel(c: Cena, r: Receita, e: Estrutura, comFachada: boolean) {
+  const { A, cores } = r
+  const [a0, b0] = FORMA[A]
+  const [, az] = extensao(e)
+  if (A === 1) {
+    arquibancadaDeMadeira(c, cores, b0)
+    placarManual(c, cores, a0)
+  }
+  if (A <= 2) alambrado(c, comFachada)
+  if (A === 2) marquise(c, cores, b0)
+  if (A === 3) {
+    placarEletronico(c, cores, a0)
+    cabines(c, b0, MEDIA)
+  }
+  if (A === 4) {
+    const y = ANEL2_FUNDO[ANEL2_FUNDO.length - 1]![1]
+    for (const s of [-1, 1]) telao(c, s * (a0 + 14), y, cores)
+    const H = ANEL2[ANEL2.length - 1]![1] - 1
+    for (const s of [-1, 1]) {
+      if (comFachada) rampa(c, s * 34, -(az + 3.2), 3.6, H)
+      rampa(c, s * 34, az + 3.2, 3.6, H)
+    }
+  }
+  if (A === 5) cabines(c, b0, ARENA)
+  if (comFachada) placaDoNome(c, r, az)
+}
 // ---------- Obras: andaime, grua e tapume ----------
 const ANDAIME = '#c8ccd0'
 const TABUA = '#b08a58'
@@ -632,13 +901,15 @@ function casario(t: Tela, base: number, k: number, r: Receita, semente: number) 
 function fundoDaRegiao(r: Receita): Especial['fundo'] {
   const { A, regiao } = r
   const tons = ['#eeeae2', '#dfe3e6', '#f2efe8', '#d8dcd2', '#e6ddd0']
-  return (t, base, vista) => {
+  return (t, base, vista, escala = 1) => {
     const p = vista === 'panorama'
-    const k = p ? 1 : 1.5
+    const k0 = p ? 1 : 1.5
+    const k = k0 * escala
     // no Panorama a arquibancada tampa a base do fundo: o relevo precisa subir mais para aparecer
     const sobe = p ? 1.6 : 1
+    // a cidade não cresce com a paisagem (prédios gigantes atrás de um estádio pequeno)
     const cidade = (alt: number, semente: number, x0 = 0, x1 = W) => {
-      if (A >= 2) torresAoFundo(t, base, x0, x1, 3 * k, (alt + A * 4) * k * sobe, semente, tons)
+      if (A >= 2) torresAoFundo(t, base, x0, x1, 3 * k0, (alt + A * 4) * k0 * sobe, semente, tons)
     }
     if (regiao === 'Norte') {
       floresta(t, base, 14 * k * sobe, 3)
@@ -702,20 +973,31 @@ function chaoDoPanorama(r: Receita): Especial['chaoDoPanorama'] {
   }
 }
 
-const DISTANCIA_POSTAL: Record<Nivel, number | undefined> = { 1: 42, 2: 62, 3: 105, 4: 125, 5: undefined }
+/** Cartão-postal aéreo baixo, da esquina: altura e distância da câmera pelo tamanho da arquibancada. */
+const POSTAL_ALTO: Record<Nivel, readonly [number, number]> = { 1: [22, 125], 2: [26, 150], 3: [30, 175], 4: [36, 205], 5: [40, 230] }
 
 /** Receita completa do estádio genérico pelos níveis e pela região. */
 export function especialGenerico(p: ParametrosEstadio): Especial {
   const r = receita(p)
-  const e = estrutura(r, p.nome)
+  const e = estrutura(r)
   const ct = centroDeTreinamento(r, e)
   return {
     regiao: 'sp',
     estrutura: e,
     arredores: arredores(r, e, ct),
     fundo: fundoDaRegiao(r),
-    postal: { rumo: 0, nome: p.nome, piso: PISO[r.regiao], distancia: DISTANCIA_POSTAL[r.A], extras: (c, cam) => tapume(c, cam, r, e) },
+    postal: {
+      rumo: 0,
+      nome: p.nome,
+      semLetreiro: true,
+      piso: PISO[r.regiao],
+      gente: 60 + r.A * 40,
+      alto: { altura: POSTAL_ALTO[r.A][0], distancia: POSTAL_ALTO[r.A][1], focal: 440, centro: 175, alcance: POSTAL_ALTO[r.A][1] + 420, rumo: -18 },
+      extras: (c, cam) => tapume(c, cam, r, e),
+    },
     maquete: { escala: 0.7 },
+    // câmera alta da TV: o gramado (que evolui) inteiro embaixo e a arquibancada no meio
+    panorama: { alta: { altura: 60, recuo: 130, focal: 560, centro: 200 } },
     chaoDoPanorama: chaoDoPanorama(r),
     bordas: bordasDaRegiao(r.regiao),
   }

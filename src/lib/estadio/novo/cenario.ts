@@ -51,7 +51,7 @@ export interface Especial {
   arredores: Arredores
   regiao: Regiao
   /** Fundo do Panorama e do Cartão-postal (céu já pintado; base = linha do horizonte). */
-  fundo: (t: Tela, base: number, vista: 'panorama' | 'postal') => void
+  fundo: (t: Tela, base: number, vista: 'panorama' | 'postal', escala?: number) => void
   /** Rumo da câmera do Cartão-postal (graus: 180 = olhando para o sul, a partir do norte). */
   postal: {
     rumo: number
@@ -65,10 +65,25 @@ export interface Especial {
     gente?: number
     /** Altura da câmera (padrão pela altura do estádio). */
     altura?: number
+    /**
+     * Foto aérea baixa (estádios genéricos): a fachada de frente com a praça, as ruas, as casas
+     * e as árvores do bairro em volta, e a paisagem da região no horizonte.
+     */
+    alto?: { altura: number; distancia: number; focal: number; centro: number; alcance: number; rumo?: number }
   }
   maquete?: { rumo?: number; escala?: number }
   /** Câmera do Panorama: distância atrás da beira do campo, altura e linha do horizonte na tela. */
-  panorama?: { recuo?: number; altura?: number; horizonte?: number; zoom?: number }
+  panorama?: {
+    recuo?: number
+    altura?: number
+    horizonte?: number
+    zoom?: number
+    /**
+     * Câmera alta da TV mirando o centro do campo (o gramado inteiro aparece, com os dois gols).
+     * A paisagem da região fica logo em cima da arquibancada do fundo, sem o chão vazio atrás dela.
+     */
+    alta?: { altura: number; recuo: number; focal: number; centro: number }
+  }
   /** Chão do Panorama fora do anel pela distância (null = o padrão). */
   chaoDoPanorama?: (X: number, Z: number, t: number) => string | null
   /** Árvores da região nas bordas do Cartão-postal (sem = pela `regiao`). */
@@ -439,6 +454,8 @@ export function desenharPanoramaNovo(esp: Especial, cores: readonly string[]): U
   const b0 = e.forma.ponto(0.25, 0)[1]
   const D = b0 + (esp.panorama?.recuo ?? 31)
   const camH = esp.panorama?.altura ?? Math.max(9, Math.min(20, alturaDoEstadio(e) * 0.55 + 4))
+  const alta = esp.panorama?.alta
+  if (alta) return panoramaAlto(esp, cores, alta)
   const yh = esp.panorama?.horizonte ?? 100
   const cam = camera([0, camH, -D], 0, 0, ((esp.panorama?.zoom ?? 394) * D) / 75.5, yh, 'camera')
   const c = new Cena(cam)
@@ -454,6 +471,95 @@ export function desenharPanoramaNovo(esp: Especial, cores: readonly string[]): U
   return c.t.dados
 }
 
+/** Panorama da câmera alta (estádios genéricos): campo inteiro embaixo, arquibancada no meio, região em cima. */
+function panoramaAlto(esp: Especial, cores: readonly string[], a: { altura: number; recuo: number; focal: number; centro: number }) {
+  const e = esp.estrutura
+  const b0 = e.forma.ponto(0.25, 0)[1]
+  const D = 34 + a.recuo
+  const incl = (Math.atan2(a.altura, D) * 180) / Math.PI
+  const cam = camera([0, a.altura, -D], 0, incl, a.focal, a.centro, 'camera')
+  // a paisagem começa no alto da arquibancada do fundo (ou na beira do terreno, se for mais alto na foto)
+  const topo = cam.tela([0, alturaDoEstadio(e), b0])[1]
+  const beira = cam.tela([0, 0, b0 + 14])[1]
+  const base = Math.round(Math.min(topo + 4, beira))
+  const c = new Cena(cam)
+  ceu(c.t, base, CEU_PANORAMA)
+  nuvem(c.t, 92, Math.max(6, base * 0.2), 46)
+  nuvem(c.t, 400, Math.max(4, base * 0.14), 34)
+  // arquibancada baixa deixa muito céu: a paisagem da região cresce para ocupar o espaço
+  esp.fundo(c.t, base, 'panorama', Math.max(1, Math.min(2.6, base / 55)))
+  // o chão vai até a linha onde a paisagem começa (sem buraco nas beiradas da foto)
+  let fim = b0 + 14
+  while (cam.tela([0, 0, fim])[1] > base && fim < 4000) fim += 2
+  const [ax] = extensao(e)
+  pintarChao(c, cam, (X, Z, t) => {
+    const campo = corDoCampo(e, X, Z)
+    if (campo) return campo
+    if (Z > fim) return null
+    // calçada de concreto em volta do estádio (ele pisa no chão, não flutua no gramado)
+    if (Math.abs(X) < ax + 9 && Z < b0 + 9) return ru(Math.floor(X / 2), Math.floor(Z / 2), 77) < 0.5 ? '#b9b3a5' : '#c2bcae'
+    // rua na frente dos muros e o bairro atrás
+    if (Math.abs(X) < ax + 16 && Z < b0 + 16) return asfalto(X, Z)
+    return esp.chaoDoPanorama?.(X, Z, Math.max(t, 111)) ?? e.entorno
+  })
+  // torres de luz só do lado do fundo (as de perto ficariam na frente do campo)
+  desenharEstadio(c, { ...e, torres: e.torres?.filter(([, Z]) => Z > 0) }, cores, { de: -0.13, ate: 0.63, fachada: false })
+  bancos(c, cores)
+  return c.t.dados
+}
+
+/** Cartão-postal aéreo baixo: o estádio no bairro, com a região no horizonte. */
+function postalAlto(esp: Especial, cores: readonly string[], a: NonNullable<Especial['postal']['alto']>) {
+  const e = esp.estrutura
+  const mira = alturaDoEstadio(e) * 0.35
+  const incl = (Math.atan2(a.altura - mira, a.distancia) * 180) / Math.PI
+  // foto tirada da esquina: a câmera gira em volta do estádio pelo rumo
+  const rumo = a.rumo ?? 0
+  const rr = rumo * RAD
+  const cam = camera([-Math.sin(rr) * a.distancia, a.altura, -Math.cos(rr) * a.distancia], rumo, incl, a.focal, a.centro, 'camera')
+  // distância de um ponto à frente da câmera, no chão
+  const frente = (X: number, Z: number) => (X - cam.pos[0]) * Math.sin(rr) + (Z - cam.pos[2]) * Math.cos(rr)
+  // até onde o bairro aparece; dali para trás fica a paisagem da região (sem casas soltas no céu)
+  const base = Math.round(cam.tela([Math.sin(rr) * (a.alcance - a.distancia), 0, Math.cos(rr) * (a.alcance - a.distancia)])[1])
+  // nada colado na lente (um prédio de perto tapava o canto da foto)
+  const perto: Camera = { ...cam, tela: (P) => (frente(P[0], P[2]) > a.alcance || frente(P[0], P[2]) < 75 ? [0, 0, -1] : cam.tela(P)) }
+  const c = new Cena(cam)
+  ceu(c.t, base, CEU_POSTAL)
+  nuvem(c.t, 70, Math.max(8, base * 0.3), 50)
+  nuvem(c.t, 360, Math.max(6, base * 0.2), 40)
+  esp.fundo(c.t, base, 'postal', 1.2)
+  const ctx = contexto(esp, cam.luz)
+  pintarChao(c, cam, (X, Z) => (frente(X, Z) > a.alcance ? null : corDoChao(ctx, X, Z)))
+  desenharEstadio(c, e, cores)
+  esp.arredores.marcos?.(c, perto)
+  bairros(c, perto, ctx)
+  favelas(c, perto, ctx)
+  arborizar(c, perto, ctx)
+  carros(c, perto, ctx)
+  torcidaNaPraca(c, cam, esp, cores, ctx.a.esplanada)
+  esp.postal.extras?.(c, cam, cores)
+  return c.t.dados
+}
+
+/** Torcida chegando pela praça em frente à fachada (dia de jogo). */
+function torcidaNaPraca(c: Cena, cam: Camera, esp: Especial, cores: readonly string[], esplanada: number) {
+  const e = esp.estrutura
+  const [ax, az] = extensao(e)
+  const externo = az - e.forma.ponto(0.25, 0)[1]
+  const gente: Array<[number, number, number]> = []
+  const total = esp.postal.gente ?? 160
+  for (let i = 0; i < total * 6 && gente.length < total; i++) {
+    const X = (ru(i, 41) * 2 - 1) * ax * 1.05
+    // mais gente perto da entrada do meio
+    const Z = -az - esplanada * ru(i, 42) ** 1.4 + 3
+    const rf = e.forma.rho(X, Z) - externo
+    if (rf < 1.5 || rf > esplanada - 1 || ru(i, 43) > 1.15 - Math.abs(X) / (ax * 1.3)) continue
+    gente.push([X, Z, i])
+  }
+  gente.sort((a, b) => cam.tela([b[0], 0, b[1]])[2] - cam.tela([a[0], 0, a[1]])[2])
+  for (const [X, Z, i] of gente) pessoa(c, cam, X, Z, cores, i)
+}
+
 function bancos(c: Cena, cores: readonly string[]) {
   for (const [x0, cor] of [[-20, cores[0]!], [8, '#c0282c']] as const) {
     c.caixa(x0, 36.6, 12, 1.6, 2.1, '#2a2e36', '#e8eef2')
@@ -466,6 +572,7 @@ const CEU_POSTAL = ['#3a72c2', '#4780c9', '#578ecf', '#689cd5', '#7caad9', '#90b
 const YH = 166
 
 export function desenharPostalNovo(esp: Especial, cores: readonly string[]): Uint8ClampedArray<ArrayBuffer> {
+  if (esp.postal.alto) return postalAlto(esp, cores, esp.postal.alto)
   const e = esp.estrutura
   const [ax, az] = extensao(e)
   const r = esp.postal.rumo * RAD
