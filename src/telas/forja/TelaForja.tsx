@@ -2,7 +2,9 @@
 // 1. Nome e cidade -> 2. Forma -> 3. Fundo e cores -> 4. Simbolo -> 5. Retoques (Bancada do
 // Artista) -> 6. Uniforme titular -> 7. Uniforme reserva (Estudio) -> 8. Arquetipo (contratos) ->
 // Cerimonia de Fundacao. O rascunho fica no navegador a cada mudanca (sobrevive ao F5).
-// Na vaga livre, o passo 1 assina o contrato da vaga (assumirVaga); o ultimo passo assina o contrato
+// Quem ainda nao tem clube abre a Forja pela rota #/forja/<liga>/nova (vaga automatica, pedido do dono em
+// 2027-01-02): o passo 1 mostra o clube que sai agora (vagaAutomatica) e assina o contrato da vaga
+// (assumirVagaAutomatica); o banco escolhe de verdade e o rascunho passa para o clube que veio. O ultimo passo assina o contrato
 // do tecnico (definirArquetipo, com o aperto de maos em tela cheia) e salva a identidade.
 import { MarcaJogo } from '../../componentes/Marca'
 import { ArrowLeft, ChevronLeft, ChevronRight, Dices, Flag, Hammer, Save, Shuffle } from 'lucide-react'
@@ -42,6 +44,7 @@ import { edicaoLivre, normalizarIdentidade, problemaNaIdentidade } from '../../l
 import { PALETA_RETRO } from '../../lib/paleta'
 import { criarRng, hashSeed } from '../../lib/prng'
 import { navegar } from '../../lib/rota'
+import { VAGA_NOVA, vagaAutomatica } from '../../lib/vagaAutomatica'
 import { som } from '../../lib/som'
 import type { Arquetipo, Clube, DadosIdentidade, LigaResumo, Perfil, Uniforme } from '../../tipos/dominio'
 import { BancadaArtista } from './BancadaArtista'
@@ -101,13 +104,32 @@ export function TelaForja({ ligaId, clubeId }: { ligaId: string; clubeId: string
   if (fundado) return <CerimoniaFundacao ligaId={ligaId} fundacao={fundado} />
   if (carregando) return <Carregando texto="Acendendo a Forja" />
   if (erro || !liga || !perfil) return <Bloqueio ligaId={ligaId} texto={erro ?? 'Liga não encontrada.'} irPara={null} />
-  const clube = clubes.find((c) => c.id === clubeId)
+  const meu = clubes.find((c) => c.donoId === perfil.id)
+  const daRota = clubes.find((c) => c.id === clubeId)
+  // Sem clube ainda: a vaga e automatica (o clube da rota so vale se ja for seu ou de outro tecnico)
+  const novo = !meu && liga.status === 'lobby' && (clubeId === VAGA_NOVA || (daRota !== undefined && daRota.donoId === null))
+  const clube = novo ? vagaAutomatica(clubes, liga.modo) ?? undefined : clubeId === VAGA_NOVA ? meu : daRota
+  if (novo && !clube) return <Bloqueio ligaId={ligaId} texto="Não sobrou vaga nesta liga: todos os clubes de entrada já têm técnico." irPara={null} />
   const bloqueio = bloqueioDaForja(clube, clubes, liga, perfil.id)
   if (bloqueio || !clube) return <Bloqueio ligaId={ligaId} texto={bloqueio?.motivo ?? 'Vaga não encontrada.'} irPara={bloqueio?.irPara ?? null} />
-  return <Forja key={clube.id} liga={liga} clube={clube} clubes={clubes} perfil={perfil} aoAssinar={recarregar} aoFundar={setFundado} />
+  // Na vaga nova a chave fica pela liga: se um amigo levar o clube previsto, a tela troca de clube sem perder o rascunho
+  return (
+    <Forja
+      key={novo ? `${VAGA_NOVA}-${liga.id}` : clube.id}
+      novo={novo}
+      liga={liga}
+      clube={clube}
+      clubes={clubes}
+      perfil={perfil}
+      aoAssinar={recarregar}
+      aoFundar={setFundado}
+    />
+  )
 }
 
 interface PropsForja {
+  /** Vaga automatica: o clube e so a previsao de quem sai; o banco escolhe na assinatura. */
+  novo: boolean
   liga: LigaResumo
   clube: Clube
   clubes: Clube[]
@@ -116,13 +138,14 @@ interface PropsForja {
   aoFundar: (fundado: Fundacao) => void
 }
 
-function Forja({ liga, clube, clubes, perfil, aoAssinar, aoFundar }: PropsForja) {
+function Forja({ novo, liga, clube, clubes, perfil, aoAssinar, aoFundar }: PropsForja) {
   const { repo, avisar } = useJogo()
+  const chave = chaveRascunho(novo ? `${VAGA_NOVA}-${liga.id}` : clube.id)
   const [anoAtual] = useState(() => new Date().getFullYear())
   const siglasUsadas = useMemo(() => new Set(clubes.filter((c) => c.id !== clube.id).map((c) => c.sigla)), [clubes, clube.id])
   const [r, setR] = useState<RascunhoForja>(() => {
     const inicial = rascunhoInicial({ clube, seedLiga: liga.seed, perfilId: perfil.id, apelido: perfil.apelido, siglasUsadas, anoAtual })
-    return lerRascunho(lerDoNavegador(chaveRascunho(clube.id)), inicial) ?? inicial
+    return lerRascunho(lerDoNavegador(chave), inicial) ?? inicial
   })
   // Jogador que veste o uniforme na previa (botao "Outro jogador" sorteia outro)
   const [jogador, setJogador] = useState(0)
@@ -142,11 +165,11 @@ function Forja({ liga, clube, clubes, perfil, aoAssinar, aoFundar }: PropsForja)
 
   useEffect(() => {
     try {
-      localStorage.setItem(chaveRascunho(clube.id), JSON.stringify(r))
+      localStorage.setItem(chave, JSON.stringify(r))
     } catch {
       // Navegador sem espaco ou em modo privado: a Forja segue funcionando, so nao sobrevive ao F5
     }
-  }, [r, clube.id])
+  }, [r, chave])
 
   const atualizar = useCallback((parcial: Partial<RascunhoForja>) => setR((atual) => ({ ...atual, ...parcial })), [])
   // As camisas que o tecnico ainda nao mexeu acompanham as cores do escudo
@@ -209,7 +232,7 @@ function Forja({ liga, clube, clubes, perfil, aoAssinar, aoFundar }: PropsForja)
     if (!identidade) return
     setEnviando(true)
     try {
-      await repo.assumirVaga(clube.id, {
+      const assinado = await repo.assumirVagaAutomatica(liga.id, {
         nome: identidade.nome,
         sigla: identidade.sigla,
         estado: identidade.estado,
@@ -221,10 +244,19 @@ function Forja({ liga, clube, clubes, perfil, aoAssinar, aoFundar }: PropsForja)
         uniformeReserva: identidade.uniformeReserva,
       })
       som.confirmar()
-      avisar('Contrato assinado! Agora vamos forjar o escudo.', 'sucesso')
+      const saiu = clubes.find((c) => c.id === assinado.id)?.nome ?? clube.nome
+      avisar(`Contrato assinado! Seu clube entra no lugar do ${saiu}. Agora vamos forjar o escudo.`, 'sucesso')
+      // O rascunho passa para o clube que o banco entregou e a Forja segue no passo 2
+      try {
+        localStorage.setItem(chaveRascunho(assinado.id), JSON.stringify({ ...r, passo: 1 }))
+        localStorage.removeItem(chave)
+      } catch {
+        // sem acesso ao navegador: a Forja recomeca do rascunho inicial do clube
+      }
       setAssinou(true)
-      irPara(1)
-      void aoAssinar()
+      await aoAssinar()
+      window.scrollTo({ top: 0 })
+      navegar({ tela: 'forja', ligaId: liga.id, clubeId: assinado.id })
     } catch (e) {
       som.erro()
       avisar(e instanceof Error ? e.message : 'Não foi possível assumir a vaga.', 'erro')
@@ -254,7 +286,7 @@ function Forja({ liga, clube, clubes, perfil, aoAssinar, aoFundar }: PropsForja)
       if (novoContrato) await repo.definirArquetipo(clube.id, arquetipo)
       await repo.salvarIdentidade(clube.id, identidade)
       try {
-        localStorage.removeItem(chaveRascunho(clube.id))
+        localStorage.removeItem(chave)
       } catch {
         // sem acesso ao navegador: o rascunho velho so e ignorado na proxima vez
       }

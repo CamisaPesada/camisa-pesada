@@ -40,7 +40,7 @@ test('Leilão da Dívida: aviso na Sede, lance no Mercado e Vai e vem da IA', as
   await entrar(page, 'Lanceiro', '5555')
   await abrirCriarLiga(page)
   await page.getByRole('button', { name: 'Criar a liga' }).click()
-  await page.getByRole('region', { name: 'Série C' }).getByRole('button', { name: 'Entrar aqui' }).first().click()
+  await page.getByRole('button', { name: 'Fundar meu clube' }).click()
   await forjarRapido(page, 'Arena do Lance')
   await page.getByRole('button', { name: /Ir para a Sede/ }).click()
   await montarCena(page)
@@ -91,7 +91,7 @@ test('Lado de campo real na Prancheta: o palpite pelo pe aparece igual ao lado d
   await entrar(page, 'Ladeiro', '6666')
   await abrirCriarLiga(page)
   await page.getByRole('button', { name: 'Criar a liga' }).click()
-  await page.getByRole('region', { name: 'Série C' }).getByRole('button', { name: 'Entrar aqui' }).first().click()
+  await page.getByRole('button', { name: 'Fundar meu clube' }).click()
   await forjarRapido(page, 'Arena dos Lados')
   await page.getByRole('button', { name: /Ir para a Sede/ }).click()
   // Atalho do teste: o elenco do Flamengo (Varela e lateral-direito pelo elenco da Wikipedia) vai para o clube do tecnico
@@ -139,7 +139,7 @@ test('Negociação com a IA no Mercado Aberto: proposta recusada, contraproposta
   await entrar(page, 'Pechincheiro', '7777')
   await abrirCriarLiga(page)
   await page.getByRole('button', { name: 'Criar a liga' }).click()
-  await page.getByRole('region', { name: 'Série C' }).getByRole('button', { name: 'Entrar aqui' }).first().click()
+  await page.getByRole('button', { name: 'Fundar meu clube' }).click()
   await forjarRapido(page, 'Arena da Pechincha')
   await page.getByRole('button', { name: /Ir para a Sede/ }).click()
   // Atalho do teste: temporada em andamento, caixa de sobra e um alvo com nome conhecido num clube da IA

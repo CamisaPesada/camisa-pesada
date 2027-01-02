@@ -50,6 +50,8 @@ export interface Repositorio {
   carregarLiga(ligaId: string): Promise<LigaResumo | null>
   listarClubes(ligaId: string): Promise<Clube[]>
   assumirVaga(clubeId: string, dados: DadosVaga): Promise<Clube>
+  /** Vaga automatica (Lobby novo): entra no lugar do clube mais fraco da divisao de entrada ainda da IA. */
+  assumirVagaAutomatica(ligaId: string, dados: DadosVaga): Promise<Clube>
   /** Forja do Clube: salva a identidade e o escudo (so o tecnico do clube; regras em lib/identidadeClube). */
   salvarIdentidade(clubeId: string, dados: DadosIdentidade): Promise<Clube>
   /** Assina o contrato do arquetipo (definitivo; regras em lib/arquetipos). */
