@@ -1,5 +1,5 @@
 // Tela 1 (parte 1): Entrada com apelido/PIN, Criar Nova Liga e lista de ligas abertas.
-import { ChevronRight, Database, DoorOpen, Gavel, KeyRound, LogOut, Plus, RefreshCw, Shield, Shirt, Trophy, Users } from 'lucide-react'
+import { Database, DoorOpen, Gavel, LogOut, Plus, RefreshCw, Shield, Shirt, Trophy, Users } from 'lucide-react'
 import { useCallback, useEffect, useState, type FormEvent } from 'react'
 import { BotaoTema } from '../componentes/BotaoTema'
 import { Carregando } from '../componentes/Carregando'
@@ -12,6 +12,9 @@ import { formatarDinheiro } from '../lib/formatacao'
 import { navegar } from '../lib/rota'
 import { som } from '../lib/som'
 import type { LigaResumo } from '../tipos/dominio'
+import { CartaoContinuar } from './entrada/CartaoContinuar'
+import { Cracha } from './entrada/Cracha'
+import { CodigoDaLiga } from './entrada/CodigoDaLiga'
 import { ModalCriarLiga, SeloModo } from './entrada/CriarLiga'
 
 const NOME_STATUS: Record<LigaResumo['status'], string> = {
@@ -67,7 +70,7 @@ function FormularioLogin() {
     setEnviando(true)
     try {
       await entrar(apelido.trim(), pin)
-      som.fanfarra()
+      som.refletores()
     } catch (erro) {
       avisar(erro instanceof Error ? erro.message : 'Não foi possível entrar.', 'erro')
     } finally {
@@ -77,7 +80,8 @@ function FormularioLogin() {
 
   return (
     <form onSubmit={enviar} className="caixa-rpg entrada-apoio mx-auto w-full max-w-md">
-      <h2 className="titulo-pixel mb-5 text-[30px]">Login do Técnico</h2>
+      <h2 className="sr-only">Login do Técnico</h2>
+      <Cracha apelido={apelido} digitosDoPin={pin.length} />
       <label className="rotulo-pixel" htmlFor="apelido">
         Apelido
       </label>
@@ -143,33 +147,6 @@ function TresCartas() {
   )
 }
 
-/** Proposta C: a liga do tecnico como cartao grande com "Continuar". */
-function CartaoContinuar({ liga }: { liga: LigaResumo }) {
-  return (
-    <button
-      type="button"
-      onClick={() => {
-        som.clique()
-        navegar({ tela: 'lobby', ligaId: liga.id, aba: 'vagas' })
-      }}
-      className="cartao-afunda group flex w-full items-center gap-4 border-4 border-sombra bg-noite-2 p-4 text-left hover:border-ouro"
-    >
-      <span className="min-w-0 flex-1">
-        <span className="flex min-w-0 items-center gap-2">
-          <SeloModo modo={liga.modo} />
-          <span className="truncate font-titulo text-[26px] leading-none text-texto">{liga.nome}</span>
-        </span>
-        <span className="mt-1 block font-texto text-[14px] text-apagado">
-          {NOME_STATUS[liga.status]} • {liga.vagasHumanas}/{liga.copa ? liga.copa.tamanho : VAGAS_HUMANAS} técnicos • código {liga.codigo}
-        </span>
-      </span>
-      <span className="botao-pixel verde shrink-0">
-        Continuar <ChevronRight size={16} strokeWidth={3} />
-      </span>
-    </button>
-  )
-}
-
 /** Proposta E: lista vazia com convite (a camisa no cabide). */
 function PrimeiraTemporada({ aoCriar }: { aoCriar: () => void }) {
   return (
@@ -221,7 +198,6 @@ function CartaoLiga({ liga, minha }: { liga: LigaResumo; minha: boolean }) {
 function PainelLigas({ convite }: { convite?: string }) {
   const { repo, perfil, sair, avisar } = useJogo()
   const [criarAberto, setCriarAberto] = useState(false)
-  const [codigo, setCodigo] = useState(convite ?? '')
 
   // Link de convite (Chamar a galera): entra direto no Lobby da liga do codigo
   useEffect(() => {
@@ -278,19 +254,6 @@ function PainelLigas({ convite }: { convite?: string }) {
     setAbertas(a)
   }
 
-  const entrarComCodigo = async (e: FormEvent) => {
-    e.preventDefault()
-    if (codigo.trim().length < 4) return avisar('Digite o código de convite da liga.', 'erro')
-    try {
-      const liga = await repo.buscarLigaPorCodigo(codigo)
-      if (!liga) return avisar('Nenhuma liga com esse código. Confira com o seu amigo.', 'erro')
-      som.confirmar()
-      navegar({ tela: 'lobby', ligaId: liga.id, aba: 'vagas' })
-    } catch (erro) {
-      avisar(erro instanceof Error ? erro.message : 'Erro ao buscar a liga.', 'erro')
-    }
-  }
-
   const idsMinhas = new Set((minhas ?? []).map((l) => l.id))
   const abertasDeOutros = (abertas ?? []).filter((l) => !idsMinhas.has(l.id))
 
@@ -330,28 +293,11 @@ function PainelLigas({ convite }: { convite?: string }) {
         )}
       </section>
 
-      <section className="caixa-rpg grid items-end gap-4 sm:grid-cols-[auto_minmax(0,1fr)]">
+      <section className="caixa-rpg grid items-start gap-4 sm:grid-cols-[auto_minmax(0,1fr)]">
         <button type="button" className="botao-pixel grande verde" onClick={() => setCriarAberto(true)}>
           <Plus size={18} strokeWidth={3} /> Criar Nova Liga
         </button>
-        <form onSubmit={entrarComCodigo}>
-          <label className="rotulo-pixel" htmlFor="codigo">
-            Entrar com código
-          </label>
-          <div className="flex gap-2">
-            <input
-              id="codigo"
-              className="campo-pixel uppercase tracking-[0.3em]"
-              placeholder="ABC123"
-              maxLength={6}
-              value={codigo}
-              onChange={(e) => setCodigo(e.target.value.toUpperCase().replace(/[^A-Z0-9]/g, ''))}
-            />
-            <button type="submit" className="botao-pixel azul" aria-label="Entrar na liga pelo código">
-              <KeyRound size={16} strokeWidth={3} />
-            </button>
-          </div>
-        </form>
+        <CodigoDaLiga inicial={convite} />
       </section>
 
       <section className="caixa-rpg">
@@ -378,7 +324,7 @@ export function TelaEntrada({ convite }: { convite?: string } = {}) {
   const { perfil, carregandoSessao } = useJogo()
   return (
     <main className="relative isolate min-h-screen px-4 py-10">
-      <PalcoDeAbertura />
+      <PalcoDeAbertura aceso={carregandoSessao ? null : Boolean(perfil)} />
       <BotaoTema className="absolute right-3 top-3" />
       {perfil ? (
         <>
@@ -393,8 +339,8 @@ export function TelaEntrada({ convite }: { convite?: string } = {}) {
         </div>
       )}
       {!perfil && !carregandoSessao && <TresCartas />}
-      {/* Proposta D: no celular o Eurico da entrada nao tapa o login (aparece do tablet em diante) */}
-      {!carregandoSessao && (perfil ? <Tutor tela="painel" /> : <div className="hidden md:block"><Tutor tela="entrada" /></div>)}
+      {/* Proposta D: no celular o Eurico nao tapa o login nem o cartao Continuar (aparece do tablet em diante) */}
+      {!carregandoSessao && <div className="hidden md:block">{perfil ? <Tutor tela="painel" /> : <Tutor tela="entrada" />}</div>}
     </main>
   )
 }

@@ -230,6 +230,21 @@ export const som = {
     for (const [f, t] of [[784, 0], [988, 0.12], [1319, 0.24]] as const) nota(f, t, 0.1, 0.045)
     nota(1319, 0.36, 0.22, 0.03, 'triangle')
   },
+  /**
+   * Refletores acendendo na pagina inicial (no mesmo tempo da onda de luz do PalcoDeAbertura:
+   * setores em 0, 170 e 290 ms): o estalo grave de cada banco de lampadas, o zumbido do reator
+   * e a torcida crescendo quando o estadio inteiro acende.
+   */
+  refletores: () => {
+    for (const [t, forca] of [[0, 1], [0.17, 0.8], [0.29, 0.65]] as const) {
+      ruido(t, 0.07, 0.14 * forca, 'lowpass', 420)
+      nota(73, t, 0.14, 0.09 * forca, 'triangle')
+      ruido(t + 0.02, 0.03, 0.03 * forca, 'highpass', 5200)
+    }
+    nota(120, 0.05, 0.9, 0.012, 'sawtooth')
+    ruido(0.38, 1.5, 0.05, 'bandpass', 850)
+    ruido(0.5, 1.2, 0.025, 'bandpass', 1500)
+  },
   /** Estouro do fogo com estalinhos depois. */
   estouro: () => {
     ruido(0, 0.4, 0.1, 'lowpass', 900)

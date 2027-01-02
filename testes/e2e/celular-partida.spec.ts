@@ -1,6 +1,6 @@
 // Celular (iPhone 13): prancheta, partida ao vivo e duelo de penalti cabem na tela, sem rolagem lateral.
 import { expect, test } from '@playwright/test'
-import { abrirCriarLiga, transmissaoNoAr, dispensarDicas, entrar, forjarRapido, semRolagemLateral, vigiarErros } from './ajudantes'
+import { abrirCriarLiga, transmissaoNoAr, semEurico, entrar, forjarRapido, semRolagemLateral, vigiarErros } from './ajudantes'
 
 const PASTA = process.env.CAPTURAS_PARTIDA
 
@@ -8,7 +8,7 @@ test('prancheta, partida e pênaltis cabem no celular', async ({ page }) => {
   test.setTimeout(180_000)
   const erros = vigiarErros(page)
   await page.goto('/')
-  await dispensarDicas(page)
+  await semEurico(page)
   await entrar(page, 'Bolso', '3434')
   await abrirCriarLiga(page)
   await page.getByRole('button', { name: 'Criar a liga' }).click()

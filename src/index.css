@@ -1012,13 +1012,53 @@ body {
 .entrada-lead { animation: entrada-lead 560ms var(--ease-out) backwards; }
 .entrada-apoio { animation: entrada-apoio 420ms var(--ease-out) 100ms backwards; }
 .entrada-enfeite { animation: entrada-enfeite 400ms var(--ease-out) backwards; }
+/* Refletores acendendo (so no login): cada setor pisca como lampada de arco pegando (liga forte,
+   cai, volta) e assenta; e a unica animacao "de capricho" da pagina, no momento raro. */
+@keyframes luz-acende {
+  0% { opacity: 0; filter: brightness(1); }
+  8% { opacity: 1; filter: brightness(1.9); }
+  15% { opacity: 0.3; filter: brightness(1.2); }
+  24% { opacity: 1; filter: brightness(1.7); }
+  100% { opacity: 1; filter: brightness(1); }
+}
+.luz-acende { animation: luz-acende 760ms linear backwards; }
 @keyframes palco-entrada { from { opacity: 0; } }
 .palco-entrada { animation: palco-entrada 700ms var(--ease-out) backwards; }
-/* o cartao da liga e clicado sempre: so o retorno do toque, rapido */
-.cartao-afunda { transition: transform 160ms var(--ease-out), border-color 160ms ease; }
-.cartao-afunda:active { transform: scale(0.98); }
+/* Cartao "Continuar": clicado sempre, entao so o retorno do toque (press 160 ms) e, no mouse, a borda
+   dourada e a seta que avanca 2px; "sua vez" deixa a borda dourada parada (estado, sem piscar). */
+.cartao-continuar { transition: transform 160ms var(--ease-out), border-color 150ms ease; }
+.cartao-continuar:active { transform: scale(0.985); }
+.cartao-continuar[data-sua-vez] { border-color: var(--ouro-vivo); }
+.seta-continuar { transition: transform 150ms var(--ease-out); }
+@media (hover: hover) and (pointer: fine) {
+  .cartao-continuar:hover { border-color: var(--ouro); }
+  .cartao-continuar:hover .seta-continuar { transform: translateX(2px); }
+}
+/* dados do clube chegando depois do nome da liga: fade curto, sem andar (evita salto de conteudo) */
+@keyframes surgir-dados { from { opacity: 0; } }
+.surgir-dados { animation: surgir-dados 180ms var(--ease-out) backwards; }
+/* Casas do codigo da liga: verde em onda quando acha (atraso por casa no estilo), vermelho e um tremor quando nao */
+.casa-codigo {
+  background: var(--noite-2);
+  color: var(--texto);
+  transition: background-color 200ms ease, border-color 200ms ease, color 200ms ease;
+}
+.casa-codigo[data-cor='achou'] { background: #2f8f46; border-color: #174d26; color: #ffffff; }
+.casa-codigo[data-cor='nao'] { background: #b8332c; border-color: #5e1512; color: #ffffff; }
+@keyframes casas-tremem {
+  0%, 100% { transform: translateX(0); }
+  20% { transform: translateX(-4px); }
+  40% { transform: translateX(4px); }
+  60% { transform: translateX(-3px); }
+  80% { transform: translateX(2px); }
+}
+.casas-tremem { animation: casas-tremem 280ms var(--ease-out); }
+/* Carimbo LIBERADO no cracha: bate uma vez quando apelido e PIN ficam completos */
+@keyframes carimbo-liberado { from { opacity: 0; transform: rotate(-8deg) scale(1.35); } }
+.carimbo-liberado { transform: rotate(-8deg); animation: carimbo-liberado 200ms var(--ease-out) backwards; }
 @media (prefers-reduced-motion: reduce) {
-  .entrada-lead, .entrada-apoio { animation-name: entrada-enfeite; }
-  .cartao-afunda { transition: border-color 160ms ease; }
-  .cartao-afunda:active { transform: none; }
+  .entrada-lead, .entrada-apoio, .luz-acende, .carimbo-liberado { animation-name: entrada-enfeite; }
+  .casas-tremem { animation: none; }
+  .cartao-continuar, .seta-continuar { transition: border-color 150ms ease; }
+  .cartao-continuar:active, .cartao-continuar:hover .seta-continuar { transform: none; }
 }

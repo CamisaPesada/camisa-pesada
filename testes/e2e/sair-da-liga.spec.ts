@@ -37,7 +37,7 @@ test('amigo sai da liga e libera a vaga; criador apaga a liga com o codigo', asy
   await janela.getByRole('button', { name: /Sair da liga/ }).click()
   await expect(amiga).toHaveURL(/#\/$|#\/entrada|\/$/)
   await expect(amiga.getByText(`Você saiu da liga ${nomeLiga}.`)).toBeVisible()
-  await expect(amiga.getByText('Você ainda não está em nenhuma liga.')).toBeVisible()
+  await expect(amiga.getByText('Sua primeira temporada começa aqui')).toBeVisible()
 
   // Na tela do criador a vaga volta a ser da IA (tempo real) e fica livre de novo
   const serieC = page.getByRole('region', { name: 'Série C' })
@@ -75,7 +75,7 @@ test('amigo sai da liga e libera a vaga; criador apaga a liga com o codigo', asy
   await confirmar.locator('#apagar-codigo').fill(codigo.toLowerCase())
   await apagar.click()
   await expect(page.getByText(`A liga ${nomeLiga} foi apagada.`)).toBeVisible()
-  await expect(page.getByText('Você ainda não está em nenhuma liga.')).toBeVisible()
+  await expect(page.getByText('Sua primeira temporada começa aqui')).toBeVisible()
 
   expect(erros).toEqual([])
   expect(errosAmiga).toEqual([])
