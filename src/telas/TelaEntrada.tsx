@@ -1,10 +1,13 @@
 // Tela 1 (parte 1): Entrada com apelido/PIN, Criar Nova Liga e lista de ligas abertas.
-import { Database, DoorOpen, Gavel, LogOut, Plus, RefreshCw, Shield, Shirt, Trophy, Users } from 'lucide-react'
-import { useCallback, useEffect, useState, type FormEvent } from 'react'
+// Direcao "Credencial" (aprovada pelo dono em 2027-01-02): antes de entrar, o cracha de tecnico pendurado
+// no cordao mostra o apelido e o PIN enquanto se digita e ganha o carimbo LIBERADO; depois, "Suas
+// credenciais": cada liga e um cracha pendurado na barra. A pagina segue o tema (fundo xadrez e Modo Noite).
+import { Database, LogOut, Plus, RefreshCw, Users } from 'lucide-react'
+import { useCallback, useEffect, useState, type FormEvent, type ReactNode } from 'react'
 import { BotaoTema } from '../componentes/BotaoTema'
 import { Carregando } from '../componentes/Carregando'
-import { LogoCamisaPesada, LogoDeitado } from '../componentes/LogoCamisaPesada'
-import { PalcoDeAbertura } from '../componentes/PalcoDeAbertura'
+import { BarraDeCredenciais, Barras, Cordao, Cracha } from '../componentes/Credencial'
+import { LogoDeitado } from '../componentes/LogoCamisaPesada'
 import { Tutor } from '../componentes/Tutor'
 import { useJogo } from '../contexto/useJogo'
 import { VAGAS_HUMANAS } from '../lib/divisoes'
@@ -12,9 +15,9 @@ import { formatarDinheiro } from '../lib/formatacao'
 import { navegar } from '../lib/rota'
 import { som } from '../lib/som'
 import type { LigaResumo } from '../tipos/dominio'
-import { CartaoContinuar } from './entrada/CartaoContinuar'
-import { Cracha } from './entrada/Cracha'
+import { estiloPendurado, iniciais, numeroDaCredencial } from '../lib/cracha'
 import { CodigoDaLiga } from './entrada/CodigoDaLiga'
+import { CredencialDaLiga } from './entrada/CredencialDaLiga'
 import { ModalCriarLiga, SeloModo } from './entrada/CriarLiga'
 
 const NOME_STATUS: Record<LigaResumo['status'], string> = {
@@ -26,51 +29,43 @@ const NOME_STATUS: Record<LigaResumo['status'], string> = {
   encerrada: 'Encerrada',
 }
 
-/**
- * Logo + chamada. "lateral" (antes de entrar): logo em arco, dividindo a tela com o login.
- * "compacto" (Minhas Ligas): logo deitado, "CAMISA PESADA" numa linha com a camisa a direita
- * (decisao do dono em 2026-12-16), em escala 1 no celular e 2 do tablet em diante.
- */
-function Logo({ variante }: { variante: 'lateral' | 'compacto' }) {
-  if (variante === 'compacto') {
-    return (
-      <header className="mb-6 flex flex-col items-center text-center">
-        <h1 className="sr-only">Camisa Pesada</h1>
-        <div className="entrada-lead sm:hidden">
-          <LogoDeitado escala={1} />
-        </div>
-        <div className="entrada-lead hidden sm:block">
-          <LogoDeitado escala={2} />
-        </div>
-        <p className="titulo-pixel mt-3 text-[18px] text-[#9fd3f0] sm:text-[24px]">FUTEBOL • RPG • ONLINE ENTRE AMIGOS</p>
-      </header>
-    )
-  }
+/** Logo deitado a esquerda e, a direita, o que muda com o login (chamada ou Sair) e o botao do tema. */
+function Topo({ direita }: { direita: ReactNode }) {
   return (
-    <header className="mb-8 flex flex-col items-center text-center lg:mb-0">
+    <header className="mx-auto mb-6 flex max-w-6xl flex-wrap items-center justify-between gap-3">
       <h1 className="sr-only">Camisa Pesada</h1>
-      <div className="entrada-lead">
-        <LogoCamisaPesada escala={2} />
-      </div>
-      <p className="titulo-pixel mt-4 text-[20px] text-[#9fd3f0] sm:text-[30px]">FUTEBOL • RPG • ONLINE ENTRE AMIGOS</p>
+      <span className="entrada-lead sm:hidden">
+        <LogoDeitado escala={1} />
+      </span>
+      <span className="entrada-lead hidden sm:block">
+        <LogoDeitado escala={2} />
+      </span>
+      <span className="flex flex-wrap items-center justify-end gap-2">
+        {direita}
+        <BotaoTema />
+      </span>
     </header>
   )
 }
+
+const CORES_LOGIN: readonly [string, string] = ['#b01818', '#f2c14e']
 
 function FormularioLogin() {
   const { entrar, avisar } = useJogo()
   const [apelido, setApelido] = useState('')
   const [pin, setPin] = useState('')
   const [enviando, setEnviando] = useState(false)
+  const nome = apelido.trim()
+  const pronto = nome.length >= 2 && pin.length === 4
 
   const enviar = async (e: FormEvent) => {
     e.preventDefault()
-    if (apelido.trim().length < 2) return avisar('Escolha um apelido com pelo menos 2 letras.', 'erro')
+    if (nome.length < 2) return avisar('Escolha um apelido com pelo menos 2 letras.', 'erro')
     if (!/^\d{4}$/.test(pin)) return avisar('O PIN precisa ter 4 números.', 'erro')
     setEnviando(true)
     try {
-      await entrar(apelido.trim(), pin)
-      som.refletores()
+      await entrar(nome, pin)
+      som.confirmar()
     } catch (erro) {
       avisar(erro instanceof Error ? erro.message : 'Não foi possível entrar.', 'erro')
     } finally {
@@ -79,88 +74,63 @@ function FormularioLogin() {
   }
 
   return (
-    <form onSubmit={enviar} className="caixa-rpg entrada-apoio mx-auto w-full max-w-md">
-      <h2 className="sr-only">Login do Técnico</h2>
-      <Cracha apelido={apelido} digitosDoPin={pin.length} />
-      <label className="rotulo-pixel" htmlFor="apelido">
-        Apelido
-      </label>
-      <input
-        id="apelido"
-        className="campo-pixel mb-4"
-        value={apelido}
-        maxLength={20}
-        autoComplete="nickname"
-        placeholder="ex.: Professor Zeca"
-        onChange={(e) => setApelido(e.target.value)}
-      />
-      <label className="rotulo-pixel" htmlFor="pin">
-        PIN secreto (4 números)
-      </label>
-      <input
-        id="pin"
-        className="campo-pixel mb-2 tracking-[0.5em]"
-        value={pin}
-        inputMode="numeric"
-        type="password"
-        maxLength={4}
-        autoComplete="current-password"
-        placeholder="••••"
-        onChange={(e) => setPin(e.target.value.replace(/\D/g, '').slice(0, 4))}
-      />
-      <p className="mb-5 font-texto text-[13px] text-apagado">
-        Primeira vez? O apelido é criado agora. Já tem? Use o mesmo PIN para recuperar seus clubes em qualquer aparelho.
+    <form onSubmit={enviar} className="cred-desce mx-auto flex w-full max-w-[25rem] flex-col items-center" aria-label="Login do Técnico">
+      <Cordao cores={CORES_LOGIN} altura="clamp(44px, 12vh, 120px)" className="-mt-6" />
+      <Cracha grande cores={CORES_LOGIN} faixa={['CREDENCIAL • TÉCNICO', `N. ${nome ? numeroDaCredencial(nome) : '----'}`]} liberado={pronto}>
+        <span className="grid grid-cols-[88px_minmax(0,1fr)] gap-4 p-4 sm:p-[18px]">
+          <span aria-hidden="true" className={`cred-foto ${nome ? 'cheia' : ''}`}>
+            {iniciais(nome)}
+          </span>
+          <span className="min-w-0">
+            <label className="cred-rotulo" htmlFor="apelido">
+              Apelido
+            </label>
+            <input
+              id="apelido"
+              className="cred-campo"
+              value={apelido}
+              maxLength={20}
+              autoComplete="nickname"
+              placeholder="seu apelido"
+              onChange={(e) => setApelido(e.target.value)}
+            />
+            <span className="mt-2 block text-[12px] font-extrabold uppercase tracking-[0.12em] text-[#6b5a45]">Acesso ao gramado e ao vestiário</span>
+            <label className="cred-rotulo mt-3" htmlFor="pin">
+              PIN secreto (4 números)
+            </label>
+            <span className="cred-pin relative mt-1.5 block w-fit">
+              <span className="cred-quadros" aria-hidden="true">
+                {[0, 1, 2, 3].map((i) => (
+                  <i key={i} className={i < pin.length ? 'on' : ''} />
+                ))}
+              </span>
+              <input
+                id="pin"
+                className="absolute inset-0 h-full w-full cursor-text opacity-0"
+                value={pin}
+                inputMode="numeric"
+                type="password"
+                maxLength={4}
+                autoComplete="current-password"
+                onChange={(e) => setPin(e.target.value.replace(/\D/g, '').slice(0, 4))}
+              />
+            </span>
+          </span>
+        </span>
+        <span className="flex items-center gap-3 px-4 pb-4 sm:px-[18px]">
+          <Barras />
+          <button type="submit" className="cred-entrar" disabled={enviando}>
+            {enviando ? 'Entrando...' : 'Entrar em Campo'}
+          </button>
+        </span>
+      </Cracha>
+      <p className="mt-4 max-w-[34ch] text-center font-texto text-[13px] text-apagado">
+        Primeira vez? A credencial nasce agora. Já tem? O mesmo PIN vale em qualquer aparelho.
       </p>
-      <button type="submit" className="botao-pixel grande w-full" disabled={enviando}>
-        <DoorOpen size={18} strokeWidth={3} />
-        {enviando ? 'Entrando...' : 'Entrar em Campo'}
-      </button>
-      <button type="button" className="botao-pixel fantasma mt-3 w-full" onClick={() => navegar({ tela: 'banco', clubeId: null, jogadorId: null })}>
-        <Database size={14} strokeWidth={3} /> Ver o Banco de Dados
+      <button type="button" className="mt-1 font-texto text-[13px] font-bold text-texto underline underline-offset-4" onClick={() => navegar({ tela: 'banco', clubeId: null, jogadorId: null })}>
+        Ver o Banco de Dados
       </button>
     </form>
-  )
-}
-
-/** Proposta B: o que se faz no jogo, em 3 cartas, para quem chega pelo link de um amigo. */
-const PASSOS = [
-  { icone: Shield, titulo: 'Forje o clube', texto: 'Desenhe o escudo, as camisas e batize o estádio.' },
-  { icone: Gavel, titulo: 'Dispute o leilão', texto: 'Monte o elenco com jogadores reais, contra os amigos, ao vivo.' },
-  { icone: Trophy, titulo: 'Suba da C para a A', texto: 'Temporada após temporada, até a taça.' },
-] as const
-
-function TresCartas() {
-  return (
-    <section aria-label="Como funciona" className="mx-auto mt-10 grid max-w-5xl gap-4 sm:grid-cols-3">
-      {PASSOS.map(({ icone: Icone, titulo, texto }, i) => (
-        <div key={titulo} className="caixa-rpg entrada-enfeite flex items-start gap-3" style={{ animationDelay: `${[220, 270, 300][i]}ms` }}>
-          <span className="flex h-12 w-12 shrink-0 items-center justify-center border-4 border-sombra bg-ouro-vivo text-sombra">
-            <Icone size={24} strokeWidth={2.5} />
-          </span>
-          <span>
-            <span className="titulo-pixel block text-[22px]">{i + 1}. {titulo}</span>
-            <span className="font-texto text-[14px] text-apagado">{texto}</span>
-          </span>
-        </div>
-      ))}
-    </section>
-  )
-}
-
-/** Proposta E: lista vazia com convite (a camisa no cabide). */
-function PrimeiraTemporada({ aoCriar }: { aoCriar: () => void }) {
-  return (
-    <div className="flex flex-col items-center py-4 text-center">
-      <span className="relative mb-3 flex flex-col items-center text-ouro" aria-hidden="true">
-        <span className="h-3 w-8 border-x-4 border-t-4 border-sombra" />
-        <Shirt size={56} strokeWidth={2} />
-      </span>
-      <p className="titulo-pixel text-[26px]">Sua primeira temporada começa aqui</p>
-      <p className="mb-4 font-texto text-[14px] text-apagado">Crie uma liga e chame a galera, ou entre com o código que um amigo mandou.</p>
-      <button type="button" className="botao-pixel grande verde" onClick={aoCriar}>
-        <Plus size={18} strokeWidth={3} /> Criar minha liga
-      </button>
-    </div>
   )
 }
 
@@ -196,7 +166,7 @@ function CartaoLiga({ liga, minha }: { liga: LigaResumo; minha: boolean }) {
 }
 
 function PainelLigas({ convite }: { convite?: string }) {
-  const { repo, perfil, sair, avisar } = useJogo()
+  const { repo, perfil, avisar } = useJogo()
   const [criarAberto, setCriarAberto] = useState(false)
 
   // Link de convite (Chamar a galera): entra direto no Lobby da liga do codigo
@@ -258,49 +228,47 @@ function PainelLigas({ convite }: { convite?: string }) {
   const abertasDeOutros = (abertas ?? []).filter((l) => !idsMinhas.has(l.id))
 
   return (
-    <div className="mx-auto w-full max-w-4xl space-y-6">
-      <div className="flex flex-wrap items-center justify-between gap-3">
-        <p className="font-texto text-[15px] text-[#e8e2d0]">
-          Técnico <strong className="titulo-pixel text-[24px] text-ouro-vivo">{perfil?.apelido}</strong>
+    <div className="mx-auto w-full max-w-6xl">
+      <div className="entrada-apoio flex flex-wrap items-end justify-between gap-3">
+        <h2 className="titulo-pixel text-[44px] leading-[0.9] tracking-[-0.02em] sm:text-[72px]">
+          Suas credenciais, <span className="text-perigo">{perfil?.apelido}.</span>
+        </h2>
+        <button type="button" className="botao-pixel fantasma !px-2" onClick={() => void carregar()} aria-label="Atualizar listas">
+          <RefreshCw size={14} strokeWidth={3} />
+        </button>
+      </div>
+      {minhas !== null && minhas.length === 0 && (
+        <p className="mt-3 max-w-[60ch] font-texto text-[16px] text-apagado">
+          <strong className="text-texto">Sua primeira temporada começa aqui.</strong> Crie uma liga e chame a galera, ou entre com o código que um
+          amigo mandou.
         </p>
-        <span className="flex gap-2">
-          <button type="button" className="botao-pixel fantasma !px-2 !py-1 text-[13px]" onClick={() => navegar({ tela: 'banco', clubeId: null, jogadorId: null })}>
-            <Database size={13} strokeWidth={3} /> Banco de Dados
-          </button>
-          <button type="button" className="botao-pixel fantasma !px-2 !py-1 text-[13px]" onClick={() => void sair()}>
-            <LogOut size={13} strokeWidth={3} /> Sair
-          </button>
-        </span>
+      )}
+
+      <div className="mt-8">
+        <BarraDeCredenciais rotulo="Minhas ligas">
+          {(minhas ?? []).map((l, i) => {
+            const { altura, style } = estiloPendurado(i)
+            return <CredencialDaLiga key={l.id} liga={l} altura={altura} style={style} />
+          })}
+          <li className="cred-item" style={estiloPendurado(minhas?.length ?? 0).style}>
+            <button type="button" className="cred-botao-cracha" onClick={() => setCriarAberto(true)}>
+              <span className="cred-novo">
+                <span className="titulo-pixel flex items-center gap-1 text-[28px] leading-none">
+                  <Plus size={20} strokeWidth={3} aria-hidden /> Criar Nova Liga
+                </span>
+                <span className="font-texto text-[13px] text-apagado">Uma credencial nova: crie a liga e chame a galera</span>
+              </span>
+            </button>
+          </li>
+        </BarraDeCredenciais>
+        {minhas === null && <Carregando />}
       </div>
 
-      <section className="caixa-rpg entrada-apoio">
-        <div className="mb-3 flex items-center justify-between">
-          <h2 className="titulo-pixel text-[24px] sm:text-[32px]">Continuar</h2>
-          <button type="button" className="botao-pixel fantasma !px-2" onClick={() => void carregar()} aria-label="Atualizar listas">
-            <RefreshCw size={14} strokeWidth={3} />
-          </button>
-        </div>
-        {minhas === null ? (
-          <Carregando />
-        ) : minhas.length === 0 ? (
-          <PrimeiraTemporada aoCriar={() => setCriarAberto(true)} />
-        ) : (
-          <div className="space-y-3">
-            {minhas.map((l) => (
-              <CartaoContinuar key={l.id} liga={l} />
-            ))}
-          </div>
-        )}
-      </section>
-
-      <section className="caixa-rpg grid items-start gap-4 sm:grid-cols-[auto_minmax(0,1fr)]">
-        <button type="button" className="botao-pixel grande verde" onClick={() => setCriarAberto(true)}>
-          <Plus size={18} strokeWidth={3} /> Criar Nova Liga
-        </button>
+      <section className="caixa-rpg mt-12 max-w-xl" aria-label="Convite">
         <CodigoDaLiga inicial={convite} />
       </section>
 
-      <section className="caixa-rpg">
+      <section className="caixa-rpg mt-6">
         <h2 className="titulo-pixel mb-3 text-[20px] sm:text-[26px]">Ligas Abertas</h2>
         {abertas === null ? (
           <Carregando />
@@ -319,27 +287,55 @@ function PainelLigas({ convite }: { convite?: string }) {
   )
 }
 
+/** Botoes do topo depois do login: Banco de Dados e Sair. */
+function AcoesDoTopo() {
+  const { sair } = useJogo()
+  return (
+    <>
+      <button type="button" className="botao-pixel fantasma !px-2 !py-1 text-[13px]" onClick={() => navegar({ tela: 'banco', clubeId: null, jogadorId: null })}>
+        <Database size={13} strokeWidth={3} /> Banco de Dados
+      </button>
+      <button type="button" className="botao-pixel fantasma !px-2 !py-1 text-[13px]" onClick={() => void sair()}>
+        <LogOut size={13} strokeWidth={3} /> Sair
+      </button>
+    </>
+  )
+}
+
 /** `convite`: codigo do link que o amigo mandou (depois do login entra direto na liga). */
 export function TelaEntrada({ convite }: { convite?: string } = {}) {
   const { perfil, carregandoSessao } = useJogo()
   return (
-    <main className="relative isolate min-h-screen px-4 py-10">
-      <PalcoDeAbertura aceso={carregandoSessao ? null : Boolean(perfil)} />
-      <BotaoTema className="absolute right-3 top-3" />
-      {perfil ? (
-        <>
-          <Logo variante="compacto" />
-          {carregandoSessao ? <Carregando texto="Conectando" /> : <PainelLigas convite={convite} />}
-        </>
+    <main className="relative min-h-[calc(100vh-8rem)] px-4 pb-10 pt-5">
+      <Topo
+        direita={
+          perfil ? (
+            <AcoesDoTopo />
+          ) : (
+            <span className="hidden font-texto text-[11px] font-extrabold uppercase tracking-[0.18em] text-apagado sm:inline">Futebol • RPG • entre amigos</span>
+          )
+        }
+      />
+      {carregandoSessao ? (
+        <Carregando texto="Conectando" />
+      ) : perfil ? (
+        <PainelLigas convite={convite} />
       ) : (
-        // Computador: logo a esquerda e login a direita, centralizados na altura da tela
-        <div className="mx-auto max-w-5xl lg:grid lg:min-h-[calc(100vh-10rem)] lg:grid-cols-[auto_minmax(0,28rem)] lg:items-center lg:justify-center lg:gap-16">
-          <Logo variante="lateral" />
-          {carregandoSessao ? <Carregando texto="Conectando" /> : <FormularioLogin />}
+        // Computador: chamada a esquerda e o cracha pendurado a direita
+        <div className="mx-auto grid max-w-6xl items-start gap-10 lg:grid-cols-[minmax(0,1fr)_25rem] lg:gap-16">
+          <div className="entrada-lead lg:pt-[8vh]">
+            <h2 className="titulo-pixel text-[52px] leading-[0.86] tracking-[-0.025em] sm:text-[84px] lg:text-[96px]">
+              A comissão técnica <span className="block text-perigo">está esperando.</span>
+            </h2>
+            <p className="mt-5 max-w-[40ch] font-texto text-[18px] leading-relaxed text-apagado">
+              Pegue a sua credencial: crie o clube, dispute os craques no leilão contra os amigos, ao vivo, e suba da{' '}
+              <strong className="text-texto">Série C</strong> até a taça.
+            </p>
+          </div>
+          <FormularioLogin />
         </div>
       )}
-      {!perfil && !carregandoSessao && <TresCartas />}
-      {/* Proposta D: no celular o Eurico nao tapa o login nem o cartao Continuar (aparece do tablet em diante) */}
+      {/* No celular o Eurico nao tapa o login nem os crachas (aparece do tablet em diante) */}
       {!carregandoSessao && <div className="hidden md:block">{perfil ? <Tutor tela="painel" /> : <Tutor tela="entrada" />}</div>}
     </main>
   )

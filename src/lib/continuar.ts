@@ -1,4 +1,4 @@
-// Cartao "Continuar" da pagina inicial (prototipo, aguarda aprovacao do dono): o que o tecnico
+// Cracha de cada liga em "Suas credenciais" (pagina inicial): o que o tecnico
 // precisa saber da liga antes de entrar, tirado dos clubes e das partidas que o jogo ja tem.
 import type { Clube, LigaResumo, Partida } from '../tipos/dominio'
 import { rotuloDoJogo } from './temporada/fases'
