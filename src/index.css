@@ -1069,6 +1069,26 @@ body {
 .cred-barra-metal { display: block; height: 14px; border-radius: 7px; background: linear-gradient(#ece7d8, #a8a28c 60%, #8c866f); box-shadow: 0 4px 6px rgba(20, 24, 10, 0.3); }
 .cred-penduradas { display: grid; grid-template-columns: repeat(auto-fill, minmax(230px, 1fr)); align-items: start; gap: 24px 22px; margin: -4px 0 0; padding: 0; list-style: none; }
 /* Cracha que e botao (liga): o toque aperta (press) e, no mouse, ele sobe de leve */
+/* Salas de espera (Rodada e Mercado): crachas pequenos, varios por linha, para nao tomar a tela (pedido do dono em 2027-01-02) */
+.cred-suporte.compacta .cred-barra-metal { height: 10px; }
+.cred-suporte.compacta .cred-penduradas { grid-template-columns: repeat(auto-fill, minmax(168px, 1fr)); gap: 12px 14px; }
+.cred-suporte.compacta .cred-cordao { max-height: 18px; gap: 5px; }
+.cred-suporte.compacta .cred-cordao i { width: 7px; }
+.cred-suporte.compacta .cred-mosquetao { width: 26px; height: 9px; }
+.cred-suporte.compacta .cred-capa { padding: 5px; }
+.cred-suporte.compacta .cred-capa::after { inset: 5px; }
+.cred-suporte.compacta .cred-furo { top: 8px; width: 30px; height: 5px; }
+.cred-suporte.compacta .cred-faixa { padding: 15px 8px 5px; font-size: 15px; }
+.cred-suporte.compacta .cred-corpo { gap: 7px; padding: 7px 8px; }
+.cred-suporte.compacta .cred-nome { font-size: 19px; white-space: nowrap; }
+.cred-suporte.compacta .cred-linha { overflow: hidden; margin-top: 2px; font-size: 11px; white-space: nowrap; text-overflow: ellipsis; }
+.cred-suporte.compacta .cred-online { width: 7px; height: 7px; }
+.cred-suporte.compacta .cred-rodape { gap: 6px; padding: 0 8px 7px; }
+.cred-suporte.compacta .cred-barras { height: 14px; }
+/* liberado: o carimbo fica no lugar do codigo de barras */
+.cred-suporte.compacta .cred-papel:has(.cred-carimbo) .cred-barras { visibility: hidden; }
+.cred-suporte.compacta .cred-estado { font-size: 16px; }
+.cred-suporte.compacta .cred-carimbo { left: 10px; right: auto; bottom: 5px; border-width: 3px; padding: 0 5px; font-size: 17px; }
 .cred-botao-cracha { display: flex; width: 100%; flex-direction: column; align-items: center; background: none; border: 0; padding: 0; cursor: pointer; color: inherit; }
 .cred-botao-cracha .cred-capa { transition: transform 220ms var(--ease-out); }
 .cred-botao-cracha:active .cred-capa { transform: scale(0.98); }
