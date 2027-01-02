@@ -6,6 +6,8 @@ import { ALTURA_NOVO, LARGURA_NOVO } from './novo/arte'
 import { desenharMaqueteMineirao } from './novo/mineiraoMaquete'
 import { desenharPanoramaMineirao } from './novo/mineiraoPanorama'
 import { desenharPostalMineirao } from './novo/mineiraoPostal'
+import { vistasDoEspecial } from './novo/especiais'
+import { ESTADIOS_ESPECIAIS } from './clubesReais'
 import { desenharMaquete } from './vistaMaquete'
 import { desenharPanorama } from './vistaPanorama'
 import { desenharPostal } from './vistaPostal'
@@ -18,9 +20,13 @@ export const NOME_VISTA: Record<VistaEstadio, { letra: string; nome: string; des
   postal: { letra: 'C', nome: 'Cartão-postal', descricao: 'A fachada vista da rua, com a cidade da região.' },
 }
 
-/** Estadios ja refeitos no motor novo (3D em pixel art, 480x270); os outros seguem no desenho de 320x180. */
+/** Os estadios especiais no motor novo (3D em pixel art, 480x270); o estadio generico segue no desenho de 320x180. */
 const MOTOR_NOVO: Partial<Record<EstadioEspecial, Record<VistaEstadio, (cores: readonly string[]) => Uint8ClampedArray<ArrayBuffer>>>> = {
   mineirao: { maquete: desenharMaqueteMineirao, panorama: desenharPanoramaMineirao, postal: desenharPostalMineirao },
+}
+for (const e of ESTADIOS_ESPECIAIS) {
+  const v = vistasDoEspecial(e)
+  if (v) MOTOR_NOVO[e] = v
 }
 
 /** Onde os refletores iluminam a noite nos desenhos do motor novo (coordenadas de 480x270). */

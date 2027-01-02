@@ -107,43 +107,37 @@ describe('desenho das 3 vistas', () => {
   })
 })
 
-describe('os 7 estadios com desenho proprio', () => {
+describe('os 11 estadios com desenho proprio (motor novo)', () => {
   const especial = (e: EstadioEspecial): ParametrosEstadio => ({ ...base, niveis: NIVEIS_ESPECIAIS[e], nome: NOME_ESTADIO_ESPECIAL[e], especial: e })
 
-  it.each(VISTAS_ESTADIO)('%s: cada um preenche a tela, e deterministico e foge do desenho generico', (vista) => {
-    for (const e of ESTADIOS_ESPECIAIS) {
+  it.each(VISTAS_ESTADIO)('%s: cada um preenche a tela, foge do generico, e deterministico e e diferente dos outros', (vista) => {
+    // cada vista do motor novo leva perto de 1 s: desenha cada estadio uma vez so
+    const desenhos = ESTADIOS_ESPECIAIS.map((e) => {
       const a = desenharEstadio(vista, especial(e))
-      const { largura, altura } = tamanhoDoEstadio(e)
-      expect(a.length).toBe(largura * altura * 4)
+      expect(tamanhoDoEstadio(e), e).toEqual({ largura: 480, altura: 270 })
+      expect(a.length).toBe(480 * 270 * 4)
       for (let i = 3; i < a.length; i += 4) expect(a[i]).toBe(255)
-      expect(diferentes(a, desenharEstadio(vista, especial(e))), e).toBe(0)
-      const generico = desenharEstadio(vista, { ...especial(e), especial: null })
-      expect(diferentes(a, generico), e).toBeGreaterThan(3000)
-    }
-  })
-
-  it.each(VISTAS_ESTADIO)('%s: os 7 sao diferentes entre si', (vista) => {
-    const desenhos = ESTADIOS_ESPECIAIS.map((e) => desenharEstadio(vista, { ...especial(e), niveis: { arquibancada: 5, gramado: 5, ct: 5, iluminacao: 5 }, nome: 'Estadio' }))
+      return a
+    })
+    expect(diferentes(desenhos[0]!, desenharEstadio(vista, especial(ESTADIOS_ESPECIAIS[0]!)))).toBe(0)
     for (let i = 0; i < desenhos.length; i++) {
-      for (let j = i + 1; j < desenhos.length; j++) expect(diferentes(desenhos[i], desenhos[j]), `${ESTADIOS_ESPECIAIS[i]} x ${ESTADIOS_ESPECIAIS[j]}`).toBeGreaterThan(2000)
+      for (let j = i + 1; j < desenhos.length; j++) expect(diferentes(desenhos[i]!, desenhos[j]!), `${ESTADIOS_ESPECIAIS[i]} x ${ESTADIOS_ESPECIAIS[j]}`).toBeGreaterThan(20000)
     }
   })
 
-  it.each(VISTAS_ESTADIO)('%s: obra e clima tambem aparecem nos especiais', (vista) => {
-    const sem = desenharEstadio(vista, especial('maracana'))
-    for (const obra of ['arquibancada', 'gramado', 'ct', 'iluminacao'] as const) {
-      expect(diferentes(sem, desenharEstadio(vista, { ...especial('maracana'), obra })), obra).toBeGreaterThan(100)
-    }
-    expect(diferentes(sem, desenharEstadio(vista, { ...especial('maracana'), clima: { tempo: 'chuva', horario: 'noite' } }))).toBeGreaterThan(5000)
+  it('clima tambem aparece nos especiais; obra so no estadio generico', () => {
+    const sem = desenharEstadio('postal', especial('beiraRio'))
+    expect(diferentes(sem, desenharEstadio('postal', { ...especial('beiraRio'), clima: { tempo: 'chuva', horario: 'noite' } }))).toBeGreaterThan(5000)
+    expect(diferentes(sem, desenharEstadio('postal', { ...especial('beiraRio'), obra: 'arquibancada' }))).toBe(0)
   })
 })
 
 describe('motor novo (Mineirao em 480x270)', () => {
   const p: ParametrosEstadio = { ...base, niveis: NIVEIS_ESPECIAIS.mineirao, nome: NOME_ESTADIO_ESPECIAL.mineirao, especial: 'mineirao' }
 
-  it('o Mineirao usa o desenho maior e os outros seguem em 320x180', () => {
+  it('os especiais usam o desenho maior e o generico segue em 320x180', () => {
     expect(tamanhoDoEstadio('mineirao')).toEqual({ largura: 480, altura: 270 })
-    expect(tamanhoDoEstadio('maracana')).toEqual({ largura: LARGURA_ESTADIO, altura: ALTURA_ESTADIO })
+    expect(tamanhoDoEstadio('maracana')).toEqual({ largura: 480, altura: 270 })
     expect(tamanhoDoEstadio(null)).toEqual({ largura: LARGURA_ESTADIO, altura: ALTURA_ESTADIO })
   })
 
@@ -157,24 +151,5 @@ describe('motor novo (Mineirao em 480x270)', () => {
     let embaixo = 0
     for (let y = 200; y < 270; y++) for (let x = 0; x < 480; x++) if (chuva[(y * 480 + x) * 4 + 2] !== dia[(y * 480 + x) * 4 + 2]) embaixo++
     expect(embaixo).toBeGreaterThan(480 * 70 * 0.5)
-  })
-})
-
-describe('fachadas retas dos especiais nao tem vao', () => {
-  // Bug de 2026-12-16: a fachada de Sao Januario tinha um vao entre o bloco do portao e a ala direita
-  // e mostrava as arvores do fundo. Por dentro da fachada, o desenho nao pode depender da regiao
-  // (o cenario do fundo nunca aparece).
-  it.each(['saoJanuario', 'oba', 'neoQuimica', 'arenaMrv'] as const)('%s: a faixa da fachada e igual em todas as regioes', (e) => {
-    const p: ParametrosEstadio = { ...base, niveis: NIVEIS_ESPECIAIS[e], nome: NOME_ESTADIO_ESPECIAL[e], especial: e }
-    const sudeste = desenharEstadio('postal', { ...p, regiao: 'Sudeste' })
-    for (const regiao of REGIOES) {
-      const outra = desenharEstadio('postal', { ...p, regiao })
-      for (const y of [125, 135, 145]) {
-        for (let x = 32; x < 288; x++) {
-          const i = (y * LARGURA_ESTADIO + x) * 4
-          expect([outra[i], outra[i + 1], outra[i + 2]], `${regiao} x=${x} y=${y}`).toEqual([sudeste[i], sudeste[i + 1], sudeste[i + 2]])
-        }
-      }
-    }
   })
 })

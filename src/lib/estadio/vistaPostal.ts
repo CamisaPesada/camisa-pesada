@@ -5,7 +5,6 @@ import { ajustarCor } from '../paleta'
 import { criarRng, hashSeed, type Rng } from '../prng'
 import { CENARIOS, desenharArvore, desenharCeuLimpo, desenharHorizonte, fileiraDeArvores, type Regiao } from './cenario'
 import { PELES_TORCIDA, corTorcedor, desenharAndaime, nivelSeguro, type ParametrosEstadio } from './comum'
-import { desenharFachadaEspecial } from './especialPostal'
 import { A, CENTRO, CHAO, HORIZONTE, L, letreiroCentral, vaoDoPortao, type Fachada } from './postalComum'
 import { Tela } from './tela'
 
@@ -292,24 +291,6 @@ export function desenharPostal(p: ParametrosEstadio): Uint8ClampedArray<ArrayBuf
   desenharChao(t, rng, p.regiao)
   fileiraDeArvores(t, rng, p.regiao, 0, L, HORIZONTE + 12, 1, 18)
   fileiraDeArvores(t, rng, p.regiao, 0, L, HORIZONTE + 30, 2, 30)
-  if (p.especial) {
-    const f = desenharFachadaEspecial(p.especial, { t, rng, nome: p.nome, cores, nGram, regiao: p.regiao })
-    const arvores = CENARIOS[p.regiao].arvores
-    desenharArvore(t, rng.escolher(arvores), 8, CHAO + 2, 3)
-    desenharArvore(t, rng.escolher(arvores), L - 10, CHAO + 2, 3)
-    torcedores(t, rng, 5, cores)
-    if (p.obra) {
-      const area: Record<string, readonly [number, number, number, number]> = {
-        arquibancada: [CENTRO - 50, f.topo + 4, 100, CHAO - f.topo - 8],
-        gramado: [CENTRO - 22, CHAO - 26, 44, 26],
-        ct: [L - 60, CHAO - 40, 50, 40],
-        iluminacao: [f.x0 + 10, f.topo, 46, 46],
-      }
-      const [ax, ay, aw, ah] = area[p.obra]
-      desenharAndaime(t, ax, ay, aw, ah)
-    }
-    return t.dados
-  }
   const caixaFachada: Fachada = {
     x0: Math.round(CENTRO - LARGURA_FACHADA[nArq] / 2),
     x1: Math.round(CENTRO + LARGURA_FACHADA[nArq] / 2),

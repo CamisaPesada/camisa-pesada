@@ -7,7 +7,7 @@
 import type { Clube, ConfigCopa, EstadioEspecial, FasePartida, Partida, TamanhoCopa, VagasIACopa } from '../tipos/dominio'
 import { precoBasePorOvr } from './economia'
 import type { LigaRealMontada } from './ligaReal'
-import { ESTADIOS_ESPECIAIS, NIVEIS_ESPECIAIS } from './estadio/clubesReais'
+import { ESTADIOS_DA_COPA, NIVEIS_ESPECIAIS } from './estadio/clubesReais'
 import { criarRng, hashSeed } from './prng'
 import { chaveDoSorteio, turnoDeIda } from './temporada/calendario'
 import { classificar, type LinhaClassificacao } from './temporada/classificacao'
@@ -66,7 +66,7 @@ export function lerConfigCopa(v: unknown): ConfigCopa {
   const o = (v && typeof v === 'object' ? v : {}) as Record<string, unknown>
   const tamanho = TAMANHOS_COPA.includes(o.tamanho as TamanhoCopa) ? (o.tamanho as TamanhoCopa) : CONFIG_COPA_PADRAO.tamanho
   const vagasIA = VAGAS_IA_COPA.includes(o.vagasIA as VagasIACopa) ? (o.vagasIA as VagasIACopa) : CONFIG_COPA_PADRAO.vagasIA
-  const estadioFinal = ESTADIOS_ESPECIAIS.includes(o.estadioFinal as EstadioEspecial) ? (o.estadioFinal as EstadioEspecial) : CONFIG_COPA_PADRAO.estadioFinal
+  const estadioFinal = ESTADIOS_DA_COPA.includes(o.estadioFinal as EstadioEspecial) ? (o.estadioFinal as EstadioEspecial) : CONFIG_COPA_PADRAO.estadioFinal
   return { tamanho, vagasIA, estadioFinal }
 }
 
@@ -268,6 +268,10 @@ export const UF_DO_ESTADIO_ESPECIAL: Readonly<Record<EstadioEspecial, string>> =
   oba: 'GO',
   neoQuimica: 'SP',
   morumbis: 'SP',
+  serrinha: 'GO',
+  niltonSantos: 'RJ',
+  independencia: 'MG',
+  beiraRio: 'RS',
 }
 
 /**
